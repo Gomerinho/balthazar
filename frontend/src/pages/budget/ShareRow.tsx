@@ -18,7 +18,7 @@ interface ShareRowProps {
 }
 
 /**
- * One line of a breakdown: its name, the amount and a bar of its share. One green for every row:
+ * One line of a breakdown: its name, the amount and a bar of its share. One colour for every row:
  * the bars compare amounts, and the name already says which one it is.
  */
 export function ShareRow({ label, detail, amount, share, to, isRemainder = false }: ShareRowProps) {

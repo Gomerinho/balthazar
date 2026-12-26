@@ -16,7 +16,7 @@ of reach there; the tab bar and the top bar answer both.
 
 `AppSidebar.tsx` renders an Astryx `SideNav`:
 
-- **Header**: the Picsou coin wordmark, a link home (`PicsouWordmark`, inline SVG whose letters
+- **Header**: the Balthazar wordmark, a link home (`BalthazarWordmark`, inline SVG whose letters
   follow `text-foreground` while the coin keeps its emerald fills in both themes). From 1024 px its
   spacing sets it on the page title's line and the first destination level with the top of the
   page's first card; `PageHeader` keeps one 24 px gap under every title for that (stack it with

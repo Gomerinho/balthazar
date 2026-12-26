@@ -17,7 +17,7 @@
       "forbidden": "Dafür hast du keine Berechtigung.",
       "tooManyRequests": "Zu viele Versuche. Bitte warte einen Moment und versuche es erneut.",
       "serverError": "Bei uns ist etwas schiefgelaufen. Bitte versuche es erneut.",
-      "network": "Picsou ist nicht erreichbar. Prüfe deine Verbindung und versuche es erneut."
+      "network": "Balthazar ist nicht erreichbar. Prüfe deine Verbindung und versuche es erneut."
     },
     "search": "Suchen",
     "noResults": "Keine Ergebnisse",
@@ -65,13 +65,13 @@
   },
   "auth": {
     "login": "Anmelden",
-    "loginTagline": "Melde dich bei deinem Picsou-Bereich an.",
+    "loginTagline": "Melde dich bei deinem Balthazar-Bereich an.",
     "username": "Benutzername",
     "password": "Passwort",
     "loginButton": "Anmelden",
     "error": "Benutzername oder Passwort ist falsch.",
     "networkError": "Server nicht erreichbar. Prüfe die Verbindung und versuche es erneut.",
-    "networkErrorDesktop": "Picsou ist lokal nicht erreichbar. Versuche es gleich noch einmal oder starte die App neu.",
+    "networkErrorDesktop": "Balthazar ist lokal nicht erreichbar. Versuche es gleich noch einmal oder starte die App neu.",
     "loginGenericError": "Anmeldung fehlgeschlagen. Bitte versuche es erneut.",
     "showPassword": "Passwort anzeigen",
     "hidePassword": "Passwort verbergen",
@@ -203,8 +203,8 @@
       "reviewHint": "Damit dein Budget stimmt",
       "recurring_one": "{{count}} wiederkehrende Zahlung zu bestätigen",
       "recurring_other": "{{count}} wiederkehrende Zahlungen zu bestätigen",
-      "recurringHint_one": "Picsou hat sie in deinen Buchungen gefunden",
-      "recurringHint_other": "Picsou hat sie in deinen Buchungen gefunden",
+      "recurringHint_one": "Balthazar hat sie in deinen Buchungen gefunden",
+      "recurringHint_other": "Balthazar hat sie in deinen Buchungen gefunden",
       "card": "{{amount}} werden am {{date}} abgebucht",
       "goal": "{{name}} gerät in Verzug",
       "goalHint": "{{amount}} pro Monat, um den Termin zu halten",
@@ -264,7 +264,7 @@
     "title": "Konten",
     "addAccount": "Konto hinzufügen",
     "editAccount": "Konto bearbeiten",
-    "deleteConfirm": "Seine Buchungen und sein Verlauf werden endgültig aus Picsou gelöscht. Bei Ihrer Bank ändert sich nichts.",
+    "deleteConfirm": "Seine Buchungen und sein Verlauf werden endgültig aus Balthazar gelöscht. Bei Ihrer Bank ändert sich nichts.",
     "deleteRemovesConnection": "Die Verbindung {{connection}} wird mit entfernt und synchronisiert nicht mehr.",
     "noAccounts": "Keine Konten",
     "balance": "Saldo",
@@ -325,7 +325,7 @@
     "insurerBadge": "Versicherer",
     "ticker": "Ticker",
     "openedAt": "Eröffnungsdatum",
-    "openedAtHint": "Die Besteuerung eines PEA hängt von seinem Alter ab: Die fünf Jahre laufen ab diesem Datum, nicht ab der Erfassung in Picsou.",
+    "openedAtHint": "Die Besteuerung eines PEA hängt von seinem Alter ab: Die fünf Jahre laufen ab diesem Datum, nicht ab der Erfassung in Balthazar.",
     "color": "Farbe",
     "logo": "Logo",
     "logoBlockchain": "Blockchain-Wallet",
@@ -452,7 +452,7 @@
     "error": "Analyse konnte nicht geladen werden",
     "empty": {
       "title": "Noch nichts zu analysieren",
-      "description": "Füge Konten hinzu, damit Picsou den Aufbau deines Vermögens bewerten kann."
+      "description": "Füge Konten hinzu, damit Balthazar den Aufbau deines Vermögens bewerten kann."
     },
     "tiers": {
       "SAFETY_NET": "Notgroschen",
@@ -514,7 +514,7 @@
       "pendingProfiles": "Die Aufteilung erscheint, sobald deine Wertpapiere erkannt sind. Starte die Abfrage oder ordne sie selbst ein.",
       "unclassifiedAxisAria": "Details zum nicht klassifizierten Betrag für {{dimension}} anzeigen",
       "unclassifiedDialogTitle": "Nicht klassifizierte Positionen",
-      "unclassifiedDialogDescription": "Die Wertpapiere, die dieser Aufteilung fehlen. Ordne sie selbst ein, wenn Picsou ihr Profil nicht findet.",
+      "unclassifiedDialogDescription": "Die Wertpapiere, die dieser Aufteilung fehlen. Ordne sie selbst ein, wenn Balthazar ihr Profil nicht findet.",
       "unclassifiedDialogEmpty": "Alle Positionen sind in dieser Dimension klassifiziert.",
       "unclassifiedShare": "{{percent}} der Position",
       "unclassifiedReasons": {
@@ -592,7 +592,7 @@
       "sector": "Sektor",
       "country": "Region",
       "tier": "Vermögensstufe",
-      "inherit": "Picsou entscheiden lassen",
+      "inherit": "Balthazar entscheiden lassen",
       "inferred": "Automatisch erkannt: {{value}}",
       "inferredFrom": "Automatisch erkannt über {{source}}: {{value}}",
       "tierHint": "Nur setzen, wenn das Wertpapier nicht zur Stufe seines Kontos gehört — etwa ein Gold-ETC oder ein Bitcoin-ETP im Wertpapierdepot.",
@@ -796,7 +796,7 @@
     "linkedAccountHint": "Erforderlich: das Konto, das die Rückzahlungen erhält, damit das Vermögen korrekt bleibt.",
     "termsHint": {
       "noCashLeg": "Der Geldabfluss ist bereits im Saldo des Zahlungskontos enthalten: Es wird keine Buchung erstellt.",
-      "syncedAccount": "Synchronisiertes Konto: Picsou schreibt keine Zahlungsbewegung.",
+      "syncedAccount": "Synchronisiertes Konto: Balthazar schreibt keine Zahlungsbewegung.",
       "linkedAccount": "Das Konto, von dem das Geld abging und auf dem die Rückzahlungen eingehen."
     },
     "setupHint": "Geben Sie den verliehenen Betrag und das Girokonto ein, um die Nachverfolgung zu starten.",
@@ -1396,8 +1396,8 @@
     },
     "authorize": {
       "title": "Zugriff auf {{bank}} erlauben",
-      "redirect": "Picsou leitet Sie zur Website von {{bank}} weiter, wo Sie das Lesen Ihrer Konten erlauben. Sie melden sich dort an: Picsou sieht Ihre Zugangsdaten nie.",
-      "scope": "Picsou liest Ihre Girokonten und Ihre Sparkonten, wenn die Bank sie freigibt. Einen PEA oder eine Lebensversicherung fügen Sie über ihre eigene Verbindung oder manuell hinzu.",
+      "redirect": "Balthazar leitet Sie zur Website von {{bank}} weiter, wo Sie das Lesen Ihrer Konten erlauben. Sie melden sich dort an: Balthazar sieht Ihre Zugangsdaten nie.",
+      "scope": "Balthazar liest Ihre Girokonten und Ihre Sparkonten, wenn die Bank sie freigibt. Einen PEA oder eine Lebensversicherung fügen Sie über ihre eigene Verbindung oder manuell hinzu.",
       "continue": "Weiter zu {{bank}}"
     },
     "chooseAccounts": {
@@ -1423,14 +1423,14 @@
       "incomplete": "Die Bank hat ein unvollständiges Portfolio geliefert. Prüfe deine Anlagen auf ihrer Website und versuche es erneut.",
       "formatChanged": "Das Datenformat hat sich geändert. Melde das Problem im Tab des Konnektors.",
       "invalidData": "Die Bank hat widersprüchliche Daten geliefert. Versuche es später erneut und melde das Problem, falls es weiterhin auftritt.",
-      "internal": "Picsou konnte den Import nicht abschließen. Versuche es erneut und melde das Problem, falls es weiterhin auftritt.",
+      "internal": "Balthazar konnte den Import nicht abschließen. Versuche es erneut und melde das Problem, falls es weiterhin auftritt.",
       "unknown": "Die Synchronisierung ist aus unbekanntem Grund fehlgeschlagen. Versuche es erneut und melde das Problem, falls es weiterhin auftritt."
     },
     "connections": "Verbindungen",
     "reportProblem": {
       "action": "Dieses Problem melden",
       "dialogTitle": "Defekten Bankkonnektor melden",
-      "dialogDescription": "Prüfen Sie den genauen Text, der in einem neuen GitHub-Issue vorausgefüllt wird. Picsou sendet selbst nichts.",
+      "dialogDescription": "Prüfen Sie den genauen Text, der in einem neuen GitHub-Issue vorausgefüllt wird. Balthazar sendet selbst nichts.",
       "titleLabel": "Titel",
       "bodyLabel": "Inhalt",
       "privacyNote": "Es werden keine Beträge, Kontonamen, IBANs, Benutzernamen oder rohen Fehlermeldungen Ihrer Bank einbezogen.",
@@ -1453,7 +1453,7 @@
       "country": "Land",
       "countriesLoadError": "Nicht alle Länder konnten geladen werden — nur Frankreich verfügbar.",
       "notConfigured": "Enable Banking ist noch nicht konfiguriert. Richten Sie es unter Administration (Banken & Integrationen) ein, um Ihre Banken zu suchen und zu verbinden.",
-      "notConfiguredMember": "Enable Banking ist noch nicht konfiguriert. Bitten Sie Ihre Picsou-Administration, es einzurichten, damit Sie Ihre Banken suchen und verbinden können.",
+      "notConfiguredMember": "Enable Banking ist noch nicht konfiguriert. Bitten Sie Ihre Balthazar-Administration, es einzurichten, damit Sie Ihre Banken suchen und verbinden können.",
       "configureEnableBanking": "Konfigurieren",
       "searchPlaceholder": "z. B. BNP Paribas",
       "searchError": "Die Bankensuche ist derzeit nicht möglich.",
@@ -1466,8 +1466,8 @@
       "deleteConfirm": "Diese Bankverbindung entfernen?",
       "callbackCompleting": "Konten werden abgerufen…",
       "callbackError": "Synchronisierungsfehler",
-      "noAccountsError": "Enable Banking hat die Verbindung autorisiert, aber keine Konten geteilt. Im eingeschränkten Modus liefert Enable Banking nur Konten, die im Enable Banking Control Panel mit der für diese Picsou-Instanz konfigurierten Anwendung verknüpft sind (ein separates Enable-Banking-Konto funktioniert nicht, und für persönliche Konten anderer Mitglieder muss die Einschränkung bei Enable Banking aufgehoben werden). Verknüpfen Sie dort die berechtigten Konten und verbinden Sie die Bank erneut. Dies kann auch passieren, wenn auf dem Zustimmungsbildschirm der Bank kein Konto ausgewählt wurde.",
-      "restrictedModeNote": "Im eingeschränkten Modus sind hier nur Konten zugänglich, die im Enable Banking Control Panel mit der vom Picsou-Administrator konfigurierten Anwendung verknüpft sind.",
+      "noAccountsError": "Enable Banking hat die Verbindung autorisiert, aber keine Konten geteilt. Im eingeschränkten Modus liefert Enable Banking nur Konten, die im Enable Banking Control Panel mit der für diese Balthazar-Instanz konfigurierten Anwendung verknüpft sind (ein separates Enable-Banking-Konto funktioniert nicht, und für persönliche Konten anderer Mitglieder muss die Einschränkung bei Enable Banking aufgehoben werden). Verknüpfen Sie dort die berechtigten Konten und verbinden Sie die Bank erneut. Dies kann auch passieren, wenn auf dem Zustimmungsbildschirm der Bank kein Konto ausgewählt wurde.",
+      "restrictedModeNote": "Im eingeschränkten Modus sind hier nur Konten zugänglich, die im Enable Banking Control Panel mit der vom Balthazar-Administrator konfigurierten Anwendung verknüpft sind.",
       "initiateError": "Verbindung fehlgeschlagen",
       "psd2ScopeNote": "Enable Banking synchronisiert Girokonten und, wenn deine Bank sie freigibt, Sparkonten. Für PEA und Lebensversicherung: nutze Trade Republic, Boursobank, Finary oder füge sie manuell hinzu.",
       "wiseJarsMissing": "Wise Jars kommen nur über Enable Banking, wenn sie im Enable Banking Control Panel ausgewählt sind. Nutzen Sie den Connector Wise Jars nur, wenn sie hier fehlen, nicht beides, sonst werden sie doppelt gezählt.",
@@ -1478,7 +1478,7 @@
       "proDescription": "Geschäftskonten",
       "n26SpacesDescription": "Nur das Hauptkonto. Für Ihre Spaces wählen Sie das Land {{country}}.",
       "add": "Bank hinzufügen",
-      "noAccountsShort": "Die Bank hat kein Konto mit Picsou geteilt. Verbinden Sie sich erneut und wählen Sie auf der Seite Ihrer Bank die Konten aus, die geteilt werden sollen."
+      "noAccountsShort": "Die Bank hat kein Konto mit Balthazar geteilt. Verbinden Sie sich erneut und wählen Sie auf der Seite Ihrer Bank die Konten aus, die geteilt werden sollen."
     },
     "tr": {
       "title": "Trade Republic",
@@ -1497,7 +1497,7 @@
         "invalidPin": "Falsche PIN oder falsches Passwort.",
         "invalidTan": "Der Bestätigungscode ist falsch oder abgelaufen. Verwende den zuletzt erhaltenen Code oder starte den Schritt neu, um einen neuen zu erhalten.",
         "authenticationFailed": "Trade-Republic-Authentifizierung fehlgeschlagen.",
-        "serviceUnavailable": "Der lokale Trade-Republic-Dienst ist nicht verfügbar. Starte Picsou neu und versuche es erneut.",
+        "serviceUnavailable": "Der lokale Trade-Republic-Dienst ist nicht verfügbar. Starte Balthazar neu und versuche es erneut.",
         "serverError": "Trade-Republic-Serverfehler. Bitte versuche es erneut.",
         "phoneNumberRequired": "Telefonnummer ist erforderlich.",
         "pinRequired": "PIN oder Passwort ist erforderlich.",
@@ -1555,7 +1555,7 @@
         "trades": "Um auch den Transaktionsverlauf zu importieren, fügen Sie den Abschnitt Trades mit der Option Execution hinzu und aktivieren Sie mindestens: Account ID, Symbol, Description, ISIN, Asset Class, Currency, FX Rate To Base, Trade ID, Orig Trade ID, Trade Date, Buy/Sell, Quantity, Trade Price, IB Commission, IB Commission Currency, Net Cash und Level Of Detail. Ohne ihn werden nur die aktuellen Positionen synchronisiert.",
         "cashReport": "Um das Barguthaben des Kontos einzubeziehen, fügen Sie den Abschnitt Cash Report mit den Optionen Base Currency Summary und Breakout by Day sowie mindestens Currency, From Date, To Date und Ending Cash hinzu. Mit Breakout by Day zählt der Verlauf das Barguthaben jedes Tages. Ohne den Abschnitt zählt das Konto nur seine Positionen.",
         "delivery": "Wählen Sie unten auf der Seite das Format XML und den Zeitraum Last Business Day, ohne tageweise Aufteilung (Breakout by Day auf No). Speichern Sie und notieren Sie die in der Liste angezeigte Kennung der Abfrage (Query ID).",
-        "token": "Aktivieren Sie auf derselben Seite unter Flex Web Service Configuration den Dienst und generieren Sie ein Token. Standardmäßig läuft es bei IBKR nach 6 Stunden ab: Wählen Sie unter Expires After eine lange Gültigkeit (bis zu einem Jahr), damit die tägliche Synchronisierung weiter funktioniert, und generieren Sie vor Ablauf ein neues. Fügen Sie dann das Token und die Flex-Abfrage-ID in das Picsou-Formular ein."
+        "token": "Aktivieren Sie auf derselben Seite unter Flex Web Service Configuration den Dienst und generieren Sie ein Token. Standardmäßig läuft es bei IBKR nach 6 Stunden ab: Wählen Sie unter Expires After eine lange Gültigkeit (bis zu einem Jahr), damit die tägliche Synchronisierung weiter funktioniert, und generieren Sie vor Ablauf ein neues. Fügen Sie dann das Token und die Flex-Abfrage-ID in das Balthazar-Formular ein."
       }
     },
     "simplefin": {
@@ -1583,7 +1583,7 @@
     "yomoni": {
       "title": "Yomoni",
       "intro": "Synchronisieren Sie Ihre Yomoni-Suravenir-Lebensversicherungsverträge mit Vermögensverwaltung inklusive Bewertung, Nettoeinzahlungen und Fondspositionen.",
-      "setupHint": "Melden Sie sich mit der E-Mail-Adresse und dem Passwort Ihres Yomoni-Kontos an. Picsou speichert nur den verschlüsselten Refresh-Token, niemals Ihr Passwort.",
+      "setupHint": "Melden Sie sich mit der E-Mail-Adresse und dem Passwort Ihres Yomoni-Kontos an. Balthazar speichert nur den verschlüsselten Refresh-Token, niemals Ihr Passwort.",
       "reauthHint": "Yomoni hat die gespeicherte Sitzung abgelehnt. Melden Sie sich erneut an, um die Synchronisierung fortzusetzen.",
       "email": "Yomoni-E-Mail",
       "emailPlaceholder": "name@beispiel.de",
@@ -1665,8 +1665,8 @@
       "apiKeyOnly": "Meria verbindet sich mit einem einzigen schreibgeschützten API-Key — kein Secret nötig.",
       "okxRegionHelp": "Wähle Global für okx.com, Europäischer Wirtschaftsraum für my.okx.com oder Vereinigte Staaten für app.okx.com.",
       "okxRegionMismatch": "Wähle die Region, in der du deinen OKX-API-Key erstellt hast.",
-      "okxNegativeBalance": "Dein OKX-Konto hat einen negativen Saldo, etwa durch einen Margin-Kredit. Picsou kann diese Schulden nicht erfassen. Zahle sie bei OKX zurück und versuche es erneut.",
-      "okxStakingReceiptInEarn": "Du hältst BETH oder OKSOL in Simple Earn oder On-chain Earn bei OKX. Picsou könnte sie doppelt zählen. Löse sie ein, damit sie wieder auf deinem Finanzierungskonto liegen, und versuche es erneut.",
+      "okxNegativeBalance": "Dein OKX-Konto hat einen negativen Saldo, etwa durch einen Margin-Kredit. Balthazar kann diese Schulden nicht erfassen. Zahle sie bei OKX zurück und versuche es erneut.",
+      "okxStakingReceiptInEarn": "Du hältst BETH oder OKSOL in Simple Earn oder On-chain Earn bei OKX. Balthazar könnte sie doppelt zählen. Löse sie ein, damit sie wieder auf deinem Finanzierungskonto liegen, und versuche es erneut.",
       "showSecret": "API-Secret anzeigen",
       "hideSecret": "API-Secret verbergen",
       "connect": "Verbinden",
@@ -1718,7 +1718,7 @@
       "skip": "Überspringen",
       "mapExisting": "Zuordnen",
       "createNew": "Erstellen",
-      "targetAccount": "Picsou-Konto",
+      "targetAccount": "Balthazar-Konto",
       "chooseAccount": "Konto auswählen",
       "previouslyImported": "Von einem früheren Actual-Import angelegtes Konto: Sein Saldo wird aus dem importierten Verlauf neu berechnet.",
       "accountName": "Kontoname",
@@ -1748,7 +1748,7 @@
       "done": "Fertig",
       "confirmTitle": "Actual-Budget-Import bestätigen",
       "planSummary": "Dieser Import fügt {{added}} Transaktionen hinzu, löscht {{deleted}} und verschiebt {{moved}} zwischen Konten.",
-      "largeDeletion": "Dieser Import löscht {{count}} Transaktionen. Prüfen Sie, ob jedes Actual-Konto dem richtigen Picsou-Konto zugeordnet ist.",
+      "largeDeletion": "Dieser Import löscht {{count}} Transaktionen. Prüfen Sie, ob jedes Actual-Konto dem richtigen Balthazar-Konto zugeordnet ist.",
       "confirmDescription": "Konten, die ein Actual-Import angelegt hat, folgen dieser Datei: Was in Actual gelöscht oder verschoben wurde, wird es auch hier. Ihre anderen Konten erhalten nur die neuen Transaktionen. Schlägt eine Prüfung fehl, wird nichts geschrieben.",
       "warnings": {
         "KEPT_MISSING": "{{count}} zuvor in diese Konten importierte Transaktionen sind nicht in dieser Datei. Sie können aus einer anderen Datei stammen oder in Actual gelöscht worden sein. Es wurde nichts geändert.",
@@ -1766,8 +1766,8 @@
       "operations_other": "{{count}} Transaktionen",
       "transfersNeutral_one": "{{count}} Überweisung oder Anfangssaldo wird als interne Überweisung abgelegt und zählt nie als Einnahme oder Ausgabe.",
       "transfersNeutral_other": "{{count}} Überweisungen und Anfangssalden werden als interne Überweisungen abgelegt und zählen nie als Einnahme oder Ausgabe.",
-      "accountsIntro": "Wählen Sie für jedes Konto der Datei, ob es übersprungen, einem Picsou-Konto zugeordnet oder neu erstellt wird.",
-      "categoriesIntro": "Jede Kategorie der Datei kann eine Picsou-Kategorie werden, einer bestehenden zugeordnet werden oder ohne Kategorie bleiben.",
+      "accountsIntro": "Wählen Sie für jedes Konto der Datei, ob es übersprungen, einem Balthazar-Konto zugeordnet oder neu erstellt wird.",
+      "categoriesIntro": "Jede Kategorie der Datei kann eine Balthazar-Kategorie werden, einer bestehenden zugeordnet werden oder ohne Kategorie bleiben.",
       "nothingToImport": "Alle Konten werden übersprungen: Es gibt nichts zu importieren.",
       "incomplete": "Es fehlt noch ein zuzuordnendes Konto oder eine Kategorie oder der Name von etwas, das erstellt wird.",
       "largeDeletionTitle": "Ein großer Teil des Verlaufs eines Kontos wird gelöscht"
@@ -1809,13 +1809,13 @@
       "stepsLabel": "Importschritte",
       "or": "oder",
       "actionLabel": "Was mit {{name}} geschehen soll",
-      "target": "Picsou-Konto",
+      "target": "Balthazar-Konto",
       "targetPlaceholder": "Konto wählen",
       "operations_one": "{{count}} Transaktion",
       "operations_other": "{{count}} Transaktionen",
       "totpHint": "Der 6-stellige Code aus Ihrer Authenticator-App.",
       "verify": "Bestätigen",
-      "mappingIntro": "Legen Sie für jedes Finary-Konto fest, wohin es gehört: ein bestehendes Picsou-Konto, ein neues Konto oder nirgendwohin.",
+      "mappingIntro": "Legen Sie für jedes Finary-Konto fest, wohin es gehört: ein bestehendes Balthazar-Konto, ein neues Konto oder nirgendwohin.",
       "newAccountColor": "Farbe",
       "importedTitle": "Importierte Konten",
       "chooseFile": "Datei auswählen",
@@ -1840,7 +1840,7 @@
       "skip": "Überspringen",
       "mapExisting": "Zuordnen",
       "createNew": "Erstellen",
-      "targetAccount": "Picsou-Konto",
+      "targetAccount": "Balthazar-Konto",
       "chooseAccount": "Konto auswählen",
       "accountName": "Kontoname",
       "accountType": "Kontotyp",
@@ -1878,8 +1878,8 @@
       "operations_other": "{{count}} Transaktionen",
       "forecastsSkipped_one": "{{count}} Prognosetransaktion wird übersprungen: Sie wird nicht importiert.",
       "forecastsSkipped_other": "{{count}} Prognosetransaktionen werden übersprungen: Sie werden nicht importiert.",
-      "accountsIntro": "Wählen Sie für jedes Konto der Datei, ob es übersprungen, einem Picsou-Konto zugeordnet oder neu erstellt wird.",
-      "categoriesIntro": "Jede Kategorie der Datei kann eine Picsou-Kategorie werden, einer bestehenden zugeordnet werden oder ohne Kategorie bleiben.",
+      "accountsIntro": "Wählen Sie für jedes Konto der Datei, ob es übersprungen, einem Balthazar-Konto zugeordnet oder neu erstellt wird.",
+      "categoriesIntro": "Jede Kategorie der Datei kann eine Balthazar-Kategorie werden, einer bestehenden zugeordnet werden oder ohne Kategorie bleiben.",
       "incomplete": "Es fehlt noch ein zuzuordnendes Konto oder eine Kategorie oder der Name von etwas, das erstellt wird.",
       "nothingToImport": "Alle Konten werden übersprungen: Es gibt nichts zu importieren.",
       "accountAction": "Was mit {{name}} geschehen soll",
@@ -1927,8 +1927,8 @@
         "count_other": "{{count}} Konten übersprungen, Details unten.",
         "title": "Bei der letzten Synchronisierung übersprungen",
         "account": "{{name}} konnte bei der letzten Synchronisierung nicht gelesen werden; angezeigt werden die Werte vom {{date}}.",
-        "perNew": "Ein PER konnte nicht gelesen werden; er ist noch nicht in Picsou.",
-        "accountNew": "Ein Anlagekonto konnte nicht gelesen werden; es ist noch nicht in Picsou.",
+        "perNew": "Ein PER konnte nicht gelesen werden; er ist noch nicht in Balthazar.",
+        "accountNew": "Ein Anlagekonto konnte nicht gelesen werden; es ist noch nicht in Balthazar.",
         "thirdParty_one": "{{count}} Konto einer anderen Bank, das BoursoBank aggregiert, wird nicht importiert; verbinden Sie diese Bank direkt.",
         "thirdParty_other": "{{count}} Konten anderer Banken, die BoursoBank aggregiert, werden nicht importiert; verbinden Sie diese Banken direkt."
       },
@@ -1940,8 +1940,8 @@
         "tooManyAttempts": "Zu viele Versuche. Bitte warten Sie.",
         "invalidCredentials": "Ungültige BoursoBank-Kundennummer oder ungültiges Passwort.",
         "fraudAckRequired": "Melden Sie sich auf der Website von BoursoBank an, bestätigen Sie den Hinweis zur Betrugsprävention und verbinden Sie sich dann erneut.",
-        "identitySelectionUnsupported": "Dieser BoursoBank-Zugang umfasst mehrere Identitäten, und Picsou konnte die private nicht eindeutig bestimmen. Geschäftliche Identitäten werden noch nicht unterstützt. Ihre vorhandenen Daten wurden beibehalten.",
-        "mfaTypeUnsupported": "BoursoBank verlangt einen Code per SMS oder E-Mail, den Picsou nicht verarbeiten kann. Stellen Sie in Ihren BoursoBank-Sicherheitseinstellungen auf App-Bestätigung um.",
+        "identitySelectionUnsupported": "Dieser BoursoBank-Zugang umfasst mehrere Identitäten, und Balthazar konnte die private nicht eindeutig bestimmen. Geschäftliche Identitäten werden noch nicht unterstützt. Ihre vorhandenen Daten wurden beibehalten.",
+        "mfaTypeUnsupported": "BoursoBank verlangt einen Code per SMS oder E-Mail, den Balthazar nicht verarbeiten kann. Stellen Sie in Ihren BoursoBank-Sicherheitseinstellungen auf App-Bestätigung um.",
         "appValidationTimeout": "Die Bestätigung in der App erfolgte nicht rechtzeitig. Bitte erneut beginnen.",
         "authAttemptExpired": "Der Anmeldeversuch ist abgelaufen. Bitte erneut beginnen.",
         "sessionExpired": "Die BoursoBank-Sitzung ist abgelaufen. Bitte erneut verbinden.",
@@ -1971,21 +1971,21 @@
       "syncing": "Synchronisierung…",
       "syncSuccess": "Caisse-d'Epargne-Konten synchronisiert.",
       "clearSession": "Trennen",
-      "disconnectConfirm": "Dies löscht die in Picsou gespeicherte Sitzung. Die Sitzung bei der Caisse d'Epargne selbst wird nicht beendet und kann bis zu ihrem Ablauf aktiv bleiben.",
+      "disconnectConfirm": "Dies löscht die in Balthazar gespeicherte Sitzung. Die Sitzung bei der Caisse d'Epargne selbst wird nicht beendet und kann bis zu ihrem Ablauf aktiv bleiben.",
       "disconnectConfirmAction": "Gespeicherte Sitzung löschen",
       "noSession": "Keine aktive Sitzung",
       "sessionActive": "Sitzung aktiv",
-      "scope": "Synchronisiert Ihre Girokonten, Livret A, LDDS, PEL, LEP, PER (mit seinen Fonds, wenn die Versicherungsdetails verfügbar sind), Lebensversicherung, Privatkredite und Karten bei der Caisse d'Epargne. Picsou synchronisiert bei gültiger Sitzung zu den geplanten Zeiten. Melden Sie sich nach Ablauf erneut an. Picsou speichert Sitzung und Kennung verschlüsselt und speichert nie Ihr Passwort. Verträge, die Picsou nicht importieren kann, werden aufgelistet, aber nie angelegt.",
+      "scope": "Synchronisiert Ihre Girokonten, Livret A, LDDS, PEL, LEP, PER (mit seinen Fonds, wenn die Versicherungsdetails verfügbar sind), Lebensversicherung, Privatkredite und Karten bei der Caisse d'Epargne. Balthazar synchronisiert bei gültiger Sitzung zu den geplanten Zeiten. Melden Sie sich nach Ablauf erneut an. Balthazar speichert Sitzung und Kennung verschlüsselt und speichert nie Ihr Passwort. Verträge, die Balthazar nicht importieren kann, werden aufgelistet, aber nie angelegt.",
       "notice": {
-        "neverStored": "Picsou sieht und speichert Ihr Passwort nie. Sie klicken es selbst auf der Tastatur der Bank; nur die Tastenpositionen werden einmalig gesendet.",
-        "noRetry": "Picsou wiederholt eine Anmeldung nie. Schlägt sie fehl, wird nichts erneut gesendet, bis Sie das Formular selbst absenden.",
+        "neverStored": "Balthazar sieht und speichert Ihr Passwort nie. Sie klicken es selbst auf der Tastatur der Bank; nur die Tastenpositionen werden einmalig gesendet.",
+        "noRetry": "Balthazar wiederholt eine Anmeldung nie. Schlägt sie fehl, wird nichts erneut gesendet, bis Sie das Formular selbst absenden.",
         "lockRisk": "Falsche Versuche zählen bei Ihrer Bank und können Ihren Caisse-d'Epargne-Zugang sperren. Prüfen Sie Ihre Kennung und die auf der Tastatur geklickten Ziffern vor dem Bestätigen."
       },
       "securPassPrompt": "Bestätigen Sie die Anmeldung in Ihrer Sécur'Pass-App.",
-      "securPassHint": "Picsou greift nicht auf Ihr Telefon zu. Diese Seite geht von selbst weiter, sobald Sie bestätigen.",
+      "securPassHint": "Balthazar greift nicht auf Ihr Telefon zu. Diese Seite geht von selbst weiter, sobald Sie bestätigen.",
       "countdownLabel": "Verbleibende Zeit zum Bestätigen:",
       "unsupportedTitle": "Nicht importierte Verträge",
-      "unsupportedHint": "Picsou unterstützt diese Verträge noch nicht (Familien-/Unterfamiliencode angezeigt).",
+      "unsupportedHint": "Balthazar unterstützt diese Verträge noch nicht (Familien-/Unterfamiliencode angezeigt).",
       "errors": {
         "rateLimited": "Zu viele Anmeldeversuche. Bitte warten Sie, bevor Sie es erneut versuchen.",
         "rateLimitedRetryAfter": "Zu viele Anmeldeversuche. Versuchen Sie es in {{minutes}} Min. erneut.",
@@ -2026,21 +2026,21 @@
       "syncing": "Synchronisierung…",
       "syncSuccess": "Banque-Populaire-Konten synchronisiert.",
       "clearSession": "Trennen",
-      "disconnectConfirm": "Dies löscht die in Picsou gespeicherte Sitzung. Die Sitzung bei der Banque Populaire selbst wird nicht beendet und kann bis zu ihrem Ablauf aktiv bleiben.",
+      "disconnectConfirm": "Dies löscht die in Balthazar gespeicherte Sitzung. Die Sitzung bei der Banque Populaire selbst wird nicht beendet und kann bis zu ihrem Ablauf aktiv bleiben.",
       "disconnectConfirmAction": "Gespeicherte Sitzung löschen",
       "noSession": "Keine aktive Sitzung",
       "sessionActive": "Sitzung aktiv",
-      "scope": "Synchronisiert Ihre Girokonten, Livret A, Livret Jeune, LDDS, Compte sur Livret, PEL, LEP, Festgelder, Genossenschaftsanteile, PER sowie Privat- und Immobilienkredite bei der Banque Populaire. Picsou synchronisiert bei gültiger Sitzung zu den geplanten Zeiten. Melden Sie sich nach Ablauf erneut an. Picsou speichert Sitzung und Kennung verschlüsselt und speichert nie Ihr Passwort. Verträge, die Picsou nicht importieren kann, werden aufgelistet, aber nie angelegt.",
+      "scope": "Synchronisiert Ihre Girokonten, Livret A, Livret Jeune, LDDS, Compte sur Livret, PEL, LEP, Festgelder, Genossenschaftsanteile, PER sowie Privat- und Immobilienkredite bei der Banque Populaire. Balthazar synchronisiert bei gültiger Sitzung zu den geplanten Zeiten. Melden Sie sich nach Ablauf erneut an. Balthazar speichert Sitzung und Kennung verschlüsselt und speichert nie Ihr Passwort. Verträge, die Balthazar nicht importieren kann, werden aufgelistet, aber nie angelegt.",
       "notice": {
-        "neverStored": "Picsou sieht und speichert Ihr Passwort nie. Sie klicken es selbst auf der Tastatur der Bank; nur die Tastenpositionen werden einmalig gesendet.",
-        "noRetry": "Picsou wiederholt eine Anmeldung nie. Schlägt sie fehl, wird nichts erneut gesendet, bis Sie das Formular selbst absenden.",
+        "neverStored": "Balthazar sieht und speichert Ihr Passwort nie. Sie klicken es selbst auf der Tastatur der Bank; nur die Tastenpositionen werden einmalig gesendet.",
+        "noRetry": "Balthazar wiederholt eine Anmeldung nie. Schlägt sie fehl, wird nichts erneut gesendet, bis Sie das Formular selbst absenden.",
         "lockRisk": "Falsche Versuche zählen bei Ihrer Bank und können Ihren Banque-Populaire-Zugang sperren. Prüfen Sie Ihre Kennung und die auf der Tastatur geklickten Ziffern vor dem Bestätigen."
       },
       "securPassPrompt": "Bestätigen Sie die Anmeldung in Ihrer Sécur'Pass-App.",
-      "securPassHint": "Picsou greift nicht auf Ihr Telefon zu. Diese Seite geht von selbst weiter, sobald Sie bestätigen.",
+      "securPassHint": "Balthazar greift nicht auf Ihr Telefon zu. Diese Seite geht von selbst weiter, sobald Sie bestätigen.",
       "countdownLabel": "Verbleibende Zeit zum Bestätigen:",
       "unsupportedTitle": "Nicht importierte Verträge",
-      "unsupportedHint": "Picsou unterstützt diese Verträge noch nicht (Familien-/Unterfamiliencode angezeigt).",
+      "unsupportedHint": "Balthazar unterstützt diese Verträge noch nicht (Familien-/Unterfamiliencode angezeigt).",
       "errors": {
         "rateLimited": "Zu viele Anmeldeversuche. Bitte warten Sie, bevor Sie es erneut versuchen.",
         "rateLimitedRetryAfter": "Zu viele Anmeldeversuche. Versuchen Sie es in {{minutes}} Min. erneut.",
@@ -2080,21 +2080,21 @@
       "syncing": "Synchronisierung…",
       "syncSuccess": "La-Banque-Postale-Konten synchronisiert.",
       "clearSession": "Trennen",
-      "disconnectConfirm": "Dies löscht die in Picsou gespeicherte Sitzung und die gemerkte Kennung. Die Sitzung bei La Banque Postale selbst wird nicht beendet und kann bis zu ihrem Ablauf aktiv bleiben.",
+      "disconnectConfirm": "Dies löscht die in Balthazar gespeicherte Sitzung und die gemerkte Kennung. Die Sitzung bei La Banque Postale selbst wird nicht beendet und kann bis zu ihrem Ablauf aktiv bleiben.",
       "disconnectConfirmAction": "Gespeicherte Sitzung löschen",
       "noSession": "Keine aktive Sitzung",
       "sessionActive": "Sitzung aktiv",
-      "scope": "Picsou synchronisiert Ihr Girokonto und Ihre Sparkonten (Livret A, LDDS, LEP, Compte sur livret) bei La Banque Postale auf Abruf und zu den geplanten Zeiten, solange Ihre Sitzung gültig ist. Melden Sie sich nach Ablauf erneut an und bestätigen Sie die Anmeldung in der App Ihrer Bank.",
+      "scope": "Balthazar synchronisiert Ihr Girokonto und Ihre Sparkonten (Livret A, LDDS, LEP, Compte sur livret) bei La Banque Postale auf Abruf und zu den geplanten Zeiten, solange Ihre Sitzung gültig ist. Melden Sie sich nach Ablauf erneut an und bestätigen Sie die Anmeldung in der App Ihrer Bank.",
       "notice": {
-        "neverStored": "Picsou sieht und speichert Ihr Passwort nie. Sie klicken Ihre sechs Ziffern selbst auf der gemischten Tastatur der Bank; nur die Tastenpositionen werden einmalig gesendet.",
-        "noRetry": "Picsou wiederholt eine Anmeldung nie. Schlägt sie fehl, wird nichts erneut gesendet, bis Sie das Formular selbst absenden.",
+        "neverStored": "Balthazar sieht und speichert Ihr Passwort nie. Sie klicken Ihre sechs Ziffern selbst auf der gemischten Tastatur der Bank; nur die Tastenpositionen werden einmalig gesendet.",
+        "noRetry": "Balthazar wiederholt eine Anmeldung nie. Schlägt sie fehl, wird nichts erneut gesendet, bis Sie das Formular selbst absenden.",
         "lockRisk": "Falsche Versuche zählen bei Ihrer Bank und können Ihren La-Banque-Postale-Zugang sperren. Prüfen Sie Ihre Kennung und die sechs geklickten Ziffern vor dem Bestätigen."
       },
       "securPassPrompt": "Bestätigen Sie die Anmeldung in der La-Banque-Postale-App.",
-      "securPassHint": "Picsou greift nicht auf Ihr Telefon zu. Diese Seite geht von selbst weiter, sobald Sie bestätigen.",
+      "securPassHint": "Balthazar greift nicht auf Ihr Telefon zu. Diese Seite geht von selbst weiter, sobald Sie bestätigen.",
       "countdownLabel": "Verbleibende Zeit zum Bestätigen:",
       "unsupportedTitle": "Nicht importierte Produkte",
-      "unsupportedHint": "Picsou unterstützt diese Produkte noch nicht (Familiencode angezeigt).",
+      "unsupportedHint": "Balthazar unterstützt diese Produkte noch nicht (Familiencode angezeigt).",
       "errors": {
         "rateLimited": "Zu viele Anmeldeversuche. Bitte warten Sie, bevor Sie es erneut versuchen.",
         "rateLimitedRetryAfter": "Zu viele Anmeldeversuche. Versuchen Sie es in {{minutes}} Min. erneut.",
@@ -2124,7 +2124,7 @@
     },
     "degiro": {
       "title": "DEGIRO",
-      "scope": "Picsou aktualisiert Ihr Portfolio bei gültiger Sitzung zu den geplanten Zeiten. Wenn DEGIRO die Sitzung vorher beendet, melden Sie sich erneut an.",
+      "scope": "Balthazar aktualisiert Ihr Portfolio bei gültiger Sitzung zu den geplanten Zeiten. Wenn DEGIRO die Sitzung vorher beendet, melden Sie sich erneut an.",
       "username": "Benutzername",
       "password": "Passwort",
       "totpCode": "Authenticator-Code",
@@ -2198,7 +2198,7 @@
       "errors": {
         "tooManyAttempts": "Zu viele Versuche. Bitte warten Sie.",
         "invalidCredentials": "Ungültige Amundi-Zugangsdaten.",
-        "captchaBlocked": "Amundi verlangt ein Captcha, das Picsou nicht lösen kann. Bitte später erneut versuchen.",
+        "captchaBlocked": "Amundi verlangt ein Captcha, das Balthazar nicht lösen kann. Bitte später erneut versuchen.",
         "invalidCode": "Ungültiger oder abgelaufener Sicherheitscode. Bitte erneut beginnen.",
         "appValidationTimeout": "Die Bestätigung in der App erfolgte nicht rechtzeitig. Bitte erneut beginnen.",
         "authAttemptExpired": "Der Anmeldeversuch ist abgelaufen. Bitte erneut beginnen.",
@@ -2232,7 +2232,7 @@
       "errors": {
         "tooManyAttempts": "Natixis Interépargne hat weitere Versuche blockiert. Bitte versuche es später erneut.",
         "invalidCredentials": "Natixis Interépargne hat die E-Mail, das Passwort oder die Unternehmensnummer abgelehnt. Wenn deine E-Mail mit mehreren Unternehmen verknüpft ist, gib deine Unternehmensnummer ein.",
-        "mfaTypeUnsupported": "Dieses Konto bietet nur die Anmeldung per Passkey oder einen zweiten Faktor, den Picsou nicht unterstützt. Picsou braucht die Anmeldung mit Passwort und Codes per SMS, E-Mail oder Sprachanruf: Aktiviere beides in den Sicherheitseinstellungen von Natixis Interépargne.",
+        "mfaTypeUnsupported": "Dieses Konto bietet nur die Anmeldung per Passkey oder einen zweiten Faktor, den Balthazar nicht unterstützt. Balthazar braucht die Anmeldung mit Passwort und Codes per SMS, E-Mail oder Sprachanruf: Aktiviere beides in den Sicherheitseinstellungen von Natixis Interépargne.",
         "authAttemptExpired": "Der Anmeldeversuch ist abgelaufen. Bitte starte neu.",
         "sessionExpired": "Die Natixis-Interépargne-Sitzung ist abgelaufen. Verbinde dich erneut, um die Synchronisierung fortzusetzen.",
         "portfolioIncomplete": "Natixis Interépargne hat unvollständige Sparpläne geliefert. Deine bestehenden Daten wurden beibehalten.",
@@ -2249,7 +2249,7 @@
       "otpCode": "Per SMS erhaltener Code",
       "otpPrompt": "Geben Sie den Bestätigungscode ein, den Sie per SMS erhalten haben.",
       "appValidationPrompt": "Öffnen Sie die App Ihrer Bank und bestätigen Sie die Anmeldung (mobile Bestätigung).",
-      "appValidationHint": "Diese Seite aktualisiert sich, sobald Sie bestätigen. Danach meldet sich Picsou selbst wieder an, solange die Website das Gerät wiedererkennt.",
+      "appValidationHint": "Diese Seite aktualisiert sich, sobald Sie bestätigen. Danach meldet sich Balthazar selbst wieder an, solange die Website das Gerät wiedererkennt.",
       "connect": "Verbinden",
       "connecting": "Verbindung wird hergestellt…",
       "validate": "Code senden",
@@ -2265,8 +2265,8 @@
       "errors": {
         "tooManyAttempts": "Zu viele Versuche. Bitte warten Sie, bevor Sie es erneut versuchen.",
         "invalidCredentials": "Ungültiger Benutzername oder ungültiges Passwort. Die Bank hat den Zugang eventuell auch gesperrt: Prüfen Sie das auf ihrer Website, bevor Sie es erneut versuchen.",
-        "actionRequired": "Die Bank hat die Anmeldung ohne für Picsou lesbaren Grund abgelehnt oder verlangt eine Aktion auf ihrer Website (Bedingungen akzeptieren, Kontaktdaten ergänzen). Melden Sie sich einmal auf der Website an, um den Grund zu sehen, und versuchen Sie es dann erneut.",
-        "mfaTypeUnsupported": "Die Website hat einen Digipass oder Safetrans verlangt, den Picsou nicht unterstützt. Wählen Sie in Ihren Sicherheitseinstellungen die mobile Bestätigung oder SMS.",
+        "actionRequired": "Die Bank hat die Anmeldung ohne für Balthazar lesbaren Grund abgelehnt oder verlangt eine Aktion auf ihrer Website (Bedingungen akzeptieren, Kontaktdaten ergänzen). Melden Sie sich einmal auf der Website an, um den Grund zu sehen, und versuchen Sie es dann erneut.",
+        "mfaTypeUnsupported": "Die Website hat einen Digipass oder Safetrans verlangt, den Balthazar nicht unterstützt. Wählen Sie in Ihren Sicherheitseinstellungen die mobile Bestätigung oder SMS.",
         "appValidationTimeout": "Die mobile Bestätigung wurde nicht rechtzeitig erteilt. Bitte beginnen Sie von vorn.",
         "appValidationCancelled": "Die mobile Bestätigung wurde in der App abgelehnt.",
         "authAttemptExpired": "Der Anmeldeversuch ist abgelaufen. Bitte beginnen Sie von vorn.",
@@ -2304,8 +2304,8 @@
       "errors": {
         "tooManyAttempts": "Zu viele Versuche. Bitte warten Sie, bevor Sie es erneut versuchen.",
         "invalidCredentials": "Ungültige Kundennummer oder ungültiges Passwort. Prüfen Sie auch die gewählte Bank. Die Bank hat den Zugang eventuell auch gesperrt: Prüfen Sie das auf ihrer Website, bevor Sie es erneut versuchen.",
-        "actionRequired": "Die Bank hat die Anmeldung ohne für Picsou lesbaren Grund abgelehnt oder verlangt eine Aktion auf ihrer Website (Bedingungen akzeptieren, Kontaktdaten ergänzen). Melden Sie sich einmal auf der Website an, um den Grund zu sehen, und versuchen Sie es dann erneut.",
-        "mfaTypeUnsupported": "Die Website hat einen Digipass oder Safetrans verlangt, den Picsou nicht unterstützt. Wählen Sie in Ihren Sicherheitseinstellungen die mobile Bestätigung oder SMS.",
+        "actionRequired": "Die Bank hat die Anmeldung ohne für Balthazar lesbaren Grund abgelehnt oder verlangt eine Aktion auf ihrer Website (Bedingungen akzeptieren, Kontaktdaten ergänzen). Melden Sie sich einmal auf der Website an, um den Grund zu sehen, und versuchen Sie es dann erneut.",
+        "mfaTypeUnsupported": "Die Website hat einen Digipass oder Safetrans verlangt, den Balthazar nicht unterstützt. Wählen Sie in Ihren Sicherheitseinstellungen die mobile Bestätigung oder SMS.",
         "appValidationTimeout": "Die mobile Bestätigung wurde nicht rechtzeitig erteilt. Bitte beginnen Sie von vorn.",
         "appValidationCancelled": "Die mobile Bestätigung wurde in der App abgelehnt.",
         "authAttemptExpired": "Der Anmeldeversuch ist abgelaufen. Bitte beginnen Sie von vorn.",
@@ -2364,7 +2364,7 @@
         "label": "Automatische Wiederverbindung",
         "login": "American-Express-Benutzerkennung",
         "password": "American-Express-Passwort",
-        "notice": "Auf diesem Server verschlüsselt. Picsou gibt es auf der American-Express-Seite ein, wenn die Sitzung abgelaufen ist. Gelöscht, wenn American Express es ablehnt. Verlangt American Express einen Einmalcode, endet der automatische Versuch und Sie melden sich selbst wieder an.",
+        "notice": "Auf diesem Server verschlüsselt. Balthazar gibt es auf der American-Express-Seite ein, wenn die Sitzung abgelaufen ist. Gelöscht, wenn American Express es ablehnt. Verlangt American Express einen Einmalcode, endet der automatische Versuch und Sie melden sich selbst wieder an.",
         "save": "Speichern",
         "saving": "Wird gespeichert…",
         "error": "Die automatische Wiederverbindung konnte nicht geändert werden. Bitte erneut versuchen."
@@ -2373,7 +2373,7 @@
       "recoveringHistory": "Verlauf wird abgerufen…",
       "webview": {
         "remoteWaiting": "Melde dich im Browser unten an.",
-        "hint": "Melde dich direkt im offiziellen American Express Portal in einem eigenen Fenster an. Picsou sieht deine Zugangsdaten nie.",
+        "hint": "Melde dich direkt im offiziellen American Express Portal in einem eigenen Fenster an. Balthazar sieht deine Zugangsdaten nie.",
         "connect": "Bei Amex anmelden",
         "reconnect": "Amex erneut verbinden",
         "waiting": "Melde dich im gerade geöffneten American Express-Fenster an…",
@@ -2398,7 +2398,7 @@
         "harvesting": "Fetching your accounts… ({{count}} found)"
       },
       "errors": {
-        "humanVerificationRequired": "Revolut verlangt einen Menschlichkeitsnachweis (Captcha), den Picsou nicht für dich erledigen kann. Die Anmeldung kann nicht fortgesetzt werden. Versuche es später erneut.",
+        "humanVerificationRequired": "Revolut verlangt einen Menschlichkeitsnachweis (Captcha), den Balthazar nicht für dich erledigen kann. Die Anmeldung kann nicht fortgesetzt werden. Versuche es später erneut.",
         "upstreamFormatChanged": "Die Anmeldung hat nicht geklappt. Versuche es erneut.",
         "authAttemptExpired": "Der Anmeldeversuch ist abgelaufen. Bitte versuche es erneut.",
         "sessionExpired": "Deine Revolut-Sitzung ist abgelaufen. Bitte verbinde dich erneut.",
@@ -2417,7 +2417,7 @@
       },
       "webview": {
         "remoteWaiting": "Melde dich im Browser unten an.",
-        "hint": "Melde dich direkt im offiziellen Revolut Webportal in einem eigenen Fenster an. Picsou sieht deine Zugangsdaten nie.",
+        "hint": "Melde dich direkt im offiziellen Revolut Webportal in einem eigenen Fenster an. Balthazar sieht deine Zugangsdaten nie.",
         "connect": "Bei Revolut anmelden",
         "reconnect": "Revolut erneut verbinden",
         "waiting": "Melde dich im gerade geöffneten Revolut-Fenster an…",
@@ -2443,7 +2443,7 @@
       "syncSuccess": "CORUM-Synchronisierung abgeschlossen.",
       "clearSession": "Trennen",
       "remember": "Meine Zugangsdaten speichern (verschlüsselt)",
-      "credentialsRemembered": "Zugangsdaten gespeichert (verschlüsselt): Picsou meldet sich selbst neu an, wenn die Sitzung abläuft. Trennen, um sie zu löschen.",
+      "credentialsRemembered": "Zugangsdaten gespeichert (verschlüsselt): Balthazar meldet sich selbst neu an, wenn die Sitzung abläuft. Trennen, um sie zu löschen.",
       "noSession": "Keine aktive Sitzung",
       "sessionActive": "Sitzung aktiv",
       "scope": "Synchronisiert die SCPI-Anteile und die CORUM-Life-Lebensversicherungsverträge (Assurance-vie) Ihrer CORUM-Verträge (SCPI zum Rücknahmepreis, Lebensversicherung zum Bewertungswert). Ein Fonds ohne Konto erhält eines oder wird mit dem gleichnamigen SCPI-Konto verknüpft.",
@@ -2484,7 +2484,7 @@
       "clearSession": "Trennen",
       "noSession": "Keine aktive Sitzung",
       "sessionActive": "Sitzung aktiv",
-      "scope": "Zu den geplanten Zeiten aktualisiert Picsou Ihre Sofidy-SCPI-Anteile zum Rücknahmepreis, solange Ihre Sitzung gültig ist. Melden Sie sich nach Ablauf mit dem Code aus der E-Mail erneut an. Für einen Fonds ohne Konto sucht Picsou ein gleichnamiges SCPI-Konto oder legt eines an.",
+      "scope": "Zu den geplanten Zeiten aktualisiert Balthazar Ihre Sofidy-SCPI-Anteile zum Rücknahmepreis, solange Ihre Sitzung gültig ist. Melden Sie sich nach Ablauf mit dem Code aus der E-Mail erneut an. Für einen Fonds ohne Konto sucht Balthazar ein gleichnamiges SCPI-Konto oder legt eines an.",
       "errors": {
         "tooManyAttempts": "Zu viele Versuche. Bitte warten.",
         "invalidCredentials": "Ungültiger Sofidy-Partner-Code oder ungültiges Passwort.",
@@ -2536,14 +2536,14 @@
     },
     "louve": {
       "title": "Louve Invest",
-      "intro": "Picsou liest Ihr SCPI-Portfolio bei Louve Invest über die offizielle Verbindung von Louve. Sie erlauben den Lesezugriff auf der Seite von Louve: Picsou sieht Ihr Louve-Passwort nie.",
+      "intro": "Balthazar liest Ihr SCPI-Portfolio bei Louve Invest über die offizielle Verbindung von Louve. Sie erlauben den Lesezugriff auf der Seite von Louve: Balthazar sieht Ihr Louve-Passwort nie.",
       "connect": "Mit Louve Invest verbinden",
       "reconnect": "Erneut mit Louve Invest verbinden",
       "completing": "Verbindung wird abgeschlossen…",
       "sync": "Synchronisieren",
       "syncing": "Synchronisierung…",
       "disconnect": "Trennen",
-      "disconnectConfirm": "Picsou vergisst den Louve-Invest-Zugriff und bittet Louve, ihn zu widerrufen. Ihre SCPI-Konten bleiben erhalten.",
+      "disconnectConfirm": "Balthazar vergisst den Louve-Invest-Zugriff und bittet Louve, ihn zu widerrufen. Ihre SCPI-Konten bleiben erhalten.",
       "connected": "Verbunden",
       "notConnected": "Nicht verbunden",
       "needsReconnect": "Erneute Verbindung nötig",
@@ -2565,8 +2565,8 @@
         "formatChanged": "Das Datenformat von Louve Invest hat sich geändert. Ihre bestehenden Daten wurden beibehalten.",
         "invalidData": "Louve Invest hat widersprüchliche Daten geliefert. Ihre bestehenden Daten wurden beibehalten.",
         "serverError": "Louve Invest ist nicht erreichbar. Bitte erneut versuchen.",
-        "originNotAllowed": "Fügen Sie diese Picsou-Adresse unter Administration > Sicherheit zu den erlaubten Ursprüngen hinzu und verbinden Sie sich erneut. Louve Invest leitet Sie zu dieser Adresse zurück.",
-        "originNotSecure": "Louve Invest setzt voraus, dass Picsou über HTTPS erreichbar ist. Öffnen Sie Picsou über seine HTTPS-Adresse und verbinden Sie sich erneut."
+        "originNotAllowed": "Fügen Sie diese Balthazar-Adresse unter Administration > Sicherheit zu den erlaubten Ursprüngen hinzu und verbinden Sie sich erneut. Louve Invest leitet Sie zu dieser Adresse zurück.",
+        "originNotSecure": "Louve Invest setzt voraus, dass Balthazar über HTTPS erreichbar ist. Öffnen Sie Balthazar über seine HTTPS-Adresse und verbinden Sie sich erneut."
       }
     },
     "fortuneo": {
@@ -2615,11 +2615,11 @@
       "syncing": "Synchronisiere…",
       "syncSuccess": "Letzte Synchronisierung erfolgreich.",
       "clearSession": "Trennen",
-      "disconnectConfirm": "Die gespeicherte BNP-Paribas-/Hello-bank!-Sitzung aus Picsou löschen? Die Sitzung bei der Bank wird nicht beendet.",
+      "disconnectConfirm": "Die gespeicherte BNP-Paribas-/Hello-bank!-Sitzung aus Balthazar löschen? Die Sitzung bei der Bank wird nicht beendet.",
       "disconnectConfirmAction": "Sitzung löschen",
       "noSession": "Keine Sitzung",
       "sessionActive": "Sitzung aktiv",
-      "scope": "Importiert Girokonten, Sparprodukte, Depots (PEA, Wertpapierdepot) mit ihren Positionen, Lebensversicherung (nur Saldo) und Kredite, soweit die Website der Bank sie anzeigt. Produkte, die Picsou nicht kennt, werden aufgelistet, nie geraten.",
+      "scope": "Importiert Girokonten, Sparprodukte, Depots (PEA, Wertpapierdepot) mit ihren Positionen, Lebensversicherung (nur Saldo) und Kredite, soweit die Website der Bank sie anzeigt. Produkte, die Balthazar nicht kennt, werden aufgelistet, nie geraten.",
       "approvalPrompt": "Bestätige die Anmeldung in der mobilen App Deiner Bank.",
       "approvalHint": "Diese Seite wartet auf Deine Bestätigung und importiert dann Deine Konten. Wenn keine Benachrichtigung erscheint, prüfe das mit Clé Digitale verknüpfte Gerät oder öffne die Banking-App unter Vous, Clé Digitale, Opérations en attente.",
       "countdownLabel": "Verbleibende Zeit:",
@@ -2629,7 +2629,7 @@
       "sendCode": "Code senden",
       "sendingCode": "Sende…",
       "unsupportedTitle": "Nicht importierte Produkte",
-      "unsupportedHint": "Picsou importiert diese Produkte noch nicht. Angezeigt wird nur der Produktfamilien-Code.",
+      "unsupportedHint": "Balthazar importiert diese Produkte noch nicht. Angezeigt wird nur der Produktfamilien-Code.",
       "errors": {
         "invalidIdentifier": "Die Kundennummer muss 7 bis 10 Ziffern haben.",
         "invalidCredentials": "Die Bank hat diese Zugangsdaten abgelehnt. Warte, bevor Du es erneut versuchst.",
@@ -2637,7 +2637,7 @@
         "keypadChanged": "Die Anmeldeseite der Bank hat sich geändert. Es wurde nichts gesendet.",
         "keypadExpired": "Die Tastatur ist abgelaufen. Beginne neu.",
         "invalidPositions": "Die Tastatur-Antwort wurde abgelehnt. Beginne neu.",
-        "mfaUnsupported": "Dieser zweite Faktor wird von Picsou nicht unterstützt.",
+        "mfaUnsupported": "Dieser zweite Faktor wird von Balthazar nicht unterstützt.",
         "actionRequired": "Die Bank verlangt eine Aktion auf ihrer eigenen Website (Passwortwechsel oder Reaktivierung).",
         "rateLimited": "Zu viele Versuche. Warte, bevor Du es erneut versuchst.",
         "rateLimitedRetryAfter": "Zu viele Versuche. Versuche es in etwa {{minutes}} Min. erneut.",
@@ -2652,7 +2652,7 @@
       },
       "keypad": {
         "title": "Passwort anklicken",
-        "description": "Klicke die Tasten mit den sechs Ziffern Deines Passworts der Reihe nach an. Die Tasten werden von der Bank gemischt. Picsou sieht Deine Ziffern nicht.",
+        "description": "Klicke die Tasten mit den sechs Ziffern Deines Passworts der Reihe nach an. Die Tasten werden von der Bank gemischt. Balthazar sieht Deine Ziffern nicht.",
         "key": "Taste {{position}}",
         "entered": "{{count}} von 6 Ziffern eingegeben",
         "countdownLabel": "Verbleibende Zeit:",
@@ -2661,7 +2661,7 @@
         "validate": "Bestätigen"
       },
       "webview": {
-        "hint": "Melde Dich direkt im offiziellen Portal Deiner Bank in einem eigenen Fenster an. Picsou sieht Deine Zugangsdaten nie.",
+        "hint": "Melde Dich direkt im offiziellen Portal Deiner Bank in einem eigenen Fenster an. Balthazar sieht Deine Zugangsdaten nie.",
         "connect": "Bei {{brand}} anmelden",
         "reconnect": "{{brand}} erneut verbinden",
         "waiting": "Melde Dich im gerade geöffneten {{brand}}-Fenster an…",
@@ -2694,10 +2694,10 @@
   },
   "settings": {
     "install": {
-      "action": "Picsou installieren",
-      "mobile": "Öffne Picsou direkt vom Home-Bildschirm.",
-      "desktop": "Öffne Picsou in einem eigenen Fenster.",
-      "https": "Öffne Picsou über eine HTTPS-Adresse mit einem Zertifikat, dem dieses Gerät vertraut. Versuche es dann erneut.",
+      "action": "Balthazar installieren",
+      "mobile": "Öffne Balthazar direkt vom Home-Bildschirm.",
+      "desktop": "Öffne Balthazar in einem eigenen Fenster.",
+      "https": "Öffne Balthazar über eine HTTPS-Adresse mit einem Zertifikat, dem dieses Gerät vertraut. Versuche es dann erneut.",
       "ios": [
         "Tippe in Safari auf <strong>Teilen</strong>.",
         "Wähle <strong>Zum Home-Bildschirm</strong>.",
@@ -2880,7 +2880,7 @@
       "unlinkDesc": "Du kannst dich dann nicht mehr mit diesem {{provider}}-Konto anmelden.",
       "linkTitle": "{{provider}}-Konto verknüpfen",
       "linkDesc": "Bestätige deine Identität und melde dich dann mit dem {{provider}}-Konto an, das du verknüpfen möchtest.",
-      "linkMfaNote": "Wenn du dich mit {{provider}} anmeldest, fragt Picsou nicht nach deinem Authenticator-Code: Für den zweiten Faktor ist dann der Anmeldeanbieter zuständig. Die Passwort-Anmeldung fragt weiterhin nach dem Code, außer auf einem vertrauenswürdigen Gerät."
+      "linkMfaNote": "Wenn du dich mit {{provider}} anmeldest, fragt Balthazar nicht nach deinem Authenticator-Code: Für den zweiten Faktor ist dann der Anmeldeanbieter zuständig. Die Passwort-Anmeldung fragt weiterhin nach dem Code, außer auf einem vertrauenswürdigen Gerät."
     },
     "tabs": {
       "appearance": "Darstellung",
@@ -2920,7 +2920,7 @@
     "sessionsRevokeAllOthersTitle": "Andere Geräte abmelden",
     "sessionsRevokeAllOthersDesc": "Alle anderen aktiven Sitzungen werden abgemeldet und müssen sich erneut anmelden.",
     "archive": {
-      "cardDescription": "Exportieren Sie alles dieser Installation in eine verschlüsselte Datei, um es in einer anderen Picsou-Installation (Docker oder Desktop-App) wiederherzustellen.",
+      "cardDescription": "Exportieren Sie alles dieser Installation in eine verschlüsselte Datei, um es in einer anderen Balthazar-Installation (Docker oder Desktop-App) wiederherzustellen.",
       "button": "Archiv exportieren",
       "title": "Archiv exportieren",
       "description": "Eine mit einer Passphrase verschlüsselte Datei: Daten, Einstellungen, Bankverbindungen und Verschlüsselungsschlüssel.",
@@ -2981,7 +2981,7 @@
     "secretWarning": "Der vollständige Schlüssel wird nur dieses eine Mal angezeigt. Bewahre ihn sicher auf — du kannst ihn später nicht mehr einsehen.",
     "done": "Fertig",
     "connectTitle": "Einen Assistenten verbinden",
-    "connectIntro": "Füge Picsou mit dem Befehl unten zu deinem Assistenten hinzu. Jeder andere MCP-Client verbindet sich mit der Serveradresse und einem Schlüssel als Bearer-Token.",
+    "connectIntro": "Füge Balthazar mit dem Befehl unten zu deinem Assistenten hinzu. Jeder andere MCP-Client verbindet sich mit der Serveradresse und einem Schlüssel als Bearer-Token.",
     "connectEndpointLabel": "Adresse des MCP-Servers",
     "connectClientLabel": "Dein Assistent",
     "connectQuickTitle": "Schnellverbindung",
@@ -3106,7 +3106,7 @@
     "copySecret": "Schlüssel kopieren",
     "revokedOn": "Widerrufen am {{value}}",
     "expiredOn": "Abgelaufen am {{value}}",
-    "connectHttpsWarningDetail": "Ein an diese Adresse gesendeter Schlüssel ginge unverschlüsselt über das Netzwerk. Stelle Picsou über HTTPS bereit, bevor du einen Assistenten verbindest.",
+    "connectHttpsWarningDetail": "Ein an diese Adresse gesendeter Schlüssel ginge unverschlüsselt über das Netzwerk. Stelle Balthazar über HTTPS bereit, bevor du einen Assistenten verbindest.",
     "nameRequired": "Gib ihr einen Namen.",
     "scopeRequired": "Ein Schlüssel ohne Berechtigung könnte nichts tun."
   },
@@ -3122,7 +3122,7 @@
       "never1": "Konten, Kontostände, Transaktionen, Beträge oder IBANs",
       "never2": "Namen, E-Mail-Adressen, Benutzernamen oder IP-Adressen",
       "never3": "Jegliche Kennung von Benutzer, Gerät oder Sitzung",
-      "tunnel": "Berichte laufen über deinen eigenen Picsou-Server, der sie vor der Weiterleitung erneut bereinigt.",
+      "tunnel": "Berichte laufen über deinen eigenen Balthazar-Server, der sie vor der Weiterleitung erneut bereinigt.",
       "tunnelDesktop": "Berichte werden vor dem Versand lokal auf deinem Gerät bereinigt.",
       "enable": "Aktivieren",
       "decline": "Nein danke",
@@ -3143,15 +3143,15 @@
     "security": {
       "title": "Zugriff auf die Seite",
       "originsLabel": "Erlaubte Adressen",
-      "originsHint": "Die Adresse, die du eingibst, um Picsou zu öffnen, etwa https://picsou.example.com. Eine Seite von einer anderen Adresse kann deine Sitzung nicht nutzen.",
+      "originsHint": "Die Adresse, die du eingibst, um Balthazar zu öffnen, etwa https://picsou.example.com. Eine Seite von einer anderen Adresse kann deine Sitzung nicht nutzen.",
       "originLabel": "Adresse {{index}}",
       "originRemove": "Adresse {{index}} entfernen",
       "originAdd": "Adresse hinzufügen",
       "originsInvalid": "Jede Adresse beginnt mit https:// oder http://, ohne „*“, und mindestens eine ist nötig.",
       "secureCookiesLabel": "Sitzung nur über HTTPS",
-      "secureCookiesHint": "Einschalten, wenn Picsou über HTTPS ausgeliefert wird: Der Browser sendet die Sitzung dann nicht mehr über eine unverschlüsselte Verbindung.",
+      "secureCookiesHint": "Einschalten, wenn Balthazar über HTTPS ausgeliefert wird: Der Browser sendet die Sitzung dann nicht mehr über eine unverschlüsselte Verbindung.",
       "secureCookiesHttpWarning": "Diese Seite ist über HTTP geöffnet",
-      "secureCookiesHttpWarningDetail": "Mit dieser Einstellung schlägt die nächste Anmeldung von dieser Adresse fehl. Öffne Picsou über HTTPS, bevor du sie einschaltest.",
+      "secureCookiesHttpWarningDetail": "Mit dieser Einstellung schlägt die nächste Anmeldung von dieser Adresse fehl. Öffne Balthazar über HTTPS, bevor du sie einschaltest.",
       "saved": "Zugriff auf die Seite gespeichert.",
       "advanced": "Erweitert",
       "reloadFromEnvHint": "Ersetzt die Liste durch die Umgebungsvariable ALLOWED_ORIGINS des Servers, etwa nachdem die öffentliche Adresse geändert wurde.",
@@ -3160,7 +3160,7 @@
     },
     "enableBanking": {
       "title": "Enable Banking",
-      "description": "Der Dienst, der Picsou mit deiner Zustimmung mit deinen Banken verbindet, wie es die europäischen Regeln erlauben. Für die private Nutzung ist er kostenlos.",
+      "description": "Der Dienst, der Balthazar mit deiner Zustimmung mit deinen Banken verbindet, wie es die europäischen Regeln erlauben. Für die private Nutzung ist er kostenlos.",
       "stepsLabel": "Schritte der Einrichtung von Enable Banking",
       "ready": "Enable Banking ist bereit.",
       "readyDetail": "Deine Banken können gesucht und synchronisiert werden.",
@@ -3181,8 +3181,8 @@
       },
       "key": {
         "title": "Der Schlüssel der Anwendung",
-        "description": "Die Datei, die Enable Banking beim Erstellen der Anwendung heruntergeladen hat, nach ihrer ID benannt. Picsou bewahrt sie auf deinem Server auf, um seine Anfragen zu signieren.",
-        "present": "Picsou hat den Schlüssel der Anwendung. Eine andere Datei ersetzt ihn.",
+        "description": "Die Datei, die Enable Banking beim Erstellen der Anwendung heruntergeladen hat, nach ihrer ID benannt. Balthazar bewahrt sie auf deinem Server auf, um seine Anfragen zu signieren.",
+        "present": "Balthazar hat den Schlüssel der Anwendung. Eine andere Datei ersetzt ihn.",
         "file": "Schlüsseldatei",
         "choose": "Schlüsseldatei auswählen",
         "imported": "Schlüssel der Anwendung importiert.",
@@ -3192,8 +3192,8 @@
         "pasteHint": "Zum Einfügen, wenn die Datei nicht auf diesem Gerät ist.",
         "pasteImport": "Schlüssel importieren",
         "pasteError": "Dieser Text ist kein Enable-Banking-Schlüssel. Füge den ganzen Inhalt der Datei ein, die beim Erstellen der Anwendung heruntergeladen wurde.",
-        "serverTitle": "Von Picsou erstellter Schlüssel",
-        "serverBody": "Nur wenn du den Schlüssel der Anwendung selbst registrierst: Picsou erstellt ihn auf deinem Server, und du fügst seinen öffentlichen Teil in die Enable-Banking-Anwendung ein.",
+        "serverTitle": "Von Balthazar erstellter Schlüssel",
+        "serverBody": "Nur wenn du den Schlüssel der Anwendung selbst registrierst: Balthazar erstellt ihn auf deinem Server, und du fügst seinen öffentlichen Teil in die Enable-Banking-Anwendung ein.",
         "generate": "Schlüssel auf dem Server erstellen",
         "showPublic": "Öffentlichen Teil des Schlüssels anzeigen",
         "uploadInstruction": "Füge diesen Block in der Enable-Banking-Anwendung dort ein, wo der öffentliche Schlüssel hingehört.",
@@ -3207,9 +3207,9 @@
       "add": "Mitglied hinzufügen",
       "addDescription": "Jedes Mitglied hat eigene Konten und Ziele.",
       "displayName": "Name",
-      "accessLabel": "Zugang zu Picsou",
+      "accessLabel": "Zugang zu Balthazar",
       "accessLogin": "Mit eigenem Zugang",
-      "accessLoginHint": "Picsou erstellt einen Aktivierungslink zum Weitergeben, über den ein Passwort gewählt wird.",
+      "accessLoginHint": "Balthazar erstellt einen Aktivierungslink zum Weitergeben, über den ein Passwort gewählt wird.",
       "accessManaged": "Von dir verwaltetes Profil",
       "accessManagedHint": "Ohne Anmeldung: Du führst die Konten aus deiner Sitzung. Ein Zugang kann später erstellt werden.",
       "you": "(du)",
@@ -3222,7 +3222,7 @@
       "methodPassword": "Passwort",
       "mfaOn": "Zwei-Faktor-Authentifizierung aktiv",
       "pendingHint": "Der Aktivierungslink wurde noch nicht genutzt.",
-      "managedHint": "Kein Zugang zu Picsou: Du verwaltest die Konten.",
+      "managedHint": "Kein Zugang zu Balthazar: Du verwaltest die Konten.",
       "createLogin": "Zugang erstellen",
       "regenerateLink": "Neuer Aktivierungslink",
       "resetPassword": "Passwort zurücksetzen",
@@ -3333,7 +3333,7 @@
       "addTime": "Uhrzeit hinzufügen",
       "removeTime": "Uhrzeit {{index}} entfernen",
       "snapshotsNote": "Kontostände werden weiterhin einmal täglich erfasst, direkt nach der ersten Synchronisation.",
-      "quotaNote": "Banken erlauben meist vier automatische Zugriffe pro Tag und Konto: Picsou führt höchstens vier automatische Synchronisationen pro Tag aus, die beim Start eingeschlossen.",
+      "quotaNote": "Banken erlauben meist vier automatische Zugriffe pro Tag und Konto: Balthazar führt höchstens vier automatische Synchronisationen pro Tag aus, die beim Start eingeschlossen.",
       "invalid": "Fülle jede Uhrzeit aus und verwende jede nur einmal.",
       "saved": "Synchronisationszeiten gespeichert"
     },
@@ -3357,25 +3357,25 @@
   },
   "error": {
     "connecting": "Verbindung zum Server wird hergestellt…",
-    "connectingDesktop": "Picsou wird gestartet…",
+    "connectingDesktop": "Balthazar wird gestartet…",
     "noConnection": "Keine Verbindung zum Server möglich",
-    "noConnectionDesktop": "Picsou antwortet nicht",
+    "noConnectionDesktop": "Balthazar antwortet nicht",
     "noConnectionDesc": "Stelle sicher, dass der Server läuft, und versuche es erneut.",
-    "noConnectionDescDesktop": "Die lokale Picsou-Engine antwortet noch nicht. Versuche es gleich noch einmal oder starte die App neu.",
+    "noConnectionDescDesktop": "Die lokale Balthazar-Engine antwortet noch nicht. Versuche es gleich noch einmal oder starte die App neu.",
     "degradedMode": "Der Server antwortet nicht",
-    "degradedModeDesktop": "Die lokale Picsou-Engine antwortet nicht",
-    "notFound": "Diese Adresse führt zu keiner Picsou-Seite. Der Link ist vielleicht veraltet oder falsch abgeschrieben.",
+    "degradedModeDesktop": "Die lokale Balthazar-Engine antwortet nicht",
+    "notFound": "Diese Adresse führt zu keiner Balthazar-Seite. Der Link ist vielleicht veraltet oder falsch abgeschrieben.",
     "backToDashboard": "Zur Startseite",
-    "forbidden": "Dein Konto hat keinen Zugriff auf diese Seite. Frag eine Person mit Administratorrechten in Picsou, wenn du sie brauchst.",
+    "forbidden": "Dein Konto hat keinen Zugriff auf diese Seite. Frag eine Person mit Administratorrechten in Balthazar, wenn du sie brauchst.",
     "serverError": "Auf dem Server ist ein Fehler aufgetreten. Versuche es gleich noch einmal.",
     "crashTitle": "Etwas ist schiefgelaufen",
-    "crashDesc": "Picsou ist auf einen unerwarteten Fehler gestoßen. Lade die Seite neu, um weiterzumachen.",
-    "chunkDesc": "Ein Teil von Picsou konnte nicht geladen werden. Lade die Seite neu. Erscheint diese Meldung wieder, leere den Cache der Website in deinem Browser oder deaktiviere seine Erweiterungen.",
+    "crashDesc": "Balthazar ist auf einen unerwarteten Fehler gestoßen. Lade die Seite neu, um weiterzumachen.",
+    "chunkDesc": "Ein Teil von Balthazar konnte nicht geladen werden. Lade die Seite neu. Erscheint diese Meldung wieder, leere den Cache der Website in deinem Browser oder deaktiviere seine Erweiterungen.",
     "reload": "Seite neu laden",
     "degradedModeHint": "Die angezeigten Zahlen sind womöglich nicht aktuell, und manche Aktionen schlagen fehl, bis die Verbindung wiederhergestellt ist.",
     "notFoundTitle": "Seite nicht gefunden",
     "forbiddenTitle": "Eingeschränkter Zugriff",
-    "serverErrorTitle": "Picsou konnte nicht antworten",
+    "serverErrorTitle": "Balthazar konnte nicht antworten",
     "serverErrorCode": "Fehlercode: {{code}}."
   },
   "family": {
@@ -3443,7 +3443,7 @@
       "Hola"
     ],
     "intro": {
-      "title": "Willkommen bei Picsou",
+      "title": "Willkommen bei Balthazar",
       "subtitle": "Deine Konten, Geldanlagen und dein Vermögen auf einem Dashboard, gehostet bei dir.",
       "cta": "Los geht's",
       "language": "Sprache",
@@ -3451,20 +3451,20 @@
     },
     "admin": {
       "title": "Erstelle dein Admin-Konto",
-      "subtitle": "Das ist das erste und einzige erforderliche Konto bei Picsou. Weitere Mitglieder kannst du später über die Einstellungen einladen.",
+      "subtitle": "Das ist das erste und einzige erforderliche Konto bei Balthazar. Weitere Mitglieder kannst du später über die Einstellungen einladen.",
       "username": "Benutzername",
       "usernameHint": "Mindestens 3 Zeichen: Buchstaben, Ziffern, Punkte, Bindestriche.",
       "password": "Passwort",
       "passwordHint": "Mindestens 8 Zeichen.",
       "displayName": "Anzeigename",
-      "displayNameHint": "Der Name, den Picsou für dich anzeigt. Ohne ihn dein Benutzername.",
+      "displayNameHint": "Der Name, den Balthazar für dich anzeigt. Ohne ihn dein Benutzername.",
       "avatarColor": "Avatar-Farbe",
       "avatarColorInvalid": "Wähle eine der angebotenen Farben.",
       "cta": "Konto erstellen",
       "submitError": "Das Konto konnte nicht erstellt werden. Versuche es erneut.",
       "showPassword": "Passwort anzeigen",
       "hidePassword": "Passwort verbergen",
-      "ssoHint": "Der Administrator von Picsou meldet sich mit {{provider}} an. Verwende ein Konto aus der Administratorengruppe.",
+      "ssoHint": "Der Administrator von Balthazar meldet sich mit {{provider}} an. Verwende ein Konto aus der Administratorengruppe.",
       "ssoContinue": "Weiter mit {{provider}}",
       "ssoMisconfigured": "Zum Anlegen des Administrators ist Single Sign-on erforderlich, aber seine Einstellungen sind ungültig. Prüfe die Serverprotokolle.",
       "strength": {
@@ -3484,22 +3484,22 @@
     },
     "security": {
       "title": "Sicherheit",
-      "subtitle": "Picsou hat diese Einstellungen anhand der Adresse dieser Seite ausgefüllt. Du kannst sie jederzeit in der Administration ändern.",
+      "subtitle": "Balthazar hat diese Einstellungen anhand der Adresse dieser Seite ausgefüllt. Du kannst sie jederzeit in der Administration ändern.",
       "originsLabel": "Erlaubte Adressen",
-      "originsHint": "Die Adresse, die du eingibst, um Picsou zu öffnen, etwa https://picsou.example.com. Eine Seite von einer anderen Adresse kann deine Sitzung nicht nutzen.",
+      "originsHint": "Die Adresse, die du eingibst, um Balthazar zu öffnen, etwa https://picsou.example.com. Eine Seite von einer anderen Adresse kann deine Sitzung nicht nutzen.",
       "originAdd": "Adresse hinzufügen",
       "originRemove": "Adresse {{index}} entfernen",
       "originRequired": "Mindestens eine Adresse ist nötig.",
       "originFormat": "Eine Adresse beginnt mit https:// oder http://, ohne „*“.",
       "secureCookiesLabel": "Sitzung nur über HTTPS",
-      "secureCookiesHint": "Aktivieren, wenn Picsou über HTTPS ausgeliefert wird: Der Browser sendet die Sitzung dann nicht mehr über eine unverschlüsselte Verbindung.",
+      "secureCookiesHint": "Aktivieren, wenn Balthazar über HTTPS ausgeliefert wird: Der Browser sendet die Sitzung dann nicht mehr über eine unverschlüsselte Verbindung.",
       "cta": "Weiter",
       "submitError": "Die Sicherheitseinstellungen konnten nicht gespeichert werden. Versuche es erneut.",
       "originLabel": "Adresse {{index}}"
     },
     "integrations": {
       "title": "Verbinde deine Konten",
-      "subtitle": "Wähle die Dienste, aus denen Picsou deine Konten lesen soll. Du kannst später welche hinzufügen oder entfernen.",
+      "subtitle": "Wähle die Dienste, aus denen Balthazar deine Konten lesen soll. Du kannst später welche hinzufügen oder entfernen.",
       "continue": "Weiter",
       "skipAll": "Diesen Schritt überspringen",
       "cards": {
@@ -3546,8 +3546,8 @@
       },
       "hint": {
         "none": "Noch nichts zu verbinden? Du kannst das später in den Einstellungen tun.",
-        "some_one": "{{count}} Dienst ausgewählt. Picsou führt dich danach durch die Verbindung.",
-        "some_other": "{{count}} Dienste ausgewählt. Picsou führt dich danach nacheinander durch die Verbindungen."
+        "some_one": "{{count}} Dienst ausgewählt. Balthazar führt dich danach durch die Verbindung.",
+        "some_other": "{{count}} Dienste ausgewählt. Balthazar führt dich danach nacheinander durch die Verbindungen."
       },
       "searchPlaceholder": "Bank, Broker, Plattform…",
       "categoriesLabel": "Arten von Diensten",
@@ -3568,7 +3568,7 @@
       "back": "Zurück",
       "continue": "Weiter",
       "appIdFormat": "Diese ID hat nicht die richtige Form. Kopiere sie unverändert aus dem Control Panel: 32 Zeichen, mit oder ohne Bindestriche.",
-      "redirectFormat": "Picsou kann die Rücksprungadresse nicht aus der Adresse dieser Seite bilden. Öffne Picsou über eine Adresse mit http:// oder https://.",
+      "redirectFormat": "Balthazar kann die Rücksprungadresse nicht aus der Adresse dieser Seite bilden. Öffne Balthazar über eine Adresse mit http:// oder https://.",
       "explain": {
         "title": "Enable Banking",
         "haveAccount": "Ich habe schon ein Enable Banking-Konto",
@@ -3591,7 +3591,7 @@
       },
       "keypair": {
         "uploadedCta": "Öffentlicher Teil registriert",
-        "error": "Picsou konnte den Schlüssel nicht erstellen",
+        "error": "Balthazar konnte den Schlüssel nicht erstellen",
         "importedDetail": "Mehr muss nicht an Enable Banking gehen.",
         "required": "Wähle die Schlüsseldatei, die beim Anlegen der Anwendung heruntergeladen wurde, oder öffne „Erweitert“."
       },
@@ -3604,18 +3604,18 @@
         "desktopNote": "Diese feste HTTPS-Adresse muss weder existieren noch erreichbar sein: Picsou Desktop fängt die Rückkehr von der Bank direkt im Anmeldefenster ab.",
         "checklistTitle": "Die Felder des Formulars",
         "environment": "Umgebung: Production. Sandbox bietet nur fiktive Testbanken.",
-        "name": "Name: Picsou oder ein Name, den du wiedererkennst.",
-        "description": "Beschreibung, zum Beispiel: „Persönliche Nutzung, Zusammenführung meiner eigenen Konten in einer selbst gehosteten Picsou-Instanz“.",
+        "name": "Name: Balthazar oder ein Name, den du wiedererkennst.",
+        "description": "Beschreibung, zum Beispiel: „Persönliche Nutzung, Zusammenführung meiner eigenen Konten in einer selbst gehosteten Balthazar-Instanz“.",
         "email": "E-Mail für Datenschutzfragen: deine eigene Kontaktadresse.",
         "policyUrls": "Privacy URL und Terms URL sind Pflichtfelder. Prüfe für eine persönliche Instanz die folgenden Repository-Links als mögliche Werte. Verwende URLs, die deine eigene Nutzung beschreiben.",
         "keyMethod": "Behalte „Generate in the browser (using SubtleCrypto) and export private key“ bei. Registriere die Anwendung und bewahre die heruntergeladene Datei <application-id>.pem für den Import auf.",
         "activationTitle": "Aktiviere die Anwendung, bevor du fortfährst",
         "activationBody": "Eine neue Production-Anwendung ist Inactive. Wähle „Activate by linking accounts“ und autorisiere deine eigenen Bankkonten. Wähle nicht „Request activation“, das ist der kommerzielle Weg.",
-        "restrictedMode": "Im eingeschränkten Modus sind nur Konten zugänglich, die im Enable Banking Control Panel mit dieser Anwendung verknüpft sind. Bevor du später eine weitere Bank in Picsou hinzufügst, verknüpfe dort zuerst deren Konten."
+        "restrictedMode": "Im eingeschränkten Modus sind nur Konten zugänglich, die im Enable Banking Control Panel mit dieser Anwendung verknüpft sind. Bevor du später eine weitere Bank in Balthazar hinzufügst, verknüpfe dort zuerst deren Konten."
       },
       "test": {
         "title": "Teste die Verbindung",
-        "body": "Picsou schickt Enable Banking eine Anfrage mit der gespeicherten Anwendung und dem Schlüssel, um zu prüfen, ob alles funktioniert.",
+        "body": "Balthazar schickt Enable Banking eine Anfrage mit der gespeicherten Anwendung und dem Schlüssel, um zu prüfen, ob alles funktioniert.",
         "run": "Test starten",
         "success": "Enable Banking antwortet",
         "retry": "Test wiederholen",
@@ -3628,14 +3628,14 @@
           "network": "Wir konnten Enable Banking nicht erreichen. Prüfe deine Netzwerkverbindung und versuche es erneut.",
           "unknown": "Etwas ist schiefgelaufen. Sieh in die Server-Logs, wenn du mehr Details brauchst."
         },
-        "successBody": "Deine Bankkonten verknüpfst du in Picsou, sobald die Einrichtung abgeschlossen ist.",
+        "successBody": "Deine Bankkonten verknüpfst du in Balthazar, sobald die Einrichtung abgeschlossen ist.",
         "failed": "Der Test ist fehlgeschlagen"
       },
       "redirectInvalid": "Die Rücksprungadresse ist ungültig"
     },
     "bourso": {
       "title": "BoursoBank",
-      "body": "Picsou liest deine BoursoBank-Konten über einen eigenen Konnektor. Zuerst prüft es, ob er antwortet.",
+      "body": "Balthazar liest deine BoursoBank-Konten über einen eigenen Konnektor. Zuerst prüft es, ob er antwortet.",
       "pinging": "Konnektor wird geprüft…",
       "ok": "Der BoursoBank-Konnektor antwortet.",
       "downTitle": "Der BoursoBank-Konnektor antwortet nicht",
@@ -3648,31 +3648,31 @@
     "bourseDirect": {
       "title": "Bourse Direct",
       "body": "Melde dich nach der Einrichtung mit deinen Bourse-Direct-Zugangsdaten und dem 6-stelligen Sicherheitscode an.",
-      "tip": "Picsou speichert nur eine verschlüsselte Sitzung. Passwort und 2FA-Code werden nie gespeichert. Importierte Konten bleiben ihrem PEA- oder Wertpapierkonto zugeordnet.",
+      "tip": "Balthazar speichert nur eine verschlüsselte Sitzung. Passwort und 2FA-Code werden nie gespeichert. Importierte Konten bleiben ihrem PEA- oder Wertpapierkonto zugeordnet.",
       "cta": "Bourse Direct aktivieren",
       "skip": "Bourse Direct nicht aktivieren"
     },
     "tr": {
       "title": "Trade Republic",
-      "body": "Hier gibt es nichts zu konfigurieren: Du meldest dich mit deinen Trade-Republic-Zugangsdaten an, wenn du das Konto in Picsou hinzufügst.",
+      "body": "Hier gibt es nichts zu konfigurieren: Du meldest dich mit deinen Trade-Republic-Zugangsdaten an, wenn du das Konto in Balthazar hinzufügst.",
       "tip": "Öffne nach der Einrichtung Konten, klicke auf Konto hinzufügen und wähle Trade Republic.",
       "cta": "Verstanden",
       "skip": "Trade Republic nicht aktivieren"
     },
     "finary": {
       "title": "Finary",
-      "body": "Jetzt gibt es nichts zu konfigurieren: Du meldest dich mit deinem Finary-Konto an, wenn du es in Picsou hinzufügst. TOTP-Codes werden beim Hinzufügen abgefragt, falls dein Konto sie erfordert.",
+      "body": "Jetzt gibt es nichts zu konfigurieren: Du meldest dich mit deinem Finary-Konto an, wenn du es in Balthazar hinzufügst. TOTP-Codes werden beim Hinzufügen abgefragt, falls dein Konto sie erfordert.",
       "tip": "Öffne nach der Einrichtung Konten, klicke auf Konto hinzufügen und wähle Finary.",
       "cta": "Verstanden",
       "skip": "Finary nicht aktivieren"
     },
     "crypto": {
       "title": "Krypto-Börsen",
-      "body": "Picsou liest deine Krypto-Börsen mit den Zugriffsschlüsseln, die du ihm gibst, und verschlüsselt sie mit einem Schlüssel, der auf deinem Server bleibt.",
+      "body": "Balthazar liest deine Krypto-Börsen mit den Zugriffsschlüsseln, die du ihm gibst, und verschlüsselt sie mit einem Schlüssel, der auf deinem Server bleibt.",
       "generateCta": "Erneut versuchen",
       "generating": "Schlüssel wird vorbereitet…",
       "existed": "Der Verschlüsselungsschlüssel ist bereit.",
-      "created": "Picsou hat den Verschlüsselungsschlüssel erstellt.",
+      "created": "Balthazar hat den Verschlüsselungsschlüssel erstellt.",
       "pathLabel": "Gespeichert unter",
       "continue": "Weiter",
       "skip": "Diesen Schritt überspringen",
@@ -3680,7 +3680,7 @@
       "errorTitle": "Der Verschlüsselungsschlüssel ist nicht bereit"
     },
     "complete": {
-      "title": "Picsou ist bereit",
+      "title": "Balthazar ist bereit",
       "subtitle": "Willkommen, {{name}}.",
       "summaryTitle": "Verbundene Dienste",
       "noIntegrations": "Noch ist kein Dienst verbunden. Du kannst welche in den Einstellungen hinzufügen.",
@@ -3700,28 +3700,28 @@
     "fortuneo": {
       "title": "Fortuneo",
       "body": "Melde dich nach der Einrichtung mit deinen Fortuneo-Zugangsdaten und dem 6-stelligen Sicherheitscode an.",
-      "tip": "Picsou speichert nur eine verschlüsselte Sitzung. Passwort und 2FA-Code werden nie gespeichert. Importierte Konten bleiben ihrem PEA-, Wertpapier- oder Girokonto zugeordnet.",
+      "tip": "Balthazar speichert nur eine verschlüsselte Sitzung. Passwort und 2FA-Code werden nie gespeichert. Importierte Konten bleiben ihrem PEA-, Wertpapier- oder Girokonto zugeordnet.",
       "cta": "Fortuneo aktivieren",
       "skip": "Fortuneo nicht aktivieren"
     },
     "lbp": {
       "title": "La Banque Postale",
       "body": "Verbinde dein Konto nach der Einrichtung, indem du Konten öffnest und auf Konto hinzufügen klickst. Du gibst deine Kennung ein und dann deine sechs Ziffern auf der Tastatur der Bank.",
-      "tip": "Picsou speichert nur eine verschlüsselte Sitzung und, wenn du es möchtest, deine Kennung. Passwort und Tastenpositionen werden nie gespeichert.",
+      "tip": "Balthazar speichert nur eine verschlüsselte Sitzung und, wenn du es möchtest, deine Kennung. Passwort und Tastenpositionen werden nie gespeichert.",
       "cta": "La Banque Postale aktivieren",
       "skip": "La Banque Postale nicht aktivieren"
     },
     "bnp": {
       "title": "BNP Paribas und Hello bank!",
       "body": "Verbinde dein Konto nach der Einrichtung über Konten und Konto hinzufügen. Du meldest dich direkt bei deiner Bank an.",
-      "tip": "Picsou speichert nur eine verschlüsselte Sitzung. Dein Passwort wird niemals gespeichert.",
+      "tip": "Balthazar speichert nur eine verschlüsselte Sitzung. Dein Passwort wird niemals gespeichert.",
       "cta": "BNP Paribas aktivieren",
       "skip": "BNP Paribas überspringen"
     },
     "archive": {
-      "entry": "Ich nutze Picsou bereits",
-      "title": "Meine Picsou-Daten wiederherstellen",
-      "description": "Wählen Sie ein verschlüsseltes Archiv aus einer anderen Picsou-Installation und geben Sie dessen Passphrase ein.",
+      "entry": "Ich nutze Balthazar bereits",
+      "title": "Meine Balthazar-Daten wiederherstellen",
+      "description": "Wählen Sie ein verschlüsseltes Archiv aus einer anderen Balthazar-Installation und geben Sie dessen Passphrase ein.",
       "willRestore": "Ihre Daten, Einstellungen und Bankverbindungen werden wiederhergestellt.",
       "willSignIn": "Anschließend melden Sie sich mit dem Konto an, das Sie zuvor genutzt haben.",
       "willRestart": "Der Server startet neu, um das Archiv anzuwenden. Das dauert einen Moment.",
@@ -3739,8 +3739,8 @@
       },
       "restarting": {
         "title": "Import läuft",
-        "body": "Picsou startet neu, um das Archiv anzuwenden. Diese Seite aktualisiert sich selbst, lassen Sie sie geöffnet.",
-        "bodyDesktop": "Picsou startet neu, um das Archiv anzuwenden. Das Fenster kann sich schließen und von selbst wieder öffnen.",
+        "body": "Balthazar startet neu, um das Archiv anzuwenden. Diese Seite aktualisiert sich selbst, lassen Sie sie geöffnet.",
+        "bodyDesktop": "Balthazar startet neu, um das Archiv anzuwenden. Das Fenster kann sich schließen und von selbst wieder öffnen.",
         "applying": "Archiv wird angewendet…",
         "waiting": "Der Server startet neu, wir warten auf seine Antwort…"
       },
@@ -3757,18 +3757,18 @@
       },
       "timeout": {
         "title": "Der Server antwortet noch nicht",
-        "body": "Der Neustart dauert länger als erwartet. Prüfen Sie, ob der Picsou-Container läuft, und prüfen Sie dann erneut.",
-        "bodyDesktop": "Der Neustart dauert länger als erwartet. Bleibt das Fenster leer, schließen und öffnen Sie Picsou neu und prüfen Sie dann erneut.",
+        "body": "Der Neustart dauert länger als erwartet. Prüfen Sie, ob der Balthazar-Container läuft, und prüfen Sie dann erneut.",
+        "bodyDesktop": "Der Neustart dauert länger als erwartet. Bleibt das Fenster leer, schließen und öffnen Sie Balthazar neu und prüfen Sie dann erneut.",
         "cta": "Erneut prüfen"
       },
       "errors": {
         "PASSPHRASE_REQUIRED": "Geben Sie die Passphrase des Archivs ein.",
         "PASSPHRASE_TOO_SHORT": "Die Passphrase hat mindestens 12 Zeichen.",
         "WRONG_PASSPHRASE": "Die Passphrase ist falsch oder das Archiv ist beschädigt. Prüfen Sie die beim Export eingegebene Passphrase.",
-        "NOT_AN_ARCHIVE": "Diese Datei ist kein Picsou-Archiv. Wählen Sie eine .picsou-archive-Datei.",
+        "NOT_AN_ARCHIVE": "Diese Datei ist kein Balthazar-Archiv. Wählen Sie eine .picsou-archive-Datei.",
         "CORRUPT_ARCHIVE": "Das Archiv ist beschädigt oder unvollständig. Exportieren Sie es erneut aus der ursprünglichen Installation.",
         "VERIFICATION_FAILED": "Das Archiv hat die Integritätsprüfung nicht bestanden. Exportieren Sie es erneut aus der ursprünglichen Installation.",
-        "ARCHIVE_TOO_NEW": "Dieses Archiv stammt aus einer neueren Picsou-Version. Aktualisieren Sie Picsou und versuchen Sie es erneut.",
+        "ARCHIVE_TOO_NEW": "Dieses Archiv stammt aus einer neueren Balthazar-Version. Aktualisieren Sie Balthazar und versuchen Sie es erneut.",
         "KEY_OVERRIDDEN": "Der Verschlüsselungsschlüssel dieser Installation ist durch ihre Konfiguration (CRYPTO_ENCRYPTION_KEY) vorgegeben und weicht vom Schlüssel des Archivs ab. Entfernen Sie ihn aus der Konfiguration, um zu importieren.",
         "IMPORT_UNAVAILABLE": "Diese Installation kann kein Archiv empfangen: Es ist kein Datenordner vorhanden.",
         "IMPORT_ALREADY_STAGED": "Ein Archiv wird bereits angewendet. Warten Sie den Neustart ab.",
@@ -4066,7 +4066,7 @@
       "hint": "Anteil je Mitglied festlegen. Jeder zählt nur seinen eigenen Anteil zum Vermögen.",
       "total": "Zugewiesen",
       "overAllocated": "Die Summe übersteigt 100 %.",
-      "unassigned": "{{percent}} sind niemandem zugewiesen: Dieser Anteil liegt außerhalb von Picsou und zählt zu keinem Vermögen.",
+      "unassigned": "{{percent}} sind niemandem zugewiesen: Dieser Anteil liegt außerhalb von Balthazar und zählt zu keinem Vermögen.",
       "saveError": "Aufteilung konnte nicht gespeichert werden"
     },
     "adjustments": {
@@ -4311,7 +4311,7 @@
       "title": "Frei verfügbar",
       "titlePast": "Am Zyklusende übrig",
       "helpLabel": "So wird dieser Betrag berechnet",
-      "help": "Deine Einnahmen im Zyklus, abzüglich deiner Ausgaben, des Geldes, das du gespart hast, und des Geldes, das auf Konten ging, die Picsou nicht sieht, zuzüglich der wiederkehrenden Zahlungen, die bis zum Zyklusende erwartet werden. Überweisungen zwischen deinen Girokonten zählen nicht mit.",
+      "help": "Deine Einnahmen im Zyklus, abzüglich deiner Ausgaben, des Geldes, das du gespart hast, und des Geldes, das auf Konten ging, die Balthazar nicht sieht, zuzüglich der wiederkehrenden Zahlungen, die bis zum Zyklusende erwartet werden. Überweisungen zwischen deinen Girokonten zählen nicht mit.",
       "income": "Eingegangen",
       "expense": "Ausgegeben",
       "saved": "Zurückgelegt",
@@ -4444,11 +4444,11 @@
       "dismissPriceStep": "Diese Preisänderung nicht mehr anzeigen",
       "ignoredCount_one": "{{count}} ignorierte Zahlung",
       "ignoredCount_other": "{{count}} ignorierte Zahlungen",
-      "ignoredHint": "Picsou verfolgt sie nicht und schlägt sie nicht mehr vor.",
+      "ignoredHint": "Balthazar verfolgt sie nicht und schlägt sie nicht mehr vor.",
       "upcoming": "Nächste Fälligkeiten",
       "noUpcoming": "Bis {{date}} ist nichts fällig",
       "noSeries": "Noch keine wiederkehrenden Zahlungen",
-      "noSeriesHint": "Picsou erkennt sie nach jeder Synchronisierung in deinen Buchungen. Du kannst auch selbst eine hinzufügen.",
+      "noSeriesHint": "Balthazar erkennt sie nach jeder Synchronisierung in deinen Buchungen. Du kannst auch selbst eine hinzufügen.",
       "error": "Wiederkehrende Zahlungen konnten nicht geladen werden.",
       "direction": "Art",
       "label": "Name",
@@ -4476,7 +4476,7 @@
       },
       "deleteTitle": "Wiederkehrende Zahlung löschen",
       "deleteDescription": "„{{name}}“ löschen? Deine Buchungen bleiben unverändert.",
-      "deleteDetectedHint": "Taucht sie wieder in deinen Buchungen auf, schlägt Picsou sie erneut vor. Um sie nicht mehr zu sehen, ignoriere sie stattdessen.",
+      "deleteDetectedHint": "Taucht sie wieder in deinen Buchungen auf, schlägt Balthazar sie erneut vor. Um sie nicht mehr zu sehen, ignoriere sie stattdessen.",
       "expensesPerMonth": "Ausgaben pro Monat",
       "incomePerMonth": "Einnahmen pro Monat",
       "lateSince": "Überfällig seit {{date}}",
@@ -4589,11 +4589,11 @@
     "settings": {
       "cycleTitle": "Zahltag",
       "logoTitle": "Marken- und Banklogos",
-      "logoHint": "Lädt Marken- und Banklogos online über deinen Picsou-Server anstelle von Monogrammen. Standardmäßig aus und rein optisch.",
+      "logoHint": "Lädt Marken- und Banklogos online über deinen Balthazar-Server anstelle von Monogrammen. Standardmäßig aus und rein optisch.",
       "aiTitle": "KI-Kategorisierung",
       "aiAvailableHint": "Starte sie über „Automatisieren“ bei den noch zuzuordnenden Umsätzen im Budget. Sie bearbeitet nur Umsätze, die deine Regeln nicht erkannt haben.",
       "aiMissingAdmin": "Es ist keine KI konfiguriert. Konfiguriere eine, um die übrigen Umsätze zuzuordnen.",
-      "aiMissingMember": "Auf diesem Picsou ist keine KI konfiguriert. Der Administrator kann eine hinzufügen.",
+      "aiMissingMember": "Auf diesem Balthazar ist keine KI konfiguriert. Der Administrator kann eine hinzufügen.",
       "aiModeLabel": "Was die KI mit ihrer Antwort macht",
       "aiModeOption": {
         "SUGGEST": "Nur vorschlagen",
@@ -4646,7 +4646,7 @@
     }
   },
   "oauthConsent": {
-    "title": "{{app}} Zugriff auf deine Picsou-Daten erlauben?",
+    "title": "{{app}} Zugriff auf deine Balthazar-Daten erlauben?",
     "titleGeneric": "Eine App verbinden",
     "description": "Entferne das Häkchen bei allem, was du nicht teilen willst. Du kannst diesen Zugriff jederzeit in den Einstellungen entziehen.",
     "loading": "Anfrage wird geladen…",
@@ -4659,7 +4659,7 @@
     "standardScopes": {
       "openid": {
         "label": "Wissen, wer du bist",
-        "desc": "Das Picsou-Konto erkennen, mit dem du dich anmeldest."
+        "desc": "Das Balthazar-Konto erkennen, mit dem du dich anmeldest."
       },
       "profile": {
         "label": "Dein Profil lesen",
@@ -4723,14 +4723,14 @@
     "subtitle": "Wähle ein Passwort, um die Einrichtung deines Kontos abzuschließen.",
     "subtitleSso": "Aktiviere es mit {{provider}} oder wähle ein Passwort, um die Einrichtung deines Kontos abzuschließen.",
     "noticeTitle": "Hinweis zum Datenzugriff",
-    "noticeBody": "Der Administrator dieser Picsou-Instanz hat technischen Zugriff auf alle hier gespeicherten Daten, einschließlich Bankverbindungen und API-Zugangsdaten. Mit der Aktivierung deines Kontos bestätigst du dies.",
+    "noticeBody": "Der Administrator dieser Balthazar-Instanz hat technischen Zugriff auf alle hier gespeicherten Daten, einschließlich Bankverbindungen und API-Zugangsdaten. Mit der Aktivierung deines Kontos bestätigst du dies.",
     "acknowledge": "Ich verstehe und bestätige, dass der Administrator Zugriff auf alle Daten dieser Instanz hat.",
     "ssoButton": "Mit {{provider}} aktivieren",
     "password": "Passwort",
     "confirmPassword": "Passwort bestätigen",
     "submit": "Konto aktivieren",
     "successTitle": "Dein Konto ist aktiviert",
-    "successRedirect": "Picsou bringt dich zur Anmeldeseite.",
+    "successRedirect": "Balthazar bringt dich zur Anmeldeseite.",
     "errors": {
       "acknowledgeRequired": "Setze dieses Häkchen, um dein Konto zu aktivieren.",
       "passwordTooShort": "Das Passwort braucht mindestens 8 Zeichen.",
@@ -4776,7 +4776,7 @@
   },
   "whatsNew": {
     "title": "Neuigkeiten",
-    "subtitle": "Überblick über die neuesten Verbesserungen in Picsou.",
+    "subtitle": "Überblick über die neuesten Verbesserungen in Balthazar.",
     "starShort": "Star auf GitHub",
     "viewReleaseNotes": "Versionshinweise ansehen",
     "fullChangelog": "Alle Versionen",
@@ -4794,12 +4794,12 @@
     "unavailable": "Nicht in der Desktop-App",
     "unavailableDetail": "Dieser Bank-Connector ist in Picsou Desktop noch nicht verfügbar.",
     "onboarding": {
-      "title": "Willkommen bei Picsou",
+      "title": "Willkommen bei Balthazar",
       "subtitle": "Dein persönliches Finanz-Dashboard, lokal auf deinem Computer gespeichert.",
       "nameLabel": "Name des Bereichs",
       "namePlaceholder": "Mein Bereich",
       "cta": "Loslegen",
-      "error": "Picsou konnte nicht gestartet werden. Bitte versuche es erneut.",
+      "error": "Balthazar konnte nicht gestartet werden. Bitte versuche es erneut.",
       "legacyPostgresTitle": "Bisherige lokale Daten erhalten",
       "legacyPostgresBody": "Picsou Desktop nutzt jetzt eine eingebettete SQLite-Datenbank. Ein Neustart hier legt eine neue lokale Datenbank an, und dein bisheriger Datenordner (postgres/) wurde unverändert im Anwendungsdaten-Verzeichnis erhalten."
     },
@@ -4814,9 +4814,9 @@
     },
     "lock": {
       "title": "App-Sperre",
-      "description": "Frag bei jedem Öffnen von Picsou auf diesem Computer nach einem Passwort.",
+      "description": "Frag bei jedem Öffnen von Balthazar auf diesem Computer nach einem Passwort.",
       "statusEnabled": "Passwort beim Öffnen abgefragt",
-      "statusDisabled": "Picsou öffnet sich ohne Passwort",
+      "statusDisabled": "Balthazar öffnet sich ohne Passwort",
       "mfaRequiresLock": "Aktiviere zuerst die Passwortsperre oben, bevor du die Zwei-Faktor-Authentifizierung einrichtest.",
       "disableBlockedByMfa": "Deaktiviere zuerst die Zwei-Faktor-Authentifizierung unten, bevor du die Passwortsperre ausschaltest.",
       "usernameHint": "Lokaler Benutzername: {{username}}",
@@ -4838,20 +4838,20 @@
       "title": "Passwortsperre erforderlich",
       "description": "Picsou Desktop läuft derzeit ohne Passwort. Um eine externe Anwendung (wie einen MCP-Client) im Browser zu autorisieren, aktiviere zuerst die Passwortsperre in Picsou Desktop unter Einstellungen > Sicherheit.",
       "apiTabNote": "Aktiviere zuerst die App-Sperre.",
-      "apiTabNoteDetail": "Ein Assistent oder eine OAuth-Anwendung lässt sich im Browser erst autorisieren, wenn Picsou mit einem Passwort gesperrt ist. Die Sperre findest du unter Einstellungen, Sicherheit."
+      "apiTabNoteDetail": "Ein Assistent oder eine OAuth-Anwendung lässt sich im Browser erst autorisieren, wenn Balthazar mit einem Passwort gesperrt ist. Die Sperre findest du unter Einstellungen, Sicherheit."
     },
     "autologinFailed": {
       "title": "Anmeldung nicht möglich",
-      "description": "Picsou konnte deine Sitzung nicht automatisch öffnen. Beende Picsou über sein Symbol im Infobereich und starte es erneut."
+      "description": "Balthazar konnte deine Sitzung nicht automatisch öffnen. Beende Balthazar über sein Symbol im Infobereich und starte es erneut."
     },
     "update": {
-      "bannerTitle": "Picsou {{version}} ist verfügbar",
+      "bannerTitle": "Balthazar {{version}} ist verfügbar",
       "install": "Installieren",
       "installing": "Wird installiert…",
       "checking": "Suche läuft…",
       "checkFailed": "Updates konnten nicht geprüft werden.",
       "nightly": "Nightly-Versionen",
-      "nightlyHint": "Erhalte Neuerungen vor der stabilen Version, mit höherem Fehlerrisiko. Wenn du das ausschaltest, behält Picsou seine aktuelle Version bis zur nächsten stabilen Version.",
+      "nightlyHint": "Erhalte Neuerungen vor der stabilen Version, mit höherem Fehlerrisiko. Wenn du das ausschaltest, behält Balthazar seine aktuelle Version bis zur nächsten stabilen Version.",
       "nightlyNotSaved": "Deine Auswahl konnte nicht gespeichert werden."
     }
   }

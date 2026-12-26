@@ -220,7 +220,7 @@ the legend opens. The selected slice keeps its colour and the others dim; highli
 selection instead would break the tie between chart, legend and panel that makes the three read
 as one chart.
 
-Slices are drawn in the app's green, from the deepest on the largest slice to the palest
+Slices are drawn in one navy ramp, from the deepest on the largest slice to the palest
 (`--slice-1..10`, reversed on dark so the largest is the brightest); the remainder is grey. Ten
 hues made a portfolio read like a children's chart and fought the One Voice rule; the names
 carry identity, the ramp carries rank. The ramp is never cycled (`sliceColor()`): an eleventh

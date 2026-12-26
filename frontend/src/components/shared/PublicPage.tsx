@@ -4,7 +4,7 @@ import { Heading } from '@astryxdesign/core/Heading'
 import { LinkProvider } from '@astryxdesign/core/Link'
 import { Text } from '@astryxdesign/core/Text'
 import { RouterLink } from '@/components/layout/RouterLink'
-import { PicsouWordmark } from './PicsouWordmark'
+import { BalthazarLockup } from './BalthazarWordmark'
 
 /**
  * The frame of the pages a visitor sees outside the app: signing in and its second step, activating
@@ -19,7 +19,7 @@ export function PublicPage({ children, width = 400 }: { children: ReactNode; wid
     <LinkProvider component={RouterLink}>
       <main className="flex min-h-dvh flex-col items-center px-4 pb-10 pt-12 sm:pt-[max(4rem,12vh)]">
         <div className="flex w-full flex-col gap-4" style={{ maxWidth: width }}>
-          <PicsouWordmark className="mb-4 h-8 self-center" />
+          <BalthazarLockup className="mb-4 w-60 self-center" />
           {children}
         </div>
       </main>

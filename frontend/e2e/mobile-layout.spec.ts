@@ -381,7 +381,7 @@ test.describe('Mobile layout', () => {
   test('the top bar follows the page gutters on phones and tablets', async ({ page }) => {
     await page.goto('/accounts')
     const bar = page.getByRole('navigation', { name: 'Accès rapide' })
-    const logo = bar.getByRole('img', { name: 'Picsou' })
+    const logo = bar.getByRole('img', { name: 'Balthazar' })
     const eye = bar.getByRole('button', { name: /Masquer les montants|Afficher les montants/ })
     for (const width of [390, 768, 1023]) {
       await page.setViewportSize({ width, height: 844 })
@@ -408,7 +408,7 @@ test.describe('Mobile layout', () => {
       const content = await contentBox(page)
       expect(content.left).toBeGreaterThanOrEqual(cutout + NAV_INSET)
       expect(content.right).toBeLessThanOrEqual(width - cutout - NAV_INSET)
-      const logo = (await bar.getByRole('img', { name: 'Picsou' }).boundingBox())!
+      const logo = (await bar.getByRole('img', { name: 'Balthazar' }).boundingBox())!
       expect(logo.x).toBeCloseTo(content.left, 0)
       const eye = (await bar.getByRole('button', { name: /Masquer les montants|Afficher les montants/ }).boundingBox())!
       expect(eye.x + eye.width).toBeCloseTo(content.right, 0)

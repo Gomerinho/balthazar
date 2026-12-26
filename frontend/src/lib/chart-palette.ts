@@ -23,14 +23,14 @@ export const SLICE_PALETTE = [
 
 /**
  * The colour of the slice at `index` in a list ordered largest first. The palette is a ramp, not
- * a set of hues, so it is never cycled: an eleventh slice would come back to the deepest green
+ * a set of hues, so it is never cycled: an eleventh slice would come back to the deepest step
  * and read as the largest. Past the tenth, every slice takes the palest step.
  */
 export function sliceColor(index: number): string {
   return SLICE_PALETTE[Math.min(Math.max(index, 0), SLICE_PALETTE.length - 1)]
 }
 
-/** The ink for a label drawn on the slice at `index`: white or Forest, whichever keeps 4.5:1. */
+/** The ink for a label drawn on the slice at `index`: white or navy, whichever keeps 4.5:1. */
 export function sliceInk(index: number): string {
   return index < 4 ? 'var(--slice-ink-strong)' : 'var(--slice-ink-soft)'
 }

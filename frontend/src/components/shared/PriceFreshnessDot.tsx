@@ -62,9 +62,8 @@ function getClockSnapshot(): number {
  * `TooltipProvider`, and a use of its `Tooltip` anywhere keeps that shared module whole, bringing
  * Radix's tooltip (its layer, focus and presence code) into the first load with it.
  *
- * Live is the emerald of the theme; anything older is its grey "warning" ink, not amber: the
- * One Voice Rule (DESIGN.md) keeps emerald the only saturated colour, and an old price is a
- * fact to note, not an alarm.
+ * Live is the green of success; anything older is grey, not amber: an old price is a fact to note,
+ * not an alarm.
  */
 function Dot({ live, label }: { live: boolean; label: string }) {
   return (
@@ -72,7 +71,7 @@ function Dot({ live, label }: { live: boolean; label: string }) {
       <span
         role="img"
         aria-label={label}
-        className={`size-1.5 shrink-0 rounded-full ${live ? 'bg-[var(--color-icon-success)]' : 'bg-[var(--color-icon-warning)]'}`}
+        className={`size-1.5 shrink-0 rounded-full ${live ? 'bg-[var(--color-icon-success)]' : 'bg-[var(--color-icon-secondary)]'}`}
       />
     </Tooltip>
   )

@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import { describe, it, expect } from 'vitest'
 import indexCss from './index.css?raw'
 import viteConfig from '../vite.config.ts?raw'
+import astryxTheme from './astryx/theme.ts?raw'
 import frontendIndexHtml from '../index.html?raw'
 import frontendPackageJson from '../package.json?raw'
 import desktopSplashHtml from '../../desktop/ui/index.html?raw'
@@ -250,7 +251,7 @@ describe('UI & design system guardrails (see DESIGN.md)', () => {
     }
     expect(
       violations,
-      'Yellow/amber/orange/violet/purple UI chrome is forbidden in Picsou. Use neutral muted surfaces, Emerald primary, or destructive red (see DESIGN.md).',
+      'Yellow/amber/orange/violet/purple UI chrome is forbidden as a raw class. Use neutral muted surfaces, the theme tokens (primary, cta), or destructive red (see DESIGN.md).',
     ).toEqual([])
   })
 
@@ -341,7 +342,7 @@ describe('UI & design system guardrails (see DESIGN.md)', () => {
     ).toEqual([])
   })
 
-  it('forbids blue/indigo/sky/cyan chrome classes and keeps brand tokens emerald in index.css and desktop splash', () => {
+  it('forbids blue/indigo/sky/cyan chrome classes and pins the brand tokens in index.css, Astryx and the desktop splash', () => {
     const chromeBlueRx =
       /\b(?:bg|text|border(?:-[trblxyse])?|ring(?:-offset)?|stroke|fill|from|to|via|outline|decoration|accent|caret|divide|shadow)-(?:blue|indigo|sky|cyan)-\d/
 
@@ -364,7 +365,7 @@ describe('UI & design system guardrails (see DESIGN.md)', () => {
     }
     expect(
       violations,
-      'Blue/indigo/sky/cyan UI chrome is forbidden in Picsou. Use Emerald (primary) or neutral surfaces (see DESIGN.md).',
+      'Blue/indigo/sky/cyan UI chrome is forbidden as a raw class. Use the theme tokens (primary, cta) or neutral surfaces (see DESIGN.md).',
     ).toEqual([])
 
     const nonSliceCss = indexCss
@@ -375,18 +376,45 @@ describe('UI & design system guardrails (see DESIGN.md)', () => {
     expect(nonSliceCss, 'Do not re-introduce blue/indigo/sky/cyan utilities in index.css outside --slice-N').not.toMatch(
       /\b(?:blue|indigo|sky|cyan)-\d/,
     )
-    expect(nonSliceCss, 'Do not re-introduce legacy Coffre Blue hues in index.css').not.toMatch(
-      legacyBlueHueRx,
-    )
 
-    for (const token of ['primary', 'ring', 'sidebar-primary', 'sidebar-ring']) {
-      const matches = [...nonSliceCss.matchAll(new RegExp(`--${token}:\\s*oklch\\(([\\d.]+) ([\\d.]+) ([\\d.]+)\\)`, 'g'))]
-      expect(matches.length, `Expected :root and .dark definitions for --${token}`).toBe(2)
-      for (const match of matches) {
-        const hue = Number(match[3])
-        expect(hue, `--${token} hue must stay in the emerald range (155..175)`).toBeGreaterThanOrEqual(155)
-        expect(hue, `--${token} hue must stay in the emerald range (155..175)`).toBeLessThanOrEqual(175)
-      }
+    // Balthazar's palette, light then dark. Every value is written twice, once in index.css and
+    // once in astryx/theme.ts: pinned here so the two cannot drift apart.
+    const tokenPair = (token: string) =>
+      [...indexCss.matchAll(new RegExp(`^    --${token}: (oklch\\([^)]*\\));`, 'gm'))].map((m) => m[1])
+    const OKLCH = {
+      '#0B1936': 'oklch(0.2198 0.0600 263.01)',
+      '#162647': 'oklch(0.2738 0.0651 263.25)',
+      '#F7F9FC': 'oklch(0.9814 0.0045 258.32)',
+      '#FFB000': 'oklch(0.8124 0.1704 76.39)',
+      '#E68A00': 'oklch(0.7149 0.1606 64.84)',
+      '#FFD447': 'oklch(0.8834 0.1583 91.38)',
+      '#2563EB': 'oklch(0.5461 0.2152 262.88)',
+    } as const
+    const BRAND: Record<string, [keyof typeof OKLCH, keyof typeof OKLCH]> = {
+      background: ['#F7F9FC', '#0B1936'],
+      foreground: ['#0B1936', '#F7F9FC'],
+      primary: ['#0B1936', '#FFB000'],
+      'sidebar-primary': ['#0B1936', '#FFB000'],
+      ring: ['#2563EB', '#FFD447'],
+      'sidebar-ring': ['#2563EB', '#FFD447'],
+      cta: ['#FFB000', '#FFD447'],
+      'cta-hover': ['#E68A00', '#FFB000'],
+    }
+    for (const [token, [light, dark]] of Object.entries(BRAND)) {
+      expect(tokenPair(token), `--${token} must stay ${light} in light and ${dark} in dark`).toEqual([
+        OKLCH[light],
+        OKLCH[dark],
+      ])
+    }
+    for (const [token, light, dark] of [
+      ['accent', '#0B1936', '#FFB000'],
+      ['background-body', '#F7F9FC', '#0B1936'],
+      ['background-card', '#FFFFFF', '#162647'],
+      ['text-primary', '#0B1936', '#F7F9FC'],
+    ]) {
+      expect(astryxTheme, `Astryx --color-${token} must match index.css`).toContain(
+        `'--color-${token}': ['${light}', '${dark}'],`,
+      )
     }
 
     expect(desktopSplashHtml, 'Do not keep legacy Coffre Blue hues in desktop/ui/index.html').not.toMatch(

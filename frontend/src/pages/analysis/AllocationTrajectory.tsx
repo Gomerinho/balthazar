@@ -4,7 +4,7 @@ import { Text } from '@astryxdesign/core/Text'
 import { ChartContainer, ChartTooltip, type ChartConfig } from '@/components/ui/chart'
 import { useProjectionDateLabel } from '@/features/analysis/hooks'
 import { useMoney } from '@/hooks/use-money'
-import { sliceColor } from '@/lib/chart-palette'
+import { WEALTH_TIER_COLOR } from '@/lib/asset-colors'
 import { formatPercent } from '@/lib/utils'
 import type { AllocationPoint, WealthTier } from '@/types/api'
 import { AXIS_PROPS, ticksWidth } from '@/lib/chart-axis'
@@ -20,16 +20,6 @@ const TIER_ORDER: WealthTier[] = [
   'CRYPTO',
   'ALTERNATIVE',
 ]
-
-/**
- * Steps of the slice ramp spread over its whole length, deepest at the bottom: five stacked bands
- * need two or three steps between neighbours to stay apart, and the order of the greens follows
- * the order of the stack. The tier's name in the table beside each swatch carries its identity.
- */
-const TIER_STEP = [0, 2, 4, 7, 9]
-const TIER_COLOR: Record<WealthTier, string> = Object.fromEntries(
-  TIER_ORDER.map((tier, i) => [tier, sliceColor(TIER_STEP[i])]),
-) as Record<WealthTier, string>
 
 /**
  * Where the recurring plans take the mix, against the member's own targets.
@@ -51,7 +41,7 @@ export function AllocationTrajectory({ allocation }: { allocation: AllocationPoi
   const config = Object.fromEntries(
     TIER_ORDER.map((tier) => [
       tier,
-      { label: t(`analysis.tiers.${tier}`), color: TIER_COLOR[tier] },
+      { label: t(`analysis.tiers.${tier}`), color: WEALTH_TIER_COLOR[tier] },
     ]),
   ) as ChartConfig
 
@@ -98,7 +88,7 @@ export function AllocationTrajectory({ allocation }: { allocation: AllocationPoi
                     return share ? (
                       <ProjectionTooltipLine
                         key={tier}
-                        swatch={<span aria-hidden="true" className="size-2.5 shrink-0 rounded-[2px]" style={{ backgroundColor: TIER_COLOR[tier] }} />}
+                        swatch={<span aria-hidden="true" className="size-2.5 shrink-0 rounded-[2px]" style={{ backgroundColor: WEALTH_TIER_COLOR[tier] }} />}
                         name={t(`analysis.tiers.${tier}`)}
                         value={formatPercent(share.percent)}
                       />
@@ -117,7 +107,7 @@ export function AllocationTrajectory({ allocation }: { allocation: AllocationPoi
               dataKey={tier}
               stackId="mix"
               stroke="var(--card)"
-              fill={TIER_COLOR[tier]}
+              fill={WEALTH_TIER_COLOR[tier]}
               fillOpacity={1}
               strokeWidth={1.5}
               dot={false}
@@ -164,7 +154,7 @@ export function AllocationTrajectory({ allocation }: { allocation: AllocationPoi
                     <span className="flex items-start gap-2">
                       <span
                         className="mt-1 size-3 shrink-0 rounded-[3px]"
-                        style={{ backgroundColor: TIER_COLOR[tier] }}
+                        style={{ backgroundColor: WEALTH_TIER_COLOR[tier] }}
                         aria-hidden="true"
                       />
                       <span className="flex flex-col">

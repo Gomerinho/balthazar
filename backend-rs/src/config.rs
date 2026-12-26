@@ -1022,7 +1022,7 @@ impl Config {
                 .to_owned(),
             app_username: env.or("APP_USERNAME", "").to_owned(),
             app_password_hash: env.or("APP_PASSWORD_HASH", "").to_owned(),
-            mfa_issuer: env.or("APP_MFA_ISSUER", "Picsou").to_owned(),
+            mfa_issuer: env.or("APP_MFA_ISSUER", "Balthazar").to_owned(),
             persistent_session_expiry: Duration::from_secs(
                 u64_or(env, "APP_PERSISTENT_SESSION_EXPIRY_DAYS", 90)? * 86_400,
             ),

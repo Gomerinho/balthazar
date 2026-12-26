@@ -42,7 +42,7 @@ export interface ValueChartProps {
    */
   planLabel?: string
   /**
-   * The name of the amount's own continuation, drawn in its green but dashed: a savings goal's
+   * The name of the amount's own continuation, drawn in its colour but dashed: a savings goal's
    * balance carried on at its recent pace. Same colour as the amount, since it is the same
    * money, told apart by the dash and named in the legend.
    */
@@ -110,7 +110,7 @@ export function ValueTooltip({ active, payload, seriesName, planName, forecastNa
 }
 
 /**
- * A series' stroke beside its name: solid green for the amount, dashed green for its forecast,
+ * A series' stroke beside its name: solid for the amount, dashed for its forecast,
  * dashed grey for a plan or a level to read it against.
  */
 function LegendSwatch({ dashed, grey }: { dashed?: boolean; grey?: boolean }) {
@@ -130,7 +130,7 @@ function LegendSwatch({ dashed, grey }: { dashed?: boolean; grey?: boolean }) {
 }
 
 /**
- * One amount over time, as on the home page and the accounts page: a single green area, since
+ * One amount over time, as on the home page and the accounts page: a single area, since
  * the figure above it is one amount too; a plan to read it against, when there is one, is a grey
  * dashed line named with it. Its axes are drawn for reading rather than from the samples:
  * round amounts on the right, where the eye ends a line, and calendar labels on a time scale,
@@ -185,8 +185,8 @@ export function ValueChart({ points, label, marker, planLabel, forecastLabel, le
         >
           <defs>
             <linearGradient id={fillId} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="5%" stopColor="var(--chart-1)" className="[stop-opacity:var(--chart-area-opacity)]" />
-              <stop offset="95%" stopColor="var(--chart-1)" stopOpacity={0.04} />
+              <stop offset="5%" stopColor="var(--chart-area)" className="[stop-opacity:var(--chart-area-opacity)]" />
+              <stop offset="95%" stopColor="var(--chart-area)" stopOpacity={0.04} />
             </linearGradient>
           </defs>
           <CartesianGrid vertical={false} stroke="var(--border)" />

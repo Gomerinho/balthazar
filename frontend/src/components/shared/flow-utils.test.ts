@@ -87,14 +87,14 @@ describe('flowNodeColor', () => {
   it('colours by the money’s role, never by a category’s own colour', () => {
     // A category or an account colour would paint the diagram in every hue: names say which is which.
     expect(flowNodeColor({ type: 'EXPENSE' })).toBe('var(--color-border-control)')
-    expect(flowNodeColor({ type: 'INCOME' })).toBe('var(--color-accent)')
+    expect(flowNodeColor({ type: 'INCOME' })).toBe('var(--chart-income)')
   })
 
   it('keeps green for what is kept and paler green for money in that was not earned', () => {
-    expect(flowNodeColor({ type: 'SAVINGS' })).toBe('var(--color-accent)')
-    expect(flowNodeColor({ type: 'UNSPENT' })).toBe('var(--color-accent)')
-    expect(flowNodeColor({ type: 'WITHDRAWAL' })).toBe('var(--chart-5)')
-    expect(flowNodeColor({ type: 'TRANSFER_IN' })).toBe('var(--chart-5)')
+    expect(flowNodeColor({ type: 'SAVINGS' })).toBe('var(--chart-income)')
+    expect(flowNodeColor({ type: 'UNSPENT' })).toBe('var(--chart-income)')
+    expect(flowNodeColor({ type: 'WITHDRAWAL' })).toBe('var(--chart-income-soft)')
+    expect(flowNodeColor({ type: 'TRANSFER_IN' })).toBe('var(--chart-income-soft)')
   })
 
   it('keeps red for a shortfall only: money sent elsewhere is grey like spending', () => {

@@ -174,7 +174,7 @@ which also says the score cannot judge the targets themselves), then its parts, 
 card gives its amount alone in large, then its target, the excess (explained behind an info icon)
 and the money on current accounts as rows.
 
-Each tier is one green bar with its target marked on the same bar, the tier's share, and one
+Each tier is one bar in the colour of its asset class (`lib/asset-colors.ts`) with its target marked on the same bar, the tier's share, and one
 line under the bar: past 5 points, the gap in euros against the target (« 17 200 € en dessous de
 la cible de 50 % »), else the target alone. Tiers carry no colour of their own: their names say which is which, and the app's one
 saturated colour stays emerald. A cushion short of its target shows in amber, the colour of a risk

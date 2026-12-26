@@ -206,8 +206,8 @@ describe('ImportArchiveDialog', () => {
 
   it.each([
     [400, 'WRONG_PASSPHRASE', /passphrase is wrong, or the archive is damaged/],
-    [400, 'NOT_AN_ARCHIVE', /not a Picsou archive/],
-    [422, 'ARCHIVE_TOO_NEW', /newer version of Picsou/],
+    [400, 'NOT_AN_ARCHIVE', /not a Balthazar archive/],
+    [422, 'ARCHIVE_TOO_NEW', /newer version of Balthazar/],
     [422, 'CORRUPT_ARCHIVE', /damaged or incomplete/],
     [409, 'SETUP_ALREADY_STARTED', /account already exists/],
     [409, 'IMPORT_UNAVAILABLE', /no data folder/],

@@ -138,7 +138,7 @@ function UnclassifiedButton({
 }
 
 /**
- * One row of the list view: the slice's name and share over a bar in the app's green, drawn
+ * One row of the list view: the slice's name and share over a bar in the accent, drawn
  * with spans so the whole row can be the button that opens the holdings behind it. Its track and
  * fill are Astryx's ProgressBar colours, so the Balance tab's bars and these read as one.
  */
@@ -192,7 +192,7 @@ function BreakdownAxis({
   const hairlines = breakdown.slices.filter((s) => s.percent < MIN_VISIBLE_PERCENT)
   const remainder = hairlines.reduce((acc, s) => acc + s.percent, 0)
 
-  // Ranked by the backend, so the ramp runs from the deepest green on the largest slice down.
+  // Ranked by the backend, so the ramp runs from the deepest step on the largest slice down.
   const items: ChartItem[] = visible.map((slice, i) => ({
     key: slice.label,
     label: translateInsightLabel(t, labelNs, slice.label, language),

@@ -105,7 +105,7 @@ function OutlookCard({ outlook }: { outlook: MonthOutlook }) {
   )
 }
 
-/** The most used envelopes, green while they hold and red once one is overspent. */
+/** The most used envelopes, in the accent while they hold and red once one is overspent. */
 function EnvelopesCard() {
   const { t } = useTranslation()
   const money = useMoney()

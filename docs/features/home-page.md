@@ -47,7 +47,7 @@ Below the grid:
   over the page period, named with that period. A pinned loan shows what is owed in neutral ink.
 - **Allocation** (`AllocationCard`): where the money sits, by the Accounts page's groups and with
   their labels (`allocationRows` in `home-allocation.ts`, groups from
-  `features/accounts/asset-groups.ts`). One green bar per group on a shared baseline, largest
+  `features/accounts/asset-groups.ts`). One bar per group, in the colour of its asset class (`lib/asset-colors.ts`), on a shared baseline, largest
   first, with the amount and the share. It reads the backend's `distribution`, which leaves debts
   and money lent out; in financial mode it keeps the accounts the figure counts. A group whose
   sum is zero or negative (an overdrawn current account) is left out of the rows and the total.
@@ -98,7 +98,7 @@ goalSummaries ─► GoalsCard          liabilities ─► LiabilitiesCard
 | 1M, 3M, 1Y, All | On a household's wealth, mostly property and savings, 24 hours and 7 days show noise | Keep 24H/7D/YTD: they stay on a holding's own chart |
 | Change of the figure, not portfolio PnL | The figure is what the member reads; its change is what they expect beside it | PnL under the net worth: read as a rise of everything |
 | Calendar ticks on a time scale | Labels on whole hours (up to 2 days), midnights (up to 10), Mondays (up to 45), month or year starts, by the local clock, thinned to the chart's own width once it has measured itself, keeping the latest, or January for months; months rather than one or two year labels just past eighteen months (`calendarAxis`), and a January month label reads its year | Recharts' sample ticks: uneven, crowded on phones |
-| Ranked bars in one green for the allocation | Shares of a whole beside their amounts read at a glance; one hue keeps colour for status | The donut with one hue per account: twenty slices, a legend to decode |
+| Ranked bars, one colour per asset class, for the allocation | Shares of a whole beside their amounts read at a glance; the same few colours name the classes on every page | The donut with one hue per account: twenty slices, a legend to decode |
 | Allocation by the Accounts page's groups | The member meets the same families on both pages | Account by account: the long tail drowns the picture |
 | Goal pace only with a deadline | Without a date, "on track" means nothing | A pace on every goal |
 | Short period labels in English, German and Spanish (1M, 3M, 1Y) | "3 Monate", "3 months", "3 meses" are cut in four equal segments on a 360 px phone | Hug-width segments: the control stops short of the sync button |
