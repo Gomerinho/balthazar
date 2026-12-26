@@ -4,6 +4,7 @@
 
 pub mod adapter;
 mod csv;
+mod history;
 mod multipart;
 mod sync;
 pub mod ws;

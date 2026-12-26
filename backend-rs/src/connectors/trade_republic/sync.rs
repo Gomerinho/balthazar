@@ -17,6 +17,7 @@ use super::adapter::{
     TrAccountData,
 };
 use super::csv;
+use super::history;
 use crate::AppState;
 use crate::connectors::sidecar::template::error;
 use crate::connectors::sidecar::{
@@ -201,21 +202,28 @@ impl SyncStrategy for Strategy {
             return;
         };
         let outcome = async {
+            // The network calls come before the write transaction.
+            let tickers = csv::resolve_tickers(state, job.member_id, csv).await?;
             let mut tx = state.db.begin().await?;
             let result =
-                csv::import_transactions(state, &mut tx.as_handle(), csv, job.member_id).await?;
+                csv::import_transactions(state, &mut tx.as_handle(), csv, job.member_id, &tickers)
+                    .await?;
             tx.commit().await?;
             Ok::<_, AppError>(result)
         }
         .await;
         match outcome {
-            Ok(result) => tracing::info!(
-                "Trade Republic transactions imported (member={}; tx={}; skipped={}; nonEur={})",
-                job.member_id,
-                result.inserted,
-                result.skipped,
-                result.non_eur
-            ),
+            Ok(result) => {
+                tracing::info!(
+                    "Trade Republic transactions imported (member={}; tx={}; skipped={}; nonEur={})",
+                    job.member_id,
+                    result.inserted,
+                    result.skipped,
+                    result.non_eur
+                );
+                // Only a ledger as recent as the holdings can be replayed.
+                history::draw(state, job.member_id).await;
+            }
             Err(e) => tracing::warn!(
                 "Trade Republic transactions import failed (member={}; type={})",
                 job.member_id,
@@ -293,8 +301,9 @@ async fn fetch_transactions_csv(state: &AppState, job: &SyncJob) -> JobResult<Op
 }
 
 /// The newest imported TR Cash entry minus a safety overlap, three years back for a first import,
-/// never further back than one export reaches. A TR Cash the member keeps by hand receives no entry
-/// any more: the newest one of all their Trade Republic accounts then stands for it.
+/// or the oldest investment leg without a quantity when that is earlier; never further back than
+/// one export reaches. A TR Cash the member keeps by hand receives no entry any more: the newest
+/// one of all their Trade Republic accounts then stands for it.
 async fn transactions_window_start(
     state: &AppState,
     member_id: i64,
@@ -323,12 +332,21 @@ async fn transactions_window_start(
     for account in read {
         latest = latest.max(transactions::latest_synced_date(&state.db, account.id).await?);
     }
+    let investments: Vec<i64> = member_accounts
+        .iter()
+        .filter(of_provider)
+        .filter(|a| !a.is_kept_by_hand())
+        .map(|a| a.id)
+        .collect();
+    let incomplete = transactions::oldest_leg_without_quantity(&state.db, &investments).await?;
     let start = match latest {
         Some(latest) => latest - chrono::Days::new(OVERLAP_DAYS),
         None => today
             .checked_sub_months(Months::new(12 * FIRST_IMPORT_YEARS))
             .unwrap_or(today),
     };
+    // Trades stored before their shares were read: ask for them again so they get completed.
+    let start = incomplete.map_or(start, |leg| start.min(leg));
     let oldest = today - chrono::Days::new(EXPORT_MAX_DAYS);
     Ok(start.max(oldest))
 }

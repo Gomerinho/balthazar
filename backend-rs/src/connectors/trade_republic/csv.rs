@@ -1,7 +1,7 @@
 //! The CSV fallbacks: account balances from a hand-made file, and TR's full transaction export
 //! turned into double-entry transactions (also what the sync imports).
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::str::FromStr;
 
 use crate::db::AsDbHandle;
@@ -13,11 +13,15 @@ use serde::Serialize;
 use super::adapter::{
     EXTERNAL_ID_CASH, EXTERNAL_ID_CRYPTO, EXTERNAL_ID_PEA, EXTERNAL_ID_SECURITIES, TrAccountData,
 };
+use super::history;
 use super::sync::{PROVIDER, upsert_account};
 use crate::AppState;
 use crate::error::{AppError, AppResult};
+use crate::ledger::decimal::{HALF_UP, set_scale};
+use crate::ledger::instrument::is_isin;
 use crate::ledger::model::{Account, AccountType, CategoryKind, NewTransaction, TransactionType};
 use crate::ledger::sync_values::java_trim;
+use crate::ledger::transactions::TradeDetail;
 use crate::ledger::{accounts, categorize, holdings, transactions};
 
 const TR_CRYPTO_ISIN_PREFIX: &str = "XF000";
@@ -153,11 +157,120 @@ pub async fn import_transactions_csv(
     csv: &str,
     member_id: i64,
 ) -> AppResult<ImportResult> {
+    accounts::get_or_throw(&state.db, account_id, member_id).await?;
+    let tickers = resolve_tickers(state, member_id, csv).await?;
     let mut tx = state.db.begin().await?;
     accounts::get_or_throw(&mut tx, account_id, member_id).await?;
-    let result = import_transactions(state, &mut tx.as_handle(), csv, member_id).await?;
+    let result = import_transactions(state, &mut tx.as_handle(), csv, member_id, &tickers).await?;
     tx.commit().await?;
+    history::draw(state, member_id).await;
     Ok(result)
+}
+
+/// Where the columns found by their header name are; the others have fixed positions.
+#[derive(Default)]
+struct Columns {
+    currency: Option<usize>,
+    isin: Option<usize>,
+    symbol: Option<usize>,
+    shares: Option<usize>,
+    price: Option<usize>,
+    fee: Option<usize>,
+}
+
+impl Columns {
+    fn of(header: &str) -> Self {
+        let headers = parse_csv_line(&java_trim(header).to_lowercase());
+        let at = |name: &str| headers.iter().position(|h| h == name);
+        Self {
+            currency: at("currency"),
+            isin: at("isin"),
+            symbol: at("symbol"),
+            shares: at("shares"),
+            price: at("price"),
+            fee: at("fee"),
+        }
+    }
+
+    fn text(parts: &[String], column: Option<usize>) -> &str {
+        column.and_then(|c| parts.get(c)).map_or("", String::as_str)
+    }
+
+    /// The row's ISIN: the `isin` column, else a `symbol` that has the shape of one.
+    fn instrument<'a>(&self, parts: &'a [String]) -> &'a str {
+        match Self::text(parts, self.isin) {
+            "" => Some(Self::text(parts, self.symbol))
+                .filter(|s| is_isin(s))
+                .unwrap_or(""),
+            isin => isin,
+        }
+    }
+
+    /// The absolute value of a figure, at the column's scale.
+    fn figure(parts: &[String], column: Option<usize>) -> Option<Decimal> {
+        big_decimal(&Self::text(parts, column).replace(',', "."))
+            .map(|v| set_scale(v.abs(), 8, HALF_UP))
+    }
+
+    fn detail(&self, parts: &[String], tickers: &HashMap<String, String>) -> TradeDetail {
+        TradeDetail {
+            ticker: tickers.get(&self.instrument(parts).to_uppercase()).cloned(),
+            quantity: Self::figure(parts, self.shares).filter(|q| !q.is_zero()),
+            price_per_unit: Self::figure(parts, self.price),
+            fees: Self::figure(parts, self.fee),
+        }
+    }
+}
+
+fn is_buy_or_sell(row_type: &str) -> bool {
+    row_type.eq_ignore_ascii_case("BUY") || row_type.eq_ignore_ascii_case("SELL")
+}
+
+/// The ticker of every ISIN the export trades: the one the member's Trade Republic holding of
+/// that ISIN already has, else the resolver's answer (the ISIN itself when it cannot tell, as the
+/// holdings do). Calls the network: never run it inside a write transaction.
+pub(super) async fn resolve_tickers(
+    state: &AppState,
+    member_id: i64,
+    csv: &str,
+) -> AppResult<HashMap<String, String>> {
+    let mut input = lines(csv).skip_while(|line| java_trim(line).is_empty());
+    let Some(header) = input
+        .next()
+        .filter(|l| l.to_lowercase().contains("datetime"))
+    else {
+        return Ok(HashMap::new());
+    };
+    let columns = Columns::of(header);
+    let isins: BTreeSet<String> = input
+        .filter_map(|line| validated_row(line, columns.currency, &mut 0))
+        .filter(|row| row.parts[3].eq_ignore_ascii_case("TRADING") && is_buy_or_sell(&row.parts[4]))
+        .map(|row| columns.instrument(&row.parts).to_uppercase())
+        .filter(|isin| is_isin(isin))
+        .collect();
+    let mut held = HashMap::new();
+    for account in accounts::find_all_by_member(&state.db, member_id)
+        .await?
+        .iter()
+        .filter(|a| a.provider.as_deref() == Some(PROVIDER))
+    {
+        for holding in holdings::find_by_account(&state.db, account.id).await? {
+            if let Some(isin) = holding.isin {
+                held.insert(isin.to_uppercase(), holding.ticker);
+            }
+        }
+    }
+    let mut tickers = HashMap::new();
+    for isin in isins {
+        let ticker = match held.get(&isin) {
+            Some(ticker) => ticker.clone(),
+            None => state.connectors.seams.isin.resolve(&isin).await.ticker,
+        };
+        if !ticker.trim().is_empty() {
+            tickers.insert(isin, ticker);
+        }
+    }
+    Ok(tickers)
 }
 
 /// RFC 4180 fields, trimmed; a doubled quote inside quotes is a literal quote.
@@ -312,6 +425,7 @@ pub async fn import_transactions(
     conn: &mut DbHandle<'_>,
     csv: &str,
     member_id: i64,
+    tickers: &HashMap<String, String>,
 ) -> AppResult<ImportResult> {
     let member_accounts = accounts::find_all_by_member(&mut *conn, member_id).await?;
     let of_provider = |a: &&Account| a.provider.as_deref() == Some(PROVIDER);
@@ -350,10 +464,20 @@ pub async fn import_transactions(
     let tr_titres = destination(EXTERNAL_ID_SECURITIES, first_of(AccountType::CompteTitres));
     let tr_crypto = destination(EXTERNAL_ID_CRYPTO, first_of(AccountType::Crypto));
     // Those kept by hand too: the legs they already hold must not be written elsewhere.
-    let account_ids: Vec<_> = [tr_cash, tr_pea, tr_titres, tr_crypto]
+    let mut account_ids: Vec<_> = [tr_cash, tr_pea, tr_titres, tr_crypto]
         .into_iter()
         .flatten()
         .map(|d| d.account_id)
+        .collect();
+    // And any other Trade Republic account: a leg stored there is completed, never booked twice.
+    account_ids.extend(member_accounts.iter().filter(of_provider).map(|a| a.id));
+    account_ids.sort_unstable();
+    account_ids.dedup();
+    let completable: HashSet<i64> = member_accounts
+        .iter()
+        .filter(of_provider)
+        .filter(|a| !a.is_kept_by_hand())
+        .map(|a| a.id)
         .collect();
 
     let mut crypto_asset_names = HashSet::new();
@@ -381,15 +505,13 @@ pub async fn import_transactions(
     }
 
     let mut result = ImportResult::default();
-    let mut currency_column: Option<usize> = None;
-    let mut isin_column: Option<usize> = None;
+    let mut columns = Columns::default();
+    let mut isin_by_ticker = BTreeMap::new();
     let mut input = lines(csv).peekable();
     while input.next_if(|line| java_trim(line).is_empty()).is_some() {}
     if let Some(header) = input.next_if(|line| line.to_lowercase().contains("datetime")) {
-        let headers = parse_csv_line(&java_trim(header).to_lowercase());
-        currency_column = headers.iter().position(|h| h == "currency");
-        isin_column = headers.iter().position(|h| h == "isin");
-        if currency_column.is_none() {
+        columns = Columns::of(header);
+        if columns.currency.is_none() {
             tracing::warn!("TR CSV import: no currency column in the header, amounts read as EUR");
         }
     }
@@ -398,7 +520,7 @@ pub async fn import_transactions(
     loop {
         let chunk: Vec<_> = input
             .by_ref()
-            .filter_map(|line| validated_row(line, currency_column, &mut result.non_eur))
+            .filter_map(|line| validated_row(line, columns.currency, &mut result.non_eur))
             .take(256)
             .collect();
         if chunk.is_empty() {
@@ -418,6 +540,7 @@ pub async fn import_transactions(
             known.entry(account_id).or_default().insert(external_id);
         }
         let mut pending = Vec::new();
+        let mut completions = Vec::new();
         for ValidatedRow {
             parts,
             date,
@@ -427,9 +550,7 @@ pub async fn import_transactions(
             let account_type = &parts[2];
             let category = &parts[3];
             let row_type = &parts[4];
-            let isin = isin_column
-                .and_then(|c| parts.get(c))
-                .map_or("", String::as_str);
+            let isin = columns.instrument(&parts);
             let stock_name = &parts[6];
             let description = &parts[17];
             let external_id = &parts[18];
@@ -439,7 +560,7 @@ pub async fn import_transactions(
             } else {
                 description.clone()
             };
-            if row_type.eq_ignore_ascii_case("BUY") || row_type.eq_ignore_ascii_case("SELL") {
+            if is_buy_or_sell(row_type) {
                 final_description = if stock_name.trim().is_empty() {
                     row_type.clone()
                 } else {
@@ -474,6 +595,30 @@ pub async fn import_transactions(
                 }
                 continue;
             }
+            let inv_id = format!("{external_id}_inv");
+            let detail = is_buy_or_sell(row_type).then(|| columns.detail(&parts, tickers));
+            if let Some(ticker) = detail.as_ref().and_then(|d| d.ticker.as_ref())
+                && !ticker.eq_ignore_ascii_case(isin)
+            {
+                isin_by_ticker.insert(ticker.clone(), isin.to_uppercase());
+            }
+            // Stored already, on whichever account: complete it there.
+            let stored_on: Vec<i64> = account_ids
+                .iter()
+                .copied()
+                .filter(|id| known.get(id).is_some_and(|ids| ids.contains(&inv_id)))
+                .collect();
+            if !stored_on.is_empty() {
+                if let Some(detail) = detail {
+                    for id in stored_on.into_iter().filter(|id| completable.contains(id)) {
+                        completions.push((id, inv_id.clone(), detail.clone()));
+                    }
+                }
+                if cash_skipped {
+                    result.skipped += 1;
+                }
+                continue;
+            }
             let target = if account_type.eq_ignore_ascii_case("PEA") {
                 tr_pea
             } else if is_crypto_trading_row(account_type, isin, stock_name, &crypto_asset_names) {
@@ -487,15 +632,9 @@ pub async fn import_transactions(
                 }
                 continue;
             };
-            let inv_id = format!("{external_id}_inv");
-            // A historical crypto leg may already live on TR Titres from before TR Crypto existed.
-            let on_titres = tr_crypto.is_some_and(|d| d.account_id == target)
-                && tr_titres
-                    .and_then(|d| known.get(&d.account_id))
-                    .is_some_and(|ids| ids.contains(&inv_id));
-            if !on_titres && known.entry(target).or_default().insert(inv_id.clone()) {
+            if known.entry(target).or_default().insert(inv_id.clone()) {
                 // The mirror of the cash leg: a buy enters the investments as a positive DEPOSIT.
-                let inv_leg = leg(
+                let mut inv_leg = leg(
                     target,
                     date,
                     -amount,
@@ -505,6 +644,12 @@ pub async fn import_transactions(
                     transfer_category,
                     inv_id,
                 );
+                if let Some(detail) = detail {
+                    inv_leg.ticker = detail.ticker;
+                    inv_leg.quantity = detail.quantity;
+                    inv_leg.price_per_unit = detail.price_per_unit;
+                    inv_leg.fees = detail.fees;
+                }
                 pending.push(inv_leg);
                 result.inserted += 1;
             } else if cash_skipped {
@@ -512,7 +657,17 @@ pub async fn import_transactions(
             }
         }
         transactions::insert_batch(conn, &pending, now).await?;
+        for (account_id, external_id, detail) in completions {
+            transactions::complete_trade_leg(&mut *conn, account_id, &external_id, &detail).await?;
+        }
     }
+    // Kept for the lines sold out since: no holding says which ISIN prices them.
+    state
+        .connectors
+        .seams
+        .security_identities
+        .record_on(conn, &isin_by_ticker, now)
+        .await;
     if result.non_eur > 0 {
         tracing::warn!("TR CSV import: {} rows not in EUR left out", result.non_eur);
     }

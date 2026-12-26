@@ -1,0 +1,1 @@
+- **Trade Republic securities and PEA history.** The transaction import now keeps each trade's instrument, shares and price, completes the trades already stored, and draws the past daily value of these accounts.

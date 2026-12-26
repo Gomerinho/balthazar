@@ -446,6 +446,53 @@ pub(crate) async fn stored_leg_keys<'e>(
     .await
 }
 
+/// What Trade Republic's export says of one trade, for the columns of its investment leg.
+#[derive(Debug, Clone)]
+pub(crate) struct TradeDetail {
+    pub ticker: Option<String>,
+    pub quantity: Option<Decimal>,
+    pub price_per_unit: Option<Decimal>,
+    pub fees: Option<Decimal>,
+}
+
+/// Fills the empty trade columns of a stored BUY/SELL leg; a value already there is kept.
+pub(crate) async fn complete_trade_leg<'e>(
+    db: impl DbExec<'e>,
+    account_id: i64,
+    external_id: &str,
+    detail: &TradeDetail,
+) -> sqlx::Result<()> {
+    crate::db::query(
+        "UPDATE \"transaction\" SET ticker = COALESCE(ticker, $3), quantity = COALESCE(quantity, $4), \
+         price_per_unit = COALESCE(price_per_unit, $5), fees = COALESCE(fees, $6) \
+         WHERE account_id = $1 AND external_id = $2 AND is_manual = false \
+           AND upper(type) IN ('BUY', 'SELL') AND (ticker IS NULL OR quantity IS NULL)",
+    )
+    .bind(account_id)
+    .bind(external_id)
+    .bind(&detail.ticker)
+    .bind(detail.quantity)
+    .bind(detail.price_per_unit)
+    .bind(detail.fees)
+    .execute(db)
+    .await?;
+    Ok(())
+}
+
+/// The date of the oldest synced BUY/SELL investment leg of these accounts without a quantity.
+pub(crate) async fn oldest_leg_without_quantity<'e>(
+    db: impl DbExec<'e>,
+    account_ids: &[i64],
+) -> sqlx::Result<Option<NaiveDate>> {
+    crate::db::query_scalar(
+        "SELECT MIN(date) FROM \"transaction\" WHERE account_id = ANY($1) AND is_manual = false \
+         AND quantity IS NULL AND upper(type) IN ('BUY', 'SELL') AND external_id LIKE '%_inv'",
+    )
+    .bind(account_ids)
+    .fetch_one(db)
+    .await
+}
+
 const INSERT: &str = "INSERT INTO \"transaction\" (account_id, date, description, amount, type, category, category_id, \
      category_manual, counterparty, merchant_label, merchant_brand_id, external_id, native_currency, created_at, \
      is_manual, budget_neutral, external_transaction_id, tx_type, ticker, name, quantity, price_per_unit, fees) VALUES ";

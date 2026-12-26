@@ -1,6 +1,6 @@
 # Feature: Trade Republic Sync
 
-> Last updated: 2026-12-23
+> Last updated: 2026-12-26
 
 ## Context
 
@@ -164,6 +164,16 @@ The unique index on (account_id, external_id) still guards the writes.
 
 **No positions created**: the import touches only the `transaction` table. Account holdings continue to be managed by the WebSocket sync or by manual BUY/SELL transactions. The imported legs use `tx_type` `DEPOSIT`/`WITHDRAWAL` (never `BUY`/`SELL`), so `HoldingComputeService` — which recomputes positions from `BUY`/`SELL` rows — ignores them.
 
+**Trade details**: the investment leg of a `BUY`/`SELL` row also stores `ticker`, `quantity` (positive), `price_per_unit` and `fees` (absolute), read by header name (`isin` or an ISIN-shaped `symbol`, `shares`, `price`, `fee`). The ticker is the one the member's TR holding of that ISIN has, else the resolver's answer (the ISIN itself when it cannot tell). Resolution runs before the write transaction. A leg already stored without them, on any of the member's synced TR accounts, gets its empty columns filled and is never booked again; values already there are kept. `tx_type`, amount and category do not change, so budget, cashflow and realized P&L read the legs as before. An ISIN-shaped `symbol` also decides crypto routing, as an `isin` column does.
+
+**Past daily value** (`history.rs`): after each import, sync or upload, prices are backfilled from each instrument's first trade (ticker, ISIN and price-alias target, sold-out lines included), then the holes of the TR securities and PEA histories are drawn by replaying the legs as `BUY`/`SELL` in memory (`reconstruct::reconstruct_trades`). Stored points are never overwritten. A drawn day is never redrawn, so nothing is drawn for an account while one of its `BUY`/`SELL` legs lacks its ticker or quantity, while its trades do not add up to the held shares (within 1% of the shares bought), while a traded instrument has no stored price at all, or after a failed import; the next sync tries again. A day without a price under a line's ticker takes the price stored under its ISIN (from the holding, or for a sold-out line from `security_profile`). TR cash is not drawn and `tr_` is not a complete-ledger prefix. A failure is logged without amounts or instruments and never fails the sync.
+
+Known limits:
+
+- Splits are not handled: prices are split-adjusted, the export's share counts may not be. The history is then not drawn, and a warning is logged.
+- A trade older than 1830 days cannot be completed by a sync; upload an older export by hand.
+- A drawn day is not redrawn after a price alias change.
+
 **Balance ownership**: the TR Cash balance stays owned by the sync — the import writes ledger rows but never overwrites `currentBalance`. More generally, `ManualTransactionService` now recomputes a cash account's balance/history from its transactions **only for manual accounts** (`refreshManualCashBalance`). For a synced account the balance and snapshots come from the connector; recomputing them from this (deliberately partial — `TRANSFER_IN/OUT` excluded) ledger would corrupt the balance the next time a manual transaction is added.
 
 **Endpoint**: `POST /api/tr/accounts/{id}/transactions/import-csv` (multipart `file` param). The `{id}` is validated to belong to the authenticated member. Returns `{ inserted: N, skipped: M, nonEur: K }`, `nonEur` counting the rows left out because their `currency` is not EUR (see below).
@@ -174,7 +184,7 @@ The unique index on (account_id, external_id) still guards the writes.
 
 Each sync also imports the transactions, with no upload. After the accounts are fetched, `TradeRepublicAdapter.fetchTransactionsCsv()` calls the sidecar's `POST /transactions` (`sessionState`, `from`, `to`; 120 s timeout) and gets Trade Republic's own CSV export back. The body goes through the same parser as the manual import (`importTransactions(Reader, memberId)`), so both paths write identical `<transaction_id>_cash` / `_inv` external IDs and never duplicate each other's rows.
 
-- **Window**: `to` is today (Europe/Paris). `from` is the newest imported TR Cash entry minus 14 days, or today minus 3 years on a first import. When the member keeps TR Cash by hand, it receives no entry any more: the newest one of all the Trade Republic accounts stands for it. The session's `lastSyncCompletedAt` is not used: queueing and starting a run both clear it. The 14-day overlap is harmless because rows already present are skipped. `from` is never older than today minus 1830 days, the longest window the sidecar accepts: a newest entry over five years old would otherwise ask for a window refused with `INVALID_DATA` on every sync.
+- **Window**: `to` is today (Europe/Paris). `from` is the newest imported TR Cash entry minus 14 days, or today minus 3 years on a first import. While a stored `BUY`/`SELL` investment leg lacks its quantity, `from` goes back to the oldest such leg, so one sync completes the past. When the member keeps TR Cash by hand, it receives no entry any more: the newest one of all the Trade Republic accounts stands for it. The session's `lastSyncCompletedAt` is not used: queueing and starting a run both clear it. The 14-day overlap is harmless because rows already present are skipped. `from` is never older than today minus 1830 days, the longest window the sidecar accepts: a newest entry over five years old would otherwise ask for a window refused with `INVALID_DATA` on every sync.
 - **Size**: the export is read whole into memory. The adapter's WebClient raises Spring's 256 KiB default codec limit to 16 MiB (as Caisse d'Epargne does). A real 3-year, 721-row export was 155 KB, so the default dropped any export past about 1,200 rows.
 - **Currency**: every stored amount is EUR. A row whose `currency` column (found by its header name) is set to anything other than EUR is left out and counted (`nonEur`), on the manual upload too. A header without a `currency` column logs a WARN and reads every amount as EUR, as before. `original_currency` is not checked: on a card payment abroad it names the charged currency while `amount` stays the EUR debit.
 - **Order**: the export is fetched in `Strategy.fetch()`, outside any transaction. `commit()` upserts the accounts only. The import runs in `afterCommit()`, in its own transaction, so a row that cannot be written rolls back the transactions alone and leaves the synced balances and holdings in place.
@@ -192,6 +202,7 @@ The daily and MCP syncs never start a login: an expired session stays `SESSION_E
 - `backend-rs/src/connectors/trade_republic/adapter.rs` -- WebSocket data fetching + sidecar auth calls; nests the `TrInitiate`, `TrSession`, `TrAccountData`, `TrPosition` records
 - `backend-rs/src/connectors/trade_republic/sync.rs` -- Auth flow, `SidecarSyncStrategy`, CSV import, session management
 - `backend-rs/src/connectors/trade_republic/csv.rs` -- CSV account/transaction imports and double-entry `TRANSFER` booking for `TRADING` rows
+- `backend-rs/src/connectors/trade_republic/history.rs` -- past daily value of the securities and PEA accounts
 - `backend-rs/src/connectors/trade_republic/mod.rs` -- REST endpoints under `/api/tr/`
 - `backend-rs/src/connectors/sidecar/session.rs` -- the shared session entity (bank `TRADE_REPUBLIC`)
 - `backend-rs/migrations/V149__trade_republic_sidecar_session.sql` -- CHECK constraints + drop of the old table

@@ -2735,3 +2735,255 @@ async fn no_other_account_receives_the_trades_of_one_kept_by_hand() {
     expected.push(("tr_cash".into(), "crypto-2_cash".into()));
     assert_eq!(legs(&app).await, expected);
 }
+
+type Leg = (
+    Option<String>,
+    Option<Decimal>,
+    Option<Decimal>,
+    Option<Decimal>,
+    String,
+    Decimal,
+);
+
+async fn investment_legs(app: &TestApp) -> Vec<Leg> {
+    picsou::db::query_as(
+        "SELECT ticker, quantity, price_per_unit, fees, tx_type, amount FROM \"transaction\" \
+         WHERE external_id LIKE '%_inv' ORDER BY external_id",
+    )
+    .fetch_all(&app.state.db)
+    .await
+    .unwrap()
+}
+
+/// TR Cash and a securities account from the accounts CSV, with their ids.
+async fn cash_and_securities(client: &Client) -> (i64, i64) {
+    let imported = upload(
+        client,
+        "/api/tr/import",
+        "Cash TR,CHECKING,10\nCTO TR,COMPTE_TITRES,500",
+    )
+    .await
+    .json();
+    (
+        imported[0]["id"].as_i64().unwrap(),
+        imported[1]["id"].as_i64().unwrap(),
+    )
+}
+
+fn trade(day: &str, kind: &str, isin: &str, shares: &str, price: &str, id: &str) -> String {
+    let amount = if kind == "BUY" { "-100" } else { "12" };
+    format!(
+        "{day}T10:00:00Z,{day},DEFAULT,TRADING,{kind},STOCK,Acme,{isin},{shares},{price},{amount},-1,0,EUR,,,,,{id}"
+    )
+}
+
+#[tokio::test]
+async fn trade_details_fill_new_legs_and_complete_stored_ones_once() {
+    let sidecar = MockServer::start().await;
+    let app = app_with_sidecar(URL, &sidecar).await;
+    let (client, _) = admin(&app).await;
+    let (cash, _) = cash_and_securities(&client).await;
+    let path = format!("/api/tr/accounts/{cash}/transactions/import-csv");
+    let bare = trade("2025-12-01", "BUY", "", "", "", "tx-1");
+    upload(&client, &path, &export(&[&bare])).await;
+    assert_eq!(investment_legs(&app).await[0].1, None);
+    // A price the member typed stays theirs.
+    picsou::db::query(
+        "UPDATE \"transaction\" SET price_per_unit = 42 WHERE external_id = 'tx-1_inv'",
+    )
+    .execute(&app.state.db)
+    .await
+    .unwrap();
+
+    let full = export(&[
+        &trade("2025-12-01", "BUY", "US0000000001", "2", "50", "tx-1"),
+        &trade("2025-12-02", "SELL", "US0000000001", "-1", "12", "tx-2"),
+    ]);
+    let again = upload(&client, &path, &full).await;
+
+    assert_eq!(
+        again.json(),
+        json!({ "inserted": 2, "skipped": 1, "nonEur": 0 })
+    );
+    let isin = Some("US0000000001".to_owned());
+    assert_eq!(
+        investment_legs(&app).await,
+        vec![
+            (
+                isin.clone(),
+                Some(d("2")),
+                Some(d("42")),
+                Some(d("1")),
+                "DEPOSIT".to_owned(),
+                d("100")
+            ),
+            (
+                isin,
+                Some(d("1")),
+                Some(d("12")),
+                Some(d("1")),
+                "WITHDRAWAL".to_owned(),
+                d("-12")
+            ),
+        ]
+    );
+    assert_eq!(
+        count(
+            &app,
+            "SELECT count(*) FROM \"transaction\" WHERE external_id LIKE '%_cash' AND quantity IS NOT NULL"
+        )
+        .await,
+        0
+    );
+}
+
+#[tokio::test]
+async fn the_export_window_goes_back_to_the_oldest_leg_without_shares() {
+    let sidecar = MockServer::start().await;
+    mount_session(&sidecar, default_owner()).await;
+    let today = picsou::testing::epoch().date_naive();
+    let recent =
+        "2025-12-20T10:00:00Z,2025-12-20,DEFAULT,CASH,INTEREST,,,,,,1.10,0,0,EUR,,,,Interest,tx-9";
+    let bare = trade("2024-03-01", "BUY", "", "", "", "tx-1");
+    let full = trade("2024-03-01", "BUY", "US0000000001", "2", "50", "tx-1");
+    for (from, rows) in [
+        ("2023-01-15", [bare.as_str(), recent]),
+        ("2024-03-01", [full.as_str(), recent]),
+        ("2025-12-06", [full.as_str(), recent]),
+    ] {
+        Mock::given(method("POST"))
+            .and(path("/transactions"))
+            .and(body_json(
+                json!({ "sessionState": "plain-state", "from": from, "to": today.to_string() }),
+            ))
+            .respond_with(ResponseTemplate::new(200).set_body_raw(export(&rows), "text/csv"))
+            .expect(1)
+            .mount(&sidecar)
+            .await;
+    }
+    let socket = securities_socket(
+        r#"A {"categories":[{"categoryType":"stocksAndETFs","positions":[{"isin":"US0000000001","netSize":"2","averageBuyIn":"50"}]}]}"#,
+    );
+    let (app, _) = app(&sidecar, socket).await;
+    let (client, member_id) = admin(&app).await;
+    store_state(&app, member_id, "plain-state", true, "IDLE").await;
+
+    for _ in 0..3 {
+        // The price provider is unreachable here: the sync succeeds all the same.
+        let status = sync(&app, &client).await;
+        assert_eq!(status["syncStatus"], "SUCCESS", "{status}");
+    }
+
+    let legs = investment_legs(&app).await;
+    assert_eq!(legs.len(), 1);
+    assert_eq!(legs[0].1, Some(d("2")));
+}
+
+/// A held line priced under its ISIN only, and a sold-out one.
+async fn history_after_import(extra_rows: &[String]) -> Vec<(String, Decimal, Decimal)> {
+    let sidecar = MockServer::start().await;
+    let app = app_with_sidecar(URL, &sidecar).await;
+    let (client, _) = admin(&app).await;
+    let (cash, securities) = cash_and_securities(&client).await;
+    picsou::db::query(
+        "INSERT INTO account_holding (account_id, ticker, isin, quantity, created_at, updated_at) \
+         VALUES ($1, 'AAA', 'US0000000001', 2, now(), now())",
+    )
+    .bind(securities)
+    .execute(&app.state.db)
+    .await
+    .unwrap();
+    let day = |n: u32| chrono::NaiveDate::from_ymd_opt(2026, 1, n).unwrap();
+    let prices = (5..15)
+        .map(|n| ("US0000000001", day(n), 60))
+        .chain((5..8).map(|n| ("FR0000000002", day(n), 12)));
+    for (key, date, price) in prices {
+        picsou::db::query(
+            "INSERT INTO price_snapshot (ticker, date, price_eur) VALUES ($1, $2, $3)",
+        )
+        .bind(key)
+        .bind(date)
+        .bind(Decimal::from(price))
+        .execute(&app.state.db)
+        .await
+        .unwrap();
+    }
+    picsou::db::query(
+        "INSERT INTO balance_snapshot (account_id, date, balance, invested_amount, source, created_at) \
+         VALUES ($1, $2, 999, 999, 'DERIVED', now())",
+    )
+    .bind(securities)
+    .bind(day(7))
+    .execute(&app.state.db)
+    .await
+    .unwrap();
+    let mut rows = vec![
+        trade("2026-01-05", "BUY", "US0000000001", "2", "50", "tx-1"),
+        trade("2026-01-05", "BUY", "FR0000000002", "1", "10", "tx-2"),
+        trade("2026-01-08", "SELL", "FR0000000002", "1", "12", "tx-3"),
+    ];
+    rows.extend_from_slice(extra_rows);
+    let rows: Vec<&str> = rows.iter().map(String::as_str).collect();
+    let path = format!("/api/tr/accounts/{cash}/transactions/import-csv");
+    let response = upload(&client, &path, &export(&rows)).await;
+    assert_eq!(response.status, 200, "{}", response.text());
+
+    picsou::db::query_as(
+        "SELECT CAST(date AS text), balance, invested_amount FROM balance_snapshot \
+         WHERE account_id = $1 AND date < $2 ORDER BY date",
+    )
+    .bind(securities)
+    .bind(picsou::testing::epoch().date_naive())
+    .fetch_all(&app.state.db)
+    .await
+    .unwrap()
+}
+
+#[tokio::test]
+async fn the_imported_trades_draw_the_past_without_touching_stored_points() {
+    let history = history_after_import(&[]).await;
+
+    let expected: Vec<(String, Decimal, Decimal)> = (5..15)
+        .map(|n| {
+            let (balance, invested) = match n {
+                7 => ("999", "999"),
+                // 2 x 60 + 1 x 12, bought at 101 + 11 with the fees.
+                5 | 6 => ("132", "112"),
+                _ => ("120", "101"),
+            };
+            (format!("2026-01-{n:02}"), d(balance), d(invested))
+        })
+        .collect();
+    assert_eq!(history, expected);
+}
+
+#[tokio::test]
+async fn nothing_is_drawn_while_one_trade_lacks_its_shares() {
+    let incomplete = trade("2026-01-09", "BUY", "US0000000001", "", "", "tx-4");
+
+    let history = history_after_import(&[incomplete]).await;
+
+    assert_eq!(history, vec![("2026-01-07".to_owned(), d("999"), d("999"))]);
+}
+
+#[tokio::test]
+async fn nothing_is_drawn_when_the_trades_do_not_add_up_to_the_held_shares() {
+    // 3 bought, 2 held: a sale is missing, or a split was not reported.
+    let extra = trade("2026-01-09", "BUY", "US0000000001", "1", "60", "tx-4");
+
+    let history = history_after_import(&[extra]).await;
+
+    assert_eq!(history, vec![("2026-01-07".to_owned(), d("999"), d("999"))]);
+}
+
+#[tokio::test]
+async fn nothing_is_drawn_while_a_traded_instrument_has_no_price() {
+    let unpriced = [
+        trade("2026-01-09", "BUY", "DE0000000003", "1", "10", "tx-4"),
+        trade("2026-01-10", "SELL", "DE0000000003", "1", "10", "tx-5"),
+    ];
+
+    let history = history_after_import(&unpriced).await;
+
+    assert_eq!(history, vec![("2026-01-07".to_owned(), d("999"), d("999"))]);
+}

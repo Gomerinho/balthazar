@@ -117,6 +117,7 @@ pub async fn redraw_with_cash(
         anchor,
         zone,
         cash_by_day,
+        &HashMap::new(),
         true,
     )
     .await?;
@@ -225,6 +226,7 @@ async fn reconstruct_with_ledger(
             as_of,
             zone,
             cash_by_day,
+            &HashMap::new(),
             false,
         )
         .await?
@@ -233,6 +235,37 @@ async fn reconstruct_with_ledger(
         cash(conn, account, prices, ledger, balance_as_of_eur, as_of).await?
     };
     persist(conn, account, &created, now).await
+}
+
+/// Draws the holes of a securities account from `trades`, BUY/SELL rows the caller mapped in
+/// memory from a ledger that does not store them as such (Trade Republic's export). `isins` gives,
+/// per upper-cased ticker, the ISIN whose price stands in on a day the ticker has none: for lines
+/// no holding names any more. EUR ledgers only: no rate is fetched inside the transaction.
+pub async fn reconstruct_trades(
+    conn: &mut DbHandle<'_>,
+    account: &Account,
+    trades: &[Transaction],
+    isins: &HashMap<String, String>,
+    as_of: NaiveDate,
+    now: DateTime<Utc>,
+    zone: Tz,
+) -> AppResult<usize> {
+    let prices = FrozenRates {
+        rates: HashMap::new(),
+    };
+    let replay = securities(
+        conn,
+        account,
+        &prices,
+        trades,
+        as_of,
+        zone,
+        &BTreeMap::new(),
+        isins,
+        false,
+    )
+    .await?;
+    persist(conn, account, &replay.days, now).await
 }
 
 /// Rebuilds the derived history of the member's synced securities accounts that hold or traded
@@ -309,6 +342,7 @@ pub async fn rebuild_securities_history(
                 anchor.date,
                 state.clock.zone(),
                 &cash_by_day,
+                &HashMap::new(),
                 true,
             )
             .await?;
@@ -815,6 +849,7 @@ async fn securities(
     as_of: NaiveDate,
     zone: Tz,
     cash_by_day: &BTreeMap<NaiveDate, Decimal>,
+    isins: &HashMap<String, String>,
     replace: bool,
 ) -> AppResult<Replay> {
     // Include trades up to `as_of` plus any settlement-dated SELL after `as_of` when comparing
@@ -873,6 +908,20 @@ async fn securities(
         .collect();
     let mut keys = tickers.clone();
     keys.extend(followed.iter().map(|(_, target)| target.clone()));
+    // Some instruments are priced under their ISIN only, or for more days than under their ticker.
+    let by_isin: Vec<(String, String)> = tickers
+        .iter()
+        .filter_map(|ticker| {
+            let upper = ticker.to_uppercase();
+            let isin = holdings
+                .iter()
+                .filter(|h| h.ticker.to_uppercase() == upper)
+                .find_map(|h| h.isin.as_ref())
+                .or_else(|| isins.get(&upper))?;
+            (!isin.eq_ignore_ascii_case(ticker)).then(|| (ticker.clone(), isin.to_uppercase()))
+        })
+        .collect();
+    keys.extend(by_isin.iter().map(|(_, isin)| isin.clone()));
     keys.sort();
     keys.dedup();
     let rows = super::prices::price_history(&mut *conn, &keys, first_day, last_day).await?;
@@ -892,7 +941,10 @@ async fn securities(
     }
     // No price data at all over the replay window (empty price_snapshot, or a failed backfill):
     // draw nothing rather than freezing flat fixed-line values a later sync could never overwrite.
-    if prices_map.is_empty() {
+    let isin_priced = rows
+        .iter()
+        .any(|p| by_isin.iter().any(|(_, isin)| &p.ticker == isin));
+    if prices_map.is_empty() && !isin_priced {
         return Ok(Replay::default());
     }
     // "Without a price" means never priced, at any date and under any key: a listed line priced
@@ -942,6 +994,15 @@ async fn securities(
     // otherwise ask for a price it has none of and drop the whole day.
     let fixed_tickers: HashSet<String> = fixed.iter().map(|l| l.ticker.clone()).collect();
     let converted = conversions(&movements, &trades, last_day, &prices_map);
+    // After the conversions, and only on days still without a price: the fallback adds drawable
+    // days and never changes a figure.
+    for (line, isin) in &by_isin {
+        for p in rows.iter().filter(|p| &p.ticker == isin) {
+            prices_map
+                .entry((line.clone(), p.date))
+                .or_insert(p.price_eur);
+        }
+    }
     trades.extend(converted.iter());
     // The holdings anchor sees the conversions too, or the converted line would also be taken off
     // before its conversion day.
