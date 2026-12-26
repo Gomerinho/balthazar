@@ -12,7 +12,11 @@ use serde_json::{Value, json};
 use super::rpc::{self, WalletBalance, WalletError, as_text};
 use crate::AppState;
 
-pub(super) const BALANCE_OF_SELECTOR: &str = "0x70a08231";
+const BALANCE_OF_SELECTOR: &str = "0x70a08231";
+/// Frankencoin's savings module: `savings(address)`, whose first word is the amount saved, and
+/// `accruedInterest(address)`.
+const SAVINGS_SELECTOR: &str = "0x1f7cdd5f";
+const ACCRUED_INTEREST_SELECTOR: &str = "0x77267ec3";
 const MESSAGE_ADDRESS_LIMIT: usize = 64;
 const MAX_RETRIES: u32 = 2;
 const RETRY_BACKOFF: Duration = Duration::from_millis(200);
@@ -23,6 +27,18 @@ pub(super) struct Erc20Token {
     pub contract: &'static str,
     pub symbol: &'static str,
     pub decimals: u32,
+    /// The Frankencoin savings module holding deposits of the token. A deposit leaves the wallet's
+    /// `balanceOf` and mints no receipt token.
+    savings: Option<&'static str>,
+}
+
+impl Erc20Token {
+    /// The (contract, selector) reads that add up to what the member owns, interest not yet
+    /// credited apart: that one grows at every block.
+    pub fn reads(&self) -> impl Iterator<Item = (&'static str, &'static str)> + use<> {
+        std::iter::once((self.contract, BALANCE_OF_SELECTOR))
+            .chain(self.savings.map(|module| (module, SAVINGS_SELECTOR)))
+    }
 }
 
 pub(super) struct EvmNetwork {
@@ -38,7 +54,25 @@ const fn token(contract: &'static str, symbol: &'static str, decimals: u32) -> E
         contract,
         symbol,
         decimals,
+        savings: None,
     }
+}
+
+const fn zchf(contract: &'static str, savings: &'static str) -> Erc20Token {
+    Erc20Token {
+        savings: Some(savings),
+        ..token(contract, "ZCHF", 18)
+    }
+}
+
+/// The call data of a read taking the address alone.
+pub(super) fn call_data(selector: &str, address: &str) -> String {
+    format!("{selector}{:0>64}", address[2..].to_ascii_lowercase())
+}
+
+/// The first 32-byte word of an answer: a struct getter returns several.
+pub(super) fn first_word(hex: &str) -> &str {
+    hex.get(..66).unwrap_or(hex)
 }
 
 /// Curated tokens only: ones the price service can price, at contracts verified by hand. BSC
@@ -52,6 +86,11 @@ pub(super) const NETWORKS: &[EvmNetwork] = &[
             token("0xdAC17F958D2ee523a2206206994597C13D831ec7", "USDT", 6),
             token("0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48", "USDC", 6),
             token("0x6B175474E89094C44Da98b954EedeAC495271d0F", "DAI", 18),
+            zchf(
+                "0xB58E61C3098d85632Df34EecfB899A1Ed80921cB",
+                "0x27d9AD987BdE08a0d083ef7e0e4043C857A17B38",
+            ),
+            token("0x96c645D3D3706f793Ef52C19bBACe441900eD47D", "MPS", 0),
         ],
     },
     EvmNetwork {
@@ -94,11 +133,13 @@ pub(super) const NETWORKS: &[EvmNetwork] = &[
         display_name: "Base",
         native_symbol: "ETH",
         url_key: "evm-base",
-        tokens: &[token(
-            "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
-            "USDC",
-            6,
-        )],
+        tokens: &[
+            token("0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913", "USDC", 6),
+            zchf(
+                "0xD4dD9e2F021BB459D5A5f6c24C12fE09c5D45553",
+                "0x6426324Af1b14Df3cd03b2d500529083c5ea61BC",
+            ),
+        ],
     },
     EvmNetwork {
         display_name: "Avalanche C-Chain",
@@ -274,23 +315,27 @@ async fn fetch_token(
     address: &str,
 ) -> Result<WalletBalance, WalletError> {
     let context = format!("{} balanceOf {}", net.display_name, token.symbol);
-    let data = format!(
-        "{BALANCE_OF_SELECTOR}{:0>64}",
-        address[2..].to_ascii_lowercase()
-    );
-    let request = json!({
-        "jsonrpc": "2.0",
-        "id": 1,
-        "method": "eth_call",
-        "params": [{"to": token.contract, "data": data}, "latest"],
-    });
-    let result = call(state, url, &request, &context).await?;
-    let hex = as_text(&result);
-    // A call to a non-contract address answers "0x": no balance.
-    if hex.chars().count() <= 2 {
-        return Ok(WalletBalance::new(token.symbol, Decimal::ZERO));
+    let interest = token
+        .savings
+        .map(|module| (module, ACCRUED_INTEREST_SELECTOR));
+    let mut raw = 0i128;
+    for (contract, selector) in token.reads().chain(interest) {
+        let request = json!({
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "eth_call",
+            "params": [{"to": contract, "data": call_data(selector, address)}, "latest"],
+        });
+        let result = call(state, url, &request, &context).await?;
+        let hex = as_text(&result);
+        // A call to a non-contract address answers "0x": no balance.
+        if hex.chars().count() <= 2 {
+            continue;
+        }
+        raw = raw
+            .checked_add(parse_hex(first_word(&hex), &context)?)
+            .ok_or_else(|| out_of_range(&context))?;
     }
-    let raw = parse_hex(&hex, &context)?;
     Ok(WalletBalance::new(
         token.symbol,
         scaled(raw, token.decimals, &context)?,

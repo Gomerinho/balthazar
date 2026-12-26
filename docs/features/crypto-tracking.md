@@ -226,7 +226,7 @@ When an asset has no price series at all, nothing is written until the next sync
 | Solana | `SOLANA_RPC_URL`, paced for the public limits | `sol_<signature>_<ticker>` | movements add up to the current balances |
 
 **EVM.** No free keyless explorer covers Base, so `evm_history.rs` bisects the wallet's state
-(native balance, nonce, curated token balances) over the blocks, 20 calls a batch and 3 batches in
+(native balance, nonce, curated token balances, Frankencoin savings) over the blocks, 20 calls a batch and 3 batches in
 flight, to find each block where it changed. The fee of a transaction the wallet signed, L1 data fee
 included, is kept on the native row. A later sync resumes from the last stored block when the stored
 quantities still add up to the state there, and searches everything again otherwise. The past days
@@ -244,6 +244,10 @@ Limits:
 - Solana: a transaction without a block time (some from 2020 and before) makes the read incomplete,
   and nothing is imported.
 - A first import too long for its budget writes nothing and starts over at the next sync.
+- ZCHF is valued at the Swiss franc (`CHFEUR=X`); MPS through CoinGecko, whose public history
+  stops a year back.
+- EVM: a token added to the curated list after a wallet was imported is found only if the wallet
+  still held it at its last stored movement; one bought and sold before that is not.
 - Nothing is valued before Yahoo's series start (ETH and USDT late 2017, USDC 2018, SOL 2020).
 
 ### EVM wallet adapter (multichain fan-out)
@@ -263,6 +267,8 @@ Limits:
 For each network it calls `eth_getBalance` for the native coin (wei→coin, 18 decimals on all these chains) and one `eth_call` `balanceOf(address)` per curated ERC-20/BEP-20 token. `eth_getBalance`/`eth_call` are byte-identical across EVM chains — only the RPC URL, native symbol and token list differ. The networks are queried **concurrently** (a reactive `Flux` fan-out, not a sequential loop), each call bounded by a 10s timeout and a small backoff retry, so total latency is roughly the slowest chain rather than the sum of ~20 calls. The raw transport is a thin `EvmRpc` seam (`(rpcUrl, request) → Mono<JsonNode>`); the adapter layers timeout, retry, error-classification and envelope validation around it, which also lets tests stub it by request content.
 
 Balances are **aggregated by symbol** before returning: ETH held on Ethereum + Arbitrum + Optimism + Base rolls into one `ETH` entry, and a stablecoin held on two chains sums into one — which also keeps `WalletSyncService`'s per-ticker holding upsert (unique on `account_id, ticker`) collision-free. Token coverage is a **curated** contract list per network (only tokens `PriceService` can price and whose contract is verified), mirroring Solana's `KNOWN_MINTS` — full auto-discovery would need an API-key explorer (see the ADR).
+
+**Frankencoin savings.** ZCHF deposited in the savings module (Ethereum and Base) leaves `balanceOf` without minting a receipt token, so the `ZCHF` holding is `balanceOf` + `savings(address)` + `accruedInterest(address)`. The history reads the first two: a deposit is not a movement, and interest appears as a receipt when the module credits it.
 
 ### Solana wallet adapter
 

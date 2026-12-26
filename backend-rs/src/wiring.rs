@@ -158,10 +158,11 @@ pub(crate) fn wire_all(inner: &mut Inner) -> StateRef {
     inner.sync.ibkr.account_responses = account_responses.clone();
     inner.sync.simplefin.accounts = account_responses.clone();
     inner.sync.wise.accounts = account_responses.clone();
-    inner
-        .sync
-        .wallets
-        .set_prices(Arc::new(MarketWalletPrices(prices.clone(), yahoo.clone())));
+    inner.sync.wallets.set_prices(Arc::new(MarketWalletPrices {
+        prices: prices.clone(),
+        yahoo: yahoo.clone(),
+        coingecko: coingecko.clone(),
+    }));
     inner.sync.exchanges.logos = crypto_logos;
     inner.sync.ibkr.isin_resolver = isin_resolver.clone();
     inner.sync.finary.isin = isin_resolver.clone();
@@ -1543,7 +1544,11 @@ impl RecurringDetection for BudgetRecurringDetection {
     }
 }
 
-struct MarketWalletPrices(Arc<PriceService>, Arc<YahooFinance>);
+struct MarketWalletPrices {
+    prices: Arc<PriceService>,
+    yahoo: Arc<YahooFinance>,
+    coingecko: Arc<CoinGecko>,
+}
 
 #[async_trait]
 impl WalletPrices for MarketWalletPrices {
@@ -1552,7 +1557,7 @@ impl WalletPrices for MarketWalletPrices {
         tickers: &BTreeSet<String>,
         _today: NaiveDate,
     ) -> HashMap<String, Decimal> {
-        self.0.refresh_prices(tickers).await
+        self.prices.refresh_prices(tickers).await
     }
 
     async fn daily_history(
@@ -1562,9 +1567,14 @@ impl WalletPrices for MarketWalletPrices {
         to: NaiveDate,
     ) -> Vec<(NaiveDate, Decimal)> {
         // The bare ticker names a coin CoinGecko prices; Yahoo serves it as a currency pair.
-        self.1
-            .historical_prices_eur(&format!("{ticker}-EUR"), from, to)
-            .await
+        let pair = match ticker {
+            // Unknown to Yahoo: CoinGecko, whose public API stops a year back.
+            "MPS" => return self.coingecko.historical_prices_eur(ticker, from, to).await,
+            // Unknown to Yahoo too, but a Swiss franc stablecoin.
+            "ZCHF" => "CHFEUR=X".to_owned(),
+            _ => format!("{ticker}-EUR"),
+        };
+        self.yahoo.historical_prices_eur(&pair, from, to).await
     }
 }
 

@@ -14,7 +14,7 @@ use futures::{StreamExt, TryStreamExt, stream};
 use rust_decimal::Decimal;
 use serde_json::{Value, json};
 
-use super::evm::{self, EvmNetwork, NETWORKS};
+use super::evm::{self, Erc20Token, EvmNetwork, NETWORKS};
 use super::history::{self, Movement};
 use super::rpc;
 use crate::AppState;
@@ -109,6 +109,15 @@ fn number(value: Option<&Value>) -> Result<i128, String> {
         .ok_or_else(|| "unreadable quantity".into())
 }
 
+/// The amount a token read answers. Before its contract exists it answers "0x": nothing held.
+fn held_in(value: &Value) -> Result<i128, String> {
+    match value.as_str().map(evm::first_word) {
+        Some("0x") => Ok(0),
+        Some(word) => number(Some(&Value::from(word))),
+        None => Err("missing quantity".into()),
+    }
+}
+
 fn unsigned(value: Option<&Value>) -> Result<u64, String> {
     u64::try_from(number(value)?).map_err(|_| "quantity out of range".into())
 }
@@ -163,26 +172,19 @@ impl Node<'_> {
 
     fn state_calls(&self, block: u64) -> Vec<(&'static str, Value)> {
         let at = hex(block);
-        let data = format!(
-            "{}{:0>64}",
-            evm::BALANCE_OF_SELECTOR,
-            self.address[2..].to_ascii_lowercase()
-        );
         let mut calls = vec![
             ("eth_getBalance", json!([self.address, at])),
             ("eth_getTransactionCount", json!([self.address, at])),
         ];
-        for token in self.net.tokens {
-            calls.push((
-                "eth_call",
-                json!([{"to": token.contract, "data": data}, at]),
-            ));
+        for (contract, selector) in self.net.tokens.iter().flat_map(Erc20Token::reads) {
+            let data = evm::call_data(selector, self.address);
+            calls.push(("eth_call", json!([{"to": contract, "data": data}, at])));
         }
         calls
     }
 
     async fn states(&self, blocks: &[u64]) -> Result<Vec<State>, String> {
-        let width = 2 + self.net.tokens.len();
+        let width = 2 + self.net.tokens.iter().flat_map(Erc20Token::reads).count();
         let batches: Vec<Vec<(&str, Value)>> = blocks
             .chunks(BATCH / width)
             .map(|chunk| chunk.iter().flat_map(|b| self.state_calls(*b)).collect())
@@ -200,14 +202,17 @@ impl Node<'_> {
             .concat()
             .chunks(width)
             .map(|answer| {
-                let tokens = answer[2..]
-                    .iter()
-                    // Before its contract exists a token answers "0x": nothing held.
-                    .map(|v| match v.as_str() {
-                        Some("0x") => Ok(0),
-                        _ => number(Some(v)),
-                    })
-                    .collect::<Result<_, _>>()?;
+                let mut reads = answer[2..].iter();
+                let mut tokens = Vec::with_capacity(self.net.tokens.len());
+                for token in self.net.tokens {
+                    let mut held = 0i128;
+                    for value in reads.by_ref().take(token.reads().count()) {
+                        held = held
+                            .checked_add(held_in(value)?)
+                            .ok_or("amount out of range")?;
+                    }
+                    tokens.push(held);
+                }
                 Ok(State {
                     wei: number(answer.first())?,
                     nonce: unsigned(answer.get(1))?,

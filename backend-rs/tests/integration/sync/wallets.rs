@@ -20,6 +20,10 @@ const EVM_ADDRESS: &str = "0x52908400098527886E0F7030069857D2E4169EE7";
 const SOL_ADDRESS: &str = "So1anaTestAddress1111111111111111111111111";
 const USDC_ETH: &str = "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48";
 const USDC_BASE: &str = "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913";
+const ZCHF_BASE: (&str, &str) = (
+    "0xD4dD9e2F021BB459D5A5f6c24C12fE09c5D45553",
+    "0x6426324Af1b14Df3cd03b2d500529083c5ea61BC",
+);
 const USDT_ETH: &str = "0xdAC17F958D2ee523a2206206994597C13D831ec7";
 /// BIP84's published reference account and its first receive and change addresses.
 const BIP84_ZPUB: &str = "zpub6rFR7y4Q2AijBEqTUquhVz398htDFrtymD9xYYfG1m4wAcvPhXNfE3EfH1r1ADqtfSdVCToUG868RvUUkgDKf31mGDtKsAYz2oz2AGutZYs";
@@ -1466,6 +1470,9 @@ struct Block {
     day: u32,
     wei: i128,
     usdc: i128,
+    zchf: i128,
+    /// ZCHF put in savings, credited interest included.
+    saved: i128,
     /// The gas and L1 data fees of the transaction the wallet signed there.
     signed: Option<(u64, u64)>,
 }
@@ -1475,8 +1482,15 @@ struct Block {
 struct Archive {
     blocks: Vec<Block>,
     usdc: &'static str,
+    /// The ZCHF contract and its savings module.
+    zchf: (&'static str, &'static str),
     /// Every read of a state older than this block errors.
     broken_below: u64,
+}
+
+/// The savings module's answer: the amount saved, then three words about the rest.
+fn savings(amount: i128) -> String {
+    format!("0x{amount:064x}{}", "f".repeat(3 * 64))
 }
 
 fn noon(day: u32) -> i64 {
@@ -1501,10 +1515,15 @@ impl Archive {
             }
             "eth_call" => {
                 let n = read_at(&params[1])?;
-                if params[0]["to"] != self.usdc {
-                    json!("0x")
-                } else {
+                let to = params[0]["to"].as_str()?;
+                if to == self.usdc {
                     json!(format!("0x{:064x}", at(n).map(|b| b.usdc).sum::<i128>()))
+                } else if to == self.zchf.0 {
+                    json!(format!("0x{:064x}", at(n).map(|b| b.zchf).sum::<i128>()))
+                } else if to == self.zchf.1 {
+                    json!(savings(at(n).map(|b| b.saved).sum::<i128>()))
+                } else {
+                    json!("0x")
                 }
             }
             "eth_getBlockByNumber" => {
@@ -1549,16 +1568,17 @@ impl wiremock::Respond for Archive {
 }
 
 async fn archive(h: &Harness, network: &str, blocks: &[Block], broken_below: u64) {
-    let usdc = if network == "base" {
-        USDC_BASE
+    let (usdc, zchf) = if network == "base" {
+        (USDC_BASE, ZCHF_BASE)
     } else {
-        USDC_ETH
+        (USDC_ETH, ("none", "none"))
     };
     Mock::given(method("POST"))
         .and(path(format!("/history/{network}")))
         .respond_with(Archive {
             blocks: blocks.to_vec(),
             usdc,
+            zchf,
             broken_below,
         })
         .mount(&h.chain)
@@ -1655,6 +1675,7 @@ fn ethereum_blocks() -> Vec<Block> {
             wei: -ETH / 1000,
             usdc: -40_000_000,
             signed: Some((1_000_000_000_000_000, 0)),
+            ..Block::default()
         },
     ]
 }
@@ -1716,6 +1737,73 @@ async fn an_evm_wallet_imports_both_networks_then_only_searches_what_is_new() {
     resync(&h).await;
     h.settle().await;
     assert_eq!(rows(&h, id).await.len(), 7);
+}
+
+#[tokio::test]
+async fn frankencoins_put_in_savings_stay_in_the_wallet_with_the_interest_they_earn() {
+    let h = Harness::new().await;
+    // 100 ZCHF in on the 11th, all saved on the 12th; saving 0 more on the 13th credits 2.
+    let step = |number, day, zchf: i128, saved: i128| Block {
+        number,
+        day,
+        zchf: zchf * ETH,
+        saved: saved * ETH,
+        ..Block::default()
+    };
+    let base = [
+        step(100, 11, 100, 0),
+        step(500, 12, -100, 100),
+        step(800, 13, 0, 2),
+    ];
+    evm_chain(&h, &[], &base).await;
+    for (selector, answer) in [
+        ("0x1f7cdd5f", savings(102 * ETH)),
+        ("0x77267ec3", format!("0x{:064x}", ETH / 2)),
+    ] {
+        let data = format!("{selector}{:0>64}", OWNER[2..].to_ascii_lowercase());
+        Mock::given(method("POST"))
+            .and(path("/evm/base"))
+            .and(body_partial_json(
+                json!({"method": "eth_call", "params": [{"to": ZCHF_BASE.1, "data": data}]}),
+            ))
+            .respond_with(rpc_result(json!(answer)))
+            .with_priority(1)
+            .mount(&h.chain)
+            .await;
+    }
+    h.steady_prices(&[("ZCHF", "1.1", EVERY_DAY)]);
+
+    let id = add_settled(&h, "EVM", OWNER).await;
+
+    let held: Decimal = picsou::db::query_scalar(
+        "SELECT quantity FROM account_holding WHERE account_id = $1 AND ticker = 'ZCHF'",
+    )
+    .bind(id)
+    .fetch_one(&h.app.state.db)
+    .await
+    .expect("holding");
+    assert_eq!(
+        held,
+        d("102.5"),
+        "saved, plus the interest not credited yet"
+    );
+    assert_eq!(
+        descriptions(rows(&h, id).await),
+        expected(&[
+            (11, "Base reçu : 100.00000000 ZCHF", "110"),
+            (13, "Base reçu : 2.00000000 ZCHF", "2.20"),
+        ]),
+        "a deposit is not a movement"
+    );
+    assert_eq!(
+        balances(&h, id).await,
+        vec![
+            (jan(11), d("110")),
+            (jan(12), d("110")),
+            (jan(13), d("112.20")),
+            (jan(14), d("112.20")),
+        ]
+    );
 }
 
 #[tokio::test]
