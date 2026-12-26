@@ -331,9 +331,12 @@ pub async fn rebuild_securities_history(
             };
             // An IBKR account's cash counts in its past days too (#1090), or the rebuild would
             // drop it from every day it redraws; empty for any other account.
-            let cash_by_day =
+            let mut cash_by_day =
                 crate::sync::ibkr::connection::cash_history(&mut savepoint.as_handle(), account.id)
                     .await?;
+            if cash_by_day.is_empty() {
+                cash_by_day = proven_cash(account, &ledger, anchor.date);
+            }
             let replay = securities(
                 &mut savepoint.as_handle(),
                 account,
@@ -375,6 +378,37 @@ pub async fn rebuild_securities_history(
     }
     tx.commit().await?;
     Ok(total)
+}
+
+/// The cash a Fortuneo PEA held at the end of each day with an operation, as far as its ledger
+/// proves it: what sales and dividends paid in, less what purchases took. The page lists no
+/// transfer, so a purchase beyond that cash was funded by one (never below zero), and a day never
+/// holds more than today's cash with the later operations undone. Money transferred in and not yet
+/// invested stays out: the figure understates. A PEA only, since cash leaves a CTO freely and
+/// proceeds long withdrawn would still count. Empty for any other account.
+fn proven_cash(
+    account: &Account,
+    ledger: &[Transaction],
+    as_of: NaiveDate,
+) -> BTreeMap<NaiveDate, Decimal> {
+    let Some(today_cash) = account.cash_balance.filter(|_| {
+        account.account_type == AccountType::Pea
+            && account.provider.as_deref() == Some(super::providers::FORTUNEO)
+    }) else {
+        return BTreeMap::new();
+    };
+    let mut by_day: BTreeMap<NaiveDate, Decimal> = BTreeMap::new();
+    for tx in ledger.iter().filter(|tx| tx.date <= as_of) {
+        *by_day.entry(tx.date).or_default() += tx.amount;
+    }
+    let mut later: Decimal = by_day.values().sum();
+    let mut cash = Decimal::ZERO;
+    for moved in by_day.values_mut() {
+        later -= *moved;
+        cash = (cash + *moved).min(today_cash - later).max(Decimal::ZERO);
+        *moved = cash;
+    }
+    by_day
 }
 
 /// A PriceRead that answers only from rates resolved up front: lookups made while the sweep's
@@ -552,17 +586,17 @@ async fn sweep(state: &AppState, member_id: i64, account_ids: Option<&[i64]>) ->
             let Some(anchor) = anchors.get(&account.id) else {
                 return Ok(None);
             };
-            let no_cash = BTreeMap::new();
+            let ledger = ledgers.get(&account.id).map(Vec::as_slice).unwrap_or(&[]);
             reconstruct_with_ledger(
                 &mut savepoint.as_handle(),
                 account,
                 &prices,
-                ledgers.get(&account.id).map(Vec::as_slice).unwrap_or(&[]),
+                ledger,
                 anchor.balance,
                 anchor.date,
                 now,
                 zone,
-                &no_cash,
+                &proven_cash(account, ledger, anchor.date),
             )
             .await
             .map(Some)

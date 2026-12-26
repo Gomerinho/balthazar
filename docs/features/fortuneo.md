@@ -193,6 +193,7 @@ Operation labels map to Picsou transaction types as follows:
 | Provider operation | Picsou type |
 |---|---|
 | Cash purchase | `BUY` |
+| Fund subscription (`SCRIPT-PARTS SICAV EXTERNE`) | `BUY` |
 | Cash sale | `SELL` |
 | Coupon or dividend payment | `DIVIDEND` |
 | Financial-transaction tax | `FEE` |
@@ -411,14 +412,14 @@ does; that is the only cost. The same holds for any series that starts after the
 line's first operation or has a hole wider than a week (a long trading suspension). Once the
 line has been sold, the following days are drawn as usual.
 
-The securities cash pocket is deliberately excluded from the reconstructed
-value. The legacy history page reports securities operations only, never a
-transfer funding the account, so past cash could only be extrapolated by
-assuming the account was never fed, and counting today's cash on past days would
-count recent sale proceeds twice (the shares sold are still drawn before the
-sale). Cash therefore enters value and basis identically on the live point and
-the P&L is unaffected, but the balance curve does step by the cash pocket on the
-day the live point takes over.
+The legacy history page reports securities operations only, never a transfer funding the account,
+so the past cash of a securities account is not known. A PEA counts the part its ledger proves
+(`proven_cash`): what sales and dividends paid in, less what purchases took, never below zero (a
+larger purchase was funded by a transfer) and never above today's cash with the later operations
+undone. It enters value and basis alike, so the P&L is unaffected. Money transferred in and not yet
+invested stays out: the figure understates, and the curve still steps by that part on the day the
+live point takes over. A CTO counts no past cash, since proceeds can be withdrawn from it freely and
+would be drawn long after they left. Days already drawn keep their figures.
 
 The normal snapshot scheduler may later replace the current day, but older
 reconstructed days remain available.

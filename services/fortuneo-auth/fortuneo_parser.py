@@ -594,6 +594,8 @@ _HISTORY_IGNORED = (
 _HISTORY_TYPES = (
     ("achat comptant", "BUY"),
     ("vente comptant", "SELL"),
+    # Fortuneo's own spelling of a subscription to an external fund ("souscription parts").
+    ("script-parts sicav", "BUY"),
     # Covers both "...interet/dividende" and "...sur OPCVM": the cash leg of a
     # distribution, whichever instrument paid it.
     ("encaissement coupons", "DIVIDEND"),

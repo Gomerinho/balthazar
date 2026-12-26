@@ -1040,6 +1040,91 @@ async fn the_securities_history_is_valued_from_recorded_prices() {
     );
 }
 
+/// The proceeds of a sale stay in the PEA as cash until a purchase takes them.
+#[tokio::test]
+async fn sale_proceeds_count_in_the_past_days_of_a_pea() {
+    let s = Synced::new().await;
+    let today = s.today();
+    for days_ago in 1..=5 {
+        picsou::db::query(
+            "INSERT INTO price_snapshot (ticker, date, price_eur, created_at) VALUES ('FR0000120271', $1, 100, now())",
+        )
+        .bind(today - chrono::Days::new(days_ago))
+        .execute(&s.app.state.db)
+        .await
+        .unwrap();
+    }
+    let trade = |days_ago: u64, quantity: &str, kind: &str, amount: &str| {
+        json!({
+            "externalId": format!("op-{days_ago}"), "date": day(today, days_ago), "label": "ACME",
+            "amount": n(amount), "txType": kind, "quantity": n(quantity), "unitPrice": n("100"),
+            "fees": n("0"), "isin": "FR0000120271"
+        })
+    };
+    let rows = vec![
+        trade(5, "10", "BUY", "-1000"),
+        trade(4, "8", "SELL", "800"),
+        trade(2, "3", "BUY", "-300"),
+    ];
+    // 700 of cash today: 500 left from the sale, 200 transferred in on a day nothing tells.
+    s.sync(json!([pea(
+        vec![position(Some("FR0000120271"), "ACME", "5", "500")],
+        "1200",
+        "700",
+        rows
+    )]))
+    .await;
+
+    let drawn: Vec<(String, Decimal)> = snapshots_before(&s, today)
+        .await
+        .into_iter()
+        .map(|(date, balance, _)| (date, balance))
+        .collect();
+    assert_eq!(
+        drawn,
+        vec![
+            (day(today, 5), d("1000")),
+            (day(today, 4), d("1000")),
+            (day(today, 3), d("1000")),
+            (day(today, 2), d("1000")),
+            (day(today, 1), d("1000")),
+        ]
+    );
+}
+
+/// Proceeds that left the PEA since are not drawn beyond what today's cash allows.
+#[tokio::test]
+async fn past_cash_of_a_pea_never_exceeds_what_todays_cash_allows() {
+    let s = Synced::new().await;
+    let today = s.today();
+    for days_ago in 1..=2 {
+        picsou::db::query(
+            "INSERT INTO price_snapshot (ticker, date, price_eur, created_at) VALUES ('FR0000120271', $1, 100, now())",
+        )
+        .bind(today - chrono::Days::new(days_ago))
+        .execute(&s.app.state.db)
+        .await
+        .unwrap();
+    }
+    let trade = |days_ago: u64, quantity: &str, kind: &str, amount: &str| {
+        json!({
+            "externalId": format!("op-{days_ago}"), "date": day(today, days_ago), "label": "ACME",
+            "amount": n(amount), "txType": kind, "quantity": n(quantity), "unitPrice": n("100"),
+            "fees": n("0"), "isin": "FR0000120271"
+        })
+    };
+    s.sync(json!([pea(
+        vec![position(Some("FR0000120271"), "ACME", "2", "200")],
+        "250",
+        "50",
+        vec![trade(2, "10", "BUY", "-1000"), trade(1, "8", "SELL", "800")]
+    )]))
+    .await;
+
+    let drawn = snapshots_before(&s, today).await;
+    assert_eq!(drawn[1].1, d("250"), "200 of shares and the 50 left");
+}
+
 #[tokio::test]
 async fn an_expired_session_is_deactivated_and_stays_observable() {
     let sidecar = MockServer::start().await;
