@@ -30,10 +30,23 @@ const PATH_SEGMENT: &AsciiSet = &CONTROLS
     .add(b'|')
     .add(b'}');
 
-pub async fn fetch_balances(
-    state: &AppState,
-    address: &str,
-) -> Result<Vec<WalletBalance>, WalletError> {
+/// What one pass over the explorer found: the confirmed balance and the addresses with history.
+pub struct Scan {
+    pub sats: i64,
+    pub addresses: Vec<String>,
+}
+
+impl Scan {
+    pub fn balances(&self) -> Vec<WalletBalance> {
+        vec![WalletBalance::new(
+            "BTC",
+            Decimal::from_i128_with_scale(i128::from(self.sats), SATS_SCALE),
+        )]
+    }
+}
+
+pub async fn scan(state: &AppState, address: &str) -> Result<Scan, WalletError> {
+    let mut addresses = Vec::new();
     let sats = if bitcoin_keys::is_extended_key(address) {
         // An invalid key is an error, never a 0 BTC balance.
         let xpub = bitcoin_keys::normalize_to_xpub(address).map_err(WalletError::unexpected)?;
@@ -43,25 +56,31 @@ pub async fn fetch_balances(
             let chain_key =
                 bitcoin_keys::derive_child(&root, chain).map_err(WalletError::unexpected)?;
             total = total
-                .checked_add(scan_chain(state, &chain_key, name).await?)
+                .checked_add(scan_chain(state, &chain_key, name, &mut addresses).await?)
                 .ok_or_else(balance_out_of_range)?;
         }
         tracing::info!("Bitcoin HD wallet balance: {total} sats");
         total
     } else {
-        fetch_address_stats(state, address).await?.balance_sats
+        let stats = fetch_address_stats(state, address).await?;
+        if stats.tx_count > 0 {
+            addresses.push(address.to_owned());
+        }
+        stats.balance_sats
     };
-    Ok(vec![WalletBalance::new(
-        "BTC",
-        Decimal::from_i128_with_scale(i128::from(sats), SATS_SCALE),
-    )])
+    Ok(Scan { sats, addresses })
 }
 
 fn balance_out_of_range() -> WalletError {
     WalletError::rpc("Bitcoin balance out of range")
 }
 
-async fn scan_chain(state: &AppState, chain_key: &Xpub, name: &str) -> Result<i64, WalletError> {
+async fn scan_chain(
+    state: &AppState,
+    chain_key: &Xpub,
+    name: &str,
+    used: &mut Vec<String>,
+) -> Result<i64, WalletError> {
     let mut total = 0i64;
     let mut consecutive_unused = 0;
     let mut index = 0;
@@ -75,6 +94,7 @@ async fn scan_chain(state: &AppState, chain_key: &Xpub, name: &str) -> Result<i6
             total = total
                 .checked_add(stats.balance_sats)
                 .ok_or_else(balance_out_of_range)?;
+            used.push(address);
         } else {
             consecutive_unused += 1;
         }
@@ -87,17 +107,21 @@ async fn scan_chain(state: &AppState, chain_key: &Xpub, name: &str) -> Result<i6
     Ok(total)
 }
 
+pub(super) fn address_url(state: &AppState, address: &str) -> String {
+    let base = state.config.sync_url("bitcoin").trim_end_matches('/');
+    format!(
+        "{base}/api/address/{}",
+        utf8_percent_encode(address, PATH_SEGMENT)
+    )
+}
+
 struct AddressStats {
     balance_sats: i64,
     tx_count: i64,
 }
 
 async fn fetch_address_stats(state: &AppState, address: &str) -> Result<AddressStats, WalletError> {
-    let base = state.config.sync_url("bitcoin").trim_end_matches('/');
-    let url = format!(
-        "{base}/api/address/{}",
-        utf8_percent_encode(address, PATH_SEGMENT)
-    );
+    let url = address_url(state, address);
     let response = rpc::send(state.http.get(url).header("Accept", "application/json"))
         .await
         .map_err(|e| WalletError::unexpected(format!("Esplora call failed - {}", e.0)))?;

@@ -1,6 +1,7 @@
 //! WalletSyncService: add, sync, resync, list and remove on-chain wallets.
 
 use std::collections::BTreeSet;
+use std::time::Duration;
 
 use crate::db::AsDbHandle;
 use crate::db::DbHandle;
@@ -11,7 +12,7 @@ use rust_decimal::Decimal;
 use super::repo::{self, Wallet};
 use super::response::{self, AccountResponse};
 use super::rpc::{WalletBalance, WalletError};
-use super::{Chain, bitcoin, evm, solana};
+use super::{Chain, bitcoin, bitcoin_history, evm, evm_history, solana, solana_history};
 use crate::AppState;
 use crate::error::{AppError, AppResult};
 use crate::ledger::accounts::{self, NewAccount};
@@ -51,7 +52,7 @@ fn sync_failed(chain: Chain) -> AppError {
     )
 }
 
-fn external_id(wallet: &Wallet) -> String {
+pub(super) fn external_id(wallet: &Wallet) -> String {
     format!(
         "wallet_{}_{}",
         wallet.chain.as_str().to_lowercase(),
@@ -103,6 +104,7 @@ pub async fn add_wallet(
         .await?
         .ok_or_else(account_deleted)?;
     tx.commit().await?;
+    import_history(state, wallet.id, member_id, &prepared).await;
     response::build(
         &mut state.db.pool_handle(),
         &*state.ledger.prices,
@@ -110,6 +112,47 @@ pub async fn add_wallet(
         state.clock.today(),
     )
     .await
+}
+
+/// What one asks of a wallet's history import, gathered by the balance sync.
+enum History {
+    Bitcoin(bitcoin::Scan),
+    /// Whether the history networks explain the whole wallet.
+    Evm {
+        covered: bool,
+    },
+    Solana,
+}
+
+/// The longest a background import may take.
+const BACKGROUND_BUDGET: Duration = Duration::from_secs(600);
+
+/// Runs once the balance sync has committed; it only logs its failures. Reading an EVM or Solana
+/// past takes minutes, so those run in the background.
+async fn import_history(state: &AppState, wallet_id: i64, member_id: i64, prepared: &Prepared) {
+    let covered = match &prepared.history {
+        History::Bitcoin(scan) => {
+            return bitcoin_history::import(state, wallet_id, member_id, scan).await;
+        }
+        History::Evm { covered } => Some(*covered),
+        History::Solana => None,
+    };
+    let task_state = state.clone();
+    state.sync.wallets.spawn_history(wallet_id, async move {
+        let state = &task_state;
+        let import = async {
+            match covered {
+                Some(covered) => evm_history::import(state, wallet_id, member_id, covered).await,
+                None => solana_history::import(state, wallet_id, member_id).await,
+            }
+        };
+        let outcome = tokio::time::timeout(BACKGROUND_BUDGET, import)
+            .await
+            .unwrap_or_else(|_| Err("the chain took too long".into()));
+        if let Err(reason) = outcome {
+            tracing::warn!("On-chain history import skipped for wallet {wallet_id}: {reason}");
+        }
+    });
 }
 
 fn account_deleted() -> AppError {
@@ -128,6 +171,7 @@ pub async fn sync(state: &AppState, wallet_id: i64, member_id: i64) -> AppResult
         .await?
         .ok_or_else(account_deleted)?;
     tx.commit().await?;
+    import_history(state, wallet_id, member_id, &prepared).await;
     response::build(
         &mut state.db.pool_handle(),
         &*state.ledger.prices,
@@ -207,6 +251,9 @@ async fn resync_one(state: &AppState, wallet_id: i64, member_id: i64) -> AppResu
         .await?
         .is_some();
     tx.commit().await?;
+    if synced {
+        import_history(state, wallet_id, member_id, &prepared).await;
+    }
     Ok(synced)
 }
 
@@ -257,18 +304,28 @@ struct Prepared {
     native_symbol: String,
     priced: Vec<Priced>,
     balance_eur: Decimal,
+    history: History,
 }
 
 async fn fetch_balances(
     state: &AppState,
     chain: Chain,
     address: &str,
-) -> Result<Vec<WalletBalance>, WalletError> {
-    match chain {
-        Chain::Evm => evm::fetch_balances(state, address).await,
-        Chain::Bitcoin => bitcoin::fetch_balances(state, address).await,
-        Chain::Solana => solana::fetch_balances(state, address).await,
-    }
+) -> Result<(Vec<WalletBalance>, History), WalletError> {
+    Ok(match chain {
+        Chain::Evm => {
+            let (balances, covered) = evm::fetch_balances(state, address).await?;
+            (balances, History::Evm { covered })
+        }
+        Chain::Bitcoin => {
+            let scan = bitcoin::scan(state, address).await?;
+            (scan.balances(), History::Bitcoin(scan))
+        }
+        Chain::Solana => (
+            solana::fetch_balances(state, address).await?,
+            History::Solana,
+        ),
+    })
 }
 
 async fn prepare(
@@ -304,7 +361,7 @@ async fn try_prepare(
     address: &str,
     today: NaiveDate,
 ) -> Result<Prepared, WalletError> {
-    let balances = fetch_balances(state, chain, address).await?;
+    let (balances, history) = fetch_balances(state, chain, address).await?;
     let Some(first) = balances.first() else {
         return Err(WalletError::rpc(format!(
             "Adapter returned no balances for {chain}"
@@ -374,6 +431,7 @@ async fn try_prepare(
         native_symbol,
         priced,
         balance_eur,
+        history,
     })
 }
 

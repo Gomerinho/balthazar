@@ -44,7 +44,11 @@ fn d(value: &str) -> Decimal {
     value.parse().expect("decimal literal")
 }
 
-struct FixedPrices(HashMap<String, Decimal>);
+/// Live prices, and the daily closes by ticker.
+struct FixedPrices(
+    HashMap<String, Decimal>,
+    HashMap<String, Vec<(NaiveDate, Decimal)>>,
+);
 
 #[async_trait]
 impl WalletPrices for FixedPrices {
@@ -57,6 +61,17 @@ impl WalletPrices for FixedPrices {
             .iter()
             .filter_map(|t| self.0.get(t).map(|p| (t.clone(), *p)))
             .collect()
+    }
+
+    async fn daily_history(
+        &self,
+        ticker: &str,
+        from: NaiveDate,
+        to: NaiveDate,
+    ) -> Vec<(NaiveDate, Decimal)> {
+        let within = |day: &NaiveDate| *day >= from && *day <= to;
+        let closes = self.1.get(ticker).into_iter().flatten();
+        closes.filter(|(day, _)| within(day)).copied().collect()
     }
 }
 
@@ -80,6 +95,14 @@ impl Harness {
         }
         let mut builder = builder
             .env("BITCOIN_API_URL", chain.uri())
+            .env(
+                "EVM_ETHEREUM_HISTORY_RPC_URL",
+                format!("{}/history/ethereum", chain.uri()),
+            )
+            .env(
+                "EVM_BASE_HISTORY_RPC_URL",
+                format!("{}/history/base", chain.uri()),
+            )
             .env("SOLANA_RPC_URL", format!("{}/solana", chain.uri()));
         for (key, name) in NETWORKS {
             builder = builder.env(key, format!("{}/evm/{name}", chain.uri()));
@@ -96,6 +119,13 @@ impl Harness {
     }
 
     fn prices(&self, prices: &[(&str, &str)]) {
+        self.prices_with_history(prices, &[]);
+    }
+
+    /// Live prices, and the BTC closes of the given days of January 2026.
+    fn prices_with_history(&self, prices: &[(&str, &str)], closes: &[(u32, &str)]) {
+        let closes = closes.iter().map(|(day, p)| (jan(*day), d(p))).collect();
+        let closes = HashMap::from([("BTC".to_owned(), closes)]);
         let prices = prices
             .iter()
             .map(|(t, p)| ((*t).to_owned(), d(p)))
@@ -104,7 +134,25 @@ impl Harness {
             .state
             .sync
             .wallets
-            .set_prices(Arc::new(FixedPrices(prices)));
+            .set_prices(Arc::new(FixedPrices(prices, closes)));
+    }
+
+    /// The same price for a ticker on every day of the list, live and past.
+    fn steady_prices(&self, prices: &[(&str, &str, &[u32])]) {
+        let live = prices.iter().map(|(t, p, _)| ((*t).to_owned(), d(p)));
+        let closes = prices.iter().map(|(t, p, days)| {
+            let days = days.iter().map(|day| (jan(*day), d(p))).collect();
+            ((*t).to_owned(), days)
+        });
+        self.app
+            .state
+            .sync
+            .wallets
+            .set_prices(Arc::new(FixedPrices(live.collect(), closes.collect())));
+    }
+
+    async fn settle(&self) {
+        self.app.state.sync.wallets.history_settled().await;
     }
 
     async fn add(
@@ -631,7 +679,7 @@ async fn a_zpub_scans_both_chains_until_the_gap_limit() {
         .mount(&h.chain)
         .await;
     Mock::given(method("GET"))
-        .and(path_regex("^/api/address/"))
+        .and(path_regex("^/api/address/[^/]+$"))
         .respond_with(esplora(0, 0, 0))
         .with_priority(5)
         .expect(40)
@@ -1038,4 +1086,876 @@ async fn an_account_the_member_keeps_by_hand_is_left_alone() {
     assert_eq!(response.status, StatusCode::OK, "{}", response.text());
     assert_eq!(response.json()["type"], "PEER_LOAN");
     assert_left_alone(&h.app, &external_id).await;
+}
+
+// On-chain history. The clock is 2026-01-15.
+
+const CLOSES: [(u32, &str); 5] = [
+    (10, "50000"),
+    (12, "55000"),
+    (13, "56000"),
+    (14, "57000"),
+    (15, "60000"),
+];
+
+fn jan(day: u32) -> NaiveDate {
+    NaiveDate::from_ymd_opt(2026, 1, day).expect("a January day")
+}
+
+fn txid(n: u32) -> String {
+    format!("{n:064x}")
+}
+
+fn output(address: &str, value: i64) -> Value {
+    json!({"scriptpubkey_address": address, "value": value})
+}
+
+/// A transaction confirmed at noon UTC of a January day, spending the given outputs.
+fn chain_tx(n: u32, day: u32, fee: i64, spent: &[Value], paid: &[Value]) -> Value {
+    let time = 1_768_478_400_i64 - i64::from(15 - day) * 86_400;
+    let vin: Vec<Value> = spent.iter().map(|o| json!({"prevout": o})).collect();
+    json!({
+        "txid": txid(n), "fee": fee, "vin": vin, "vout": paid,
+        "status": {"confirmed": true, "block_height": 900_000 + n, "block_time": time}
+    })
+}
+
+/// 0.01 BTC received on the 10th.
+fn receipt() -> Value {
+    chain_tx(
+        1,
+        10,
+        500,
+        &[output("bc1qother", 1_000_500)],
+        &[output(BIP84_RECEIVE_0, 1_000_000)],
+    )
+}
+
+/// 0.0031 BTC out on the 12th, the change coming back.
+fn payment() -> Value {
+    chain_tx(
+        2,
+        12,
+        10_000,
+        &[output(BIP84_RECEIVE_0, 1_000_000)],
+        &[
+            output("bc1qother", 300_000),
+            output(BIP84_RECEIVE_0, 690_000),
+        ],
+    )
+}
+
+async fn explorer(h: &Harness, address: &str, balance: i64, txs: Vec<Value>) {
+    Mock::given(method("GET"))
+        .and(path(format!("/api/address/{address}")))
+        .respond_with(esplora(balance, 0, 1))
+        .with_priority(1)
+        .mount(&h.chain)
+        .await;
+    Mock::given(method("GET"))
+        .and(path(format!("/api/address/{address}/txs/chain")))
+        .respond_with(ResponseTemplate::new(200).set_body_json(Value::Array(txs)))
+        .with_priority(1)
+        .mount(&h.chain)
+        .await;
+}
+
+async fn add_bitcoin(h: &Harness, address: &str) -> i64 {
+    let response = h.add("BITCOIN", address, None).await;
+    assert_eq!(response.status, StatusCode::OK, "{}", response.text());
+    response.json()["id"].as_i64().unwrap()
+}
+
+async fn resync(h: &Harness) {
+    let id = h.wallets().await[0]["id"].as_i64().unwrap();
+    let response = h
+        .client
+        .post(&format!("/api/crypto/wallet/{id}/sync"))
+        .send()
+        .await;
+    assert_eq!(response.status, StatusCode::OK, "{}", response.text());
+}
+
+type Row = (NaiveDate, String, Decimal, Option<Decimal>);
+
+async fn rows(h: &Harness, account_id: i64) -> Vec<Row> {
+    picsou::db::query_as(
+        "SELECT date, description, amount, fees FROM \"transaction\" \
+         WHERE account_id = $1 ORDER BY date, external_id",
+    )
+    .bind(account_id)
+    .fetch_all(&h.app.state.db)
+    .await
+    .expect("rows")
+}
+
+async fn history(h: &Harness, account_id: i64) -> Vec<(NaiveDate, Decimal, Decimal)> {
+    picsou::db::query_as(
+        "SELECT date, balance, invested_amount FROM balance_snapshot \
+         WHERE account_id = $1 AND date < $2 ORDER BY date",
+    )
+    .bind(account_id)
+    .bind(jan(15))
+    .fetch_all(&h.app.state.db)
+    .await
+    .expect("history")
+}
+
+#[tokio::test]
+async fn bitcoin_movements_are_imported_and_draw_the_past_days() {
+    let h = Harness::new().await;
+    explorer(&h, BIP84_RECEIVE_0, 690_000, vec![payment(), receipt()]).await;
+    h.prices_with_history(&[("BTC", "60000")], &CLOSES);
+
+    let id = add_bitcoin(&h, BIP84_RECEIVE_0).await;
+
+    assert_eq!(
+        rows(&h, id).await,
+        vec![
+            (
+                jan(10),
+                "Bitcoin reçu : 0.01000000 BTC".into(),
+                d("500"),
+                None
+            ),
+            (
+                jan(12),
+                "Bitcoin envoyé : 0.00310000 BTC".into(),
+                d("-170.5"),
+                Some(d("5.5"))
+            ),
+        ]
+    );
+    let flags: Vec<(bool, bool, Option<String>)> = picsou::db::query_as(
+        "SELECT budget_neutral, is_manual, tx_type FROM \"transaction\" WHERE account_id = $1",
+    )
+    .bind(id)
+    .fetch_all(&h.app.state.db)
+    .await
+    .unwrap();
+    assert!(flags.iter().all(|f| *f == (true, false, None)));
+    assert_eq!(
+        history(&h, id).await,
+        vec![
+            (jan(10), d("500"), d("500")),
+            (jan(11), d("500"), d("500")),
+            (jan(12), d("379.5"), d("379.5")),
+            (jan(13), d("386.4"), d("386.4")),
+            (jan(14), d("393.3"), d("393.3")),
+        ]
+    );
+    assert_eq!(h.snapshot(id).await, Some(d("414")));
+}
+
+#[tokio::test]
+async fn more_than_a_page_of_bitcoin_transactions_is_followed_once() {
+    let h = Harness::new().await;
+    let receive = |n| {
+        chain_tx(
+            n,
+            10,
+            100,
+            &[output("bc1qother", 1_100)],
+            &[output(BIP84_RECEIVE_0, 1_000)],
+        )
+    };
+    explorer(&h, BIP84_RECEIVE_0, 26_000, (1..=25).map(receive).collect()).await;
+    Mock::given(method("GET"))
+        .and(path(format!(
+            "/api/address/{BIP84_RECEIVE_0}/txs/chain/{}",
+            txid(25)
+        )))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!([receive(26)])))
+        .mount(&h.chain)
+        .await;
+    h.prices_with_history(&[("BTC", "60000")], &CLOSES);
+
+    let id = add_bitcoin(&h, BIP84_RECEIVE_0).await;
+    assert_eq!(rows(&h, id).await.len(), 26);
+    resync(&h).await;
+    assert_eq!(rows(&h, id).await.len(), 26);
+}
+
+#[tokio::test]
+async fn a_zpubs_change_is_netted_and_a_shared_transaction_counted_once() {
+    let h = Harness::new().await;
+    let spend = chain_tx(
+        2,
+        12,
+        10_000,
+        &[output(BIP84_RECEIVE_0, 1_000_000)],
+        &[output("bc1qother", 90_000), output(BIP84_CHANGE_0, 900_000)],
+    );
+    for (address, funded, spent, txs) in [
+        (
+            BIP84_RECEIVE_0,
+            1_000_000,
+            1_000_000,
+            vec![spend.clone(), receipt()],
+        ),
+        (BIP84_CHANGE_0, 900_000, 0, vec![spend.clone()]),
+    ] {
+        Mock::given(method("GET"))
+            .and(path(format!("/api/address/{address}")))
+            .respond_with(esplora(funded, spent, 1))
+            .with_priority(1)
+            .mount(&h.chain)
+            .await;
+        Mock::given(method("GET"))
+            .and(path(format!("/api/address/{address}/txs/chain")))
+            .respond_with(ResponseTemplate::new(200).set_body_json(Value::Array(txs)))
+            .mount(&h.chain)
+            .await;
+    }
+    Mock::given(method("GET"))
+        .and(path_regex("^/api/address/[^/]+$"))
+        .respond_with(esplora(0, 0, 0))
+        .mount(&h.chain)
+        .await;
+    h.prices_with_history(&[("BTC", "60000")], &CLOSES);
+
+    let id = add_bitcoin(&h, BIP84_ZPUB).await;
+
+    let amounts: Vec<Decimal> = rows(&h, id).await.into_iter().map(|r| r.2).collect();
+    assert_eq!(amounts, vec![d("500"), d("-55")]);
+}
+
+#[tokio::test]
+async fn bitcoin_history_that_cannot_be_trusted_writes_nothing_and_keeps_the_sync() {
+    // Transactions that do not add up to the balance, then an explorer failing on them.
+    let h = Harness::new().await;
+    explorer(&h, BIP84_RECEIVE_0, 5_000, vec![receipt()]).await;
+    h.prices_with_history(&[("BTC", "60000")], &CLOSES);
+    let id = add_bitcoin(&h, BIP84_RECEIVE_0).await;
+    assert!(rows(&h, id).await.is_empty());
+    assert!(history(&h, id).await.is_empty());
+    assert_eq!(h.snapshot(id).await, Some(d("3")));
+
+    h.chain.reset().await;
+    Mock::given(method("GET"))
+        .and(path(format!("/api/address/{BIP84_RECEIVE_0}")))
+        .respond_with(esplora(1_000_000, 0, 1))
+        .mount(&h.chain)
+        .await;
+    Mock::given(method("GET"))
+        .and(path(format!("/api/address/{BIP84_RECEIVE_0}/txs/chain")))
+        .respond_with(ResponseTemplate::new(500))
+        .expect(1)
+        .mount(&h.chain)
+        .await;
+    resync(&h).await;
+    assert!(rows(&h, id).await.is_empty());
+    assert_eq!(h.snapshot(id).await, Some(d("600")));
+}
+
+#[tokio::test]
+async fn a_bitcoin_day_without_a_price_is_retried_at_the_next_sync() {
+    let h = Harness::new().await;
+    explorer(&h, BIP84_RECEIVE_0, 690_000, vec![payment(), receipt()]).await;
+    h.prices_with_history(&[("BTC", "60000")], &CLOSES[1..]);
+
+    let id = add_bitcoin(&h, BIP84_RECEIVE_0).await;
+    let days: Vec<NaiveDate> = rows(&h, id).await.into_iter().map(|r| r.0).collect();
+    assert_eq!(days, vec![jan(12)]);
+    assert_eq!(history(&h, id).await[0].0, jan(12));
+
+    h.prices_with_history(&[("BTC", "60000")], &CLOSES);
+    resync(&h).await;
+    assert_eq!(rows(&h, id).await.len(), 2);
+    assert_eq!(history(&h, id).await.len(), 5);
+}
+
+#[tokio::test]
+async fn a_later_bitcoin_sync_adds_only_what_is_new_and_keeps_what_the_member_set() {
+    let h = Harness::new().await;
+    explorer(&h, BIP84_RECEIVE_0, 1_000_000, vec![receipt()]).await;
+    h.prices_with_history(&[("BTC", "60000")], &[]);
+    let id = add_bitcoin(&h, BIP84_RECEIVE_0).await;
+    picsou::db::query(
+        "INSERT INTO balance_snapshot (account_id, date, balance, invested_amount, created_at, source) \
+         VALUES ($1, $2, $3, $3, $4, 'MANUAL')",
+    )
+    .bind(id)
+    .bind(jan(11))
+    .bind(d("42"))
+    .bind(h.app.state.clock.now())
+    .execute(&h.app.state.db)
+    .await
+    .unwrap();
+    picsou::db::query("UPDATE account_holding SET average_buy_in = $2 WHERE account_id = $1")
+        .bind(id)
+        .bind(d("40000"))
+        .execute(&h.app.state.db)
+        .await
+        .unwrap();
+    h.prices_with_history(&[("BTC", "60000")], &CLOSES);
+    resync(&h).await;
+    assert_eq!(rows(&h, id).await.len(), 1);
+    picsou::db::query(
+        "UPDATE \"transaction\" SET description = 'Mine', category_manual = true WHERE account_id = $1",
+    )
+    .bind(id)
+    .execute(&h.app.state.db)
+    .await
+    .unwrap();
+
+    h.chain.reset().await;
+    explorer(&h, BIP84_RECEIVE_0, 690_000, vec![payment(), receipt()]).await;
+    resync(&h).await;
+
+    let descriptions: Vec<String> = rows(&h, id).await.into_iter().map(|r| r.1).collect();
+    assert_eq!(
+        descriptions,
+        vec!["Mine", "Bitcoin envoyé : 0.00310000 BTC"]
+    );
+    let drawn = history(&h, id).await;
+    assert_eq!(drawn[1], (jan(11), d("42"), d("42")), "MANUAL untouched");
+    assert_eq!(drawn[2], (jan(12), d("379.5"), d("379.5")), "redrawn");
+    let average = h
+        .scalar_decimal(
+            "SELECT average_buy_in FROM account_holding WHERE account_id = $1",
+            id,
+        )
+        .await;
+    assert_eq!(average, Some(d("40000")));
+}
+
+#[tokio::test]
+async fn a_bitcoin_spend_is_never_dated_before_the_coins_it_spends() {
+    // The later block carries the earlier time, across midnight.
+    let h = Harness::new().await;
+    let funding = chain_tx(
+        1,
+        12,
+        500,
+        &[output("bc1qother", 1_000_500)],
+        &[output(BIP84_RECEIVE_0, 1_000_000)],
+    );
+    let spend = chain_tx(
+        2,
+        10,
+        10_000,
+        &[output(BIP84_RECEIVE_0, 1_000_000)],
+        &[output("bc1qother", 990_000)],
+    );
+    explorer(&h, BIP84_RECEIVE_0, 0, vec![spend, funding]).await;
+    h.prices_with_history(&[("BTC", "60000")], &CLOSES);
+
+    let id = add_bitcoin(&h, BIP84_RECEIVE_0).await;
+
+    let days: Vec<NaiveDate> = rows(&h, id).await.into_iter().map(|r| r.0).collect();
+    assert_eq!(days, vec![jan(12), jan(12)]);
+    assert!(
+        history(&h, id)
+            .await
+            .iter()
+            .all(|(_, balance, _)| *balance == d("0"))
+    );
+}
+
+// EVM and Solana history, read in the background after the sync answers.
+
+const OWNER: &str = "0x52908400098527886e0f7030069857d2e4169ee7";
+const EVERY_DAY: &[u32] = &[10, 11, 12, 13, 14, 15];
+const ETH: i128 = 1_000_000_000_000_000_000;
+
+/// What a block did to the wallet, on a given day of January.
+#[derive(Clone, Default)]
+struct Block {
+    number: u64,
+    day: u32,
+    wei: i128,
+    usdc: i128,
+    /// The gas and L1 data fees of the transaction the wallet signed there.
+    signed: Option<(u64, u64)>,
+}
+
+/// An archive node knowing only these blocks.
+#[derive(Clone)]
+struct Archive {
+    blocks: Vec<Block>,
+    usdc: &'static str,
+    /// Every read of a state older than this block errors.
+    broken_below: u64,
+}
+
+fn noon(day: u32) -> i64 {
+    1_768_478_400_i64 - i64::from(15 - day) * 86_400
+}
+
+impl Archive {
+    fn answer(&self, method: &str, params: &Value) -> Option<Value> {
+        let block = |v: &Value| u64::from_str_radix(&v.as_str()?[2..], 16).ok();
+        let at = |n: u64| self.blocks.iter().filter(move |b| b.number <= n);
+        let read_at = |v: &Value| block(v).filter(|n| *n >= self.broken_below);
+        Some(match method {
+            "eth_blockNumber" => json!("0x3ed"),
+            "eth_getBalance" => {
+                let n = read_at(&params[1])?;
+                json!(format!("0x{:x}", at(n).map(|b| b.wei).sum::<i128>()))
+            }
+            "eth_getTransactionCount" => {
+                let n = read_at(&params[1])?;
+                let sent = at(n).filter(|b| b.signed.is_some()).count();
+                json!(format!("0x{sent:x}"))
+            }
+            "eth_call" => {
+                let n = read_at(&params[1])?;
+                if params[0]["to"] != self.usdc {
+                    json!("0x")
+                } else {
+                    json!(format!("0x{:064x}", at(n).map(|b| b.usdc).sum::<i128>()))
+                }
+            }
+            "eth_getBlockByNumber" => {
+                let n = block(&params[0])?;
+                let found = self.blocks.iter().find(|b| b.number == n)?;
+                let txs: Vec<Value> = found
+                    .signed
+                    .iter()
+                    .map(|_| json!({"from": OWNER, "hash": format!("0x{n:064x}")}))
+                    .collect();
+                json!({"timestamp": format!("0x{:x}", noon(found.day)), "transactions": txs})
+            }
+            "eth_getTransactionReceipt" => {
+                let n = u64::from_str_radix(&params[0].as_str()?[2..], 16).ok()?;
+                let (fee, l1) = self.blocks.iter().find(|b| b.number == n)?.signed?;
+                json!({
+                    "gasUsed": "0x1", "effectiveGasPrice": format!("0x{fee:x}"),
+                    "l1Fee": format!("0x{l1:x}")
+                })
+            }
+            _ => return None,
+        })
+    }
+}
+
+impl wiremock::Respond for Archive {
+    fn respond(&self, request: &wiremock::Request) -> ResponseTemplate {
+        let calls: Vec<Value> = serde_json::from_slice(&request.body).expect("a batch");
+        assert!(calls.len() <= 20, "at most 20 calls a batch");
+        let answers: Vec<Value> = calls
+            .iter()
+            .map(|c| {
+                let id = &c["id"];
+                match self.answer(c["method"].as_str().unwrap(), &c["params"]) {
+                    Some(result) => json!({"jsonrpc": "2.0", "id": id, "result": result}),
+                    None => json!({"jsonrpc": "2.0", "id": id, "error": {"code": -32000}}),
+                }
+            })
+            .collect();
+        ResponseTemplate::new(200).set_body_json(answers)
+    }
+}
+
+async fn archive(h: &Harness, network: &str, blocks: &[Block], broken_below: u64) {
+    let usdc = if network == "base" {
+        USDC_BASE
+    } else {
+        USDC_ETH
+    };
+    Mock::given(method("POST"))
+        .and(path(format!("/history/{network}")))
+        .respond_with(Archive {
+            blocks: blocks.to_vec(),
+            usdc,
+            broken_below,
+        })
+        .mount(&h.chain)
+        .await;
+}
+
+/// The balance sync and the archive of both history networks tell the same chain.
+async fn evm_chain(h: &Harness, ethereum: &[Block], base: &[Block]) {
+    h.chain.reset().await;
+    let sum = |blocks: &[Block], f: fn(&Block) -> i128| blocks.iter().map(f).sum::<i128>();
+    let eth_wei = wei(sum(ethereum, |b| b.wei) as u128);
+    let base_wei = wei(sum(base, |b| b.wei) as u128);
+    let usdc = |blocks: &[Block]| format!("0x{:064x}", sum(blocks, |b| b.usdc));
+    let (eth_usdc, base_usdc) = (usdc(ethereum), usdc(base));
+    h.evm(
+        &[("ethereum", &eth_wei), ("base", &base_wei)],
+        &[
+            ("ethereum", USDC_ETH, &eth_usdc),
+            ("base", USDC_BASE, &base_usdc),
+        ],
+    )
+    .await;
+    archive(h, "ethereum", ethereum, 0).await;
+    archive(h, "base", base, 0).await;
+}
+
+async fn add_settled(h: &Harness, chain: &str, address: &str) -> i64 {
+    let response = h.add(chain, address, None).await;
+    assert_eq!(response.status, StatusCode::OK, "{}", response.text());
+    h.settle().await;
+    response.json()["id"].as_i64().unwrap()
+}
+
+async fn archive_calls(h: &Harness) -> usize {
+    let requests = h.chain.received_requests().await.expect("recorded");
+    requests
+        .iter()
+        .filter(|r| r.url.path().starts_with("/history/"))
+        .count()
+}
+
+fn descriptions(rows: Vec<Row>) -> Vec<(NaiveDate, String, Decimal)> {
+    let mut all: Vec<_> = rows.into_iter().map(|r| (r.0, r.1, r.2)).collect();
+    all.sort();
+    all
+}
+
+fn expected(rows: &[(u32, &str, &str)]) -> Vec<(NaiveDate, String, Decimal)> {
+    let mut all: Vec<_> = rows
+        .iter()
+        .map(|(day, text, amount)| (jan(*day), (*text).to_owned(), d(amount)))
+        .collect();
+    all.sort();
+    all
+}
+
+async fn balances(h: &Harness, account_id: i64) -> Vec<(NaiveDate, Decimal)> {
+    let points = history(h, account_id).await;
+    points.into_iter().map(|p| (p.0, p.1)).collect()
+}
+
+/// 1 ETH in on the 10th; 0.1 ETH out on the 12th, paying 0.001 of gas and 0.002 of L1 data.
+fn base_blocks() -> Vec<Block> {
+    vec![
+        Block {
+            number: 100,
+            day: 10,
+            wei: ETH,
+            ..Block::default()
+        },
+        Block {
+            number: 700,
+            day: 12,
+            wei: -ETH / 10 - 3 * ETH / 1000,
+            signed: Some((1_000_000_000_000_000, 2_000_000_000_000_000)),
+            ..Block::default()
+        },
+    ]
+}
+
+/// 100 USDC in on the 11th along with 0.5 ETH; 40 USDC out on the 13th.
+fn ethereum_blocks() -> Vec<Block> {
+    vec![
+        Block {
+            number: 300,
+            day: 11,
+            wei: ETH / 2,
+            usdc: 100_000_000,
+            ..Block::default()
+        },
+        Block {
+            number: 900,
+            day: 13,
+            wei: -ETH / 1000,
+            usdc: -40_000_000,
+            signed: Some((1_000_000_000_000_000, 0)),
+        },
+    ]
+}
+
+#[tokio::test]
+async fn an_evm_wallet_imports_both_networks_then_only_searches_what_is_new() {
+    let h = Harness::new().await;
+    evm_chain(&h, &ethereum_blocks(), &base_blocks()).await;
+    h.steady_prices(&[("ETH", "2000", EVERY_DAY), ("USDC", "0.9", EVERY_DAY)]);
+
+    let id = add_settled(&h, "EVM", OWNER).await;
+
+    assert_eq!(
+        descriptions(rows(&h, id).await),
+        expected(&[
+            (10, "Base reçu : 1.00000000 ETH", "2000"),
+            (11, "Ethereum reçu : 0.50000000 ETH", "1000"),
+            (11, "Ethereum reçu : 100.00000000 USDC", "90"),
+            (12, "Base envoyé : 0.10300000 ETH", "-206"),
+            (13, "Frais de réseau Ethereum : 0.00100000 ETH", "-2"),
+            (13, "Ethereum envoyé : 40.00000000 USDC", "-36"),
+        ])
+    );
+    let l1: Vec<Option<Decimal>> = rows(&h, id)
+        .await
+        .into_iter()
+        .filter(|r| r.1.starts_with("Base envoyé"))
+        .map(|r| r.3)
+        .collect();
+    assert_eq!(l1, vec![Some(d("6"))], "gas and L1 data");
+    let drawn = vec![
+        (jan(10), d("2000")),
+        (jan(11), d("3090")),
+        (jan(12), d("2884")),
+        (jan(13), d("2846")),
+        (jan(14), d("2846")),
+    ];
+    assert_eq!(balances(&h, id).await, drawn);
+
+    let first = archive_calls(&h).await;
+    evm_chain(&h, &ethereum_blocks(), &base_blocks()).await;
+    resync(&h).await;
+    h.settle().await;
+    let second = archive_calls(&h).await;
+    // Per network: the head, the state at the last stored block and the state at the head.
+    assert!(second <= 8 && second * 3 < first, "{first} then {second}");
+    assert_eq!(rows(&h, id).await.len(), 6);
+    assert_eq!(balances(&h, id).await, drawn);
+
+    // A later receipt is found from the last stored block on.
+    let mut base = base_blocks();
+    base.push(Block {
+        number: 950,
+        day: 14,
+        wei: ETH,
+        ..Block::default()
+    });
+    evm_chain(&h, &ethereum_blocks(), &base).await;
+    resync(&h).await;
+    h.settle().await;
+    assert_eq!(rows(&h, id).await.len(), 7);
+}
+
+#[tokio::test]
+async fn an_evm_read_that_fails_on_an_old_block_writes_nothing() {
+    let h = Harness::new().await;
+    h.evm(&[("base", &wei((ETH * 897 / 1000) as u128))], &[])
+        .await;
+    archive(&h, "ethereum", &[], 0).await;
+    archive(&h, "base", &base_blocks(), 500).await;
+    h.steady_prices(&[("ETH", "2000", EVERY_DAY)]);
+
+    let id = add_settled(&h, "EVM", OWNER).await;
+
+    assert!(rows(&h, id).await.is_empty());
+    assert!(history(&h, id).await.is_empty());
+    assert_eq!(h.snapshot(id).await, Some(d("1794")));
+}
+
+#[tokio::test]
+async fn funds_on_a_network_without_history_keep_the_rows_but_draw_no_day() {
+    let h = Harness::new().await;
+    evm_chain(&h, &[], &base_blocks()).await;
+    Mock::given(method("POST"))
+        .and(path("/evm/polygon"))
+        .and(body_partial_json(json!({"method": "eth_getBalance"})))
+        .respond_with(rpc_result(json!(wei(1_000_000_000_000_000_000))))
+        .with_priority(1)
+        .mount(&h.chain)
+        .await;
+    h.steady_prices(&[("ETH", "2000", EVERY_DAY), ("POL", "1", EVERY_DAY)]);
+
+    let id = add_settled(&h, "EVM", OWNER).await;
+
+    assert_eq!(rows(&h, id).await.len(), 2);
+    assert!(history(&h, id).await.is_empty());
+}
+
+#[tokio::test]
+async fn a_day_holding_an_asset_without_a_price_is_not_drawn() {
+    let h = Harness::new().await;
+    // USDC in on the 1st of January, priced only from the 12th.
+    let mut ethereum = ethereum_blocks();
+    ethereum[0].day = 1;
+    evm_chain(&h, &ethereum, &[]).await;
+    let early: Vec<u32> = (1..=15).collect();
+    h.steady_prices(&[("ETH", "2000", &early), ("USDC", "0.9", &[12, 13, 14])]);
+
+    let id = add_settled(&h, "EVM", OWNER).await;
+
+    let days: Vec<NaiveDate> = history(&h, id).await.into_iter().map(|p| p.0).collect();
+    assert_eq!(days, vec![jan(12), jan(13), jan(14)]);
+    assert_eq!(rows(&h, id).await.len(), 3, "the USDC receipt waits");
+}
+
+#[tokio::test]
+async fn an_asset_whose_prices_are_down_holds_the_whole_import_back() {
+    let h = Harness::new().await;
+    // All the USDC leaves again: its movements leave no trace in the balances.
+    let mut ethereum = ethereum_blocks();
+    ethereum[1].usdc = -100_000_000;
+    evm_chain(&h, &ethereum, &[]).await;
+    h.steady_prices(&[("ETH", "2000", EVERY_DAY), ("USDC", "0.9", &[])]);
+
+    let id = add_settled(&h, "EVM", OWNER).await;
+    assert!(rows(&h, id).await.is_empty());
+    assert!(history(&h, id).await.is_empty());
+
+    h.steady_prices(&[("ETH", "2000", EVERY_DAY), ("USDC", "0.9", EVERY_DAY)]);
+    resync(&h).await;
+    h.settle().await;
+    assert_eq!(rows(&h, id).await.len(), 4);
+    assert_eq!(
+        balances(&h, id).await,
+        vec![
+            (jan(11), d("1090")),
+            (jan(12), d("1090")),
+            (jan(13), d("998")),
+            (jan(14), d("998")),
+        ]
+    );
+}
+
+const SOL_OWNER: &str = "So1anaTestAddress1111111111111111111111111";
+const SOL_USDC_ACCOUNT: &str = "UsdcAccount111111111111111111111111111111";
+const SOL_OTHER: &str = "0ther11111111111111111111111111111111111";
+const USDC_MINT: &str = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
+
+/// A transaction of a January day: the wallet's lamports and its USDC account, before and after.
+fn lamport_tx(day: u32, keys: &[&str], sol: (i64, i64), usdc: Option<(i64, i64)>) -> Value {
+    let at = |wanted: &str| keys.iter().position(|k| *k == wanted);
+    let mut pre = vec![0_i64; keys.len()];
+    let mut post = pre.clone();
+    if let Some(owner) = at(SOL_OWNER) {
+        (pre[owner], post[owner]) = sol;
+    }
+    let balance = |amount: i64| {
+        json!([{
+            "accountIndex": at(SOL_USDC_ACCOUNT),
+            "mint": USDC_MINT, "owner": SOL_OWNER,
+            "uiTokenAmount": {"amount": amount.to_string(), "decimals": 6}
+        }])
+    };
+    let keys: Vec<Value> = keys.iter().map(|k| json!({"pubkey": k})).collect();
+    json!({
+        "slot": day, "blockTime": noon(day),
+        "transaction": {"message": {"accountKeys": keys}},
+        "meta": {
+            "fee": 5_000, "preBalances": pre, "postBalances": post,
+            "preTokenBalances": usdc.map(|u| balance(u.0)),
+            "postTokenBalances": usdc.map(|u| balance(u.1))
+        }
+    })
+}
+
+/// A node where the wallet's USDC account is closed: only the wallet's own history names it.
+async fn solana_chain(
+    h: &Harness,
+    lamports: i64,
+    listed: &[(&str, &[&str])],
+    txs: &[(&str, Value)],
+) {
+    h.chain.reset().await;
+    let answer = |wanted: Value, result: Value| {
+        Mock::given(method("POST"))
+            .and(path("/solana"))
+            .and(body_partial_json(wanted))
+            .respond_with(rpc_result(result))
+    };
+    answer(json!({"method": "getBalance"}), json!({"value": lamports}))
+        .mount(&h.chain)
+        .await;
+    answer(
+        json!({"method": "getTokenAccountsByOwner"}),
+        json!({"value": []}),
+    )
+    .mount(&h.chain)
+    .await;
+    for (account, signatures) in listed {
+        let signatures: Vec<Value> = signatures.iter().map(|s| json!({"signature": s})).collect();
+        answer(
+            json!({"method": "getSignaturesForAddress", "params": [account]}),
+            json!(signatures),
+        )
+        .mount(&h.chain)
+        .await;
+    }
+    for (signature, tx) in txs {
+        answer(
+            json!({"method": "getTransaction", "params": [signature]}),
+            tx.clone(),
+        )
+        .mount(&h.chain)
+        .await;
+    }
+}
+
+#[tokio::test]
+async fn a_solana_wallet_imports_sol_fees_and_the_tokens_of_a_closed_account() {
+    let h = Harness::new().await;
+    let mut failed = lamport_tx(12, &[SOL_OWNER], (999_995_000, 999_990_000), None);
+    failed["meta"]["err"] = json!({"InstructionError": [0, "Custom"]});
+    let txs = [
+        // Somebody else pays the fee of the receipt.
+        (
+            "received",
+            lamport_tx(10, &[SOL_OTHER, SOL_OWNER], (0, 2_000_000_000), None),
+        ),
+        (
+            "sent",
+            lamport_tx(11, &[SOL_OWNER], (2_000_000_000, 999_995_000), None),
+        ),
+        ("failed", failed),
+        // Funds the token account, which the wallet's own signatures do not list.
+        (
+            "tokens",
+            lamport_tx(
+                12,
+                &[SOL_OTHER, SOL_USDC_ACCOUNT],
+                (0, 0),
+                Some((0, 25_000_000)),
+            ),
+        ),
+        (
+            "closed",
+            lamport_tx(
+                13,
+                &[SOL_OWNER, SOL_USDC_ACCOUNT],
+                (999_990_000, 999_985_000),
+                Some((25_000_000, 0)),
+            ),
+        ),
+    ];
+    let listed: [(&str, &[&str]); 2] = [
+        (SOL_OWNER, &["closed", "failed", "sent", "received"]),
+        (SOL_USDC_ACCOUNT, &["closed", "tokens"]),
+    ];
+    solana_chain(&h, 999_985_000, &listed, &txs).await;
+    h.steady_prices(&[("SOL", "100", EVERY_DAY), ("USDC", "1", EVERY_DAY)]);
+
+    let id = add_settled(&h, "SOLANA", SOL_OWNER).await;
+
+    assert_eq!(
+        descriptions(rows(&h, id).await),
+        expected(&[
+            (10, "Solana reçu : 2.00000000 SOL", "200"),
+            (11, "Solana envoyé : 1.00000500 SOL", "-100"),
+            (12, "Frais de réseau Solana : 0.00000500 SOL", "0"),
+            (12, "Solana reçu : 25.00000000 USDC", "25"),
+            (13, "Frais de réseau Solana : 0.00000500 SOL", "0"),
+            (13, "Solana envoyé : 25.00000000 USDC", "-25"),
+        ])
+    );
+    assert_eq!(history(&h, id).await.len(), 5);
+
+    // A second sync reads no stored transaction again.
+    solana_chain(&h, 999_985_000, &listed, &txs).await;
+    resync(&h).await;
+    h.settle().await;
+    let requests = h.chain.received_requests().await.expect("recorded");
+    let read = requests
+        .iter()
+        .filter(|r| String::from_utf8_lossy(&r.body).contains("\"getTransaction\""))
+        .count();
+    assert_eq!(read, 0);
+    assert_eq!(rows(&h, id).await.len(), 6);
+}
+
+#[tokio::test]
+async fn solana_transactions_that_do_not_add_up_write_nothing() {
+    let h = Harness::new().await;
+    let txs = [(
+        "received",
+        lamport_tx(10, &[SOL_OWNER], (0, 2_000_000_000), None),
+    )];
+    solana_chain(&h, 3_000_000_000, &[(SOL_OWNER, &["received"])], &txs).await;
+    h.steady_prices(&[("SOL", "100", EVERY_DAY)]);
+
+    let id = add_settled(&h, "SOLANA", SOL_OWNER).await;
+
+    assert!(rows(&h, id).await.is_empty());
+    assert!(history(&h, id).await.is_empty());
+    assert_eq!(h.snapshot(id).await, Some(d("300")));
 }

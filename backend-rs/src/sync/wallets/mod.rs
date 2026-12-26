@@ -2,16 +2,21 @@
 //! behind /api/crypto/wallet, and the per-member resync the scheduler and MCP tool run.
 
 mod bitcoin;
+mod bitcoin_history;
 mod bitcoin_keys;
 mod evm;
+mod evm_history;
+mod history;
 mod prices;
 mod repo;
 mod response;
 mod rpc;
 mod service;
 mod solana;
+mod solana_history;
 
-use std::sync::{Arc, RwLock};
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex, RwLock};
 
 use axum::extract::{Request, State};
 use axum::http::StatusCode;
@@ -19,6 +24,7 @@ use axum::response::{IntoResponse, Response};
 use chrono::{DateTime, Utc};
 use serde::Serialize;
 use serde_json::Value;
+use tokio::task::JoinHandle;
 
 pub use self::prices::{NoLivePrices, WalletPrices};
 pub use self::repo::lock as lock_wallet;
@@ -43,12 +49,39 @@ pub fn register(routes: &mut Routes) {
 /// The wallets' cross-track seam, held in state.sync.wallets.
 pub struct Hooks {
     prices: RwLock<Arc<dyn WalletPrices>>,
+    /// The background history imports, by wallet.
+    history: Mutex<HashMap<i64, JoinHandle<()>>>,
 }
 
 impl Hooks {
     pub fn new() -> Self {
         Self {
             prices: RwLock::new(Arc::new(NoLivePrices)),
+            history: Mutex::default(),
+        }
+    }
+
+    /// Runs the import unless one is already running for the wallet: the next sync picks up
+    /// whatever that one misses. A shutdown drops it, and it writes in one transaction only.
+    fn spawn_history(&self, wallet_id: i64, import: impl Future<Output = ()> + Send + 'static) {
+        let mut runs = self.history.lock().unwrap_or_else(|e| e.into_inner());
+        runs.retain(|_, run| !run.is_finished());
+        runs.entry(wallet_id)
+            .or_insert_with(|| tokio::spawn(import));
+    }
+
+    /// Waits for the history imports started so far.
+    pub async fn history_settled(&self) {
+        let runs: Vec<_> = self
+            .history
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .drain()
+            .collect();
+        for (_, run) in runs {
+            if let Err(e) = run.await {
+                tracing::error!("A wallet history import stopped: {e}");
+            }
         }
     }
 

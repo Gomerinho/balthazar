@@ -1,0 +1,303 @@
+//! What every on-chain history import writes: one ledger row per asset movement, and the past
+//! days of the balance history they draw. A chain module hands over its complete movements; all
+//! network calls (prices included) happen before the one write transaction opens.
+
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+
+use chrono::{Days, NaiveDate};
+use rust_decimal::Decimal;
+
+use super::repo;
+use crate::AppState;
+use crate::db::AsDbHandle;
+use crate::error::{AppError, AppResult};
+use crate::ledger::decimal::{HALF_UP, set_scale};
+use crate::ledger::model::{Account, NewTransaction, Transaction};
+use crate::ledger::snapshots::{self, NewSnapshot};
+use crate::ledger::{accounts, reconstruct, transactions};
+
+/// How far the last close is carried over days without one.
+const MAX_PRICE_GAP_DAYS: u64 = 7;
+/// The scale of the `quantity` column.
+pub const QUANTITY_SCALE: u32 = 8;
+
+/// The sign of a stored quantity, in the row's type: a dust amount can round to zero EUR.
+pub const KIND_IN: &str = "ONCHAIN_IN";
+pub const KIND_OUT: &str = "ONCHAIN_OUT";
+
+/// One asset moving in or out of the wallet as a whole.
+pub struct Movement {
+    pub external_id: String,
+    pub date: NaiveDate,
+    pub ticker: &'static str,
+    /// Signed, in the asset.
+    pub quantity: Decimal,
+    /// The network fee the wallet paid, in the asset.
+    pub fee: Option<Decimal>,
+    pub network: &'static str,
+    /// The movement is nothing but the fee.
+    pub fee_only: bool,
+    pub kind: Option<&'static str>,
+}
+
+pub fn kind_of(quantity: Decimal) -> Option<&'static str> {
+    Some(if quantity.is_sign_negative() {
+        KIND_OUT
+    } else {
+        KIND_IN
+    })
+}
+
+/// The signed quantity of a row an import stored with its [`kind_of`].
+pub fn stored_quantity(row: &Transaction) -> Option<Decimal> {
+    let quantity = row.quantity?.abs();
+    match row.kind.as_deref()? {
+        KIND_IN => Some(quantity),
+        KIND_OUT => Some(-quantity),
+        _ => None,
+    }
+}
+
+/// The wallet's account when an import may write on it: neither deleted nor kept by hand.
+async fn writable_account(
+    conn: &mut crate::db::DbHandle<'_>,
+    wallet: &repo::Wallet,
+    member_id: i64,
+) -> AppResult<Option<Account>> {
+    let external_id = super::service::external_id(wallet);
+    Ok(
+        accounts::find_by_external_id_and_member(conn, &external_id, member_id)
+            .await?
+            .filter(|a| a.deleted_at.is_none() && !a.is_kept_by_hand()),
+    )
+}
+
+/// The wallet's address and the rows already on its account; None when nothing may be written.
+pub async fn stored(
+    state: &AppState,
+    wallet_id: i64,
+    member_id: i64,
+) -> AppResult<Option<(String, Vec<Transaction>)>> {
+    let mut conn = state.db.pool_handle();
+    let Some(wallet) = repo::find_by_id_and_member(&state.db, wallet_id, member_id).await? else {
+        return Ok(None);
+    };
+    let Some(account) = writable_account(&mut conn, &wallet, member_id).await? else {
+        return Ok(None);
+    };
+    let rows = transactions::find_by_account_newest_first(&mut conn, account.id).await?;
+    Ok(Some((wallet.address, rows)))
+}
+
+type Series = BTreeMap<NaiveDate, Decimal>;
+
+/// Daily EUR closes of every asset that moved, from the first movement to today.
+async fn series(
+    state: &AppState,
+    movements: &[Movement],
+) -> Result<HashMap<&'static str, Series>, String> {
+    let Some(first) = movements.iter().map(|m| m.date).min() else {
+        return Ok(HashMap::new());
+    };
+    // Starts early so the first day has a close to carry.
+    let from = first - Days::new(MAX_PRICE_GAP_DAYS);
+    let today = state.clock.today();
+    let prices = state.sync.wallets.prices();
+    let mut all = HashMap::new();
+    for ticker in movements.iter().map(|m| m.ticker).collect::<BTreeSet<_>>() {
+        // A euro stablecoin Yahoo has no series for.
+        let series: Series = if ticker == "EURC" {
+            from.iter_days()
+                .take_while(|day| *day <= today)
+                .map(|day| (day, Decimal::ONE))
+                .collect()
+        } else {
+            prices
+                .daily_history(ticker, from, today)
+                .await
+                .into_iter()
+                .collect()
+        };
+        // Writing the other assets alone would hide this one from the next import: movements that
+        // cancel out leave no gap in the balances.
+        if series.is_empty() {
+            return Err(format!("no price history for {ticker}"));
+        }
+        all.insert(ticker, series);
+    }
+    Ok(all)
+}
+
+/// The day's close, or the latest one at most a week older.
+fn price_on(series: Option<&Series>, day: NaiveDate) -> Option<Decimal> {
+    series?
+        .range(day - Days::new(MAX_PRICE_GAP_DAYS)..=day)
+        .next_back()
+        .map(|(_, price)| *price)
+}
+
+fn eur(quantity: Decimal, price: Decimal) -> AppResult<Decimal> {
+    let value = quantity
+        .checked_mul(price)
+        .ok_or_else(|| AppError::internal("on-chain value out of range"))?;
+    Ok(set_scale(value, 2, HALF_UP))
+}
+
+fn row(account_id: i64, movement: &Movement, price: Decimal) -> AppResult<NewTransaction> {
+    let quantity = set_scale(movement.quantity.abs(), QUANTITY_SCALE, HALF_UP);
+    let Movement {
+        network, ticker, ..
+    } = movement;
+    let description = if movement.fee_only {
+        format!("Frais de réseau {network} : {quantity} {ticker}")
+    } else {
+        let verb = if movement.quantity > Decimal::ZERO {
+            "reçu"
+        } else {
+            "envoyé"
+        };
+        format!("{network} {verb} : {quantity} {ticker}")
+    };
+    let mut row = NewTransaction::new(
+        account_id,
+        movement.date,
+        description,
+        eur(movement.quantity, price)?,
+    );
+    row.external_id = Some(movement.external_id.clone());
+    // Moves no budget, and carries no trade type: a receipt is no proof of a purchase.
+    row.budget_neutral = true;
+    row.kind = movement.kind.map(str::to_owned);
+    row.ticker = Some(movement.ticker.into());
+    row.quantity = Some(quantity);
+    row.price_per_unit = Some(price);
+    row.fees = movement.fee.map(|fee| eur(fee, price)).transpose()?;
+    Ok(row)
+}
+
+/// Imports the rows not stored yet and, when `draw` says the movements explain the whole wallet,
+/// the past days up to yesterday. A day where a held asset has no price is not drawn.
+pub async fn write(
+    state: &AppState,
+    wallet_id: i64,
+    member_id: i64,
+    mut movements: Vec<Movement>,
+    draw: bool,
+) -> Result<(), String> {
+    if movements.is_empty() {
+        return Ok(());
+    }
+    movements.sort_by_key(|m| m.date);
+    let series = series(state, &movements).await?;
+    commit(state, wallet_id, member_id, &movements, &series, draw)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+async fn commit(
+    state: &AppState,
+    wallet_id: i64,
+    member_id: i64,
+    movements: &[Movement],
+    series: &HashMap<&'static str, Series>,
+    draw: bool,
+) -> AppResult<()> {
+    let now = state.clock.now();
+    let mut tx = state.db.begin().await?;
+    let mut conn = tx.as_handle();
+    // The wallet's row lock keeps two syncs from importing the same transaction.
+    let Some(wallet) = repo::lock(&mut conn, wallet_id, member_id).await? else {
+        return Ok(());
+    };
+    let Some(account) = writable_account(&mut conn, &wallet, member_id).await? else {
+        return Ok(());
+    };
+
+    let stored: HashSet<String> = transactions::find_by_account_newest_first(&mut conn, account.id)
+        .await?
+        .into_iter()
+        .filter_map(|t| t.external_id)
+        .collect();
+    let mut rows = Vec::new();
+    for movement in movements {
+        if movement.quantity.is_zero() || stored.contains(&movement.external_id) {
+            continue;
+        }
+        let Some(price) = price_on(series.get(movement.ticker), movement.date) else {
+            continue;
+        };
+        rows.push(row(account.id, movement, price)?);
+    }
+    transactions::insert_batch(&mut conn, &rows, now).await?;
+
+    if draw {
+        draw_days(state, &mut conn, account.id, movements, series).await?;
+    }
+    tx.commit().await?;
+    Ok(())
+}
+
+/// `movements` are in date order.
+async fn draw_days(
+    state: &AppState,
+    conn: &mut crate::db::DbHandle<'_>,
+    account_id: i64,
+    movements: &[Movement],
+    series: &HashMap<&'static str, Series>,
+) -> AppResult<()> {
+    let now = state.clock.now();
+    let today = state.clock.today();
+    let zone = state.clock.zone();
+    // Below this a holding is what rounding stored quantities leaves, and needs no price.
+    let dust = Decimal::new(1, 7);
+    let mut days = Vec::new();
+    let mut held: BTreeMap<&str, Decimal> = BTreeMap::new();
+    let mut pending = movements.iter().peekable();
+    let mut day = movements.first().map_or(today, |m| m.date);
+    let first = day;
+    while day < today {
+        while let Some(movement) = pending.next_if(|m| m.date <= day) {
+            *held.entry(movement.ticker).or_default() += movement.quantity;
+        }
+        let mut balance = Decimal::ZERO;
+        let mut unpriced = false;
+        for (ticker, quantity) in held.iter().filter(|(_, q)| **q > Decimal::ZERO) {
+            match price_on(series.get(*ticker), day) {
+                Some(price) => balance += eur(*quantity, price)?,
+                None => unpriced |= *quantity > dust,
+            }
+        }
+        if !unpriced && series.values().any(|s| price_on(Some(s), day).is_some()) {
+            // No gain is claimed on past days: the holding's average defaults to the price of the
+            // day the wallet was added, and would print losses that never happened.
+            days.push(NewSnapshot::derived(account_id, day, balance, balance));
+        }
+        day = day + Days::new(1);
+    }
+    let stored: HashMap<NaiveDate, _> =
+        snapshots::find_by_account_between(&mut *conn, account_id, first, today - Days::new(1))
+            .await?
+            .into_iter()
+            .map(|s| (s.date, s))
+            .collect();
+    for snapshot in &days {
+        let changed = stored.get(&snapshot.date).is_some_and(|row| {
+            reconstruct::is_drawn(row, zone)
+                && (row.balance != snapshot.balance
+                    || row.invested_amount != snapshot.invested_amount)
+        });
+        if changed {
+            snapshots::update_derived_amounts(
+                &mut *conn,
+                account_id,
+                snapshot.date,
+                snapshot.balance,
+                snapshot.invested_amount,
+            )
+            .await?;
+        }
+    }
+    days.retain(|s| !stored.contains_key(&s.date));
+    snapshots::insert_if_absent_batch(conn, &days, now).await?;
+    Ok(())
+}

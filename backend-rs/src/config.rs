@@ -629,6 +629,17 @@ pub const SYNC_URLS: &[(&str, &str, &str)] = &[
         "SOLANA_RPC_URL",
         "https://api.mainnet-beta.solana.com",
     ),
+    // Archive nodes, for the on-chain history: they serve the state of old blocks.
+    (
+        "evm-ethereum-history",
+        "EVM_ETHEREUM_HISTORY_RPC_URL",
+        "https://rpc.mevblocker.io",
+    ),
+    (
+        "evm-base-history",
+        "EVM_BASE_HISTORY_RPC_URL",
+        "https://mainnet.base.org",
+    ),
     (
         "evm-ethereum",
         "EVM_ETHEREUM_RPC_URL",

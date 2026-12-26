@@ -15,6 +15,17 @@ pub trait WalletPrices: Send + Sync {
         tickers: &BTreeSet<String>,
         today: NaiveDate,
     ) -> HashMap<String, Decimal>;
+
+    /// Daily closes of a crypto asset in EUR within [from, to], for the on-chain history. Empty
+    /// when unknown.
+    async fn daily_history(
+        &self,
+        _ticker: &str,
+        _from: NaiveDate,
+        _to: NaiveDate,
+    ) -> Vec<(NaiveDate, Decimal)> {
+        Vec::new()
+    }
 }
 
 /// refreshPrices with every provider unreachable and an empty cache: only EUR has a price.

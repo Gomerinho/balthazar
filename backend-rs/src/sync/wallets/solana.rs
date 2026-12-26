@@ -6,11 +6,11 @@ use serde_json::{Value, json};
 use super::rpc::{self, WalletBalance, WalletError, as_long, parse_decimal, text_or};
 use crate::AppState;
 
-const SPL_TOKEN_PROGRAM_ID: &str = "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA";
+pub(super) const SPL_TOKEN_PROGRAM_ID: &str = "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA";
 const LAMPORTS_SCALE: u32 = 9;
 
 /// Mints we can price; an unknown mint has no EUR value and is skipped.
-fn known_mint(mint: &str) -> Option<&'static str> {
+pub(super) fn known_mint(mint: &str) -> Option<&'static str> {
     match mint {
         "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v" => Some("USDC"),
         "HzwqbKZw8HxMN6bF2yFZNrht3c2iXXzpKcFu7uBEDKtr" => Some("EURC"),

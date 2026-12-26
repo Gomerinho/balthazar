@@ -1,6 +1,6 @@
 # Feature: Crypto Tracking
 
-> Last updated: 2026-11-24
+> Last updated: 2026-12-26
 
 ## Context
 
@@ -198,6 +198,54 @@ sums to the holding's — which is what keeps the sections reconcilable with the
 
 The adapter scans each chain until `GAP_LIMIT` (20) consecutive unused addresses are found (BIP44 standard). `BitcoinKeyUtils` provides BIP32 key derivation, Base58Check decoding, and Bech32 encoding.
 
+### On-chain history
+
+A Bitcoin, Solana or EVM (Ethereum and Base only) wallet also imports its confirmed movements and
+rebuilds its past days. It runs after the balance sync has committed, and never changes or fails it.
+Bitcoin is read while the member waits (45 s at most). Solana and EVM run in a background task
+(10 minutes at most, one per wallet); a shutdown drops it.
+
+`history.rs` is the shared writer. It writes, in one transaction and only from a complete read:
+
+- one row per movement and asset, valued at the day's `<TICKER>-EUR` close from Yahoo (carried over
+  7 days at most; EURC counts as 1 EUR). Rows are budget-neutral with no trade type, so they feed
+  neither the budget nor realized P&L. Ethereum, Base and Solana rows keep their direction in
+  `type` (`ONCHAIN_IN`/`ONCHAIN_OUT`), since a dust amount rounds to 0 EUR;
+- the past days up to yesterday: each held asset at that day's close, invested equal to the balance.
+  A day where a held asset has no price is not drawn. MANUAL points and the points a sync wrote on
+  their day are never touched.
+
+A row the member deletes comes back at the next sync. A transaction of the current day is valued at
+the latest quote and not revalued. A row whose day has no price is retried at the next sync.
+When an asset has no price series at all, nothing is written until the next sync.
+
+| Chain | Source | External id | Completeness |
+|---|---|---|---|
+| Bitcoin | Esplora `/txs/chain` (25 a page, 200 pages per address) | `btc_<txid>` | movements add up to the confirmed balance |
+| Ethereum, Base | archive JSON-RPC (`EVM_ETHEREUM_HISTORY_RPC_URL`, `EVM_BASE_HISTORY_RPC_URL`) | `evm_<network>_<block>_<ticker>` | by construction |
+| Solana | `SOLANA_RPC_URL`, paced for the public limits | `sol_<signature>_<ticker>` | movements add up to the current balances |
+
+**EVM.** No free keyless explorer covers Base, so `evm_history.rs` bisects the wallet's state
+(native balance, nonce, curated token balances) over the blocks, 20 calls a batch and 3 batches in
+flight, to find each block where it changed. The fee of a transaction the wallet signed, L1 data fee
+included, is kept on the native row. A later sync resumes from the last stored block when the stored
+quantities still add up to the state there, and searches everything again otherwise. The past days
+are drawn only when no other EVM network holds funds and every token was read.
+
+**Solana.** `solana_history.rs` reads the transactions of the address and of its token accounts,
+closed ones being found in the token balances of the wallet's own transactions. Stored transactions
+are not read again while the sums still match.
+
+Limits:
+
+- EVM: a range of blocks whose two ends are equal is not split, so funds that came in and left again
+  without the wallet signing anything are not seen. Past funds on BNB Chain, Polygon, Arbitrum,
+  Optimism or Avalanche are not seen either.
+- Solana: a transaction without a block time (some from 2020 and before) makes the read incomplete,
+  and nothing is imported.
+- A first import too long for its budget writes nothing and starts over at the next sync.
+- Nothing is valued before Yahoo's series start (ETH and USDT late 2017, USDC 2018, SOL 2020).
+
 ### EVM wallet adapter (multichain fan-out)
 
 `EvmWalletAdapter` handles the `EVM` chain — one `0x` address, every enabled EVM network. It iterates a registry of networks (`EvmNetwork{ displayName, nativeSymbol, rpcUrl, tokens }`), all keyless PublicNode RPCs:
@@ -241,6 +289,8 @@ The on-chain adapters (EVM, Solana) validate the JSON-RPC envelope through `Json
 - `CryptoExchangePosition.java` -- per-product breakdown behind an exchange account's holdings
 - `frontend/src/components/shared/PositionsByProduct.tsx` -- Spot / Staking / Lending sections on the account page
 - `backend-rs/src/sync/wallets/bitcoin.rs` -- Blockstream Esplora, BIP32 key derivation
+- `backend-rs/src/sync/wallets/history.rs` -- shared writer of on-chain rows and past balances
+- `backend-rs/src/sync/wallets/{bitcoin,evm,solana}_history.rs` -- on-chain history readers
 - `backend-rs/src/sync/wallets/evm.rs` -- EVM multichain fan-out (native + curated ERC-20 across all enabled networks), keyless PublicNode RPCs
 - `backend-rs/src/sync/wallets/solana.rs` -- Solana mainnet RPC
 - `backend-rs/src/sync/wallets/rpc.rs` -- JSON-RPC envelope validation shared by the wallet adapters

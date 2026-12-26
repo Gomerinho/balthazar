@@ -161,7 +161,7 @@ pub(crate) fn wire_all(inner: &mut Inner) -> StateRef {
     inner
         .sync
         .wallets
-        .set_prices(Arc::new(MarketWalletPrices(prices.clone())));
+        .set_prices(Arc::new(MarketWalletPrices(prices.clone(), yahoo.clone())));
     inner.sync.exchanges.logos = crypto_logos;
     inner.sync.ibkr.isin_resolver = isin_resolver.clone();
     inner.sync.finary.isin = isin_resolver.clone();
@@ -1543,7 +1543,7 @@ impl RecurringDetection for BudgetRecurringDetection {
     }
 }
 
-struct MarketWalletPrices(Arc<PriceService>);
+struct MarketWalletPrices(Arc<PriceService>, Arc<YahooFinance>);
 
 #[async_trait]
 impl WalletPrices for MarketWalletPrices {
@@ -1553,6 +1553,18 @@ impl WalletPrices for MarketWalletPrices {
         _today: NaiveDate,
     ) -> HashMap<String, Decimal> {
         self.0.refresh_prices(tickers).await
+    }
+
+    async fn daily_history(
+        &self,
+        ticker: &str,
+        from: NaiveDate,
+        to: NaiveDate,
+    ) -> Vec<(NaiveDate, Decimal)> {
+        // The bare ticker names a coin CoinGecko prices; Yahoo serves it as a currency pair.
+        self.1
+            .historical_prices_eur(&format!("{ticker}-EUR"), from, to)
+            .await
     }
 }
 

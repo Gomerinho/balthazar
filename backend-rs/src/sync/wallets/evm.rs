@@ -12,25 +12,25 @@ use serde_json::{Value, json};
 use super::rpc::{self, WalletBalance, WalletError, as_text};
 use crate::AppState;
 
-const BALANCE_OF_SELECTOR: &str = "0x70a08231";
+pub(super) const BALANCE_OF_SELECTOR: &str = "0x70a08231";
 const MESSAGE_ADDRESS_LIMIT: usize = 64;
 const MAX_RETRIES: u32 = 2;
 const RETRY_BACKOFF: Duration = Duration::from_millis(200);
 /// Every enabled network's native coin has 18 decimals (ETH, BNB, POL, AVAX).
 const NATIVE_DECIMALS: u32 = 18;
 
-struct Erc20Token {
-    contract: &'static str,
-    symbol: &'static str,
-    decimals: u32,
+pub(super) struct Erc20Token {
+    pub contract: &'static str,
+    pub symbol: &'static str,
+    pub decimals: u32,
 }
 
-struct EvmNetwork {
-    display_name: &'static str,
+pub(super) struct EvmNetwork {
+    pub display_name: &'static str,
     native_symbol: &'static str,
     /// The config.sync_url name of its RPC endpoint.
     url_key: &'static str,
-    tokens: &'static [Erc20Token],
+    pub tokens: &'static [Erc20Token],
 }
 
 const fn token(contract: &'static str, symbol: &'static str, decimals: u32) -> Erc20Token {
@@ -43,7 +43,7 @@ const fn token(contract: &'static str, symbol: &'static str, decimals: u32) -> E
 
 /// Curated tokens only: ones the price service can price, at contracts verified by hand. BSC
 /// stablecoins use 18 decimals, unlike the 6-decimal versions elsewhere.
-const NETWORKS: &[EvmNetwork] = &[
+pub(super) const NETWORKS: &[EvmNetwork] = &[
     EvmNetwork {
         display_name: "Ethereum",
         native_symbol: "ETH",
@@ -111,7 +111,7 @@ const NETWORKS: &[EvmNetwork] = &[
     },
 ];
 
-fn is_evm_address(address: &str) -> bool {
+pub(super) fn is_evm_address(address: &str) -> bool {
     address.len() == 42
         && address.starts_with("0x")
         && address[2..].bytes().all(|b| b.is_ascii_hexdigit())
@@ -157,10 +157,15 @@ fn for_message(address: &str) -> String {
         .collect()
 }
 
+/// The networks whose past the history import reads.
+pub(super) const HISTORY_NETWORKS: [&str; 2] = ["Ethereum", "Base"];
+
+/// The balances, and whether the history networks explain all of them: every token was read and
+/// no other network holds anything.
 pub async fn fetch_balances(
     state: &AppState,
     address: &str,
-) -> Result<Vec<WalletBalance>, WalletError> {
+) -> Result<(Vec<WalletBalance>, bool), WalletError> {
     // A stored address is re-checked: one written before the add-time gate is a sync failure.
     if !is_evm_address(address) {
         return Err(WalletError::rpc(format!(
@@ -179,7 +184,13 @@ pub async fn fetch_balances(
     // as the account's display ticker. Its zero seed never becomes a holding.
     let mut by_symbol: Vec<(String, Decimal)> =
         vec![(NETWORKS[0].native_symbol.to_owned(), Decimal::ZERO)];
-    for balance in per_network.into_iter().flatten() {
+    let mut covered = true;
+    for (net, (balances, failures)) in NETWORKS.iter().zip(&per_network) {
+        let elsewhere = !HISTORY_NETWORKS.contains(&net.display_name)
+            && balances.iter().any(|b| b.amount > Decimal::ZERO);
+        covered &= *failures == 0 && !elsewhere;
+    }
+    for balance in per_network.into_iter().flat_map(|(balances, _)| balances) {
         if balance.amount <= Decimal::ZERO {
             continue;
         }
@@ -188,17 +199,18 @@ pub async fn fetch_balances(
             None => by_symbol.push((balance.symbol, balance.amount)),
         }
     }
-    Ok(by_symbol
+    let balances = by_symbol
         .into_iter()
         .map(|(symbol, amount)| WalletBalance { symbol, amount })
-        .collect())
+        .collect();
+    Ok((balances, covered))
 }
 
 async fn fetch_network(
     state: &AppState,
     net: &EvmNetwork,
     address: &str,
-) -> Result<Vec<WalletBalance>, WalletError> {
+) -> Result<(Vec<WalletBalance>, usize), WalletError> {
     let url = state.config.sync_url(net.url_key);
     let native = fetch_native(state, url, net, address).await?;
     let tokens = join_all(
@@ -230,7 +242,7 @@ async fn fetch_network(
             net.tokens.len()
         );
     }
-    Ok(balances)
+    Ok((balances, failures))
 }
 
 async fn fetch_native(
@@ -314,7 +326,7 @@ async fn call(
 }
 
 /// new BigInteger(hex.substring(2), 16) after the 0x check.
-fn parse_hex(hex: &str, context: &str) -> Result<i128, WalletError> {
+pub(super) fn parse_hex(hex: &str, context: &str) -> Result<i128, WalletError> {
     let malformed = || WalletError::rpc(format!("{context}: malformed hex '{hex}'"));
     let digits = hex.strip_prefix("0x").ok_or_else(malformed)?;
     let (negative, digits) = match digits.as_bytes().first() {
