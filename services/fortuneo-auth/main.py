@@ -1861,7 +1861,13 @@ async def accounts(req: AccountsRequest) -> list[AccountPayload]:
             await _capture_failure_diagnostics(page, "accounts_session_expired")
         raise
     except (PortfolioFormatError, ValidationError) as exc:
-        log.warning("Fortuneo Equipment/transactions payload malformed")
+        # LOCAL PATCH: say why, without any account data (a ValidationError quotes values).
+        reason = (
+            str([(e["loc"], e["type"]) for e in exc.errors()][:10])
+            if isinstance(exc, ValidationError)
+            else str(exc)
+        )
+        log.warning("Fortuneo Equipment/transactions payload malformed: %s", reason)
         raise HTTPException(status_code=502, detail="INVALID_DATA") from exc
     except PlaywrightError as exc:
         log.warning("Fortuneo portfolio browser failed", exc_info=True)

@@ -326,6 +326,10 @@ _POSITION_LABEL = re.compile(r'libelle_valeur_tableau">([^<]+)<')
 # silently producing a spurious zero-ish value.
 _POSITION_PRICE = re.compile(r'<td class="numb">\s*<b>\s*(\d[\d.,\s\xa0]*?)\s*<span title=', re.DOTALL)
 _POSITION_QUANTITY = re.compile(r'<td class="numb">\s*<b>\s*(\d[\d\s\xa0]*)\s*</b>\s*</td>', re.DOTALL)
+# LOCAL PATCH: fund units can be fractional. Used only when no whole quantity matched.
+_POSITION_FRACTIONAL_QUANTITY = re.compile(
+    r'<td class="numb">\s*<b>\s*(\d[\d\s\xa0]*[.,]\d+)\s*</b>\s*</td>', re.DOTALL
+)
 _POSITION_PRU = re.compile(r'<td class="numb">\s*(\d[\d.,\s\xa0]*)\s*</td>')
 _POSITION_VALUATION = re.compile(
     r'<td class="numb" id="idValorisation_\d+_tab__categorie_\d+"\s*>\s*(\d[\d.,\s\xa0]*)\s*</td>'
@@ -356,6 +360,20 @@ def _normalize_nbsp(html: str) -> str:
         .replace("&#xa0;", "\xa0")
         .replace("&#xA0;", "\xa0")
     )
+
+
+def _fractional_quantity_match(body: str, valuation_match: Any) -> Any:
+    """LOCAL PATCH: a fractional quantity, only if quantity x price gives the valuation."""
+    price_match = _POSITION_PRICE.search(body)
+    if not price_match or not valuation_match:
+        return None
+    price = decimal_value(price_match.group(1), "currentPrice")
+    valuation = decimal_value(valuation_match.group(1), "currentValueEur")
+    for match in _POSITION_FRACTIONAL_QUANTITY.finditer(body):
+        product = decimal_value(match.group(1), "quantity") * price
+        if abs(product - valuation) <= max(Decimal("0.05"), valuation * Decimal("0.005")):
+            return match
+    return None
 
 
 def parse_portfolio_positions(html: str) -> list[dict[str, Any]]:
@@ -393,9 +411,13 @@ def parse_portfolio_positions(html: str) -> list[dict[str, Any]]:
 
         quantity_match = _POSITION_QUANTITY.search(body)
         valuation_match = _POSITION_VALUATION.search(body)
+        if not quantity_match:
+            quantity_match = _fractional_quantity_match(body, valuation_match)
         if not quantity_match or not valuation_match:
+            shapes = [_mask(_history_cell_text(cell))[:40] for cell in _HISTORY_CELL.findall(body)]
             raise PortfolioFormatError(
-                "Fortuneo position row is missing quantity or valuation"
+                "Fortuneo position row is missing quantity or valuation "
+                f"(quantity={bool(quantity_match)}; valuation={bool(valuation_match)}; cells={shapes})"
             )
         price_match = _POSITION_PRICE.search(body)
         pru_match = _POSITION_PRU.search(body)
