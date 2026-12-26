@@ -1,0 +1,42 @@
+import taglineSvg from '@/assets/balthazar-tagline.svg?raw'
+import wordmarkSvg from '@/assets/balthazar-wordmark.svg?raw'
+import { cn } from '@/lib/utils'
+
+interface BalthazarWordmarkProps {
+  className?: string
+}
+
+/**
+ * Brand wordmark rendered inline from `balthazar-wordmark.svg`, so its letters
+ * (`fill="currentColor"`) follow the theme through `text-foreground` while the beak keeps its gold.
+ * The frame of the glasses is `--wordmark-frame`: ink on a light page, a pale blue on the navy one,
+ * where ink would disappear. The SVG carries `role="img"` and its name.
+ */
+export function BalthazarWordmark({ className }: BalthazarWordmarkProps) {
+  return (
+    <span
+      className={cn(
+        'inline-block shrink-0 aspect-[1572/258] text-foreground select-none [&_svg]:block [&_svg]:size-full',
+        className,
+      )}
+      dangerouslySetInnerHTML={{ __html: wordmarkSvg }}
+    />
+  )
+}
+
+/**
+ * The wordmark over its line, "Gestion de patrimoine", for the pages outside the app. The line is
+ * part of the logo, so it stays in French in every language and is hidden from assistive technology.
+ */
+export function BalthazarLockup({ className }: BalthazarWordmarkProps) {
+  return (
+    <span className={cn('flex flex-col items-center gap-2.5', className)}>
+      <BalthazarWordmark className="w-full" />
+      <span
+        aria-hidden
+        className="w-[68%] text-foreground select-none [&_svg]:block [&_svg]:w-full"
+        dangerouslySetInnerHTML={{ __html: taglineSvg }}
+      />
+    </span>
+  )
+}

@@ -6,7 +6,7 @@ import { LinkProvider } from '@astryxdesign/core/Link'
 import { TopNav } from '@astryxdesign/core/TopNav'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
-import { PicsouWordmark } from '@/components/shared/PicsouWordmark'
+import { BalthazarWordmark } from '@/components/shared/BalthazarWordmark'
 import { AppSidebar } from './AppSidebar'
 import { MobileBottomNav } from './MobileBottomNav'
 import { useHideAmountsShortcut } from '@/hooks/use-hide-amounts-shortcut'
@@ -45,7 +45,7 @@ export function AppLayout() {
           <TopNav
             label={t('nav.topBar')}
             className="px-4 md:px-6"
-            heading={<Link to="/" className="block rounded-md"><PicsouWordmark className="h-6" /></Link>}
+            heading={<Link to="/" className="block rounded-md"><BalthazarWordmark className="h-6" /></Link>}
             endContent={<PrivacyToggle />}
           />
         ) : undefined}

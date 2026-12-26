@@ -14,7 +14,7 @@ export interface ChartItem {
   label: string
   percent: number
   color: string
-  /** Rank in the breakdown, largest first: picks the label ink a tile needs on its green. */
+  /** Rank in the breakdown, largest first: picks the label ink a tile needs on its colour. */
   index: number
 }
 

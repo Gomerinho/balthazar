@@ -29,9 +29,9 @@ const SYNTHETIC_LABEL_KEY: Record<string, string> = {
  * only for a shortfall taken from the balance. Every node is named beside it, so a hue per
  * category would add colour without adding meaning. Theme tokens, so dark mode has its own steps.
  */
-const IN = 'var(--color-accent)'
-// The ramp's last step: lighter than the accent in light mode, deeper in dark, and still 3:1 on a card.
-const IN_UNEARNED = 'var(--chart-5)'
+const IN = 'var(--chart-income)'
+// Lighter than the income green in light mode, deeper in dark, and still 3:1 on a card.
+const IN_UNEARNED = 'var(--chart-income-soft)'
 // A mid grey: the darker secondary-text grey outweighed the green beside it in the bar lists.
 const OUT = 'var(--color-border-control)'
 const SHORTFALL = 'var(--color-error)'

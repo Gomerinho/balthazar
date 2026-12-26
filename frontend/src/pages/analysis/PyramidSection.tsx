@@ -1,3 +1,5 @@
+import type { CSSProperties } from 'react'
+import { WEALTH_TIER_COLOR } from '@/lib/asset-colors'
 import { useTranslation } from 'react-i18next'
 import { Info } from '@phosphor-icons/react'
 import { Badge } from '@astryxdesign/core/Badge'
@@ -105,9 +107,21 @@ function Alerts({ alerts }: { alerts: WealthAlert[] }) {
 }
 
 /**
+ * Astryx's bar draws its fill and its target mark in the accent pair, so the row redefines both.
+ * The mark is navy on every class but property, itself navy on a light page: that one keeps the
+ * theme's own ink.
+ */
+function tierBarColors(tier: WealthTierLine['tier']): CSSProperties {
+  return {
+    '--color-accent': WEALTH_TIER_COLOR[tier],
+    ...(tier !== 'REAL_ESTATE' && { '--color-on-accent': 'var(--cta-foreground)' }),
+  } as CSSProperties
+}
+
+/**
  * One investment tier: its share against the target marked on the same bar, its value, and,
  * once the gap is worth acting on, that gap in euros, which a member can act on where "−6.4
- * points" is not. Every bar is the app's one green: the name on each row says which tier it is.
+ * points" is not. The bar takes the colour of its asset class (lib/asset-colors.ts).
  */
 function TierRow({ line }: { line: WealthTierLine }) {
   const { t } = useTranslation()
@@ -119,7 +133,10 @@ function TierRow({ line }: { line: WealthTierLine }) {
   const targetPercent = formatPercent(line.targetPercent, { fractionDigits: 0 })
 
   return (
-    <li className="flex flex-col gap-2 border-b border-border py-3.5 first:pt-0 last:border-b-0 last:pb-0">
+    <li
+      className="flex flex-col gap-2 border-b border-border py-3.5 first:pt-0 last:border-b-0 last:pb-0"
+      style={tierBarColors(line.tier)}
+    >
       <div className="flex items-baseline justify-between gap-3">
         <Text weight="medium" className="min-w-0">{name}</Text>
         <Text weight="semibold" hasTabularNumbers>{formatPercent(line.actualPercent)}</Text>

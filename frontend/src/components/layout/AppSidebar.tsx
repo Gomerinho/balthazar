@@ -22,7 +22,7 @@ import { useAuthStore } from '@/stores/auth-store'
 import { selectIsAdvancedMode, selectQuietDemo, useAppStore } from '@/stores/app-store'
 import { useProfileStore } from '@/stores/profile-store'
 import { ChristmasTree } from '@/components/christmas/ChristmasTree'
-import { PicsouWordmark } from '@/components/shared/PicsouWordmark'
+import { BalthazarWordmark } from '@/components/shared/BalthazarWordmark'
 import { settingsPath } from '@/pages/settings/settings-paths'
 import { HOUSEHOLD_NAV_ITEMS, NAV_ITEMS, isNavActive, type NavEntry } from './sidebar-nav-items'
 import { PrivacyToggle } from './PrivacyToggle'
@@ -191,7 +191,7 @@ export function AppSidebar() {
         // it brings the first item level with the top of the first card. The drawer of smaller
         // screens has no page beside it and keeps its own spacing.
         <Link to="/" className="block w-fit rounded-md px-2 pt-1 pb-3 lg:pt-5 lg:pb-2.5">
-          <PicsouWordmark className="h-7" />
+          <BalthazarWordmark className="h-7" />
         </Link>
       }
       footer={

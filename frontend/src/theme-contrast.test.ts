@@ -95,25 +95,48 @@ describe.each([':root', '.dark'])('%s primary and sidebar tokens meet WCAG AA', 
   })
 })
 
-// Scoped to dark: light mode's white label on emerald/80 over white measures 4.2:1, matching the
-// previous light button hover behavior.
-describe('.dark primary button', () => {
+describe.each([':root', '.dark'])('%s main action', (selector) => {
+  const t = themeTokens(selector)
+
+  it.each(['cta', 'cta-hover'])('label reads on the %s fill', (fill) => {
+    expect(contrast(t['cta-foreground']!, t[fill]!)).toBeGreaterThanOrEqual(4.5)
+  })
+})
+
+// A Badge that is a link still hovers to a translucent primary.
+describe('.dark primary fill on hover', () => {
   const t = themeTokens('.dark')
 
-  it.each(['background', 'card'])('label reads on the hover fill (bg-primary/80) over the %s', (surface) => {
+  it.each(['background', 'card'])('label reads on bg-primary/80 over the %s', (surface) => {
     expect(contrast(t['primary-foreground']!, tint(t.primary!, t[surface]!, 0.8))).toBeGreaterThanOrEqual(4.5)
+  })
+})
+
+describe.each([':root', '.dark'])('%s slice ramp', (selector) => {
+  const t = themeTokens(selector)
+
+  it.each([1, 2, 3, 4])('the strong ink reads on slice %i', (n) => {
+    expect(contrast(t['slice-ink-strong']!, t[`slice-${n}`]!)).toBeGreaterThanOrEqual(4.5)
+  })
+
+  it.each([5, 6, 7, 8, 9, 10])('the soft ink reads on slice %i', (n) => {
+    expect(contrast(t['slice-ink-soft']!, t[`slice-${n}`]!)).toBeGreaterThanOrEqual(4.5)
   })
 })
 
 describe.each([':root', '.dark'])('%s chart series', (selector) => {
   const t = themeTokens(selector)
-  // ValueChart fills its chart-1 area through a gradient whose densest stop is
+  // ValueChart fills its --chart-area wash through a gradient whose densest stop is
   // --chart-area-opacity, and Recharts' <Area> multiplies that by its default fillOpacity of 0.6.
-  const netWorthArea = tint(t['chart-1']!, t.card!, themeNumber(selector, 'chart-area-opacity') * 0.6)
+  const netWorthArea = tint(t['chart-area']!, t.card!, themeNumber(selector, 'chart-area-opacity') * 0.6)
 
   it.each(['chart-1', 'chart-2', 'chart-3', 'chart-4', 'chart-5'])('%s stroke stands out from a card and from the net-worth area', (token) => {
     expect(contrast(t[token]!, t.card!)).toBeGreaterThanOrEqual(3)
     expect(contrast(t[token]!, netWorthArea)).toBeGreaterThanOrEqual(3)
+  })
+
+  it.each(['chart-income', 'chart-income-soft'])('%s stands out from a card', (token) => {
+    expect(contrast(t[token]!, t.card!)).toBeGreaterThanOrEqual(3)
   })
 
   it('orders chart-1..chart-5 monotonically by contrast against the card', () => {

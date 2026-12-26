@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next'
 import { Card } from '@astryxdesign/core/Card'
 import { Text } from '@astryxdesign/core/Text'
 import { assetGroupLabelKey } from '@/features/accounts/asset-groups'
+import { ASSET_GROUP_COLOR } from '@/lib/asset-colors'
 import { useMoney } from '@/hooks/use-money'
 import { formatPercent } from '@/lib/utils'
 import type { DashboardDistributionItem } from '@/types/api'
@@ -9,8 +10,8 @@ import { allocationRows } from './home-allocation'
 import { CardTitleRow, CardLink } from '@/components/shared/CardTitleRow'
 
 /**
- * Where the member's money sits, by the Accounts page's groups. Ranked bars in one green on a
- * shared baseline, where the old donut gave each account a hue of its own: a household reads
+ * Where the member's money sits, by the Accounts page's groups. Ranked bars on a shared
+ * baseline, each in the colour of its asset class (lib/asset-colors.ts): a household reads
  * "half in investments" at a glance, and bars of close values stay comparable. Every bar runs
  * against the same whole, so its length is the share printed at its end.
  */
@@ -45,10 +46,9 @@ export function AllocationCard({ items }: { items: readonly DashboardDistributio
               </div>
               <div className="flex items-center gap-3">
                 {/* The figures beside the bar say everything it shows, so assistive technology
-                    skips it. It takes the colours of the page's progress bars, so the cards read
-                    as one system. A nonzero share keeps 2 px, or a 0.1 % group would vanish. */}
-                <div aria-hidden className="h-2 flex-1 overflow-hidden rounded-full bg-[var(--color-border-emphasized)]">
-                  <div className="h-full rounded-full bg-[var(--color-accent)]" style={{ width: `max(2px, ${row.share}%)` }} />
+                    skips it. A nonzero share keeps 2 px, or a 0.1 % group would vanish. */}
+                <div aria-hidden className="h-2 flex-1 overflow-hidden rounded-full bg-muted">
+                  <div className="h-full rounded-full" style={{ width: `max(2px, ${row.share}%)`, backgroundColor: ASSET_GROUP_COLOR[row.group] }} />
                 </div>
                 <div className="shrink-0 text-end" style={{ minWidth: shareWidth }}>
                   <Text color="secondary" hasTabularNumbers>{shares[i]}</Text>

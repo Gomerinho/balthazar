@@ -35,7 +35,7 @@ function SplitLine({ start, end }: { start: ReactNode; end: ReactNode }) {
 }
 
 /**
- * One envelope: its category, what is left or by how much it is overspent, a bar green while it
+ * One envelope: its category, what is left or by how much it is overspent, a bar in the accent while it
  * holds and red once overspent, then what was spent of the cap. The row opens the category's
  * spending; its menu edits or deletes the envelope.
  */

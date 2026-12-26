@@ -28,10 +28,10 @@ export const LATEST_WHATS_NEW: WhatsNewRelease = {
   version: '1.3.17',
   date: '2026-12-25',
   summary: {
-    fr: 'Picsou fête Noël : de la neige et deux cadeaux à ouvrir sur l’accueil, un sapin dans le menu. L’application s’ouvre aussi plus vite.',
-    en: 'Picsou celebrates Christmas: snow and two presents to open on the home page, and a tree in the menu. The app also opens faster.',
-    de: 'Picsou feiert Weihnachten: Schnee und zwei Geschenke zum Öffnen auf der Startseite, ein Tannenbaum im Menü. Außerdem öffnet sich die App schneller.',
-    es: 'Picsou celebra la Navidad: nieve y dos regalos para abrir en la página de inicio, y un árbol en el menú. Además, la aplicación se abre más rápido.',
+    fr: 'Balthazar fête Noël : de la neige et deux cadeaux à ouvrir sur l’accueil, un sapin dans le menu. L’application s’ouvre aussi plus vite.',
+    en: 'Balthazar celebrates Christmas: snow and two presents to open on the home page, and a tree in the menu. The app also opens faster.',
+    de: 'Balthazar feiert Weihnachten: Schnee und zwei Geschenke zum Öffnen auf der Startseite, ein Tannenbaum im Menü. Außerdem öffnet sich die App schneller.',
+    es: 'Balthazar celebra la Navidad: nieve y dos regalos para abrir en la página de inicio, y un árbol en el menú. Además, la aplicación se abre más rápido.',
   },
   highlights: {
     fr: [

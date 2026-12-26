@@ -145,7 +145,7 @@ on its last day, and the envelopes and dues cards make way for a note. The home 
 card reads the same `useMonthOutlook`, so both pages give one amount.
 
 - **Envelopes**: what the cycle spent of what was planned, as one row (« Dépensé ce cycle »), then
-  the four with the highest share spent, green while they hold, red once overspent, each saying
+  the four with the highest share spent, in the accent while they hold, red once overspent, each saying
   what is left or by how much it is overspent; the link opens the Envelopes tab.
 - **Dues**: the recurring payments and income still due this cycle, by date, six at most. The
   dividends expected by the cycle's end that count in the budget (`countsInBudget`) get one row
@@ -167,7 +167,7 @@ before the first envelope), with the days left and what was spent of the caps, a
 navigator.
 
 - Each envelope is one row (`EnvelopeRow`, an Astryx `ListItem` that opens the category's spending):
-  the category and what is left, or by how much it is overspent in red; a bar, green while the
+  the category and what is left, or by how much it is overspent in red; a bar, in the accent while the
   envelope holds and red once overspent, with no grey step before; then what was spent of the cap,
   and "Sub-categories included" for a parent at the other end of that line. The bar is hidden from screen readers: the row's
   words already say it. The most used come first (`sortEnvelopes`), as on This month.
@@ -361,8 +361,8 @@ left untouched.
   Nodes take the money's role, not their category's colour (`flowNodeColor`): green for income,
   savings and money left, a lighter green for money taken back from savings or received from other
   accounts, mid grey for spending and money sent elsewhere, red only for a shortfall. Every node is
-  named beside it, so category hues would add colour without meaning. The breakdown's bars are one
-  green too, the uncategorized remainder grey.
+  named beside it, so category hues would add colour without meaning. The breakdown's bars all take
+  the accent, the uncategorized remainder grey.
   `CashflowSankey` measures its card with a `ResizeObserver` and draws the Recharts
   `Sankey` only when it is at least 640px wide: two 200px label columns
   plus a 240px diagram. A narrower card (phones, or a 768px window with the sidebar open, about

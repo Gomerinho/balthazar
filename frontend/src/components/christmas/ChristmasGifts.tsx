@@ -46,7 +46,7 @@ function Gift({ name, viewBox, className, opening, lid, children }: {
 
 /**
  * Two presents standing in the snow of the wealth card: render them after the snow cap, their own
- * mound covers their base. In the brand's greens: red means a loss or a delay in Picsou.
+ * mound covers their base. In the brand's navy and gold: red means a loss or a delay here.
  *
  * On the wide grid they stand between the title and the period, the only place with room for them
  * above the card, far enough from its end for the header's longest labels (German). Everywhere

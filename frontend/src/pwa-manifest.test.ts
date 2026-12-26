@@ -92,7 +92,7 @@ describe("PWA home-screen icons and web manifest", () => {
     const appTitle = doc.querySelector(
       'meta[name="apple-mobile-web-app-title"]'
     )
-    expect(appTitle?.getAttribute("content")).toBe("Picsou")
+    expect(appTitle?.getAttribute("content")).toBe("Balthazar")
 
     const themeColors = Array.from(
       doc.querySelectorAll('meta[name="theme-color"]')
@@ -101,19 +101,19 @@ describe("PWA home-screen icons and web manifest", () => {
       content: el.getAttribute("content"),
     }))
     expect(themeColors).toEqual([
-      { media: "(prefers-color-scheme: light)", content: "#ffffff" },
-      { media: "(prefers-color-scheme: dark)", content: "#0a0a0a" },
+      { media: "(prefers-color-scheme: light)", content: "#F7F9FC" },
+      { media: "(prefers-color-scheme: dark)", content: "#0B1936" },
     ])
   })
 
-  it("ships a valid Picsou manifest.webmanifest with matching PNG icons on disk", () => {
+  it("ships a valid Balthazar manifest.webmanifest with matching PNG icons on disk", () => {
     const manifest = JSON.parse(manifestRaw) as WebAppManifest
-    expect(manifest.name).toBe("Picsou")
-    expect(manifest.short_name).toBe("Picsou")
+    expect(manifest.name).toBe("Balthazar")
+    expect(manifest.short_name).toBe("Balthazar")
     expect(manifest.start_url).toBe("/")
     expect(manifest.display).toBe("standalone")
-    expect(manifest.background_color).toBe("#ffffff")
-    expect(manifest.theme_color).toBe("#ffffff")
+    expect(manifest.background_color).toBe("#F7F9FC")
+    expect(manifest.theme_color).toBe("#F7F9FC")
 
     expect(manifest.icons).toEqual(
       expect.arrayContaining([

@@ -39,7 +39,7 @@ describe('PriceFreshnessDot', () => {
     )
 
     expect(screen.getByRole('img', { name: 'accounts.priceAsOf 2026-08-18' }))
-      .toHaveClass('bg-[var(--color-icon-warning)]')
+      .toHaveClass('bg-[var(--color-icon-secondary)]')
     expect(screen.queryByRole('img', { name: 'accounts.priceLive' })).not.toBeInTheDocument()
   })
 

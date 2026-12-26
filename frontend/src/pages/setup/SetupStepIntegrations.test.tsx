@@ -51,7 +51,7 @@ describe('SetupStepIntegrations', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: cards.revolut.title }))
 
     expect(screen.getByRole('checkbox', { name: cards.revolut.title })).toBeChecked()
-    expect(screen.getByText('1 service ticked. Picsou then walks you through connecting it.')).toBeInTheDocument()
+    expect(screen.getByText('1 service ticked. Balthazar then walks you through connecting it.')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: en.setup.integrations.continue })).toBeInTheDocument()
   })
 

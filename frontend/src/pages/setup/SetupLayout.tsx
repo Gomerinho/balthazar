@@ -2,7 +2,7 @@ import { Outlet, useLocation } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
 import { Step, Stepper } from '@astryxdesign/core/Stepper'
-import { PicsouWordmark } from '@/components/shared/PicsouWordmark'
+import { BalthazarWordmark } from '@/components/shared/BalthazarWordmark'
 import { SUPPORTED_LOCALES, resolveLocale } from '@/i18n/locales'
 import { useSetupStatus } from '@/features/setup/hooks'
 import { useAppStore } from '@/stores/app-store'
@@ -50,7 +50,7 @@ export function SetupLayout() {
 
       <header className="mx-auto flex w-full max-w-3xl flex-col gap-5 px-5 pt-5 sm:px-8 sm:pt-8">
         <div className="flex items-center justify-between gap-4">
-          <PicsouWordmark className="h-7" />
+          <BalthazarWordmark className="h-7" />
           <SegmentedControl
             label={t('setup.intro.language')}
             value={activeLanguage}

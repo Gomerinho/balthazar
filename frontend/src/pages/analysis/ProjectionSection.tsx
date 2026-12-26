@@ -34,13 +34,13 @@ const WHOLE = { maximumFractionDigits: 0 }
 /**
  * One curve and one range rather than four lines: four greens a few points apart read as one
  * thick stroke, and the question a member brings ("how much, roughly?") has one answer and a
- * spread around it. The curve takes the ramp's deepest green; its range a lighter step of the same
- * ramp, as a wash with a fine edge on each side (the deepest green washed out read as grey, as the
+ * spread around it. The curve takes the ramp's strongest step; its range a lighter step of the same
+ * ramp, as a wash with a fine edge on each side (the strongest step washed out read as grey, as the
  * payments do); the payments are a grey area under them, so the gap between the grey and the curve
  * reads as the gain. The member's own rate is drawn in ink, so it never reads as a scenario.
  */
-const GREEN = 'var(--chart-1)'
-const RANGE_GREEN = 'var(--chart-3)'
+const CURVE_COLOR = 'var(--chart-1)'
+const RANGE_COLOR = 'var(--chart-3)'
 const CONTRIBUTED_COLOR = 'var(--muted-foreground)'
 const CUSTOM_COLOR = 'var(--foreground)'
 /** Room for the first year's label, centred on the plot's left edge. */
@@ -101,9 +101,9 @@ function ProjectionTooltip({ active, payload, label }: TooltipProps) {
   const approx = (value: number) => whole(roundProjected(value))
   return (
     <ProjectionTooltipFrame label={dateLabel(String(label))}>
-      <ProjectionTooltipLine swatch={<LineSwatch color={GREEN} />} name={t('analysis.projection.series.reference')} value={approx(row.reference)} />
+      <ProjectionTooltipLine swatch={<LineSwatch color={CURVE_COLOR} />} name={t('analysis.projection.series.reference')} value={approx(row.reference)} />
       <ProjectionTooltipLine
-        swatch={<AreaSwatch color={RANGE_GREEN} />}
+        swatch={<AreaSwatch color={RANGE_COLOR} />}
         name={t('analysis.projection.series.range')}
         value={t('analysis.projection.rangeValue', { low: approx(row.range[0]), high: approx(row.range[1]) })}
       />
@@ -125,7 +125,7 @@ function LineSwatch({ color, isDashed = false }: { color: string; isDashed?: boo
 
 /**
  * An area's mark: its wash with the edge it is drawn with, as on the chart. The range's wash is
- * the theme's area opacity, as the value charts' (lighter on the dark card, where a light green
+ * the theme's area opacity, as the value charts' (lighter on the dark card, where a light tone
  * at the same opacity glares).
  */
 function AreaSwatch({ color, wash }: { color: string; wash?: number }) {
@@ -267,8 +267,8 @@ export function ProjectionSection() {
   )
 
   const config = {
-    reference: { label: t('analysis.projection.series.reference'), color: GREEN },
-    range: { label: t('analysis.projection.series.range'), color: RANGE_GREEN },
+    reference: { label: t('analysis.projection.series.reference'), color: CURVE_COLOR },
+    range: { label: t('analysis.projection.series.range'), color: RANGE_COLOR },
     contributed: { label: t('analysis.projection.contributed'), color: CONTRIBUTED_COLOR },
     custom: { label: t('analysis.projection.series.custom'), color: CUSTOM_COLOR },
   } satisfies ChartConfig
@@ -356,12 +356,12 @@ export function ProjectionSection() {
                 said once, in the sentence above, but for the range's, which only this names. */}
             <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
               <li className="inline-flex items-center gap-1.5">
-                <LineSwatch color={GREEN} />
+                <LineSwatch color={CURVE_COLOR} />
                 {t('analysis.projection.series.reference')}
               </li>
               {rates.length > 1 && (
                 <li className="inline-flex items-center gap-1.5">
-                  <AreaSwatch color={RANGE_GREEN} />
+                  <AreaSwatch color={RANGE_COLOR} />
                   {t('analysis.projection.rangeLegend', {
                     low: rate(Math.min(...rates)),
                     high: rate(Math.max(...rates)),
@@ -384,8 +384,8 @@ export function ProjectionSection() {
               <ComposedChart data={rows} margin={{ left: LEFT_MARGIN, right: 0, top: 8, bottom: 0 }}>
                 <defs>
                   <linearGradient id={washId} x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0" stopColor={RANGE_GREEN} className="[stop-opacity:var(--chart-area-opacity)]" />
-                    <stop offset="1" stopColor={RANGE_GREEN} className="[stop-opacity:var(--chart-area-opacity)]" />
+                    <stop offset="0" stopColor={RANGE_COLOR} className="[stop-opacity:var(--chart-area-opacity)]" />
+                    <stop offset="1" stopColor={RANGE_COLOR} className="[stop-opacity:var(--chart-area-opacity)]" />
                   </linearGradient>
                 </defs>
                 <CartesianGrid vertical={false} stroke="var(--border)" />
@@ -420,7 +420,7 @@ export function ProjectionSection() {
                 <Area
                   type="monotone"
                   dataKey="range"
-                  stroke={RANGE_GREEN}
+                  stroke={RANGE_COLOR}
                   strokeOpacity={EDGE_OPACITY}
                   strokeWidth={1}
                   fill={`url(#${washId})`}
@@ -433,7 +433,7 @@ export function ProjectionSection() {
                 <Line
                   type="monotone"
                   dataKey="reference"
-                  stroke={GREEN}
+                  stroke={CURVE_COLOR}
                   strokeWidth={2}
                   dot={false}
                   activeDot={{ r: 4 }}

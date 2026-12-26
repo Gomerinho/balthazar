@@ -114,9 +114,9 @@ function resetStores() {
 describe('AppSidebar destinations', () => {
   beforeEach(resetStores)
 
-  it('renders the Picsou coin wordmark as a link home', () => {
+  it('renders the Balthazar wordmark as a link home', () => {
     renderSidebar()
-    expect(screen.getByRole('img', { name: 'Picsou' }).closest('a')).toHaveAttribute('href', '/')
+    expect(screen.getByRole('img', { name: 'Balthazar' }).closest('a')).toHaveAttribute('href', '/')
   })
 
   it('lists the destinations in the order a household opens them, then the household group', () => {
