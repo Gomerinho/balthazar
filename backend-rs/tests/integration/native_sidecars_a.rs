@@ -2380,17 +2380,37 @@ pub(crate) fn mangled(page: &str) -> Vec<String> {
     out
 }
 
-/// Runs `parse` over every mangled page on a worker thread. A panic fails the test with the
+/// Runs `parse` over every mangled page, shared between four worker threads. A panic fails the test with the
 /// page that caused it; so does a parse that does not come back, which a scanner that stops
 /// advancing would otherwise turn into a hung sync.
 pub(crate) fn assert_never_panics(
     parser: &'static str,
     pages: &[String],
-    parse: impl Fn(&str) + Send + 'static,
+    parse: impl Fn(&str) + Send + Sync + 'static,
+) {
+    const WORKERS: usize = 4;
+
+    let parse = std::sync::Arc::new(parse);
+    let mut shares = vec![Vec::new(); WORKERS];
+    let mangled = pages.iter().flat_map(|seed| mangled(seed));
+    for (index, page) in mangled.enumerate() {
+        shares[index % WORKERS].push(page);
+    }
+    std::thread::scope(|scope| {
+        for share in shares {
+            let parse = std::sync::Arc::clone(&parse);
+            scope.spawn(move || assert_share_never_panics(parser, share, parse));
+        }
+    });
+}
+
+fn assert_share_never_panics(
+    parser: &str,
+    pages: Vec<String>,
+    parse: std::sync::Arc<impl Fn(&str) + Send + Sync + 'static>,
 ) {
     use std::sync::{Arc, Mutex, mpsc};
 
-    let pages: Vec<String> = pages.iter().flat_map(|seed| mangled(seed)).collect();
     let current = Arc::new(Mutex::new(String::new()));
     let (tick, ticks) = mpsc::channel::<Result<(), String>>();
     let worker_current = Arc::clone(&current);

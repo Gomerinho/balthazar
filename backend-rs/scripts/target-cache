@@ -1,0 +1,62 @@
+#!/usr/bin/env bash
+# Gives a new checkout a warm backend-rs/target (docs/decisions/2026-12-26-fast-local-builds.md).
+#
+#   target-cache seed   clone the most recent build of this machine into target/, if it has none
+#   target-cache save   keep a clone of target/ that outlives this worktree
+#
+# Clones are copy-on-write (btrfs, XFS, APFS): seconds, and no disk until files change. Elsewhere
+# both do nothing. Neither ever fails: without a cache the build is only slower.
+set -u
+cd "$(dirname "$0")/.." || exit 0
+store=${XDG_CACHE_HOME:-$HOME/.cache}/picsou-seed
+
+# clone <from> <to>: a consistent copy, or nothing. Cargo locks these files while it builds.
+clone() {
+  local from=$1 to=$2 partial lock fd
+  for lock in "$from"/.cargo-lock "$from"/.cargo-build-lock "$from"/.cargo-artifact-lock; do
+    [ -e "$lock" ] || continue
+    exec {fd}< "$lock"
+    flock --shared --timeout 5 "$fd" || return 1
+  done
+  mkdir -p "$(dirname "$to")" || return 1
+  partial=$(mktemp -d "$to.XXXXXX") || return 1
+  if ! cp -a --reflink=always "$from/." "$partial/" 2> /dev/null; then
+    rm -rf "$partial"
+    return 1
+  fi
+  # Our own crates' outputs stay behind: cargo compares file dates, and would take a binary built
+  # from other sources for this checkout's. The incremental cache compares contents, so it is kept.
+  rm -rf "$partial"/build/picsou "$partial"/build/picsou-db-macros \
+    "$partial"/picsou "$partial"/libpicsou.*
+  rm -rf "$to"
+  mv -T "$partial" "$to"
+}
+
+case "${1:-}" in
+  seed)
+    [ -e target/debug ] && exit 0
+    {
+      [ -d "$store/debug/incremental" ] && printf '%s\n' "$store/debug"
+      git worktree list --porcelain 2> /dev/null | sed -n 's|^worktree \(.*\)|\1/backend-rs/target/debug|p'
+    } | while read -r debug; do
+      [ -d "$debug/incremental" ] && printf '%s %s\n' "$(stat -c %Y "$debug/incremental")" "$debug"
+    done | sort -rn | cut -d' ' -f2- | {
+      while read -r debug; do
+        # In a subshell: its locks end with it.
+        (clone "$debug" "$PWD/target/debug") && echo "target/ cloned from $debug" && exit 0
+      done
+      echo "no build to clone: the first one compiles every dependency"
+    }
+    ;;
+  save)
+    [ -d target/debug/incremental ] || exit 0
+    # Several worktrees may finish together: one saves, the others skip.
+    mkdir -p "$store" && exec {saving}> "$store/save.lock" && flock -n "$saving" || exit 0
+    (clone "$PWD/target/debug" "$store/debug") || true
+    ;;
+  *)
+    echo "usage: target-cache seed|save" >&2
+    exit 2
+    ;;
+esac
+exit 0

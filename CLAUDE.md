@@ -8,6 +8,16 @@ the guard tests (`frontend/src/conventions.test.ts`, `frontend/src/design-guardr
 `.github/tests/test_repo_conventions.py` through `make test-repo`,
 `backend-rs/tests/integration/foundation/`) enforce the mechanical rules. This file holds only what they cannot check.
 
+## Fast loop (this fork ships the web server only)
+
+- New worktree: `make warm` first. While coding: `cargo test --test integration <module>::` with
+  `PICSOU_TEST_DB=sqlite`. Before committing: `make check` (`TEST=` filters).
+- `make test-db` then `make test-backend` for a change to SQL, migrations or `src/db/`.
+- Skip `desktop/`, `charts/` and the sidecar images unless the change touches them. Frontend:
+  `vitest related --run <files>` while coding, the full suite once at the end.
+- Never share a cargo target folder between worktrees: cargo can run another one's binary.
+  Why: `docs/decisions/2026-12-26-fast-local-builds.md`.
+
 ## Before you code
 
 - Read the feature note in `docs/features/` for the area you touch, and check `docs/decisions/`

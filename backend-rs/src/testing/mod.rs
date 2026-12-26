@@ -183,6 +183,40 @@ pub fn is_sqlite_test_db() -> bool {
         .is_some_and(|v| v.trim().eq_ignore_ascii_case("sqlite"))
 }
 
+/// A migrated and seeded SQLite file, built once per process: each test starts from a copy
+/// instead of replaying every migration, as `fresh_database` does on PostgreSQL.
+async fn sqlite_template() -> &'static [u8] {
+    static TEMPLATE: OnceCell<Vec<u8>> = OnceCell::const_new();
+    TEMPLATE
+        .get_or_init(|| async {
+            tokio::task::spawn_blocking(|| {
+                let dir = std::env::temp_dir().join(format!(
+                    "picsou_sqlite_tpl_{}_{}",
+                    std::process::id(),
+                    COUNTER.fetch_add(1, Ordering::Relaxed)
+                ));
+                std::fs::create_dir_all(&dir).expect("create sqlite template dir");
+                let path = dir.join("picsou.db");
+                {
+                    let db = crate::db::sqlite::SqliteDb::open(&path).expect("open template");
+                    db.migrate().expect("migrate template");
+                    db.ensure_seeded().expect("seed template");
+                    db.with_conn(|conn| {
+                        conn.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |_| Ok(()))?;
+                        Ok(())
+                    })
+                    .expect("checkpoint template");
+                }
+                let bytes = std::fs::read(&path).expect("read template");
+                let _ = std::fs::remove_dir_all(&dir);
+                bytes
+            })
+            .await
+            .expect("sqlite template")
+        })
+        .await
+}
+
 enum TestAppDb {
     Postgres(#[allow(dead_code)] TestDatabase),
     Sqlite(std::path::PathBuf),
@@ -234,6 +268,7 @@ impl TestAppBuilder {
             ));
             std::fs::create_dir_all(&dir).expect("create sqlite test dir");
             let db_path = dir.join("picsou.db");
+            std::fs::write(&db_path, sqlite_template().await).expect("copy sqlite template");
             let path_str = db_path.to_string_lossy().replace('\\', "/");
             env.set(
                 "DATABASE_URL",

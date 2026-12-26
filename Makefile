@@ -6,7 +6,7 @@ SIDECARS := $(patsubst services/%/Dockerfile,%,$(wildcard services/*-auth/Docker
 REMOTE   ?= origin
 PYTHON   ?= $(if $(shell command -v python3 2>/dev/null),python3,python)
 
-.PHONY: help docs-index changelog prepare-release dev db dev-backend dev-frontend format deps test test-backend lint-backend unit-backend integration-backend \
+.PHONY: check test-db warm help docs-index changelog prepare-release dev db dev-backend dev-frontend format deps test test-backend lint-backend unit-backend integration-backend \
         test-frontend lint-frontend unit-frontend test-e2e test-sidecars test-sidecar-base test-sidecar test-repo build desktop release \
         new-migration new-connector
 
@@ -15,6 +15,9 @@ help:
 	@echo "make format                    Prettier on the frontend sources"
 	@echo "make new-connector NAME=x      generate an offline savings connector starter in connector-starters/"
 	@echo "make new-migration NAME=x      scaffold the next PostgreSQL + SQLite migration (REMOTE=origin, or REMOTE=upstream from a fork; DRY_RUN=1, NO_FETCH=1)"
+	@echo "make check [TEST=name]         web server only, the everyday loop: fmt, clippy, unit and SQLite tests"
+	@echo "make warm                      clone this machine's last backend build into a new worktree (seconds)"
+	@echo "make test-db                   the test PostgreSQL on 127.0.0.1:55432, in memory (Docker or Podman)"
 	@echo "make test                      backend, frontend (unit and e2e), every sidecar"
 	@echo "make test-backend [TEST=name]  backend: fmt, clippy, tests (PostgreSQL 16 on 127.0.0.1:55432, trust), then on SQLite"
 	@echo "make lint-backend              cargo fmt --check and clippy"
@@ -104,6 +107,23 @@ new-migration:
 # --- test --------------------------------------------------------------------
 
 test: test-backend test-frontend test-e2e test-sidecars
+
+# The web server alone, on the engine it runs on here. `make test-backend` adds PostgreSQL.
+# `save` keeps the build for the next worktree.
+check: warm
+	$(MAKE) --no-print-directory lint-backend
+	cd backend-rs && PICSOU_TEST_DB=sqlite cargo test --locked --lib --bins --test integration $(TEST)
+	@backend-rs/scripts/target-cache save
+
+warm:
+	@backend-rs/scripts/target-cache seed
+
+# Its data is disposable, so it lives in memory and skips every disk sync.
+test-db: ENGINE = $(shell docker info > /dev/null 2>&1 && echo docker || echo podman)
+test-db:
+	@$(ENGINE) start picsou-test-db 2> /dev/null || $(ENGINE) run -d --name picsou-test-db -p 127.0.0.1:55432:5432 \
+	  --tmpfs /var/lib/postgresql/data -e POSTGRES_USER=picsou -e POSTGRES_HOST_AUTH_METHOD=trust \
+	  docker.io/library/postgres:16-alpine -c fsync=off -c synchronous_commit=off -c full_page_writes=off
 
 # The suite creates and drops its own databases on PostgreSQL 16 at 127.0.0.1:55432 with trust
 # authentication (backend-rs/README.md), then the integration tests run again on embedded SQLite,

@@ -1,0 +1,11 @@
+# Build settings for development and CI (docs/decisions/2026-12-26-fast-local-builds.md).
+# The release image does not read them: .dockerignore leaves this folder out.
+[build]
+rustc-wrapper = "scripts/rustc-fast"
+# One per checkout, even under a parent folder that sets a shared one: cargo compares file dates,
+# so a shared folder can hand a worktree the binary built from another one's sources.
+target-dir = "target"
+
+[profile.dev]
+# A failed test still names its file and line; set CARGO_PROFILE_DEV_DEBUG=1 to use a debugger.
+debug = 0

@@ -21,15 +21,24 @@ const MAX_RESPONSE_BYTES: usize = 8 * 1024 * 1024;
 /// How many times GetStatement is polled while IBKR is still generating the report.
 const MAX_POLLS: u32 = 8;
 /// Base wait between polls; IBKR needs a few seconds and rate-limits to about one request a second.
-const POLL_INTERVAL: Duration = Duration::from_secs(3);
+const POLL_INTERVAL: Duration = pause(3);
 /// The longest fd/td range IBKR accepts in one request is 366 days; a year is asked at a time.
 const WINDOW_DAYS: u64 = 365;
 /// Too many requests from this token (about ten a minute); the trade history takes several.
 const RATE_LIMITED: &str = "1018";
 const MAX_RATE_LIMIT_RETRIES: u32 = 3;
 /// Pause between two dated requests, to stay under the rate limit.
-pub const WINDOW_PAUSE: Duration = Duration::from_secs(3);
-const RATE_LIMIT_WAIT: Duration = Duration::from_secs(10);
+pub const WINDOW_PAUSE: Duration = pause(3);
+const RATE_LIMIT_WAIT: Duration = pause(10);
+
+/// The tests' stub has no rate limit: a hundredth of the pause keeps the order of events.
+const fn pause(seconds: u64) -> Duration {
+    if crate::FAST_TESTS {
+        Duration::from_millis(seconds * 10)
+    } else {
+        Duration::from_secs(seconds)
+    }
+}
 /// "Token has expired." (1012) and "Token is invalid." (1015): only a new token helps.
 const TOKEN_REFUSED: [&str; 2] = ["1012", "1015"];
 

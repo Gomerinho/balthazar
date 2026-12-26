@@ -343,6 +343,18 @@ async fn concurrent_password_changes_leave_only_one_session_valid() {
     let app = TestApp::with_admin().await;
     let first = app.login_admin().await;
     let second = app.login_admin().await;
+    // Test builds hash at bcrypt's minimum cost. Production's keeps both requests checking the old
+    // password at once: with a fast one, the first ends the second's session before it is read.
+    let slow = tokio::task::spawn_blocking(|| bcrypt::hash(ADMIN_PASSWORD, 12))
+        .await
+        .unwrap()
+        .unwrap();
+    picsou::db::query("UPDATE app_user SET password_hash = $1 WHERE username = $2")
+        .bind(slow)
+        .bind(ADMIN_USERNAME)
+        .execute(&app.state.db)
+        .await
+        .unwrap();
 
     let (r1, r2) = tokio::join!(
         first

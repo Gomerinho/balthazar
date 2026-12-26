@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# Cargo's rustc-wrapper (backend-rs/.cargo/config.toml): lets a new worktree reuse the incremental
+# cache of another one (scripts/target-cache), and bounds the memory concurrent builds take.
+# Why each part is there: docs/decisions/2026-12-26-fast-local-builds.md
+rustc=$1
+shift
+
+case " $* " in
+  *" --crate-name picsou "* | *" --crate-name integration "* | *" --crate-name picsou_db_macros "*) ;;
+  *) exec "$rustc" "$@" ;;
+esac
+
+# rustc drops the incremental cache when the path of the checkout changes. Two flags carry it: the
+# working directory (remapped to a constant) and the output folder (made relative).
+# --remap-path-prefix cannot replace the unstable flag: its own value holds the path.
+args=()
+previous=
+for arg in "$@"; do
+  [ "$previous" = --out-dir ] && arg=${arg#"$PWD/"}
+  args+=("$arg")
+  previous=$arg
+done
+
+# rustc takes up to 5 GB on this crate: two at once on the machine, whatever the number of
+# worktrees building. The lock goes away with the process.
+if command -v flock > /dev/null; then
+  locks=${XDG_CACHE_HOME:-$HOME/.cache}
+  if mkdir -p "$locks" && exec {slot}> "$locks/picsou-rustc-1.lock" && ! flock -n "$slot"; then
+    first=$slot
+    exec {slot}> "$locks/picsou-rustc-2.lock"
+    flock -n "$slot" || flock "$first"
+  fi
+fi
+
+RUSTC_BOOTSTRAP=1 exec "$rustc" "${args[@]}" -Zremap-cwd-prefix=/picsou
