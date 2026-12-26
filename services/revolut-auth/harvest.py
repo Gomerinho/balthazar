@@ -39,10 +39,14 @@ def _pick(d: Optional[Dict[str, Any]], *keys: str, default: Any = None) -> Any:
     return default
 
 
-def _minor_to_major(value: Any) -> float:
+# LOCAL PATCH: the yen has no minor unit, Revolut sends whole yen.
+_ZERO_DECIMAL = {"JPY"}
+
+
+def _minor_to_major(value: Any, currency: Optional[str] = None) -> float:
     """Revolut balances are integer MINOR units (cents): 12345 == 123.45."""
     try:
-        return float(value) / 100.0
+        return float(value) / (1.0 if str(currency).upper() in _ZERO_DECIMAL else 100.0)
     except (TypeError, ValueError):
         return 0.0
 
@@ -67,6 +71,8 @@ def _transaction_currency(raw: Any) -> Optional[str]:
 
 def _transaction_major(amount: float, currency: Optional[str], fiat: set) -> float:
     """Fiat legs are cents; a crypto leg (e.g. the source of "Exchanged to EUR") is 1e-8 units."""
+    if currency in _ZERO_DECIMAL:
+        return amount
     if currency is None or currency in fiat:
         return amount / 100.0
     return amount / _CRYPTO_MINOR_UNITS
@@ -363,8 +369,9 @@ async def harvest_accounts(page, device_id, on_progress: Optional[Callable[[int]
             mb_pocket_ids.add(mb_pocket_id)
             transaction_pocket_ids[mb_id] = mb_pocket_id
         bal = _pick(mb, "balance", default={})  # nested {"amount": cents, "currency": "EUR"}
-        balance = _minor_to_major(_pick(bal, "amount", default=0)) if isinstance(bal, dict) else _minor_to_major(bal)
         currency = _pick(bal, "currency") if isinstance(bal, dict) else None
+        currency = currency or _pick(mb, "currency", "currencyCode", default="EUR")
+        balance = _minor_to_major(_pick(bal, "amount", default=0) if isinstance(bal, dict) else bal, currency)
         accounts.append({
             "externalId": mb_id, "name": _pick(mb, "name", default="Vault"), "type": "SAVINGS",
             "iban": None, "balance": balance,
@@ -400,7 +407,7 @@ async def harvest_accounts(page, device_id, on_progress: Optional[Callable[[int]
             accounts.append({
                 "externalId": pid, "name": pocket_name,
                 "type": "CHECKING", "iban": None,
-                "balance": _minor_to_major(_pick(pocket, "balance", "amount", default=0)),
+                "balance": _minor_to_major(_pick(pocket, "balance", "amount", default=0), currency),
                 "currency": currency,
                 "parentExternalId": wallet_id if wallet_id and wallet_id != pid else None,
                 "transactions": [],
@@ -421,7 +428,9 @@ async def harvest_accounts(page, device_id, on_progress: Optional[Callable[[int]
         counts = Counter(a["currency"] for a in siblings)
         totals: Dict[str, float] = {}
         for a in siblings:
-            totals[a["currency"]] = totals.get(a["currency"], 0.0) + a["balance"]
+            totals[a["currency"]] = totals.get(a["currency"], 0.0) + (
+                # Keep the tie-break on its former scale: raw yen would outweigh any euro wallet.
+                a["balance"] / 100.0 if a["currency"] in _ZERO_DECIMAL else a["balance"])
         candidates = current_ccys.get(wallet_id) or set(counts.keys())
         if candidates:
             wallet_currencies[wallet_id] = max(
