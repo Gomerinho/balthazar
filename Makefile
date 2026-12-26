@@ -108,9 +108,10 @@ new-migration:
 
 test: test-backend test-frontend test-e2e test-sidecars
 
-# The web server alone, on the engine it runs on here. `make test-backend` adds PostgreSQL.
-# `save` keeps the build for the next worktree.
-check: warm
+# The web server alone, on the engine it runs on here; a few of its tests compare SQLite with
+# PostgreSQL. `make test-backend` runs the whole suite on both. `save` keeps the build for the
+# next worktree.
+check: warm test-db
 	$(MAKE) --no-print-directory lint-backend
 	cd backend-rs && PICSOU_TEST_DB=sqlite cargo test --locked --lib --bins --test integration $(TEST)
 	@backend-rs/scripts/target-cache save
@@ -124,6 +125,7 @@ test-db:
 	@$(ENGINE) start picsou-test-db 2> /dev/null || $(ENGINE) run -d --name picsou-test-db -p 127.0.0.1:55432:5432 \
 	  --tmpfs /var/lib/postgresql/data -e POSTGRES_USER=picsou -e POSTGRES_HOST_AUTH_METHOD=trust \
 	  docker.io/library/postgres:16-alpine -c fsync=off -c synchronous_commit=off -c full_page_writes=off
+	@for i in $$(seq 30); do $(ENGINE) exec picsou-test-db pg_isready -qh 127.0.0.1 -U picsou && exit 0; sleep 1; done; exit 1
 
 # The suite creates and drops its own databases on PostgreSQL 16 at 127.0.0.1:55432 with trust
 # authentication (backend-rs/README.md), then the integration tests run again on embedded SQLite,
