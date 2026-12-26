@@ -23,6 +23,15 @@ from it in the browser (`pointsInRange`), and starts at its first reading. A sin
 direct date lookup. Several accounts share one query for their latest points. Live valuations
 replace any point for today.
 
+A cash account (`is_ledger`, not a liability) whose first reading is not older than the day it was
+added to Picsou already held its money before: `carry_added_accounts_back` holds that first reading
+over the earlier days the other accounts draw, instead of stepping the whole balance into the curve
+as a gain. It is computed on read and stores nothing. It never opens the curve earlier than the
+other accounts do, and a stated opening date bounds it. An account that was really opened that day
+with money moved from another tracked account is therefore counted twice before it, unless its
+opening date is stated. Securities (their value moves), debts, and accounts with readings from
+before they were added (a rebuilt ledger) keep starting at their first reading.
+
 - In the default **net worth** mode for `1M`, `3M` and `1Y`, `WealthCard` filters `data.netWorthHistory` client-side (`pointsInRange`) and disables the separate `useHistory` query — eliminating a redundant `/api/history` round-trip on initial load and making range switches instant without unmounting the page.
 - `useHistory` is only enabled when the chart needs data outside that 12-month net-worth window: `ALL` (1200 months), or a filtered wealth mode (`gross` / `financial`). Both `useHistory` and `usePnl` preserve previous data across range changes for the same account set (`placeholderData`) so switching ranges never flashes a skeleton or bleeds another account's values.
 - The home page no longer offers 24 hours, 7 days or the year to date: on a household's wealth they show noise. `NetWorthChart` and its `TimeRangeSelector` kept them for an account's own page until the 2026-12 redesign, which drew every curve with `ValueChart` and removed both on 2026-12-17.

@@ -582,6 +582,8 @@ class SecuritiesOperationClassificationTest(unittest.TestCase):
         self.assertEqual(classify_securities_operation("Achat Comptant"), "BUY")
         self.assertEqual(classify_securities_operation("Vente Comptant"), "SELL")
         self.assertEqual(
+            classify_securities_operation("SCRIPT-PARTS SICAV EXTERNE"), "BUY")
+        self.assertEqual(
             classify_securities_operation("Encaissement coupons intérêt/dividende"),
             "DIVIDEND")
         self.assertEqual(

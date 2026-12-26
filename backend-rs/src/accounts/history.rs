@@ -6,6 +6,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use crate::db::DbHandle;
 use axum::extract::{RawQuery, State};
 use chrono::{Duration, Months, NaiveDate, NaiveDateTime, Timelike};
+use chrono_tz::Tz;
 use futures::stream::{self, StreamExt};
 use rust_decimal::{Decimal, RoundingStrategy};
 use serde::Serialize;
@@ -138,6 +139,7 @@ async fn history_changes(
     conn: &mut DbHandle<'_>,
     from: NaiveDate,
     list: &[Account],
+    zone: Tz,
 ) -> sqlx::Result<BTreeMap<NaiveDate, Vec<snapshots::SnapshotPoint>>> {
     let ids: Vec<i64> = list.iter().map(|a| a.id).collect();
     let mut changes = BTreeMap::new();
@@ -154,7 +156,42 @@ async fn history_changes(
     for row in before {
         changes.entry(row.date).or_default().push(row);
     }
+    carry_added_accounts_back(&mut changes, from, list, zone);
     Ok(changes)
+}
+
+/// A cash account with no reading from before it was added to Picsou already held its money: its
+/// first reading is carried back over the days the other accounts draw, or the whole balance would
+/// step into the curve on the day it was added. A stated opening date bounds it. Securities are
+/// left out, as their value moves; so are debts.
+fn carry_added_accounts_back(
+    changes: &mut BTreeMap<NaiveDate, Vec<snapshots::SnapshotPoint>>,
+    from: NaiveDate,
+    list: &[Account],
+    zone: Tz,
+) {
+    let Some(start) = changes.keys().next().map(|first| from.max(*first)) else {
+        return;
+    };
+    let mut firsts: HashMap<i64, snapshots::SnapshotPoint> = HashMap::new();
+    for row in changes.values().flatten() {
+        firsts.entry(row.account_id).or_insert_with(|| row.clone());
+    }
+    for account in list
+        .iter()
+        .filter(|a| a.account_type.is_ledger() && !a.account_type.is_liability())
+    {
+        let Some(mut row) = firsts.remove(&account.id) else {
+            continue;
+        };
+        let added = account.created_at.with_timezone(&zone).date_naive();
+        let since = account.opened_at.map_or(start, |opened| opened.max(start));
+        if row.date < added || since >= row.date {
+            continue;
+        }
+        row.date = since;
+        changes.entry(since).or_default().push(row);
+    }
 }
 
 /// buildHistory.
@@ -214,7 +251,7 @@ pub(crate) async fn build_history_preloaded(
     let today = state.clock.today();
     // A negative count would open the window after today.
     let from = minus_months(today, months).min(today);
-    let changes = history_changes(&mut *conn, from, list).await?;
+    let changes = history_changes(&mut *conn, from, list, state.clock.zone()).await?;
     let per_ids: HashSet<i64> = list
         .iter()
         .filter(|a| providers::is_insurer_contract(a) && share_of(shares, a.id) > Decimal::ZERO)

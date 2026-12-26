@@ -235,6 +235,92 @@ async fn the_dashboard_curve_counts_an_account_last_updated_before_the_year() {
     assert_eq!(nothing_past[0]["date"], "2026-01-15");
 }
 
+/// Money an account already held when it was added to Picsou is not a gain of that day.
+#[tokio::test]
+async fn an_account_added_later_does_not_step_into_the_curve() {
+    let app = TestApp::with_admin().await;
+    let me = admin_member(&app).await;
+    let cash = account(&app, me, "Courant", "CHECKING", "100").await;
+    let livret = account(&app, me, "Livret", "LIVRET_A", "1000").await;
+    let pea = account(&app, me, "PEA", "PEA", "500").await;
+    let card = account(&app, me, "Visa", "CREDIT_CARD", "-50").await;
+    exec(
+        &app,
+        "UPDATE account SET created_at = '2026-01-14T10:00:00.000000Z'",
+    )
+    .await;
+    snapshot(&app, cash, "2025-11-01", "80", "80").await;
+    snapshot(&app, cash, "2025-12-01", "100", "100").await;
+    snapshot(&app, livret, "2026-01-14", "1000", "1000").await;
+    snapshot(&app, pea, "2026-01-14", "500", "500").await;
+    snapshot(&app, card, "2026-01-14", "-50", "-50").await;
+    let client = app.login_admin().await;
+    let curve = |body: Value| -> Vec<(String, String)> {
+        body.as_array()
+            .unwrap()
+            .iter()
+            .map(|p| (p["date"].as_str().unwrap().to_owned(), num(&p["total"])))
+            .collect()
+    };
+    let point = |date: &str, total: &str| (date.to_owned(), format!("{total}.00000000"));
+
+    let path = format!("/api/history?accountIds={cash},{livret}&months=1200");
+    assert_eq!(
+        curve(client.get(&path).send().await.json()),
+        [
+            // The curve still opens on the first day known, not on the window's.
+            point("2025-11-01", "1080"),
+            point("2025-12-01", "1100"),
+            point("2026-01-14", "1100"),
+            point("2026-01-15", "1100"),
+        ]
+    );
+    let dashboard = client.get("/api/dashboard").send().await.json();
+    assert_eq!(
+        num(&dashboard["netWorthHistory"][0]["total"]),
+        "1080.00000000"
+    );
+
+    // Securities move in value and a debt is no money held: neither is carried back.
+    let path = format!("/api/history?accountIds={cash},{pea},{card}&months=12");
+    let others = curve(client.get(&path).send().await.json());
+    assert_eq!(others[0], point("2025-11-01", "80"));
+    assert_eq!(others[1], point("2025-12-01", "100"));
+
+    // A stated opening date bounds it.
+    exec(
+        &app,
+        &format!("UPDATE account SET opened_at = '2025-12-20' WHERE id = {livret}"),
+    )
+    .await;
+    let path = format!("/api/history?accountIds={cash},{livret}&months=12");
+    assert_eq!(
+        curve(client.get(&path).send().await.json())[..4],
+        [
+            point("2025-11-01", "80"),
+            point("2025-12-01", "100"),
+            point("2025-12-20", "1100"),
+            point("2026-01-14", "1100"),
+        ]
+    );
+
+    // Readings from before it was added are its own history: the first one is where it starts.
+    exec(
+        &app,
+        &format!("UPDATE account SET opened_at = NULL WHERE id = {livret}"),
+    )
+    .await;
+    snapshot(&app, livret, "2025-12-10", "900", "900").await;
+    assert_eq!(
+        curve(client.get(&path).send().await.json())[..3],
+        [
+            point("2025-11-01", "80"),
+            point("2025-12-01", "100"),
+            point("2025-12-10", "1000"),
+        ]
+    );
+}
+
 #[tokio::test]
 async fn each_insurer_seeds_history_from_its_own_latest_statement_or_zero() {
     let app = TestApp::with_admin().await;
