@@ -295,9 +295,7 @@ impl Wallet<'_> {
             else {
                 continue;
             };
-            let ticker = ["SOL", "USDC", "USDT", "EURC"]
-                .into_iter()
-                .find(|t| row.ticker.as_deref() == Some(*t));
+            let ticker = solana::tickers().find(|t| row.ticker.as_deref() == Some(*t));
             if let (Some(ticker), Some(quantity)) = (ticker, history::stored_quantity(row)) {
                 skip.insert(signature);
                 stored.push(Movement {
