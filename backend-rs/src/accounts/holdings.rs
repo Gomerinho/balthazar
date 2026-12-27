@@ -20,6 +20,7 @@ use crate::auth::Auth;
 use crate::db::{self, DbExec};
 use crate::error::{AppError, AppResult};
 use crate::http::json::{Errors, Json, Path, Validate};
+use crate::ledger::display_name::display_name_of;
 use crate::ledger::model::{
     Account, AccountHolding, AccountType, HOLDING_COLUMNS, HoldingDraft, WealthTier,
 };
@@ -66,6 +67,8 @@ pub struct HoldingResponse {
     pub price_as_of: Option<NaiveDate>,
     pub price_stale: bool,
     pub provider_wealth_tier: Option<WealthTier>,
+    /// The stored name, when `name` is a readable form of it: what a form writes back.
+    pub registered_name: Option<String>,
 }
 
 /// HoldingRequest.
@@ -102,9 +105,10 @@ pub async fn holdings_of(
     let lines = by_price_desc(&mut *conn, account.id).await?;
     let quotes = valuation::quotes_for(prices, account, &lines, today).await;
     let logos = logos_for(&mut *conn, crypto_logos, account, &lines).await?;
+    let coins = coin_names_for(&mut *conn, account, &lines).await?;
     Ok(lines
         .iter()
-        .map(|h| to_response(account, h, &quotes, &logos))
+        .map(|h| to_response(account, h, &quotes, &logos, &coins))
         .collect())
 }
 
@@ -180,6 +184,7 @@ pub async fn owned_holdings_batch(
         }
     }
 
+    let coins = coin_names(&mut *conn, &crypto_logo_tickers).await?;
     let non_crypto_logos = if non_crypto_logo_tickers.is_empty() {
         HashMap::new()
     } else {
@@ -258,7 +263,7 @@ pub async fn owned_holdings_batch(
             account.id,
             lines
                 .iter()
-                .map(|h| to_response(account, h, quotes, logos))
+                .map(|h| to_response(account, h, quotes, logos, &coins))
                 .collect(),
         );
     }
@@ -358,23 +363,76 @@ async fn logos_for(
         .collect())
 }
 
+/// The coins' names in the crypto registry, by upper-cased ticker.
+async fn coin_names(
+    db: impl DbExec<'_>,
+    tickers: &BTreeSet<String>,
+) -> sqlx::Result<HashMap<String, String>> {
+    if tickers.is_empty() {
+        return Ok(HashMap::new());
+    }
+    let keys: Vec<&str> = tickers.iter().map(String::as_str).collect();
+    let rows: Vec<(String, String)> =
+        db::query_as("SELECT ticker, name FROM crypto_asset WHERE ticker = ANY($1)")
+            .bind(keys.as_slice())
+            .fetch_all(db)
+            .await?;
+    Ok(rows.into_iter().collect())
+}
+
+async fn coin_names_for(
+    conn: &mut DbHandle<'_>,
+    account: &Account,
+    lines: &[AccountHolding],
+) -> sqlx::Result<HashMap<String, String>> {
+    if account.account_type != AccountType::Crypto {
+        return Ok(HashMap::new());
+    }
+    coin_names(conn, &valuation::tickers_of(lines)).await
+}
+
+/// What the line is called on screen: a coin known only by its symbol takes its registry name, a
+/// share or a fund the everyday form of its registered one. A line only its provider values (a
+/// loan, a savings-plan fund) has a name written for the member already.
+fn shown_name(
+    account: &Account,
+    holding: &AccountHolding,
+    coins: &HashMap<String, String>,
+) -> Option<String> {
+    let name = holding.name.as_deref().filter(|n| !java_is_blank(n));
+    if account.account_type == AccountType::Crypto {
+        return name
+            .filter(|n| !n.eq_ignore_ascii_case(&holding.ticker))
+            .map(str::to_owned)
+            .or_else(|| coins.get(&holding.ticker.to_uppercase()).cloned())
+            .or_else(|| holding.name.clone());
+    }
+    if providers::is_never_market_priced(account) {
+        return holding.name.clone();
+    }
+    display_name_of(holding.name.as_deref(), &holding.ticker)
+}
+
 /// toHoldingResponse.
 fn to_response(
     account: &Account,
     holding: &AccountHolding,
     quotes: &HashMap<String, Quote>,
     logos: &HashMap<String, LogoUrls>,
+    coins: &HashMap<String, String>,
 ) -> HoldingResponse {
     let valued = valuation::value_holding(account, holding, quotes);
     let logo = (!java_is_blank(&holding.ticker))
         .then(|| holding.ticker.to_uppercase())
         .and_then(|k| logos.get(&k));
+    let name = shown_name(account, holding, coins);
     HoldingResponse {
+        registered_name: holding.name.clone().filter(|n| name.as_ref() != Some(n)),
         ticker: holding.ticker.clone(),
         isin: (account.account_type != AccountType::Crypto)
             .then(|| holding.isin.clone())
             .flatten(),
-        name: holding.name.clone(),
+        name,
         logo_url: logo.and_then(|l| l.light.clone()),
         logo_url_dark: logo.and_then(|l| l.dark.clone()),
         quantity: holding.quantity,
@@ -483,7 +541,10 @@ async fn update(
     let quotes = valuation::quotes_for(&*state.ledger.prices, &account, lines, today).await;
     let mut conn = state.db.pool_handle();
     let logos = logos_for(&mut conn, &*state.accounts.crypto_logos, &account, lines).await?;
-    Ok(axum::Json(to_response(&account, &saved, &quotes, &logos)))
+    let coins = coin_names_for(&mut conn, &account, lines).await?;
+    Ok(axum::Json(to_response(
+        &account, &saved, &quotes, &logos, &coins,
+    )))
 }
 
 async fn remove(

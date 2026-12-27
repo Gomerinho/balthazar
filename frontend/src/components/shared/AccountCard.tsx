@@ -22,7 +22,7 @@ import {
   type FreshnessLevel,
 } from '@/lib/utils'
 import { SYNC_FRESHNESS_BOUNDS_MS, VALUATION_FRESHNESS_BOUNDS_MS } from '@/lib/constants'
-import { logoKeyUrl, providerLogoUrl } from '@/lib/provider-logos'
+import { accountLogoUrl, logoFitClass } from '@/lib/provider-logos'
 import { PROPERTY_KIND_ICONS } from '@/lib/property-icons'
 import { useInstitutionLogoUrl } from '@/features/accounts/hooks'
 
@@ -44,23 +44,11 @@ interface AccountCardProps {
  */
 const WARNING_LEVELS: ReadonlySet<FreshnessLevel> = new Set<FreshnessLevel>(['stale', 'old'])
 
-/**
- * The bundled asset the account itself points at (a wallet's `logoKey`) when it has one, else
- * the provider's own logo when the connector supplied one (Enable Banking), else the brand
- * asset bundled for that provider, else the account's color.
- */
-function AccountAvatar(
-  { logoKey, logoUrl, provider, institutionLogoSrc, color }:
-    { logoKey: string | null; logoUrl: string | null; provider: string | null; institutionLogoSrc: string | null; color: string },
-) {
-  // The account's own key first: it is the only one a user picked by hand, so it outranks
-  // both the connector's logo and the provider map.
-  // The aggregator's own logo (none is bundled for SimpleFIN) never beats a brand asset, so
-  // the bank behind the bridge is the last thing tried before the colour.
-  const src = logoKeyUrl(logoKey) ?? logoUrl ?? providerLogoUrl(provider) ?? institutionLogoSrc
+/** The account's logo (`accountLogoUrl`), else its colour. */
+function AccountAvatar({ src, color }: { src: string | null; color: string }) {
   return (
     <Avatar className="mt-1 size-10 shrink-0 bg-white">
-      {src && <AvatarImage src={src} alt="" className="object-contain p-1" />}
+      {src && <AvatarImage src={src} alt="" className={logoFitClass(src)} />}
       <AvatarFallback style={{ backgroundColor: color }} />
     </Avatar>
   )
@@ -153,13 +141,7 @@ export function AccountCard({ account, closed = false, footer, to, onClick }: Ac
         {propertyKind ? (
           <PropertyAvatar kind={propertyKind} color={account.color} />
         ) : (
-          <AccountAvatar
-            logoKey={account.logoKey}
-            logoUrl={account.logoUrl}
-            provider={account.provider}
-            institutionLogoSrc={institutionLogoUrl(account)}
-            color={account.color}
-          />
+          <AccountAvatar src={accountLogoUrl(account, institutionLogoUrl(account))} color={account.color} />
         )}
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">

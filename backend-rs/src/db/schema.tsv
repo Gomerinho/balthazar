@@ -331,6 +331,7 @@ column	instrument_logo	fetched_at	timestamptz
 column	instrument_logo	id	int8
 column	instrument_logo	image	bytea
 column	instrument_logo	image_dark	bytea
+column	instrument_logo	isin_answered_at	timestamptz
 column	instrument_logo	status	varchar
 column	instrument_logo	ticker	varchar
 column	lbp_session	created_at	timestamptz

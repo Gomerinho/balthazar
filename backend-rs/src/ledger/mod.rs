@@ -8,6 +8,7 @@ pub mod bank_import;
 pub mod categorize;
 pub mod crowdfunding_loans;
 pub mod decimal;
+pub mod display_name;
 pub mod display_prefs;
 pub mod holding_compute;
 pub mod holding_dedup;

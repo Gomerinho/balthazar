@@ -2,11 +2,13 @@ import { describe, it, expect } from 'vitest'
 import {
   HOLDING_PREFIX_LOGOS,
   HOLDING_TICKER_LOGOS,
+  INSTITUTION_LOGOS,
   INSURER_ACCOUNT_TYPES,
   INSURER_PROVIDERS,
   LOGO_KEYS,
   PROVIDER_LOGOS,
   WALLET_LOGO_CHOICES,
+  accountLogoUrl,
   bundledHoldingLogoUrl,
   logoKeyUrl,
   matchInsurerProviders,
@@ -32,6 +34,34 @@ describe('PROVIDER_LOGOS', () => {
   it.each(Object.entries(PROVIDER_LOGOS))('ships the asset mapped for %s', (provider, path) => {
     expect(path.startsWith('/'), `${provider}: path must be root-relative`).toBe(true)
     expect(bundledAssets, `missing frontend/public${path}`).toContain(path)
+  })
+})
+
+describe('INSTITUTION_LOGOS', () => {
+  it.each(INSTITUTION_LOGOS)('ships the asset mapped for %s', (name, path) => {
+    expect(bundledAssets, `missing frontend/public${path}`).toContain(path)
+    expect(providerLogoUrl(name)).toBe(path)
+  })
+
+  it('gives a regional bank the icon of its group, whatever its accents and apostrophes', () => {
+    expect(providerLogoUrl('Banque Populaire Rives de Paris')).toBe('/institutions/banque-populaire.png')
+    expect(providerLogoUrl('Caisse d’Epargne')).toBe('/institutions/caisse-epargne.png')
+    expect(providerLogoUrl('Crédit Agricole')).toBe('/institutions/credit-agricole.png')
+    expect(providerLogoUrl('Hello bank!')).toBe('/institutions/hello-bank.png')
+  })
+})
+
+describe('accountLogoUrl', () => {
+  const account = { logoKey: null, logoUrl: 'https://logos.example/x.png', provider: 'LCL', institution: null }
+
+  it('shows the icon of a known bank rather than the logo its connector gave', () => {
+    expect(accountLogoUrl(account, null)).toBe('/institutions/lcl.png')
+    expect(accountLogoUrl({ ...account, provider: 'Acme Bank' }, null)).toBe('https://logos.example/x.png')
+  })
+
+  it('recognises the bank behind a bridge', () => {
+    const bridged = { ...account, logoUrl: null, provider: 'SimpleFIN', institution: { name: 'Revolut', hasLogo: true } }
+    expect(accountLogoUrl(bridged, '/api/accounts/1/institution-logo')).toBe('/institutions/revolut.png')
   })
 })
 
@@ -64,10 +94,10 @@ describe('bundledHoldingLogoUrl', () => {
   it('resolves known crypto, currencies, and major European ETF tickers', () => {
     expect(bundledHoldingLogoUrl('BTC')).toBe('/holdings/btc.svg')
     expect(bundledHoldingLogoUrl('EUR')).toBe('/holdings/eur.svg')
-    expect(bundledHoldingLogoUrl('WPEA.PA')).toBe('/holdings/ishares.svg')
-    expect(bundledHoldingLogoUrl('ESE.PA')).toBe('/holdings/bnp.svg')
-    expect(bundledHoldingLogoUrl('CW8.PA')).toBe('/holdings/amundi.svg')
-    expect(bundledHoldingLogoUrl('VWCE.DE')).toBe('/holdings/vanguard.svg')
+    expect(bundledHoldingLogoUrl('WPEA.PA')).toBe('/holdings/ishares.png')
+    expect(bundledHoldingLogoUrl('ESE.PA')).toBe('/institutions/bnp-paribas.png')
+    expect(bundledHoldingLogoUrl('CW8.PA')).toBe('/holdings/amundi.png')
+    expect(bundledHoldingLogoUrl('VWCE.DE')).toBe('/holdings/vanguard.png')
   })
 
   it('returns null for an unknown ticker', () => {
@@ -101,7 +131,7 @@ describe('logoKeyUrl', () => {
   })
 
   it('resolves the key the picker sets for a Ledger', () => {
-    expect(logoKeyUrl('ledger')).toBe('/wallets/ledger.svg')
+    expect(logoKeyUrl('ledger')).toBe('/institutions/ledger.png')
   })
 
   // The backend validates the key as a slug, not against this map, so an account can carry
@@ -117,7 +147,7 @@ describe('logoKeyUrl', () => {
 
 describe('providerLogoUrl', () => {
   it('resolves the exchange name the backend writes as provider', () => {
-    expect(providerLogoUrl('MERIA')).toBe('/exchanges/meria.svg')
+    expect(providerLogoUrl('MERIA')).toBe('/institutions/meria.png')
   })
 
   // Copied verbatim from AmundiSyncService.PROVIDER. If either side is renamed — or the
@@ -131,7 +161,7 @@ describe('providerLogoUrl', () => {
   // current account, livret and PEA alike — carries it, so a rename on either
   // side would drop the logo from all of them at once.
   it('resolves the provider string the BoursoBank connector writes', () => {
-    expect(providerLogoUrl('BoursoBank')).toBe('/providers/boursobank.png')
+    expect(providerLogoUrl('BoursoBank')).toBe('/institutions/boursobank.png')
   })
 
   // Copied verbatim from LbpSyncService.PROVIDER. Every La Banque Postale
@@ -168,21 +198,22 @@ describe('providerLogoUrl', () => {
   })
 
   it('resolves the exchange name the backend writes as provider', () => {
-    expect(providerLogoUrl('MERIA')).toBe('/exchanges/meria.svg')
+    expect(providerLogoUrl('MERIA')).toBe('/institutions/meria.png')
   })
 
   it('matches case-insensitively', () => {
-    expect(providerLogoUrl('Meria')).toBe('/exchanges/meria.svg')
+    expect(providerLogoUrl('Meria')).toBe('/institutions/meria.png')
     expect(providerLogoUrl('AMUNDI ÉPARGNE SALARIALE')).toBe('/providers/amundi.png')
     // The demo fixtures spell it 'BoursoBank'; the map keys on the upper-cased form.
-    expect(providerLogoUrl('boursobank')).toBe('/providers/boursobank.png')
+    expect(providerLogoUrl('boursobank')).toBe('/institutions/boursobank.png')
     expect(providerLogoUrl('TRADE REPUBLIC')).toBe('/providers/trade-republic.svg')
-    expect(providerLogoUrl('Meria')).toBe('/exchanges/meria.svg')
+    expect(providerLogoUrl('Meria')).toBe('/institutions/meria.png')
   })
 
   it('returns null for a provider with no bundled logo', () => {
-    expect(providerLogoUrl('Bourse Direct')).toBeNull()
-    expect(providerLogoUrl('BNP Paribas')).toBeNull()
+    expect(providerLogoUrl('Acme Bank')).toBeNull()
+    expect(providerLogoUrl('Wiseman Bank')).toBeNull()
+    expect(providerLogoUrl('Cardif (BNP Paribas)')).toBeNull()
     expect(providerLogoUrl(null)).toBeNull()
     expect(providerLogoUrl('')).toBeNull()
   })
@@ -192,15 +223,12 @@ describe('providerLogoUrl', () => {
     expect(providerLogoUrl(name.toLowerCase())).toBeNull()
   })
 
-  it('returns null for short French insurer aliases and parent banks', () => {
+  it('returns null for short French insurer aliases', () => {
     expect(providerLogoUrl('CNP')).toBeNull()
     expect(providerLogoUrl('Predica')).toBeNull()
     expect(providerLogoUrl('Cardif')).toBeNull()
-    expect(providerLogoUrl('BNP Paribas Cardif')).toBeNull()
     expect(providerLogoUrl('Sogecap')).toBeNull()
     expect(providerLogoUrl('Swiss Life')).toBeNull()
-    expect(providerLogoUrl('Crédit Agricole')).toBeNull()
-    expect(providerLogoUrl('Société Générale')).toBeNull()
   })
 })
 

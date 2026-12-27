@@ -359,6 +359,7 @@ impl TestApp {
                 ("YAHOO_FINANCE_BASE_URL", UNREACHABLE),
                 ("YAHOO_QUOTE_PAGE_BASE_URL", UNREACHABLE),
                 ("YAHOO_LOGO_IMAGE_BASE_URL", UNREACHABLE),
+                ("PARQET_LOGO_BASE_URL", UNREACHABLE),
                 ("COINGECKO_BASE_URL", UNREACHABLE),
                 ("PRECIOUS_METALS_BASE_URL", UNREACHABLE),
                 ("OPENFIGI_BASE_URL", UNREACHABLE),

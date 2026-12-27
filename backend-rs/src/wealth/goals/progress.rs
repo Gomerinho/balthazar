@@ -13,6 +13,7 @@ use super::repo::{self, Goal, MonthTable};
 use crate::AppState;
 use crate::error::{AppError, AppResult};
 use crate::ledger::decimal::{HALF_UP, divide, set_scale};
+use crate::ledger::display_name::display_name_of;
 use crate::ledger::model::{Account, AccountType};
 use crate::ledger::prices::PriceRead;
 use crate::ledger::{access, holdings, snapshots, valuation};
@@ -267,7 +268,8 @@ async fn allocation_responses(
     let mut names: HashMap<String, Option<String>> = HashMap::new();
     if let Some(account) = goal.accounts.first() {
         for holding in holdings::find_by_account(&mut *conn, account.id).await? {
-            names.insert(holding.ticker, holding.name);
+            let name = display_name_of(holding.name.as_deref(), &holding.ticker);
+            names.insert(holding.ticker, name);
         }
     }
     Ok(goal
@@ -636,11 +638,10 @@ pub async fn to_responses_batch(
                         .iter()
                         .map(|a| GoalAllocationResponse {
                             ticker: a.ticker.clone(),
-                            name: names
-                                .get(a.ticker.as_str())
-                                .copied()
-                                .flatten()
-                                .map(str::to_owned),
+                            name: display_name_of(
+                                names.get(a.ticker.as_str()).copied().flatten(),
+                                &a.ticker,
+                            ),
                             monthly_amount: a.monthly_amount,
                         })
                         .collect();

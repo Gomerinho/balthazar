@@ -15,6 +15,7 @@ use crate::db::{AsDbHandle, DbFromRow, DbHandle};
 use crate::error::AppResult;
 use crate::ledger::access;
 use crate::ledger::decimal::{HALF_UP, divide};
+use crate::ledger::display_name::display_name;
 use crate::ledger::holdings;
 use crate::ledger::model::{Account, AccountHolding, AccountType};
 
@@ -214,8 +215,9 @@ async fn holding_lines(
         let share = share_of(shares, account.id);
         let name = holding
             .name
-            .clone()
+            .as_deref()
             .filter(|n| !n.trim().is_empty())
+            .map(|n| display_name(n, &holding.ticker))
             .unwrap_or_else(|| holding.ticker.clone());
         let lag = payment_lag_days(account.id, &holding.ticker, &source.events, &cash_dates);
         let currency = source.currency.clone().unwrap_or_else(|| "EUR".to_owned());

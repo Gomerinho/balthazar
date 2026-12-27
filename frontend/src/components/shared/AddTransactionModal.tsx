@@ -121,7 +121,9 @@ function TransactionForm({ onOpenChange, accountId, accountType, onSubmit, isLoa
     clearError('ticker')
     if (holdings && value) {
       const match = holdings.find(h => h.ticker.toUpperCase() === value.toUpperCase())
-      if (match?.name) setName(match.name)
+      // The stored wording, not the readable one: this name is saved on the line.
+      const stored = match?.registeredName ?? match?.name
+      if (stored) setName(stored)
     }
   }
 

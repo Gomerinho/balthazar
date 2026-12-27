@@ -14,6 +14,7 @@ use crate::error::AppResult;
 use crate::http::json::Path;
 use crate::ledger::accounts;
 use crate::ledger::decimal::{HALF_UP, divide, set_scale};
+use crate::ledger::display_name::display_name;
 use crate::ledger::holding_compute::{is_crypto_withdrawal, position_rows};
 use crate::ledger::model::{Transaction, TransactionType};
 use crate::ledger::sync_values::java_is_blank;
@@ -109,7 +110,7 @@ pub fn compute(currency: String, stream: &[Transaction]) -> RealizedPnlResponse 
             continue;
         };
         if let Some(name) = &tx.name {
-            latest_name.insert(ticker, name.clone());
+            latest_name.insert(ticker, display_name(name, ticker));
         }
         let price = tx.price_per_unit.unwrap_or_default();
         let fees = tx.fees.unwrap_or_default();

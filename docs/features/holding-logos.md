@@ -69,6 +69,27 @@ institution logos.
 
 ## Shares and ETFs: read once, stored, served by Picsou
 
+### By ISIN first: Parqet
+
+A line whose ISIN is known asks `assets.parqet.com/logos/isin/{ISIN}` (a free service, no key) before
+Yahoo. Two reasons:
+
+- **the right company.** An ISIN names one instrument. Yahoo's page gives some funds another company's
+  mark (an HSBC ETF carried a domain registrar's). Parqet is never asked by *ticker*: one ticker can
+  belong to two instruments, and its answer for a reused one is the older company;
+- **one style.** Its marks cover the square to its edge, on the brand's colour, so a list reads as one
+  set, on a light or a dark background. No dark variant is stored.
+
+Only the ISIN leaves the server, one request each, and never from the browser. A 404 means Parqet has
+none: Yahoo is asked, as below, and the ISIN is settled (`isin_answered_at`). Any other failure also
+goes on to Yahoo, but leaves `isin_answered_at` null: the ISIN is asked again after 7 days, and the
+stored mark shows meanwhile. A failure of Parqet never arms Yahoo's cooldown, and stops the requests to
+Parqet for the rest of the pass. The bytes go through the same [validation](#validation).
+
+V187 (SQLite V33) sets `attempted_at` back on every row, so the marks Yahoo gave earlier are asked for
+again by ISIN over the next passes, 10 per hour.
+
+
 ### Source
 
 `finance.yahoo.com/quote/{symbol}/` embeds its API responses as
@@ -154,6 +175,7 @@ private data, and AAPL in two accounts or two members' portfolios is one row):
 | `image`, `content_type` | the light mark; present exactly when `STORED` (CHECK constraint) |
 | `image_dark`, `content_type_dark` | the dark mark, optional, both or neither |
 | `attempted_at`, `fetched_at` | the miss marker's clock, and the stored mark's version |
+| `isin_answered_at` | when Parqet last answered for the line's ISIN, with a mark or with none; null: never |
 
 PostgreSQL rather than the container filesystem, which has no writable volume and is lost on
 every `docker compose up --build`. Not encrypted: see
@@ -187,7 +209,8 @@ A pass looks up at most 10 tickers that are:
    the ticker is a real quoted symbol rather than a fund code or a cash line, and it is what ties
    the logo pass to the price pass: a new ticker becomes a candidate the moment the price pass
    records its first price;
-4. not settled: no row yet, or a `FAILED` row older than 7 days.
+4. not settled: no row yet, a `FAILED` row older than 7 days, or a row of any status older than 7 days
+   whose ISIN is known and never answered for.
 
 Why after the price pass and not inside the nine services that write holdings: the third
 condition is only met once prices are recorded, so a trigger on the holding write would find
@@ -233,6 +256,20 @@ different URL. A missing dark variant falls back to the light one.
 `INSTRUMENT_LOGOS_ENABLED=false` (`app.instrument-logos.enabled`) stops new lookups, for
 instance if Yahoo changes its page. Marks already stored keep showing; a holding without one
 shows its ticker.
+
+## The name beside the mark
+
+`HoldingResponse.name` is a display name (`ledger/display_name.rs`), as are the names in the analysis,
+realised gains, dividends and goals: "ALPHABET INC-CL C" reads "Alphabet", "X MSCI WORLD ENERGY 1C"
+reads "Xtrackers MSCI World Energy 1C". Legal forms and share classes are dropped from a company's
+name, "UCITS" from a fund's, capitals are lowered except for acronyms, and a short table holds the
+companies no rule gets right (SpaceX, LVMH). A name already in mixed case keeps its case. In a crypto
+account, a line named by its symbol takes the coin's name from `crypto_asset`.
+
+`account_holding.name` keeps the broker's own wording: imports and dividend receipts match on it, and
+the exports write it. `registeredName` carries it when it differs, and the transaction form fills
+its name from that one, so a readable name is never saved. Two share classes of one company show the same name; the ticker under it tells
+them apart. A line only its provider values (`NEVER_MARKET_PRICED`) keeps its name as it is.
 
 ## Degradation
 
