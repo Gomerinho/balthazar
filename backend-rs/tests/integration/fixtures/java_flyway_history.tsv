@@ -177,3 +177,4 @@
 177	181	points a source gave	SQL	V181__points_a_source_gave.sql	959733244	t
 178	182	frankencoin and mt pelerin coins	SQL	V182__frankencoin_and_mt_pelerin_coins.sql	-729431111	t
 179	185	phantom staked sol	SQL	V185__phantom_staked_sol.sql	1554502201	t
+180	186	solana rows read again	SQL	V186__solana_rows_read_again.sql	-1891689333	t

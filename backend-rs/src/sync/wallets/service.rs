@@ -121,13 +121,13 @@ enum History {
     Evm {
         covered: bool,
     },
-    Solana {
-        covered: bool,
-    },
+    Solana,
 }
 
 /// The longest a background import may take.
 const BACKGROUND_BUDGET: Duration = Duration::from_secs(600);
+/// The public node takes about a quarter of an hour to give a year of staking rewards.
+const SOLANA_BUDGET: Duration = Duration::from_secs(3600);
 
 /// Runs once the balance sync has committed; it only logs its failures. Reading an EVM or Solana
 /// past takes minutes, so those run in the background.
@@ -137,19 +137,24 @@ async fn import_history(state: &AppState, wallet_id: i64, member_id: i64, prepar
             return bitcoin_history::import(state, wallet_id, member_id, scan).await;
         }
         History::Evm { covered } => (false, *covered),
-        History::Solana { covered } => (true, *covered),
+        History::Solana => (true, true),
     };
     let task_state = state.clone();
     state.sync.wallets.spawn_history(wallet_id, async move {
         let state = &task_state;
         let import = async {
             if solana {
-                solana_history::import(state, wallet_id, member_id, covered).await
+                solana_history::import(state, wallet_id, member_id).await
             } else {
                 evm_history::import(state, wallet_id, member_id, covered).await
             }
         };
-        let outcome = tokio::time::timeout(BACKGROUND_BUDGET, import)
+        let budget = if solana {
+            SOLANA_BUDGET
+        } else {
+            BACKGROUND_BUDGET
+        };
+        let outcome = tokio::time::timeout(budget, import)
             .await
             .unwrap_or_else(|_| Err("the chain took too long".into()));
         if let Err(reason) = outcome {
@@ -325,8 +330,8 @@ async fn fetch_balances(
             (scan.balances(), History::Bitcoin(scan))
         }
         Chain::Solana => {
-            let (balances, covered) = solana::fetch_balances(state, address).await?;
-            (balances, History::Solana { covered })
+            let balances = solana::fetch_balances(state, address).await?;
+            (balances, History::Solana)
         }
     })
 }

@@ -472,6 +472,49 @@ async fn v181_marks_the_points_finary_gave() {
 }
 
 #[tokio::test]
+async fn v186_unmarks_the_solana_rows_only() {
+    let db = fresh_database().await;
+    let mut conn = connect(&db).await;
+    let v186 = flyway::migrations()
+        .unwrap()
+        .into_iter()
+        .find(|m| m.script == "V186__solana_rows_read_again.sql")
+        .expect("V186 is embedded");
+    sqlx::raw_sql(
+        r#"INSERT INTO family_member (id, display_name) VALUES (900, 'Doe');
+             INSERT INTO account (id, name, type, currency, current_balance, member_id) VALUES
+                 (1, 'Wallet', 'CRYPTO', 'EUR', 100, 900);
+             INSERT INTO "transaction" (account_id, date, description, amount, type, external_id, native_currency) VALUES
+                 (1, '2026-01-02', 'Sent', -50, 'ONCHAIN_OUT', 'sol_a_SOL', 'EUR'),
+                 (1, '2026-01-02', 'Received', 50, 'ONCHAIN_IN', 'evm_base_1_ETH', 'EUR'),
+                 (1, '2026-01-02', 'Other', 50, 'ONCHAIN_IN', 'solde', 'EUR');"#,
+    )
+    .execute(&mut conn)
+    .await
+    .unwrap();
+
+    sqlx::raw_sql(sqlx::AssertSqlSafe(v186.sql.as_str()))
+        .execute(&mut conn)
+        .await
+        .unwrap();
+
+    let kinds: Vec<(String, Option<String>)> = sqlx::query_as(
+        "SELECT external_id, type FROM \"transaction\" WHERE account_id = 1 ORDER BY external_id",
+    )
+    .fetch_all(&mut conn)
+    .await
+    .unwrap();
+    assert_eq!(
+        kinds,
+        [
+            ("evm_base_1_ETH".to_owned(), Some("ONCHAIN_IN".to_owned())),
+            ("sol_a_SOL".to_owned(), None),
+            ("solde".to_owned(), Some("ONCHAIN_IN".to_owned())),
+        ]
+    );
+}
+
+#[tokio::test]
 async fn v156_refuses_a_malformed_isin() {
     let db = fresh_database().await;
     let mut conn = connect(&db).await;

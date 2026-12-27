@@ -203,7 +203,7 @@ The adapter scans each chain until `GAP_LIMIT` (20) consecutive unused addresses
 A Bitcoin, Solana or EVM (Ethereum and Base only) wallet also imports its confirmed movements and
 rebuilds its past days. It runs after the balance sync has committed, and never changes or fails it.
 Bitcoin is read while the member waits (45 s at most). Solana and EVM run in a background task
-(10 minutes at most, one per wallet); a shutdown drops it.
+(10 minutes at most, an hour for Solana, one per wallet); a shutdown drops it.
 
 `history.rs` is the shared writer. It writes, in one transaction and only from a complete read:
 
@@ -236,6 +236,22 @@ are drawn only when no other EVM network holds funds and every token was read.
 closed ones being found in the token balances of the wallet's own transactions. Stored transactions
 are not read again while the sums still match.
 
+Its stake accounts are part of the wallet: the open ones come from `getProgramAccounts`, the closed
+ones from the stake instructions that name the wallet as the withdrawer, and from the splits and
+merges of the accounts already known, whoever signs them. A deposit into staking or a withdrawal from
+it is therefore only its network fee. An account another owner hands over (a staking pool that pays
+out in stake) counts from that transaction on, for all it holds then. What the network pays them is a row of type `STAKING_REWARD`,
+dated and valued on the day it was received:
+
+- the reward of each epoch (one or two days), which is in no transaction, from `getInflationReward`,
+  with the external id `sol_<epoch>-<stake account>_SOL`. A later sync asks again from the last
+  epoch stored;
+- the share of tips and priority fees Jito's two distribution programs send to a stake account.
+
+A stored row whose movement is read differently is corrected in place, its category kept. V186
+(SQLite V32) clears the type of the Solana rows stored before stake accounts were read, which makes
+the next sync read them all again.
+
 Limits:
 
 - EVM: a range of blocks whose two ends are equal is not split, so funds that came in and left again
@@ -248,10 +264,11 @@ Limits:
   history stops a year back.
 - A PSOL movement older than that year has no price and is not written, while its SOL side is. The
   sums then never match, so each sync reads the wallet's transactions again. Its balance is right.
-- Solana: stake accounts are not read. While the wallet has natively staked SOL its past days are
-  not drawn, a deposit into staking is a row « envoyé », and rewards make no row. Days drawn before
-  it was counted stay as they are. Once everything is unstaked the past is drawn again, without the
-  SOL that was staked at the time.
+- Solana: rewards a node no longer knows, or a stake account handed to another wallet, leave a sum
+  that does not match, and nothing is imported. The balance is still right.
+- Solana: the reward of a liquid staking token (PSOL) is in its price, so it makes no row.
+- Solana: the public node gives the rewards of five epochs per 10 seconds, so a first import takes
+  about a quarter of an hour per year of staking.
 - Solana: a token added to the known mints after a wallet was imported is found only if the wallet
   still holds it; one bought and sold before that is not.
 - EVM: a token added to the curated list after a wallet was imported is found only if the wallet

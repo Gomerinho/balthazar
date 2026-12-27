@@ -8,7 +8,7 @@ use super::rpc::{self, WalletBalance, WalletError, as_long, parse_decimal, text_
 use crate::AppState;
 
 pub(super) const SPL_TOKEN_PROGRAM_ID: &str = "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA";
-const STAKE_PROGRAM_ID: &str = "Stake11111111111111111111111111111111111111";
+pub(super) const STAKE_PROGRAM_ID: &str = "Stake11111111111111111111111111111111111111";
 /// Where a stake account stores its withdrawer, the one who owns the funds.
 const WITHDRAWER_OFFSET: u32 = 44;
 const LAMPORTS_SCALE: u32 = 9;
@@ -33,18 +33,15 @@ pub(super) fn tickers() -> impl Iterator<Item = &'static str> {
     std::iter::once("SOL").chain(KNOWN_MINTS.iter().map(|(_, ticker)| *ticker))
 }
 
-/// The balances, and whether the transaction history explains them all: it does not read stake
-/// accounts.
 pub async fn fetch_balances(
     state: &AppState,
     address: &str,
-) -> Result<(Vec<WalletBalance>, bool), WalletError> {
+) -> Result<Vec<WalletBalance>, WalletError> {
     let mut sol = fetch_sol(state, address).await?;
-    let staked = fetch_staked(state, address).await?;
-    sol.amount += staked;
+    sol.amount += fetch_staked(state, address).await?;
     let mut balances = vec![sol];
     balances.extend(fetch_spl_tokens(state, address).await?);
-    Ok((balances, staked.is_zero()))
+    Ok(balances)
 }
 
 async fn call(state: &AppState, request: &Value) -> Result<Option<Value>, WalletError> {
@@ -74,17 +71,22 @@ async fn fetch_sol(state: &AppState, address: &str) -> Result<WalletBalance, Wal
     ))
 }
 
-/// The SOL in every stake account the wallet can withdraw from, whatever its delegation state.
+/// The `getProgramAccounts` parameters for every stake account the wallet can withdraw from,
+/// whatever its delegation state.
+pub(super) fn stake_accounts_of(address: &str) -> Value {
+    json!([STAKE_PROGRAM_ID, {
+        "encoding": "base64",
+        "dataSlice": {"offset": 0, "length": 0},
+        "filters": [{"memcmp": {"offset": WITHDRAWER_OFFSET, "bytes": address}}],
+    }])
+}
+
 async fn fetch_staked(state: &AppState, address: &str) -> Result<Decimal, WalletError> {
     let request = json!({
         "jsonrpc": "2.0",
         "id": 3,
         "method": "getProgramAccounts",
-        "params": [STAKE_PROGRAM_ID, {
-            "encoding": "base64",
-            "dataSlice": {"offset": 0, "length": 0},
-            "filters": [{"memcmp": {"offset": WITHDRAWER_OFFSET, "bytes": address}}],
-        }],
+        "params": stake_accounts_of(address),
     });
     let response = call(state, &request).await?.unwrap_or(Value::Null);
     let context = "Solana getProgramAccounts";
