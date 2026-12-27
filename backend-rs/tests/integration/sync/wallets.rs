@@ -490,7 +490,28 @@ async fn a_token_no_longer_held_is_pruned() {
     assert_eq!(h.holdings(id).await, vec![("ETH".into(), d("1"))]);
 }
 
+/// The stake accounts the wallet can withdraw from, by their lamports.
+async fn solana_stakes(h: &Harness, address: &str, stakes: &[i64]) {
+    let accounts: Vec<Value> = stakes
+        .iter()
+        .map(|lamports| json!({"account": {"lamports": lamports}}))
+        .collect();
+    Mock::given(method("POST"))
+        .and(path("/solana"))
+        .and(body_partial_json(json!({
+            "method": "getProgramAccounts",
+            "params": ["Stake11111111111111111111111111111111111111", {
+                "filters": [{"memcmp": {"offset": 44, "bytes": address}}]
+            }]
+        })))
+        .respond_with(rpc_result(json!(accounts)))
+        .with_priority(if stakes.is_empty() { 5 } else { 4 })
+        .mount(&h.chain)
+        .await;
+}
+
 async fn solana(h: &Harness, token_accounts: Value) {
+    solana_stakes(h, SOL_ADDRESS, &[]).await;
     Mock::given(method("POST"))
         .and(path("/solana"))
         .and(body_partial_json(json!({"method": "getBalance"})))
@@ -597,6 +618,44 @@ async fn a_solana_token_rpc_error_fails_the_whole_sync() {
     let response = h.add("SOLANA", SOL_ADDRESS, None).await;
     assert_eq!(response.status, StatusCode::UNPROCESSABLE_ENTITY);
     assert_eq!(response.json()["detail"], sync_failed("SOLANA"));
+}
+
+#[tokio::test]
+async fn sol_staked_natively_counts_with_the_liquid_sol() {
+    let h = Harness::new().await;
+    solana(&h, json!([])).await;
+    solana_stakes(&h, SOL_ADDRESS, &[2_500_000_000, 500_000_000]).await;
+    h.prices(&[("SOL", "100")]);
+
+    let response = h.add("SOLANA", SOL_ADDRESS, None).await;
+    assert_eq!(response.status, StatusCode::OK, "{}", response.text());
+    let account = response.json();
+    assert_eq!(account["currentBalance"], num("400.00"));
+    let id = account["id"].as_i64().unwrap();
+    assert_eq!(h.holdings(id).await, vec![("SOL".into(), d("4"))]);
+}
+
+#[tokio::test]
+async fn stake_accounts_that_cannot_be_read_fail_the_sync() {
+    for answer in [
+        rpc_error(),
+        rpc_result(json!([{"account": {"lamports": null}}])),
+    ] {
+        let h = Harness::new().await;
+        Mock::given(method("POST"))
+            .and(path("/solana"))
+            .and(body_partial_json(json!({"method": "getProgramAccounts"})))
+            .respond_with(answer)
+            .with_priority(1)
+            .mount(&h.chain)
+            .await;
+        solana(&h, json!([])).await;
+        h.prices(&[("SOL", "100")]);
+
+        let response = h.add("SOLANA", SOL_ADDRESS, None).await;
+        assert_eq!(response.status, StatusCode::UNPROCESSABLE_ENTITY);
+        assert_eq!(response.json()["detail"], sync_failed("SOLANA"));
+    }
 }
 
 fn esplora(funded: i64, spent: i64, tx_count: i64) -> ResponseTemplate {
@@ -1937,6 +1996,7 @@ async fn solana_chain_holding(
     txs: &[(&str, Value)],
 ) {
     h.chain.reset().await;
+    solana_stakes(h, SOL_OWNER, &[]).await;
     let answer = |wanted: Value, result: Value| {
         Mock::given(method("POST"))
             .and(path("/solana"))
@@ -2101,6 +2161,24 @@ async fn a_solana_wallet_imported_before_phantom_staked_sol_was_known_gains_it()
             .any(|r| String::from_utf8_lossy(&r.body).contains("\"getTransaction\""))
     );
     assert_eq!(rows(&h, id).await.len(), 3);
+}
+
+#[tokio::test]
+async fn a_solana_wallet_with_staked_sol_keeps_the_rows_but_draws_no_day() {
+    let h = Harness::new().await;
+    let txs = [(
+        "received",
+        lamport_tx(10, &[SOL_OTHER, SOL_OWNER], (0, 2_000_000_000), None),
+    )];
+    solana_chain(&h, 2_000_000_000, &[(SOL_OWNER, &["received"])], &txs).await;
+    solana_stakes(&h, SOL_OWNER, &[3_000_000_000]).await;
+    h.steady_prices(&[("SOL", "100", EVERY_DAY)]);
+
+    let id = add_settled(&h, "SOLANA", SOL_OWNER).await;
+
+    assert_eq!(rows(&h, id).await.len(), 1);
+    assert!(history(&h, id).await.is_empty());
+    assert_eq!(h.snapshot(id).await, Some(d("500")));
 }
 
 #[tokio::test]

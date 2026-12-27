@@ -1,6 +1,6 @@
 # Feature: Crypto Tracking
 
-> Last updated: 2026-12-26
+> Last updated: 2026-12-27
 
 ## Context
 
@@ -248,6 +248,10 @@ Limits:
   history stops a year back.
 - A PSOL movement older than that year has no price and is not written, while its SOL side is. The
   sums then never match, so each sync reads the wallet's transactions again. Its balance is right.
+- Solana: stake accounts are not read. While the wallet has natively staked SOL its past days are
+  not drawn, a deposit into staking is a row « envoyé », and rewards make no row. Days drawn before
+  it was counted stay as they are. Once everything is unstaked the past is drawn again, without the
+  SOL that was staked at the time.
 - Solana: a token added to the known mints after a wallet was imported is found only if the wallet
   still holds it; one bought and sold before that is not.
 - EVM: a token added to the curated list after a wallet was imported is found only if the wallet
@@ -276,7 +280,7 @@ Balances are **aggregated by symbol** before returning: ETH held on Ethereum + A
 
 ### Solana wallet adapter
 
-`SolanaWalletAdapter` calls `getBalance` on the Solana mainnet RPC (`api.mainnet-beta.solana.com`). Returns balance converted from lamports to SOL (9 decimals). It also calls `getTokenAccountsByOwner` to pick up known SPL tokens (USDC, EURC, USDT, and PSOL, Phantom's liquid staking token, priced by its own CoinGecko quote and not as SOL). Any other mint is skipped. A wallet can own several token accounts for one mint; they are summed into one balance per symbol, as the EVM adapter does, because a holding is unique on `(account_id, ticker)` and a second entry would overwrite the first.
+`SolanaWalletAdapter` calls `getBalance` on the Solana mainnet RPC (`api.mainnet-beta.solana.com`). Returns balance converted from lamports to SOL (9 decimals). SOL staked natively leaves that balance for stake accounts of its own, so `getProgramAccounts` on the stake program finds every one whose withdrawer is the wallet, and their lamports (delegated, cooling down or inactive, rent reserve included) are added to the `SOL` holding. A node that refuses this call fails the sync. It also calls `getTokenAccountsByOwner` to pick up known SPL tokens (USDC, EURC, USDT, and PSOL, Phantom's liquid staking token, priced by its own CoinGecko quote and not as SOL). Any other mint is skipped. A wallet can own several token accounts for one mint; they are summed into one balance per symbol, as the EVM adapter does, because a holding is unique on `(account_id, ticker)` and a second entry would overwrite the first.
 
 ### JSON-RPC error handling
 
