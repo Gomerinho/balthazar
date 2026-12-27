@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react"
-import { Bank, DeviceMobile } from '@phosphor-icons/react'
+import { Bank, DeviceMobile, QrCode } from '@phosphor-icons/react'
 import { useTranslation } from "react-i18next"
 import { Text } from "@astryxdesign/core/Text"
 import {
@@ -9,6 +9,7 @@ import {
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog"
 import { ConnectorErrorCard } from "./ConnectorDiagnostic"
 import {
+  useBoursoQrCode,
   useProviderClear,
   useProviderComplete,
   useProviderInitiate,
@@ -33,6 +34,7 @@ interface BoursoPanelProps {
 export function BoursoPanel({ onConnected }: BoursoPanelProps = {}) {
   const { t } = useTranslation()
   const [authState, setAuthState] = useState<AuthState>("IDLE")
+  const [processId, setProcessId] = useState<string | null>(null)
   const [customerId, setCustomerId] = useState("")
   const [password, setPassword] = useState("")
   const [confirmingDisconnect, setConfirmingDisconnect] = useState(false)
@@ -44,6 +46,7 @@ export function BoursoPanel({ onConnected }: BoursoPanelProps = {}) {
   const sync = useProviderSync("bourso")
   const logout = useProviderClear("bourso")
   const { mutate: completeMutate } = complete
+  const qrCode = useBoursoQrCode(authState === "AWAITING_APP" ? processId : null).data?.qrCodeDataUri
 
   const {
     error, setError, formatSyncError, formatError,
@@ -52,10 +55,12 @@ export function BoursoPanel({ onConnected }: BoursoPanelProps = {}) {
 
   const resetAuth = () => {
     setAuthState("IDLE")
+    setProcessId(null)
   }
 
   const awaitAppValidation = (id: string) => {
     setError(null)
+    setProcessId(id)
     completeMutate(
       { processId: id },
       {
@@ -255,10 +260,19 @@ export function BoursoPanel({ onConnected }: BoursoPanelProps = {}) {
 
       {!connected && authState === "AWAITING_APP" && (
         <ConnectorWaiting
-          icon={DeviceMobile}
-          title={t("sync.bourso.appValidationPrompt")}
-          hint={t("sync.bourso.appValidationHint")}
-        />
+          icon={qrCode ? QrCode : DeviceMobile}
+          title={qrCode ? t("sync.bourso.qrCodePrompt") : t("sync.bourso.appValidationPrompt")}
+          hint={qrCode ? t("sync.bourso.qrCodeHint") : t("sync.bourso.appValidationHint")}
+        >
+          {/* White under the code in both themes: the app reads dark on light. */}
+          {qrCode && (
+            <img
+              src={qrCode}
+              alt={t("sync.bourso.qrCodeAlt")}
+              className="mt-3 size-48 rounded-lg border border-border bg-white p-2 sm:size-56"
+            />
+          )}
+        </ConnectorWaiting>
       )}
     </div>
   )

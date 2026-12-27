@@ -74,6 +74,23 @@ describe('BoursoTab', () => {
     )
   })
 
+  it('shows the code to scan when BoursoBank does not see the phone nearby', async () => {
+    apiPost.mockImplementation((url: string) => {
+      if (url === '/bourso/auth/initiate')
+        return Promise.resolve({ data: { processId: 'p1', mfaRequired: true, mfaType: 'APP_PUSH' } })
+      if (url === '/bourso/auth/qr-code')
+        return Promise.resolve({ data: { qrCodeDataUri: 'data:image/png;base64,AAAA' } })
+      return new Promise(() => {})
+    })
+
+    renderTab()
+    await signIn()
+
+    expect(await screen.findByAltText('sync.bourso.qrCodeAlt')).toHaveAttribute('src', 'data:image/png;base64,AAAA')
+    expect(screen.getByText('sync.bourso.qrCodePrompt')).toBeInTheDocument()
+    expect(screen.queryByText('sync.bourso.appValidationPrompt')).not.toBeInTheDocument()
+  })
+
   it('lists what the last sync skipped: each unreadable account on its own line, other banks as a count', async () => {
     apiGet.mockResolvedValue({
       data: {

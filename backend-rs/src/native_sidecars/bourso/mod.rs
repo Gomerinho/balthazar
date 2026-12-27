@@ -8,7 +8,7 @@ pub mod cookies;
 pub mod html;
 pub mod virtual_pad;
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::sync::{Arc, LazyLock};
 use std::time::{Duration, Instant};
 
@@ -17,7 +17,7 @@ use http::{Method, StatusCode};
 use regex::Regex;
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 use tokio::sync::Mutex;
 use url::Url;
 use uuid::Uuid;
@@ -52,13 +52,16 @@ pub const PROFILE_NOTICE_PATH: &str = "/infos-profil/";
 pub const DISMISS_NOTICE_PATH: &str = "/ignorer-bloquante/";
 
 pub const PENDING_TTL_SECONDS: u64 = 600;
-pub const APP_VALIDATION_TIMEOUT_SECONDS: u64 = 120;
+/// BoursoBank's own page waits ten minutes; four leave time to scan the proximity QR code.
+pub const APP_VALIDATION_TIMEOUT_SECONDS: u64 = 240;
 pub const APP_VALIDATION_POLL_SECONDS: u64 = 2;
 pub const REQUEST_TIMEOUT_SECONDS: u64 = 30;
 pub const MAX_MOVEMENT_PAGES: usize = 20;
 pub const ACCOUNTS_HISTORY_DEADLINE_SECONDS: u64 = 60;
 pub const MAX_PENDING: usize = 16;
 const MAX_REDIRECTS: usize = 10;
+/// What the largest QR code holds at the error correction level Picsou draws (M).
+const MAX_QR_CODE_LENGTH: usize = 2_331;
 
 const USER_AGENT: &str = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 \
                           (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36";
@@ -90,6 +93,11 @@ static STRONG_AUTH_RE: LazyLock<Regex> = LazyLock::new(|| {
 });
 static OTHER_OTP_RE: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"brs-otp-(?P<kind>sms|email)").unwrap());
+static REFERER_FEATURE_RE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r#""API_REFERER_FEATURE_ID"\s*:\s*"(?P<feature>[a-z0-9_.-]{1,100})""#).unwrap()
+});
+static DATA_ATTRIBUTE_RE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"\s(data-[a-z-]{1,40})").unwrap());
 static HREF_DOUBLE_RE: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r#"(?i)href\s*=\s*"([^"]+)""#).unwrap());
 static HREF_SINGLE_RE: LazyLock<Regex> =
@@ -470,7 +478,8 @@ struct PendingState {
     api_url: String,
     user_hash: String,
     resource_id: String,
-    form_state: String,
+    check_params: Map<String, Value>,
+    referer_feature: Option<String>,
     validation_token: String,
     created_at: Instant,
 }
@@ -478,6 +487,32 @@ struct PendingState {
 #[derive(Default)]
 struct PendingMap {
     states: HashMap<String, PendingState>,
+}
+
+type QrCodes = Arc<std::sync::Mutex<HashMap<String, String>>>;
+
+/// The proximity QR code of one validation in progress, forgotten however that validation ends.
+struct QrCodeSlot {
+    codes: QrCodes,
+    process_id: String,
+}
+
+impl QrCodeSlot {
+    fn show(&self, code: &str) {
+        lock_codes(&self.codes).insert(self.process_id.clone(), code.to_owned());
+    }
+}
+
+impl Drop for QrCodeSlot {
+    fn drop(&mut self) {
+        lock_codes(&self.codes).remove(&self.process_id);
+    }
+}
+
+fn lock_codes(codes: &QrCodes) -> std::sync::MutexGuard<'_, HashMap<String, String>> {
+    codes
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
 // ─── Pure page extractors (public for unit/integration tests) ───────────────
@@ -590,7 +625,8 @@ pub fn is_fraud_education_page(home: &str) -> bool {
     home.contains(FRAUD_EDUCATION_PATH)
 }
 
-pub fn strong_auth_params(page: &str) -> Result<(String, String), AccountsFormatError> {
+/// Everything BoursoBank's own page posts back when it checks the validation.
+pub fn strong_auth_check_params(page: &str) -> Result<Map<String, Value>, AccountsFormatError> {
     let raw = STRONG_AUTH_RE
         .captures(page)
         .and_then(|c| c.name("payload"))
@@ -608,7 +644,7 @@ pub fn strong_auth_params(page: &str) -> Result<(String, String), AccountsFormat
             "Authentication challenge payload has an unknown shape",
         )
     })?;
-    let params = payload
+    payload
         .get("challenges")
         .and_then(Value::as_array)
         .and_then(|arr| arr.first())
@@ -618,12 +654,18 @@ pub fn strong_auth_params(page: &str) -> Result<(String, String), AccountsFormat
         .and_then(|a| a.get("check"))
         .and_then(|c| c.get("api"))
         .and_then(|a| a.get("params"))
+        .and_then(Value::as_object)
+        .cloned()
         .ok_or_else(|| {
             AccountsFormatError::new(
                 FORMAT_CHANGED,
                 "Authentication challenge payload has an unknown shape",
             )
-        })?;
+        })
+}
+
+pub fn strong_auth_params(page: &str) -> Result<(String, String), AccountsFormatError> {
+    let params = strong_auth_check_params(page)?;
     let resource_id = params
         .get("resourceId")
         .and_then(Value::as_str)
@@ -651,6 +693,36 @@ pub fn json_success_body(body: &str) -> bool {
         .ok()
         .and_then(|v| v.as_object()?.get("success")?.as_bool())
         == Some(true)
+}
+
+/// The field names of an answer, two levels deep, for the log. Never a value.
+pub fn field_names(body: &Value) -> String {
+    let Some(fields) = body.as_object() else {
+        return "no object".to_owned();
+    };
+    fields
+        .iter()
+        .take(20)
+        .map(|(name, value)| match value.as_object() {
+            Some(inner) => {
+                let inner: Vec<_> = inner.keys().take(20).map(String::as_str).collect();
+                format!("{name}{{{}}}", inner.join(","))
+            }
+            None => name.clone(),
+        })
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+/// The code BoursoBank's page shows when the phone does not seem to be near the device signing in:
+/// scanning it with the app proves that it is.
+pub fn proximity_qr_code(body: &str) -> Option<String> {
+    serde_json::from_str::<Value>(body)
+        .ok()?
+        .get("qrcode")?
+        .as_str()
+        .filter(|code| !code.is_empty() && code.len() <= MAX_QR_CODE_LENGTH)
+        .map(str::to_owned)
 }
 
 pub fn redirects_to_identity_selector(
@@ -693,6 +765,26 @@ pub fn redirects_to_logout(status: StatusCode, location: Option<&str>, current_u
 
 fn session_expired() -> NativeError {
     NativeError::new(StatusCode::UNAUTHORIZED, "SESSION_EXPIRED")
+}
+
+pub fn redirects_to_second_factor(
+    status: StatusCode,
+    location: Option<&str>,
+    base_url: &str,
+) -> bool {
+    if !status.is_redirection() {
+        return false;
+    }
+    let Ok(origin) = Url::parse(base_url) else {
+        return false;
+    };
+    let Some(target) = common::same_origin_url(&origin, &origin, location.unwrap_or("")) else {
+        return false;
+    };
+    target
+        .path()
+        .strip_prefix(SECURISATION_PATH)
+        .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
 }
 
 pub fn redirects_to_profile_notice(
@@ -741,6 +833,7 @@ pub fn same_origin_url(value: &str, base: &str, expected_origin: &str) -> Result
 pub struct NativeBourso {
     config: BoursoConfig,
     pending: Arc<Mutex<PendingMap>>,
+    qr_codes: QrCodes,
 }
 
 impl Default for NativeBourso {
@@ -762,6 +855,7 @@ impl NativeBourso {
         Self {
             config,
             pending: Arc::new(Mutex::new(PendingMap::default())),
+            qr_codes: QrCodes::default(),
         }
     }
 
@@ -818,6 +912,11 @@ impl NativeBourso {
                 })?;
                 Ok(NativeResponse::ok(value))
             }
+            (Method::POST, "/qr-code") => {
+                let req = parse_complete_request(body)?;
+                let code = lock_codes(&self.qr_codes).get(&req.process_id).cloned();
+                Ok(NativeResponse::ok(json!({ "qrCode": code })))
+            }
             (Method::POST, "/accounts") => {
                 let req = parse_accounts_request(body)?;
                 let resp = self.accounts(req).await?;
@@ -826,7 +925,7 @@ impl NativeBourso {
                 })?;
                 Ok(NativeResponse::ok(value))
             }
-            (_, "/health" | "/initiate" | "/complete" | "/accounts") => {
+            (_, "/health" | "/initiate" | "/complete" | "/qr-code" | "/accounts") => {
                 let (status, detail) = method_not_allowed(&method);
                 Err(NativeError::new(status, detail))
             }
@@ -880,7 +979,8 @@ impl NativeBourso {
             .await?;
         let home = self.home(&session).await?;
 
-        if home.contains(LOGGED_IN_MARKER) {
+        let signed_in = home.contains(LOGGED_IN_MARKER);
+        if signed_in && !self.awaits_second_factor(&session).await? {
             return Ok(InitiateResponse {
                 process_id: None,
                 mfa_required: false,
@@ -889,7 +989,7 @@ impl NativeBourso {
             });
         }
 
-        if !home.contains(SECURISATION_PATH) {
+        if !signed_in && !home.contains(SECURISATION_PATH) {
             if is_fraud_education_page(&home) {
                 return Err(NativeError::new(
                     StatusCode::UNAUTHORIZED,
@@ -910,7 +1010,8 @@ impl NativeBourso {
                 api_url: app_push.api_url,
                 user_hash: app_push.user_hash,
                 resource_id: app_push.resource_id,
-                form_state: app_push.form_state,
+                check_params: app_push.check_params,
+                referer_feature: app_push.referer_feature,
                 validation_token: app_push.validation_token,
                 created_at: Instant::now(),
             },
@@ -930,7 +1031,11 @@ impl NativeBourso {
             return Err(NativeError::new(StatusCode::GONE, "AUTH_ATTEMPT_EXPIRED"));
         };
 
-        if !self.await_app_push(&state).await? {
+        let qr_code = QrCodeSlot {
+            codes: Arc::clone(&self.qr_codes),
+            process_id: req.process_id,
+        };
+        if !self.await_app_push(&state, &qr_code).await? {
             return Err(NativeError::new(
                 StatusCode::REQUEST_TIMEOUT,
                 "APP_VALIDATION_TIMEOUT",
@@ -946,6 +1051,12 @@ impl NativeBourso {
                 StatusCode::BAD_GATEWAY,
                 "UPSTREAM_FORMAT_CHANGED",
             ));
+        }
+        if self.awaits_second_factor(&state.session).await? {
+            return Err(format_err(AccountsFormatError::new(
+                FORMAT_CHANGED,
+                "The accounts still ask for the second factor after the app validation",
+            )));
         }
 
         Ok(SessionResponse {
@@ -1111,6 +1222,15 @@ impl NativeBourso {
         let (raw_api_url, user_hash) = extract_brs_config(&page).map_err(format_err)?;
         let api_url = validate_api_url(&raw_api_url, &self.config.base_url).map_err(format_err)?;
         let (resource_id, form_state) = strong_auth_params(&page).map_err(format_err)?;
+        let check_params = strong_auth_check_params(&page).map_err(format_err)?;
+        let referer_feature = REFERER_FEATURE_RE
+            .captures(&page)
+            .map(|cap| cap["feature"].to_owned());
+        let check_names = field_names(&Value::Object(check_params.clone()));
+        tracing::info!(
+            "BoursoBank app validation: check parameters [{check_names}], origin feature: {}",
+            referer_feature.is_some()
+        );
         let validation_token = extract_form_token(&page).map_err(format_err)?;
 
         let url = format!(
@@ -1147,38 +1267,60 @@ impl NativeBourso {
             api_url,
             user_hash,
             resource_id,
-            form_state,
+            check_params,
+            referer_feature,
             validation_token,
         })
     }
 
-    async fn await_app_push(&self, state: &PendingState) -> Result<bool, NativeError> {
+    async fn await_app_push(
+        &self,
+        state: &PendingState,
+        qr_code: &QrCodeSlot,
+    ) -> Result<bool, NativeError> {
         let deadline = Instant::now() + self.config.app_validation_timeout;
         let check_url = format!(
             "{}/_user_/_{}_/session/challenge/checkwebtoapp/{}",
             state.api_url, state.user_hash, state.resource_id
         );
-        let payload = serde_json::to_string(&json!({ "formState": state.form_state }))
-            .expect("json serialization");
+        let payload = serde_json::to_string(&state.check_params).expect("json serialization");
+        let mut last_shape = String::new();
 
         while Instant::now() < deadline {
-            let response = state
+            let mut request = state
                 .session
                 .no_redirect
                 .post(&check_url)
+                .header(http::header::ACCEPT, "application/json")
                 .header(
                     http::header::CONTENT_TYPE,
                     "application/json; charset=utf-8",
                 )
-                .body(payload.clone())
-                .send()
-                .await
-                .map_err(http_err)?;
+                .body(payload.clone());
+            if let Some(feature) = &state.referer_feature {
+                request = request.header("X-Referer-Feature-Id", feature);
+            }
+            let response = request.send().await.map_err(http_err)?;
 
             let status = response.status();
             let text = read_text(response).await?;
+            let shape = format!(
+                "HTTP {}, fields [{}]",
+                status.as_u16(),
+                serde_json::from_str(&text)
+                    .map_or_else(|_| "not JSON".to_owned(), |body| field_names(&body))
+            );
+            if shape != last_shape {
+                tracing::info!("BoursoBank app validation answered {shape}");
+                last_shape = shape;
+            }
             if status == StatusCode::OK && json_success_body(&text) {
                 return Ok(true);
+            }
+            if status == StatusCode::OK
+                && let Some(code) = proximity_qr_code(&text)
+            {
+                qr_code.show(&code);
             }
 
             let remaining = deadline.saturating_duration_since(Instant::now());
@@ -1211,6 +1353,25 @@ impl NativeBourso {
 
     // ─── Accounts collection ────────────────────────────────────────────────
 
+    /// The home page carries the signed-in marker before the second factor is given: only the
+    /// accounts page tells, by redirecting to the validation.
+    async fn awaits_second_factor(&self, session: &SessionClient) -> Result<bool, NativeError> {
+        let response = session
+            .get_with_header(ACCOUNTS_PATH, "X-Requested-With", "XMLHttpRequest")
+            .await?;
+        // An outage says nothing about the second factor.
+        refuse_outage(&response)?;
+        let location = response
+            .headers()
+            .get(http::header::LOCATION)
+            .and_then(|v| v.to_str().ok());
+        Ok(redirects_to_second_factor(
+            response.status(),
+            location,
+            &self.config.base_url,
+        ))
+    }
+
     async fn get_dashboard(
         &self,
         session: &SessionClient,
@@ -1222,7 +1383,9 @@ impl NativeBourso {
             .headers()
             .get(http::header::LOCATION)
             .and_then(|v| v.to_str().ok());
-        if redirects_to_logout(response.status(), location, &self.config.base_url) {
+        if redirects_to_logout(response.status(), location, &self.config.base_url)
+            || redirects_to_second_factor(response.status(), location, &self.config.base_url)
+        {
             return Err(session_expired());
         }
         Ok(response)
@@ -1297,7 +1460,7 @@ impl NativeBourso {
             .get(http::header::LOCATION)
             .and_then(|v| v.to_str().ok());
         if !redirects_to_identity_selector(response.status(), loc, &self.config.base_url) {
-            let text = read_text(response).await?;
+            let text = read_dashboard(response).await?;
             return Ok((text, false));
         }
 
@@ -1321,7 +1484,7 @@ impl NativeBourso {
         tracing::info!(
             "BoursoBank: switched to the personal identity before reading the dashboard"
         );
-        let text = read_text(after).await?;
+        let text = read_dashboard(after).await?;
         Ok((text, true))
     }
 
@@ -1627,7 +1790,13 @@ impl NativeBourso {
         let (raw_api_url, user_hash) = extract_brs_config(&home).map_err(format_err)?;
         let api_url = validate_api_url(&raw_api_url, &self.config.base_url).map_err(format_err)?;
 
-        let (accounts, third_party) = parse_dashboard(&dashboard_html).map_err(format_err)?;
+        let (accounts, third_party) = parse_dashboard(&dashboard_html).map_err(|exc| {
+            tracing::warn!(
+                "BoursoBank dashboard shape: {}",
+                dashboard_shape(&dashboard_html)
+            );
+            format_err(exc)
+        })?;
         if third_party > 0 {
             tracing::info!(
                 "BoursoBank: skipped {third_party} aggregated third-party account(s) -- out of scope"
@@ -1774,8 +1943,77 @@ struct AppPushChallenge {
     api_url: String,
     user_hash: String,
     resource_id: String,
-    form_state: String,
+    check_params: Map<String, Value>,
+    referer_feature: Option<String>,
     validation_token: String,
+}
+
+fn refuse_outage(dashboard: &reqwest::Response) -> Result<(), NativeError> {
+    let status = dashboard.status();
+    if matches!(
+        status,
+        StatusCode::REQUEST_TIMEOUT | StatusCode::TOO_MANY_REQUESTS
+    ) || status.is_server_error()
+    {
+        tracing::warn!("BoursoBank dashboard failed (HTTP {})", status.as_u16());
+        return Err(NativeError::unavailable(status, dashboard.headers()));
+    }
+    Ok(())
+}
+
+/// The dashboard body, once its status says it is one: an outage is not a format change, and a
+/// redirect none of the known flows handled is named instead of parsed as an empty page.
+async fn read_dashboard(response: reqwest::Response) -> Result<String, NativeError> {
+    refuse_outage(&response)?;
+    let status = response.status();
+    if status != StatusCode::OK {
+        let target = response
+            .headers()
+            .get(http::header::LOCATION)
+            .and_then(|v| v.to_str().ok())
+            .and_then(|location| response.url().join(location).ok())
+            .map(|url| format!(" to {}", redacted_path(&url)))
+            .unwrap_or_default();
+        return Err(format_err(AccountsFormatError::new(
+            FORMAT_CHANGED,
+            format!("Dashboard answered HTTP {}{target}", status.as_u16()),
+        )));
+    }
+    read_text(response).await
+}
+
+/// A URL path fit for the log: no host, no query, and any segment that is not a plain lowercase
+/// word (a token, an id) masked.
+pub fn redacted_path(url: &Url) -> String {
+    url.path()
+        .split('/')
+        .map(|segment| {
+            let plain = segment.len() <= 30
+                && segment
+                    .bytes()
+                    .all(|b| b.is_ascii_lowercase() || b == b'-' || b == b'_');
+            if plain { segment } else { "*" }
+        })
+        .collect::<Vec<_>>()
+        .join("/")
+}
+
+/// What an unreadable dashboard looks like, for the log: its size, its number of account links and
+/// the names of its `data-*` attributes. Never a value or a text, which hold account data.
+pub fn dashboard_shape(html: &str) -> String {
+    let names: BTreeSet<&str> = DATA_ATTRIBUTE_RE
+        .captures_iter(html)
+        .filter_map(|cap| cap.get(1))
+        .map(|name| name.as_str())
+        .collect();
+    let names: Vec<&str> = names.into_iter().take(40).collect();
+    format!(
+        "{} bytes, {} account link(s), sign-in form: {}, data attributes: [{}]",
+        html.len(),
+        html.matches("/compte/").count(),
+        html.contains(PASSWORD_PATH),
+        names.join(", ")
+    )
 }
 
 fn format_err(exc: AccountsFormatError) -> NativeError {

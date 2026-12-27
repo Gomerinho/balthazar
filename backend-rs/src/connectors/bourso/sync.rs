@@ -36,14 +36,16 @@ use crate::ledger::sync_values::{
 };
 use crate::ledger::valuation::{self, SnapshotContext};
 use crate::ledger::{holdings, members, sidecar_import, snapshots};
+use crate::setup_auth::mfa::qr_data_uri;
 
 const BANK: SidecarBank = SidecarBank::Bourso;
 const EXTERNAL_ID_PREFIX: &str = "bourso_";
 const PROVIDER_FAMILY: [&str; 3] = [PROVIDER, "Boursorama", "Boursorama Banque"];
 const MAX_TICKER_LENGTH: usize = 30;
 const AUTH_TIMEOUT: Duration = Duration::from_secs(45);
-/// An app push waits on a human unlocking their phone; the sidecar caps that wait at 120 s.
-const VALIDATION_TIMEOUT: Duration = Duration::from_secs(150);
+/// An app push waits on a human unlocking their phone; the sidecar caps that wait at 240 s.
+const VALIDATION_TIMEOUT: Duration = Duration::from_secs(270);
+const QR_CODE_TIMEOUT: Duration = Duration::from_secs(5);
 /// One home fetch, one dashboard fetch, and one trading call per securities account.
 const ACCOUNTS_TIMEOUT: Duration = Duration::from_secs(90);
 const MAX_SKIPPED: usize = 100;
@@ -439,6 +441,47 @@ pub async fn complete_auth(
             .map(|c| (c.login.as_str(), c.password.as_str())),
     )
     .await
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+struct SidecarQrCode {
+    qr_code: Option<String>,
+}
+
+/// The proximity code as an image, when BoursoBank asks for it.
+#[derive(Debug, Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct QrCodeResponse {
+    pub qr_code_data_uri: Option<String>,
+}
+
+/// Only the member who started the login gets its code. A sidecar that does not know the route
+/// (an older one) or does not answer shows no code, and the wait goes on.
+pub async fn qr_code(
+    state: &AppState,
+    process_id: &str,
+    member_id: i64,
+) -> AppResult<QrCodeResponse> {
+    if pending(state)
+        .get(process_id)
+        .is_none_or(|login| login.member_id != member_id)
+    {
+        return Ok(QrCodeResponse::default());
+    }
+    let answer: Result<SidecarQrCode, SyncError> = client(state)
+        .post(
+            "/qr-code",
+            &json!({ "processId": process_id }),
+            QR_CODE_TIMEOUT,
+            "Could not read the BoursoBank QR code",
+            None,
+        )
+        .await;
+    let code = answer.ok().and_then(|answer| answer.qr_code);
+    Ok(QrCodeResponse {
+        qr_code_data_uri: code.as_deref().map(qr_data_uri).transpose()?,
+    })
 }
 
 pub async fn queue_sync(state: &AppState, member_id: i64) -> AppResult<SessionStatusResponse> {

@@ -1771,6 +1771,7 @@ handlers.set(key('POST', '/bourso/auth/initiate'), () => ({
   processId: null, mfaRequired: false, mfaType: null,
 }))
 handlers.set(key('POST', '/bourso/auth/complete'), () => demoBoursoStatus)
+handlers.set(key('POST', '/bourso/auth/qr-code'), () => ({ qrCodeDataUri: null }))
 handlers.set(key('POST', '/bourso/sync'), () => demoBoursoStatus)
 handlers.set(key('DELETE', '/bourso/session'), () => null)
 

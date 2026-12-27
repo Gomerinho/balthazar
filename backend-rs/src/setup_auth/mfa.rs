@@ -234,7 +234,7 @@ fn otpauth_uri(issuer: &str, account: &str, secret: &str) -> String {
     )
 }
 
-fn qr_data_uri(uri: &str) -> AppResult<String> {
+pub(crate) fn qr_data_uri(uri: &str) -> AppResult<String> {
     let code =
         qrcode::QrCode::new(uri.as_bytes()).map_err(|_| mfa_error("Failed to generate QR code"))?;
     let image = code

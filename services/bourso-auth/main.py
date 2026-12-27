@@ -86,8 +86,10 @@ DISMISS_NOTICE_PATH = "/ignorer-bloquante/"
 
 PENDING_TTL_SECONDS = 600
 # A push has to be approved by a human on their phone. Stay under the Java
-# adapter's 150 s validation timeout so the sidecar is always the one to give up.
-APP_VALIDATION_TIMEOUT_SECONDS = 120
+# adapter's 270 s validation timeout so the sidecar is always the one to give up.
+# BoursoBank's own page waits ten minutes; four leave time to scan the proximity
+# QR code.
+APP_VALIDATION_TIMEOUT_SECONDS = 240
 APP_VALIDATION_POLL_SECONDS = 2.0
 REQUEST_TIMEOUT_SECONDS = 30.0
 MAX_MOVEMENT_PAGES = 20
@@ -212,6 +214,18 @@ class InitiateResponse(BaseModel):
     mfaRequired: bool
     mfaType: str | None
     sessionState: str | None
+
+
+class QrCodeRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    processId: str = Field(min_length=1, max_length=100)
+
+
+class QrCodeResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    qrCode: str | None
 
 
 class SessionResponse(BaseModel):
@@ -477,7 +491,26 @@ def _json_success(response: httpx.Response) -> bool:
     return isinstance(payload, dict) and payload.get("success") is True
 
 
-async def _await_app_push(client: httpx.AsyncClient, state: dict[str, Any]) -> bool:
+# The proximity QR code of each validation in progress, by process id.
+_qr_codes: dict[str, str] = {}
+# What the largest QR code holds at the error correction level Picsou draws (M).
+MAX_QR_CODE_LENGTH = 2_331
+
+
+def proximity_qr_code(response: httpx.Response) -> str | None:
+    """The code BoursoBank's page shows when the phone does not seem to be near
+    the device signing in: scanning it with the app proves that it is."""
+    try:
+        payload = response.json()
+    except ValueError:
+        return None
+    code = payload.get("qrcode") if isinstance(payload, dict) else None
+    if not isinstance(code, str) or not 0 < len(code) <= MAX_QR_CODE_LENGTH:
+        return None
+    return code
+
+
+async def _await_app_push(client: httpx.AsyncClient, state: dict[str, Any], process_id: str) -> bool:
     """Poll the challenge endpoint the way BoursoBank's own page does."""
     deadline = time.monotonic() + APP_VALIDATION_TIMEOUT_SECONDS
     check_url = (
@@ -492,6 +525,8 @@ async def _await_app_push(client: httpx.AsyncClient, state: dict[str, Any]) -> b
         )
         if response.status_code == 200 and _json_success(response):
             return True
+        if response.status_code == 200 and (code := proximity_qr_code(response)):
+            _qr_codes[process_id] = code
         await asyncio.sleep(APP_VALIDATION_POLL_SECONDS)
     return False
 
@@ -627,6 +662,25 @@ def redirects_to_identity_selector(response: httpx.Response) -> bool:
     return target.host == httpx.URL(BASE_URL).host and target.path.rstrip("/") == IDENTITY_SELECTOR_PATH
 
 
+def redirects_to_second_factor(response: httpx.Response) -> bool:
+    if not response.is_redirect:
+        return False
+    target = httpx.URL(BASE_URL).join(response.headers.get("location", ""))
+    return target.host == httpx.URL(BASE_URL).host and (
+        target.path == SECURISATION_PATH or target.path.startswith(f"{SECURISATION_PATH}/")
+    )
+
+
+async def _awaits_second_factor(client: httpx.AsyncClient) -> bool:
+    """The home page carries the signed-in marker before the second factor is
+    given: only the accounts page tells, by redirecting to the validation."""
+    response = await _request_dashboard(client)
+    # An outage says nothing about the second factor.
+    if response.status_code in (408, 429) or response.status_code >= 500:
+        raise upstream_unavailable(response.status_code, has_retry_after="retry-after" in response.headers)
+    return redirects_to_second_factor(response)
+
+
 def redirects_to_profile_notice(response: httpx.Response) -> bool:
     if not response.is_redirect:
         return False
@@ -643,8 +697,15 @@ def notice_dismiss_link(page: str) -> str | None:
     return None
 
 
-async def _get_dashboard(client: httpx.AsyncClient) -> httpx.Response:
+async def _request_dashboard(client: httpx.AsyncClient) -> httpx.Response:
     return await client.get(ACCOUNTS_PATH, headers={"X-Requested-With": "XMLHttpRequest"})
+
+
+async def _get_dashboard(client: httpx.AsyncClient) -> httpx.Response:
+    response = await _request_dashboard(client)
+    if redirects_to_second_factor(response):
+        raise HTTPException(status_code=401, detail="SESSION_EXPIRED")
+    return response
 
 
 async def _dismiss_profile_notice(client: httpx.AsyncClient, response: httpx.Response) -> httpx.Response:
@@ -914,7 +975,8 @@ async def initiate(req: InitiateRequest) -> dict:
         await _login(client, req.customerId, req.password)
         home = await _home(client)
 
-        if _LOGGED_IN_MARKER in home:
+        signed_in = _LOGGED_IN_MARKER in home
+        if signed_in and not await _awaits_second_factor(client):
             return {
                 "processId": None,
                 "mfaRequired": False,
@@ -922,7 +984,7 @@ async def initiate(req: InitiateRequest) -> dict:
                 "sessionState": serialize_cookies(client),
             }
 
-        if SECURISATION_PATH not in home:
+        if not signed_in and SECURISATION_PATH not in home:
             if is_fraud_education_page(home):
                 # The password was accepted (login POST 302) but BoursoBank
                 # wants the account holder to acknowledge its fraud-prevention
@@ -972,11 +1034,16 @@ async def complete(req: CompleteRequest) -> dict:
 
     client: httpx.AsyncClient = state["client"]
     try:
-        if not await _await_app_push(client, state):
+        if not await _await_app_push(client, state, req.processId):
             raise HTTPException(status_code=408, detail="APP_VALIDATION_TIMEOUT")
         await _confirm_validation(client, state["validationToken"])
         if _LOGGED_IN_MARKER not in await _home(client):
             raise HTTPException(status_code=502, detail="UPSTREAM_FORMAT_CHANGED")
+        if await _awaits_second_factor(client):
+            raise AccountsFormatError(
+                "UPSTREAM_FORMAT_CHANGED",
+                "The accounts still ask for the second factor after the app validation",
+            )
         return {"sessionState": serialize_cookies(client)}
     except AccountsFormatError as exc:
         log.warning("BoursoBank validation rejected (code=%s): %s", exc.code, exc)
@@ -990,7 +1057,13 @@ async def complete(req: CompleteRequest) -> dict:
         log.exception("Unexpected BoursoBank authentication completion failure")
         raise HTTPException(status_code=500, detail="INTERNAL_ERROR") from exc
     finally:
+        _qr_codes.pop(req.processId, None)
         await _dispose_pending_state(state)
+
+
+@app.post("/qr-code", response_model=QrCodeResponse)
+async def qr_code(req: QrCodeRequest) -> dict:
+    return {"qrCode": _qr_codes.get(req.processId)}
 
 
 @app.post("/accounts", response_model=AccountsResponse)

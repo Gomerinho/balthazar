@@ -175,7 +175,11 @@ to execute. That keeps this sidecar a tenth the size of the Playwright ones.
    Anything but a 302 is a failure; the two known French error strings map to
    `INVALID_CREDENTIALS`.
 5. `GET /` — `href="/se-deconnecter"` means signed in, `/securisation` means a
-   second factor.
+   second factor. The signed-in marker is not enough: the home page can carry it while the
+   accounts request still answers `302 → /securisation` (seen live on 2026-12-27). The sign-in
+   therefore probes the accounts page and asks for the app push when it redirects there. After
+   the push it probes again, and hands out no session if the redirect is still there. During a
+   sync the same redirect is `SESSION_EXPIRED`.
 
 #### The second factor is app-push only
 
@@ -183,8 +187,19 @@ to execute. That keeps this sidecar a tenth the size of the Playwright ones.
 `resourceId` and `formState` out of the HTML-escaped
 `data-strong-authentication-payload`, fires
 `POST {API_URL}/fr-FR/_user_/_{hash}_/session/challenge/startwebtoapp/{id}` to
-send the push, then polls `checkwebtoapp` for up to 120 s exactly as
+send the push, then polls `checkwebtoapp` for up to 240 s as
 BoursoBank's own page does, and finally re-submits `/securisation/validation`.
+
+When BoursoBank does not see the phone near the device signing in (here the Picsou server), the app
+refuses and `checkwebtoapp` answers `{success: false, qrcode, wording}`. The connector keeps that code
+in memory while `/complete` waits. `POST /api/bourso/auth/qr-code`, polled by the panel, returns it as
+an image to the member who started the login, and nobody else. Scanning it with the app proves the
+phone is near. The code is never logged, and is forgotten when the wait ends.
+A reverse proxy in front of Picsou needs a read timeout above 270 s on `/api/bourso/auth/complete`. How the bank measures
+the distance is unknown. The check posts back every
+parameter the page carries and its `API_REFERER_FEATURE_ID`, as the bank's script does, and the log
+keeps the field names of each new answer, never a value. The answer's shape comes from the bank's own page script (2026-12-27), not
+from a captured exchange.
 
 An SMS or e-mail prompt surfaces as `MFA_TYPE_UNSUPPORTED` — a typed, translated
 error telling the user to switch to app validation — rather than as a
@@ -244,6 +259,15 @@ one served again after postponing, fails with `UPSTREAM_FORMAT_CHANGED` and a
 message naming the notice, instead of `Dashboard carried no account section`.
 The page shape comes from a real card renewal notice; the tests use a synthetic
 one.
+
+#### An unreadable dashboard
+
+In the in-process connector (`backend-rs/src/native_sidecars/bourso`), a dashboard answering 408,
+429 or 5xx reports `UPSTREAM_UNAVAILABLE`. Any other status than 200 stays
+`UPSTREAM_FORMAT_CHANGED`, and the log names the status and the redirect path, with every segment
+that is not a plain lowercase word masked. A 200 page that does not parse logs its shape: size,
+number of account links, whether it is the sign-in form, and the names of its `data-*` attributes,
+never their values. The Python sidecar does not have these diagnostics.
 
 #### Several identities on one access
 
@@ -490,7 +514,7 @@ origin only and never requests the logout page: a redirect there, from any page,
   break are unit-testable
 - `services/bourso-auth/fixtures.py` — the real SVGs and a real captured dashboard
 - `backend-rs/src/ledger/sidecar.rs`, `backend-rs/src/ledger/sidecar.rs`
-- `backend-rs/src/connectors/bourso/sync.rs` — 45 s auth / 150 s validation / 90 s accounts
+- `backend-rs/src/connectors/bourso/sync.rs` — 45 s auth / 270 s validation / 90 s accounts
 - `backend-rs/src/connectors/bourso/sync.rs` — job state machine, validation, atomic persistence
 - `backend-rs/src/connectors/bourso/mod.rs` — `/api/bourso/*`
 - `backend-rs/src/connectors/sidecar/session.rs`, `backend-rs/src/connectors/sidecar/session.rs` (shared, see the [ADR](../decisions/2026-11-02-one-sidecar-session-table.md))

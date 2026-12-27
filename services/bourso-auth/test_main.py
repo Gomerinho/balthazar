@@ -22,16 +22,24 @@ from fixtures import DASHBOARD_HTML, MOVEMENTS_HTML, PER_HTML, PER_ID, RIB_HTML,
 from main import (
     BASE_URL,
     AccountsRequest,
+    CompleteRequest,
+    InitiateRequest,
+    QrCodeRequest,
     SkippedAccount,
     _collect_accounts,
     _json_success,
     _strong_auth_params,
+    complete,
     extract_brs_config,
     extract_form_token,
+    initiate,
     is_fraud_education_page,
     notice_dismiss_link,
+    proximity_qr_code,
+    qr_code,
     redirects_to_identity_selector,
     redirects_to_profile_notice,
+    redirects_to_second_factor,
     restore_cookies,
     serialize_cookies,
 )
@@ -970,6 +978,126 @@ class ProfileNoticeFlowTest(unittest.IsolatedAsyncioTestCase):
             "/ignorer-bloquante/x?a=1&b=2",
         )
         self.assertIsNone(notice_dismiss_link(notice_html(postponable=False)))
+
+
+class ProximityQrCodeTest(unittest.IsolatedAsyncioTestCase):
+    async def test_the_code_is_readable_while_waiting_and_forgotten_after(self):
+        seen = []
+        answers = [{"success": False}, {"success": False, "qrcode": "proof-1"}, {"success": True}]
+
+        def handler(request):
+            if request.url.path.endswith("/checkwebtoapp/res-7"):
+                return httpx.Response(200, json=answers.pop(0))
+            return httpx.Response(200, text=HOME_HTML)
+
+        async def look(_seconds):
+            seen.append((await qr_code(QrCodeRequest(processId="p")))["qrCode"])
+
+        state = {
+            "client": httpx.AsyncClient(base_url=BASE_URL, transport=httpx.MockTransport(handler)),
+            "created_at": time.time(),
+            "apiUrl": API_URL,
+            "userHash": USER_HASH,
+            "resourceId": "res-7",
+            "formState": "fs",
+            "validationToken": "val",
+        }
+        with (
+            mock.patch("main._pending.take", mock.AsyncMock(return_value=state)),
+            mock.patch("main.asyncio.sleep", look),
+        ):
+            await complete(CompleteRequest(processId="p"))
+        self.assertEqual(seen, [None, "proof-1"])
+        self.assertIsNone((await qr_code(QrCodeRequest(processId="p")))["qrCode"])
+
+    def test_only_a_plausible_code_is_kept(self):
+        for body, expected in (
+            ({"qrcode": "abc"}, "abc"),
+            ({"qrcode": ""}, None),
+            ({"qrcode": 3}, None),
+            ({"qrcode": "x" * 2332}, None),
+            ([], None),
+        ):
+            self.assertEqual(proximity_qr_code(httpx.Response(200, json=body)), expected)
+        self.assertIsNone(proximity_qr_code(httpx.Response(200, text="<html>")))
+
+
+class SecondFactorTest(unittest.IsolatedAsyncioTestCase):
+    """The home page looks signed in while the accounts still redirect to /securisation."""
+
+    def client(self, location="/securisation"):
+        def handler(request):
+            if request.url.path == "/":
+                return httpx.Response(200, text=HOME_HTML)
+            return httpx.Response(302, headers={"Location": location})
+
+        return httpx.AsyncClient(base_url=BASE_URL, transport=httpx.MockTransport(handler))
+
+    async def test_the_accounts_report_an_expired_session(self):
+        async with self.client() as client:
+            with self.assertRaises(HTTPException) as caught:
+                await _collect_accounts(client, today=TODAY)
+        self.assertEqual((caught.exception.status_code, caught.exception.detail), (401, "SESSION_EXPIRED"))
+
+    async def test_the_sign_in_asks_for_the_app_push(self):
+        client = self.client()
+        push = mock.AsyncMock(return_value={"validationToken": "val"})
+        with (
+            mock.patch("main._new_client", return_value=client),
+            mock.patch("main._login", mock.AsyncMock()),
+            mock.patch("main._start_app_push", push),
+            mock.patch("main._await_app_push", mock.AsyncMock(return_value=True)),
+            mock.patch("main._confirm_validation", mock.AsyncMock()),
+        ):
+            answer = await initiate(InitiateRequest(customerId="12345678", password="1234"))
+            self.assertTrue(answer["mfaRequired"])
+            self.assertIsNone(answer["sessionState"])
+            # Still redirected once validated: no session is handed out.
+            with self.assertRaises(HTTPException) as caught:
+                await complete(CompleteRequest(processId=answer["processId"]))
+        self.assertEqual(caught.exception.detail, "UPSTREAM_FORMAT_CHANGED")
+
+    async def test_a_redirect_met_after_a_notice_reports_an_expired_session(self):
+        dismissed = []
+
+        def handler(request):
+            path = request.url.path
+            if path == DISMISS_PATH:
+                dismissed.append(path)
+            if path == "/dashboard/liste-comptes":
+                location = "/securisation" if dismissed else NOTICE_PATH
+                return httpx.Response(302, headers={"Location": location})
+            return httpx.Response(200, text=notice_html() if path == NOTICE_PATH else HOME_HTML)
+
+        async with httpx.AsyncClient(base_url=BASE_URL, transport=httpx.MockTransport(handler)) as client:
+            with self.assertRaises(HTTPException) as caught:
+                await _collect_accounts(client, today=TODAY)
+        self.assertEqual(caught.exception.detail, "SESSION_EXPIRED")
+
+    async def test_an_outage_of_the_accounts_hands_out_no_session(self):
+        client = httpx.AsyncClient(
+            base_url=BASE_URL,
+            transport=httpx.MockTransport(
+                lambda request: httpx.Response(200 if request.url.path == "/" else 503, text=HOME_HTML)
+            ),
+        )
+        with (
+            mock.patch("main._new_client", return_value=client),
+            mock.patch("main._login", mock.AsyncMock()),
+            self.assertRaises(HTTPException) as caught,
+        ):
+            await initiate(InitiateRequest(customerId="12345678", password="1234"))
+        self.assertEqual(caught.exception.detail, "UPSTREAM_UNAVAILABLE")
+
+    def test_only_the_banks_own_validation_page_counts(self):
+        for location, expected in (
+            ("/securisation", True),
+            ("/securisation/validation", True),
+            ("/securisation-x", False),
+            ("https://evil.example/securisation", False),
+        ):
+            response = httpx.Response(302, headers={"Location": location})
+            self.assertEqual(redirects_to_second_factor(response), expected, location)
 
 
 class FraudEducationPageTest(unittest.TestCase):
