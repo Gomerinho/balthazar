@@ -1569,7 +1569,7 @@ impl WalletPrices for MarketWalletPrices {
         // The bare ticker names a coin CoinGecko prices; Yahoo serves it as a currency pair.
         let pair = match ticker {
             // Unknown to Yahoo: CoinGecko, whose public API stops a year back.
-            "MPS" => return self.coingecko.historical_prices_eur(ticker, from, to).await,
+            "MPS" | "PSOL" => return self.coingecko.historical_prices_eur(ticker, from, to).await,
             // Unknown to Yahoo too, but a Swiss franc stablecoin.
             "ZCHF" => "CHFEUR=X".to_owned(),
             _ => format!("{ticker}-EUR"),

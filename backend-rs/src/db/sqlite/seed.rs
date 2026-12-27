@@ -83,6 +83,7 @@ const CURATED_CRYPTO_ASSETS: &[(&str, &str, &str)] = &[
     ("CRO", "crypto-com-chain", "Cronos"),
     ("ZCHF", "frankencoin", "Frankencoin"),
     ("MPS", "mt-pelerin-shares", "Mt Pelerin Shares"),
+    ("PSOL", "phantom-staked-sol", "Phantom Staked SOL"),
 ];
 
 type MerchantBrandSeed = (
@@ -1432,7 +1433,7 @@ mod tests {
             })
             .unwrap();
         assert_eq!(counts_first.0, 9);
-        assert_eq!(counts_first.1, 52);
+        assert_eq!(counts_first.1, 53);
         assert_eq!(counts_first.2, 137);
         assert!(counts_first.3 > 137);
 

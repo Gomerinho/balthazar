@@ -1890,6 +1890,7 @@ const SOL_OWNER: &str = "So1anaTestAddress1111111111111111111111111";
 const SOL_USDC_ACCOUNT: &str = "UsdcAccount111111111111111111111111111111";
 const SOL_OTHER: &str = "0ther11111111111111111111111111111111111";
 const USDC_MINT: &str = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
+const PSOL_MINT: &str = "pSo1f9nQXWgXibFtKf7NWYxb5enAM4qfP6UJSiXRQfL";
 
 /// A transaction of a January day: the wallet's lamports and its USDC account, before and after.
 fn lamport_tx(day: u32, keys: &[&str], sol: (i64, i64), usdc: Option<(i64, i64)>) -> Value {
@@ -1925,6 +1926,16 @@ async fn solana_chain(
     listed: &[(&str, &[&str])],
     txs: &[(&str, Value)],
 ) {
+    solana_chain_holding(h, lamports, json!([]), listed, txs).await;
+}
+
+async fn solana_chain_holding(
+    h: &Harness,
+    lamports: i64,
+    token_accounts: Value,
+    listed: &[(&str, &[&str])],
+    txs: &[(&str, Value)],
+) {
     h.chain.reset().await;
     let answer = |wanted: Value, result: Value| {
         Mock::given(method("POST"))
@@ -1937,7 +1948,7 @@ async fn solana_chain(
         .await;
     answer(
         json!({"method": "getTokenAccountsByOwner"}),
-        json!({"value": []}),
+        json!({"value": token_accounts}),
     )
     .mount(&h.chain)
     .await;
@@ -2029,6 +2040,67 @@ async fn a_solana_wallet_imports_sol_fees_and_the_tokens_of_a_closed_account() {
         .count();
     assert_eq!(read, 0);
     assert_eq!(rows(&h, id).await.len(), 6);
+}
+
+#[tokio::test]
+async fn a_solana_wallet_imported_before_phantom_staked_sol_was_known_gains_it() {
+    let h = Harness::new().await;
+    let mut staked = lamport_tx(
+        11,
+        &[SOL_OWNER, SOL_USDC_ACCOUNT],
+        (3_000_000_000, 1_000_000_000),
+        Some((0, 1_500_000_000)),
+    );
+    for side in ["preTokenBalances", "postTokenBalances"] {
+        staked["meta"][side][0]["mint"] = json!(PSOL_MINT);
+        staked["meta"][side][0]["uiTokenAmount"]["decimals"] = json!(9);
+    }
+    let received = lamport_tx(10, &[SOL_OTHER, SOL_OWNER], (0, 3_000_000_000), None);
+    // What an unknown mint amounts to: no token balance is read.
+    let mut unknown = staked.clone();
+    unknown["meta"]["preTokenBalances"] = json!([]);
+    unknown["meta"]["postTokenBalances"] = json!([]);
+    let before = [("received", received.clone()), ("staked", unknown)];
+    let txs = [("received", received), ("staked", staked)];
+    let listed: [(&str, &[&str]); 2] = [
+        (SOL_OWNER, &["staked", "received"]),
+        (SOL_USDC_ACCOUNT, &["staked"]),
+    ];
+    let held = json!([{
+        "pubkey": SOL_USDC_ACCOUNT,
+        "account": {"data": {"parsed": {"info": {
+            "mint": PSOL_MINT,
+            "tokenAmount": {"amount": "1500000000", "decimals": 9, "uiAmountString": "1.5"}
+        }}}}
+    }]);
+    solana_chain(&h, 1_000_000_000, &listed, &before).await;
+    h.steady_prices(&[("SOL", "100", EVERY_DAY), ("PSOL", "120", EVERY_DAY)]);
+
+    let id = add_settled(&h, "SOLANA", SOL_OWNER).await;
+    assert_eq!(rows(&h, id).await.len(), 2);
+
+    solana_chain_holding(&h, 1_000_000_000, held.clone(), &listed, &txs).await;
+    resync(&h).await;
+    h.settle().await;
+
+    assert_eq!(
+        h.holdings(id).await,
+        vec![("PSOL".into(), d("1.5")), ("SOL".into(), d("1"))]
+    );
+    assert_eq!(h.snapshot(id).await, Some(d("280")));
+    assert_eq!(rows(&h, id).await.len(), 3);
+
+    // The stored PSOL row counts towards the balances: nothing is read again.
+    solana_chain_holding(&h, 1_000_000_000, held, &listed, &txs).await;
+    resync(&h).await;
+    h.settle().await;
+    let requests = h.chain.received_requests().await.expect("recorded");
+    assert!(
+        !requests
+            .iter()
+            .any(|r| String::from_utf8_lossy(&r.body).contains("\"getTransaction\""))
+    );
+    assert_eq!(rows(&h, id).await.len(), 3);
 }
 
 #[tokio::test]

@@ -1,4 +1,4 @@
-//! SolanaWalletAdapter: SOL from getBalance plus the known SPL stablecoins.
+//! SolanaWalletAdapter: SOL from getBalance plus the known SPL tokens.
 
 use rust_decimal::Decimal;
 use serde_json::{Value, json};
@@ -10,13 +10,23 @@ pub(super) const SPL_TOKEN_PROGRAM_ID: &str = "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9
 const LAMPORTS_SCALE: u32 = 9;
 
 /// Mints we can price; an unknown mint has no EUR value and is skipped.
+const KNOWN_MINTS: [(&str, &str); 4] = [
+    ("EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v", "USDC"),
+    ("HzwqbKZw8HxMN6bF2yFZNrht3c2iXXzpKcFu7uBEDKtr", "EURC"),
+    ("Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB", "USDT"),
+    ("pSo1f9nQXWgXibFtKf7NWYxb5enAM4qfP6UJSiXRQfL", "PSOL"),
+];
+
 pub(super) fn known_mint(mint: &str) -> Option<&'static str> {
-    match mint {
-        "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v" => Some("USDC"),
-        "HzwqbKZw8HxMN6bF2yFZNrht3c2iXXzpKcFu7uBEDKtr" => Some("EURC"),
-        "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB" => Some("USDT"),
-        _ => None,
-    }
+    KNOWN_MINTS
+        .iter()
+        .find(|(known, _)| *known == mint)
+        .map(|(_, ticker)| *ticker)
+}
+
+/// Every ticker a Solana wallet can hold.
+pub(super) fn tickers() -> impl Iterator<Item = &'static str> {
+    std::iter::once("SOL").chain(KNOWN_MINTS.iter().map(|(_, ticker)| *ticker))
 }
 
 pub async fn fetch_balances(
