@@ -41,7 +41,12 @@ struct Wallet<'a> {
     address: String,
 }
 
-pub async fn import(app: &AppState, wallet_id: i64, member_id: i64) -> Result<(), String> {
+pub async fn import(
+    app: &AppState,
+    wallet_id: i64,
+    member_id: i64,
+    covered: bool,
+) -> Result<(), String> {
     let Some((address, rows)) = history::stored(app, wallet_id, member_id)
         .await
         .map_err(|e| e.to_string())?
@@ -53,7 +58,7 @@ pub async fn import(app: &AppState, wallet_id: i64, member_id: i64) -> Result<()
         address,
     };
     let movements = wallet.movements(&rows).await?;
-    history::write(app, wallet_id, member_id, movements, true).await
+    history::write(app, wallet_id, member_id, movements, covered).await
 }
 
 fn lamports(raw: i128) -> Result<Decimal, String> {

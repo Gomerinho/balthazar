@@ -1,4 +1,5 @@
-//! SolanaWalletAdapter: SOL from getBalance plus the known SPL tokens.
+//! SolanaWalletAdapter: SOL from getBalance and the wallet's stake accounts, plus the known SPL
+//! tokens.
 
 use rust_decimal::Decimal;
 use serde_json::{Value, json};
@@ -7,6 +8,9 @@ use super::rpc::{self, WalletBalance, WalletError, as_long, parse_decimal, text_
 use crate::AppState;
 
 pub(super) const SPL_TOKEN_PROGRAM_ID: &str = "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA";
+const STAKE_PROGRAM_ID: &str = "Stake11111111111111111111111111111111111111";
+/// Where a stake account stores its withdrawer, the one who owns the funds.
+const WITHDRAWER_OFFSET: u32 = 44;
 const LAMPORTS_SCALE: u32 = 9;
 
 /// Mints we can price; an unknown mint has no EUR value and is skipped.
@@ -29,13 +33,18 @@ pub(super) fn tickers() -> impl Iterator<Item = &'static str> {
     std::iter::once("SOL").chain(KNOWN_MINTS.iter().map(|(_, ticker)| *ticker))
 }
 
+/// The balances, and whether the transaction history explains them all: it does not read stake
+/// accounts.
 pub async fn fetch_balances(
     state: &AppState,
     address: &str,
-) -> Result<Vec<WalletBalance>, WalletError> {
-    let mut balances = vec![fetch_sol(state, address).await?];
+) -> Result<(Vec<WalletBalance>, bool), WalletError> {
+    let mut sol = fetch_sol(state, address).await?;
+    let staked = fetch_staked(state, address).await?;
+    sol.amount += staked;
+    let mut balances = vec![sol];
     balances.extend(fetch_spl_tokens(state, address).await?);
-    Ok(balances)
+    Ok((balances, staked.is_zero()))
 }
 
 async fn call(state: &AppState, request: &Value) -> Result<Option<Value>, WalletError> {
@@ -63,6 +72,35 @@ async fn fetch_sol(state: &AppState, address: &str) -> Result<WalletBalance, Wal
         "SOL",
         Decimal::from_i128_with_scale(i128::from(lamports), LAMPORTS_SCALE),
     ))
+}
+
+/// The SOL in every stake account the wallet can withdraw from, whatever its delegation state.
+async fn fetch_staked(state: &AppState, address: &str) -> Result<Decimal, WalletError> {
+    let request = json!({
+        "jsonrpc": "2.0",
+        "id": 3,
+        "method": "getProgramAccounts",
+        "params": [STAKE_PROGRAM_ID, {
+            "encoding": "base64",
+            "dataSlice": {"offset": 0, "length": 0},
+            "filters": [{"memcmp": {"offset": WITHDRAWER_OFFSET, "bytes": address}}],
+        }],
+    });
+    let response = call(state, &request).await?.unwrap_or(Value::Null);
+    let context = "Solana getProgramAccounts";
+    let unreadable = || WalletError::rpc(format!("{context}: unreadable stake accounts"));
+    let accounts = rpc::require_result(&response, context)?
+        .as_array()
+        .ok_or_else(unreadable)?;
+    let mut lamports: i128 = 0;
+    for account in accounts {
+        let held = account
+            .pointer("/account/lamports")
+            .and_then(Value::as_u64)
+            .ok_or_else(unreadable)?;
+        lamports += i128::from(held);
+    }
+    Decimal::try_from_i128_with_scale(lamports, LAMPORTS_SCALE).map_err(|_| unreadable())
 }
 
 /// One balance per non-zero, recognised SPL token symbol (multiple token accounts of the same

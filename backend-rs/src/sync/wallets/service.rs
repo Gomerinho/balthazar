@@ -117,11 +117,13 @@ pub async fn add_wallet(
 /// What one asks of a wallet's history import, gathered by the balance sync.
 enum History {
     Bitcoin(bitcoin::Scan),
-    /// Whether the history networks explain the whole wallet.
+    /// `covered`: whether the history explains the whole wallet.
     Evm {
         covered: bool,
     },
-    Solana,
+    Solana {
+        covered: bool,
+    },
 }
 
 /// The longest a background import may take.
@@ -130,20 +132,21 @@ const BACKGROUND_BUDGET: Duration = Duration::from_secs(600);
 /// Runs once the balance sync has committed; it only logs its failures. Reading an EVM or Solana
 /// past takes minutes, so those run in the background.
 async fn import_history(state: &AppState, wallet_id: i64, member_id: i64, prepared: &Prepared) {
-    let covered = match &prepared.history {
+    let (solana, covered) = match &prepared.history {
         History::Bitcoin(scan) => {
             return bitcoin_history::import(state, wallet_id, member_id, scan).await;
         }
-        History::Evm { covered } => Some(*covered),
-        History::Solana => None,
+        History::Evm { covered } => (false, *covered),
+        History::Solana { covered } => (true, *covered),
     };
     let task_state = state.clone();
     state.sync.wallets.spawn_history(wallet_id, async move {
         let state = &task_state;
         let import = async {
-            match covered {
-                Some(covered) => evm_history::import(state, wallet_id, member_id, covered).await,
-                None => solana_history::import(state, wallet_id, member_id).await,
+            if solana {
+                solana_history::import(state, wallet_id, member_id, covered).await
+            } else {
+                evm_history::import(state, wallet_id, member_id, covered).await
             }
         };
         let outcome = tokio::time::timeout(BACKGROUND_BUDGET, import)
@@ -321,10 +324,10 @@ async fn fetch_balances(
             let scan = bitcoin::scan(state, address).await?;
             (scan.balances(), History::Bitcoin(scan))
         }
-        Chain::Solana => (
-            solana::fetch_balances(state, address).await?,
-            History::Solana,
-        ),
+        Chain::Solana => {
+            let (balances, covered) = solana::fetch_balances(state, address).await?;
+            (balances, History::Solana { covered })
+        }
     })
 }
 
