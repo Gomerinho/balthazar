@@ -15,6 +15,8 @@ mod service;
 mod solana;
 mod solana_history;
 
+pub(crate) use history::KIND_REWARD;
+
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, RwLock};
 

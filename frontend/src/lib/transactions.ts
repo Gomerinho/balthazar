@@ -65,6 +65,8 @@ export function transactionDescription(
   accountProvider?: string | null,
 ): string {
   if (isCorumLifeOperation(transaction, accountProvider)) return corumLifeOperationLabel(transaction, translate)
+  // Its value counts as a purchase price, but nothing was bought.
+  if (transaction.type === 'STAKING_REWARD') return transaction.description
   if (!transaction.isManual || !transaction.ticker?.trim() || transaction.name?.trim() || transaction.txType == null) {
     return transaction.description
   }

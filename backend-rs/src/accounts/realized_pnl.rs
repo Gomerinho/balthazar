@@ -12,10 +12,11 @@ use crate::AppState;
 use crate::auth::Auth;
 use crate::error::AppResult;
 use crate::http::json::Path;
+use crate::ledger::accounts;
 use crate::ledger::decimal::{HALF_UP, divide, set_scale};
+use crate::ledger::holding_compute::{is_crypto_withdrawal, position_rows};
 use crate::ledger::model::{Transaction, TransactionType};
 use crate::ledger::sync_values::java_is_blank;
-use crate::ledger::{accounts, transactions};
 use crate::routes::Routes;
 
 const SCALE: u32 = 8;
@@ -88,7 +89,8 @@ struct Realized {
 
 /// The moving-average pass. Each BUY adds qty x price + fees to the ticker's pool; each SELL
 /// realizes (qty x price - fees) - avgCost x qty. An over-sell costs only what was held and
-/// flags the ticker.
+/// flags the ticker. Crypto sent to another wallet takes its share of the pool with it and
+/// realizes nothing.
 pub fn compute(currency: String, stream: &[Transaction]) -> RealizedPnlResponse {
     let mut held: HashMap<&str, Decimal> = HashMap::new();
     let mut pool: HashMap<&str, Decimal> = HashMap::new();
@@ -134,11 +136,14 @@ pub fn compute(currency: String, stream: &[Transaction]) -> RealizedPnlResponse 
         let cost_out = scale(avg_cost * costed);
         let proceeds = scale(qty * price - fees);
         let realized = scale(proceeds - cost_out);
-        if over_sell {
+        if over_sell && !is_crypto_withdrawal(tx) {
             warnings.insert(ticker);
         }
         held.insert(ticker, non_negative(held_qty - qty));
         pool.insert(ticker, non_negative(pool_value - cost_out));
+        if is_crypto_withdrawal(tx) {
+            continue;
+        }
 
         lots.push(ClosedLot {
             ticker: ticker.to_owned(),
@@ -190,11 +195,6 @@ async fn realized_pnl(
     Path(id): Path<i64>,
 ) -> AppResult<axum::Json<RealizedPnlResponse>> {
     let account = accounts::get_or_throw(&state.db, id, auth.member_id).await?;
-    let stream = transactions::find_by_account_and_tx_types(
-        &state.db,
-        id,
-        &[TransactionType::Buy, TransactionType::Sell],
-    )
-    .await?;
+    let stream = position_rows(&state.db, id).await?;
     Ok(axum::Json(compute(account.currency, &stream)))
 }

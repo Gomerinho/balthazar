@@ -151,4 +151,17 @@ describe('ImportTransactionsModal', () => {
     expect(await screen.findByText('import.rowsSkipped')).toBeInTheDocument()
     expect(screen.getByText(/Date illisible/)).toBeInTheDocument()
   })
+
+  it('imports a recognised Finary Crypto export with nothing to map', async () => {
+    previewMutate.mockResolvedValue({ ...PREVIEW, mode: 'FINARY_CRYPTO' })
+    executeMutate.mockResolvedValue({ imported: 1, skipped: 0, errors: [], duplicates: 0 })
+    render(<ImportTransactionsModal open onOpenChange={vi.fn()} accountId={2} />)
+
+    uploadFile()
+
+    expect(await screen.findByText('import.finaryCryptoHint')).toBeInTheDocument()
+    expect(screen.queryByText('import.mapColumns')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByText('import.import'))
+    expect(await screen.findByText('import.rowsImported')).toBeInTheDocument()
+  })
 })

@@ -3,9 +3,10 @@
 //! guesses the dialect and the column mapping and keeps the file under a token bound to the
 //! account; phase two re-reads it with the confirmed dialect. The account type picks the mode: a
 //! manual investment account gets one BUY/SELL row per line, every other account the cash lines
-//! of a bank or card statement.
+//! of a bank or card statement. A Finary Crypto export needs no mapping on a crypto account.
 
 pub mod csv;
+mod finary_crypto;
 mod ledger_lines;
 
 use std::time::Duration;
@@ -90,17 +91,21 @@ pub struct ColumnMapping {
     pub credit: Option<i64>,
 }
 
-/// TransactionImportMode: which mapping fields an import reads, decided by the account's type.
+/// TransactionImportMode: which mapping fields an import reads, decided by the account's type
+/// and, for an export the app knows, by the file itself.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 pub enum ImportMode {
     Trades,
     Cash,
+    FinaryCrypto,
 }
 
 impl ImportMode {
-    pub fn of(account_type: AccountType) -> Self {
-        if account_type.is_investment() {
+    fn of(account_type: AccountType, content: &str) -> Self {
+        if account_type == AccountType::Crypto && finary_crypto::recognises(content) {
+            Self::FinaryCrypto
+        } else if account_type.is_investment() {
             Self::Trades
         } else {
             Self::Cash
@@ -166,7 +171,7 @@ pub struct ImportResult {
     imported: usize,
     skipped: usize,
     errors: Vec<RowError>,
-    /// Cash lines left out because the account already held them: not errors, not in `skipped`.
+    /// Cash lines or Finary Crypto operations left out because the account already held them: not errors, not in `skipped`.
     duplicates: usize,
 }
 
@@ -180,9 +185,12 @@ async fn preview(
     let file = form.file("file")?;
     import_rate_limit(&state, &ip)?;
     let account = importable_account(&state, id, auth.member_id).await?;
-    let mode = ImportMode::of(account.account_type);
     let content = read_content(file)?;
-    let delimiter = csv::detect_delimiter(&content);
+    let mode = ImportMode::of(account.account_type, &content);
+    let delimiter = match mode {
+        ImportMode::FinaryCrypto => finary_crypto::DELIMITER,
+        ImportMode::Trades | ImportMode::Cash => csv::detect_delimiter(&content),
+    };
     let rows = csv::parse(&content, delimiter);
     if rows.is_empty() {
         return Err(AppError::BadRequest("The file has no rows".into()));
@@ -198,7 +206,7 @@ async fn preview(
         (1..=max).map(|i| format!("Column {i}")).collect()
     };
     let suggested_mapping = match (has_header, mode) {
-        (false, _) => ColumnMapping::default(),
+        (false, _) | (_, ImportMode::FinaryCrypto) => ColumnMapping::default(),
         (true, ImportMode::Trades) => guess_mapping(&rows[0]),
         (true, ImportMode::Cash) => ledger_lines::guess_mapping(&rows[0]),
     };
@@ -268,6 +276,10 @@ async fn import_rows(
     content: &str,
     req: &ImportRequest,
 ) -> AppResult<ImportResult> {
+    let mode = ImportMode::of(account.account_type, content);
+    if mode == ImportMode::FinaryCrypto {
+        return finary_crypto::import(state, account, content).await;
+    }
     let dialect = to_dialect(req.dialect.as_ref())?;
     let rows = csv::parse(content, dialect.delimiter);
     let data_rows = if req.has_header_row && !rows.is_empty() {
@@ -276,11 +288,10 @@ async fn import_rows(
         &rows[..]
     };
     let first_row = if req.has_header_row { 2 } else { 1 };
-    match ImportMode::of(account.account_type) {
-        ImportMode::Trades => {
-            import_trades(state, account, data_rows, first_row, &dialect, req).await
-        }
-        ImportMode::Cash => import_cash(state, account, data_rows, first_row, &dialect, req).await,
+    if mode == ImportMode::Trades {
+        import_trades(state, account, data_rows, first_row, &dialect, req).await
+    } else {
+        import_cash(state, account, data_rows, first_row, &dialect, req).await
     }
 }
 

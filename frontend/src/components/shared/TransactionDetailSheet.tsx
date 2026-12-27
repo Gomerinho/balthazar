@@ -162,14 +162,16 @@ export function TransactionDetailSheet({
     </div>
   )
 
-  const manualActions = tx.isManual && (onEdit || onDelete) ? (
+  // Crypto sent to another wallet has no amount the form could take.
+  const editable = onEdit && tx.type !== 'CRYPTO_WITHDRAWAL' ? onEdit : undefined
+  const manualActions = tx.isManual && (editable || onDelete) ? (
     <div className="grid auto-cols-fr grid-flow-col gap-3">
-      {onEdit && (
+      {editable && (
         <Button
           label={t('common.edit')}
           variant="secondary"
           icon={<Icon icon={PencilSimple} />}
-          onClick={() => { onEdit(tx); onClose() }}
+          onClick={() => { editable(tx); onClose() }}
           className="picsou-touch-hit"
         />
       )}

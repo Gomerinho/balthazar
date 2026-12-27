@@ -242,6 +242,17 @@ describe('TransactionDetailSheet surface, category and delete confirmation', () 
     expect(onClose).toHaveBeenCalledOnce()
   })
 
+  it('lets crypto sent to another wallet be deleted but not edited', () => {
+    const props = { open: true, onClose: vi.fn(), onEdit: vi.fn(), onDelete: vi.fn() }
+    const manual = { ...transaction('2026-02-01'), isManual: true }
+    const { rerender } = render(<TransactionDetailSheet transaction={manual} {...props} />)
+    expect(screen.getByRole('button', { name: 'common.edit' })).toBeInTheDocument()
+
+    rerender(<TransactionDetailSheet transaction={{ ...manual, type: 'CRYPTO_WITHDRAWAL' }} {...props} />)
+    expect(screen.queryByRole('button', { name: 'common.edit' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'common.delete' })).toBeInTheDocument()
+  })
+
   it('requires confirmation before deleting a manual transaction and surfaces errors', async () => {
     const onClose = vi.fn()
     const onDelete = vi.fn()

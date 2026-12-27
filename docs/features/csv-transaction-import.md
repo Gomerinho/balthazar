@@ -1,6 +1,6 @@
 # Feature: CSV transaction import (trades and bank/card statements)
 
-> Last updated: 2026-12-16
+> Last updated: 2026-12-27
 
 ## Context
 
@@ -100,6 +100,32 @@ compared with the account's transactions over the file's date range on **date + 
 the file against one already stored import one, so a genuine repeat (two coffees the same day)
 is kept. The result reports them as `duplicates`, separate from the `skipped` errors.
 
+### Finary Crypto export
+
+On a manual `CRYPTO` account, a file whose header is exactly the one of Finary Crypto's CSV export
+is recognised (`ImportMode::FinaryCrypto`, `csv_import/finary_crypto.rs`). The wizard then shows the
+sample and nothing to map; the mapping and dialect the client sends are ignored.
+
+| Row | Stored as |
+|-----|-----------|
+| `Trade` paid in EUR | `BUY`, amount `−(sent + fee)`, price `sent / quantity`, fee kept |
+| `Trade` received in EUR | `SELL`, amount `received`, price `(received + fee) / quantity`: the file gives the sale net of its fee, a purchase before it |
+| `Reward` | `BUY` with `type = STAKING_REWARD`, priced at `eur_value`: that value is income on receipt, then the purchase price. No `eur_value` leaves the price empty |
+| `Withdrawal` | `WITHDRAWAL` with `type = CRYPTO_WITHDRAWAL`, the ticker and quantity, amount 0, the fee in EUR |
+
+- A withdrawal lowers the holding at an unchanged average price and is not a sale: realized gains
+  take its share of the cost out with it. `holding_compute` counts a `WITHDRAWAL` only with that `type`, so
+  money withdrawn by hand still moves no position.
+- A swap, a trade in another currency, a withdrawal of euros, a non-zero fee in crypto and any other type are
+  row errors: no export holding one has been seen, so their amounts are not guessed.
+- Every row is budget-neutral: the spending is the payment on the bank account.
+- A withdrawal can be deleted but not edited: the form would turn it into a cash line.
+- The date is the local day of the UTC timestamp. Quantities are rounded to 8 decimals.
+- `external_id` is `finarycrypto_<Finary's id>`: a later export of the same account adds only the new
+  rows, the others count as `duplicates`, and a row edited by hand stays as edited. A row deleted by
+  hand comes back.
+- The transaction hash is kept in `external_transaction_id`.
+
 ### Balance
 
 Shares `manual_transactions::recompute_derived_state` with the hand-typed lines:
@@ -165,6 +191,10 @@ Shares `manual_transactions::recompute_derived_state` with the hand-typed lines:
 - `ImportTransactionsModal.test.tsx` — preview → mapping → import request → result; statement
   mapping (debit/credit, invert sign, duplicates count); an unreadable file kept on the first
   step with its reason; back to the file; skipped lines listed with their reason.
+
+- `backend-rs/tests/integration/transfer/csv_import.rs` (`a_finary_crypto_*`) — the three row types,
+  the local day, holdings and realized gains after a withdrawal, a second export, unreadable rows,
+  recognition on a crypto account only.
 
 ## Links
 

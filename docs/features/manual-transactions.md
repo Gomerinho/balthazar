@@ -182,8 +182,8 @@ the bank: the flag only moves from synced to manual.
 
 `HoldingComputeService.recomputeHoldings(account)` is called after every manual transaction add, edit, or delete on a **manual** investment account (PEA, COMPTE_TITRES, CRYPTO, ASSURANCE_VIE, PER, PRECIOUS_METALS, or BROKERAGE). Synced investment accounts preserve provider-owned positions when manual transaction annotations change:
 
-1. Fetches all BUY/SELL transactions for the account, ordered by date ASC.
-2. Groups by ticker: `net quantity = Σ(BUY qty) − Σ(SELL qty)`.
+1. Fetches all BUY/SELL transactions for the account, and the WITHDRAWAL rows of type `CRYPTO_WITHDRAWAL` (crypto sent to another wallet, see [csv-transaction-import.md](csv-transaction-import.md)), ordered by date ASC.
+2. Groups by ticker: `net quantity = Σ(BUY qty) − Σ(SELL and withdrawn qty)`.
 3. Computes `averageBuyIn` as VWAP across all BUY transactions for each ticker, **fees included**: `Σ(qty·price + fees) / Σ(qty)` (null fees treated as zero). SELL rows never affect the average.
 4. Upserts `AccountHolding` for tickers where `qty > 0`.
 5. Deletes `AccountHolding` for tickers where `qty ≤ 0`.
