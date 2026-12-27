@@ -4,8 +4,7 @@
 
 use std::collections::HashSet;
 
-use chrono::{DateTime, NaiveDate};
-use chrono_tz::Tz;
+use chrono::{DateTime, FixedOffset, NaiveDate};
 use rust_decimal::Decimal;
 
 use super::csv::{self, DecimalStyle};
@@ -52,17 +51,23 @@ pub async fn import(state: &AppState, account: &Account, content: &str) -> AppRe
     let mut mapped = Vec::new();
     let mut errors = Vec::new();
     for (row_number, row) in (2..).zip(rows.iter().skip(1)) {
-        match map_row(row, account.id, state.clock.zone()) {
-            Ok(tx) => mapped.push(tx),
+        let read = instant(row).and_then(|at| {
+            let date = at.with_timezone(&state.clock.zone()).date_naive();
+            Ok((at, map_row(row, account.id, date)?))
+        });
+        match read {
+            Ok(operation) => mapped.push(operation),
             Err(message) => errors.push(RowError {
                 row_number,
                 message,
             }),
         }
     }
+    // The ledger keeps the day only: rows of one day are read back in the order they are written.
+    mapped.sort_by_key(|(at, _)| *at);
     let ids: Vec<String> = mapped
         .iter()
-        .filter_map(|tx| tx.external_id.clone())
+        .filter_map(|(_, tx)| tx.external_id.clone())
         .collect();
     let now = state.clock.now();
     let mut db_tx = state.db.begin().await?;
@@ -80,6 +85,7 @@ pub async fn import(state: &AppState, account: &Account, content: &str) -> AppRe
     let mapped_count = mapped.len();
     let to_save: Vec<NewTransaction> = mapped
         .into_iter()
+        .map(|(_, tx)| tx)
         .filter(|tx| tx.external_id.clone().is_some_and(|id| held.insert(id)))
         .collect();
     if !to_save.is_empty() {
@@ -144,16 +150,13 @@ fn fee(row: &[String]) -> Result<Decimal, String> {
     Ok(fee)
 }
 
-fn local_date(row: &[String], zone: Tz) -> Result<NaiveDate, String> {
+fn instant(row: &[String]) -> Result<DateTime<FixedOffset>, String> {
     let raw = cell(row, "date").ok_or("Missing date")?;
-    DateTime::parse_from_rfc3339(raw)
-        .map(|at| at.with_timezone(&zone).date_naive())
-        .map_err(|_| format!("Invalid date '{raw}'"))
+    DateTime::parse_from_rfc3339(raw).map_err(|_| format!("Invalid date '{raw}'"))
 }
 
 /// What the row did to the account, in euros where the file gives them.
-fn map_row(row: &[String], account_id: i64, zone: Tz) -> Result<NewTransaction, String> {
-    let date = local_date(row, zone)?;
+fn map_row(row: &[String], account_id: i64, date: NaiveDate) -> Result<NewTransaction, String> {
     let external_id = cell(row, "external_id").ok_or("Missing external_id")?;
     let fees = fee(row)?;
     let mut tx = NewTransaction::new(account_id, date, "", Decimal::ZERO);

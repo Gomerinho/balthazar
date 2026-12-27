@@ -1389,10 +1389,11 @@ async fn coins_sent_away_take_their_cost_out_of_the_next_sale() {
     let app = TestApp::with_admin().await;
     let client = app.login_admin().await;
     let crypto = account(&app, admin_member(&app).await, AccountType::Crypto, true).await;
+    // Newest first, bought and sent away on one day.
     let rows = "\
-Trade,2024-01-10T09:00:00Z,GMT,1,BTC,100,EUR,0,EUR,Buy,,,id-1,100\n\
-Withdrawal,2024-02-10T09:00:00Z,GMT,,,1,BTC,0,EUR,,,,id-2,\n\
-Trade,2024-03-10T09:00:00Z,GMT,1,BTC,500,EUR,0,EUR,Buy,,,id-3,500\n";
+Trade,2024-03-10T09:00:00Z,GMT,1,BTC,500,EUR,0,EUR,Buy,,,id-3,500\n\
+Withdrawal,2024-01-10T15:00:00Z,GMT,,,1,BTC,0,EUR,,,,id-2,\n\
+Trade,2024-01-10T09:00:00Z,GMT,1,BTC,100,EUR,0,EUR,Buy,,,id-1,100\n";
     import_finary(&client, crypto.id, &format!("{FINARY_HEADER}{rows}")).await;
     let sale = client
         .post(&format!("/api/accounts/{}/transactions", crypto.id))
