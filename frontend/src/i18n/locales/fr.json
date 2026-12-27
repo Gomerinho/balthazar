@@ -4264,7 +4264,7 @@
     "import": "Importer",
     "invertSign": "Les sorties sont positives dans ce fichier (inverser chaque montant)",
     "cashHint": "Associez soit une colonne de montant signé, soit les colonnes débit et crédit.",
-    "finaryCryptoHint": "Export Finary Crypto reconnu. Les achats, récompenses de staking et retraits seront importés tels quels, sans colonne à associer.",
+    "finaryCryptoHint": "Export Finary Crypto reconnu. Les achats, ventes, récompenses de staking et retraits seront importés tels quels, sans colonne à associer.",
     "rowLabel": "Ligne {{row}}",
     "field": {
       "date": "Date",

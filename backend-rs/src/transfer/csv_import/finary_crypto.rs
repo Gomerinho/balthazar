@@ -1,5 +1,5 @@
 //! The CSV export of a Finary Crypto account, recognised by its header. The file says what every
-//! column means, so nothing is mapped: a purchase in euros, a staking reward or a withdrawal to
+//! column means, so nothing is mapped: a purchase or a sale in euros, a staking reward or a withdrawal to
 //! another wallet. Anything else is reported on its row, never guessed.
 
 use std::collections::HashSet;
@@ -162,17 +162,30 @@ fn map_row(row: &[String], account_id: i64, date: NaiveDate) -> Result<NewTransa
     let mut tx = NewTransaction::new(account_id, date, "", Decimal::ZERO);
     let (quantity, ticker) = match cell(row, "type") {
         Some("Trade") => {
-            let received = cell(row, "received_currency");
-            if cell(row, "sent_currency") != Some("EUR") || received == Some("EUR") {
-                return Err("Only purchases in EUR are supported".into());
+            let in_euros = |side: &str| cell(row, side) == Some("EUR");
+            match (in_euros("sent_currency"), in_euros("received_currency")) {
+                (true, false) => {
+                    let (quantity, ticker) = asset(row, "received")?;
+                    let paid = figure(row, "sent_amount")?.ok_or("Missing sent_amount")?;
+                    tx.description = format!("Achat {ticker}");
+                    tx.tx_type = Some(TransactionType::Buy);
+                    tx.amount = -fit_numeric_20_8(paid.checked_add(fees).ok_or(OUT_OF_RANGE)?)?;
+                    tx.price_per_unit = Some(unit_price(paid, quantity)?);
+                    (quantity, ticker)
+                }
+                (false, true) => {
+                    let (quantity, ticker) = asset(row, "sent")?;
+                    // What reached the account, the fee already taken off the sale price.
+                    let net = figure(row, "received_amount")?.ok_or("Missing received_amount")?;
+                    let gross = net.checked_add(fees).ok_or(OUT_OF_RANGE)?;
+                    tx.description = format!("Vente {ticker}");
+                    tx.tx_type = Some(TransactionType::Sell);
+                    tx.amount = fit_numeric_20_8(net)?;
+                    tx.price_per_unit = Some(unit_price(gross, quantity)?);
+                    (quantity, ticker)
+                }
+                _ => return Err("Only trades against EUR are supported".into()),
             }
-            let (quantity, ticker) = asset(row, "received")?;
-            let paid = figure(row, "sent_amount")?.ok_or("Missing sent_amount")?;
-            tx.description = format!("Achat {ticker}");
-            tx.tx_type = Some(TransactionType::Buy);
-            tx.amount = -fit_numeric_20_8(paid.checked_add(fees).ok_or(OUT_OF_RANGE)?)?;
-            tx.price_per_unit = Some(unit_price(paid, quantity)?);
-            (quantity, ticker)
         }
         Some("Reward") => {
             let (quantity, ticker) = asset(row, "received")?;

@@ -1286,7 +1286,7 @@ async fn a_finary_crypto_operation_the_import_cannot_read_is_reported_on_its_row
     let crypto = account(&app, admin_member(&app).await, AccountType::Crypto, true).await;
     let rows = "\
 Trade,2024-01-10T09:00:00Z,GMT,1,ETH,0.05,BTC,0,EUR,Swap,,,id-1,2000\n\
-Trade,2024-01-10T09:00:00Z,GMT,2000,EUR,1,ETH,2,EUR,Sell,,,id-2,2000\n\
+Trade,2024-01-10T09:00:00Z,GMT,2000,USD,1,ETH,2,EUR,Sell,,,id-2,2000\n\
 Airdrop,2024-01-10T09:00:00Z,GMT,1,ETH,,,0,EUR,,,,id-3,2000\n\
 Withdrawal,2024-01-10T09:00:00Z,GMT,,,1,ETH,0.01,ETH,,,,id-4,\n\
 Reward,10/01/2024,GMT,1,ETH,,,0,ETH,,,,id-5,2000\n\
@@ -1296,8 +1296,8 @@ Reward,2024-01-10T09:00:00Z,GMT,-1,ETH,,,0,ETH,,,,id-7,2000\n";
     assert_eq!(
         result,
         json!({"imported": 0, "skipped": 7, "duplicates": 0, "errors": [
-            {"rowNumber": 2, "message": "Only purchases in EUR are supported"},
-            {"rowNumber": 3, "message": "Only purchases in EUR are supported"},
+            {"rowNumber": 2, "message": "Only trades against EUR are supported"},
+            {"rowNumber": 3, "message": "Only trades against EUR are supported"},
             {"rowNumber": 4, "message": "Unsupported operation 'Airdrop'"},
             {"rowNumber": 5, "message": "Fees in another currency than EUR are not supported"},
             {"rowNumber": 6, "message": "Invalid date '10/01/2024'"},
@@ -1416,4 +1416,41 @@ Trade,2024-01-10T09:00:00Z,GMT,1,BTC,100,EUR,0,EUR,Buy,,,id-1,100\n";
         .as_str()
         .map_or_else(|| total.to_string(), str::to_owned);
     assert_eq!(decimal(&total), Decimal::ZERO);
+}
+
+#[tokio::test]
+async fn a_finary_crypto_sale_is_priced_before_its_fee() {
+    let app = TestApp::with_admin().await;
+    let client = app.login_admin().await;
+    let crypto = account(&app, admin_member(&app).await, AccountType::Crypto, true).await;
+    let rows = "\
+Trade,2024-01-10T09:00:00Z,GMT,2,ETH,2000,EUR,20,EUR,Buy,,,id-1,2020\n\
+Trade,2024-02-10T09:00:00Z,GMT,1485,EUR,1,ETH,15,EUR,Sell,,,id-2,1485\n";
+    let result = import_finary(&client, crypto.id, &format!("{FINARY_HEADER}{rows}")).await;
+    assert_eq!(result["imported"], 2);
+    let stored = rows_of_sale(&app, crypto.id).await;
+    assert_eq!(stored, (decimal("1485"), decimal("1500"), decimal("15")));
+    assert_eq!(positions(&app, crypto.id).await[0].1, Decimal::ONE);
+    let realized = client
+        .get(&format!("/api/accounts/{}/realized-pnl", crypto.id))
+        .allow_decimal_strings()
+        .send()
+        .await
+        .json();
+    let total = &realized["realizedTotal"];
+    let total = total
+        .as_str()
+        .map_or_else(|| total.to_string(), str::to_owned);
+    // 1485 received for coins that cost 1010, fee included.
+    assert_eq!(decimal(&total), decimal("475"));
+}
+
+async fn rows_of_sale(app: &TestApp, account_id: i64) -> (Decimal, Decimal, Decimal) {
+    picsou::db::query_as(
+        "SELECT amount, price_per_unit, fees FROM \"transaction\" WHERE account_id = $1 AND tx_type = 'SELL'",
+    )
+    .bind(account_id)
+    .fetch_one(&app.state.db)
+    .await
+    .unwrap()
 }

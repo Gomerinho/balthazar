@@ -4264,7 +4264,7 @@
     "import": "Import",
     "invertSign": "Outflows are positive in this file (flip every amount)",
     "cashHint": "Map either one signed amount column, or the debit and credit columns.",
-    "finaryCryptoHint": "Finary Crypto export recognised. Purchases, staking rewards and withdrawals are imported as they are, with no column to map.",
+    "finaryCryptoHint": "Finary Crypto export recognised. Purchases, sales, staking rewards and withdrawals are imported as they are, with no column to map.",
     "rowLabel": "Row {{row}}",
     "field": {
       "date": "Date",

@@ -109,13 +109,14 @@ sample and nothing to map; the mapping and dialect the client sends are ignored.
 | Row | Stored as |
 |-----|-----------|
 | `Trade` paid in EUR | `BUY`, amount `−(sent + fee)`, price `sent / quantity`, fee kept |
+| `Trade` received in EUR | `SELL`, amount `received`, price `(received + fee) / quantity`: the file gives the sale net of its fee, a purchase before it |
 | `Reward` | `BUY` with `type = STAKING_REWARD`, priced at `eur_value`: that value is income on receipt, then the purchase price. No `eur_value` leaves the price empty |
 | `Withdrawal` | `WITHDRAWAL` with `type = CRYPTO_WITHDRAWAL`, the ticker and quantity, amount 0, the fee in EUR |
 
 - A withdrawal lowers the holding at an unchanged average price and is not a sale: realized gains
   take its share of the cost out with it. `holding_compute` counts a `WITHDRAWAL` only with that `type`, so
   money withdrawn by hand still moves no position.
-- A sale, a swap, a purchase in another currency, a non-zero fee in crypto and any other type are
+- A swap, a trade in another currency, a non-zero fee in crypto and any other type are
   row errors: no export holding one has been seen, so their amounts are not guessed.
 - Every row is budget-neutral: the spending is the payment on the bank account.
 - A withdrawal can be deleted but not edited: the form would turn it into a cash line.
