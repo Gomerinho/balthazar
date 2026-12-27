@@ -499,7 +499,7 @@ origin only and never requests the logout page: a redirect there, from any page,
 - `frontend/src/components/sync/BoursoPanel.tsx` (serves the Sync tab and the
   Add-account modal), `frontend/src/pages/sync/BoursoTab.tsx`
 - `frontend/src/features/sync/{api,hooks}.ts` — `boursoApi`, the `bourso` entry of `providers.ts` (`useProvider*('bourso')`)
-- `frontend/public/providers/boursobank.png` + `lib/provider-logos.ts` — every
+- `frontend/public/institutions/boursobank.png` + `lib/provider-logos.ts` — every
   BoursoBank account carries the brand mark rather than a color circle
 - i18n namespace `sync.bourso.*` in all four locales
 

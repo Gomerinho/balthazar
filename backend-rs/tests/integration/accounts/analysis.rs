@@ -1303,7 +1303,7 @@ async fn a_tracked_line_merges_with_a_held_line_of_the_same_ticker() {
     assert_eq!(num(&securities[0]["valueEur"]), "1500.00");
     // The held line was seen first: it names the security.
     assert_eq!(securities[0]["accountId"], json!(broker));
-    assert_eq!(securities[0]["name"], "SYNTHETIC WORLD FUND");
+    assert_eq!(securities[0]["name"], "Synthetic World Fund");
 }
 
 #[tokio::test]

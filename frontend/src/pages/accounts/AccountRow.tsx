@@ -23,7 +23,7 @@ import { useMoney } from '@/hooks/use-money'
 import { useInstitutionLogoUrl } from '@/features/accounts/hooks'
 import { ASSET_GROUP_OF, type AssetGroup } from '@/features/accounts/asset-groups'
 import { SYNC_FRESHNESS_BOUNDS_MS, VALUATION_FRESHNESS_BOUNDS_MS, accountTypeLabelKey } from '@/lib/constants'
-import { logoKeyUrl, providerLogoUrl } from '@/lib/provider-logos'
+import { accountLogoUrl, logoFitClass } from '@/lib/provider-logos'
 import { PROPERTY_KIND_ICONS } from '@/lib/property-icons'
 import {
   cn,
@@ -57,8 +57,7 @@ const TYPE_ICON: Partial<Record<AccountType, PhosphorIcon>> = {
 }
 
 /**
- * The account's logo when it has one: the key the member picked, the connector's logo, the
- * brand asset bundled for its provider, then the bank behind a bridge. Otherwise a neutral disc
+ * The account's logo when it has one (`accountLogoUrl`). Otherwise a neutral disc
  * with the kind of property or the family of the account. The old cards fell back to the
  * account's own colour, a hue that meant nothing.
  */
@@ -68,17 +67,12 @@ function AccountMark({ account }: { account: Account }) {
   // (a backfilled bank logo, a new logo key) behind the glyph for good.
   const [failedSrc, setFailedSrc] = useState<string | null>(null)
   const kind = account.type === 'REAL_ESTATE' ? (account.realEstate?.propertyKind ?? null) : null
-  const src = kind
-    ? null
-    : (logoKeyUrl(account.logoKey) ??
-      account.logoUrl ??
-      providerLogoUrl(account.provider) ??
-      institutionLogoUrl(account))
+  const src = kind ? null : accountLogoUrl(account, institutionLogoUrl(account))
 
   if (src && src !== failedSrc) {
     return (
       <span className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-full border border-border bg-white">
-        <img src={src} alt="" className="size-full object-contain p-1" onError={() => setFailedSrc(src)} />
+        <img src={src} alt="" className={cn('size-full', logoFitClass(src))} onError={() => setFailedSrc(src)} />
       </span>
     )
   }

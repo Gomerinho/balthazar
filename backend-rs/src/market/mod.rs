@@ -129,6 +129,7 @@ impl Market {
                 .expect("the TLS backend the shared client already started"),
             &config.yahoo_quote_page_base_url,
             &config.yahoo_logo_image_base_url,
+            &config.parqet_logo_base_url,
             instrument_logos::SharedClients {
                 cooldown: cooldown.clone(),
                 coingecko: coingecko.clone(),

@@ -17,6 +17,7 @@ use super::forecast::{self, Origin};
 use super::model::{DividendEvent, DividendSource, sources_by_ticker, sources_by_ticker_on};
 use crate::AppState;
 use crate::error::AppResult;
+use crate::ledger::display_name::display_name_of;
 use crate::ledger::model::{
     Account, AccountHolding, AccountType, CategoryKind, Transaction, TransactionType,
 };
@@ -157,8 +158,8 @@ pub async fn received(
             account_id: account.id,
             account_name: account.name.clone(),
             account_type: account.account_type,
+            name: display_name_of(tx.name.as_deref(), ticker.as_deref().unwrap_or_default()),
             ticker,
-            name: tx.name.clone(),
             received_date: tx.date,
             amount: tx.amount,
             currency: tx.native_currency.clone(),

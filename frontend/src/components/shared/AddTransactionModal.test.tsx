@@ -103,6 +103,22 @@ describe('AddTransactionModal fees', () => {
   })
 })
 
+describe('AddTransactionModal on a held line', () => {
+  it("saves the line's stored name, not the readable one it is shown under", async () => {
+    useHoldingsWithLivePrices.mockReturnValue({
+      data: [{ ticker: 'AAPL', name: 'Acme Rockets', registeredName: 'ACME ROCKETS INC-CL C' }],
+    })
+    onTestFinished(() => { useHoldingsWithLivePrices.mockReturnValue({ data: undefined }) })
+    const onSubmit = vi.fn().mockResolvedValue(undefined)
+    render(<AddTransactionModal open onOpenChange={vi.fn()} accountId={2} accountType="PEA" onSubmit={onSubmit} />)
+
+    fillInvestment({ qty: '1', price: '10', fees: '0' })
+    fireEvent.click(screen.getByRole('button', { name: 'common.create' }))
+
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ name: 'ACME ROCKETS INC-CL C' })))
+  })
+})
+
 describe('AddTransactionModal precious metals', () => {
   beforeEach(() => usePreciousMetals.mockClear())
 

@@ -3,7 +3,7 @@
 use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet};
 
-use crate::db::DbHandle;
+use crate::db::{self, DbHandle};
 use chrono::{DateTime, Utc};
 use rust_decimal::Decimal;
 
@@ -193,6 +193,21 @@ pub async fn distinct_isins<'e>(db: impl DbExec<'e>) -> sqlx::Result<Vec<String>
     .bind(AccountType::Crypto)
     .fetch_all(db)
     .await
+}
+
+/// The ISIN of every held ticker, upper-cased, outside crypto accounts.
+pub async fn isins_by_ticker<'e>(db: impl DbExec<'e>) -> sqlx::Result<HashMap<String, String>> {
+    // Two listings of one ticker: the last ISIN in order, the same one on every pass.
+    let rows: Vec<(String, String)> = db::query_as(
+        "SELECT DISTINCT UPPER(TRIM(h.ticker)), h.isin FROM account_holding h \
+         JOIN account a ON a.id = h.account_id \
+         WHERE h.isin IS NOT NULL AND a.deleted_at IS NULL AND a.type <> $1::account_type \
+         ORDER BY h.isin",
+    )
+    .bind(AccountType::Crypto)
+    .fetch_all(db)
+    .await?;
+    Ok(rows.into_iter().collect())
 }
 
 /// Remembers that `ticker` names the instrument `isin` (#703), filling the ISIN of a

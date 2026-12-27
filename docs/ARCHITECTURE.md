@@ -317,6 +317,7 @@ and the [ADR](./decisions/2026-11-04-sso-login-alongside-passwords.md).
 | Meria | Crypto exchange balances (wallets + staking + lending) | Via CryptoExchangePort |
 | CoinGecko | Crypto prices (free) | No config |
 | Yahoo Finance | Stock/ETF prices (free); quote page read once per ticker for its logo | No config (`INSTRUMENT_LOGOS_ENABLED=false` stops logo lookups) |
+| Parqet | Share and fund logos by ISIN (free), asked before Yahoo | No config (`INSTRUMENT_LOGOS_ENABLED=false` stops logo lookups) |
 | PublicNode EVM RPCs | EVM wallet balances (Ethereum, BNB Chain, Polygon, Arbitrum, Optimism, Base, Avalanche) — native + curated ERC-20 | No config (keyless) |
 | Solana RPC | Solana wallet balances | No config |
 | Blockstream Esplora | Bitcoin wallet balances | No config |

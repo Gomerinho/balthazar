@@ -940,3 +940,120 @@ async fn a_miss_on_a_symbol_yahoo_could_not_verify_leaves_the_followed_isin_for_
         )]
     );
 }
+
+// ---------------------------------------------------------------------------
+// By ISIN, before Yahoo
+// ---------------------------------------------------------------------------
+
+const ISIN: &str = "US0378331005";
+const BY_ISIN: &str = "/logos/isin/US0378331005";
+
+/// An app holding a priced AAPL whose ISIN is known, `server` answering for Yahoo and Parqet.
+async fn app_holding_aapl_by_isin(server: &MockServer) -> TestApp {
+    let app = TestApp::builder()
+        .with_admin()
+        .env("YAHOO_QUOTE_PAGE_BASE_URL", server.uri())
+        .env("YAHOO_LOGO_IMAGE_BASE_URL", server.uri())
+        .env("PARQET_LOGO_BASE_URL", server.uri())
+        .spawn()
+        .await;
+    holding(&app, AccountType::Pea, &["AAPL"]).await;
+    picsou::db::query("UPDATE account_holding SET isin = $1")
+        .bind(ISIN)
+        .execute(&app.state.db)
+        .await
+        .expect("isin");
+    priced(&app, &["AAPL"]).await;
+    app
+}
+
+async fn pass(app: &TestApp) -> usize {
+    let logos = app.state.market.instrument_logos();
+    logos.resolve_pending().await.expect("pass")
+}
+
+#[tokio::test]
+async fn a_line_with_an_isin_takes_the_mark_of_its_isin_and_never_asks_yahoo() {
+    let server = MockServer::start().await;
+    serve(&server, BY_ISIN, image(&PNG, "image/png")).await;
+    let app = app_holding_aapl_by_isin(&server).await;
+
+    assert_eq!(pass(&app).await, 1);
+    let stored = rows(&app).await;
+    assert_eq!(
+        (stored[0].0.as_str(), &stored[0].2),
+        ("AAPL", &Some(PNG.to_vec()))
+    );
+
+    app.clock.advance(Duration::from_secs(30 * 24 * 3600));
+    assert_eq!(pass(&app).await, 0);
+    assert_eq!(requested(&server).await, [BY_ISIN]);
+}
+
+#[tokio::test]
+async fn an_isin_without_a_mark_leaves_the_ticker_to_yahoo_for_good() {
+    let server = MockServer::start().await;
+    serve(&server, PAGE, html(AAPL_PAGE)).await;
+    serve(&server, LIGHT, image(&PNG, "image/png")).await;
+    let app = app_holding_aapl_by_isin(&server).await;
+
+    assert_eq!(pass(&app).await, 1);
+
+    app.clock.advance(Duration::from_secs(30 * 24 * 3600));
+    assert_eq!(pass(&app).await, 0);
+    assert_eq!(requested(&server).await, [BY_ISIN, PAGE, LIGHT, DARK]);
+}
+
+#[tokio::test]
+async fn an_outage_of_the_isin_source_shows_yahoos_mark_until_it_answers() {
+    let server = MockServer::start().await;
+    serve(&server, BY_ISIN, ResponseTemplate::new(503)).await;
+    serve(&server, PAGE, html(AAPL_PAGE)).await;
+    serve(&server, LIGHT, image(&PNG, "image/png")).await;
+    let app = app_holding_aapl_by_isin(&server).await;
+
+    assert_eq!(pass(&app).await, 1);
+    assert!(
+        !app.state.market.cooldown().active(),
+        "Yahoo is not to blame"
+    );
+    assert_eq!(pass(&app).await, 0, "not asked again within the week");
+
+    app.clock.advance(Duration::from_secs(8 * 24 * 3600));
+    server.reset().await;
+    serve(&server, BY_ISIN, ResponseTemplate::new(503)).await;
+    assert_eq!(pass(&app).await, 0);
+    assert_eq!(rows(&app).await[0].2, Some(PNG.to_vec()), "the mark stays");
+    assert_eq!(requested(&server).await, [BY_ISIN], "Yahoo has answered");
+
+    app.clock.advance(Duration::from_secs(8 * 24 * 3600));
+    server.reset().await;
+    serve(&server, BY_ISIN, image(&PNG_DARK, "image/png")).await;
+    assert_eq!(pass(&app).await, 1);
+    assert_eq!(rows(&app).await[0].2, Some(PNG_DARK.to_vec()));
+}
+
+#[tokio::test]
+async fn an_isin_that_fails_does_not_hold_back_the_ones_after_it() {
+    let server = MockServer::start().await;
+    serve(&server, BY_ISIN, ResponseTemplate::new(400)).await;
+    serve(
+        &server,
+        "/logos/isin/FR0000121014",
+        image(&PNG, "image/png"),
+    )
+    .await;
+    let app = app_holding_aapl_by_isin(&server).await;
+    holding(&app, AccountType::Pea, &["MC.PA"]).await;
+    picsou::db::query("UPDATE account_holding SET isin = 'FR0000121014' WHERE ticker = 'MC.PA'")
+        .execute(&app.state.db)
+        .await
+        .expect("isin");
+    priced(&app, &["MC.PA"]).await;
+    let long_ago = app.state.clock.now() - chrono::Duration::days(30);
+    answered(&app, "AAPL", "ABSENT", long_ago).await;
+    answered(&app, "MC.PA", "ABSENT", long_ago).await;
+
+    assert_eq!(pass(&app).await, 0, "AAPL fails first");
+    assert_eq!(pass(&app).await, 1, "MC.PA was left due");
+}

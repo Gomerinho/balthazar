@@ -19,6 +19,7 @@ use crate::db::AsDbHandle;
 use crate::error::AppResult;
 use crate::ledger::access::{self, weigh};
 use crate::ledger::decimal::{HALF_UP, divide, set_scale};
+use crate::ledger::display_name::display_name_of;
 use crate::ledger::model::{AccountHolding, WealthTier};
 use crate::ledger::prices::{PriceRead, registered_coins};
 use crate::ledger::sync_values::java_is_blank;
@@ -425,7 +426,7 @@ pub async fn diversification(
                 account.id,
                 account.member_id == member_id,
                 &account.name,
-                holding.name.clone(),
+                display_name_of(holding.name.as_deref(), &holding.ticker),
                 holding.isin.clone(),
             );
             total += value;

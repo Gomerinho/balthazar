@@ -1,8 +1,12 @@
 //! The write side of InstrumentLogoService, with YahooQuotePageLogoProvider: the marks of shares
-//! and funds, downloaded from Yahoo Finance's quote page and stored, so Picsou serves them itself
-//! (accounts::instrument_logo is the read side).
+//! and funds, downloaded and stored, so Picsou serves them itself (accounts::instrument_logo is
+//! the read side).
 //!
-//! Two requests per ticker on a hit: the quote page (around 1 MB of HTML), then the 50px rendition
+//! A line whose ISIN is known asks Parqet's logo service first: an ISIN names one instrument, and
+//! its marks are all drawn alike, on the brand's own colour to the edge. Yahoo Finance's quote
+//! page answers for the rest. A ticker is never sent to Parqet: two companies can share one.
+//!
+//! Yahoo costs two requests per ticker on a hit: the quote page (around 1 MB of HTML), then the 50px rendition
 //! of the mark the page links to on s.yimg.com (a few KB), plus the dark-background variant when
 //! it is a different file. A ticker is asked once: its answer, a mark or the lack of one, is
 //! stored, so the page weight is paid once per installation.
@@ -12,10 +16,11 @@
 //! signature, whatever the header says, and under MAX_IMAGE_BYTES. SVG is refused outright: it is
 //! a document that can carry script, and these bytes are served from Picsou's own origin.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashMap};
 use std::sync::Arc;
 use std::time::Duration;
 
+use chrono::{DateTime, Utc};
 use percent_encoding::utf8_percent_encode;
 use reqwest::StatusCode;
 use reqwest::header::{ACCEPT, CONTENT_TYPE, RETRY_AFTER, USER_AGENT};
@@ -39,6 +44,8 @@ pub const MAX_IMAGE_BYTES: usize = 256 * 1024;
 /// The page is about 1 MB today; this is a memory bound, not an expectation.
 pub const MAX_PAGE_BYTES: usize = 4 * 1024 * 1024;
 const RETRY_FAILED_AFTER: chrono::Duration = chrono::Duration::days(7);
+/// The side of Parqet's PNG: the largest mark drawn is 44px, on a 3x screen.
+const PARQET_SIZE: u32 = 128;
 const PACING: Duration = Duration::from_millis(500);
 const PAGE_TIMEOUT: Duration = Duration::from_secs(10);
 const IMAGE_TIMEOUT: Duration = Duration::from_secs(5);
@@ -76,6 +83,17 @@ pub struct SharedClients {
     pub openfigi: Arc<OpenFigi>,
 }
 
+/// A ticker to look up, and what the last lookup left.
+struct Due {
+    ticker: String,
+    /// The ISIN to ask by, None when it is unknown or was answered for already.
+    isin: Option<String>,
+    /// The ISIN was answered for before.
+    isin_answered_at: Option<DateTime<Utc>>,
+    /// Yahoo has answered for it: only the ISIN is left to ask.
+    settled: bool,
+}
+
 /// The instance's logo resolver (state.market.instrument_logos()).
 pub struct InstrumentLogos {
     db: Db,
@@ -83,6 +101,7 @@ pub struct InstrumentLogos {
     http: reqwest::Client,
     page_base_url: String,
     image_base_url: String,
+    parqet_base_url: String,
     cooldown: Arc<YahooCooldown>,
     coingecko: Arc<CoinGecko>,
     openfigi: Arc<OpenFigi>,
@@ -97,6 +116,7 @@ impl InstrumentLogos {
         http: reqwest::Client,
         page_base_url: &str,
         image_base_url: &str,
+        parqet_base_url: &str,
         shared: SharedClients,
     ) -> Self {
         Self {
@@ -105,6 +125,7 @@ impl InstrumentLogos {
             http,
             page_base_url: page_base_url.trim_end_matches('/').to_owned(),
             image_base_url: image_base_url.trim_end_matches('/').to_owned(),
+            parqet_base_url: parqet_base_url.trim_end_matches('/').to_owned(),
             cooldown: shared.cooldown,
             coingecko: shared.coingecko,
             openfigi: shared.openfigi,
@@ -121,11 +142,37 @@ impl InstrumentLogos {
     /// Every write is one statement after the requests it follows: no transaction is open while
     /// Yahoo is asked.
     pub async fn resolve_pending(&self) -> sqlx::Result<usize> {
-        let due = self.due_tickers().await?;
+        let due = self.due().await?;
         let mut stored = 0;
-        for (i, ticker) in due.iter().enumerate() {
+        let mut parqet_answers = true;
+        for (i, item) in due.iter().enumerate() {
             if i > 0 {
                 tokio::time::sleep(PACING).await;
+            }
+            let ticker = &item.ticker;
+            let mut isin_answered_at = item.isin_answered_at;
+            let ask_by_isin = parqet_answers;
+            if let Some(isin) = item.isin.as_deref().filter(|_| ask_by_isin) {
+                match self.lookup_by_isin(isin).await {
+                    Ok(mark) => {
+                        let now = self.clock.now();
+                        self.record(ticker, "STORED", Some(&mark), Some(now))
+                            .await?;
+                        stored += 1;
+                        continue;
+                    }
+                    Err(Miss::Absent(_)) => isin_answered_at = Some(self.clock.now()),
+                    // The rest of the pass goes on with Yahoo; the ISINs are asked again later.
+                    Err(Miss::Unavailable(_) | Miss::RateLimited) => parqet_answers = false,
+                }
+            }
+            if item.settled {
+                // Not asked in this pass: left due, so an ISIN that fails cannot hold back the
+                // ones sorted after it week after week.
+                if ask_by_isin {
+                    self.keep(ticker, isin_answered_at).await?;
+                }
+                continue;
             }
             // A price alias may follow an ISIN (#1034): its mark is the one of the symbol that
             // quotes it, stored under the ISIN the lines follow.
@@ -141,7 +188,8 @@ impl InstrumentLogos {
                 }
                 if resolved.eq_ignore_ascii_case(ticker) {
                     // No quoted symbol yet, or OpenFIGI did not answer: asked again later.
-                    self.record(ticker, "FAILED", None).await?;
+                    self.record(ticker, "FAILED", None, isin_answered_at)
+                        .await?;
                     continue;
                 }
                 resolved
@@ -150,17 +198,23 @@ impl InstrumentLogos {
             };
             match self.lookup(&symbol).await {
                 Ok(mark) => {
-                    self.record(ticker, "STORED", Some(&mark)).await?;
+                    self.record(ticker, "STORED", Some(&mark), isin_answered_at)
+                        .await?;
                     stored += 1;
                 }
                 // A symbol resolved from an ISIN may be OpenFIGI's unverified pick (Yahoo did not
                 // answer its probe): its miss settles nothing, the ISIN is asked again later.
                 Err(Miss::Absent(_)) if symbol != *ticker => {
-                    self.record(ticker, "FAILED", None).await?
+                    self.record(ticker, "FAILED", None, isin_answered_at)
+                        .await?
                 }
-                Err(Miss::Absent(_)) => self.record(ticker, "ABSENT", None).await?,
+                Err(Miss::Absent(_)) => {
+                    self.record(ticker, "ABSENT", None, isin_answered_at)
+                        .await?
+                }
                 Err(Miss::Unavailable(reason)) => {
-                    self.record(ticker, "FAILED", None).await?;
+                    self.record(ticker, "FAILED", None, isin_answered_at)
+                        .await?;
                     tracing::info!(
                         "Instrument logos: stopping this pass after {ticker} ({reason}); {} left for later",
                         due.len() - i - 1
@@ -192,7 +246,14 @@ impl InstrumentLogos {
     /// request is spent on it: a fund code or a cash line no provider can price never has one.
     /// An instrument an alias follows has its prices fetched like a held line's, so a line that
     /// follows one nobody holds directly can show its mark (#1034).
+    ///
+    /// A ticker with an ISIN Parqet has not answered for is due again after the same delay,
+    /// whatever Yahoo answered.
     pub async fn due_tickers(&self) -> sqlx::Result<Vec<String>> {
+        Ok(self.due().await?.into_iter().map(|d| d.ticker).collect())
+    }
+
+    async fn due(&self) -> sqlx::Result<Vec<Due>> {
         let in_crypto_accounts =
             upper(holdings::distinct_tickers(&self.db, Some((AccountType::Crypto, false))).await?);
         let mut candidates = upper(holdings::distinct_tickers(&self.db, None).await?);
@@ -212,16 +273,52 @@ impl InstrumentLogos {
             return Ok(Vec::new());
         }
         let keys: Vec<&str> = candidates.iter().map(String::as_str).collect();
-        db::query_scalar(&format!(
-            "SELECT DISTINCT p.ticker FROM price_snapshot p WHERE p.ticker = ANY($1) \
-             AND NOT EXISTS (SELECT 1 FROM instrument_logo l WHERE l.ticker = p.ticker \
-             AND (l.status <> 'FAILED' OR l.attempted_at >= $2)) \
-             ORDER BY p.ticker LIMIT {BATCH}"
-        ))
+        let priced: Vec<String> = db::query_scalar(
+            "SELECT DISTINCT ticker FROM price_snapshot WHERE ticker = ANY($1) ORDER BY ticker",
+        )
         .bind(keys.as_slice())
-        .bind(self.clock.now() - RETRY_FAILED_AFTER)
         .fetch_all(&self.db)
-        .await
+        .await?;
+        type Row = (String, String, DateTime<Utc>, Option<DateTime<Utc>>);
+        let rows: Vec<Row> = db::query_as(
+            "SELECT ticker, status, attempted_at, isin_answered_at FROM instrument_logo \
+             WHERE ticker = ANY($1)",
+        )
+        .bind(keys.as_slice())
+        .fetch_all(&self.db)
+        .await?;
+        let rows: HashMap<String, Row> = rows.into_iter().map(|r| (r.0.clone(), r)).collect();
+        let mut isins: HashMap<String, String> = holdings::isins_by_ticker(&self.db).await?;
+        let retry_before = self.clock.now() - RETRY_FAILED_AFTER;
+        Ok(priced
+            .into_iter()
+            .filter_map(|ticker| {
+                // An alias may follow an ISIN: the line's own key is then the one to ask by.
+                let isin = if is_isin(&ticker) {
+                    Some(ticker.clone())
+                } else {
+                    isins.remove(&ticker)
+                };
+                let Some((_, status, attempted_at, isin_answered_at)) = rows.get(&ticker) else {
+                    return Some(Due {
+                        ticker,
+                        isin,
+                        isin_answered_at: None,
+                        settled: false,
+                    });
+                };
+                let isin = isin.filter(|_| isin_answered_at.is_none());
+                let settled = status != "FAILED";
+                let due = *attempted_at < retry_before && (!settled || isin.is_some());
+                due.then_some(Due {
+                    ticker,
+                    isin,
+                    isin_answered_at: *isin_answered_at,
+                    settled,
+                })
+            })
+            .take(BATCH)
+            .collect())
     }
 
     /// The mark Yahoo's quote page links for the ticker.
@@ -290,6 +387,39 @@ impl InstrumentLogos {
         Ok(Mark { light, dark })
     }
 
+    /// The mark Parqet draws for the instrument, the same on a light and on a dark background.
+    /// It answers 404 for an ISIN it has none for.
+    async fn lookup_by_isin(&self, isin: &str) -> Result<Mark, Miss> {
+        let url = format!(
+            "{}/logos/isin/{}?format=png&size={PARQET_SIZE}",
+            self.parqet_base_url,
+            utf8_percent_encode(isin, PATH_SEGMENT)
+        );
+        let unanswered = |reason: String| {
+            tracing::warn!("Parqet logo request for {isin} did not complete: {reason}");
+            Miss::Unavailable(reason)
+        };
+        let response = self
+            .http
+            .get(&url)
+            .timeout(IMAGE_TIMEOUT)
+            .send()
+            .await
+            .map_err(|e| unanswered(transport_message(&e)))?;
+        let status = response.status();
+        if status == StatusCode::NOT_FOUND {
+            return Err(Miss::Absent("no logo for the ISIN"));
+        }
+        if !status.is_success() {
+            return Err(unanswered(format!("HTTP {}", status.as_u16())));
+        }
+        let (bytes, declared) = read_capped(response, MAX_IMAGE_BYTES)
+            .await
+            .map_err(|e| unanswered(transport_message(&e)))?;
+        let light = validate(bytes, declared.as_deref())?;
+        Ok(Mark { light, dark: None })
+    }
+
     async fn download(&self, what: &str, url: &Url, symbol: &str) -> Result<Image, Miss> {
         // `url` passed quote_page::image_url, so in production this is the URL itself; the base
         // exists for the tests, which stand in for the image host.
@@ -326,7 +456,7 @@ impl InstrumentLogos {
             tracing::warn!("Yahoo {what} request for {symbol} did not complete: {reason}");
             Miss::Unavailable(reason)
         };
-        let mut response = self
+        let response = self
             .http
             .get(url)
             .header(USER_AGENT, "Mozilla/5.0")
@@ -338,19 +468,7 @@ impl InstrumentLogos {
         if !response.status().is_success() {
             return Err(self.refused(what, symbol, &response));
         }
-        let content_type = response
-            .headers()
-            .get(CONTENT_TYPE)
-            .and_then(|value| value.to_str().ok())
-            .map(str::to_owned);
-        let mut body = Vec::new();
-        while body.len() <= cap
-            && let Some(chunk) = response.chunk().await.map_err(unanswered)?
-        {
-            let room = cap + 1 - body.len();
-            body.extend_from_slice(&chunk[..chunk.len().min(room)]);
-        }
-        Ok((body, content_type))
+        read_capped(response, cap).await.map_err(unanswered)
     }
 
     /// What a refused request means. Only a 404 is permanent; every other status is asked again
@@ -382,18 +500,43 @@ impl InstrumentLogos {
         Miss::Unavailable(format!("HTTP {}", status.as_u16()))
     }
 
-    /// One row per ticker. A ticker that is looked up has no row or a FAILED one, which holds no
-    /// image, so every column is written.
-    async fn record(&self, ticker: &str, status: &str, mark: Option<&Mark>) -> sqlx::Result<()> {
+    /// What was stored stays, with the date of this attempt.
+    async fn keep(
+        &self,
+        ticker: &str,
+        isin_answered_at: Option<DateTime<Utc>>,
+    ) -> sqlx::Result<()> {
+        db::query(
+            "UPDATE instrument_logo SET attempted_at = $2, isin_answered_at = $3 WHERE ticker = $1",
+        )
+        .bind(ticker)
+        .bind(self.clock.now())
+        .bind(isin_answered_at)
+        .execute(&self.db)
+        .await?;
+        Ok(())
+    }
+
+    /// One row per ticker. Every column is written: the row, if any, is a failure, or a mark this
+    /// one replaces.
+    async fn record(
+        &self,
+        ticker: &str,
+        status: &str,
+        mark: Option<&Mark>,
+        isin_answered_at: Option<DateTime<Utc>>,
+    ) -> sqlx::Result<()> {
         let now = self.clock.now();
         let dark = mark.and_then(|mark| mark.dark.as_ref());
         db::query(
             "INSERT INTO instrument_logo (ticker, status, image, content_type, image_dark, \
-             content_type_dark, attempted_at, fetched_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8) \
+             content_type_dark, attempted_at, fetched_at, isin_answered_at) \
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) \
              ON CONFLICT (ticker) DO UPDATE SET status = EXCLUDED.status, image = EXCLUDED.image, \
              content_type = EXCLUDED.content_type, image_dark = EXCLUDED.image_dark, \
              content_type_dark = EXCLUDED.content_type_dark, \
-             attempted_at = EXCLUDED.attempted_at, fetched_at = EXCLUDED.fetched_at",
+             attempted_at = EXCLUDED.attempted_at, fetched_at = EXCLUDED.fetched_at, \
+             isin_answered_at = EXCLUDED.isin_answered_at",
         )
         .bind(ticker)
         .bind(status)
@@ -403,10 +546,31 @@ impl InstrumentLogos {
         .bind(dark.map(|image| image.content_type))
         .bind(now)
         .bind(mark.map(|_| now))
+        .bind(isin_answered_at)
         .execute(&self.db)
         .await?;
         Ok(())
     }
+}
+
+/// The body, read no further than one byte past `cap`, with its declared content type.
+async fn read_capped(
+    mut response: reqwest::Response,
+    cap: usize,
+) -> reqwest::Result<(Vec<u8>, Option<String>)> {
+    let content_type = response
+        .headers()
+        .get(CONTENT_TYPE)
+        .and_then(|value| value.to_str().ok())
+        .map(str::to_owned);
+    let mut body = Vec::new();
+    while body.len() <= cap
+        && let Some(chunk) = response.chunk().await?
+    {
+        let room = cap + 1 - body.len();
+        body.extend_from_slice(&chunk[..chunk.len().min(room)]);
+    }
+    Ok((body, content_type))
 }
 
 /// The image, if the bytes carry a PNG, JPEG or WebP signature and fit under MAX_IMAGE_BYTES,

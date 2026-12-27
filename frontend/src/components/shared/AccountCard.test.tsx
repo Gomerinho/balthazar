@@ -99,7 +99,7 @@ describe('AccountCard', () => {
   })
 
   it('renders the bank logo image when logoUrl loads successfully', async () => {
-    const account = { ...baseAccount, logoUrl: 'https://logos.example/bnp.png' }
+    const account = { ...baseAccount, provider: 'Acme Bank', logoUrl: 'https://logos.example/bnp.png' }
     const { container } = render(<AccountCard account={account} />)
 
     await waitFor(() => {
@@ -154,7 +154,7 @@ describe('AccountCard', () => {
   })
 
   it.each([
-    ['MERIA', '/exchanges/meria.svg'],
+    ['MERIA', '/institutions/meria.png'],
     ['Amundi Épargne Salariale', '/providers/amundi.png'],
   ])('renders the bundled logo for %s, which the connector gives no logoUrl for', async (provider, asset) => {
     const account = { ...baseAccount, provider, logoUrl: null }
@@ -182,13 +182,13 @@ describe('AccountCard', () => {
     expect(dot).toHaveStyle({ backgroundColor: '#6366f1' })
   })
 
-  it('prefers the connector-supplied logoUrl over a bundled one', async () => {
+  it('prefers a bundled mark over the connector-supplied logoUrl, whose shape varies', async () => {
     const account = { ...baseAccount, provider: 'MERIA', logoUrl: 'https://logos.example/bnp.png' }
     const { container } = render(<AccountCard account={account} />)
 
     await waitFor(() => {
       const img = container.querySelector('img') as HTMLImageElement
-      expect(img).toHaveAttribute('src', 'https://logos.example/bnp.png')
+      expect(img).toHaveAttribute('src', '/institutions/meria.png')
     })
   })
 
@@ -196,7 +196,7 @@ describe('AccountCard', () => {
   // match it -- the key stored on the account is the only thing that gives it a logo.
   it.each([
     ['blockchain', '/wallets/blockchain.svg'],
-    ['ledger', '/wallets/ledger.svg'],
+    ['ledger', '/institutions/ledger.png'],
   ])('renders the %s asset for a wallet carrying that logoKey', async (logoKey, asset) => {
     const account = { ...baseAccount, type: 'CRYPTO' as const, provider: 'BTC', logoKey }
     const { container } = render(<AccountCard account={account} />)
@@ -218,7 +218,7 @@ describe('AccountCard', () => {
 
     await waitFor(() => {
       const img = container.querySelector('img') as HTMLImageElement
-      expect(img).toHaveAttribute('src', '/wallets/ledger.svg')
+      expect(img).toHaveAttribute('src', '/institutions/ledger.png')
     })
   })
 
@@ -228,12 +228,12 @@ describe('AccountCard', () => {
 
     await waitFor(() => {
       const img = container.querySelector('img') as HTMLImageElement
-      expect(img).toHaveAttribute('src', '/exchanges/meria.svg')
+      expect(img).toHaveAttribute('src', '/institutions/meria.png')
     })
   })
 
   it('falls back to the colored circle if the logo image fails to load', async () => {
-    const account = { ...baseAccount, logoUrl: 'https://logos.example/broken.png' }
+    const account = { ...baseAccount, provider: 'Acme Bank', logoUrl: 'https://logos.example/broken.png' }
     const { container } = render(<AccountCard account={account} />)
 
     await waitFor(() => {

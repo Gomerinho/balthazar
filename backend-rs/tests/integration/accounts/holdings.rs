@@ -1072,3 +1072,41 @@ async fn batch_holdings_never_falls_back_to_ticker_for_an_isin_line() {
         "352.80000000"
     );
 }
+
+#[tokio::test]
+async fn a_line_is_shown_under_its_everyday_name_and_stored_under_its_brokers() {
+    let app = TestApp::with_admin().await;
+    let (alice, client) = signed_in(&app, "alice").await;
+    let pea = simple(&app, alice, "PEA", "0").await;
+    holding(&app, pea, "ACME", "1", Some("10")).await;
+    sql(
+        &app,
+        "UPDATE account_holding SET name = 'ACME ROCKETS INC-CL C'",
+    )
+    .await;
+    let wallet = simple(&app, alice, "CRYPTO", "0").await;
+    holding(&app, wallet, "BTC", "1", Some("10")).await;
+    sql(
+        &app,
+        "UPDATE account_holding SET name = 'BTC' WHERE ticker = 'BTC'",
+    )
+    .await;
+
+    let shares = get_json(&client, &format!("/api/accounts/{pea}/holdings")).await;
+    assert_eq!(shares[0]["name"], "Acme Rockets");
+    assert_eq!(shares[0]["registeredName"], "ACME ROCKETS INC-CL C");
+    let coins = get_json(&client, &format!("/api/accounts/{wallet}/holdings")).await;
+    assert_eq!(coins[0]["name"], "Bitcoin");
+    let both = get_json(
+        &client,
+        &format!("/api/accounts/holdings?accountIds={pea},{wallet}"),
+    )
+    .await;
+    assert_eq!(both[&wallet.to_string()][0]["name"], "Bitcoin", "{both}");
+    let stored: String =
+        picsou::db::query_scalar("SELECT name FROM account_holding WHERE ticker = 'ACME'")
+            .fetch_one(&app.state.db)
+            .await
+            .expect("stored name");
+    assert_eq!(stored, "ACME ROCKETS INC-CL C");
+}

@@ -528,6 +528,8 @@ pub struct Config {
     /// Where a share's quote page and the logo it links are read from (market::instrument_logos).
     pub yahoo_quote_page_base_url: String,
     pub yahoo_logo_image_base_url: String,
+    /// Where a mark is read from by ISIN, before Yahoo (market::instrument_logos).
+    pub parqet_logo_base_url: String,
     pub coingecko_base_url: String,
     /// Optional COINGECKO_API_KEY (demo or pro); when unset, historical lookback is clamped to 364 days.
     pub coingecko_api_key: Option<String>,
@@ -1089,6 +1091,9 @@ impl Config {
                 .to_owned(),
             yahoo_logo_image_base_url: env
                 .or("YAHOO_LOGO_IMAGE_BASE_URL", "https://s.yimg.com")
+                .to_owned(),
+            parqet_logo_base_url: env
+                .or("PARQET_LOGO_BASE_URL", "https://assets.parqet.com")
                 .to_owned(),
             coingecko_base_url: env
                 .or("COINGECKO_BASE_URL", "https://api.coingecko.com/api/v3")

@@ -1,6 +1,6 @@
 # Feature: Logos on Account Cards
 
-> Last updated: 2026-12-16
+> Last updated: 2026-12-27
 
 ## Context
 
@@ -16,7 +16,19 @@ On-chain wallets fit neither source. `WalletSyncService` writes the native ticke
 
 ### Scope
 
-There are three logo sources, in priority order:
+`accountLogoUrl()` (`frontend/src/lib/provider-logos.ts`) holds the order for every list: the account's
+`logoKey`, the **bundled mark** of its provider (or of the bank behind a bridge), the connector's
+`logoUrl`, then the icon fetched for a bridged bank.
+
+A bundled mark used to come after the connector's logo. It now comes before: Enable Banking's catalog
+gives wordmarks of every shape, unreadable at 40 px, and lists looked patched together.
+`INSTITUTION_LOGOS` maps the usual banks, brokers and exchanges to their **app icon**
+(`frontend/public/institutions/`, 128 px, taken from each app's store page), matched on the first words
+of the name without accents or case, so "Banque Populaire Rives de Paris" takes its group's. An app icon
+covers the disc; any other mark sits on white with a margin (`logoFitClass()`). The catalog still serves
+every bank the table does not know.
+
+The three sources:
 
 1. **A bundled asset the account points at** (`Account.logoKey`). Only **on-chain wallets** carry one — the API lets a client swap that key, never attach one to an account that has none, so a crypto *exchange* account can't be given a wallet mark either. It wins over everything else because it is the only source a user chose by hand.
 2. **A provider-supplied URL on the account** (`Account.logoUrl`), from the institution catalog. Three paths write it, all server-side and all through `BankLogoResolver`: a **connected** account inherits it from the requisition it was created under, a **manual** account gets it from the bank named in its form (see [The bank a manual account names](#the-bank-a-manual-account-names)), and a **Banque Populaire** sidecar account gets it from its regional bank's name (see [Banque Populaire accounts](#banque-populaire-accounts)). Only **Enable Banking** supplies that catalog — it's the sole active `BankConnectorPort` implementation that returns logos (see [bank-sync.md](./bank-sync.md)). Powens (disabled, experimental) hardcodes `logoUrl = null`.
@@ -87,7 +99,7 @@ fails the sync. Caisse d'Epargne accounts get no logo this way. See
 
 ### Bundled provider logos
 
-`PROVIDER_LOGOS` (`frontend/src/lib/provider-logos.ts`) maps a `provider` string to an asset path, and `providerLogoUrl()` resolves it case-insensitively. For an account with no `logoKey` of its own, `AccountAvatar` falls back to `logoUrl ?? providerLogoUrl(provider)`, so a real connector logo always wins over a bundled one and nothing changes for accounts that already had one. The full order, key included, is in [Rendering](#rendering) below.
+`PROVIDER_LOGOS` (`frontend/src/lib/provider-logos.ts`) maps a `provider` string to an asset path, and `providerLogoUrl()` resolves it case-insensitively. For an account with no `logoKey` of its own, `AccountAvatar` takes `providerLogoUrl(provider) ?? logoUrl`, in the order given in [Scope](#scope).
 
 The key is the exact string the backend writes as `provider`. For crypto exchanges that is `ExchangeType.name()` (`CryptoExchangeSyncService.resolveAccount()`), hence `MERIA` rather than `Meria`; for Amundi it is `AmundiSyncService.PROVIDER`, i.e. `Amundi Épargne Salariale`, accent included; for BoursoBank it is `BoursoSyncService.PROVIDER`; for Trade Republic it is the `"Trade Republic"` literal inlined in `TradeRepublicSyncService.upsertAccount()`; for CORUM it is `ScpiProvider.CORUM.displayName()`, i.e. `CORUM`, which both `CorumSyncService` (SCPI) and `CorumLifeWriter.PROVIDER` (CORUM Life) write; for Natixis Interépargne it is `NatixisSyncService.PROVIDER`, accent included; for Louve Invest it is `ScpiProvider.LOUVE.displayName()`, i.e. `Louve Invest`. `provider-logos.test.ts` pins all seven literals, so an accidental edit to the map — or an accent that drifts between Unicode normalizations on the frontend side — fails loudly instead of silently reverting to the color circle. It cannot see the backend, though: renaming what the connector writes is caught by nothing (see Gotchas).
 
@@ -97,7 +109,7 @@ Nothing is written to the database and no backend change was needed: an existing
 
 ### The wallet logo key
 
-`account.logo_key` (V75, `VARCHAR(32)`, nullable) holds the key of a bundled asset, resolved by `logoKeyUrl()` against `LOGO_KEYS` in the same frontend module. Two keys exist: `blockchain` (a generic on-chain wallet mark) and `ledger`.
+`account.logo_key` (V75, `VARCHAR(32)`, nullable) holds the key of a bundled asset, resolved by `logoKeyUrl()` against `LOGO_KEYS` in the same frontend module. The keys are `blockchain` (a generic on-chain wallet mark), `ledger`, `mt-pelerin`, `metamask`, `phantom`, `rabby` and `trust-wallet`.
 
 - **Seeded, not derived.** `WalletSyncService.DEFAULT_LOGO_KEY` (`"blockchain"`) is written when a wallet's account is *created*, and never again — `resolveAccount()` only refreshes balance, `lastSyncedAt` and ticker on an account it finds, so a user's later choice survives every scheduled sync. V75 backfills the wallets that predate the column by joining `wallet_address` on the `wallet_<chain>_<id>` external id, guarded on `logo_key IS NULL` so a replayed migration can't reset a Ledger.
 - **Changed from the account form.** `LogoPicker` (`frontend/src/components/shared/LogoPicker.tsx`) sits at the end of `AccountForm` and offers the keys in `WALLET_LOGO_CHOICES`. It renders only when the account being edited already has a key — which is exactly the on-chain wallets, since nothing else is created with one and the picker only ever swaps one key for another. That is also why no "no logo" option is offered: a wallet always shows one of the two, and there is nothing to undo.
@@ -108,7 +120,7 @@ Nothing is written to the database and no backend change was needed: an existing
 
 ### Rendering
 
-`AccountAvatar` resolves `logoKeyUrl(logoKey) ?? logoUrl ?? providerLogoUrl(provider)` — the three sources of the Scope section, in that order. `AccountCard.tsx`'s `AccountAvatar` and `AddAccountModal.tsx`'s `InstitutionLogo` are built on the shared `Avatar`/`AvatarImage`/`AvatarFallback` primitives (`frontend/src/components/ui/avatar.tsx`, Radix-based) rather than a hand-rolled `<img onError>` + `useState`. Radix re-attempts loading whenever `src` changes (e.g. a null logo becoming valid after backfill) and falls back to the color circle / `Landmark` icon automatically on load failure, with no risk of a stale `failed` flag latching across re-renders. The account detail page (`AccountDetailPage.tsx`) was intentionally left untouched — it uses `account.color` as a small decorative dot, not as the account's primary identity. (The accounts page's PnL chart, which coloured its lines the same way, has since been replaced by one green curve.)
+`accountLogoUrl()` resolves the sources in the order of the Scope section. `AccountCard.tsx`'s `AccountAvatar` and `AddAccountModal.tsx`'s `InstitutionLogo` are built on the shared `Avatar`/`AvatarImage`/`AvatarFallback` primitives (`frontend/src/components/ui/avatar.tsx`, Radix-based) rather than a hand-rolled `<img onError>` + `useState`. Radix re-attempts loading whenever `src` changes (e.g. a null logo becoming valid after backfill) and falls back to the color circle / `Landmark` icon automatically on load failure, with no risk of a stale `failed` flag latching across re-renders. The account detail page (`AccountDetailPage.tsx`) was intentionally left untouched — it uses `account.color` as a small decorative dot, not as the account's primary identity. (The accounts page's PnL chart, which coloured its lines the same way, has since been replaced by one green curve.)
 
 ### Key files
 
@@ -131,14 +143,13 @@ Nothing is written to the database and no backend change was needed: an existing
 - `frontend/src/lib/provider-logos.ts` — `PROVIDER_LOGOS` + `LOGO_KEYS` maps, `providerLogoUrl()` / `logoKeyUrl()`; `HOLDING_PREFIX_LOGOS` + `bundledHoldingLogoUrl()` for provider-only fund lines (see [holding-logos.md](./holding-logos.md#bundled-marks-for-provider-only-funds))
 - `frontend/src/components/shared/LogoPicker.tsx` — the wallet's blockchain/Ledger choice
 - `frontend/src/components/shared/AccountForm.tsx` — renders the picker for accounts that carry a key
-- `frontend/public/exchanges/meria.svg` — Meria's mark
+- `frontend/public/institutions/` — app icons of banks, brokers, exchanges and wallets
 - `frontend/public/providers/amundi.png` — Amundi's mark
-- `frontend/public/providers/boursobank.png` — BoursoBank's mark
 - `frontend/public/providers/trade-republic.svg` — Trade Republic's mark
 - `frontend/public/providers/corum.svg` — CORUM's "R" monogram: the copper `R` path taken verbatim from the wordmark at `https://www.corum.fr/themes/custom/corum_v2/logo.svg` (the same glyph corum.fr ships as its favicon), colour unchanged, with a square `viewBox` padded ~15% around the glyph
 - `frontend/public/providers/natixis-interepargne.svg` — Natixis's brush emblem, the PNG embedded in the saver space's own logo SVG, centred in a padded square
 - `frontend/public/providers/louve-invest.png` — Louve Invest's "lo" mark: the 256px square favicon louveinvest.com ships (`Favicon_RVB 1.png`), unchanged; the white glyph sits well inside the blue square, so the circular avatar crops only background
-- `frontend/public/wallets/blockchain.svg`, `frontend/public/wallets/ledger.svg` — the two wallet marks
+- `frontend/public/wallets/blockchain.svg` — the generic wallet mark
 
 ## Technical choices
 

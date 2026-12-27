@@ -67,7 +67,7 @@ describe('HoldingLogo', () => {
 
     const { container: c2 } = render(<HoldingLogo logoUrl={null} ticker="WPEA.PA" name="iShares MSCI World Swap PEA" />)
     await waitFor(() => {
-      expect(c2.querySelector('img')).toHaveAttribute('src', '/holdings/ishares.svg')
+      expect(c2.querySelector('img')).toHaveAttribute('src', '/holdings/ishares.png')
     })
 
     const { container: c3 } = render(<HoldingLogo logoUrl={null} ticker="EUR" />)

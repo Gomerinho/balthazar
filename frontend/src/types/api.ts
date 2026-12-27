@@ -944,6 +944,8 @@ export interface HoldingResponse {
   /** The line's ISIN on a non-crypto account: its price history is recorded under it (#702). */
   isin?: string | null
   name: string | null
+  /** The broker's own wording, when `name` is a readable form of it: a form writes this one back. */
+  registeredName?: string | null
   // The image to show beside the ticker, or null when the asset has no known logo. A crypto
   // mark is a CoinGecko URL; a share or fund mark is Picsou's own /api/instrument-logos
   // endpoint, present once the background lookup stored one. A null is a normal answer, not a
