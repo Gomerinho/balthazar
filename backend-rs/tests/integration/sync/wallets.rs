@@ -494,7 +494,7 @@ async fn a_token_no_longer_held_is_pruned() {
 async fn solana_stakes(h: &Harness, address: &str, stakes: &[i64]) {
     let accounts: Vec<Value> = stakes
         .iter()
-        .map(|lamports| json!({"account": {"lamports": lamports}}))
+        .map(|lamports| json!({"pubkey": SOL_STAKE, "account": {"lamports": lamports}}))
         .collect();
     Mock::given(method("POST"))
         .and(path("/solana"))
@@ -1239,6 +1239,16 @@ async fn resync(h: &Harness) {
     assert_eq!(response.status, StatusCode::OK, "{}", response.text());
 }
 
+async fn kinds(h: &Harness, account_id: i64) -> Vec<(Option<String>, i64)> {
+    picsou::db::query_as(
+        "SELECT type, count(*) FROM \"transaction\" WHERE account_id = $1 GROUP BY type ORDER BY type",
+    )
+    .bind(account_id)
+    .fetch_all(&h.app.state.db)
+    .await
+    .expect("kinds")
+}
+
 type Row = (NaiveDate, String, Decimal, Option<Decimal>);
 
 async fn rows(h: &Harness, account_id: i64) -> Vec<Row> {
@@ -1948,6 +1958,8 @@ async fn an_asset_whose_prices_are_down_holds_the_whole_import_back() {
 const SOL_OWNER: &str = "So1anaTestAddress1111111111111111111111111";
 const SOL_USDC_ACCOUNT: &str = "UsdcAccount111111111111111111111111111111";
 const SOL_OTHER: &str = "0ther11111111111111111111111111111111111";
+const SOL_STAKE: &str = "StakeAccount1111111111111111111111111111";
+const JITO_TIPS: &str = "4R3gSG8BpU4t19KYj8CfnbtRpnT8gtk4dvTHxVRwc2r7";
 const USDC_MINT: &str = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
 const PSOL_MINT: &str = "pSo1f9nQXWgXibFtKf7NWYxb5enAM4qfP6UJSiXRQfL";
 
@@ -2013,7 +2025,14 @@ async fn solana_chain_holding(
     .mount(&h.chain)
     .await;
     for (account, signatures) in listed {
-        let signatures: Vec<Value> = signatures.iter().map(|s| json!({"signature": s})).collect();
+        let slot = |signature: &str| {
+            let tx = txs.iter().find(|(known, _)| *known == signature);
+            tx.map_or(json!(1), |(_, tx)| tx["slot"].clone())
+        };
+        let signatures: Vec<Value> = signatures
+            .iter()
+            .map(|s| json!({"signature": s, "slot": slot(s)}))
+            .collect();
         answer(
             json!({"method": "getSignaturesForAddress", "params": [account]}),
             json!(signatures),
@@ -2163,22 +2182,378 @@ async fn a_solana_wallet_imported_before_phantom_staked_sol_was_known_gains_it()
     assert_eq!(rows(&h, id).await.len(), 3);
 }
 
+/// A transaction of a January day that moves the lamports of the wallet and of its stake account.
+fn stake_tx(day: u32, keys: &[&str], sol: (i64, i64), stake: (i64, i64), info: Value) -> Value {
+    let mut tx = lamport_tx(day, keys, sol, None);
+    let at = keys.iter().position(|k| *k == SOL_STAKE).expect("stake");
+    tx["meta"]["preBalances"][at] = json!(stake.0);
+    tx["meta"]["postBalances"][at] = json!(stake.1);
+    tx["transaction"]["message"]["instructions"] = json!([{
+        "programId": "Stake11111111111111111111111111111111111111",
+        "parsed": {"type": info["type"], "info": info["info"]}
+    }]);
+    tx
+}
+
+/// 5 SOL in on the 10th, 3 of them staked on the 11th. A tip reaches the stake account on the 13th.
+fn staking_txs() -> Vec<(&'static str, Value)> {
+    let initialize = json!({"type": "initialize", "info": {
+        "stakeAccount": SOL_STAKE, "authorized": {"staker": SOL_OWNER, "withdrawer": SOL_OWNER}
+    }});
+    vec![
+        (
+            "received",
+            lamport_tx(10, &[SOL_OTHER, SOL_OWNER], (0, 5_000_000_000), None),
+        ),
+        (
+            "staked",
+            stake_tx(
+                11,
+                &[SOL_OWNER, SOL_STAKE],
+                (5_000_000_000, 1_999_995_000),
+                (0, 3_000_000_000),
+                initialize,
+            ),
+        ),
+        (
+            "tip",
+            stake_tx(
+                13,
+                &[SOL_OTHER, SOL_STAKE, JITO_TIPS],
+                (0, 0),
+                (3_010_000_000, 3_011_000_000),
+                json!({}),
+            ),
+        ),
+    ]
+}
+
+/// One slot an epoch, so a day is an epoch: the 12th earned 0.01 SOL, paid on the 13th.
+async fn staking_rewards(h: &Harness) {
+    let answer = |wanted: Value, result: Value, priority: u8| {
+        Mock::given(method("POST"))
+            .and(path("/solana"))
+            .and(body_partial_json(wanted))
+            .respond_with(rpc_result(result))
+            .with_priority(priority)
+    };
+    let epoch = json!({"epoch": 15, "slotsInEpoch": 1});
+    let paid = json!([{"epoch": 12, "effectiveSlot": 13, "amount": 10_000_000}]);
+    let asked = json!({
+        "method": "getInflationReward", "params": [[SOL_STAKE], {"epoch": 12}]
+    });
+    for mock in [
+        answer(json!({"method": "getEpochInfo"}), epoch, 5),
+        answer(asked, paid, 4),
+        answer(json!({"method": "getInflationReward"}), json!([null]), 5),
+        answer(
+            json!({"method": "getBlockTime", "params": [13]}),
+            json!(noon(13)),
+            5,
+        ),
+    ] {
+        mock.mount(&h.chain).await;
+    }
+}
+
+/// A node that knows of no reward, whatever [`staking_rewards`] says.
+async fn no_reward(h: &Harness) {
+    Mock::given(method("POST"))
+        .and(path("/solana"))
+        .and(body_partial_json(json!({"method": "getInflationReward"})))
+        .respond_with(|request: &wiremock::Request| {
+            let asked: Value = serde_json::from_slice(&request.body).expect("json");
+            let accounts = asked["params"][0].as_array().map_or(0, Vec::len);
+            rpc_result(json!(vec![Value::Null; accounts]))
+        })
+        .with_priority(1)
+        .mount(&h.chain)
+        .await;
+}
+
+async fn asked(h: &Harness, method: &str) -> usize {
+    let requests = h.chain.received_requests().await.expect("recorded");
+    let wanted = format!("\"{method}\"");
+    requests
+        .iter()
+        .filter(|r| String::from_utf8_lossy(&r.body).contains(&wanted))
+        .count()
+}
+
 #[tokio::test]
-async fn a_solana_wallet_with_staked_sol_keeps_the_rows_but_draws_no_day() {
+async fn staked_sol_stays_in_the_wallet_and_its_rewards_are_dated_rows() {
     let h = Harness::new().await;
-    let txs = [(
-        "received",
-        lamport_tx(10, &[SOL_OTHER, SOL_OWNER], (0, 2_000_000_000), None),
-    )];
-    solana_chain(&h, 2_000_000_000, &[(SOL_OWNER, &["received"])], &txs).await;
-    solana_stakes(&h, SOL_OWNER, &[3_000_000_000]).await;
+    let txs = staking_txs();
+    let listed: [(&str, &[&str]); 2] = [
+        (SOL_OWNER, &["staked", "received"]),
+        (SOL_STAKE, &["tip", "staked"]),
+    ];
+    solana_chain(&h, 1_999_995_000, &listed, &txs).await;
+    solana_stakes(&h, SOL_OWNER, &[3_011_000_000]).await;
+    staking_rewards(&h).await;
     h.steady_prices(&[("SOL", "100", EVERY_DAY)]);
 
     let id = add_settled(&h, "SOLANA", SOL_OWNER).await;
 
-    assert_eq!(rows(&h, id).await.len(), 1);
+    let all = expected(&[
+        (10, "Solana reçu : 5.00000000 SOL", "500"),
+        (11, "Frais de réseau Solana : 0.00000500 SOL", "0"),
+        (13, "Récompense de staking Solana : 0.00100000 SOL", "0.10"),
+        (13, "Récompense de staking Solana : 0.01000000 SOL", "1"),
+    ]);
+    assert_eq!(descriptions(rows(&h, id).await), all);
+    assert_eq!(
+        kinds(&h, id).await,
+        [("ONCHAIN_IN", 1), ("ONCHAIN_OUT", 1), ("STAKING_REWARD", 2)]
+            .map(|(kind, n)| (Some(kind.to_owned()), n))
+    );
+    assert_eq!(
+        balances(&h, id).await,
+        vec![
+            (jan(10), d("500")),
+            (jan(11), d("500")),
+            (jan(12), d("500")),
+            (jan(13), d("501.10")),
+            (jan(14), d("501.10")),
+        ]
+    );
+
+    // A second sync asks for the epochs since the last reward, and reads nothing else again.
+    solana_chain(&h, 1_999_995_000, &listed, &txs).await;
+    solana_stakes(&h, SOL_OWNER, &[3_011_000_000]).await;
+    staking_rewards(&h).await;
+    resync(&h).await;
+    h.settle().await;
+    assert_eq!(asked(&h, "getTransaction").await, 0);
+    assert_eq!(asked(&h, "getInflationReward").await, 3);
+    assert_eq!(descriptions(rows(&h, id).await), all);
+}
+
+#[tokio::test]
+async fn an_account_split_and_merged_by_a_third_party_staker_makes_no_row() {
+    let h = Harness::new().await;
+    const CHILD: &str = "Sp1itAccount1111111111111111111111111111";
+    let mut txs = staking_txs();
+    txs.pop();
+    let staker = |day, kind: &str, info: Value, parent, child: (i64, i64)| {
+        let info = json!({"type": kind, "info": info});
+        let mut tx = stake_tx(day, &[SOL_OTHER, SOL_STAKE, CHILD], (0, 0), parent, info);
+        tx["meta"]["preBalances"][2] = json!(child.0);
+        tx["meta"]["postBalances"][2] = json!(child.1);
+        tx
+    };
+    let split = json!({
+        "stakeAccount": SOL_STAKE, "newSplitAccount": CHILD, "stakeAuthority": SOL_OTHER
+    });
+    let merge = json!({
+        "source": CHILD, "destination": SOL_STAKE, "stakeAuthority": SOL_OTHER
+    });
+    let (whole, part, rest) = (3_000_000_000, 2_000_000_000, 1_000_000_000);
+    txs.push((
+        "split",
+        staker(12, "split", split, (whole, rest), (0, part)),
+    ));
+    txs.push((
+        "merged",
+        staker(13, "merge", merge, (rest, whole), (part, 0)),
+    ));
+    let listed: [(&str, &[&str]); 3] = [
+        (SOL_OWNER, &["staked", "received"]),
+        (SOL_STAKE, &["merged", "split", "staked"]),
+        (CHILD, &["merged", "split"]),
+    ];
+    solana_chain(&h, 1_999_995_000, &listed, &txs).await;
+    solana_stakes(&h, SOL_OWNER, &[whole]).await;
+    no_reward(&h).await;
+    staking_rewards(&h).await;
+    h.steady_prices(&[("SOL", "100", EVERY_DAY)]);
+
+    let id = add_settled(&h, "SOLANA", SOL_OWNER).await;
+
+    assert_eq!(
+        descriptions(rows(&h, id).await),
+        expected(&[
+            (10, "Solana reçu : 5.00000000 SOL", "500"),
+            (11, "Frais de réseau Solana : 0.00000500 SOL", "0"),
+        ])
+    );
+}
+
+#[tokio::test]
+async fn a_stake_account_handed_over_counts_from_that_day() {
+    let h = Harness::new().await;
+    let held = 4_000_000_000;
+    let initialize = json!({"type": "initialize", "info": {
+        "stakeAccount": SOL_STAKE, "authorized": {"staker": SOL_OTHER, "withdrawer": SOL_OTHER}
+    }});
+    let authorize = json!({"type": "authorize", "info": {
+        "stakeAccount": SOL_STAKE, "authorityType": "Withdrawer",
+        "authority": SOL_OTHER, "newAuthority": SOL_OWNER
+    }});
+    let mut failed = stake_tx(
+        14,
+        &[SOL_OTHER, SOL_STAKE, SOL_OWNER],
+        (0, 0),
+        (4_010_000_000, 4_010_000_000),
+        authorize.clone(),
+    );
+    failed["meta"]["err"] = json!({"InstructionError": [0, "Custom"]});
+    let txs = [
+        ("failed", failed),
+        (
+            "opened",
+            stake_tx(10, &[SOL_OTHER, SOL_STAKE], (0, 0), (0, held), initialize),
+        ),
+        (
+            "given",
+            stake_tx(
+                12,
+                &[SOL_OTHER, SOL_STAKE, SOL_OWNER],
+                (0, 0),
+                (held, held),
+                authorize,
+            ),
+        ),
+    ];
+    let listed: [(&str, &[&str]); 2] = [
+        (SOL_OWNER, &["failed", "given"]),
+        (SOL_STAKE, &["failed", "given", "opened"]),
+    ];
+    h.steady_prices(&[("SOL", "100", EVERY_DAY)]);
+    let all = expected(&[
+        (12, "Solana reçu : 4.00000000 SOL", "400"),
+        (13, "Récompense de staking Solana : 0.01000000 SOL", "1"),
+    ]);
+    let mut account = None;
+    for _ in 0..2 {
+        solana_chain(&h, 0, &listed, &txs).await;
+        solana_stakes(&h, SOL_OWNER, &[4_010_000_000]).await;
+        staking_rewards(&h).await;
+        let id = match account {
+            Some(id) => {
+                resync(&h).await;
+                h.settle().await;
+                id
+            }
+            None => add_settled(&h, "SOLANA", SOL_OWNER).await,
+        };
+        account = Some(id);
+        assert_eq!(descriptions(rows(&h, id).await), all);
+    }
+}
+
+#[tokio::test]
+async fn a_dust_row_stored_as_zero_survives_the_next_sync() {
+    let h = Harness::new().await;
+    let txs = [
+        (
+            "received",
+            lamport_tx(10, &[SOL_OTHER, SOL_OWNER], (0, 2_000_000_000), None),
+        ),
+        (
+            "dust",
+            lamport_tx(
+                11,
+                &[SOL_OTHER, SOL_OWNER],
+                (2_000_000_000, 2_000_000_003),
+                None,
+            ),
+        ),
+    ];
+    let listed: [(&str, &[&str]); 1] = [(SOL_OWNER, &["dust", "received"])];
+    solana_chain(&h, 2_000_000_003, &listed, &txs).await;
+    h.steady_prices(&[("SOL", "100", EVERY_DAY)]);
+    let id = add_settled(&h, "SOLANA", SOL_OWNER).await;
+    assert_eq!(rows(&h, id).await.len(), 2);
+
+    resync(&h).await;
+    h.settle().await;
+
+    assert_eq!(rows(&h, id).await.len(), 2);
+}
+
+#[tokio::test]
+async fn rewards_that_cannot_be_read_write_nothing() {
+    let h = Harness::new().await;
+    let listed: [(&str, &[&str]); 2] = [
+        (SOL_OWNER, &["staked", "received"]),
+        (SOL_STAKE, &["tip", "staked"]),
+    ];
+    solana_chain(&h, 1_999_995_000, &listed, &staking_txs()).await;
+    solana_stakes(&h, SOL_OWNER, &[3_011_000_000]).await;
+    // The stake account then holds more than its transactions say.
+    no_reward(&h).await;
+    staking_rewards(&h).await;
+    h.steady_prices(&[("SOL", "100", EVERY_DAY)]);
+
+    let id = add_settled(&h, "SOLANA", SOL_OWNER).await;
+
+    assert!(rows(&h, id).await.is_empty());
     assert!(history(&h, id).await.is_empty());
-    assert_eq!(h.snapshot(id).await, Some(d("500")));
+    assert_eq!(h.snapshot(id).await, Some(d("501.10")));
+}
+
+#[tokio::test]
+async fn rows_that_showed_a_past_stake_as_sent_are_corrected() {
+    let h = Harness::new().await;
+    let mut txs = staking_txs();
+    let withdraw = json!({"type": "withdraw", "info": {
+        "stakeAccount": SOL_STAKE, "destination": SOL_OWNER, "withdrawAuthority": SOL_OWNER
+    }});
+    txs.push((
+        "withdrawn",
+        stake_tx(
+            14,
+            &[SOL_OWNER, SOL_STAKE],
+            (1_999_995_000, 5_010_990_000),
+            (3_011_000_000, 0),
+            withdraw,
+        ),
+    ));
+    let listed: [(&str, &[&str]); 2] = [
+        (SOL_OWNER, &["withdrawn", "staked", "received"]),
+        (SOL_STAKE, &["withdrawn", "tip", "staked"]),
+    ];
+    // As it was read before: no stake account is recognised.
+    let mut unread = txs.clone();
+    for (_, tx) in &mut unread {
+        tx["transaction"]["message"]["instructions"] = json!([]);
+    }
+    solana_chain(&h, 5_010_990_000, &listed, &unread).await;
+    h.steady_prices(&[("SOL", "100", EVERY_DAY)]);
+    let id = add_settled(&h, "SOLANA", SOL_OWNER).await;
+    assert_eq!(
+        descriptions(rows(&h, id).await),
+        expected(&[
+            (10, "Solana reçu : 5.00000000 SOL", "500"),
+            (11, "Solana envoyé : 3.00000500 SOL", "-300"),
+            (14, "Solana reçu : 3.01099500 SOL", "301.10"),
+        ])
+    );
+    // What the migration does to the rows of a Solana wallet.
+    picsou::db::query("UPDATE \"transaction\" SET type = NULL WHERE account_id = $1")
+        .bind(id)
+        .execute(&h.app.state.db)
+        .await
+        .expect("untyped");
+
+    solana_chain(&h, 5_010_990_000, &listed, &txs).await;
+    staking_rewards(&h).await;
+    resync(&h).await;
+    h.settle().await;
+
+    assert_eq!(
+        descriptions(rows(&h, id).await),
+        expected(&[
+            (10, "Solana reçu : 5.00000000 SOL", "500"),
+            (11, "Frais de réseau Solana : 0.00000500 SOL", "0"),
+            (13, "Récompense de staking Solana : 0.00100000 SOL", "0.10"),
+            (13, "Récompense de staking Solana : 0.01000000 SOL", "1"),
+            (14, "Frais de réseau Solana : 0.00000500 SOL", "0"),
+        ])
+    );
+    assert!(kinds(&h, id).await.iter().all(|(kind, _)| kind.is_some()));
+    assert_eq!(balances(&h, id).await[1], (jan(11), d("500")));
 }
 
 #[tokio::test]

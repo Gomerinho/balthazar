@@ -70,6 +70,8 @@ const V27_OPENING_BALANCE_STATEMENTS: &str =
 
 const V28_POINTS_A_SOURCE_GAVE: &str = include_str!("migrations/V28__points_a_source_gave.sql");
 
+const V32_SOLANA_ROWS_READ_AGAIN: &str = include_str!("migrations/V32__solana_rows_read_again.sql");
+
 /// Metadata table tracking applied SQLite schema migrations.
 pub const HISTORY_TABLE: &str = "picsou_sqlite_migrations";
 
@@ -329,6 +331,13 @@ pub fn migrations() -> Vec<SqliteMigration> {
             description: "points a source gave",
             sql: V28_POINTS_A_SOURCE_GAVE,
             checksum: sha256_checksum(V28_POINTS_A_SOURCE_GAVE),
+            mode: MigrationMode::Transactional,
+        },
+        SqliteMigration {
+            version: "32",
+            description: "solana rows read again",
+            sql: V32_SOLANA_ROWS_READ_AGAIN,
+            checksum: sha256_checksum(V32_SOLANA_ROWS_READ_AGAIN),
             mode: MigrationMode::Transactional,
         },
     ]

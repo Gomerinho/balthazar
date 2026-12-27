@@ -2,7 +2,7 @@
 //! days of the balance history they draw. A chain module hands over its complete movements; all
 //! network calls (prices included) happen before the one write transaction opens.
 
-use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use chrono::{Days, NaiveDate};
 use rust_decimal::Decimal;
@@ -24,6 +24,8 @@ pub const QUANTITY_SCALE: u32 = 8;
 /// The sign of a stored quantity, in the row's type: a dust amount can round to zero EUR.
 pub const KIND_IN: &str = "ONCHAIN_IN";
 pub const KIND_OUT: &str = "ONCHAIN_OUT";
+/// An amount the network paid the wallet for staking.
+pub const KIND_REWARD: &str = "STAKING_REWARD";
 
 /// One asset moving in or out of the wallet as a whole.
 pub struct Movement {
@@ -52,7 +54,7 @@ pub fn kind_of(quantity: Decimal) -> Option<&'static str> {
 pub fn stored_quantity(row: &Transaction) -> Option<Decimal> {
     let quantity = row.quantity?.abs();
     match row.kind.as_deref()? {
-        KIND_IN => Some(quantity),
+        KIND_IN | KIND_REWARD => Some(quantity),
         KIND_OUT => Some(-quantity),
         _ => None,
     }
@@ -150,6 +152,8 @@ fn row(account_id: i64, movement: &Movement, price: Decimal) -> AppResult<NewTra
     } = movement;
     let description = if movement.fee_only {
         format!("Frais de réseau {network} : {quantity} {ticker}")
+    } else if movement.kind == Some(KIND_REWARD) {
+        format!("Récompense de staking {network} : {quantity} {ticker}")
     } else {
         let verb = if movement.quantity > Decimal::ZERO {
             "reçu"
@@ -175,7 +179,26 @@ fn row(account_id: i64, movement: &Movement, price: Decimal) -> AppResult<NewTra
     Ok(row)
 }
 
-/// Imports the rows not stored yet and, when `draw` says the movements explain the whole wallet,
+/// Puts right a row stored before its movement was read as it is now. What the member set stays.
+async fn correct(
+    conn: &mut crate::db::DbHandle<'_>,
+    mut stored: Transaction,
+    new: NewTransaction,
+) -> AppResult<()> {
+    if stored.quantity != new.quantity {
+        stored.description = new.description;
+        stored.amount = new.amount;
+        stored.quantity = new.quantity;
+        stored.price_per_unit = new.price_per_unit;
+        stored.fees = new.fees;
+    }
+    stored.kind = new.kind;
+    let category = stored.category_id;
+    transactions::update_synced(conn, &stored, category).await?;
+    Ok(())
+}
+
+/// Imports the rows not stored yet, corrects those that moved another amount and, when `draw` says the movements explain the whole wallet,
 /// the past days up to yesterday. A day where a held asset has no price is not drawn.
 pub async fn write(
     state: &AppState,
@@ -213,20 +236,36 @@ async fn commit(
         return Ok(());
     };
 
-    let stored: HashSet<String> = transactions::find_by_account_newest_first(&mut conn, account.id)
-        .await?
-        .into_iter()
-        .filter_map(|t| t.external_id)
-        .collect();
+    let mut stored: HashMap<String, Transaction> =
+        transactions::find_by_account_newest_first(&mut conn, account.id)
+            .await?
+            .into_iter()
+            .filter_map(|t| Some((t.external_id.clone()?, t)))
+            .collect();
     let mut rows = Vec::new();
     for movement in movements {
-        if movement.quantity.is_zero() || stored.contains(&movement.external_id) {
+        let known = stored.remove(&movement.external_id);
+        if movement.quantity.is_zero() {
+            // A dust movement is stored as zero, and stays.
+            if let Some(known) = known.filter(|k| stored_quantity(k) != Some(Decimal::ZERO)) {
+                transactions::delete(&mut conn, known.id).await?;
+            }
+            continue;
+        }
+        let quantity = set_scale(movement.quantity, QUANTITY_SCALE, HALF_UP);
+        if known.as_ref().is_some_and(|known| {
+            movement.kind.is_none() || stored_quantity(known) == Some(quantity)
+        }) {
             continue;
         }
         let Some(price) = price_on(series.get(movement.ticker), movement.date) else {
             continue;
         };
-        rows.push(row(account.id, movement, price)?);
+        let new = row(account.id, movement, price)?;
+        match known {
+            Some(known) => correct(&mut conn, known, new).await?,
+            None => rows.push(new),
+        }
     }
     transactions::insert_batch(&mut conn, &rows, now).await?;
 
