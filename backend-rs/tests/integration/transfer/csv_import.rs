@@ -1291,11 +1291,12 @@ Airdrop,2024-01-10T09:00:00Z,GMT,1,ETH,,,0,EUR,,,,id-3,2000\n\
 Withdrawal,2024-01-10T09:00:00Z,GMT,,,1,ETH,0.01,ETH,,,,id-4,\n\
 Reward,10/01/2024,GMT,1,ETH,,,0,ETH,,,,id-5,2000\n\
 Reward,2024-01-10T09:00:00Z,GMT,1,ETH,,,0,ETH,,,,,2000\n\
-Reward,2024-01-10T09:00:00Z,GMT,-1,ETH,,,0,ETH,,,,id-7,2000\n";
+Reward,2024-01-10T09:00:00Z,GMT,-1,ETH,,,0,ETH,,,,id-7,2000\n\
+Withdrawal,2024-01-10T09:00:00Z,GMT,,,500,EUR,0,EUR,,,,id-8,\n";
     let result = import_finary(&client, crypto.id, &format!("{FINARY_HEADER}{rows}")).await;
     assert_eq!(
         result,
-        json!({"imported": 0, "skipped": 7, "duplicates": 0, "errors": [
+        json!({"imported": 0, "skipped": 8, "duplicates": 0, "errors": [
             {"rowNumber": 2, "message": "Only trades against EUR are supported"},
             {"rowNumber": 3, "message": "Only trades against EUR are supported"},
             {"rowNumber": 4, "message": "Unsupported operation 'Airdrop'"},
@@ -1303,6 +1304,7 @@ Reward,2024-01-10T09:00:00Z,GMT,-1,ETH,,,0,ETH,,,,id-7,2000\n";
             {"rowNumber": 6, "message": "Invalid date '10/01/2024'"},
             {"rowNumber": 7, "message": "Missing external_id"},
             {"rowNumber": 8, "message": "Negative received_amount"},
+            {"rowNumber": 9, "message": "EUR is money, not a crypto: not supported"},
         ]})
     );
     assert!(positions(&app, crypto.id).await.is_empty());

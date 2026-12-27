@@ -116,7 +116,7 @@ sample and nothing to map; the mapping and dialect the client sends are ignored.
 - A withdrawal lowers the holding at an unchanged average price and is not a sale: realized gains
   take its share of the cost out with it. `holding_compute` counts a `WITHDRAWAL` only with that `type`, so
   money withdrawn by hand still moves no position.
-- A swap, a trade in another currency, a non-zero fee in crypto and any other type are
+- A swap, a trade in another currency, a withdrawal of euros, a non-zero fee in crypto and any other type are
   row errors: no export holding one has been seen, so their amounts are not guessed.
 - Every row is budget-neutral: the spending is the payment on the bank account.
 - A withdrawal can be deleted but not edited: the form would turn it into a cash line.

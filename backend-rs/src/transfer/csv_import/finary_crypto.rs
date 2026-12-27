@@ -130,6 +130,9 @@ fn asset(row: &[String], side: &str) -> Result<(Decimal, String), String> {
         .filter(|code| code.len() <= 10 && code.chars().all(|c| c.is_ascii_alphanumeric()))
         .ok_or_else(|| format!("Missing or invalid {side}_currency"))?
         .to_uppercase();
+    if crate::sync::simplefin::currency::is_known(&ticker) {
+        return Err(format!("{ticker} is money, not a crypto: not supported"));
+    }
     let amount = figure(row, &format!("{side}_amount"))?
         .filter(|amount| *amount > Decimal::ZERO)
         .ok_or_else(|| format!("Missing or non-positive {side}_amount"))?;
