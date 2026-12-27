@@ -3806,6 +3806,7 @@
     "import": "Importieren",
     "invertSign": "Ausgaben sind in dieser Datei positiv (jeden Betrag umkehren)",
     "cashHint": "Ordnen Sie entweder eine vorzeichenbehaftete Betragsspalte oder die Soll- und Habenspalten zu.",
+    "finaryCryptoHint": "Finary-Crypto-Export erkannt. Käufe, Staking-Belohnungen und Auszahlungen werden unverändert importiert, ohne Spaltenzuordnung.",
     "rowLabel": "Zeile {{row}}",
     "field": {
       "date": "Datum",

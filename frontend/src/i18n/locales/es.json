@@ -3806,6 +3806,7 @@
     "import": "Importar",
     "invertSign": "Las salidas son positivas en este archivo (invertir cada importe)",
     "cashHint": "Asigna una columna de importe con signo, o las columnas de débito y crédito.",
+    "finaryCryptoHint": "Exportación de Finary Crypto reconocida. Las compras, recompensas de staking y retiradas se importan tal cual, sin asignar columnas.",
     "rowLabel": "Fila {{row}}",
     "field": {
       "date": "Fecha",

@@ -1,5 +1,5 @@
 //! HoldingComputeService: the positions of a manual investment account, rebuilt from its BUY and
-//! SELL rows (net quantity, and a fee-inclusive volume-weighted buy-in, the French PMP).
+//! SELL rows and the crypto sent to another wallet (net quantity, and a fee-inclusive volume-weighted buy-in, the French PMP).
 
 use std::collections::{BTreeMap, HashMap};
 
@@ -12,10 +12,19 @@ use super::holdings;
 use super::model::{HoldingDraft, Transaction, TransactionType};
 use super::transactions;
 
+/// The `kind` of a WITHDRAWAL row whose crypto left for another wallet: it reduces the position
+/// without being a sale. A WITHDRAWAL without it is money, and moves no position.
+pub const KIND_CRYPTO_WITHDRAWAL: &str = "CRYPTO_WITHDRAWAL";
+
+fn moves_position(tx: &Transaction) -> bool {
+    tx.tx_type != Some(TransactionType::Withdrawal)
+        || tx.kind.as_deref() == Some(KIND_CRYPTO_WITHDRAWAL)
+}
+
 /// One ticker's position as the trades add up.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NetPosition {
-    /// BUY quantities minus SELL quantities; zero or less means the position is closed.
+    /// BUY quantities minus SELL and withdrawn quantities; zero or less means the position is closed.
     pub quantity: Decimal,
     /// Σ(qty × price + fees) / Σ(qty) over the BUY rows at scale 8, None without any BUY.
     pub average_buy_in: Option<Decimal>,
@@ -98,12 +107,17 @@ pub async fn recompute_holdings(
     account_id: i64,
     now: DateTime<Utc>,
 ) -> sqlx::Result<()> {
-    let trades = transactions::find_by_account_and_tx_types(
+    let mut trades = transactions::find_by_account_and_tx_types(
         &mut *conn,
         account_id,
-        &[TransactionType::Buy, TransactionType::Sell],
+        &[
+            TransactionType::Buy,
+            TransactionType::Sell,
+            TransactionType::Withdrawal,
+        ],
     )
     .await?;
+    trades.retain(moves_position);
     let positions = net_positions(&trades);
     let existing: HashMap<String, _> = holdings::find_by_account(&mut *conn, account_id)
         .await?

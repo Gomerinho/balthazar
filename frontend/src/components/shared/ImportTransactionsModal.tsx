@@ -26,7 +26,7 @@ interface ImportTransactionsModalProps {
 }
 
 type MappingField = keyof ColumnMappingDto
-const MAPPING_FIELDS: Record<TransactionImportMode, { key: MappingField; optional: boolean }[]> = {
+const MAPPING_FIELDS: Record<Exclude<TransactionImportMode, 'FINARY_CRYPTO'>, { key: MappingField; optional: boolean }[]> = {
   TRADES: [
     { key: 'date', optional: false },
     { key: 'side', optional: true },
@@ -236,71 +236,77 @@ function ImportWizard({ accountId, onOpenChange }: { accountId: number; onOpenCh
         </DialogActions>
       }
     >
-      <section aria-labelledby="import-options" className="flex flex-col gap-3">
-        <Text id="import-options" weight="semibold">{t('import.options')}</Text>
-        <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-3">
-          <Selector
-            label={t('import.delimiter')}
-            width="100%"
-            presentation="adaptive"
-            options={[
-              { value: ',', label: t('import.delimiterComma') },
-              { value: ';', label: t('import.delimiterSemicolon') },
-              { value: '\t', label: t('import.delimiterTab') },
-            ]}
-            value={dialect?.delimiter ?? ','}
-            onChange={value => setDialect(d => (d ? { ...d, delimiter: value } : d))}
-          />
-          <Selector
-            label={t('import.decimal')}
-            width="100%"
-            presentation="adaptive"
-            options={[
-              { value: 'DOT', label: '1.23' },
-              { value: 'COMMA', label: '1,23' },
-            ]}
-            value={dialect?.decimal ?? 'DOT'}
-            onChange={value => setDialect(d => (d ? { ...d, decimal: value as 'DOT' | 'COMMA' } : d))}
-          />
-          <Selector
-            label={t('import.dateFormat')}
-            width="100%"
-            presentation="adaptive"
-            options={DATE_FORMATS.map(f => ({ value: f, label: f }))}
-            value={dialect?.dateFormat ?? 'yyyy-MM-dd'}
-            onChange={value => setDialect(d => (d ? { ...d, dateFormat: value } : d))}
-          />
-        </div>
-      </section>
+      {mode === 'FINARY_CRYPTO' ? (
+        <Banner status="info" title={t('import.finaryCryptoHint')} />
+      ) : (
+        <>
+          <section aria-labelledby="import-options" className="flex flex-col gap-3">
+            <Text id="import-options" weight="semibold">{t('import.options')}</Text>
+            <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-3">
+              <Selector
+                label={t('import.delimiter')}
+                width="100%"
+                presentation="adaptive"
+                options={[
+                  { value: ',', label: t('import.delimiterComma') },
+                  { value: ';', label: t('import.delimiterSemicolon') },
+                  { value: '\t', label: t('import.delimiterTab') },
+                ]}
+                value={dialect?.delimiter ?? ','}
+                onChange={value => setDialect(d => (d ? { ...d, delimiter: value } : d))}
+              />
+              <Selector
+                label={t('import.decimal')}
+                width="100%"
+                presentation="adaptive"
+                options={[
+                  { value: 'DOT', label: '1.23' },
+                  { value: 'COMMA', label: '1,23' },
+                ]}
+                value={dialect?.decimal ?? 'DOT'}
+                onChange={value => setDialect(d => (d ? { ...d, decimal: value as 'DOT' | 'COMMA' } : d))}
+              />
+              <Selector
+                label={t('import.dateFormat')}
+                width="100%"
+                presentation="adaptive"
+                options={DATE_FORMATS.map(f => ({ value: f, label: f }))}
+                value={dialect?.dateFormat ?? 'yyyy-MM-dd'}
+                onChange={value => setDialect(d => (d ? { ...d, dateFormat: value } : d))}
+              />
+            </div>
+          </section>
 
-      <section aria-labelledby="import-mapping" className="flex flex-col gap-3">
-        <div className="flex flex-col gap-1">
-          <Text id="import-mapping" weight="semibold">{t('import.mapColumns')}</Text>
-          {mode === 'CASH' && <Text type="supporting" color="secondary">{t('import.cashHint')}</Text>}
-        </div>
-        <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-3">
-          {MAPPING_FIELDS[mode].map(({ key, optional }) => (
-            <Selector
-              key={key}
-              label={t(`import.field.${key}`)}
-              isOptional={optional}
-              width="100%"
-              presentation="adaptive"
-              options={columnOptions}
-              value={mapping?.[key] != null ? String(mapping[key]) : NO_COLUMN}
-              onChange={value => setField(key, value)}
-              status={key === 'amount' && attempted && missingAmount
-                ? { type: 'error', message: t('import.amountMissing') }
-                : undefined}
-            />
-          ))}
-        </div>
-        {mode === 'TRADES' ? (
-          <CheckboxInput label={t('import.feesIncluded')} value={feesIncluded} onChange={setFeesIncluded} />
-        ) : (
-          <CheckboxInput label={t('import.invertSign')} value={invertSign} onChange={setInvertSign} />
-        )}
-      </section>
+          <section aria-labelledby="import-mapping" className="flex flex-col gap-3">
+            <div className="flex flex-col gap-1">
+              <Text id="import-mapping" weight="semibold">{t('import.mapColumns')}</Text>
+              {mode === 'CASH' && <Text type="supporting" color="secondary">{t('import.cashHint')}</Text>}
+            </div>
+            <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-3">
+              {MAPPING_FIELDS[mode].map(({ key, optional }) => (
+                <Selector
+                  key={key}
+                  label={t(`import.field.${key}`)}
+                  isOptional={optional}
+                  width="100%"
+                  presentation="adaptive"
+                  options={columnOptions}
+                  value={mapping?.[key] != null ? String(mapping[key]) : NO_COLUMN}
+                  onChange={value => setField(key, value)}
+                  status={key === 'amount' && attempted && missingAmount
+                    ? { type: 'error', message: t('import.amountMissing') }
+                    : undefined}
+                />
+              ))}
+            </div>
+            {mode === 'TRADES' ? (
+              <CheckboxInput label={t('import.feesIncluded')} value={feesIncluded} onChange={setFeesIncluded} />
+            ) : (
+              <CheckboxInput label={t('import.invertSign')} value={invertSign} onChange={setInvertSign} />
+            )}
+          </section>
+        </>
+      )}
 
       <section aria-labelledby="import-preview" className="flex min-w-0 flex-col gap-3">
         <Text id="import-preview" weight="semibold">

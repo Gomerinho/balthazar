@@ -2400,8 +2400,11 @@ export interface ColumnMappingDto {
   credit: number | null
 }
 
-/** Picked by the account type: trades on an investment account, cash lines everywhere else. */
-export type TransactionImportMode = 'TRADES' | 'CASH'
+/**
+ * Picked by the account type: trades on an investment account, cash lines everywhere else. A Finary
+ * Crypto export is recognised on a crypto account and needs no mapping.
+ */
+export type TransactionImportMode = 'TRADES' | 'CASH' | 'FINARY_CRYPTO'
 
 export interface TransactionImportPreviewResponse {
   fileToken: string
@@ -2433,7 +2436,7 @@ export interface TransactionImportResultResponse {
   imported: number
   skipped: number
   errors: ImportRowError[]
-  /** Cash lines the account already held, left out: not errors, not in `skipped`. */
+  /** Lines the account already held, left out: not errors, not in `skipped`. */
   duplicates: number
 }
 

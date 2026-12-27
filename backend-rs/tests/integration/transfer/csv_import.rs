@@ -1143,3 +1143,200 @@ async fn a_file_moves_the_balance_of_an_account_taken_over() {
 
     assert_eq!(balance(&app, id).await, Decimal::from(920));
 }
+
+const FINARY_HEADER: &str = "type,date,timezone,received_amount,received_currency,sent_amount,sent_currency,fee_amount,fee_currency,description,address,transaction_hash,external_id,eur_value\n";
+/// A purchase, a reward received just before midnight UTC, one worth nothing yet, and a withdrawal.
+const FINARY_ROWS: &str = "\
+Trade,2024-01-10T09:00:00.123456789Z,GMT,0.01,BTC,400,EUR,4,EUR,Buy,,,id-1,404\n\
+Trade,2024-01-11T09:00:00Z,GMT,2,ETH,4000,EUR,40,EUR,Buy,,,id-2,4040\n\
+Reward,2024-01-31T23:30:00.5Z,GMT,0.001000004000000000,ETH,,,0.000000000000000001,ETH,Reward,,,id-3,2.00\n\
+Reward,2024-02-02T10:00:00Z,GMT,0.000001,ETH,,,0,ETH,Reward,,,id-4,0.00\n\
+Withdrawal,2024-03-01T10:00:00Z,GMT,,,0.004,BTC,1.5,EUR,Withdrawal,fake-address,fake-hash,id-5,\n";
+
+async fn import_finary(client: &Client, account_id: i64, content: &str) -> Value {
+    let body = preview(client, account_id, content).await.json();
+    assert_eq!(body["mode"], "FINARY_CRYPTO");
+    let response = client
+        .post(&format!("/api/accounts/{account_id}/transactions/import"))
+        .json(&commit(&body, json!({})))
+        .send()
+        .await;
+    assert_eq!(response.status, 201);
+    response.json()
+}
+
+async fn positions(app: &TestApp, account_id: i64) -> Vec<(String, Decimal, Option<Decimal>)> {
+    picsou::db::query_as(
+        "SELECT ticker, quantity, average_buy_in FROM account_holding WHERE account_id = $1 ORDER BY ticker",
+    )
+    .bind(account_id)
+    .fetch_all(&app.state.db)
+    .await
+    .unwrap()
+}
+
+fn decimal(value: &str) -> Decimal {
+    value.parse().unwrap()
+}
+
+#[tokio::test]
+async fn a_finary_crypto_export_imports_purchases_rewards_and_withdrawals_without_a_mapping() {
+    let app = TestApp::with_admin().await;
+    let client = app.login_admin().await;
+    let crypto = account(&app, admin_member(&app).await, AccountType::Crypto, true).await;
+
+    let result = import_finary(&client, crypto.id, &format!("{FINARY_HEADER}{FINARY_ROWS}")).await;
+    assert_eq!(
+        result,
+        json!({"imported": 5, "skipped": 0, "errors": [], "duplicates": 0})
+    );
+
+    type Row = (String, Option<String>, String, Decimal, Option<Decimal>);
+    let stored: Vec<Row> = picsou::db::query_as(
+        "SELECT tx_type, type, description, amount, fees FROM \"transaction\" WHERE account_id = $1 ORDER BY date",
+    )
+    .bind(crypto.id)
+    .fetch_all(&app.state.db)
+    .await
+    .unwrap();
+    let reward = Some("STAKING_REWARD".to_owned());
+    let row = |tx_type: &str, kind: Option<String>, label: &str, amount: &str, fees: &str| {
+        (
+            tx_type.to_owned(),
+            kind,
+            label.to_owned(),
+            decimal(amount),
+            Some(decimal(fees)),
+        )
+    };
+    assert_eq!(
+        stored,
+        vec![
+            row("BUY", None, "Achat BTC", "-404", "4"),
+            row("BUY", None, "Achat ETH", "-4040", "40"),
+            row(
+                "BUY",
+                reward.clone(),
+                "Récompense de staking ETH",
+                "-2",
+                "0"
+            ),
+            row("BUY", reward, "Récompense de staking ETH", "0", "0"),
+            row(
+                "WITHDRAWAL",
+                Some("CRYPTO_WITHDRAWAL".to_owned()),
+                "Retrait BTC",
+                "0",
+                "1.5"
+            ),
+        ]
+    );
+    // 23:30 UTC is already the next day in Paris.
+    let reward_day: chrono::NaiveDate = picsou::db::query_scalar(
+        "SELECT date FROM \"transaction\" WHERE external_id = 'finarycrypto_id-3'",
+    )
+    .fetch_one(&app.state.db)
+    .await
+    .unwrap();
+    assert_eq!(reward_day.to_string(), "2024-02-01");
+
+    // The withdrawn coins left the position at an unchanged average price, and were not sold.
+    let held = positions(&app, crypto.id).await;
+    assert_eq!(
+        held[0],
+        ("BTC".into(), decimal("0.006"), Some(decimal("40400")))
+    );
+    assert_eq!(
+        (held[1].0.as_str(), held[1].1),
+        ("ETH", decimal("2.001001"))
+    );
+    let realized = client
+        .get(&format!("/api/accounts/{}/realized-pnl", crypto.id))
+        .send()
+        .await
+        .json();
+    assert_eq!(realized["lots"], json!([]));
+}
+
+#[tokio::test]
+async fn a_finary_crypto_export_taken_again_adds_only_the_new_operations() {
+    let app = TestApp::with_admin().await;
+    let client = app.login_admin().await;
+    let crypto = account(&app, admin_member(&app).await, AccountType::Crypto, true).await;
+    import_finary(&client, crypto.id, &format!("{FINARY_HEADER}{FINARY_ROWS}")).await;
+
+    let later = "Trade,2024-04-01T09:00:00Z,GMT,0.01,BTC,500,EUR,5,EUR,Buy,,,id-6,505\n";
+    let result = import_finary(
+        &client,
+        crypto.id,
+        &format!("{FINARY_HEADER}{FINARY_ROWS}{later}{later}"),
+    )
+    .await;
+    assert_eq!(
+        result,
+        json!({"imported": 1, "skipped": 0, "errors": [], "duplicates": 6})
+    );
+    assert_eq!(positions(&app, crypto.id).await[0].1, decimal("0.016"));
+}
+
+#[tokio::test]
+async fn a_finary_crypto_operation_the_import_cannot_read_is_reported_on_its_row() {
+    let app = TestApp::with_admin().await;
+    let client = app.login_admin().await;
+    let crypto = account(&app, admin_member(&app).await, AccountType::Crypto, true).await;
+    let rows = "\
+Trade,2024-01-10T09:00:00Z,GMT,1,ETH,0.05,BTC,0,EUR,Swap,,,id-1,2000\n\
+Trade,2024-01-10T09:00:00Z,GMT,2000,EUR,1,ETH,2,EUR,Sell,,,id-2,2000\n\
+Airdrop,2024-01-10T09:00:00Z,GMT,1,ETH,,,0,EUR,,,,id-3,2000\n\
+Withdrawal,2024-01-10T09:00:00Z,GMT,,,1,ETH,0.01,ETH,,,,id-4,\n\
+Reward,10/01/2024,GMT,1,ETH,,,0,ETH,,,,id-5,2000\n\
+Reward,2024-01-10T09:00:00Z,GMT,1,ETH,,,0,ETH,,,,,2000\n\
+Reward,2024-01-10T09:00:00Z,GMT,-1,ETH,,,0,ETH,,,,id-7,2000\n";
+    let result = import_finary(&client, crypto.id, &format!("{FINARY_HEADER}{rows}")).await;
+    assert_eq!(
+        result,
+        json!({"imported": 0, "skipped": 7, "duplicates": 0, "errors": [
+            {"rowNumber": 2, "message": "Only purchases in EUR are supported"},
+            {"rowNumber": 3, "message": "Only purchases in EUR are supported"},
+            {"rowNumber": 4, "message": "Unsupported operation 'Airdrop'"},
+            {"rowNumber": 5, "message": "Fees in another currency than EUR are not supported"},
+            {"rowNumber": 6, "message": "Invalid date '10/01/2024'"},
+            {"rowNumber": 7, "message": "Missing external_id"},
+            {"rowNumber": 8, "message": "Negative received_amount"},
+        ]})
+    );
+    assert!(positions(&app, crypto.id).await.is_empty());
+}
+
+#[tokio::test]
+async fn a_finary_crypto_export_is_recognised_on_a_crypto_account_only() {
+    let app = TestApp::with_admin().await;
+    let client = app.login_admin().await;
+    let member = admin_member(&app).await;
+    let content = format!("{FINARY_HEADER}{FINARY_ROWS}");
+    let cto = account(&app, member, AccountType::CompteTitres, true).await;
+    let body = preview(&client, cto.id, &content).await.json();
+    assert_eq!(body["mode"], "TRADES");
+    let crypto = account(&app, member, AccountType::Crypto, true).await;
+    let body = preview(&client, crypto.id, CSV).await.json();
+    assert_eq!(body["mode"], "TRADES");
+}
+
+#[tokio::test]
+async fn money_withdrawn_by_hand_still_moves_no_position() {
+    let app = TestApp::with_admin().await;
+    let client = app.login_admin().await;
+    let crypto = account(&app, admin_member(&app).await, AccountType::Crypto, true).await;
+    import_finary(&client, crypto.id, &format!("{FINARY_HEADER}{FINARY_ROWS}")).await;
+    let before = positions(&app, crypto.id).await;
+    let response = client
+        .post(&format!("/api/accounts/{}/transactions", crypto.id))
+        .json(
+            &json!({"date": "2024-05-01", "description": "Money out", "amount": -100,
+            "txType": "WITHDRAWAL", "ticker": "BTC", "quantity": 0.001}),
+        )
+        .send()
+        .await;
+    assert_eq!(response.status, 201);
+    assert_eq!(positions(&app, crypto.id).await, before);
+}
