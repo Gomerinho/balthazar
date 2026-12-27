@@ -16,9 +16,28 @@ use super::transactions;
 /// without being a sale. A WITHDRAWAL without it is money, and moves no position.
 pub const KIND_CRYPTO_WITHDRAWAL: &str = "CRYPTO_WITHDRAWAL";
 
-fn moves_position(tx: &Transaction) -> bool {
-    tx.tx_type != Some(TransactionType::Withdrawal)
-        || tx.kind.as_deref() == Some(KIND_CRYPTO_WITHDRAWAL)
+pub fn is_crypto_withdrawal(tx: &Transaction) -> bool {
+    tx.tx_type == Some(TransactionType::Withdrawal)
+        && tx.kind.as_deref() == Some(KIND_CRYPTO_WITHDRAWAL)
+}
+
+/// The rows that move a position, oldest first: purchases, sales and crypto withdrawals.
+pub async fn position_rows<'e>(
+    db: impl crate::db::DbExec<'e>,
+    account_id: i64,
+) -> sqlx::Result<Vec<Transaction>> {
+    let mut rows = transactions::find_by_account_and_tx_types(
+        db,
+        account_id,
+        &[
+            TransactionType::Buy,
+            TransactionType::Sell,
+            TransactionType::Withdrawal,
+        ],
+    )
+    .await?;
+    rows.retain(|tx| tx.tx_type != Some(TransactionType::Withdrawal) || is_crypto_withdrawal(tx));
+    Ok(rows)
 }
 
 /// One ticker's position as the trades add up.
@@ -107,17 +126,7 @@ pub async fn recompute_holdings(
     account_id: i64,
     now: DateTime<Utc>,
 ) -> sqlx::Result<()> {
-    let mut trades = transactions::find_by_account_and_tx_types(
-        &mut *conn,
-        account_id,
-        &[
-            TransactionType::Buy,
-            TransactionType::Sell,
-            TransactionType::Withdrawal,
-        ],
-    )
-    .await?;
-    trades.retain(moves_position);
+    let trades = position_rows(&mut *conn, account_id).await?;
     let positions = net_positions(&trades);
     let existing: HashMap<String, _> = holdings::find_by_account(&mut *conn, account_id)
         .await?

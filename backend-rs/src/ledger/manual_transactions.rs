@@ -419,6 +419,12 @@ pub async fn update_transaction(
         "Cannot edit a synced transaction",
     )
     .await?;
+    // It carries no amount to type, and as a plain cash line it would put the coins back.
+    if holding_compute::is_crypto_withdrawal(&tx) {
+        return Err(AppError::BadRequest(
+            "Cannot edit a crypto withdrawal, only delete it".to_owned(),
+        ));
+    }
     validate_fees(req.fees)?;
     let resolved = instrument_fields(account.account_type, req, lookup).await?;
     if let Some(resolved) = &resolved {
@@ -447,7 +453,11 @@ pub async fn update_transaction(
     if let Some(resolved) = resolved {
         tx.ticker = Some(resolved.ticker);
         tx.name = resolved.name;
-        tx.description = resolved.description;
+        tx.description = if tx.kind.as_deref() == Some(crate::sync::wallets::KIND_REWARD) {
+            previous_description.clone()
+        } else {
+            resolved.description
+        };
     }
     if tx.description != previous_description {
         // The list displays the normalized label first. Enrichment keeps an existing brand

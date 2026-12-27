@@ -188,8 +188,6 @@ fn map_row(row: &[String], account_id: i64, zone: Tz) -> Result<NewTransaction, 
             tx.description = format!("Retrait {ticker}");
             tx.tx_type = Some(TransactionType::Withdrawal);
             tx.kind = Some(KIND_CRYPTO_WITHDRAWAL.into());
-            // The same coins in another wallet: no money came in, and no budget moved.
-            tx.budget_neutral = true;
             (quantity, ticker)
         }
         other => {
@@ -203,6 +201,8 @@ fn map_row(row: &[String], account_id: i64, zone: Tz) -> Result<NewTransaction, 
     tx.quantity = Some(quantity);
     tx.fees = Some(fees);
     tx.is_manual = true;
+    // The bank account that paid holds the spending: here it would count twice.
+    tx.budget_neutral = true;
     tx.external_id = Some(format!("finarycrypto_{external_id}"));
     // On-chain, the same movement carries this hash.
     tx.external_transaction_id = cell(row, "transaction_hash").map(str::to_owned);

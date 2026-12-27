@@ -12,8 +12,7 @@ use crate::auth::Auth;
 use crate::budget::allocation;
 use crate::error::{AppError, AppResult};
 use crate::http::json::Path;
-use crate::ledger::model::TransactionType;
-use crate::ledger::{accounts, transactions};
+use crate::ledger::{accounts, holding_compute};
 use crate::mcp::tools::{
     ToolSpec, opt_date, opt_i32, opt_period, opt_str, prop_date, prop_enum, prop_int, prop_str,
     req_i64, req_str, schema_empty, schema_obj, to_json_text,
@@ -257,12 +256,7 @@ pub async fn call(
         "get_realized_pnl" => {
             let account_id = req_i64(args, "accountId")?;
             let account = accounts::get_or_throw(&state.db, account_id, auth.member_id).await?;
-            let stream = transactions::find_by_account_and_tx_types(
-                &state.db,
-                account_id,
-                &[TransactionType::Buy, TransactionType::Sell],
-            )
-            .await?;
+            let stream = holding_compute::position_rows(&state.db, account_id).await?;
             let resp = realized_pnl::compute(account.currency, &stream);
             to_json_text(&resp)
         }

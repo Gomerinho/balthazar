@@ -1340,3 +1340,79 @@ async fn money_withdrawn_by_hand_still_moves_no_position() {
     assert_eq!(response.status, 201);
     assert_eq!(positions(&app, crypto.id).await, before);
 }
+
+#[tokio::test]
+async fn finary_crypto_rows_move_no_budget_and_edits_keep_what_they_are() {
+    let app = TestApp::with_admin().await;
+    let client = app.login_admin().await;
+    let crypto = account(&app, admin_member(&app).await, AccountType::Crypto, true).await;
+    import_finary(&client, crypto.id, &format!("{FINARY_HEADER}{FINARY_ROWS}")).await;
+    let id_of = async |external_id: &str| -> i64 {
+        picsou::db::query_scalar("SELECT id FROM \"transaction\" WHERE external_id = $1")
+            .bind(format!("finarycrypto_{external_id}"))
+            .fetch_one(&app.state.db)
+            .await
+            .unwrap()
+    };
+    let budgeted: i64 = picsou::db::query_scalar(
+        "SELECT count(*) FROM \"transaction\" WHERE budget_neutral = false",
+    )
+    .fetch_one(&app.state.db)
+    .await
+    .unwrap();
+    assert_eq!(budgeted, 0);
+
+    let before = positions(&app, crypto.id).await;
+    let url = format!("/api/accounts/{}/transactions", crypto.id);
+    let withdrawal = client
+        .put(&format!("{url}/{}", id_of("id-5").await))
+        .json(&json!({"date": "2024-03-02", "description": "x", "amount": 10, "txType": "DEPOSIT"}))
+        .send()
+        .await;
+    assert_eq!(withdrawal.status, 400);
+    assert_eq!(positions(&app, crypto.id).await, before);
+
+    let reward = client
+        .put(&format!("{url}/{}", id_of("id-4").await))
+        .json(
+            &json!({"date": "2024-02-03", "description": "ETH", "amount": -0.01, "txType": "BUY",
+            "ticker": "ETH", "quantity": 0.000001, "pricePerUnit": 10000}),
+        )
+        .send()
+        .await;
+    assert_eq!(reward.status, 200);
+    assert_eq!(reward.json()["description"], "Récompense de staking ETH");
+}
+
+#[tokio::test]
+async fn coins_sent_away_take_their_cost_out_of_the_next_sale() {
+    let app = TestApp::with_admin().await;
+    let client = app.login_admin().await;
+    let crypto = account(&app, admin_member(&app).await, AccountType::Crypto, true).await;
+    let rows = "\
+Trade,2024-01-10T09:00:00Z,GMT,1,BTC,100,EUR,0,EUR,Buy,,,id-1,100\n\
+Withdrawal,2024-02-10T09:00:00Z,GMT,,,1,BTC,0,EUR,,,,id-2,\n\
+Trade,2024-03-10T09:00:00Z,GMT,1,BTC,500,EUR,0,EUR,Buy,,,id-3,500\n";
+    import_finary(&client, crypto.id, &format!("{FINARY_HEADER}{rows}")).await;
+    let sale = client
+        .post(&format!("/api/accounts/{}/transactions", crypto.id))
+        .json(
+            &json!({"date": "2024-04-10", "description": "BTC", "amount": 500, "txType": "SELL",
+            "ticker": "BTC", "quantity": 1, "pricePerUnit": 500}),
+        )
+        .send()
+        .await;
+    assert_eq!(sale.status, 201);
+    let realized = client
+        .get(&format!("/api/accounts/{}/realized-pnl", crypto.id))
+        .allow_decimal_strings()
+        .send()
+        .await
+        .json();
+    assert_eq!(realized["lots"].as_array().unwrap().len(), 1);
+    let total = &realized["realizedTotal"];
+    let total = total
+        .as_str()
+        .map_or_else(|| total.to_string(), str::to_owned);
+    assert_eq!(decimal(&total), Decimal::ZERO);
+}

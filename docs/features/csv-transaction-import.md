@@ -110,13 +110,15 @@ sample and nothing to map; the mapping and dialect the client sends are ignored.
 |-----|-----------|
 | `Trade` paid in EUR | `BUY`, amount `−(sent + fee)`, price `sent / quantity`, fee kept |
 | `Reward` | `BUY` with `type = STAKING_REWARD`, priced at `eur_value`: that value is income on receipt, then the purchase price. No `eur_value` leaves the price empty |
-| `Withdrawal` | `WITHDRAWAL` with `type = CRYPTO_WITHDRAWAL`, the ticker and quantity, amount 0, budget-neutral, the fee in EUR |
+| `Withdrawal` | `WITHDRAWAL` with `type = CRYPTO_WITHDRAWAL`, the ticker and quantity, amount 0, the fee in EUR |
 
 - A withdrawal lowers the holding at an unchanged average price and is not a sale: realized gains
-  read only `BUY` and `SELL`. `holding_compute` counts a `WITHDRAWAL` only with that `type`, so
+  take its share of the cost out with it. `holding_compute` counts a `WITHDRAWAL` only with that `type`, so
   money withdrawn by hand still moves no position.
 - A sale, a swap, a purchase in another currency, a non-zero fee in crypto and any other type are
   row errors: no export holding one has been seen, so their amounts are not guessed.
+- Every row is budget-neutral: the spending is the payment on the bank account.
+- A withdrawal can be deleted but not edited: the form would turn it into a cash line.
 - The date is the local day of the UTC timestamp. Quantities are rounded to 8 decimals.
 - `external_id` is `finarycrypto_<Finary's id>`: a later export of the same account adds only the new
   rows, the others count as `duplicates`, and a row edited by hand stays as edited. A row deleted by
