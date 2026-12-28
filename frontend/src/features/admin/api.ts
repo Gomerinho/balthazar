@@ -1,44 +1,25 @@
+import type * as Gen from '@/types/api.gen'
+import type { Needs } from '@/types/refine'
 import { api } from '@/lib/api-client'
 import type { AiCallLogPage } from '@/types/api'
 
-export interface AdminSecuritySettings {
-  allowedOrigins: string[]
-  secureCookies: boolean
-}
+export type AdminSecuritySettings = Gen.SecuritySettings
 
-/** The user-editable credential fields (the PUT body). The Key ID is derived
- *  server-side from the Application ID (they are the same value in EB). */
-export interface AdminEnableBankingCredentials {
-  applicationId: string
-  redirectUri: string
-}
+export type AdminEnableBankingCredentials = Needs<
+  Gen.EnableBankingRequest,
+  'applicationId' | 'redirectUri'
+>
 
 /** Read shape: credentials plus the server-derived key-present flag. */
 export interface AdminEnableBankingSettings extends AdminEnableBankingCredentials {
   privateKeyPresent: boolean
 }
 
-export interface EnableBankingKeypairResponse {
-  publicKeyPem: string
-  regenerated: boolean
-}
+export type EnableBankingKeypairResponse = Gen.SettingsKeypairResponse
 
-export interface AdminAiSettings {
-  provider: string // 'none' | 'anthropic' | 'openai' | 'gemini' | 'mistral' | 'openrouter' | 'ollama' | 'custom'
-  model: string
-  baseUrl: string
-  apiKeyPresent: boolean
-  maxConcurrency: number
-}
+export type AdminAiSettings = Gen.AiSettings
 
-/** Write body. apiKey omitted/empty = keep the existing stored key. */
-export interface AdminAiRequest {
-  provider: string
-  model: string
-  baseUrl: string
-  apiKey?: string
-  maxConcurrency?: number
-}
+export type AdminAiRequest = Needs<Gen.AiRequest, 'provider' | 'model' | 'baseUrl'>
 
 export interface AdminAiModelsRequest {
   provider: string
@@ -46,29 +27,13 @@ export interface AdminAiModelsRequest {
   apiKey: string
 }
 
-export interface AiTestResult {
-  ok: boolean
-  message: string
-}
+export type AiTestResult = Gen.AiTestResponse
 
-export interface AiModelsResult {
-  ok: boolean
-  message?: string
-  models: string[]
-}
+export type AiModelsResult = Gen.AiModelsResponse
 
-export interface AdminSyncScheduleSettings {
-  times: string[]
-  timezone: string
-}
+export type AdminSyncScheduleSettings = Gen.SyncScheduleSettings
 
-export interface AdminSettings {
-  security: AdminSecuritySettings
-  enableBanking: AdminEnableBankingSettings
-  integrations: Record<string, boolean>
-  ai: AdminAiSettings
-  syncSchedule: AdminSyncScheduleSettings
-}
+export type AdminSettings = Gen.SettingsResponse
 
 export const adminApi = {
   getSettings: () => api.get<AdminSettings>('/admin/settings').then((r) => r.data),
@@ -120,30 +85,8 @@ export const adminApi = {
   clearEbCallLog: () => api.delete<void>('/admin/enablebanking/call-log').then((r) => r.data),
 }
 
-type SidecarIssueCode = 'SIDECAR_UNREACHABLE' | 'SIDECAR_OUTDATED'
+export type InstanceStatusIssue = Gen.SidecarIssue
 
-export interface InstanceStatusIssue {
-  code: SidecarIssueCode
-  sidecar: string
-  expectedBase: string | null
-}
+export type InstanceStatus = Gen.InstanceStatusResponse
 
-interface InstanceStatusUpdate {
-  latestVersion: string
-  releaseUrl: string
-}
-
-export interface InstanceStatus {
-  currentVersion: string
-  update: InstanceStatusUpdate | null
-  issues: InstanceStatusIssue[]
-}
-
-export interface EbCallEntry {
-  timestamp: string
-  method: string
-  url: string
-  requestBody: string
-  responseStatus: number
-  responseBody: string
-}
+export type EbCallEntry = Gen.CallEntry

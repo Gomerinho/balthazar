@@ -807,9 +807,7 @@ fn find_institution<'a>(
         })
         .or_else(|| {
             let name = institution_name?.to_lowercase();
-            candidates
-                .iter()
-                .find(|i| i.name.as_deref().is_some_and(|n| n.to_lowercase() == name))
+            candidates.iter().find(|i| i.name.to_lowercase() == name)
         })
 }
 

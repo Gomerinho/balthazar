@@ -269,9 +269,7 @@ export const sidecarProviders = {
       CorumSessionStatus & CorumAuthInitResponse
     > => ({
       ...(await corumApi.authenticate(login, password, remember === true)),
-      processId: null,
-      mfaRequired: false as const,
-      mfaType: null,
+      mfaRequired: false,
     }),
     complete: neverCompleted,
     sync: () => corumApi.sync(),
@@ -309,9 +307,7 @@ export const sidecarProviders = {
       password,
     }: LoginCredentials): Promise<PremiereBriqueSessionStatus & CorumAuthInitResponse> => ({
       ...(await premiereBriqueApi.authenticate(login, password)),
-      processId: null,
-      mfaRequired: false as const,
-      mfaType: null,
+      mfaRequired: false,
     }),
     complete: (() => Promise.reject(new Error('La Première Brique requires no second factor'))) as (
       vars: SecondFactor,

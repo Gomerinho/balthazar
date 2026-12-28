@@ -32,7 +32,9 @@ pub struct DashboardResponse {
     #[serde(with = "jdecimal::option")]
     total_monthly_payment: Option<Decimal>,
     net_worth_history: Vec<NetWorthPoint>,
+    /// The allocation donut: investments and cash, never a receivable.
     distribution: Vec<DistributionItem>,
+    /// Every asset, receivables included: the wealth modes and history build on it.
     assets: Vec<DistributionItem>,
     liabilities: Vec<LiabilityEntry>,
     goal_summaries: Vec<serde_json::Value>,
@@ -53,6 +55,8 @@ pub struct DistributionItem {
     has_holdings: bool,
 }
 
+/// The backend serialises with `default-property-inclusion: non_null`, so a null field is
+/// omitted from the JSON rather than sent as null. Optional + nullable is the honest type.
 #[serde_with::skip_serializing_none]
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -66,12 +70,16 @@ pub struct LiabilityEntry {
     percentage: Decimal,
     account_type: AccountType,
     has_holdings: bool,
+    /// Loans with configured parameters only.
     #[serde(with = "jdecimal::option")]
     monthly_payment: Option<Decimal>,
+    /// Loans with a borrowed amount only.
     #[serde(with = "jdecimal::double::option")]
     percent_paid: Option<Decimal>,
+    /// Credit cards only, when the statement is known.
     #[serde(with = "jdecimal::option")]
     payment_due_amount_eur: Option<Decimal>,
+    /// Credit cards only, `yyyy-MM-dd`.
     payment_due_date: Option<NaiveDate>,
     /// A card's nature: the liabilities card reads a past due date as the last statement only
     /// for a deferred-debit card.

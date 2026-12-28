@@ -124,7 +124,9 @@ struct StatusResponse {
     state: SetupState,
     needs_setup: bool,
     integrations: Integrations,
+    /// Optional: the wizard's separate client has no demo adapter.
     sso: SsoInfo,
+    /// ISO 4217 code of the instance's converted totals. Absent from a backend older than #849.
     reference_currency: &'static str,
     /// An archive import staged from the first screen: `pending`, `done` or `failed` with a code.
     archive_import: Option<super::archive::ImportStatus>,

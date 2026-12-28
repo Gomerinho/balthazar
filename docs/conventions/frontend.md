@@ -92,7 +92,7 @@ copying hooks. For a standard provider:
 
 1. Add `export const <id>Api = sidecarApi<<Id>SessionStatus, <Id>AuthInitResponse>('/<id>')` in
    `frontend/src/features/sync/api.ts`. `sidecarApi` has no default type parameters. Declare both types
-   in `frontend/src/types/api.ts` from `SidecarSessionStatusOf` and `SidecarAuthInitResponse`, as the
+   in `frontend/src/types/api.ts` from `Gen.WebSessionStatusResponse` and `SidecarAuthInitResponse`, as the
    neighbouring providers do. A provider that deviates from the standard contract writes its own API
    object instead.
 2. Add a query key to `syncKeys` in `frontend/src/features/sync/keys.ts`.
@@ -283,12 +283,21 @@ Use icons from `@phosphor-icons/react` as direct JSX components (e.g., `<PencilS
 - Counts use i18next plurals with explicit suffixes (`_one`, `_other`, plus `_many` where the locale has it), and the caller passes `count`. Never use the base key as the singular: when a form is missing, i18next falls back to the base key, so French `count: 1000000` (category `many`) would show the singular. With `_one` and `_other` only, the missing `_many` falls back to `_other`.
 - French copy uses "vous", including imperatives ("Saisissez", "Réessayez").
 - Date/number formatting via `Intl.*` through the `frontend/src/lib/utils.ts` helpers (`formatDate`…), which resolve the active locale via `getLocale()`.
-- **Amounts go through `<CurrencyDisplay>` or `useMoney()` (`frontend/src/hooks/use-money.ts`), never through `Intl` directly.** Privacy mode blanks every amount on screen, so a figure formatted outside that path stays legible during a demo. The raw formatter is private for that reason, and `frontend/src/lib/money-guard.test.ts` fails the build on a hand-built currency format, a `€` in JSX, or an amount-shaped value printed bare. A form field holding an amount is a `PrivateAmountField`, never a bare `NumericField`: the formatter does not reach an `<input>`. See [`docs/features/privacy-mode.md`](../features/privacy-mode.md).
+- **Amounts go through `<CurrencyDisplay>` or `useMoney()` (`frontend/src/hooks/use-money.ts`), never through `Intl` directly.** Privacy mode blanks every amount on screen, so a figure formatted outside that path stays legible during a demo. The raw formatter is private for that reason. A form field holding an amount is a `PrivateAmountField`, never a bare `NumericField`: the formatter does not reach an `<input>`. See [`docs/features/privacy-mode.md`](../features/privacy-mode.md).
 - Full details: [`docs/features/i18n.md`](../features/i18n.md).
 
 ## Types
 
-`frontend/src/types/api.ts` mirrors backend DTO records exactly. When a backend DTO changes, update this file to match.
+`frontend/src/types/api.gen.ts` is written by `make types` from the Rust structs that routes answer or take
+(`backend-rs/typegen`). Never edit it. After changing such a struct, run `make types`; `make check` fails while the
+file is behind, then TypeScript shows every screen the change breaks.
+
+- `frontend/src/types/api.ts` and the `features/*/` files give these types the names the screens use. Do not copy
+  a shape there: write `export type Goal = Gen.GoalResponse`.
+- Where Rust only says `String`, `Refine` narrows the field to the values it can hold. Prefer an enum in Rust.
+- `Needs` marks the fields of a request the frontend must fill in.
+- An absent value is an absent field, `undefined` and not `null`: compare with `== null`.
+- A route that answers with `json!` has no generated type. Give it a struct when you touch it.
 
 ## Charts
 

@@ -520,6 +520,7 @@ async fn store_session_and_queue(
 pub struct SkippedView {
     pub kind: SkippedKind,
     pub reason: String,
+    /// The member's own account an unreadable one keeps stale; `null` when it is not in Picsou.
     pub account_name: Option<String>,
     pub last_synced_at: Option<DateTime<Utc>>,
 }

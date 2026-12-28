@@ -105,6 +105,7 @@ pub struct AuthInitResponse {
 #[serde(rename_all = "camelCase")]
 pub struct SessionStatusResponse {
     is_active: bool,
+    /// `null` when no session has ever been stored for this member.
     status: Option<String>,
     last_synced_at: Option<DateTime<Utc>>,
 }

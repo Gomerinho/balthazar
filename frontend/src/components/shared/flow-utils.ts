@@ -179,12 +179,12 @@ export function flowWithoutTransfers(flow: CashflowFlowResponse): CashflowFlowRe
 
   if (flow.net < 0) {
     sources.push({
-      node: { key: '__shortfall__', label: null, color: null, type: 'SHORTFALL' },
+      node: { key: '__shortfall__', type: 'SHORTFALL' },
       value: Math.abs(flow.net),
     })
   } else if (flow.net > 0) {
     sinks.push({
-      node: { key: '__unspent__', label: null, color: null, type: 'UNSPENT' },
+      node: { key: '__unspent__', type: 'UNSPENT' },
       value: flow.net,
     })
   }

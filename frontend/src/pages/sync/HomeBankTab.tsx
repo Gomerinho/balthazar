@@ -269,7 +269,7 @@ export function HomeBankTab() {
         mapping.action === 'SKIP' ||
         (mapping.action === 'MAP_EXISTING'
           ? mapping.targetAccountId != null
-          : !!mapping.newAccount?.name.trim()),
+          : !!mapping.newAccount?.name?.trim()),
     ) &&
     categoryMappings.every(
       (mapping) =>
@@ -480,7 +480,7 @@ export function HomeBankTab() {
                         <TextInput
                           id={`homebank-new-name-${index}`}
                           label={t('sync.homebank.accountName')}
-                          value={mapping.newAccount.name}
+                          value={mapping.newAccount.name ?? ''}
                           onChange={(value) =>
                             updateAccount(index, {
                               newAccount: { ...mapping.newAccount!, name: value },
@@ -494,7 +494,7 @@ export function HomeBankTab() {
                             value: type.value,
                             label: t(type.labelKey),
                           }))}
-                          value={mapping.newAccount.type}
+                          value={mapping.newAccount.type ?? undefined}
                           onChange={(value) =>
                             updateAccount(index, {
                               newAccount: { ...mapping.newAccount!, type: value as AccountType },

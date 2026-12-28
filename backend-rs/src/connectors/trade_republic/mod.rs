@@ -3,7 +3,7 @@
 //! export, and the CSV fallbacks.
 
 pub mod adapter;
-mod csv;
+pub mod csv;
 mod history;
 mod multipart;
 mod sync;

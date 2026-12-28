@@ -81,6 +81,7 @@ struct AccountPreview {
     #[serde(with = "rust_decimal::serde::arbitrary_precision")]
     balance: Decimal,
     transaction_count: usize,
+    /// The Picsou account an earlier import created for this source, if any.
     imported_account_id: Option<i64>,
 }
 
@@ -257,10 +258,12 @@ impl From<&Category> for CategoryResponse {
 #[serde(rename_all = "camelCase")]
 struct PreviewResponse {
     file_token: String,
+    /// The budget's own currency, or null when the file does not record one.
     currency: Option<String>,
     accounts: Vec<AccountPreview>,
     categories: Vec<CategoryPreview>,
     existing_accounts: Vec<AccountResponse>,
+    /// Existing accounts any Actual import created; each is offered only to its own source account.
     actual_account_ids: Vec<i64>,
     existing_categories: Vec<CategoryResponse>,
     sample_transactions: Vec<TransactionPreview>,
@@ -282,6 +285,7 @@ struct Warning {
     count: usize,
 }
 
+/// What an import request would change, computed by the dry run before the user confirms.
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 struct PlanResponse {
@@ -289,6 +293,7 @@ struct PlanResponse {
     transactions_to_delete: usize,
     transactions_to_move: usize,
     warnings: Vec<Warning>,
+    /// The deletions exceed the safety threshold; the user must acknowledge them.
     large_deletion: bool,
 }
 
@@ -359,6 +364,7 @@ struct ImportRequest {
     currency: Option<String>,
     account_mappings: Option<Vec<Option<AccountMapping>>>,
     category_mappings: Option<Vec<Option<CategoryMapping>>>,
+    /// Confirms a plan's largeDeletion; the import is refused without it.
     #[serde(default, deserialize_with = "crate::http::json::null_as_false")]
     acknowledge_large_deletion: bool,
 }

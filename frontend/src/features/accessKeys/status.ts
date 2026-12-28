@@ -9,7 +9,7 @@ export type KeyStatus = 'active' | 'expired' | 'revoked'
  * server will accept.
  */
 export function keyStatus(
-  key: { revokedAt: string | null; expiresAt: string | null },
+  key: { revokedAt?: string; expiresAt?: string },
   now: Date = new Date(),
 ): KeyStatus {
   if (key.revokedAt) return 'revoked'

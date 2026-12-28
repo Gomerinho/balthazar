@@ -44,6 +44,7 @@ struct LinkedIdentity {
     #[serde(skip_serializing_if = "Option::is_none")]
     display_name: Option<String>,
     created_at: DateTime<Utc>,
+    /// Absent until the identity first signs in: the server omits null fields.
     #[serde(skip_serializing_if = "Option::is_none")]
     last_login_at: Option<DateTime<Utc>>,
     current_issuer: bool,

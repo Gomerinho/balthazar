@@ -16,8 +16,8 @@ use crate::error::{AppError, AppResult};
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AccountPoint {
-    #[serde(with = "rust_decimal::serde::arbitrary_precision_option")]
-    pub total: Option<Decimal>,
+    #[serde(with = "rust_decimal::serde::arbitrary_precision")]
+    pub total: Decimal,
     #[serde(with = "rust_decimal::serde::arbitrary_precision_option")]
     pub invested: Option<Decimal>,
     #[serde(with = "rust_decimal::serde::arbitrary_precision_option")]
@@ -30,8 +30,8 @@ pub struct AccountPoint {
 #[serde(rename_all = "camelCase")]
 pub struct NetWorthPoint {
     pub date: NaiveDate,
-    #[serde(with = "rust_decimal::serde::arbitrary_precision_option")]
-    pub total: Option<Decimal>,
+    #[serde(with = "rust_decimal::serde::arbitrary_precision")]
+    pub total: Decimal,
     #[serde(with = "rust_decimal::serde::arbitrary_precision_option")]
     pub invested: Option<Decimal>,
     #[serde(with = "rust_decimal::serde::arbitrary_precision_option")]

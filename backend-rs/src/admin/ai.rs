@@ -249,6 +249,7 @@ pub struct AiCallLogResponse {
     model: Option<String>,
     prompt: Option<String>,
     response: Option<String>,
+    /// Omitted from the JSON when the provider reported no usage (`non_null`).
     prompt_tokens: Option<i32>,
     completion_tokens: Option<i32>,
     total_tokens: Option<i32>,

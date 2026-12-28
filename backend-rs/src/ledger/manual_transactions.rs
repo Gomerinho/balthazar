@@ -26,8 +26,10 @@ use crate::http::json::{Errors, Lang, Validate};
 #[derive(Debug, Clone, Default, PartialEq, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TransactionRequest {
+    /// ISO date "YYYY-MM-DD"
     pub date: Option<NaiveDate>,
     pub description: Option<String>,
+    /// signed: positive=deposit, negative=withdrawal
     pub amount: Option<Decimal>,
     pub tx_type: Option<TransactionType>,
     pub ticker: Option<String>,
@@ -36,6 +38,7 @@ pub struct TransactionRequest {
     pub price_per_unit: Option<Decimal>,
     pub currency: Option<String>,
     pub category_id: Option<i64>,
+    /// per-trade fees, folded into the PMP cost basis
     pub fees: Option<Decimal>,
     /// Set by the transaction hook for its idempotency key; never read from a request body.
     #[serde(skip)]
@@ -111,10 +114,12 @@ pub struct TransactionResponse {
     pub amount: Decimal,
     #[serde(rename = "type")]
     pub kind: Option<String>,
+    /// The bank's own free-text category, kept from the import; not the Budget's category.
     pub category: Option<String>,
     pub native_currency: String,
     pub created_at: DateTime<Utc>,
     pub is_manual: bool,
+    /// Omitted from the JSON for a plain cash movement (`non_null`).
     pub tx_type: Option<TransactionType>,
     pub ticker: Option<String>,
     pub name: Option<String>,
@@ -123,17 +128,27 @@ pub struct TransactionResponse {
     #[serde(with = "rust_decimal::serde::arbitrary_precision_option")]
     pub price_per_unit: Option<Decimal>,
     pub category_id: Option<i64>,
+    /// The Budget category's name, sent with `categoryId`.
     pub category_name: Option<String>,
     pub counterparty: Option<String>,
+    /// Clean merchant name derived offline from the raw bank fields (null until enriched).
     pub merchant_label: Option<String>,
+    /// Matched brand id from the offline knowledge base, or null.
     pub merchant_brand_id: Option<i64>,
+    /// AI-proposed category id pending the member's confirmation, or null when there is no suggestion.
     pub ai_suggested_category_id: Option<i64>,
+    /// Self-reported confidence (0–100) attached to the AI suggestion, or null.
     pub ai_confidence: Option<i32>,
+    /// Account the transaction belongs to (populated by cross-account endpoints).
     pub account_id: i64,
     pub account_name: String,
+    /// Per-trade broker fees folded into the PMP cost basis (null when none recorded).
     #[serde(with = "rust_decimal::serde::arbitrary_precision_option")]
     pub fees: Option<Decimal>,
+    /// Shown on its account only, excluded from the budget: a CORUM Life contract operation, an
+    /// investment wrapper's internal move, or an immediate-debit card's purchase (#667).
     pub budget_neutral: bool,
+    /// The peer loan this row belongs to, if any: hides the link actions, links to the loan.
     pub peer_loan_link: Option<PeerLoanLink>,
 }
 

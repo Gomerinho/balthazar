@@ -837,8 +837,8 @@ fn map_etf_slices(items: Vec<crate::market::justetf::WeightedSlice>) -> Vec<Acco
     items
         .into_iter()
         .map(|s| AccountWeightedSlice {
-            label: Some(s.label),
-            percent: Some(s.percent),
+            label: s.label,
+            percent: s.percent,
         })
         .collect()
 }
@@ -1382,12 +1382,10 @@ fn collect_slices(
         }
     };
     for slice in source {
-        let Some(label) = slice.label.as_deref().filter(|l| !java_is_blank(l)) else {
+        let (label, percent) = (slice.label.as_str(), slice.percent);
+        if java_is_blank(label) || percent <= Decimal::ZERO {
             continue;
-        };
-        let Some(percent) = slice.percent.filter(|p| *p > Decimal::ZERO) else {
-            continue;
-        };
+        }
         if label == "other" && kind != "COMPANY" {
             push_or_sum_other(target, &mut index_by_label, percent);
             continue;
@@ -1446,7 +1444,7 @@ impl HistorySource for AccountsHistorySource {
             .into_iter()
             .map(|p| WealthNetWorthPoint {
                 date: p.date,
-                total: Some(p.total),
+                total: p.total,
                 invested: p.invested,
                 pnl: p.pnl,
                 accounts: p.accounts.map(|map| {
@@ -1455,7 +1453,7 @@ impl HistorySource for AccountsHistorySource {
                             (
                                 id,
                                 WealthAccountPoint {
-                                    total: Some(ap.total),
+                                    total: ap.total,
                                     invested: ap.invested,
                                     pnl: ap.pnl,
                                 },

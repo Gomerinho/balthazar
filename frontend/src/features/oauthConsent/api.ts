@@ -1,22 +1,13 @@
+import type * as Gen from '@/types/api.gen'
 import { api } from '@/lib/api-client'
 
-/**
- * Backend response shape for `GET /api/oauth2/consent-info` (see
- * `com.picsou.dto.ConsentInfoResponse`). This one endpoint is snake_case — it mirrors the OAuth2
- * wire vocabulary (`client_id`, `scope`, `state`) rather than the rest of Picsou's camelCase API —
- * so it is mapped to a camelCase shape below before anything else in the app touches it.
- */
-interface ConsentInfoRaw {
-  client_name: string
-  requested_scopes: string[]
-  state: string | null
-}
+type ConsentInfoRaw = Gen.ConsentInfoResponse
 
 /** The pending `/oauth2/authorize` request the consent screen renders and approves/denies. */
 export interface ConsentInfo {
   clientName: string
   requestedScopes: string[]
-  state: string | null
+  state?: string
 }
 
 export interface GetConsentInfoParams {

@@ -30,6 +30,11 @@ pub fn register(routes: &mut Routes) {
 #[serde(rename_all = "camelCase")]
 pub struct ExportRequest {
     account_ids: Option<Vec<i64>>,
+    /// Column and section headings, keyed by the backend's `LabelKey` in lowerCamelCase.
+    ///
+    /// The server carries no message bundle, so the localized wording travels with the request;
+    /// anything omitted falls back to that key's English default. See
+    /// `docs/decisions/2026-08-18-client-supplied-labels-for-xlsx-export.md`.
     labels: Option<serde_json::Map<String, serde_json::Value>>,
 }
 

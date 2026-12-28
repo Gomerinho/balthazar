@@ -263,7 +263,7 @@ pub async fn overview(
                 let outstanding = configured_ids
                     .iter()
                     .filter_map(|id| point.accounts.as_ref().and_then(|a| a.get(id)))
-                    .map(|p| p.total.unwrap_or_default())
+                    .map(|p| p.total)
                     .sum();
                 OverviewPoint {
                     date: point.date,

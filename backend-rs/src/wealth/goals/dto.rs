@@ -52,6 +52,7 @@ pub struct GoalRequest {
     pub expected_return: Option<Decimal>,
     pub start_date: Option<NaiveDate>,
     pub end_date: Option<NaiveDate>,
+    /// Only tickers the funded account already holds; the backend answers 400 for any other.
     pub allocations: Option<Vec<GoalAllocationRequest>>,
     pub account_ids: Option<Vec<i64>>,
 }
@@ -191,11 +192,13 @@ impl Validate for MonthAmountRequest {
     }
 }
 
+/// One line of a recurring plan's monthly split.
 #[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct GoalAllocationResponse {
     pub ticker: String,
+    /// The holding's name in the funded account; the ticker is what identifies the line.
     pub name: Option<String>,
     #[serde(with = "rust_decimal::serde::arbitrary_precision")]
     pub monthly_amount: Decimal,
@@ -211,6 +214,8 @@ pub struct GoalProgressResponse {
     pub name: String,
     #[serde(rename = "type")]
     pub goal_type: GoalType,
+    /// The target machinery. All null for a RECURRING_INVESTMENT — discriminate on `type`, which is
+    /// always present, rather than on which of these happens to be missing.
     #[serde(with = "rust_decimal::serde::arbitrary_precision_option")]
     pub target_amount: Option<Decimal>,
     pub deadline: Option<NaiveDate>,
@@ -222,6 +227,8 @@ pub struct GoalProgressResponse {
     pub current_total: Decimal,
     #[serde(with = "rust_decimal::serde::arbitrary_precision_option")]
     pub percent_complete: Option<Decimal>,
+    /// Primitives on the backend, so they cannot be dropped from the JSON: a recurring plan reports
+    /// 0 and true. Meaningless for it — never render them without checking `type` first.
     pub months_left: i64,
     #[serde(with = "rust_decimal::serde::arbitrary_precision_option")]
     pub monthly_needed: Option<Decimal>,
@@ -230,12 +237,16 @@ pub struct GoalProgressResponse {
     pub is_on_track: bool,
     #[serde(with = "rust_decimal::serde::arbitrary_precision_option")]
     pub surplus: Option<Decimal>,
+    /// RECURRING_INVESTMENT only.
     #[serde(with = "rust_decimal::serde::arbitrary_precision_option")]
     pub monthly_amount: Option<Decimal>,
     #[serde(with = "rust_decimal::serde::arbitrary_precision_option")]
     pub expected_return: Option<Decimal>,
     pub start_date: Option<NaiveDate>,
     pub end_date: Option<NaiveDate>,
+    /// Where the monthly amount goes. **Always an array** — empty for a savings target and for a
+    /// plan nobody has detailed, never omitted. The backend sends `[]` on purpose here, against its
+    /// own `non_null` rule, precisely so this can be mapped over without a guard.
     pub allocations: Vec<GoalAllocationResponse>,
 }
 
@@ -244,8 +255,8 @@ pub struct GoalProgressResponse {
 #[serde(rename_all = "camelCase")]
 pub struct GoalMonthEntryResponse {
     pub year_month: String,
-    #[serde(with = "rust_decimal::serde::arbitrary_precision_option")]
-    pub objective: Option<Decimal>,
+    #[serde(with = "rust_decimal::serde::arbitrary_precision")]
+    pub objective: Decimal,
     #[serde(with = "rust_decimal::serde::arbitrary_precision_option")]
     pub actual: Option<Decimal>,
     #[serde(with = "rust_decimal::serde::arbitrary_precision_option")]

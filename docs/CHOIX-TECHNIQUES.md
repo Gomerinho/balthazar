@@ -10,6 +10,7 @@
 | Backend | Rust, Axum, Tokio | Typage fort, un seul binaire, erreurs de compilation précises pour un agent |
 | Base | SQLite (`rusqlite`, WAL) | Un fichier, rien à administrer. Montants exacts, stockés en texte |
 | Vérification du SQL | macro `db::sql!` (maison) | Prépare la requête contre le vrai schéma pendant la compilation |
+| Types partagés | `make types` (maison, `backend-rs/typegen`) | Lit les structs Rust et écrit les types TypeScript : un champ renommé casse la vérification |
 | Front | React, TypeScript 7, Vite | L'écosystème que les agents connaissent le mieux |
 | Données du serveur | TanStack Query | Pas d'état recopié à la main |
 | État local | Zustand, `useState` | Petit et lisible |
@@ -40,21 +41,19 @@
 
 ## Ce qui reste à changer, dans l'ordre
 
-1. **Générer les types TypeScript depuis Rust.** `frontend/src/types/api.ts` est écrit à la main : rien ne
-   signale un champ renommé côté Rust. Avec `sql!`, c'est le dernier grand trou entre la base et l'écran.
-2. **Écrire le SQL directement pour SQLite**, puis supprimer le traducteur PostgreSQL
+1. **Écrire le SQL directement pour SQLite**, puis supprimer le traducteur PostgreSQL
    (`db/sqlite/dialect.rs`) et la couche qui imite `sqlx`. `sql!` sert de filet pour les 570 requêtes qu'il
    vérifie ; environ 250 autres, assemblées à l'exécution, sont à reprendre avant.
-3. **Retirer le SSO.** Inutilisé, mais mêlé à la réauthentification, à la 2FA et au mot de passe. À faire
+2. **Retirer le SSO.** Inutilisé, mais mêlé à la réauthentification, à la 2FA et au mot de passe. À faire
    seul, en rejouant chaque parcours de connexion.
-4. **Finir l'interface.** Il reste un dialogue Radix (la connexion à distance d'AMEX et Revolut), à remplacer avec
+3. **Finir l'interface.** Il reste un dialogue Radix (la connexion à distance d'AMEX et Revolut), à remplacer avec
    un vrai compte sous la main.
-5. **Découper la crate.** Un seul bloc fixe le temps de compilation : environ 8 s après une modification, et
+4. **Découper la crate.** Un seul bloc fixe le temps de compilation : environ 8 s après une modification, et
    plus d'une minute à froid.
-6. **Réduire Python.** D'abord un vérificateur de types, puis passer en Rust les banques qui n'ont plus besoin
+5. **Réduire Python.** D'abord un vérificateur de types, puis passer en Rust les banques qui n'ont plus besoin
    d'un navigateur. Chaque passage se vérifie avec un vrai compte, une banque à la fois.
-7. **Alléger ce qui sert un foyer** (membres, partage, invitations), si l'usage reste individuel.
-8. **Mettre à jour** `reqwest` 0.13, `rusqlite` 0.44, `quick-xml` 0.43, Astryx 0.7.36. Camoufox 0.5 demande un essai
+6. **Alléger ce qui sert un foyer** (membres, partage, invitations), si l'usage reste individuel.
+7. **Mettre à jour** `reqwest` 0.13, `rusqlite` 0.44, `quick-xml` 0.43, Astryx 0.7.36. Camoufox 0.5 demande un essai
    sur BNP, Bricks et La Première Brique.
 
 ## Gardé après examen

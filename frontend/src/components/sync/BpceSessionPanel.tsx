@@ -441,7 +441,7 @@ export function BpceSessionPanel({
                 {status.data?.unsupported.map((contract, index) => {
                   const code = contract.subFamilyCode
                     ? `${contract.familyCode}/${contract.subFamilyCode}`
-                    : contract.familyCode
+                    : (contract.familyCode ?? '?')
                   const nameKey = KNOWN_UNSUPPORTED_CONTRACTS.get(code)
                   return (
                     <li key={`${contract.familyCode}-${index}`}>

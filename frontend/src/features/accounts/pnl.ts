@@ -41,12 +41,12 @@ function propertyCostBasis(account: Account): number | null {
 export function accountInvestedAt(account: Account, point: AccountPoint): number | null {
   const basis = propertyCostBasis(account)
   if (account.type === 'REAL_ESTATE') return basis ?? point.total
-  return point.invested
+  return point.invested ?? null
 }
 
 /** Gain/loss of {@code account} at {@code point}, measured against {@link accountInvestedAt}. */
 export function accountPnlAt(account: Account, point: AccountPoint): number | null {
-  if (account.type !== 'REAL_ESTATE') return point.pnl
+  if (account.type !== 'REAL_ESTATE') return point.pnl ?? null
   const basis = propertyCostBasis(account)
   return basis == null ? 0 : point.total - basis
 }

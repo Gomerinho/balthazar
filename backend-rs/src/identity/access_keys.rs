@@ -35,6 +35,9 @@ struct KeyRow {
     created_at: DateTime<Utc>,
 }
 
+/// Safe projection of an access-key (mirrors backend `AccessKeyResponse`). The raw
+/// secret and its hash are NEVER part of this shape — the secret is returned exactly
+/// once, at creation, inside {@link AccessKeyCreated}.
 #[skip_serializing_none]
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -83,11 +86,13 @@ pub async fn list(
     Ok(axum::Json(rows.into_iter().map(Into::into).collect()))
 }
 
+/// Body for `POST /access-keys` (mirrors backend `AccessKeyCreateRequest`).
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CreateRequest {
     name: Option<String>,
     scopes: Option<BTreeSet<String>>,
+    /// ISO-8601 instant; omit / null for a key that never expires. Must be in the future.
     expires_at: Option<DateTime<Utc>>,
 }
 
@@ -104,6 +109,7 @@ impl CreateRequest {
     }
 }
 
+/// Returned once at creation: the one-time plaintext `secret` plus the persisted metadata.
 #[derive(Serialize)]
 struct CreatedResponse {
     secret: String,

@@ -18,6 +18,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `natixis` from `COMPOSE_PROFILES`.
 - **The `stable` image tag.** Use `latest` or a version.
 
+### Fixed
+
+- **Trade Republic.** An account imported from a CSV file no longer makes the page say that a session expired.
+- **Profile.** "Save" stays off until something changes, also when some fields are empty.
+- **Family.** A shared monthly plan, which has no target, no longer shows a target and a progress bar.
+
 ## [1.4.0] — 2026-12-28
 
 ### Added

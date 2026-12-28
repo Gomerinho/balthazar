@@ -117,11 +117,13 @@ pub struct LoanSummary {
     pub stale: bool,
 }
 
+/// One instalment of a loan's schedule, paid or scheduled. Amounts are gross.
 #[serde_with::skip_serializing_none]
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct InstalmentView {
     pub number: Option<i32>,
+    /// The platform's own wording, shown as it is.
     pub status: String,
     pub paid: bool,
     /// Scheduled, its due date past, on a loan that is late, and not a zero instalment.
@@ -142,6 +144,7 @@ pub struct InstalmentView {
     pub bonus_eur: Option<Decimal>,
     #[serde(with = "crate::accounts::jdecimal::option")]
     pub penalty_eur: Option<Decimal>,
+    /// Falls in an extension of the loan.
     pub extended: bool,
 }
 
@@ -150,6 +153,7 @@ pub struct InstalmentView {
 pub struct LoanDetail {
     #[serde(flatten)]
     pub loan: LoanSummary,
+    /// The whole schedule, by due date.
     pub instalments: Vec<InstalmentView>,
 }
 

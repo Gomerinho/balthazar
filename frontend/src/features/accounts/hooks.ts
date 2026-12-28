@@ -40,12 +40,12 @@ export interface PortfolioLine {
   accountType: Account['type']
   accountColor: string
   valueEur: number
-  costBasisEur: number | null
-  averageBuyIn: number | null
+  costBasisEur?: number | null
+  averageBuyIn?: number | null
   quoteCurrency: string | null
-  pnlEur: number | null
-  pnlPercent: number | null
-  priceUpdatedAt: string | null
+  pnlEur?: number | null
+  pnlPercent?: number | null
+  priceUpdatedAt?: string | null
   priceAsOf?: string | null
   priceStale?: boolean
 }
@@ -88,16 +88,18 @@ export function holdingToPortfolioLine(
 // Single source of truth: recompute the (value, cost, pnl, pct) trio from a live price.
 // Keeps all four derived numbers consistent with the same price snapshot.
 function recomputeWithLivePrice(
-  input: { quantity: number; costBasisEur: number | null },
+  input: { quantity: number; costBasisEur?: number | null },
   livePrice: number,
 ) {
-  const costBasisEur = input.costBasisEur
+  const costBasisEur = input.costBasisEur ?? undefined
   const currentValueEur = input.quantity * livePrice
-  const pnlEur = costBasisEur != null ? currentValueEur - costBasisEur : null
+  const pnlEur = costBasisEur != null ? currentValueEur - costBasisEur : undefined
   // Math.abs: a short position has a negative cost basis — dividing by it would flip
   // the sign and show a winning short as a loss. Mirrors the backend formula.
   const pnlPercent =
-    costBasisEur != null && costBasisEur !== 0 ? (pnlEur! / Math.abs(costBasisEur)) * 100 : null
+    costBasisEur != null && costBasisEur !== 0
+      ? (pnlEur! / Math.abs(costBasisEur)) * 100
+      : undefined
   return { currentValueEur, costBasisEur, pnlEur, pnlPercent }
 }
 
@@ -524,7 +526,7 @@ export function useHoldingsWithLivePrices(id: number, enabled = true) {
             quoteCurrency: 'EUR',
             ...recomputed,
             priceUpdatedAt: now,
-            priceAsOf: null,
+            priceAsOf: undefined,
             priceStale: false,
           }
         })

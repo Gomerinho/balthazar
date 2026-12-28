@@ -157,7 +157,7 @@ function SessionRow({
 
 // ─── helpers ───────────────────────────────────────────────────────────
 
-function isProbablyMobile(ua: string | null): boolean {
+function isProbablyMobile(ua: string | undefined): boolean {
   if (!ua) return false
   return /Mobile|Android|iPhone|iPad/i.test(ua)
 }
@@ -167,7 +167,7 @@ function isProbablyMobile(ua: string | null): boolean {
  * rabbit hole — we extract just enough for "is this my phone or my laptop?"
  * recognition. The full UA is intentionally not shown (noisy + low value).
  */
-function prettyUserAgent(ua: string | null, unknownBrowser: string): string {
+function prettyUserAgent(ua: string | undefined, unknownBrowser: string): string {
   if (!ua) return ''
   // The browsers of iOS name themselves apart (CriOS, FxiOS, EdgiOS) and all claim Safari.
   const browser = /Edg(e|A|iOS)?\//.test(ua)

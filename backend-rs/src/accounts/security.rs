@@ -35,9 +35,9 @@ pub struct SecurityRef {
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct WeightedSlice {
-    pub label: Option<String>,
-    #[serde(with = "crate::accounts::jdecimal::option")]
-    pub percent: Option<Decimal>,
+    pub label: String,
+    #[serde(with = "crate::accounts::jdecimal")]
+    pub percent: Decimal,
 }
 
 /// FundFacts: what a fund costs and how it behaves.
@@ -455,12 +455,12 @@ fn disambiguate_sectors(chosen: &mut EtfComposition, reference_sectors: &[Weight
         let [w0, w1] = collision.weights;
         let ref_a = reference_sectors
             .iter()
-            .find(|s| s.label.as_deref() == Some(collision.sector_a.as_str()))
-            .and_then(|s| s.percent);
+            .find(|s| s.label == collision.sector_a)
+            .map(|s| s.percent);
         let ref_b = reference_sectors
             .iter()
-            .find(|s| s.label.as_deref() == Some(collision.sector_b.as_str()))
-            .and_then(|s| s.percent);
+            .find(|s| s.label == collision.sector_b)
+            .map(|s| s.percent);
         let assignment = match (ref_a, ref_b) {
             (Some(ja), Some(jb)) => {
                 let direct_err = (w0 - ja).abs() + (w1 - jb).abs();
@@ -507,19 +507,12 @@ fn add_or_merge_slice(slices: &mut Vec<WeightedSlice>, label: &str, percent: Dec
     if percent <= Decimal::ZERO {
         return;
     }
-    if let Some(existing) = slices
-        .iter_mut()
-        .find(|s| s.label.as_deref() == Some(label))
-    {
-        if let Some(p) = existing.percent.as_mut() {
-            *p += percent;
-        } else {
-            existing.percent = Some(percent);
-        }
+    if let Some(existing) = slices.iter_mut().find(|s| s.label == label) {
+        existing.percent += percent;
     } else {
         slices.push(WeightedSlice {
-            label: Some(label.to_owned()),
-            percent: Some(percent),
+            label: label.to_owned(),
+            percent,
         });
     }
 }

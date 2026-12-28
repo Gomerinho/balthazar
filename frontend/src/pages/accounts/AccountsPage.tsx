@@ -235,7 +235,7 @@ export function AccountsPage() {
     let hasObservation = false
     let hasUnknownBasis = false
     for (const a of filteredNonPockets) {
-      const ap = latest.accounts[String(a.id)]
+      const ap = latest.accounts[a.id]
       if (ap) {
         hasObservation = true
         const accountInvested = accountInvestedAt(a, ap)
@@ -261,7 +261,7 @@ export function AccountsPage() {
   const isDebtFilter = filter === 'DEBTS'
   const summaryHistory = useMemo<NetWorthPoint[] | null>(() => {
     if (!historyData) return isHistoryLoading ? null : []
-    const ids = filteredNonPockets.map((a) => String(a.id))
+    const ids = filteredNonPockets.map((a) => a.id)
     return historyData
       .filter((point) => point.accounts)
       .map((point) => {

@@ -40,19 +40,24 @@ impl CryptoLogoRead for NoCryptoLogos {
     }
 }
 
+/// One line of a crypto exchange account's per-product breakdown.
 #[serde_with::skip_serializing_none]
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ExchangePositionResponse {
     pub product: String,
     pub ticker: String,
+    /// The coin's image, or null when CoinGecko has no mark for it. See HoldingResponse.logoUrl.
     pub logo_url: Option<String>,
     #[serde(with = "crate::accounts::jdecimal")]
     pub quantity: Decimal,
+    /// Capital part of `quantity`; null when the exchange doesn't split it.
     #[serde(with = "crate::accounts::jdecimal::option")]
     pub principal: Option<Decimal>,
+    /// Yield *already included* in `quantity` — a decomposition, never an addition.
     #[serde(with = "crate::accounts::jdecimal::option")]
     pub interest: Option<Decimal>,
+    /// Unit cost basis, shared by every line of the same asset (cost is tracked per asset).
     #[serde(with = "crate::accounts::jdecimal::option")]
     pub average_buy_in: Option<Decimal>,
     #[serde(with = "crate::accounts::jdecimal::option")]
@@ -65,7 +70,9 @@ pub struct ExchangePositionResponse {
     pub pnl_eur: Option<Decimal>,
     #[serde(with = "crate::accounts::jdecimal::option")]
     pub pnl_percent: Option<Decimal>,
+    /// The day `currentPriceEur` is for; null when no price could be resolved.
     pub price_as_of: Option<NaiveDate>,
+    /// True when the price is the last one recorded rather than a live quote — shown, but marked.
     pub price_stale: bool,
 }
 

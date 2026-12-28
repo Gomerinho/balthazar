@@ -23,6 +23,7 @@ pub const SOURCE: &str = "louve";
 pub const CALLBACK_PATH: &str = "/sync/louve/callback";
 const ATTEMPT_TTL_MINUTES: i64 = 10;
 
+/// Louve's consent page, where the browser goes next.
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct StartResponse {

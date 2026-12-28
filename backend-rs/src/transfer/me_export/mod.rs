@@ -31,6 +31,7 @@ pub fn register(routes: &mut Routes) {
 #[derive(Debug, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct ExportRequest {
+    /// Omitted when a `reauth_proof` cookie (minted by `/auth/reauth` or an SSO round trip) authorizes the export.
     re_auth: Option<ReAuth>,
     include_balance_snapshots: Option<bool>,
 }

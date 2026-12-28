@@ -6,12 +6,15 @@ only, French and English. No automated tests, by choice of the maintainer: do no
 
 ## Checks
 
-- `make check` runs everything there is: rustfmt, clippy, oxlint with types, oxfmt. `make fix` formats.
+- `make check` runs everything there is: rustfmt, clippy, oxlint with types, oxfmt,
+  generated types up to date. `make fix` formats.
   One side only: `make check-backend`, `make check-frontend`.
 - Nothing else catches a mistake: run the app (`make dev`) and use the screen or call the route you
   changed, its failure case included, before you say it works. Say what you did not try.
 - A new SQLite migration (`make new-migration NAME=x`) runs on a copy of a database with data in it.
   Never edit one that shipped: installs refuse a changed checksum.
+- After changing a Rust struct a route answers or takes, run `make types`: it writes
+  `frontend/src/types/api.gen.ts`. Never edit that file.
 - Never share a cargo target folder between worktrees: cargo can run another one's binary.
 
 ## Judgment the lints cannot make

@@ -1,12 +1,8 @@
+import type * as Gen from '@/types/api.gen'
+import type { Needs } from '@/types/refine'
 import axios from 'axios'
 
-type SetupState = 'PENDING_ADMIN' | 'IN_PROGRESS' | 'COMPLETE'
-
-export interface SetupSsoInfo {
-  enabled: boolean
-  providerName: string
-  adminBootstrap: boolean
-}
+export type SetupSsoInfo = Gen.SsoInfo
 
 /**
  * What `GET /api/setup/status` says about an archive import: staged and restarting (`pending`),
@@ -17,71 +13,33 @@ export type ArchiveImportStatus =
   | { state: 'done'; tables: number; rows: number }
   | { state: 'failed'; code: string }
 
-export interface ArchiveImportAccepted {
-  restarting: boolean
-  tables: number
-  rows: number
-}
+export type ArchiveImportAccepted = Gen.Accepted
 
-export interface SetupStatus {
-  state: SetupState
-  needsSetup: boolean
-  integrations: Record<string, boolean>
-  // Optional: the wizard's separate client has no demo adapter.
-  sso?: SetupSsoInfo
-  /** ISO 4217 code of the instance's converted totals. Absent from a backend older than #849. */
-  referenceCurrency?: string
-  /** Absent when there is nothing to say about an archive import. */
-  archiveImport?: ArchiveImportStatus
-}
+export type SetupStatus = Gen.SetupStatusResponse
 
-export interface SetupAdminRequest {
-  username: string
-  password: string
-  displayName?: string
-  avatarColor?: string
-}
+export type SetupAdminRequest = Needs<Gen.AdminRequest, 'username' | 'password'>
 
-export interface SetupAdminResponse {
-  username: string
-  displayName: string
-}
+export type SetupAdminResponse = Gen.AdminResponse
 
-export interface SetupSecurityRequest {
-  allowedOrigins: string[]
-  secureCookies: boolean
-}
+export type SetupSecurityRequest = Needs<
+  Gen.SetupSecurityRequest,
+  'allowedOrigins' | 'secureCookies'
+>
 
-export interface EnableBankingConfigRequest {
-  applicationId: string
-  redirectUri: string
-}
+export type EnableBankingConfigRequest = Needs<
+  Gen.EnableBankingConfigRequest,
+  'applicationId' | 'redirectUri'
+>
 
-export interface EnableBankingImportRequest {
-  privatePem: string
-}
+export type EnableBankingImportRequest = Needs<Gen.SettingsImportRequest, 'privatePem'>
 
-export interface EnableBankingKeypairResponse {
-  publicKeyPem: string
-  regenerated: boolean
-}
+export type EnableBankingKeypairResponse = Gen.SettingsKeypairResponse
 
-export interface EnableBankingTestResponse {
-  ok: boolean
-  code: string
-  hint: string
-}
+export type EnableBankingTestResponse = Gen.TestResponse
 
-export interface BoursoBankHealthResponse {
-  ok: boolean
-  url: string
-  hint: string
-}
+export type BoursoBankHealthResponse = Gen.BoursoHealthResponse
 
-export interface CryptoKeyGenerateResponse {
-  existed: boolean
-  path: string
-}
+export type CryptoKeyGenerateResponse = Gen.CryptoKeyResponse
 
 /**
  * Dedicated axios instance for the wizard.

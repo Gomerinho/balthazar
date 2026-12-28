@@ -65,6 +65,7 @@ struct CategoryPreview {
     name: String,
     parent_source_id: Option<String>,
     income: bool,
+    /// Kind guessed from amount signs (QIF without I/E flags): either income or expense target is accepted.
     kind_inferred: bool,
     transaction_count: usize,
 }

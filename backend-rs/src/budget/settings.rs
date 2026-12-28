@@ -79,7 +79,9 @@ pub struct BudgetSettingsResponse {
     pub logo_fetch_enabled: bool,
     /// Whether an AI provider is configured, so "categorize with AI" can do something.
     pub ai_available: bool,
+    /// How an AI suggestion is applied: suggest-only / auto on high confidence / auto-all.
     pub ai_mode: AiCategorizationMode,
+    /// Sensitivity gate (0–100) for AUTO_HIGH_CONFIDENCE.
     pub ai_confidence_threshold: i32,
     pub current_cycle_start: NaiveDate,
     pub current_cycle_end: NaiveDate,
