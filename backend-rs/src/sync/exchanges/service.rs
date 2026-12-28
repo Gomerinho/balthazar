@@ -9,8 +9,7 @@ use rust_decimal::Decimal;
 use serde_json::Value;
 
 use super::model::{
-    ExchangeCredentials, ExchangePosition, ExchangePositionResponse, ExchangeStatusResponse,
-    ExchangeType, Product, SessionRow,
+    ExchangeCredentials, ExchangePosition, ExchangeStatusResponse, ExchangeType, SessionRow,
 };
 use super::port::{self, ExchangePort, FetchError};
 use super::store::{self, SessionDraft};
@@ -727,71 +726,6 @@ pub async fn get_status(
             status: s.status,
             last_synced_at: s.last_synced_at,
             region: s.region,
-        })
-        .collect())
-}
-
-/// The account's per-product breakdown at crypto prices (AccountController's
-/// GET /api/accounts/{id}/positions). Empty for a spot-only exchange, which keeps the flat
-/// holdings table and its edit and delete actions, and for any other account.
-pub async fn get_positions(
-    state: &AppState,
-    account_id: i64,
-    member_id: i64,
-) -> AppResult<Vec<ExchangePositionResponse>> {
-    accounts::get_or_throw(&state.db, account_id, member_id).await?;
-    // Cost is tracked per asset: each line reuses the asset's unit cost on its own quantity.
-    let mut unit_cost: HashMap<String, Decimal> = HashMap::new();
-    for holding in holdings::find_by_account(&state.db, account_id).await? {
-        if let Some(average) = holding.average_buy_in {
-            unit_cost.entry(holding.ticker).or_insert(average);
-        }
-    }
-    let rows = store::positions_of_account(&state.db, account_id).await?;
-    let mut positions = Vec::with_capacity(rows.len());
-    for row in rows {
-        let product = Product::parse(&row.product)
-            .ok_or_else(|| AppError::internal(format!("unknown product {}", row.product)))?;
-        positions.push((product, row));
-    }
-    if positions
-        .iter()
-        .all(|(product, _)| *product == Product::Spot)
-    {
-        return Ok(Vec::new());
-    }
-    let tickers: BTreeSet<String> = positions.iter().map(|(_, r)| r.ticker.clone()).collect();
-    let quotes = state
-        .ledger
-        .prices
-        .quotes(&tickers, true, state.clock.today())
-        .await;
-    let logos = state.sync.exchanges.logos.logo_urls(&tickers).await;
-    Ok(positions
-        .into_iter()
-        .map(|(product, row)| {
-            let key = row.ticker.to_uppercase();
-            let quote = quotes.get(&key);
-            let price = quote.map(|q| q.price);
-            let average_buy_in = unit_cost.get(&row.ticker).copied();
-            let valued =
-                valuation::position_valuation(account_id, row.quantity, price, average_buy_in);
-            ExchangePositionResponse {
-                product: product.as_str().to_owned(),
-                logo_url: logos.get(&key).cloned(),
-                ticker: row.ticker,
-                quantity: row.quantity,
-                principal: row.principal,
-                interest: row.interest,
-                average_buy_in,
-                current_price_eur: price,
-                current_value_eur: valued.value,
-                cost_basis_eur: valued.cost_basis,
-                pnl_eur: valued.pnl,
-                pnl_percent: valued.pnl_percent,
-                price_as_of: quote.map(|q| q.as_of),
-                price_stale: quote.is_some_and(|q| !q.live),
-            }
         })
         .collect())
 }

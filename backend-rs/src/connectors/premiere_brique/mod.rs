@@ -23,8 +23,6 @@ use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use serde::Deserialize;
 
-pub use names::display_name;
-
 /// The ticker of the loans account's line for a loan, from its product and project key: the
 /// same function writes the line.
 pub fn line_ticker(product: &str, project_key: &str) -> String {

@@ -48,9 +48,7 @@ use crate::clock::{Clock, SystemClock};
 use crate::native_sidecars::common::{
     MAX_RESPONSE_BYTES, ReadBodyError, read_capped_bytes, read_capped_text,
 };
-use crate::native_sidecars::{
-    NativeCallResult, NativeError, NativeResponse, method_not_allowed, not_found,
-};
+use crate::native_sidecars::{NativeError, NativeResponse, method_not_allowed, not_found};
 
 pub const CLIENT_ID: &str = "ad7e6480-cb40-4b44-9149-1738a24460fc";
 pub const DEFAULT_REDIRECT_URI: &str = "https://epargnants.interepargne.natixis.fr/";
@@ -259,118 +257,7 @@ impl Default for NatixisConfig {
     }
 }
 
-fn extract_origin(base_url: &str) -> String {
-    if let Ok(url) = Url::parse(base_url)
-        && let Some(host) = url.host_str()
-    {
-        return match url.port() {
-            Some(port) => format!("{}://{host}:{port}", url.scheme()),
-            None => format!("{}://{host}", url.scheme()),
-        };
-    }
-    base_url.trim_end_matches('/').to_owned()
-}
-
-impl NatixisConfig {
-    /// Builds a config pointing OAuth, IdP and API at custom base URLs (e.g. wiremock servers).
-    /// Automatically trusts only the hosts of the configured URLs (plus `redirect_uri`) and
-    /// permits `http` only if one of the configured base URLs uses `http`.
-    pub fn with_base_urls(
-        oauth_base: impl Into<String>,
-        idp_base: impl Into<String>,
-        api_base: impl Into<String>,
-        redirect_uri: impl Into<String>,
-    ) -> Self {
-        let oauth_base = oauth_base.into().trim_end_matches('/').to_owned();
-        let idp_base = idp_base.into().trim_end_matches('/').to_owned();
-        let api_base = api_base.into().trim_end_matches('/').to_owned();
-        let redirect_uri = redirect_uri.into();
-
-        let mut trusted_hosts = HashSet::new();
-        let mut allow_http = false;
-        for raw in [&oauth_base, &idp_base, &api_base, &redirect_uri] {
-            if let Ok(parsed) = Url::parse(raw) {
-                if parsed.scheme() == "http" {
-                    allow_http = true;
-                }
-                if let Some(host) = parsed.host_str() {
-                    trusted_hosts.insert(host.to_owned());
-                }
-            }
-        }
-        let api_origin = extract_origin(&api_base);
-        Self {
-            oauth_base,
-            idp_base,
-            api_base,
-            redirect_uri,
-            trusted_hosts,
-            allow_http,
-            api_origin,
-            ..Self::default()
-        }
-    }
-
-    /// Convenience constructor pointing OAuth (`/api/oauth`), IdP, and API at one mock server.
-    pub fn for_mock_server(base_url: &str) -> Self {
-        let base = base_url.trim_end_matches('/');
-        Self::with_base_urls(
-            format!("{base}/api/oauth"),
-            base.to_owned(),
-            base.to_owned(),
-            DEFAULT_REDIRECT_URI,
-        )
-    }
-
-    pub fn with_trusted_hosts<I, S>(mut self, hosts: I) -> Self
-    where
-        I: IntoIterator<Item = S>,
-        S: Into<String>,
-    {
-        self.trusted_hosts = hosts.into_iter().map(Into::into).collect();
-        self
-    }
-
-    pub fn with_clock(mut self, clock: Arc<dyn Clock>) -> Self {
-        self.clock = clock;
-        self
-    }
-
-    pub fn with_pending_ttl(mut self, ttl: Duration) -> Self {
-        self.pending_ttl = ttl;
-        self
-    }
-
-    pub fn with_max_pending(mut self, max_pending: usize) -> Self {
-        self.max_pending = max_pending;
-        self
-    }
-
-    pub fn with_request_timeout(mut self, timeout: Duration) -> Self {
-        self.request_timeout = timeout;
-        self
-    }
-
-    pub fn with_route_deadline(mut self, deadline: Duration) -> Self {
-        self.route_deadline = deadline;
-        self
-    }
-
-    pub fn with_positions_deadline(mut self, deadline: Duration) -> Self {
-        self.positions_deadline = deadline;
-        self
-    }
-
-    pub fn with_operations_budget(mut self, budget: Duration) -> Self {
-        self.operations_budget = budget;
-        self
-    }
-
-    pub fn with_fund_detail_budget(mut self, budget: Duration) -> Self {
-        self.fund_detail_budget = budget;
-        self
-    }
-}
+impl NatixisConfig {}
 
 #[derive(Debug)]
 struct Inner {
@@ -414,18 +301,6 @@ impl NativeNatixis {
         Self {
             inner: Arc::new(Inner { config, pending }),
         }
-    }
-
-    pub fn config(&self) -> &NatixisConfig {
-        &self.inner.config
-    }
-
-    /// Dispatches one HTTP-equivalent sidecar call and returns the simplified `NativeCallResult`.
-    pub async fn call(&self, method: Method, path: &str, body: Option<Value>) -> NativeCallResult {
-        self.call_raw(method, path, body)
-            .await
-            .map(|resp| resp.body)
-            .map_err(NativeError::into_tuple)
     }
 
     /// Dispatches one HTTP-equivalent sidecar call and returns status + JSON body or structured error.
@@ -1405,20 +1280,6 @@ impl NativeNatixis {
             access_token: token("access_token")?.to_owned(),
             refresh_token: token("refresh_token")?.to_owned(),
         })
-    }
-
-    /// Performs a GET against the Natixis API after enforcing the strict path allowlist.
-    /// Exposed for testing the network guard directly.
-    pub async fn api_get_checked(
-        &self,
-        access_token: &str,
-        path: &str,
-        params: &[(&str, &str)],
-    ) -> Result<Value, NativeError> {
-        let client = self.new_http_client().map_err(NatixisError::into_native)?;
-        self.api_get(&client, access_token, path, params)
-            .await
-            .map_err(NatixisError::into_native)
     }
 
     async fn api_get(

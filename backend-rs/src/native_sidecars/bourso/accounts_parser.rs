@@ -719,11 +719,6 @@ static BUSINESS_IDENTITY_RE: LazyLock<Regex> = LazyLock::new(|| {
     .expect("business identity regex")
 });
 
-/// Return the switch path (`/connexion/changer-identite/<token>`) of the sole personal identity.
-pub fn choose_personal_identity(html: &str) -> Result<String, AccountsFormatError> {
-    choose_personal_identity_for_origin(html, "https://clients.boursobank.com")
-}
-
 /// Origin-aware variant so wiremock tests running on `http://127.0.0.1:<port>` can also test
 /// absolute identity-switch links while keeping production strictly bound to `clients.boursobank.com`.
 pub fn choose_personal_identity_for_origin(

@@ -32,7 +32,6 @@ pub struct Wealth {
     /// HistoryService.buildHistory, owned by track T2.
     pub history: Arc<dyn history::HistorySource>,
     pub savings: savings::State,
-    pub real_estate: real_estate::State,
     pub dividends: dividends::State,
 }
 
@@ -41,7 +40,6 @@ impl Wealth {
         Self {
             history: Arc::new(history::Unwired),
             savings: savings::State::default(),
-            real_estate: real_estate::State::new(config, http, clock),
             dividends: dividends::State::new(config, db, http, clock),
         }
     }

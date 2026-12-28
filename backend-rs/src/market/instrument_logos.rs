@@ -239,20 +239,6 @@ impl InstrumentLogos {
         Ok(stored)
     }
 
-    /// Held or followed by a price alias, quoted, not crypto, and never answered for (or answered
-    /// with a failure long enough ago), capped at BATCH. Sorted so a capped pass is deterministic.
-    ///
-    /// A recorded price is the proof that a ticker is a real quoted symbol, before a quote-page
-    /// request is spent on it: a fund code or a cash line no provider can price never has one.
-    /// An instrument an alias follows has its prices fetched like a held line's, so a line that
-    /// follows one nobody holds directly can show its mark (#1034).
-    ///
-    /// A ticker with an ISIN Parqet has not answered for is due again after the same delay,
-    /// whatever Yahoo answered.
-    pub async fn due_tickers(&self) -> db::Result<Vec<String>> {
-        Ok(self.due().await?.into_iter().map(|d| d.ticker).collect())
-    }
-
     async fn due(&self) -> db::Result<Vec<Due>> {
         let in_crypto_accounts =
             upper(holdings::distinct_tickers(&self.db, Some((AccountType::Crypto, false))).await?);

@@ -437,22 +437,6 @@ pub async fn last_known_prices<'e>(
     Ok(rows.into_iter().map(|r| (r.ticker.clone(), r)).collect())
 }
 
-/// findLatestByTickerBeforeOrOnDate.
-pub async fn latest_price_on_or_before<'e>(
-    db: impl DbExec<'e>,
-    ticker: &str,
-    date: NaiveDate,
-) -> crate::db::Result<Option<PriceSnapshot>> {
-    crate::db::query_as(
-        crate::db::sql!("SELECT id, ticker, date, price_eur, created_at FROM price_snapshot WHERE ticker = ?1 AND date <= ?2 \
-         ORDER BY date DESC LIMIT 1"),
-    )
-    .bind(ticker)
-    .bind(date)
-    .fetch_optional(db)
-    .await
-}
-
 /// Batched counterpart of [`latest_price_on_or_before`]: the newest `price_snapshot` row on or
 /// before `date` for each ticker in `tickers`, keyed by `price_snapshot.ticker`.
 pub async fn latest_prices_on_or_before<'e>(

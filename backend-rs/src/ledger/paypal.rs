@@ -47,8 +47,6 @@ const BANK_LABEL: &str = "PAYPALEUROPE";
 pub struct Pass {
     /// The bank rows that are copies of a PayPal row, already out of the budget or not.
     pub copies: HashSet<i64>,
-    /// How many rows it wrote.
-    pub changed: usize,
 }
 
 /// Recomputes, both ways, which of the member's bank rows booked from `from` on are copies of a
@@ -118,11 +116,10 @@ pub async fn leave_paypal_copies_out_of_budget(
         .map(|t| t.id)
         .partition(|id| copies.contains(id));
     if out.is_empty() && back.is_empty() {
-        return Ok(Pass { copies, changed: 0 });
+        return Ok(Pass { copies });
     }
     // Opened only to write: on SQLite a transaction holds the one writer.
     let mut tx = conn.begin().await?;
-    let mut changed = 0;
     // A row typed or categorised by hand since the read keeps counting; the second write is the
     // one that brings such a row back, so it re-checks nothing.
     for (ids, sql) in [
@@ -137,14 +134,11 @@ pub async fn leave_paypal_copies_out_of_budget(
         ),
     ] {
         if !ids.is_empty() {
-            changed += crate::db::query(sql).bind(&ids).execute(&mut tx).await?;
+            crate::db::query(sql).bind(&ids).execute(&mut tx).await?;
         }
     }
     tx.commit().await?;
-    Ok(Pass {
-        copies,
-        changed: usize::try_from(changed).unwrap_or(usize::MAX),
-    })
+    Ok(Pass { copies })
 }
 
 /// The same over the member's whole history, which `transfers::pair_all` pairs: run before it, so

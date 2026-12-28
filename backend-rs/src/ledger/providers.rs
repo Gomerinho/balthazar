@@ -7,7 +7,6 @@ pub const BOURSE_DIRECT: &str = "Bourse Direct";
 pub const AMUNDI: &str = "Amundi Épargne Salariale";
 pub const CMES: &str = "Crédit Mutuel Épargne Salariale";
 pub const NATIXIS: &str = "Natixis Interépargne";
-pub const LINXEA: &str = "Linxea";
 pub const BOURSO: &str = "BoursoBank";
 pub const FORTUNEO: &str = "Fortuneo";
 pub const BNP: &str = "BNP Paribas";

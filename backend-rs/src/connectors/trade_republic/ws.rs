@@ -78,14 +78,11 @@ async fn write_frame_with_fin<W: AsyncWrite + Unpin>(
     io.flush().await
 }
 
-/// One message as received: a text (fragments joined), or a control frame.
+/// One message as received, its fragments joined.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Message {
     Text(String),
     Binary(Vec<u8>),
-    Ping(Vec<u8>),
-    Pong,
-    Close,
 }
 
 async fn read_frame<R: AsyncRead + Unpin>(io: &mut R) -> io::Result<(bool, u8, Vec<u8>)> {
@@ -135,10 +132,6 @@ struct FragmentAssembler {
 }
 
 impl FragmentAssembler {
-    fn in_progress(&self) -> bool {
-        self.kind.is_some()
-    }
-
     fn push(&mut self, fin: bool, opcode: u8, payload: &[u8]) -> io::Result<Option<Message>> {
         match opcode {
             OP_TEXT | OP_BINARY if self.kind.is_none() => self.kind = Some(opcode),
@@ -169,38 +162,6 @@ impl FragmentAssembler {
         } else {
             Message::Binary(data)
         }))
-    }
-}
-
-/// The next message, fragments reassembled. Interleaved Ping/Pong control frames inside a
-/// fragmented data message are consumed without dropping in-progress fragments (RFC 6455 §5.4).
-pub async fn read_message<R: AsyncRead + Unpin>(io: &mut R) -> io::Result<Message> {
-    let mut assembler = FragmentAssembler::default();
-    loop {
-        let (fin, opcode, payload) = read_frame(io).await?;
-        match opcode {
-            OP_PING => {
-                validate_control_frame(fin, &payload)?;
-                if !assembler.in_progress() {
-                    return Ok(Message::Ping(payload));
-                }
-            }
-            OP_PONG => {
-                validate_control_frame(fin, &payload)?;
-                if !assembler.in_progress() {
-                    return Ok(Message::Pong);
-                }
-            }
-            OP_CLOSE => {
-                validate_control_frame(fin, &payload)?;
-                return Ok(Message::Close);
-            }
-            _ => {
-                if let Some(message) = assembler.push(fin, opcode, &payload)? {
-                    return Ok(message);
-                }
-            }
-        }
     }
 }
 

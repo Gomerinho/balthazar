@@ -73,8 +73,6 @@ pub struct IsinQuote {
 /// A price source keyed by ISIN, in EUR.
 #[async_trait]
 pub trait IsinPriceSource: Send + Sync {
-    fn name(&self) -> &'static str;
-
     async fn quote(&self, isin: &str) -> Option<IsinQuote>;
 
     /// When the pause this source is in ends, if it is in one: until then a None for `isin` may
@@ -168,10 +166,6 @@ fn date_of(node: Option<&Value>) -> Option<NaiveDate> {
 
 #[async_trait]
 impl IsinPriceSource for JustEtfIsinPriceSource {
-    fn name(&self) -> &'static str {
-        JUSTETF
-    }
-
     fn paused_until(&self, _isin: &str) -> Option<DateTime<Utc>> {
         let until = *self.paused_until.lock().unwrap_or_else(|e| e.into_inner());
         (self.clock.now() < until).then_some(until)
@@ -320,10 +314,6 @@ impl YahooIsinPriceSource {
 
 #[async_trait]
 impl IsinPriceSource for YahooIsinPriceSource {
-    fn name(&self) -> &'static str {
-        YAHOO
-    }
-
     /// The shared Yahoo cooldown: the ISIN search sends nothing while it is armed. An ISIN
     /// without a reference currency is never asked, pause or not.
     fn paused_until(&self, isin: &str) -> Option<DateTime<Utc>> {
@@ -570,10 +560,6 @@ pub fn boursorama_window(days: u64) -> u64 {
 
 #[async_trait]
 impl IsinPriceSource for BoursoramaIsinPriceSource {
-    fn name(&self) -> &'static str {
-        BOURSORAMA
-    }
-
     fn paused_until(&self, _isin: &str) -> Option<DateTime<Utc>> {
         let until = *self.paused_until.lock().unwrap_or_else(|e| e.into_inner());
         (self.clock.now() < until).then_some(until)

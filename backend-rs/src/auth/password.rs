@@ -46,9 +46,4 @@ impl TimingEqualizer {
         let _ = matches(plain, &dummy).await;
         self.1.fetch_add(1, Ordering::Relaxed);
     }
-
-    /// How many dummy comparisons ran: tests count rounds instead of timing them.
-    pub fn burns(&self) -> usize {
-        self.1.load(Ordering::Relaxed)
-    }
 }

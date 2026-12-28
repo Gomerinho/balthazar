@@ -2,10 +2,10 @@
 
 use chrono::{DateTime, Utc};
 
-use super::model::{ExchangePosition, PositionRow, SessionRow};
+use super::model::{ExchangePosition, SessionRow};
 use crate::db::{self, DbExec, DbHandle};
 
-const SESSION_COLUMNS: &str = "id, member_id, exchange_type, api_key, api_secret, api_passphrase, region, status, \
+const SESSION_COLUMNS: &str = "id, exchange_type, api_key, api_secret, api_passphrase, region, status, \
     last_synced_at";
 
 /// findAllByMemberId, in creation order.
@@ -155,20 +155,6 @@ pub async fn delete_by_type<'e>(
     .execute(db)
     .await?;
     Ok(deleted > 0)
-}
-
-/// findByAccountIdOrderByProductAscTickerAsc.
-pub async fn positions_of_account<'e>(
-    db: impl DbExec<'e>,
-    account_id: i64,
-) -> db::Result<Vec<PositionRow>> {
-    db::query_as(db::sql!(
-        "SELECT product, ticker, quantity, principal, interest FROM crypto_exchange_position \
-         WHERE account_id = ?1 ORDER BY product, ticker"
-    ))
-    .bind(account_id)
-    .fetch_all(db)
-    .await
 }
 
 /// Rewrites the account's per-product breakdown wholesale: derived display data with no cost

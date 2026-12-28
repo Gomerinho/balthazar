@@ -39,12 +39,7 @@ pub fn department_code_from_insee(code: &str) -> Option<String> {
     Some([c1, c2].into_iter().collect())
 }
 
-impl GeocodeResult {
-    /// Two-digit metropolitan department code, or three digits overseas (97x).
-    pub fn department_code(&self) -> Option<String> {
-        department_code_from_insee(self.insee_code.as_deref()?)
-    }
-}
+impl GeocodeResult {}
 
 /// geocode(query): best single address match.
 pub async fn geocode(http: &reqwest::Client, base_url: &str, query: &str) -> Option<GeocodeResult> {

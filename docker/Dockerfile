@@ -32,7 +32,6 @@ COPY backend-rs/Cargo.toml backend-rs/Cargo.lock ./
 COPY backend-rs/macros/ macros/
 RUN mkdir src \
     && echo 'fn main() {}' > src/main.rs \
-    && touch src/lib.rs \
     && cargo build --release --locked --bin picsou \
     && cargo clean --release --package picsou \
     && [ ! -e "target/release/picsou" ] \

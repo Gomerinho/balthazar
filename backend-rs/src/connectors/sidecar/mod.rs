@@ -18,7 +18,7 @@ pub mod session;
 pub mod template;
 pub mod web;
 
-pub use client::{CallError, RawResponse, SidecarClient, SidecarHttp};
+pub use client::{CallError, SidecarClient, SidecarHttp};
 pub use error::{JobError, JobResult, SyncError};
 pub use session::{NewSession, SidecarSession, SidecarSyncStatus};
 pub use template::{SyncJob, SyncStrategy, SyncTemplate};

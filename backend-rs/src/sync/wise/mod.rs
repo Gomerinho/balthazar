@@ -19,8 +19,6 @@ use serde::{Deserialize, Deserializer};
 use serde_json::Value;
 
 pub use accounts::{AccountView, BaseAccountView};
-pub use error::SyncFailure;
-pub use store::WiseConnection;
 
 use crate::AppState;
 use crate::auth::Auth;
@@ -37,7 +35,6 @@ pub const PROVIDER: &str = "Wise Jars";
 pub const SOURCE: &str = "wise";
 /// Prefix of every jar's external id; account deletion recognises the connection by it.
 pub const EXTERNAL_ID_PREFIX: &str = "wise_jar_";
-pub const STATUS_CONNECTED: &str = "CONNECTED";
 pub const STATUS_ERROR: &str = "ERROR";
 /// Wise refused the stored token; the member must paste a new one.
 pub const STATUS_REAUTH_REQUIRED: &str = "REAUTH_REQUIRED";
@@ -100,14 +97,6 @@ pub async fn delete_connection<'e>(
     member_id: i64,
 ) -> crate::db::Result<bool> {
     service::delete_connection(state, db, member_id).await
-}
-
-/// WiseConnectionRepository.findByMemberId, for the sync status lines.
-pub async fn find_connection<'e>(
-    db: impl crate::db::DbExec<'e>,
-    member_id: i64,
-) -> crate::db::Result<Option<WiseConnection>> {
-    store::find_by_member(db, member_id).await
 }
 
 #[derive(Debug, Deserialize)]

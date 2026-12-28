@@ -281,7 +281,7 @@ export type ChainType = (typeof SUPPORTED_CHAINS)[number]
 export type FinaryMappingAction = Gen.FinaryMappingAction
 
 export type ExchangePositionResponse = Refine<
-  Gen.PositionsExchangePositionResponse,
+  Gen.ExchangePositionResponse,
   { product: 'SPOT' | 'STAKING' | 'LENDING' }
 >
 

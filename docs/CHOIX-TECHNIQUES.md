@@ -39,6 +39,7 @@
 | `@sentry/react`, `tower`, `crc32fast`, `fancy-regex` | Plus aucun usage |
 | Traducteur PostgreSQL → SQLite, verrous de ligne, `schema.tsv`, `migrations.py` | Le SQL s'écrit pour SQLite. La compilation trouve les migrations et vérifie les requêtes |
 | `sqlx` et la couche qui l'imitait | `rusqlite` seul, avec une fine couche asynchrone : les requêtes gardent leur forme, vérifiée à la compilation |
+| La bibliothèque `picsou` à côté du programme | Rien ne l'utilisait, et elle cachait le code mort au compilateur : plus de 110 éléments retirés |
 | Connexion unique (SSO) et sa réauthentification | Tu te connectes avec un mot de passe |
 | Fragments de changelog, modèles de tickets, index de documentation | Utiles à plusieurs, pas seul |
 
@@ -46,8 +47,8 @@
 
 1. **Finir l'interface.** Il reste un dialogue Radix (la connexion à distance d'AMEX et Revolut), à remplacer avec
    un vrai compte sous la main.
-2. **Découper la crate.** Un seul bloc fixe le temps de compilation : environ 8 s après une modification, et
-   plus d'une minute à froid.
+2. **Découper la crate**, seulement si l'attente gêne encore. Un seul bloc fixe le temps de compilation, et 24 modules
+   sur 28 dépendent les uns des autres en rond : il faut d'abord casser ces boucles.
 3. **Réduire Python.** D'abord un vérificateur de types, puis passer en Rust les banques qui n'ont plus besoin
    d'un navigateur. Chaque passage se vérifie avec un vrai compte, une banque à la fois.
 4. **Alléger ce qui sert un foyer** (membres, partage, invitations), si l'usage reste individuel.

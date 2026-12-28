@@ -13,11 +13,7 @@ pub struct CycleRange {
     pub end: NaiveDate,
 }
 
-impl CycleRange {
-    pub fn contains(&self, date: NaiveDate) -> bool {
-        date >= self.start && date <= self.end
-    }
-}
+impl CycleRange {}
 
 fn with_day(date: NaiveDate, day: u32) -> NaiveDate {
     date.with_day(day).unwrap_or(date)

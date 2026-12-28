@@ -1368,6 +1368,30 @@ export interface EtfComposition {
   facts?: FundFacts
 }
 
+/** One line of a crypto exchange account's per-product breakdown. */
+export interface ExchangePositionResponse {
+  product: string
+  ticker: string
+  /** The coin's image, or null when CoinGecko has no mark for it. See HoldingResponse.logoUrl. */
+  logoUrl?: string
+  quantity: number
+  /** Capital part of `quantity`; null when the exchange doesn't split it. */
+  principal?: number
+  /** Yield *already included* in `quantity` — a decomposition, never an addition. */
+  interest?: number
+  /** Unit cost basis, shared by every line of the same asset (cost is tracked per asset). */
+  averageBuyIn?: number
+  currentPriceEur?: number
+  currentValueEur?: number
+  costBasisEur?: number
+  pnlEur?: number
+  pnlPercent?: number
+  /** The day `currentPriceEur` is for; null when no price could be resolved. */
+  priceAsOf?: string
+  /** True when the price is the last one recorded rather than a live quote — shown, but marked. */
+  priceStale: boolean
+}
+
 /** CryptoExchangeSyncService.ExchangeStatusResponse. */
 export interface ExchangeStatusResponse {
   id: number
@@ -1379,24 +1403,6 @@ export interface ExchangeStatusResponse {
 
 /** ExchangeType, stored and serialized by name. */
 export type ExchangeType = 'BINANCE' | 'KRAKEN' | 'MERIA' | 'OKX'
-
-/** ExchangePositionResponse: one line of an exchange account's per-product breakdown. */
-export interface ExchangesExchangePositionResponse {
-  product: string
-  ticker: string
-  logoUrl?: string
-  quantity: number
-  principal?: number
-  interest?: number
-  averageBuyIn?: number
-  currentPriceEur?: number
-  currentValueEur?: number
-  costBasisEur?: number
-  pnlEur?: number
-  pnlPercent?: number
-  priceAsOf?: string
-  priceStale: boolean
-}
 
 export interface ExchangesSeamsAccountResponse {
   id: number
@@ -2640,30 +2646,6 @@ export interface Point {
   valueEur: number
   /** Capital in — the base plus everything paid in since, so the chart can shade the gain. */
   contributedEur: number
-}
-
-/** One line of a crypto exchange account's per-product breakdown. */
-export interface PositionsExchangePositionResponse {
-  product: string
-  ticker: string
-  /** The coin's image, or null when CoinGecko has no mark for it. See HoldingResponse.logoUrl. */
-  logoUrl?: string
-  quantity: number
-  /** Capital part of `quantity`; null when the exchange doesn't split it. */
-  principal?: number
-  /** Yield *already included* in `quantity` — a decomposition, never an addition. */
-  interest?: number
-  /** Unit cost basis, shared by every line of the same asset (cost is tracked per asset). */
-  averageBuyIn?: number
-  currentPriceEur?: number
-  currentValueEur?: number
-  costBasisEur?: number
-  pnlEur?: number
-  pnlPercent?: number
-  /** The day `currentPriceEur` is for; null when no price could be resolved. */
-  priceAsOf?: string
-  /** True when the price is the last one recorded rather than a live quote — shown, but marked. */
-  priceStale: boolean
 }
 
 /**

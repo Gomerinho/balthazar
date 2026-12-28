@@ -11,11 +11,6 @@ pub const HALF_UP: RoundingStrategy = RoundingStrategy::MidpointAwayFromZero;
 pub const HALF_EVEN: RoundingStrategy = RoundingStrategy::MidpointNearestEven;
 /// BigDecimal.ROUND_CEILING.
 pub const CEILING: RoundingStrategy = RoundingStrategy::ToPositiveInfinity;
-/// BigDecimal.ROUND_FLOOR.
-pub const FLOOR: RoundingStrategy = RoundingStrategy::ToNegativeInfinity;
-/// BigDecimal.ROUND_DOWN.
-pub const DOWN: RoundingStrategy = RoundingStrategy::ToZero;
-
 /// value.setScale(scale, mode): rounds, or pads with zeros, to exactly scale digits.
 pub fn set_scale(value: Decimal, scale: u32, mode: RoundingStrategy) -> Decimal {
     let mut rounded = value.round_dp_with_strategy(scale, mode);
@@ -137,11 +132,6 @@ pub fn pow64(base: Decimal, n: u32) -> Scaled {
         }
     }
     Scaled::normalize(round_significant(acc.mantissa, 16, HALF_EVEN), acc.exponent)
-}
-
-/// BigDecimal.compareTo(other) == 0, ignoring scale (Decimal's == already does).
-pub fn same(a: Decimal, b: Decimal) -> bool {
-    a == b
 }
 
 /// BigDecimal.multiply: the scale is the sum of the scales, a zero product included (Decimal

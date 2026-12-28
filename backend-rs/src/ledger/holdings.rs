@@ -1,6 +1,5 @@
 //! AccountHoldingRepository and AccountService.upsertHolding / pruneHoldings.
 
-use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet};
 
 use crate::db::{self, DbHandle};
@@ -67,31 +66,6 @@ pub async fn account_ids_with_holdings<'e>(
     Ok(ids.into_iter().collect())
 }
 
-/// Sorts holdings by `current_price DESC NULLS FIRST, id ASC` in Rust: SQLite stores
-/// prices as text and would order them as such.
-fn sort_by_price_desc(rows: &mut [AccountHolding]) {
-    rows.sort_by(|a, b| match (a.current_price, b.current_price) {
-        (None, None) => a.id.cmp(&b.id),
-        (None, Some(_)) => Ordering::Less,
-        (Some(_), None) => Ordering::Greater,
-        (Some(pa), Some(pb)) => pb.cmp(&pa).then_with(|| a.id.cmp(&b.id)),
-    });
-}
-
-/// findByAccountIdOrderByCurrentPriceDesc (unpriced lines first).
-pub async fn find_by_account_by_price_desc<'e>(
-    db: impl DbExec<'e>,
-    account_id: i64,
-) -> db::Result<Vec<AccountHolding>> {
-    let mut rows: Vec<AccountHolding> =
-        crate::db::query_as(&format!("{} ORDER BY h.id", select("h.account_id = ?1")))
-            .bind(account_id)
-            .fetch_all(db)
-            .await?;
-    sort_by_price_desc(&mut rows);
-    Ok(rows)
-}
-
 pub async fn find_by_account_and_ticker<'e>(
     db: impl DbExec<'e>,
     account_id: i64,
@@ -119,23 +93,6 @@ pub async fn find_positive_by_accounts<'e>(
     ))
     .bind(account_ids)
     .fetch_all(db)
-    .await
-}
-
-/// Whether the account has a holding and the member owns or co-owns it.
-pub async fn exists_for_readable_account<'e>(
-    db: impl DbExec<'e>,
-    account_id: i64,
-    member_id: i64,
-) -> db::Result<bool> {
-    crate::db::query_scalar(
-        db::sql!("SELECT EXISTS(SELECT 1 FROM account_holding h JOIN account a ON a.id = h.account_id \
-         WHERE h.account_id = ?1 AND a.deleted_at IS NULL AND (a.member_id = ?2 OR EXISTS (SELECT 1 FROM account_ownership o \
-         WHERE o.account_id = ?1 AND o.member_id = ?2)))"),
-    )
-    .bind(account_id)
-    .bind(member_id)
-    .fetch_one(db)
     .await
 }
 

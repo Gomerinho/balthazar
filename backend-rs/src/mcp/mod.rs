@@ -133,13 +133,6 @@ impl Runtime {
         Duration::from_millis(self.tool_call_timeout_ms.load(Ordering::Relaxed))
     }
 
-    pub fn set_tool_call_timeout(&self, timeout: Duration) {
-        self.tool_call_timeout_ms.store(
-            u64::try_from(timeout.as_millis()).unwrap_or(u64::MAX),
-            Ordering::Relaxed,
-        );
-    }
-
     /// The number to give back to `sync_finished`.
     pub(crate) fn sync_started(&self, member_id: i64, started_at: DateTime<Utc>) -> u64 {
         let mut syncs = self

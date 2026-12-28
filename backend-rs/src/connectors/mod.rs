@@ -100,7 +100,7 @@ impl Connectors {
             api_key: config.sidecar_api_key.clone(),
             // Only the configured endpoint may receive the sidecar key and request body.
             // Reuse a dedicated pool so provider calls keep their own redirect policy.
-            sidecar_http: crate::http_client_builder()
+            sidecar_http: crate::app::http_client_builder()
                 .redirect(reqwest::redirect::Policy::none())
                 .build()?,
             jobs: Jobs::default(),

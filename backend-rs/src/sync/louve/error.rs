@@ -85,13 +85,6 @@ impl Failure {
             Self::App(_) => None,
         }
     }
-
-    pub fn code(&self) -> Option<SidecarErrorCode> {
-        match self {
-            Self::Sync { code, .. } => Some(*code),
-            Self::App(_) => None,
-        }
-    }
 }
 
 impl From<AppError> for Failure {

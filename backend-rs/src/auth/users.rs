@@ -36,13 +36,10 @@ pub struct AppUser {
     pub password_hash: String,
     pub role: Role,
     pub activated: bool,
-    pub acknowledged_warning: bool,
     pub token_version: i64,
-    pub activation_token: Option<String>,
     pub activation_token_expires: Option<DateTime<Utc>>,
     pub member_id: i64,
     pub display_name: String,
-    pub avatar_color: String,
     pub managed: bool,
 }
 
@@ -53,13 +50,10 @@ struct Row {
     password_hash: String,
     role: String,
     is_activated: bool,
-    acknowledged_warning: bool,
     token_version: i64,
-    activation_token: Option<String>,
     activation_token_expires: Option<DateTime<Utc>>,
     member_id: i64,
     display_name: String,
-    avatar_color: String,
     is_managed: bool,
 }
 
@@ -71,20 +65,17 @@ impl From<Row> for AppUser {
             password_hash: r.password_hash,
             role: Role::parse(&r.role),
             activated: r.is_activated,
-            acknowledged_warning: r.acknowledged_warning,
             token_version: r.token_version,
-            activation_token: r.activation_token,
             activation_token_expires: r.activation_token_expires,
             member_id: r.member_id,
             display_name: r.display_name,
-            avatar_color: r.avatar_color,
             managed: r.is_managed,
         }
     }
 }
 
-const SELECT: &str = "SELECT u.id, u.username, u.password_hash, u.role, u.is_activated, u.acknowledged_warning, \
-    u.token_version, u.activation_token, u.activation_token_expires, u.member_id, m.display_name, m.avatar_color, \
+const SELECT: &str = "SELECT u.id, u.username, u.password_hash, u.role, u.is_activated, \
+    u.token_version, u.activation_token_expires, u.member_id, m.display_name, \
     m.is_managed FROM app_user u JOIN family_member m ON m.id = u.member_id";
 
 pub async fn find_by_id<'e>(

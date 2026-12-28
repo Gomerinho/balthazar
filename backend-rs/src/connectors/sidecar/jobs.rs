@@ -113,15 +113,4 @@ impl Jobs {
             .downcast::<T>()
             .unwrap_or_else(|_| panic!("local state {name} holds another type"))
     }
-
-    /// Resolves once no submitted job is queued or running.
-    pub async fn wait_idle(&self) {
-        loop {
-            let notified = self.idle.notified();
-            if self.running.load(Ordering::SeqCst) == 0 {
-                return;
-            }
-            notified.await;
-        }
-    }
 }

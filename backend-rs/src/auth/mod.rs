@@ -51,13 +51,6 @@ impl Principal {
     pub fn role(&self) -> Option<Role> {
         matches!(self.method, AuthMethod::Session).then_some(self.user.role)
     }
-
-    pub fn scopes(&self) -> &[String] {
-        match &self.method {
-            AuthMethod::Session => &[],
-            AuthMethod::AccessKey { scopes, .. } | AuthMethod::OAuthToken { scopes } => scopes,
-        }
-    }
 }
 
 /// The signed-in user for a handler. Rejects with the 401 problem when there is none.

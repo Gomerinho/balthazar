@@ -19,11 +19,9 @@ use axum::response::{IntoResponse, Response};
 use serde::{Deserialize, Deserializer};
 use serde_json::Value;
 
-pub use binance::sign as binance_signature;
-pub use kraken::sign as kraken_signature;
 pub use service::{
-    SuppliedCredentials, add_exchange, delete_connection, get_positions, get_status,
-    remove_exchange, resync_all_reporting, sync,
+    SuppliedCredentials, add_exchange, delete_connection, get_status, remove_exchange,
+    resync_all_reporting, sync,
 };
 
 use self::model::ExchangeType;

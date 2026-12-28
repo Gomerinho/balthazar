@@ -3,7 +3,7 @@
 //!
 //! `DataSeeder` (`setup_auth::setup::seed_from_environment`), `seedIosClientRunner`
 //! (`identity::on_startup`), and `AdminRecoveryRunner` (`admin::on_startup`) already run earlier
-//! in `picsou::start`.
+//! in `app::start`.
 
 use super::catch_up::DAILY_BANK_SYNC;
 use crate::AppState;
@@ -14,21 +14,7 @@ use crate::market::runners::{
     schedule_security_profile_recheck,
 };
 
-/// Runs the full startup sequence (sync DB recovery/gates followed by background maintenance) in
-/// strict order.
-///
-/// `picsou::start` calls only [`on_startup_sync`] synchronously before binding HTTP (pure local DB
-/// checks with zero external network calls), then [`super::spawn_schedulers`] runs
-/// [`run_background_maintenance`] in a single ordered background task so slow external calls
-/// (`isin_ticker_repair`, `price_backfill`) never delay first paint. Tests that want the whole
-/// startup sequence synchronously can call `on_startup`.
-pub async fn on_startup(state: &AppState) -> anyhow::Result<()> {
-    on_startup_sync(state).await?;
-    run_background_maintenance(state).await;
-    Ok(())
-}
-
-/// Synchronous, pure-DB startup steps executed during `picsou::start` before binding HTTP:
+/// Synchronous, pure-DB startup steps executed during `app::start` before binding HTTP:
 /// 1. `connectors::recover_interrupted_syncs` — resets stuck `QUEUED`/`RUNNING` sessions; aborts
 ///    startup on DB failure.
 /// 2. `market::runners::price_fx_cleanup` (`@Order(0)`) — one-shot FX purge behind `app_setting`.

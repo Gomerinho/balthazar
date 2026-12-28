@@ -21,19 +21,6 @@ impl Env {
         Self(std::env::vars().collect())
     }
 
-    pub fn from_map<I, K, V>(vars: I) -> Self
-    where
-        I: IntoIterator<Item = (K, V)>,
-        K: Into<String>,
-        V: Into<String>,
-    {
-        Self(
-            vars.into_iter()
-                .map(|(k, v)| (k.into(), v.into()))
-                .collect(),
-        )
-    }
-
     /// The raw value, present even when empty.
     pub fn raw(&self, key: &str) -> Option<&str> {
         self.0.get(key).map(String::as_str)
@@ -257,7 +244,6 @@ pub struct Config {
     pub crypto_key_path: PathBuf,
     pub secrets_dir: Option<PathBuf>,
     pub spa_location: Option<PathBuf>,
-    pub log_file: Option<PathBuf>,
     pub cors_allowed_origins: String,
     pub secure_cookies: bool,
     pub hsts_enabled: bool,
@@ -311,7 +297,6 @@ pub struct Config {
     pub native_sidecar_urls: HashMap<&'static str, String>,
     pub startup_sync_enabled: bool,
     pub instrument_logos_enabled: bool,
-    pub dev_profile: bool,
     /// What the archive commands read from the environment, for the archive routes.
     pub archive_env: ArchiveEnv,
     /// The largest archive `POST /api/setup/import-archive` accepts (`PICSOU_ARCHIVE_MAX_UPLOAD_BYTES`).
@@ -634,8 +619,6 @@ impl Config {
             }))
             .collect();
 
-        let log_file = Self::log_file_of(env);
-
         let server_address = env
             .non_blank("SERVER_ADDRESS")
             .map(|a| {
@@ -668,7 +651,6 @@ impl Config {
             ),
             secrets_dir: secrets.dir.clone(),
             spa_location: env.non_blank("SPA_LOCATION").map(PathBuf::from),
-            log_file,
             cors_allowed_origins: env.or("ALLOWED_ORIGINS", "").to_owned(),
             secure_cookies: bool_or(env, "SECURE_COOKIES", !dev)?,
             hsts_enabled,
@@ -798,7 +780,6 @@ impl Config {
                 .transpose()?
                 .unwrap_or(DEFAULT_ARCHIVE_MAX_UPLOAD_BYTES),
             instrument_logos_enabled: bool_or(env, "INSTRUMENT_LOGOS_ENABLED", true)?,
-            dev_profile: dev,
         })
     }
 

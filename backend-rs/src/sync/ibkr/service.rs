@@ -315,18 +315,6 @@ async fn do_sync(
     Ok(responses)
 }
 
-/// Whether the connection's trade history is still being imported in the background.
-pub fn trade_history_running(state: &AppState, connection_id: i64) -> bool {
-    state
-        .sync
-        .ibkr
-        .history_running
-        .lock()
-        .unwrap_or_else(PoisonError::into_inner)
-        .iter()
-        .any(|(id, _)| *id == connection_id)
-}
-
 /// Clears the running flag however the import ends, a panic included. Keyed by credentials
 /// generation too, so an import left over from previous credentials never clears the flag of the
 /// one the new credentials started.

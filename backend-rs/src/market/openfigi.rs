@@ -216,28 +216,6 @@ impl OpenFigi {
             .cloned()
     }
 
-    /// resolveIsinOrSymbol: the provider's own symbol and name when no ISIN is known.
-    pub async fn resolve_isin_or_symbol(
-        &self,
-        isin: Option<&str>,
-        symbol: &str,
-        provider_name: Option<&str>,
-    ) -> TickerResult {
-        match isin.filter(|i| !i.trim().is_empty()) {
-            None => TickerResult {
-                ticker: symbol.to_owned(),
-                name: provider_name.map(str::to_owned),
-            },
-            Some(isin) => {
-                let resolved = self.resolve(isin).await;
-                TickerResult {
-                    ticker: resolved.ticker,
-                    name: resolved.name.or_else(|| provider_name.map(str::to_owned)),
-                }
-            }
-        }
-    }
-
     fn remember(&self, isin: &str, result: &TickerResult) {
         self.cache
             .lock()

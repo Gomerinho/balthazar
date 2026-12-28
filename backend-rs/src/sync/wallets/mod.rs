@@ -30,7 +30,7 @@ use tokio::task::JoinHandle;
 
 pub use self::prices::{NoLivePrices, WalletPrices};
 pub use self::response::AccountResponse;
-pub use self::service::{DEFAULT_LOGO_KEY, ResyncSummary, remove_wallet, resync_all};
+pub use self::service::{ResyncSummary, remove_wallet, resync_all};
 use crate::AppState;
 use crate::auth::Auth;
 use crate::error::{AppError, AppResult};
@@ -68,21 +68,6 @@ impl Hooks {
         runs.retain(|_, run| !run.is_finished());
         runs.entry(wallet_id)
             .or_insert_with(|| tokio::spawn(import));
-    }
-
-    /// Waits for the history imports started so far.
-    pub async fn history_settled(&self) {
-        let runs: Vec<_> = self
-            .history
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .drain()
-            .collect();
-        for (_, run) in runs {
-            if let Err(e) = run.await {
-                tracing::error!("A wallet history import stopped: {e}");
-            }
-        }
     }
 
     pub fn prices(&self) -> Arc<dyn WalletPrices> {

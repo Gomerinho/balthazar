@@ -27,19 +27,6 @@ pub async fn find_all<'e>(db: impl DbExec<'e>) -> crate::db::Result<Vec<FamilyMe
     .await
 }
 
-/// Managed profiles (no login of their own), or independent members.
-pub async fn find_by_managed<'e>(
-    db: impl DbExec<'e>,
-    managed: bool,
-) -> crate::db::Result<Vec<FamilyMember>> {
-    crate::db::query_as(&format!(
-        "SELECT {COLUMNS} FROM family_member WHERE is_managed = ?1 ORDER BY id"
-    ))
-    .bind(managed)
-    .fetch_all(db)
-    .await
-}
-
 /// The member, or the 404 "Family member not found".
 pub async fn find_or_throw<'e>(db: impl DbExec<'e>, member_id: i64) -> AppResult<FamilyMember> {
     find(db, member_id)

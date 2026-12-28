@@ -2,8 +2,6 @@
 //! when the other side contributes nothing: AccountService.toResponse (T2) and
 //! CryptoLogoService.getLogoUrls (T4).
 
-use std::collections::{BTreeSet, HashMap};
-
 use async_trait::async_trait;
 use chrono::{DateTime, NaiveDate, Utc};
 use rust_decimal::Decimal;
@@ -26,19 +24,13 @@ pub trait AccountResponder: Send + Sync {
 /// CryptoLogoService.getLogoUrls: image URLs keyed by upper-case ticker; a ticker without one
 /// is absent.
 #[async_trait]
-pub trait CryptoLogos: Send + Sync {
-    async fn logo_urls(&self, tickers: &BTreeSet<String>) -> HashMap<String, String>;
-}
+pub trait CryptoLogos: Send + Sync {}
 
 /// No logo provider: every ticker is absent, which the client shows as the ticker itself.
 pub struct NoCryptoLogos;
 
 #[async_trait]
-impl CryptoLogos for NoCryptoLogos {
-    async fn logo_urls(&self, _tickers: &BTreeSet<String>) -> HashMap<String, String> {
-        HashMap::new()
-    }
-}
+impl CryptoLogos for NoCryptoLogos {}
 
 /// AccountResponse.from(account, liveBalanceEur) plus the savings config, the only extras
 /// toResponse adds to a CRYPTO account (real estate, SCPI and debt belong to other types).

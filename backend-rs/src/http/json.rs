@@ -109,10 +109,6 @@ impl Errors {
         self.lang
     }
 
-    pub fn has(&self, field: &str) -> bool {
-        self.errors.contains_key(field)
-    }
-
     /// @NotBlank
     pub fn not_blank(&mut self, field: &str, value: Option<&str>) -> &mut Self {
         if value.is_none_or(|v| v.trim().is_empty()) {

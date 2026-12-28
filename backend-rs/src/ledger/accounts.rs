@@ -207,21 +207,6 @@ pub(crate) async fn find_nonempty_synced_accounts<'e>(
     .await
 }
 
-pub async fn find_by_iban_and_member<'e>(
-    db: impl DbExec<'e>,
-    iban: &str,
-    member_id: i64,
-) -> crate::db::Result<Option<Account>> {
-    crate::db::query_as(&format!(
-        "{} ORDER BY a.id",
-        select("a.iban = ?1 AND a.member_id = ?2")
-    ))
-    .bind(iban)
-    .bind(member_id)
-    .fetch_optional(db)
-    .await
-}
-
 /// Accounts the member keeps by hand ([`Account::is_kept_by_hand`]) come last: a conversion keeps the
 /// IBAN, which must not hide the account that still stands for the bank's.
 const KEPT_BY_HAND_LAST: &str =
@@ -455,21 +440,6 @@ pub async fn restore_soft_deleted_by_id<'e>(
     .bind(id)
     .bind(member_id)
     .bind(now)
-    .execute(db)
-    .await
-}
-
-/// Undeletes every soft-deleted account of the provider for the member (Trade Republic, Revolut).
-pub async fn restore_soft_deleted_by_provider<'e>(
-    db: impl DbExec<'e>,
-    member_id: i64,
-    provider: &str,
-) -> crate::db::Result<u64> {
-    crate::db::query(
-        crate::db::sql!("UPDATE account SET deleted_at = NULL WHERE member_id = ?1 AND provider = ?2 AND deleted_at IS NOT NULL"),
-    )
-    .bind(member_id)
-    .bind(provider)
     .execute(db)
     .await
 }

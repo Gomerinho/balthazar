@@ -88,18 +88,6 @@ impl SidecarHttp {
         }
     }
 
-    /// Constructs a `SidecarHttp` backed directly by a specific in-process [`NativeSidecar`].
-    pub fn with_native(native: Arc<dyn NativeSidecar>, sidecar_name: &'static str) -> Self {
-        Self {
-            http: reqwest::Client::new(),
-            base: "native".to_owned(),
-            key: None,
-            sidecar_name,
-            native: Some(native),
-            native_configured: true,
-        }
-    }
-
     pub async fn send<B: Serialize + ?Sized>(
         &self,
         method: Method,
@@ -227,10 +215,6 @@ impl SidecarClient {
             bank,
             attempt_expired,
         }
-    }
-
-    pub fn bank(&self) -> SidecarBank {
-        self.bank
     }
 
     /// POSTs `body` and decodes one object. `auth_failure` is what a bare 401 means for this

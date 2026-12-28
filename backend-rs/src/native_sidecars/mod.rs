@@ -32,23 +32,16 @@ use crate::config::Config;
 /// Successful JSON response from a native sidecar route.
 #[derive(Debug, Clone)]
 pub struct NativeResponse {
-    pub status: StatusCode,
     pub body: Value,
 }
 
 impl NativeResponse {
     pub fn ok(body: Value) -> Self {
-        Self {
-            status: StatusCode::OK,
-            body,
-        }
+        Self { body }
     }
 
     pub fn no_content() -> Self {
-        Self {
-            status: StatusCode::NO_CONTENT,
-            body: Value::Null,
-        }
+        Self { body: Value::Null }
     }
 }
 
@@ -111,9 +104,6 @@ impl From<NativeSidecarError> for (StatusCode, String) {
         value.into_tuple()
     }
 }
-
-/// Common dispatch result for native sidecars.
-pub type NativeCallResult = Result<Value, (StatusCode, String)>;
 
 /// Standard error when a known path is called with an unsupported HTTP method.
 pub fn method_not_allowed(_method: &Method) -> (StatusCode, String) {

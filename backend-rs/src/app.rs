@@ -1,34 +1,4 @@
-//! The Picsou backend: one crate serving the HTTP contract of the Java backend on the same
-//! API, on an embedded SQLite database. picsou::serve is what the server binary calls.
-
-pub mod accounts;
-pub mod actuator;
-pub mod admin;
-pub mod ai;
-pub mod auth;
-pub mod budget;
-pub mod clock;
-pub mod config;
-pub mod connectors;
-pub mod crypto;
-pub mod db;
-pub mod error;
-pub mod family;
-pub mod http;
-pub mod identity;
-pub mod jobs;
-pub mod ledger;
-pub mod logging;
-pub mod market;
-pub mod mcp;
-pub mod native_sidecars;
-pub mod routes;
-pub mod setup_auth;
-pub mod single_flight;
-pub mod sync;
-pub mod transfer;
-pub mod wealth;
-pub mod wiring;
+//! The application: its state, its start and its stop.
 
 use std::ops::Deref;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -55,7 +25,7 @@ pub struct AppState(Arc<Inner>);
 
 pub struct Inner {
     pub config: Config,
-    pub db: db::Db,
+    pub db: crate::db::Db,
     pub clock: AppClock,
     pub jwt: Jwt,
     pub crypto: CryptoEncryption,
@@ -64,38 +34,38 @@ pub struct Inner {
     pub http: reqwest::Client,
     pub setup_complete: AtomicBool,
     /// The CORS origins and secure-cookie mode the middleware reads on every request.
-    pub security_settings: setup_auth::settings::SecurityCache,
+    pub security_settings: crate::setup_auth::settings::SecurityCache,
     /// Asks `run` to stop serving so the caller starts again (an archive import is staged).
     pub restart: RestartSignal,
     /// What became of the archive import staged before this start, if one was.
-    pub archive_import: Mutex<Option<db::archive::ImportOutcome>>,
+    pub archive_import: Mutex<Option<crate::db::archive::ImportOutcome>>,
     /// Held while an archive upload is read and staged: one at a time bounds the memory it takes.
     pub archive_upload: tokio::sync::Mutex<()>,
     pub login_timing: TimingEqualizer,
     pub access_key_usage: UsageThrottle,
     /// The ledger's plug-in points (prices, merchant knowledge base).
-    pub ledger: ledger::Ledger,
+    pub ledger: crate::ledger::Ledger,
     /// The admin module's in-memory state (Enable Banking call log, release check cache).
-    pub admin: admin::Runtime,
+    pub admin: crate::admin::Runtime,
     /// The budget module's plug-in points (AI categorizer, logo source) and job state.
-    pub budget: budget::BudgetState,
+    pub budget: crate::budget::BudgetState,
     /// Track T2's seams into the other tracks (goals, intraday prices, OpenFIGI, bank logos,
     /// sync connections, property valuation).
-    pub accounts: accounts::Seams,
+    pub accounts: crate::accounts::Seams,
     /// The import preview stores (track T7).
-    pub transfer: transfer::Transfer,
+    pub transfer: crate::transfer::Transfer,
     /// The sync module's plug-in points (cross-track seams).
-    pub sync: sync::SyncHooks,
+    pub sync: crate::sync::SyncHooks,
     /// The sidecar connectors' base URLs, shared key, sync executors and cross-track seams.
-    pub connectors: connectors::Connectors,
+    pub connectors: crate::connectors::Connectors,
     /// Price, FX and instrument data providers with their caches (track T4).
-    pub market: market::Market,
+    pub market: crate::market::Market,
     /// The wealth domain's state and cross-track seams (track T4).
-    pub wealth: wealth::Wealth,
+    pub wealth: crate::wealth::Wealth,
     /// Process-local scheduler state (track T8).
-    pub jobs: jobs::JobsState,
+    pub jobs: crate::jobs::JobsState,
     /// The MCP server's active sessions (track T8).
-    pub mcp: mcp::Runtime,
+    pub mcp: crate::mcp::Runtime,
 }
 
 impl Deref for AppState {
@@ -106,7 +76,7 @@ impl Deref for AppState {
     }
 }
 
-fn http_client_builder() -> reqwest::ClientBuilder {
+pub fn http_client_builder() -> reqwest::ClientBuilder {
     reqwest::Client::builder()
         .user_agent(concat!("picsou/", env!("CARGO_PKG_VERSION")))
         .connect_timeout(std::time::Duration::from_secs(10))
@@ -121,19 +91,19 @@ impl AppState {
         weak.upgrade().map(Self)
     }
 
-    pub fn new(config: Config, db: db::Db, clock: Arc<dyn Clock>) -> anyhow::Result<Self> {
+    pub fn new(config: Config, db: crate::db::Db, clock: Arc<dyn Clock>) -> anyhow::Result<Self> {
         let clock = AppClock::new(clock, config.timezone);
-        let connectors = connectors::Connectors::new(&config, db.clone())?;
+        let connectors = crate::connectors::Connectors::new(&config, db.clone())?;
         let crypto = CryptoEncryption::new(&config.crypto_key)?;
         let http = http_client_builder().build()?;
-        let market = market::Market::new(&config, &db, &http, &clock);
-        let wealth = wealth::Wealth::new(&config, &db, &http, &clock);
-        let jobs = jobs::JobsState::new(db.clone(), clock.clone());
-        let mut ledger = ledger::Ledger::new(db.clone());
+        let market = crate::market::Market::new(&config, &db, &http, &clock);
+        let wealth = crate::wealth::Wealth::new(&config, &db, &http, &clock);
+        let jobs = crate::jobs::JobsState::new(db.clone(), clock.clone());
+        let mut ledger = crate::ledger::Ledger::new(db.clone());
         ledger.prices = market.price_read();
         ledger.dividends = wealth.dividends.classifier();
-        let budget = budget::BudgetState::default();
-        budget.ai.set(Arc::new(ai::DynamicCategorizer::new(
+        let budget = crate::budget::BudgetState::default();
+        budget.ai.set(Arc::new(crate::ai::DynamicCategorizer::new(
             db.clone(),
             crypto.clone(),
             http.clone(),
@@ -141,7 +111,7 @@ impl AppState {
         let mut inner = Inner {
             jwt: Jwt::new(&config.jwt, clock.clone())?,
             limits: RateLimiter::new(clock.clone()),
-            transfer: transfer::Transfer::new(&clock),
+            transfer: crate::transfer::Transfer::new(&clock),
             crypto,
             http,
             clock,
@@ -151,21 +121,21 @@ impl AppState {
             wealth,
             jobs,
             budget,
-            accounts: accounts::Seams::default(),
-            sync: sync::SyncHooks::new(db.clone()),
+            accounts: crate::accounts::Seams::default(),
+            sync: crate::sync::SyncHooks::new(db.clone()),
             connectors,
             db,
             setup_complete: AtomicBool::new(false),
-            security_settings: setup_auth::settings::SecurityCache::default(),
+            security_settings: crate::setup_auth::settings::SecurityCache::default(),
             restart: RestartSignal::default(),
             archive_import: Mutex::new(None),
             archive_upload: tokio::sync::Mutex::new(()),
             login_timing: TimingEqualizer::default(),
             access_key_usage: UsageThrottle::default(),
-            admin: admin::Runtime::default(),
-            mcp: mcp::Runtime::default(),
+            admin: crate::admin::Runtime::default(),
+            mcp: crate::mcp::Runtime::default(),
         };
-        let state_ref = wiring::wire_all(&mut inner);
+        let state_ref = crate::wiring::wire_all(&mut inner);
         let state = Self(Arc::new(inner));
         state_ref.set(&state);
         Ok(state)
@@ -206,21 +176,21 @@ pub enum Exit {
 
 impl AppState {
     /// What became of the archive import staged before this start, if one was.
-    pub fn archive_import_outcome(&self) -> Option<db::archive::ImportOutcome> {
+    pub fn archive_import_outcome(&self) -> Option<crate::db::archive::ImportOutcome> {
         self.archive_import
             .lock()
             .unwrap_or_else(|e| e.into_inner())
             .clone()
     }
 
-    pub(crate) fn take_archive_import_outcome(&self) -> Option<db::archive::ImportOutcome> {
+    pub(crate) fn take_archive_import_outcome(&self) -> Option<crate::db::archive::ImportOutcome> {
         self.archive_import
             .lock()
             .unwrap_or_else(|e| e.into_inner())
             .take()
     }
 
-    fn set_archive_import_outcome(&self, outcome: Option<db::archive::ImportOutcome>) {
+    fn set_archive_import_outcome(&self, outcome: Option<crate::db::archive::ImportOutcome>) {
         *self
             .archive_import
             .lock()
@@ -230,7 +200,7 @@ impl AppState {
 
 /// The application router with every module's routes and the security layers.
 pub fn app(state: AppState) -> Router {
-    http::build(routes::all(), state)
+    crate::http::build(crate::routes::all(), state)
 }
 
 /// Connects, migrates, seeds the environment admin and serves until SIGINT or SIGTERM, or until
@@ -263,7 +233,7 @@ pub async fn run(
     let restart_state = state.clone();
     let restart_watch = state.clone();
     let (stop_tx, stop_rx) = tokio::sync::watch::channel(false);
-    let schedulers = jobs::spawn_schedulers(state.clone(), stop_rx);
+    let schedulers = crate::jobs::spawn_schedulers(state.clone(), stop_rx);
     let app = app(state);
     tracing::info!(
         "Started Picsou on {addr}: ready {} ms after process start",
@@ -307,11 +277,11 @@ pub async fn run(
 /// An archive import staged by an earlier run (`<data dir>/import-pending/`) is applied first,
 /// before the database is opened; see `db::archive::apply_pending`.
 pub async fn start(mut config: Config, clock: Arc<dyn Clock>) -> anyhow::Result<AppState> {
-    let import = db::archive::apply_pending(&config, clock.now()).await?;
-    if matches!(import, Some(db::archive::ImportOutcome::Done { .. })) {
+    let import = crate::db::archive::apply_pending(&config, clock.now()).await?;
+    if matches!(import, Some(crate::db::archive::ImportOutcome::Done { .. })) {
         config.reload_crypto_key()?;
     }
-    let db = db::connect(&config.database).await?;
+    let db = crate::db::connect(&config.database).await?;
     let sq = db.clone();
     let applied = tokio::task::spawn_blocking(move || -> anyhow::Result<usize> {
         let applied = sq.migrate()?;
@@ -324,12 +294,12 @@ pub async fn start(mut config: Config, clock: Arc<dyn Clock>) -> anyhow::Result<
     }
     let state = AppState::new(config, db, clock)?;
     state.set_archive_import_outcome(import);
-    setup_auth::setup::seed_from_environment(&state)
+    crate::setup_auth::setup::seed_from_environment(&state)
         .await
         .map_err(|e| anyhow::anyhow!("{e}"))?;
-    identity::on_startup(&state).await?;
-    admin::on_startup(&state).await?;
-    jobs::startup::on_startup_sync(&state).await?;
+    crate::identity::on_startup(&state).await?;
+    crate::admin::on_startup(&state).await?;
+    crate::jobs::startup::on_startup_sync(&state).await?;
     let timing = state.clone();
     tokio::spawn(async move {
         timing.login_timing.hash().await;

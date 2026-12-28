@@ -260,27 +260,3 @@ pub async fn tombstone(
     .await
     .map(|_| ())
 }
-
-/// ScpiFundService.clearTombstone: a sync that sees the member relink a fund lifts the tombstone.
-pub async fn clear_tombstone(
-    db: impl DbExec<'_>,
-    member_id: i64,
-    provider: Provider,
-    fund_code: &str,
-    now: DateTime<Utc>,
-) -> crate::db::Result<()> {
-    if fund_code.trim().is_empty() {
-        return Ok(());
-    }
-    crate::db::query(crate::db::sql!(
-        "UPDATE scpi_provider_fund SET ignored = false, updated_at = ?4 \
-         WHERE member_id = ?1 AND provider = ?2 AND fund_code = ?3 AND ignored"
-    ))
-    .bind(member_id)
-    .bind(provider.as_str())
-    .bind(fund_code)
-    .bind(now)
-    .execute(db)
-    .await
-    .map(|_| ())
-}
