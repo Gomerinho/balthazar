@@ -1133,8 +1133,11 @@
       "countries": "Pays",
       "sectors": "Secteurs",
       "others": "Autres",
-      "viewBlock": "Blocs",
-      "viewLine": "Ligne",
+      "outsideTop": "Hors top {{named}}",
+      "topThree": "Top 3 : {{percent}}",
+      "singleSector": "Un secteur concentre l'essentiel du fonds : {{sector}} ({{percent}})",
+      "showAll": "Voir tout ({{total}})",
+      "showLess": "Voir moins",
       "unavailable": "Composition indisponible pour ce titre",
       "source": "Source : {{source}}",
       "asOf": "au {{date}}",
@@ -1187,8 +1190,7 @@
         "SG": "Singapour",
         "XU": "Non coté",
         "other": "Autres"
-      },
-      "view": "Présentation"
+      }
     },
     "chartShows": "Ce que montre la courbe",
     "ranges": {

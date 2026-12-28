@@ -1123,8 +1123,11 @@
       "countries": "Länder",
       "sectors": "Sektoren",
       "others": "Sonstige",
-      "viewBlock": "Blöcke",
-      "viewLine": "Linie",
+      "outsideTop": "Außerhalb der Top {{named}}",
+      "topThree": "Top 3: {{percent}}",
+      "singleSector": "Ein Sektor macht den Großteil des Fonds aus: {{sector}} ({{percent}})",
+      "showAll": "Alle anzeigen ({{total}})",
+      "showLess": "Weniger anzeigen",
       "unavailable": "Zusammensetzung für dieses Wertpapier nicht verfügbar",
       "source": "Quelle: {{source}}",
       "asOf": "Stand {{date}}",
@@ -1177,8 +1180,7 @@
         "SG": "Singapur",
         "XU": "Nicht börsennotiert",
         "other": "Sonstige"
-      },
-      "view": "Ansicht"
+      }
     },
     "chartShows": "Was die Kurve zeigt",
     "ranges": {
