@@ -1133,8 +1133,11 @@
       "countries": "Countries",
       "sectors": "Sectors",
       "others": "Others",
-      "viewBlock": "Blocks",
-      "viewLine": "Line",
+      "outsideTop": "Outside the top {{named}}",
+      "topThree": "Top 3: {{percent}}",
+      "singleSector": "One sector makes up most of the fund: {{sector}} ({{percent}})",
+      "showAll": "Show all ({{total}})",
+      "showLess": "Show less",
       "unavailable": "Composition unavailable for this security",
       "source": "Source: {{source}}",
       "asOf": "as of {{date}}",
@@ -1187,8 +1190,7 @@
         "SG": "Singapore",
         "XU": "Unlisted",
         "other": "Others"
-      },
-      "view": "View"
+      }
     },
     "chartShows": "What the curve shows",
     "ranges": {

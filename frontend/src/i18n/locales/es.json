@@ -1123,8 +1123,11 @@
       "countries": "Países",
       "sectors": "Sectores",
       "others": "Otros",
-      "viewBlock": "Bloques",
-      "viewLine": "Línea",
+      "outsideTop": "Fuera del top {{named}}",
+      "topThree": "Top 3: {{percent}}",
+      "singleSector": "Un sector concentra la mayor parte del fondo: {{sector}} ({{percent}})",
+      "showAll": "Ver todo ({{total}})",
+      "showLess": "Ver menos",
       "unavailable": "Composición no disponible para este valor",
       "source": "Fuente: {{source}}",
       "asOf": "a {{date}}",
@@ -1177,8 +1180,7 @@
         "SG": "Singapur",
         "XU": "No cotizado",
         "other": "Otros"
-      },
-      "view": "Vista"
+      }
     },
     "chartShows": "Qué muestra la curva",
     "ranges": {

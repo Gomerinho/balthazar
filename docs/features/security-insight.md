@@ -1,6 +1,6 @@
 # Feature: Security Insight (asset type + ETF composition)
 
-> Last updated: 2026-12-21
+> Last updated: 2026-12-27
 
 ## Context
 
@@ -106,12 +106,13 @@ Backend:
 - `backend-rs/src/accounts/security.rs`, `EtfComposition.java` (adds `source` + `asOf`), `WeightedSlice.java`.
 
 Frontend:
-- `frontend/src/components/ui/partition-bar.tsx` — partition-bar primitive (proportional flex segments).
-- `frontend/src/components/shared/HoldingInsightSection.tsx` — the **Composition** section of a fund: three breakdowns (Companies / Countries / Sectors), with a **view toggle** (Astryx `SegmentedControl` named "View", default **line**) switching all three between two renderings sharing the same slice ramp (`sliceColor()`, the green `--slice-1..10` from the largest slice down, never cycled) and `OTHERS_SLICE_COLOR` (`style.backgroundColor`):
-  - **block** — a responsive wrapping grid of proportional-fill cards (`minmax(8.5rem, 1fr)`), one per slice, showing the full label, tabular Ledger Ink percentage, and an `h-2` pill progress bar so 10+ countries/sectors stay legible inside the side drawer and on mobile.
-  - **line** — a slim `PartitionBar` above a **wrapping legend** (swatch + label + %) for a compact overview.
-
-  Both share the `Others` remainder; both translate country/sector keys (`labelNs`) and render company names verbatim. A `source · asOf` footnote sits below. View state is component-local (resets when the panel closes). A share, an unknown ticker and a fund still loading render nothing: most lines are shares, and a placeholder would only make the panel jump when it went away.
+- `frontend/src/components/shared/SliceRow.tsx` — one row of a breakdown: name and share over a bar on a 0 to 100% scale, in the accent, or grey for the remainder. Shared with the list view of the [diversification tab](./portfolio-diversification.md).
+- `frontend/src/components/shared/HoldingInsightSection.tsx` — the **Composition** section of a fund: Companies, Countries and Sectors, each a list of `SliceRow` sorted largest first.
+  - Five rows show at first; "Show all" opens the rest, and the choice resets with the panel.
+  - The remainder is always the last row, so it only shows once every named row does. It reads "Outside the top N" for companies, N being the number the source names, and "Others" for countries and sectors.
+  - The Companies title carries the combined weight of the three largest, when more than three are named.
+  - A sector above 95% replaces the sector list with a sentence naming it.
+  - Country and sector keys are translated, company names are rendered verbatim, and the source and its date sit below. A share, an unknown ticker and a fund still loading render nothing: most lines are shares, and a placeholder would only make the panel jump when it went away.
 - `frontend/src/components/shared/HoldingDetailSheet.tsx` — reads the same query for the "Kind" fact, then renders `<HoldingInsightSection>` after the facts; gated on the panel being open.
 - `frontend/src/features/accounts/api.ts` (`securityInsight`) and `frontend/src/features/accounts/hooks.ts` (`useSecurityInsight`).
 - `frontend/src/i18n/locales/{en,fr}.json` — `holdings.insight.sectorNames` + `holdings.insight.countryNames` key maps.
@@ -131,7 +132,7 @@ HoldingDetailSheet (open)
           └─ still UNKNOWN and an ISIN is known: Yahoo search quoteType of that ISIN's listing
        → cache + return SecurityInsightResponse
   → HoldingDetailSheet: the "Kind" fact (unless UNKNOWN)
-  → HoldingInsightSection: for a fund, 3 breakdowns (line or block view, Others remainder, source/asOf)
+  → HoldingInsightSection: for a fund, 3 ranked lists (five rows then all, remainder last, source/asOf)
 ```
 
 ## Technical choices
@@ -145,7 +146,7 @@ HoldingDetailSheet (open)
 | Backend normalises FR labels to keys; frontend translates | Locale-agnostic API; unchanged `WeightedSlice` shape | Translating in the backend; shipping raw French to the client |
 | In-memory cache, 3-day TTL | Composition changes slowly; matches `PriceService` style | Persisting to DB |
 | Frontend adds `Others` remainder | Bars stay honest about coverage (top-10 companies don't sum to 100) | Backend fabricating a 100% total |
-| Block/line view toggle, default **line** | Line (stacked bar + wrapping legend) gives a compact overview, while block (wrapping proportional-fill cards) gives each country/sector/holding its own readable card without crushing small slices inside the detail drawer | Single-row labelled `PartitionBar` (crushed 10+ country breakdowns like MSCI World into 1-letter slivers) |
+| One ranked list with the name on each row | Every bar starts at the same edge and carries its own name, so shares compare at a glance; same reading as the diversification tab | Stacked bar with a colour legend (ten navy steps to match by eye, segments without a common baseline); grid of cards (one baseline per column); a toggle between the two |
 
 ## Gotchas / Pitfalls
 
@@ -173,7 +174,7 @@ HoldingDetailSheet (open)
   breakdown comes back empty (fail-soft, acceptable).
 - **The query is gated on the modal being open** (`enabled`), so it doesn't fire for every
   rendered (but closed) modal.
-- **Shared composition math and slice palette:** `CompositionBar` computes `labelOf`, the `Others` remainder, and the `sliceColor()` / `OTHERS_SLICE_COLOR` assignments once and passes `items` to both `BlockView` (wrapping card grid) and `LineView` (`PartitionBar` + wrapping legend), applying CSS color values via `style={{ backgroundColor }}` (not `className`). The toggle drives all three breakdowns together via one component-local `view` state (resets on drawer close — per [ADR 2026-04-05](../decisions/2026-04-05-component-local-state-for-ui-filters.md)).
+- **One component per breakdown:** `CompositionList` sorts the slices, translates the labels, computes the remainder and hands each row to `SliceRow`. Each list keeps its own component-local "show all" state (per [ADR 2026-04-05](../decisions/2026-04-05-component-local-state-for-ui-filters.md)), keyed by ticker so another fund starts folded.
 - **Demo mode keys on the exact path** (`GET /securities/{ticker}/insight`, query
   stripped); unmatched tickers fall through to `{}`, which the UI treats as "no insight"
   and renders nothing.
@@ -194,9 +195,9 @@ HoldingDetailSheet (open)
   Yahoo does not index itself is ignored); an ISIN with a fund listing, or filed as `EQUITY`
   without a sector, is not.
 - `HoldingInsightSection.test.tsx` — three breakdowns from a mock ETF composition, the `Others`
-  remainder, country/sector key translation (with verbatim fallback), the **block/line view
-  toggle** (three `PartitionBar`s in line view vs three card grids in block view, CSS palette
-  colors applied via `style.backgroundColor`, clamping/zero-slice/tiny-remainder edge cases),
+  remainder, country/sector key translation (with verbatim fallback), the order and the five first
+  rows, "show all" and "show less", the top three's weight, the single-sector sentence and its 95%
+  threshold, clamping/zero-slice/tiny-remainder edge cases,
   nothing for a share, unavailable ETF note, empty-response no-render, nothing while loading.
   `HoldingDetailSheet.test.tsx` checks the "Kind" fact, asked for the line shown and naming the
   followed instrument.

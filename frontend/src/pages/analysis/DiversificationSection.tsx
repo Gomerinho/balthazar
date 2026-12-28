@@ -12,6 +12,7 @@ import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/Segme
 import { Text } from '@astryxdesign/core/Text'
 import { CardHeader } from '@/components/shared/CardHeader'
 import { FactRow, FactTable } from '@/components/shared/FactTable'
+import { SliceRow } from '@/components/shared/SliceRow'
 import { useMoney } from '@/hooks/use-money'
 import { OTHERS_SLICE_COLOR, sliceColor } from '@/lib/chart-palette'
 import { cn, formatDecimal, formatPercent, translateInsightLabel } from '@/lib/utils'
@@ -137,34 +138,6 @@ function UnclassifiedButton({
   )
 }
 
-/**
- * One row of the list view: the slice's name and share over a bar in the accent, drawn
- * with spans so the whole row can be the button that opens the holdings behind it. Its track and
- * fill are Astryx's ProgressBar colours, so the Balance tab's bars and these read as one.
- */
-function SliceRow({ item }: { item: ChartItem }) {
-  const width = Math.min(100, Math.max(0, item.percent))
-  // The remainder is grey, as on the donut: it holds whatever has no name of its own.
-  const isRemainder = item.key === null || item.key === 'other'
-  return (
-    <>
-      <span className="flex items-baseline justify-between gap-3">
-        <Text className="min-w-0 [overflow-wrap:anywhere]">{item.label}</Text>
-        <Text color="secondary" hasTabularNumbers className="shrink-0">{formatPercent(item.percent)}</Text>
-      </span>
-      <span aria-hidden className="block h-2 overflow-hidden rounded-full bg-[var(--color-border-emphasized)]">
-        <span
-          className={cn(
-            'block h-full min-w-1 rounded-full',
-            isRemainder ? 'bg-muted-foreground' : 'bg-[var(--color-accent)]',
-          )}
-          style={{ width: `${width}%` }}
-        />
-      </span>
-    </>
-  )
-}
-
 function BreakdownAxis({
   breakdown,
   axis,
@@ -264,12 +237,19 @@ function BreakdownAxis({
         <ul className="flex flex-col">
           {items.map((item, i) => {
             const isOpen = item.key !== null && selected === item.key
+            const row = (
+              <SliceRow
+                label={item.label}
+                percent={item.percent}
+                isRemainder={item.key === null || item.key === 'other'}
+              />
+            )
             return (
               <li key={`${item.label}-${i}`} className="flex flex-col">
                 {item.key === null ? (
                   // The folded remainder has nothing behind it to open.
                   <div className="flex flex-col gap-1.5 py-2">
-                    <SliceRow item={item} />
+                    {row}
                   </div>
                 ) : (
                   <button
@@ -281,7 +261,7 @@ function BreakdownAxis({
                       isOpen && 'bg-muted/60',
                     )}
                   >
-                    <SliceRow item={item} />
+                    {row}
                   </button>
                 )}
                 {isOpen && openSlice != null && <div className="pt-1 pb-2">{contributors(openSlice)}</div>}
