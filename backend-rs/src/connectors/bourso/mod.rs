@@ -24,6 +24,7 @@ pub fn register(routes: &mut Routes) {
     routes
         .post("/api/bourso/auth/initiate", initiate)
         .post("/api/bourso/auth/complete", complete)
+        .post("/api/bourso/auth/qr-code", qr_code)
         .post("/api/bourso/sync", sync_now)
         .get("/api/bourso/status", status)
         .delete("/api/bourso/session", clear);
@@ -80,7 +81,7 @@ async fn initiate(
     ))
 }
 
-/// Blocks while the customer approves the push on their phone, up to two minutes.
+/// Blocks while the customer approves the push on their phone, up to four minutes.
 async fn complete(
     State(state): State<AppState>,
     auth: Auth,
@@ -91,6 +92,21 @@ async fn complete(
     let process_id = req.process_id.unwrap_or_default();
     Ok(AxumJson(
         sync::complete_auth(&state, &process_id, auth.member_id).await?,
+    ))
+}
+
+/// Polled while `complete` waits: the code to scan when BoursoBank asks to prove that the phone is
+/// near, else null.
+async fn qr_code(
+    State(state): State<AppState>,
+    auth: Auth,
+    ip: ClientIp,
+    Json(req): Json<CompleteRequest>,
+) -> AppResult<AxumJson<sync::QrCodeResponse>> {
+    consume(&state, &policies::BOURSO_QR_CODE, &ip, AUTH_RATE_LIMITED)?;
+    let process_id = req.process_id.unwrap_or_default();
+    Ok(AxumJson(
+        sync::qr_code(&state, &process_id, auth.member_id).await?,
     ))
 }
 

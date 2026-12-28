@@ -1287,6 +1287,10 @@ export type BoursoErrorCode =
 /** `mfaType` is always `APP_PUSH` when a second factor is required. */
 export type BoursoAuthInitResponse = SidecarAuthInitResponse<'APP_PUSH'>
 
+export interface BoursoQrCode {
+  qrCodeDataUri: string | null
+}
+
 /**
  * Contract the sidecar saw but Picsou does not import: shown by family and sub-family code only,
  * never by id. `subFamilyCode` is null when the bank sends none, or on a list stored before it.

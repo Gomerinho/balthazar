@@ -59,6 +59,8 @@ pub mod policies {
         TELEMETRY = "telemetryBuckets": [30 / 1];
         TR_AUTH = "trAuthBuckets": [3 / 10];
         BOURSO_AUTH = "boursoAuthBuckets": [5 / 15];
+        // Polled every 2 s while the app validation is awaited; no call to the bank.
+        BOURSO_QR_CODE = "boursoQrCodeBuckets": [60 / 1];
         CAISSE_EPARGNE_AUTH = "caisseEpargneAuthBuckets": [3 / 15];
         CAISSE_EPARGNE_KEYPAD = "caisseEpargneKeypadBuckets": [5 / 15];
         LBP_AUTH = "lbpAuthBuckets": [3 / 15];

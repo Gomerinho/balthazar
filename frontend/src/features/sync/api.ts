@@ -19,6 +19,7 @@ import type {
   TrAuthInitResponse,
   TrSessionStatus,
   BoursoAuthInitResponse,
+  BoursoQrCode,
   CaisseEpargneSessionStatus,
   CaisseEpargneAuthInitResponse,
   CaisseEpargneAuthKeypadResponse,
@@ -230,6 +231,12 @@ export const boursoApi = {
   completeAuth: (processId: string) =>
     api
       .post<BoursoSessionStatus>('/bourso/auth/complete', { processId })
+      .then(r => r.data),
+
+  // The code to scan when BoursoBank does not see the phone near the server, else null.
+  getQrCode: (processId: string) =>
+    api
+      .post<BoursoQrCode>('/bourso/auth/qr-code', { processId }, { skipGlobalErrorRedirect: true })
       .then(r => r.data),
 
   sync: () =>

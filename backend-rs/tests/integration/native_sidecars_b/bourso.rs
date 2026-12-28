@@ -21,10 +21,11 @@ use picsou::native_sidecars::bourso::virtual_pad::{
     encode_password, extract_challenge, parse_virtual_pad, svg_digest,
 };
 use picsou::native_sidecars::bourso::{
-    BoursoConfig, MAX_MOVEMENT_PAGES, NativeBourso, extract_brs_config, extract_form_token,
-    is_fraud_education_page, json_success_body, notice_dismiss_link,
-    redirects_to_identity_selector, redirects_to_logout, redirects_to_profile_notice,
-    same_origin_url, strong_auth_params, validate_api_url,
+    BoursoConfig, MAX_MOVEMENT_PAGES, NativeBourso, dashboard_shape, extract_brs_config,
+    extract_form_token, field_names, is_fraud_education_page, json_success_body,
+    notice_dismiss_link, proximity_qr_code, redacted_path, redirects_to_identity_selector,
+    redirects_to_logout, redirects_to_profile_notice, same_origin_url, strong_auth_params,
+    validate_api_url,
 };
 use rust_decimal::Decimal;
 use serde_json::{Value, json};
@@ -1924,6 +1925,212 @@ async fn health_contract_errors_and_pending_lifecycle() {
     );
 }
 
+/// A sign-in whose home page looks signed in while the accounts still redirect to the validation.
+/// The caller mounts the push itself.
+async fn mount_push_sign_in(server: &MockServer) {
+    let api = format!("{}/services/api/v1.7", server.uri());
+    let get = |page: &str, body: String| {
+        Mock::given(method("GET"))
+            .and(path(page))
+            .respond_with(ResponseTemplate::new(200).set_body_string(body))
+    };
+    get(
+        "/connexion/",
+        r#"<script>document.cookie="__brs_mit=mit";</script>
+            <form><input name="form[_token]" value="csrf"></form>"#
+            .to_owned(),
+    )
+    .mount(server)
+    .await;
+    get(
+        "/connexion/clavier-virtuel",
+        format!(
+            r#"{}<script>jQuery("[data-matrix-random-challenge]").val("chal")</script>"#,
+            pad_html(&SHUFFLED, &PAD_KEYS, &default_svgs())
+        ),
+    )
+    .mount(server)
+    .await;
+    Mock::given(method("POST"))
+        .and(path("/connexion/saisie-mot-de-passe"))
+        .respond_with(
+            ResponseTemplate::new(302)
+                .insert_header("Location", "/")
+                .insert_header("Set-Cookie", "brsxds_x=jwt; Path=/"),
+        )
+        .mount(server)
+        .await;
+    get("/", home_html(&api)).mount(server).await;
+    get("/securisation", "<html></html>".to_owned())
+        .mount(server)
+        .await;
+    let challenge = json!({
+            "challenges": [{"parameters": {"formScreen": {"actions": {"check": {"api": {"params": {"resourceId": "res-7", "formState": "fs-9", "context": "ctx-1"}}}}}}}]
+        })
+        .to_string()
+        .replace('"', "&quot;");
+    get(
+            "/securisation/validation",
+            format!(
+                r#"{}<div class="brs-otp-webtoapp" data-strong-authentication-payload="{challenge}"></div>
+                <input name="form[_token]" value="val">"#,
+                home_html(&api).replacen("{", r#"{"API_REFERER_FEATURE_ID": "customer.sca","#, 1)
+            ),
+        )
+        .mount(server)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/dashboard/liste-comptes"))
+        .respond_with(ResponseTemplate::new(302).insert_header("Location", "/securisation"))
+        .with_priority(200)
+        .mount(server)
+        .await;
+}
+
+#[tokio::test]
+async fn the_proximity_qr_code_is_readable_while_the_validation_waits() {
+    let server = MockServer::start().await;
+    mount_push_sign_in(&server).await;
+    let waiting = json!({
+        "success": false, "qrcode": "proof-1",
+        "wording": { "title": "t", "description": "d" }
+    });
+    for (step, answer) in [("start", json!({ "success": true })), ("check", waiting)] {
+        Mock::given(method("POST"))
+            .and(path_regex(format!("/challenge/{step}webtoapp/res-7$")))
+            .respond_with(ResponseTemplate::new(200).set_body_json(answer))
+            .mount(&server)
+            .await;
+    }
+    let bourso = bourso_for_server(&server);
+    let sign_in = json!({ "customerId": "12345678", "password": "1234" });
+    let init = bourso
+        .call(Method::POST, "/initiate", Some(sign_in))
+        .await
+        .unwrap();
+    let body = json!({ "processId": init["processId"] });
+    let code = || bourso.call(Method::POST, "/qr-code", Some(body.clone()));
+    assert_eq!(code().await.unwrap(), json!({ "qrCode": null }));
+
+    let seen_while_waiting = async {
+        for _ in 0..100 {
+            let answer = code().await.unwrap();
+            if !answer["qrCode"].is_null() {
+                return answer;
+            }
+            tokio::time::sleep(Duration::from_millis(1)).await;
+        }
+        Value::Null
+    };
+    let (completed, seen) = tokio::join!(
+        bourso.call(Method::POST, "/complete", Some(body.clone())),
+        seen_while_waiting
+    );
+    assert_eq!(seen, json!({ "qrCode": "proof-1" }));
+    // The check posts back everything the page carries, as the bank's own script does.
+    let checks: Vec<_> = server
+        .received_requests()
+        .await
+        .unwrap()
+        .into_iter()
+        .filter(|request| request.url.path().contains("checkwebtoapp"))
+        .collect();
+    assert_eq!(
+        checks[0].body_json::<Value>().unwrap(),
+        json!({ "resourceId": "res-7", "formState": "fs-9", "context": "ctx-1" })
+    );
+    assert_eq!(checks[0].headers["X-Referer-Feature-Id"], "customer.sca");
+    assert_eq!(
+        field_names(&json!({ "success": false, "wording": { "title": "SECRET" } })),
+        "success, wording{title}"
+    );
+    assert_eq!(completed.unwrap_err().1, "APP_VALIDATION_TIMEOUT");
+    assert_eq!(code().await.unwrap(), json!({ "qrCode": null }));
+
+    let too_long = json!({ "qrcode": "x".repeat(2_332) }).to_string();
+    for body in [r#"{"qrcode":""}"#, r#"{"qrcode":3}"#, "<html>", &too_long] {
+        assert_eq!(proximity_qr_code(body), None);
+    }
+}
+
+#[tokio::test]
+async fn a_signed_in_home_still_asks_for_the_app_push_the_accounts_require() {
+    // The accounts redirect to /securisation until the validation, while the home page already
+    // carries the signed-in marker. `stuck` never lets the validation through.
+    for stuck in [false, true] {
+        let server = MockServer::start().await;
+        let validated = Arc::new(AtomicUsize::new(0));
+        mount_push_sign_in(&server).await;
+        Mock::given(method("POST"))
+            .and(path_regex(
+                r"/session/challenge/(start|check)webtoapp/res-7$",
+            ))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({ "success": true })))
+            .mount(&server)
+            .await;
+        let confirmed = validated.clone();
+        Mock::given(method("POST"))
+            .and(path("/securisation/validation"))
+            .respond_with(move |_: &Request| {
+                confirmed.store(1, Ordering::SeqCst);
+                ResponseTemplate::new(302).insert_header("Location", "/")
+            })
+            .mount(&server)
+            .await;
+        Mock::given(method("GET"))
+            .and(path("/dashboard/liste-comptes"))
+            .respond_with(move |_: &Request| {
+                if stuck || validated.load(Ordering::SeqCst) == 0 {
+                    ResponseTemplate::new(302).insert_header("Location", "/securisation")
+                } else {
+                    ResponseTemplate::new(200).set_body_string(DASHBOARD_HTML)
+                }
+            })
+            .mount(&server)
+            .await;
+
+        let bourso = bourso_for_server(&server);
+        // A stored session in that state is one to renew, not a changed site.
+        assert_eq!(
+            bourso
+                .call(
+                    Method::POST,
+                    "/accounts",
+                    Some(json!({ "sessionState": valid_session_state("127.0.0.1") })),
+                )
+                .await
+                .unwrap_err(),
+            (StatusCode::UNAUTHORIZED, "SESSION_EXPIRED".to_owned())
+        );
+
+        let init = bourso
+            .call(
+                Method::POST,
+                "/initiate",
+                Some(json!({ "customerId": "12345678", "password": "1234" })),
+            )
+            .await
+            .unwrap();
+        assert_eq!(init["mfaRequired"], true);
+        assert!(init["sessionState"].is_null());
+        let completed = bourso
+            .call(
+                Method::POST,
+                "/complete",
+                Some(json!({ "processId": init["processId"], "code": null })),
+            )
+            .await;
+        if stuck {
+            assert_eq!(
+                completed.unwrap_err(),
+                (StatusCode::BAD_GATEWAY, FORMAT_CHANGED.to_owned())
+            );
+        } else {
+            assert!(completed.unwrap()["sessionState"].is_string());
+        }
+    }
+}
+
 #[tokio::test]
 async fn initiate_without_mfa_and_with_app_push_mfa_end_to_end() {
     let server = MockServer::start().await;
@@ -1936,7 +2143,7 @@ async fn initiate_without_mfa_and_with_app_push_mfa_end_to_end() {
         .and(path("/connexion/"))
         .respond_with(move |_req: &Request| {
             let n = login_hits_c.fetch_add(1, Ordering::SeqCst);
-            if n == 0 {
+            if n.is_multiple_of(2) {
                 ResponseTemplate::new(200).set_body_string(
                     r#"<script>document.cookie="__brs_mit=mit-token-123";</script>"#,
                 )
@@ -1976,6 +2183,22 @@ async fn initiate_without_mfa_and_with_app_push_mfa_end_to_end() {
         .await;
 
     let bourso = bourso_for_server(&server);
+    // An outage of the accounts leaves the second factor unknown: no session is handed out.
+    Mock::given(method("GET"))
+        .and(path("/dashboard/liste-comptes"))
+        .respond_with(ResponseTemplate::new(503))
+        .up_to_n_times(1)
+        .with_priority(1)
+        .mount(&server)
+        .await;
+    let sign_in = Some(json!({ "customerId": "12345678", "password": "1234" }));
+    assert_eq!(
+        bourso
+            .call(Method::POST, "/initiate", sign_in)
+            .await
+            .unwrap_err(),
+        (StatusCode::BAD_GATEWAY, "UPSTREAM_UNAVAILABLE".to_owned())
+    );
     let init = bourso
         .call(
             Method::POST,
@@ -2600,6 +2823,54 @@ async fn home_outages_keep_the_session_and_only_flag_repeatable_reads() {
         );
         assert_eq!(server.received_requests().await.unwrap().len(), 1);
     }
+}
+
+#[tokio::test]
+async fn a_dashboard_outage_is_not_a_format_change() {
+    for (status, detail) in [
+        (408, "UPSTREAM_UNAVAILABLE"),
+        (429, "UPSTREAM_UNAVAILABLE"),
+        (503, "UPSTREAM_UNAVAILABLE"),
+        (302, FORMAT_CHANGED),
+        (404, FORMAT_CHANGED),
+        (200, FORMAT_CHANGED),
+    ] {
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/dashboard/liste-comptes"))
+            .respond_with(ResponseTemplate::new(status).insert_header("Location", "/unknown/step"))
+            .with_priority(1)
+            .mount(&server)
+            .await;
+        mount_standard_accounts(&server, DASHBOARD_HTML, default_trading_summary()).await;
+        let error = bourso_for_server(&server)
+            .call(
+                Method::POST,
+                "/accounts",
+                Some(json!({ "sessionState": valid_session_state("127.0.0.1") })),
+            )
+            .await
+            .unwrap_err();
+        assert_eq!(
+            error,
+            (StatusCode::BAD_GATEWAY, detail.to_owned()),
+            "HTTP {status}"
+        );
+    }
+}
+
+#[test]
+fn dashboard_diagnostics_carry_no_account_data() {
+    let url =
+        url::Url::parse("https://example.test/infos/ma-page/0123abcd/SECRET?token=SECRET").unwrap();
+    assert_eq!(redacted_path(&url), "/infos/ma-page/*/*");
+
+    let shape = dashboard_shape(
+        r#"<div data-summary-new data-name="SECRET"><a href="/compte/cav/SECRET/">SECRET</a></div>"#,
+    );
+    assert!(shape.contains("1 account link(s)"), "{shape}");
+    assert!(shape.contains("[data-name, data-summary-new]"), "{shape}");
+    assert!(!shape.contains("SECRET"), "{shape}");
 }
 
 #[tokio::test]

@@ -7,6 +7,7 @@ import { useInvalidatingMutation } from '@/hooks/use-invalidating-mutation'
 import { type LostConfirmationHandlers, useLostConfirmation } from './use-lost-confirmation'
 import {
   bankSyncApi,
+  boursoApi,
   trApi,
   cryptoExchangeApi,
   cryptoWalletApi,
@@ -310,6 +311,19 @@ export function useProviderComplete<I extends SidecarProviderId>(
         : { writesTo: queryKey, invalidates: [queryKey] }),
   })
   return mutate as UseMutationResult<ProviderCompleteResult<I>, Error, ProviderCompleteVars<I>>
+}
+
+/** Polls for the code BoursoBank wants scanned while `processId` waits for its app validation. */
+export function useBoursoQrCode(processId: string | null) {
+  return useQuery({
+    queryKey: syncKeys.boursoQrCode(processId),
+    queryFn: () => boursoApi.getQrCode(processId!),
+    enabled: processId !== null,
+    refetchInterval: 2_000,
+    retry: false,
+    staleTime: 0,
+    gcTime: 0,
+  })
 }
 
 export function useProviderSync<I extends SidecarProviderId>(id: I): UseMutationResult<ProviderStatus<I>, Error, void> {

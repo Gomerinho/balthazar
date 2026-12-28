@@ -54,6 +54,7 @@ const FRAMEWORK_ROUTES: &[(&str, &str)] = &[
     ("PUT", "/api/accounts/{}/pinned"),
     ("POST", "/api/setup/import-archive"),
     ("POST", "/api/admin/archive"),
+    ("POST", "/api/bourso/auth/qr-code"),
     ("POST", "/api/yomoni/connect"),
     ("POST", "/api/yomoni/sync"),
     ("GET", "/api/yomoni/status"),

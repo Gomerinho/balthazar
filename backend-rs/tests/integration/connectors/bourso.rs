@@ -161,6 +161,43 @@ async fn a_pending_app_push_stores_nothing_until_complete_then_keeps_the_credent
 }
 
 #[tokio::test]
+async fn the_qr_code_goes_to_the_member_signing_in_only() {
+    let sidecar = MockServer::start().await;
+    answer(
+        &sidecar,
+        "/initiate",
+        json!({ "processId": "bourso-qr", "mfaRequired": true, "mfaType": "APP_PUSH" }),
+    )
+    .await;
+    let app = app_with_sidecar(URL, &sidecar).await;
+    let (client, _) = admin(&app).await;
+    let (other, _) = member(&app, "other").await;
+    client
+        .post("/api/bourso/auth/initiate")
+        .json(&json!({ "customerId": "12345678", "password": "246810" }))
+        .send()
+        .await;
+
+    // A sidecar without the route: no code, not an error.
+    assert!(qr_code(&client).await.is_null());
+
+    answer(&sidecar, "/qr-code", json!({ "qrCode": "x".repeat(2_331) })).await;
+    let mine = qr_code(&client).await;
+    assert!(mine.as_str().unwrap().starts_with("data:image/png;base64,"));
+    assert!(qr_code(&other).await.is_null());
+}
+
+async fn qr_code(client: &Client) -> Value {
+    let answer = client
+        .post("/api/bourso/auth/qr-code")
+        .json(&json!({ "processId": "bourso-qr" }))
+        .send()
+        .await;
+    assert_eq!(answer.status, 200, "{}", answer.text());
+    answer.json()["qrCodeDataUri"].clone()
+}
+
+#[tokio::test]
 async fn initiate_without_mfa_stores_the_session_with_its_credentials_and_imports() {
     let sidecar = MockServer::start().await;
     answer(
