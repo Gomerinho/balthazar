@@ -280,7 +280,7 @@ pub(crate) async fn seed_admin_on(
         ));
     }
     let claimed = crate::db::query(
-        crate::db::sql!("UPDATE app_setting SET value = 'IN_PROGRESS' WHERE setting_key = $1 AND value = 'PENDING_ADMIN'"),
+        crate::db::sql!("UPDATE app_setting SET value = 'IN_PROGRESS' WHERE setting_key = ?1 AND value = 'PENDING_ADMIN'"),
     )
     .bind(settings::SETUP_STATE)
     .execute(&mut *tx)
@@ -300,7 +300,7 @@ pub(crate) async fn seed_admin_on(
         ));
     }
     let member_id: i64 = crate::db::query_scalar(
-        crate::db::sql!("INSERT INTO family_member (display_name, avatar_color, is_managed) VALUES ($1, $2, false) RETURNING id"),
+        crate::db::sql!("INSERT INTO family_member (display_name, avatar_color, is_managed) VALUES (?1, ?2, false) RETURNING id"),
     )
     .bind(display_name.unwrap_or(username))
     .bind(avatar_color.unwrap_or("#6366f1"))
@@ -308,7 +308,7 @@ pub(crate) async fn seed_admin_on(
     .await?;
     let user_id: i64 = crate::db::query_scalar(
         crate::db::sql!("INSERT INTO app_user (username, password_hash, member_id, role, is_activated, acknowledged_warning) \
-         VALUES ($1, $2, $3, 'ADMIN', true, true) RETURNING id"),
+         VALUES (?1, ?2, ?3, 'ADMIN', true, true) RETURNING id"),
     )
     .bind(username)
     .bind(bcrypt_hash)

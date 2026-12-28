@@ -3,8 +3,7 @@
 //! Wrapping `rusqlite::Error::SqliteFailure` inside `sqlx::Error::Database(Box::new(SqliteDatabaseError))`
 //! guarantees that callers checking `err.as_database_error().is_some_and(|e| e.is_unique_violation())`,
 //! `is_foreign_key_violation()`, `is_check_violation()`, or SQLSTATE codes (`"23505"`, `"23503"`,
-//! `"23502"`, `"23514"`) behave identically across PostgreSQL and SQLite with zero signature churn
-//! on `AppResult` or `From<sqlx::Error> for AppError`.
+//! `"23502"`, `"23514"`) keep working.
 
 use std::borrow::Cow;
 use std::fmt;
@@ -156,8 +155,8 @@ impl DatabaseError for SqliteDatabaseError {
 pub fn rusqlite_to_sqlx(err: rusqlite::Error) -> sqlx::Error {
     match err {
         rusqlite::Error::QueryReturnedNoRows => sqlx::Error::RowNotFound,
-        // Another process holds the file past busy_timeout (a backup, a checkpoint): the same
-        // "try again" as a PostgreSQL pool with no connection left, a 503 and not a 500.
+        // Another process holds the file past busy_timeout (a backup, a checkpoint): "try
+        // again", a 503 and not a 500.
         rusqlite::Error::SqliteFailure(ffi_err, _)
             if matches!(
                 ffi_err.code,

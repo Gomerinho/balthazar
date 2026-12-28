@@ -1,5 +1,5 @@
 //! SidecarSyncTemplate: the initiate / queue / execute / commit cycle every sidecar bank shares.
-//! Each transition locks the session row. Network calls run outside transactions. A renewed
+//! Each transition reads the session row again in its own transaction. Network calls run outside transactions. A renewed
 //! session can be committed separately before the financial import. Results for disconnected
 //! or replaced sessions are discarded.
 
@@ -165,9 +165,8 @@ pub trait SyncStrategy: Send + Sync + 'static {
 pub struct SyncTemplate<S: SyncStrategy> {
     bank: SidecarBank,
     strategy: Arc<S>,
-    /// Every write first locks the member row, so creation and deletion serialize even when no
-    /// session row exists yet (CORUM, Sofidy).
-    locks_member: bool,
+    /// Every write first checks that the member still exists.
+    checks_member: bool,
     pool: Pool,
     /// The bank's name in the queue's own messages, when it differs from its label (Natixis).
     queue_label: &'static str,
@@ -178,7 +177,7 @@ impl<S: SyncStrategy> Clone for SyncTemplate<S> {
         Self {
             bank: self.bank,
             strategy: self.strategy.clone(),
-            locks_member: self.locks_member,
+            checks_member: self.checks_member,
             pool: self.pool,
             queue_label: self.queue_label,
         }
@@ -190,11 +189,11 @@ pub fn error(code: SidecarErrorCode, message: impl Into<String>) -> SyncError {
 }
 
 impl<S: SyncStrategy> SyncTemplate<S> {
-    pub fn new(bank: SidecarBank, strategy: S, locks_member: bool) -> Self {
+    pub fn new(bank: SidecarBank, strategy: S, checks_member: bool) -> Self {
         Self {
             bank,
             strategy: Arc::new(strategy),
-            locks_member,
+            checks_member,
             pool: Pool::SINGLE_WORKER,
             queue_label: bank.label(),
         }
@@ -228,13 +227,13 @@ impl<S: SyncStrategy> SyncTemplate<S> {
         Ok(session::find(&state.db, self.bank, member_id).await?)
     }
 
-    async fn lock_member_if_needed(
+    async fn check_member_if_needed(
         &self,
         conn: &mut DbHandle<'_>,
         member_id: i64,
     ) -> AppResult<()> {
-        if self.locks_member {
-            members::lock_or_throw(&mut *conn, member_id).await?;
+        if self.checks_member {
+            members::find_or_throw(&mut *conn, member_id).await?;
         }
         Ok(())
     }
@@ -319,9 +318,9 @@ impl<S: SyncStrategy> SyncTemplate<S> {
     ) -> JobResult<()> {
         let encrypted = state.crypto.encrypt(plain)?;
         let mut tx = state.db.begin().await?;
-        self.lock_member_if_needed(&mut tx.as_handle(), job.member_id)
+        self.check_member_if_needed(&mut tx.as_handle(), job.member_id)
             .await?;
-        let mut current = session::find_by_id_for_update(&mut tx, job.session_id, job.member_id)
+        let mut current = session::find_by_id(&mut tx, job.session_id, job.member_id)
             .await?
             .filter(|s| s.bank == self.bank && s.active && s.is_running())
             .ok_or_else(|| {
@@ -358,9 +357,9 @@ impl<S: SyncStrategy> SyncTemplate<S> {
     ) -> AppResult<SidecarSession> {
         let label = self.queue_label;
         let mut tx = state.db.begin().await?;
-        self.lock_member_if_needed(&mut tx.as_handle(), member_id)
+        self.check_member_if_needed(&mut tx.as_handle(), member_id)
             .await?;
-        let mut current = session::find_for_update(&mut tx, self.bank, member_id)
+        let mut current = session::find(&mut tx, self.bank, member_id)
             .await?
             .ok_or_else(|| {
                 error(
@@ -499,12 +498,12 @@ impl<S: SyncStrategy> SyncTemplate<S> {
         history: bool,
         prepare: impl FnOnce(&mut NewSession) -> AppResult<()>,
     ) -> AppResult<SyncJob> {
-        if self.locks_member {
-            members::lock_or_throw(&mut *conn, member_id).await?;
+        if self.checks_member {
+            members::find_or_throw(&mut *conn, member_id).await?;
         } else if members::find_by_id(&mut *conn, member_id).await?.is_none() {
             return Err(AppError::NotFound("Family member not found".to_owned()));
         }
-        if let Some(existing) = session::find_for_update(&mut *conn, self.bank, member_id).await? {
+        if let Some(existing) = session::find(&mut *conn, self.bank, member_id).await? {
             session::delete(&mut *conn, existing.id).await?;
         }
         let now = state.clock.now();
@@ -532,13 +531,10 @@ impl<S: SyncStrategy> SyncTemplate<S> {
     /// Whether a stored session was there to delete.
     pub async fn clear(&self, state: &AppState, member_id: i64) -> AppResult<bool> {
         let mut tx = state.db.begin().await?;
-        self.lock_member_if_needed(&mut tx.as_handle(), member_id)
+        self.check_member_if_needed(&mut tx.as_handle(), member_id)
             .await?;
-        session::find_for_update(&mut tx, self.bank, member_id).await?;
         let removals = &state.connectors.removals;
         removals.record(self.bank.as_str(), member_id).await;
-        // By member, not by the row locked above: on PostgreSQL that lock may have waited for a
-        // login that replaced the row, and then finds none.
         let removed = session::delete_of_member(&mut tx, self.bank, member_id).await?;
         tx.commit().await?;
         Ok(removed)
@@ -778,10 +774,9 @@ impl<S: SyncStrategy> SyncTemplate<S> {
     async fn mark_running(&self, state: &AppState, job: &SyncJob) -> AppResult<bool> {
         let label = self.bank.label();
         let mut tx = state.db.begin().await?;
-        self.lock_member_if_needed(&mut tx.as_handle(), job.member_id)
+        self.check_member_if_needed(&mut tx.as_handle(), job.member_id)
             .await?;
-        let Some(mut current) =
-            session::find_by_id_for_update(&mut tx, job.session_id, job.member_id).await?
+        let Some(mut current) = session::find_by_id(&mut tx, job.session_id, job.member_id).await?
         else {
             tracing::info!(
                 "{label} sync session disappeared before execution (member={})",
@@ -822,10 +817,9 @@ impl<S: SyncStrategy> SyncTemplate<S> {
             .prefetch(&needs, state.clock.today())
             .await;
         let mut tx = state.db.begin().await?;
-        self.lock_member_if_needed(&mut tx.as_handle(), job.member_id)
+        self.check_member_if_needed(&mut tx.as_handle(), job.member_id)
             .await?;
-        let Some(mut current) =
-            session::find_by_id_for_update(&mut tx, job.session_id, job.member_id).await?
+        let Some(mut current) = session::find_by_id(&mut tx, job.session_id, job.member_id).await?
         else {
             tracing::info!(
                 "{label} sync session disappeared before commit (member={})",
@@ -871,10 +865,10 @@ impl<S: SyncStrategy> SyncTemplate<S> {
         let label = self.bank.label();
         let outcome = async {
             let mut tx = state.db.begin().await?;
-            self.lock_member_if_needed(&mut tx.as_handle(), job.member_id)
+            self.check_member_if_needed(&mut tx.as_handle(), job.member_id)
                 .await?;
             let Some(mut current) =
-                session::find_by_id_for_update(&mut tx, job.session_id, job.member_id).await?
+                session::find_by_id(&mut tx, job.session_id, job.member_id).await?
             else {
                 tracing::info!(
                     "{label} sync session disappeared before failure was recorded (member={})",

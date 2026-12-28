@@ -89,7 +89,7 @@ async fn shared_by_one(
     owner: i64,
 ) -> sqlx::Result<(Vec<Account>, Vec<GoalRow>)> {
     let levels: HashMap<_, _> = db::query_as::<(String, SharingLevel)>(db::sql!(
-        "SELECT resource_type, sharing_level FROM sharing_settings WHERE member_id = $1"
+        "SELECT resource_type, sharing_level FROM sharing_settings WHERE member_id = ?1"
     ))
     .bind(owner)
     .fetch_all(&mut *conn)
@@ -104,24 +104,23 @@ async fn shared_by_one(
         }
         _ => Vec::new(),
     };
-    let goals =
-        match levels.get(GOAL) {
-            Some(SharingLevel::All) => {
-                db::query_as(&format!(
-                    "SELECT {GOAL_COLUMNS} FROM goal WHERE member_id = $1 ORDER BY created_at, id"
-                ))
-                .bind(owner)
-                .fetch_all(&mut *conn)
-                .await?
-            }
-            Some(SharingLevel::Manual) => {
-                let ids = sharing::shared_ids(&mut *conn, owner, GOAL).await?;
-                db::query_as(&format!(
-                "SELECT {GOAL_COLUMNS} FROM goal WHERE id = ANY($1) AND member_id = $2 ORDER BY id"
+    let goals = match levels.get(GOAL) {
+        Some(SharingLevel::All) => {
+            db::query_as(&format!(
+                "SELECT {GOAL_COLUMNS} FROM goal WHERE member_id = ?1 ORDER BY created_at, id"
+            ))
+            .bind(owner)
+            .fetch_all(&mut *conn)
+            .await?
+        }
+        Some(SharingLevel::Manual) => {
+            let ids = sharing::shared_ids(&mut *conn, owner, GOAL).await?;
+            db::query_as(&format!(
+                "SELECT {GOAL_COLUMNS} FROM goal WHERE id IN (SELECT value FROM json_each(?1)) AND member_id = ?2 ORDER BY id"
             )).bind(&ids).bind(owner).fetch_all(&mut *conn).await?
-            }
-            _ => Vec::new(),
-        };
+        }
+        _ => Vec::new(),
+    };
     Ok((accounts, goals))
 }
 
@@ -131,7 +130,7 @@ async fn shared_accounts(conn: &mut DbHandle<'_>, owners: &[i64]) -> sqlx::Resul
     db::query_as(&format!(
         "SELECT {ACCOUNT_COLUMNS} FROM account a \
          JOIN sharing_settings s ON s.member_id = a.member_id AND s.resource_type = 'ACCOUNT' \
-         WHERE a.member_id = ANY($1) AND a.deleted_at IS NULL AND ( \
+         WHERE a.member_id IN (SELECT value FROM json_each(?1)) AND a.deleted_at IS NULL AND ( \
            (s.sharing_level = 'ALL' AND a.hidden = false) OR \
            (s.sharing_level = 'MANUAL' AND EXISTS (SELECT 1 FROM shared_resource r \
             WHERE r.owner_member_id = a.member_id AND r.resource_type = 'ACCOUNT' AND r.resource_id = a.id))) \
@@ -143,7 +142,7 @@ async fn shared_goals(conn: &mut DbHandle<'_>, owners: &[i64]) -> sqlx::Result<V
     db::query_as(
         db::sql!("SELECT g.id, g.member_id, g.name, g.target_amount FROM goal g \
          JOIN sharing_settings s ON s.member_id = g.member_id AND s.resource_type = 'GOAL' \
-         WHERE g.member_id = ANY($1) AND (s.sharing_level = 'ALL' OR \
+         WHERE g.member_id IN (SELECT value FROM json_each(?1)) AND (s.sharing_level = 'ALL' OR \
            (s.sharing_level = 'MANUAL' AND EXISTS (SELECT 1 FROM shared_resource r \
             WHERE r.owner_member_id = g.member_id AND r.resource_type = 'GOAL' AND r.resource_id = g.id))) \
          ORDER BY CASE WHEN s.sharing_level = 'ALL' THEN g.created_at END, g.id")
@@ -156,7 +155,7 @@ async fn goal_accounts(
     goal_ids: &[i64],
 ) -> sqlx::Result<HashMap<i64, Vec<Account>>> {
     let links: Vec<(i64, i64)> = db::query_as(
-        db::sql!("SELECT goal_id, account_id FROM goal_account WHERE goal_id = ANY($1) ORDER BY goal_id, account_id"),
+        db::sql!("SELECT goal_id, account_id FROM goal_account WHERE goal_id IN (SELECT value FROM json_each(?1)) ORDER BY goal_id, account_id"),
     )
     .bind(goal_ids)
     .fetch_all(&mut *conn)
@@ -203,7 +202,7 @@ async fn contributions_by_goal(
         return Ok(HashMap::new());
     }
     let sum_sql = "SELECT goal_id, member_id, dec_sum(amount) AS amount FROM goal_manual_contribution \
-         WHERE goal_id = ANY($1) AND member_id IS NOT NULL GROUP BY goal_id, member_id";
+         WHERE goal_id IN (SELECT value FROM json_each(?1)) AND member_id IS NOT NULL GROUP BY goal_id, member_id";
     let mut totals: HashMap<i64, HashMap<i64, Decimal>> = HashMap::new();
     for (goal_id, member_id, amount) in db::query_as::<(i64, i64, Decimal)>(sum_sql)
         .bind(goal_ids)
@@ -382,7 +381,7 @@ async fn contributions(
 ) -> AppResult<axum::Json<Vec<ContributionInfo>>> {
     let mut conn = state.db.pool_handle();
     let all_members = members::find_all(&mut conn).await?;
-    let goal: GoalRow = db::query_as(&format!("SELECT {GOAL_COLUMNS} FROM goal WHERE id = $1"))
+    let goal: GoalRow = db::query_as(&format!("SELECT {GOAL_COLUMNS} FROM goal WHERE id = ?1"))
         .bind(goal_id)
         .fetch_optional(&mut conn)
         .await?

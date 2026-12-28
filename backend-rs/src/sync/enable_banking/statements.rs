@@ -236,20 +236,20 @@ pub(super) fn fold(
 /// copy keeps its cash movement: the operation that stays.
 async fn drop_copy(conn: &mut DbHandle<'_>, copy: i64, stays: i64) -> Result<(), EbError> {
     db::query(db::sql!(
-        "UPDATE peer_loan_terms SET lending_transaction_id = $2 WHERE lending_transaction_id = $1"
+        "UPDATE peer_loan_terms SET lending_transaction_id = ?2 WHERE lending_transaction_id = ?1"
     ))
     .bind(copy)
     .bind(stays)
     .execute(&mut *conn)
     .await?;
     db::query(db::sql!(
-        "UPDATE peer_loan_repayment SET cash_transaction_id = $2 WHERE cash_transaction_id = $1"
+        "UPDATE peer_loan_repayment SET cash_transaction_id = ?2 WHERE cash_transaction_id = ?1"
     ))
     .bind(copy)
     .bind(stays)
     .execute(&mut *conn)
     .await?;
-    db::query(db::sql!("DELETE FROM transaction WHERE id = $1"))
+    db::query(db::sql!("DELETE FROM \"transaction\" WHERE id = ?1"))
         .bind(copy)
         .execute(&mut *conn)
         .await?;
@@ -285,9 +285,9 @@ pub(super) async fn adopt(
     // card.
     for uid in &card.uids {
         let card_deleted: bool = db::query_scalar(db::sql!(
-            "SELECT EXISTS(SELECT 1 FROM account WHERE member_id = $1 \
-             AND external_account_id = $2 AND deleted_at IS NOT NULL \
-             AND (external_account_id = $3 OR card_nature = 'DEFERRED_DEBIT'))"
+            "SELECT EXISTS(SELECT 1 FROM account WHERE member_id = ?1 \
+             AND external_account_id = ?2 AND deleted_at IS NOT NULL \
+             AND (external_account_id = ?3 OR card_nature = 'DEFERRED_DEBIT'))"
         ))
         .bind(member_id)
         .bind(uid)
@@ -354,10 +354,10 @@ async fn merge_into(
     // on the copy that goes moves to the one that stays, unless that one has its own.
     let pairs: Vec<SamePair> = db::query_as(db::sql!(
         "SELECT d.id, k.id, d.amount, k.amount, d.category_id, d.category_manual, \
-         k.category_manual FROM transaction d \
-         JOIN transaction k ON k.external_transaction_id = d.external_transaction_id \
+         k.category_manual FROM \"transaction\" d \
+         JOIN \"transaction\" k ON k.external_transaction_id = d.external_transaction_id \
          AND k.date = d.date AND k.description = d.description \
-         WHERE d.account_id = $1 AND k.account_id = $2 AND d.external_transaction_id IS NOT NULL \
+         WHERE d.account_id = ?1 AND k.account_id = ?2 AND d.external_transaction_id IS NOT NULL \
          ORDER BY d.id, k.id"
     ))
     .bind(duplicate.id)
@@ -372,7 +372,7 @@ async fn merge_into(
         }
         if copy_manual && !stays_manual {
             db::query(db::sql!(
-                "UPDATE transaction SET category_id = $2, category_manual = true WHERE id = $1"
+                "UPDATE \"transaction\" SET category_id = ?2, category_manual = true WHERE id = ?1"
             ))
             .bind(stays)
             .bind(category)
@@ -384,9 +384,9 @@ async fn merge_into(
         claimed.push(stays);
     }
     let same_id: Vec<(i64, i64)> = db::query_as(db::sql!(
-        "SELECT d.id, MIN(k.id) FROM transaction d \
-         JOIN transaction k ON k.external_id = d.external_id \
-         WHERE d.account_id = $1 AND k.account_id = $2 AND d.external_id IS NOT NULL \
+        "SELECT d.id, MIN(k.id) FROM \"transaction\" d \
+         JOIN \"transaction\" k ON k.external_id = d.external_id \
+         WHERE d.account_id = ?1 AND k.account_id = ?2 AND d.external_id IS NOT NULL \
          GROUP BY d.id ORDER BY d.id"
     ))
     .bind(duplicate.id)
@@ -399,14 +399,14 @@ async fn merge_into(
         }
     }
     db::query(db::sql!(
-        "UPDATE transaction SET account_id = $2 WHERE account_id = $1"
+        "UPDATE \"transaction\" SET account_id = ?2 WHERE account_id = ?1"
     ))
     .bind(duplicate.id)
     .bind(kept.id)
     .execute(&mut *conn)
     .await?;
     db::query(db::sql!(
-        "DELETE FROM balance_snapshot WHERE account_id = $1"
+        "DELETE FROM balance_snapshot WHERE account_id = ?1"
     ))
     .bind(duplicate.id)
     .execute(&mut *conn)
@@ -415,7 +415,7 @@ async fn merge_into(
     // it). A peer loan does not: it may only link a cash account, which the card is not, so the
     // soft delete unlinks it as before.
     db::query(db::sql!(
-        "UPDATE debt SET linked_account_id = $2 WHERE linked_account_id = $1"
+        "UPDATE debt SET linked_account_id = ?2 WHERE linked_account_id = ?1"
     ))
     .bind(duplicate.id)
     .bind(kept.id)
@@ -423,7 +423,7 @@ async fn merge_into(
     .await?;
     // Without its uid, the removed row never reads as a card the member deleted.
     db::query(db::sql!(
-        "UPDATE account SET external_account_id = NULL WHERE id = $1"
+        "UPDATE account SET external_account_id = NULL WHERE id = ?1"
     ))
     .bind(duplicate.id)
     .execute(&mut *conn)
@@ -452,7 +452,7 @@ pub(super) async fn finish(
     // link a cash account, so its link to this one goes. Not before: an account left a current
     // account (no readable balance yet) keeps it.
     db::query(db::sql!(
-        "UPDATE peer_loan_terms SET linked_account_id = NULL WHERE linked_account_id = $1"
+        "UPDATE peer_loan_terms SET linked_account_id = NULL WHERE linked_account_id = ?1"
     ))
     .bind(account.id)
     .execute(&mut *conn)
@@ -562,10 +562,10 @@ pub(super) async fn tag_settlements(
         // the card is debited in.
         let rows: Vec<SettlementRow> = db::query_as(
             db::sql!("SELECT t.id, t.account_id, t.description, t.category_id, t.category_manual, t.counterparty, t.date, t.amount, \
-             t.external_transaction_id, t.native_currency FROM transaction t \
+             t.external_transaction_id, t.native_currency FROM \"transaction\" t \
              JOIN account a ON a.id = t.account_id \
-             WHERE a.requisition_id = $1 AND a.member_id = $2 AND a.deleted_at IS NULL \
-             AND a.type = 'CHECKING' AND t.is_manual = false AND t.date BETWEEN $3 AND $4"),
+             WHERE a.requisition_id = ?1 AND a.member_id = ?2 AND a.deleted_at IS NULL \
+             AND a.type = 'CHECKING' AND t.is_manual = false AND t.date BETWEEN ?3 AND ?4"),
         )
         .bind(requisition_id)
         .bind(member_id)
@@ -615,8 +615,8 @@ pub(super) async fn tag_settlements(
         for row in candidates.iter().filter(|row| !already_tagged(row)) {
             // A manual edit can commit between selection and update.
             let written = db::query(db::sql!(
-                "UPDATE transaction SET category_id = $2 WHERE id = $1 AND category_manual = false \
-                 AND (category_id IS NULL OR category_id = $3)"
+                "UPDATE \"transaction\" SET category_id = ?2 WHERE id = ?1 AND category_manual = false \
+                 AND (category_id IS NULL OR category_id = ?3)"
             ))
             .bind(row.id)
             .bind(transfer.id)

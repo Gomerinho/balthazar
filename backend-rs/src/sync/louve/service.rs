@@ -89,8 +89,8 @@ fn constant_time_equals(expected: Option<&str>, actual: &str) -> bool {
     }
 }
 
-async fn lock_member(conn: &mut DbHandle<'_>, member_id: i64) -> LouveResult<()> {
-    match members::lock(&mut *conn, member_id).await? {
+async fn require_member(conn: &mut DbHandle<'_>, member_id: i64) -> LouveResult<()> {
+    match members::find(&mut *conn, member_id).await? {
         Some(_) => Ok(()),
         None => Err(Failure::App(crate::error::AppError::NotFound(
             "Family member not found".to_owned(),
@@ -110,8 +110,8 @@ pub async fn start_connection(
     let oauth_state = oauth::random_token();
     let encrypted_verifier = state.crypto.encrypt(&verifier)?;
     let mut tx = state.db.begin().await?;
-    lock_member(&mut tx.as_handle(), member_id).await?;
-    let existing = repo::lock_by_member(&mut tx.as_handle(), member_id)
+    require_member(&mut tx.as_handle(), member_id).await?;
+    let existing = repo::find_by_member(&mut tx.as_handle(), member_id)
         .await?
         .map(|row| row.id);
     let attempt = repo::Attempt {
@@ -193,7 +193,7 @@ async fn spend_attempt(
     oauth_state: &str,
 ) -> LouveResult<Attempt> {
     let mut tx = state.db.begin().await?;
-    let row = repo::lock_by_member(&mut tx.as_handle(), member_id)
+    let row = repo::find_by_member(&mut tx.as_handle(), member_id)
         .await?
         .ok_or_else(expired_attempt)?;
     let ttl = chrono::Duration::minutes(ATTEMPT_TTL_MINUTES);
@@ -227,7 +227,7 @@ async fn store_grant(
     plain: &str,
 ) -> LouveResult<Option<String>> {
     let mut tx = state.db.begin().await?;
-    let row = repo::lock_by_member(&mut tx.as_handle(), member_id)
+    let row = repo::find_by_member(&mut tx.as_handle(), member_id)
         .await?
         .filter(|row| row.id == attempt.connection_id && row.grant_generation == attempt.generation)
         .ok_or_else(expired_attempt)?;
@@ -311,9 +311,9 @@ async fn run_sync(state: &AppState, run: Run) -> LouveResult<()> {
     commit(state, run, &snapshot).await
 }
 
-/// The run's connection, locked: the same row, the same grant, still holding tokens.
+/// The run's connection: the same row, the same grant, still holding tokens.
 async fn current(conn: &mut DbHandle<'_>, run: Run) -> LouveResult<Connection> {
-    repo::lock_by_member(conn, run.member_id)
+    repo::find_by_member(conn, run.member_id)
         .await?
         .filter(|row| run.matches(row) && row.token_state.is_some())
         .ok_or_else(|| {
@@ -366,12 +366,11 @@ async fn fresh_state(state: &AppState, run: Run, refused: Option<&str>) -> Louve
     result
 }
 
-/// Writes the snapshot in one transaction, member row locked like the CORUM and Sofidy commits,
-/// so two writers cannot create the same account.
+/// Writes the snapshot in one transaction, so two writers cannot create the same account.
 async fn commit(state: &AppState, run: Run, snapshot: &adapter::Snapshot) -> LouveResult<()> {
     let mapped = mapper::map(snapshot)?;
     let mut tx = state.db.begin().await?;
-    lock_member(&mut tx.as_handle(), run.member_id).await?;
+    require_member(&mut tx.as_handle(), run.member_id).await?;
     let row = current(&mut tx.as_handle(), run).await?;
     // One instant for the funds and the connection: the panel matches the run by it.
     let now = state.clock.now();
@@ -406,7 +405,7 @@ async fn commit(state: &AppState, run: Run, snapshot: &adapter::Snapshot) -> Lou
 async fn mark_status(state: &AppState, run: Run, status: &str) {
     let result: LouveResult<()> = async {
         let mut tx = state.db.begin().await?;
-        if let Some(row) = repo::lock_by_member(&mut tx.as_handle(), run.member_id).await?
+        if let Some(row) = repo::find_by_member(&mut tx.as_handle(), run.member_id).await?
             && run.matches(&row)
         {
             repo::set_status(&mut tx, row.id, status, state.clock.now()).await?;
@@ -517,8 +516,8 @@ pub async fn delete_connection_in(
     member_id: i64,
 ) -> AppResult<Removal> {
     let removal: LouveResult<Removal> = async {
-        lock_member(&mut *conn, member_id).await?;
-        let Some(row) = repo::lock_by_member(&mut conn.as_handle(), member_id).await? else {
+        require_member(&mut *conn, member_id).await?;
+        let Some(row) = repo::find_by_member(&mut conn.as_handle(), member_id).await? else {
             return Ok(Removal {
                 removed: false,
                 token_state: None,

@@ -68,7 +68,7 @@ pub async fn find_by_account(
 ) -> sqlx::Result<Option<SavingsConfig>> {
     crate::db::query_as::<SavingsConfig>(crate::db::sql!(
         "SELECT account_id, product, annual_rate, rate_basis, tax_rate_pct, ceiling \
-         FROM savings_interest_config WHERE account_id = $1"
+         FROM savings_interest_config WHERE account_id = ?1"
     ))
     .bind(account_id)
     .fetch_optional(db)
@@ -78,7 +78,7 @@ pub async fn find_by_account(
 /// The account ids among ids that have a config.
 pub async fn configured_accounts(db: impl DbExec<'_>, ids: &[i64]) -> sqlx::Result<Vec<i64>> {
     crate::db::query_scalar::<i64>(crate::db::sql!(
-        "SELECT account_id FROM savings_interest_config WHERE account_id = ANY($1)"
+        "SELECT account_id FROM savings_interest_config WHERE account_id IN (SELECT value FROM json_each(?1))"
     ))
     .bind(ids)
     .fetch_all(db)
@@ -92,7 +92,7 @@ pub async fn upsert(
 ) -> sqlx::Result<()> {
     crate::db::query(
         crate::db::sql!("INSERT INTO savings_interest_config (account_id, product, annual_rate, rate_basis, tax_rate_pct, ceiling, created_at, updated_at) \
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $7) \
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?7) \
          ON CONFLICT (account_id) DO UPDATE SET product = EXCLUDED.product, annual_rate = EXCLUDED.annual_rate, \
          rate_basis = EXCLUDED.rate_basis, tax_rate_pct = EXCLUDED.tax_rate_pct, ceiling = EXCLUDED.ceiling, \
          updated_at = EXCLUDED.updated_at"),
@@ -114,7 +114,7 @@ pub async fn upsert(
 pub async fn insert_if_absent(db: impl DbExec<'_>, config: &SavingsConfig) -> sqlx::Result<bool> {
     let result = crate::db::query(
         crate::db::sql!("INSERT INTO savings_interest_config (account_id, product, annual_rate, rate_basis, ceiling) \
-         VALUES ($1, $2, $3, $4, $5) ON CONFLICT (account_id) DO NOTHING"),
+         VALUES (?1, ?2, ?3, ?4, ?5) ON CONFLICT (account_id) DO NOTHING"),
     )
     .bind(config.account_id)
     .bind(config.product)
@@ -128,7 +128,7 @@ pub async fn insert_if_absent(db: impl DbExec<'_>, config: &SavingsConfig) -> sq
 
 pub async fn delete_by_account(db: impl DbExec<'_>, account_id: i64) -> sqlx::Result<()> {
     crate::db::query(crate::db::sql!(
-        "DELETE FROM savings_interest_config WHERE account_id = $1"
+        "DELETE FROM savings_interest_config WHERE account_id = ?1"
     ))
     .bind(account_id)
     .execute(db)

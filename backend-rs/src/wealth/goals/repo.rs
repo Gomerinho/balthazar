@@ -66,7 +66,7 @@ pub fn goal_not_found() -> AppError {
 async fn hydrate(conn: &mut DbHandle<'_>, row: GoalRow) -> sqlx::Result<Goal> {
     let accounts = accounts_of(&mut *conn, row.id).await?;
     let allocations = crate::db::query_as::<Allocation>(crate::db::sql!(
-        "SELECT ticker, monthly_amount FROM goal_allocation WHERE goal_id = $1 ORDER BY id"
+        "SELECT ticker, monthly_amount FROM goal_allocation WHERE goal_id = ?1 ORDER BY id"
     ))
     .bind(row.id)
     .fetch_all(&mut *conn)
@@ -92,7 +92,7 @@ async fn hydrate(conn: &mut DbHandle<'_>, row: GoalRow) -> sqlx::Result<Goal> {
 async fn accounts_of(conn: &mut DbHandle<'_>, goal_id: i64) -> sqlx::Result<Vec<Account>> {
     crate::db::query_as::<Account>(&format!(
         "SELECT {ACCOUNT_COLUMNS} FROM account a JOIN goal_account ga ON ga.account_id = a.id \
-         WHERE ga.goal_id = $1 AND a.deleted_at IS NULL ORDER BY a.created_at, a.id"
+         WHERE ga.goal_id = ?1 AND a.deleted_at IS NULL ORDER BY a.created_at, a.id"
     ))
     .bind(goal_id)
     .fetch_all(conn)
@@ -102,7 +102,7 @@ async fn accounts_of(conn: &mut DbHandle<'_>, goal_id: i64) -> sqlx::Result<Vec<
 /// findByIdAndMemberId.
 pub async fn find(conn: &mut DbHandle<'_>, id: i64, member_id: i64) -> sqlx::Result<Option<Goal>> {
     let row: Option<GoalRow> = crate::db::query_as::<GoalRow>(&format!(
-        "SELECT {GOAL_COLUMNS} FROM goal WHERE id = $1 AND member_id = $2"
+        "SELECT {GOAL_COLUMNS} FROM goal WHERE id = ?1 AND member_id = ?2"
     ))
     .bind(id)
     .bind(member_id)
@@ -124,7 +124,7 @@ async fn hydrate_all(
     }
     let goal_ids: Vec<i64> = rows.iter().map(|r| r.id).collect();
     let link_rows: Vec<(i64, i64)> = crate::db::query_as(crate::db::sql!(
-        "SELECT goal_id, account_id FROM goal_account WHERE goal_id = ANY($1)"
+        "SELECT goal_id, account_id FROM goal_account WHERE goal_id IN (SELECT value FROM json_each(?1))"
     ))
     .bind(&goal_ids)
     .fetch_all(&mut *conn)
@@ -156,7 +156,7 @@ async fn hydrate_all(
     if load_allocations {
         let alloc_rows: Vec<(i64, String, Decimal)> = crate::db::query_as(crate::db::sql!(
             "SELECT goal_id, ticker, monthly_amount FROM goal_allocation \
-             WHERE goal_id = ANY($1) ORDER BY goal_id, id"
+             WHERE goal_id IN (SELECT value FROM json_each(?1)) ORDER BY goal_id, id"
         ))
         .bind(&goal_ids)
         .fetch_all(&mut *conn)
@@ -205,7 +205,7 @@ async fn hydrate_all(
 /// findAllByMemberIdOrderByCreatedAtAsc, batched across goal_account, account, and goal_allocation.
 pub async fn find_all(conn: &mut DbHandle<'_>, member_id: i64) -> sqlx::Result<Vec<Goal>> {
     let rows: Vec<GoalRow> = crate::db::query_as::<GoalRow>(&format!(
-        "SELECT {GOAL_COLUMNS} FROM goal WHERE member_id = $1 ORDER BY created_at, id"
+        "SELECT {GOAL_COLUMNS} FROM goal WHERE member_id = ?1 ORDER BY created_at, id"
     ))
     .bind(member_id)
     .fetch_all(&mut *conn)
@@ -217,7 +217,7 @@ pub async fn find_all(conn: &mut DbHandle<'_>, member_id: i64) -> sqlx::Result<V
 pub async fn find_all_savings(conn: &mut DbHandle<'_>, member_id: i64) -> sqlx::Result<Vec<Goal>> {
     let rows: Vec<GoalRow> = crate::db::query_as::<GoalRow>(&format!(
         "SELECT {GOAL_COLUMNS} FROM goal \
-         WHERE member_id = $1 AND type <> 'RECURRING_INVESTMENT' \
+         WHERE member_id = ?1 AND type <> 'RECURRING_INVESTMENT' \
          ORDER BY created_at, id"
     ))
     .bind(member_id)
@@ -231,7 +231,7 @@ pub async fn insert(conn: &mut DbHandle<'_>, goal: &Goal, now: DateTime<Utc>) ->
     let id: i64 = crate::db::query_scalar::<i64>(
         crate::db::sql!("INSERT INTO goal (member_id, name, type, target_amount, deadline, monthly_amount, expected_return, \
          start_date, end_date, history_start_month, created_at, updated_at) \
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $11) RETURNING id"),
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?11) RETURNING id"),
     )
     .bind(goal.member_id)
     .bind(&goal.name)
@@ -253,9 +253,9 @@ pub async fn insert(conn: &mut DbHandle<'_>, goal: &Goal, now: DateTime<Utc>) ->
 /// Writes every column of the goal and replaces its accounts and split.
 pub async fn update(conn: &mut DbHandle<'_>, goal: &Goal, now: DateTime<Utc>) -> sqlx::Result<()> {
     crate::db::query(
-        crate::db::sql!("UPDATE goal SET name = $2, type = $3, target_amount = $4, deadline = $5, monthly_amount = $6, \
-         expected_return = $7, start_date = $8, end_date = $9, history_start_month = $10, updated_at = $11 \
-         WHERE id = $1"),
+        crate::db::sql!("UPDATE goal SET name = ?2, type = ?3, target_amount = ?4, deadline = ?5, monthly_amount = ?6, \
+         expected_return = ?7, start_date = ?8, end_date = ?9, history_start_month = ?10, updated_at = ?11 \
+         WHERE id = ?1"),
     )
     .bind(goal.id)
     .bind(&goal.name)
@@ -280,14 +280,14 @@ async fn replace_links(
     now: DateTime<Utc>,
 ) -> sqlx::Result<()> {
     crate::db::query(crate::db::sql!(
-        "DELETE FROM goal_account WHERE goal_id = $1"
+        "DELETE FROM goal_account WHERE goal_id = ?1"
     ))
     .bind(goal_id)
     .execute(&mut *conn)
     .await?;
     for account in &goal.accounts {
         crate::db::query(crate::db::sql!(
-            "INSERT INTO goal_account (goal_id, account_id) VALUES ($1, $2)"
+            "INSERT INTO goal_account (goal_id, account_id) VALUES (?1, ?2)"
         ))
         .bind(goal_id)
         .bind(account.id)
@@ -295,7 +295,7 @@ async fn replace_links(
         .await?;
     }
     crate::db::query(crate::db::sql!(
-        "DELETE FROM goal_allocation WHERE goal_id = $1"
+        "DELETE FROM goal_allocation WHERE goal_id = ?1"
     ))
     .bind(goal_id)
     .execute(&mut *conn)
@@ -303,7 +303,7 @@ async fn replace_links(
     for line in &goal.allocations {
         crate::db::query(crate::db::sql!(
             "INSERT INTO goal_allocation (goal_id, ticker, monthly_amount, created_at, updated_at) \
-             VALUES ($1, $2, $3, $4, $4)"
+             VALUES (?1, ?2, ?3, ?4, ?4)"
         ))
         .bind(goal_id)
         .bind(&line.ticker)
@@ -322,7 +322,7 @@ pub async fn set_history_start(
     now: DateTime<Utc>,
 ) -> sqlx::Result<()> {
     crate::db::query(crate::db::sql!(
-        "UPDATE goal SET history_start_month = $2, updated_at = $3 WHERE id = $1"
+        "UPDATE goal SET history_start_month = ?2, updated_at = ?3 WHERE id = ?1"
     ))
     .bind(goal_id)
     .bind(month)
@@ -334,7 +334,7 @@ pub async fn set_history_start(
 
 /// The goal row and everything hanging off it (ON DELETE CASCADE).
 pub async fn delete(db: impl DbExec<'_>, goal_id: i64) -> sqlx::Result<()> {
-    crate::db::query(crate::db::sql!("DELETE FROM goal WHERE id = $1"))
+    crate::db::query(crate::db::sql!("DELETE FROM goal WHERE id = ?1"))
         .bind(goal_id)
         .execute(db)
         .await
@@ -364,7 +364,7 @@ pub async fn month_amounts(
     goal_id: i64,
 ) -> sqlx::Result<HashMap<String, Decimal>> {
     let rows: Vec<(String, Decimal)> = crate::db::query_as::<(String, Decimal)>(&format!(
-        "SELECT year_month, amount FROM {} WHERE goal_id = $1",
+        "SELECT year_month, amount FROM {} WHERE goal_id = ?1",
         table.name()
     ))
     .bind(goal_id)
@@ -383,7 +383,7 @@ pub async fn month_amounts_for_goals(
         return Ok(HashMap::new());
     }
     let rows: Vec<(i64, String, Decimal)> = crate::db::query_as(&format!(
-        "SELECT goal_id, year_month, amount FROM {} WHERE goal_id = ANY($1)",
+        "SELECT goal_id, year_month, amount FROM {} WHERE goal_id IN (SELECT value FROM json_each(?1))",
         table.name()
     ))
     .bind(goal_ids)
@@ -404,7 +404,7 @@ pub async fn month_amount(
     year_month: &str,
 ) -> sqlx::Result<Option<Decimal>> {
     crate::db::query_scalar::<Decimal>(&format!(
-        "SELECT amount FROM {} WHERE goal_id = $1 AND year_month = $2",
+        "SELECT amount FROM {} WHERE goal_id = ?1 AND year_month = ?2",
         table.name()
     ))
     .bind(goal_id)
@@ -424,7 +424,7 @@ pub async fn set_month_amount(
 ) -> sqlx::Result<()> {
     let query = match table {
         MonthTable::Override => crate::db::query(crate::db::sql!(
-            "INSERT INTO goal_month_override (goal_id, year_month, amount) VALUES ($1, $2, $3) \
+            "INSERT INTO goal_month_override (goal_id, year_month, amount) VALUES (?1, ?2, ?3) \
              ON CONFLICT (goal_id, year_month) DO UPDATE SET amount = EXCLUDED.amount"
         ))
         .bind(goal_id)
@@ -432,7 +432,7 @@ pub async fn set_month_amount(
         .bind(amount),
         MonthTable::Manual => crate::db::query(crate::db::sql!(
             "INSERT INTO goal_manual_contribution (goal_id, year_month, amount, member_id) \
-             VALUES ($1, $2, $3, $4) \
+             VALUES (?1, ?2, ?3, ?4) \
              ON CONFLICT (goal_id, year_month) DO UPDATE SET amount = EXCLUDED.amount"
         ))
         .bind(goal_id)
@@ -450,7 +450,7 @@ pub async fn delete_month_amount(
     year_month: &str,
 ) -> sqlx::Result<()> {
     crate::db::query(&format!(
-        "DELETE FROM {} WHERE goal_id = $1 AND year_month = $2",
+        "DELETE FROM {} WHERE goal_id = ?1 AND year_month = ?2",
         table.name()
     ))
     .bind(goal_id)

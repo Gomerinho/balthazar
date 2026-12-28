@@ -13,7 +13,7 @@ pub async fn find_by_member<'e>(
     member_id: i64,
 ) -> sqlx::Result<Vec<AccountDisplayPref>> {
     crate::db::query_as(&format!(
-        "SELECT {COLUMNS} FROM account_display_pref WHERE member_id = $1 ORDER BY id"
+        "SELECT {COLUMNS} FROM account_display_pref WHERE member_id = ?1 ORDER BY id"
     ))
     .bind(member_id)
     .fetch_all(db)
@@ -26,7 +26,7 @@ pub async fn find_by_member_and_account<'e>(
     account_id: i64,
 ) -> sqlx::Result<Option<AccountDisplayPref>> {
     crate::db::query_as(&format!(
-        "SELECT {COLUMNS} FROM account_display_pref WHERE member_id = $1 AND account_id = $2"
+        "SELECT {COLUMNS} FROM account_display_pref WHERE member_id = ?1 AND account_id = ?2"
     ))
     .bind(member_id)
     .bind(account_id)
@@ -47,11 +47,11 @@ pub async fn upsert<'e>(
 ) -> sqlx::Result<()> {
     crate::db::query(
         crate::db::sql!("INSERT INTO account_display_pref (account_id, member_id, list_position, list_collapsed, dashboard_pinned, created_at, updated_at) \
-         VALUES ($1, $2, $3, COALESCE($4, FALSE), COALESCE($5, FALSE), $6, $6) \
+         VALUES (?1, ?2, ?3, COALESCE(?4, FALSE), COALESCE(?5, FALSE), ?6, ?6) \
          ON CONFLICT (account_id, member_id) DO UPDATE SET \
-         list_position = COALESCE($3, account_display_pref.list_position), \
-         list_collapsed = COALESCE($4, account_display_pref.list_collapsed), \
-         dashboard_pinned = COALESCE($5, account_display_pref.dashboard_pinned), updated_at = EXCLUDED.updated_at"),
+         list_position = COALESCE(?3, account_display_pref.list_position), \
+         list_collapsed = COALESCE(?4, account_display_pref.list_collapsed), \
+         dashboard_pinned = COALESCE(?5, account_display_pref.dashboard_pinned), updated_at = EXCLUDED.updated_at"),
     )
     .bind(account_id)
     .bind(member_id)
@@ -71,7 +71,7 @@ pub async fn clear_positions<'e>(
     at: DateTime<Utc>,
 ) -> sqlx::Result<()> {
     crate::db::query(crate::db::sql!(
-        "UPDATE account_display_pref SET list_position = NULL, updated_at = $2 WHERE member_id = $1"
+        "UPDATE account_display_pref SET list_position = NULL, updated_at = ?2 WHERE member_id = ?1"
     ))
     .bind(member_id)
     .bind(at)

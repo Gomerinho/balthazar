@@ -1,7 +1,6 @@
 //! The ledger's rows and enums, as the Java entities in com.picsou.model map them.
 //!
-//! Enums are stored as their Java names. Two are native PostgreSQL enums (account_type,
-//! category_kind): queries select them as `::text` and bind them with a cast.
+//! Enums are stored as their Java names.
 
 use chrono::{DateTime, NaiveDate, Utc};
 use rust_decimal::Decimal;
@@ -388,14 +387,14 @@ impl Account {
     }
 }
 
-pub(crate) const ACCOUNT_COLUMNS: &str = "a.id, a.member_id, a.name, a.type::text AS type, a.provider, a.currency, \
+pub(crate) const ACCOUNT_COLUMNS: &str = "a.id, a.member_id, a.name, a.type AS type, a.provider, a.currency, \
     a.current_balance, a.cash_balance, a.last_synced_at, a.payment_due_amount, a.payment_due_date, a.card_nature, \
     a.reward_points, a.external_account_id, a.is_manual, a.color, a.iban, a.ticker, a.logo_url, a.logo_key, \
     a.institution_name, a.institution_domain, a.requisition_id, a.opened_at, a.provider_invested_eur, \
     a.provider_paid_in_eur, a.scheduled_payment_eur, a.scheduled_payment_cadence, a.deleted_at, \
     a.parent_account_id, a.hidden, a.tracked_isin, a.created_at, a.updated_at";
 
-pub(crate) const ACCOUNT_RETURNING: &str = "id, member_id, name, type::text AS type, provider, currency, \
+pub(crate) const ACCOUNT_RETURNING: &str = "id, member_id, name, type AS type, provider, currency, \
     current_balance, cash_balance, last_synced_at, payment_due_amount, payment_due_date, card_nature, \
     reward_points, external_account_id, is_manual, color, iban, ticker, logo_url, logo_key, \
     institution_name, institution_domain, requisition_id, opened_at, provider_invested_eur, \
@@ -717,10 +716,10 @@ pub struct Category {
     pub sort_order: i32,
 }
 
-pub(crate) const CATEGORY_COLUMNS: &str = "c.id, c.member_id, c.parent_id, c.name, c.slug, c.kind::text AS kind, \
+pub(crate) const CATEGORY_COLUMNS: &str = "c.id, c.member_id, c.parent_id, c.name, c.slug, c.kind AS kind, \
     c.color, c.icon, c.is_default, c.archived, c.sort_order";
 
-pub(crate) const CATEGORY_RETURNING: &str = "id, member_id, parent_id, name, slug, kind::text AS kind, \
+pub(crate) const CATEGORY_RETURNING: &str = "id, member_id, parent_id, name, slug, kind AS kind, \
     color, icon, is_default, archived, sort_order";
 
 #[derive(Debug, Clone, PartialEq, crate::db::DbFromRow)]

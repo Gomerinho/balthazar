@@ -313,7 +313,7 @@ fn prepare_transactions(
 
 /// The loan details the schedule can use, or None: an odd field never fails the sync, the loan
 /// is still imported and only its debt is left as it was. An amount the debt columns cannot hold
-/// counts as odd, since PostgreSQL would refuse it and roll the whole import back.
+/// counts as odd.
 fn usable_loan(bank: &Bank, loan: Option<LoanDetails>) -> Option<UsableLoan> {
     let loan = loan?;
     let bound: Decimal = DEBT_AMOUNT_BOUND.parse().expect("debt bound");

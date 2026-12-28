@@ -295,7 +295,7 @@ pub async fn integration_effectively_enabled(
     if integration_enabled(state, key).await? {
         return Ok(true);
     }
-    let sidecar_active = "SELECT count(*) FROM sidecar_session WHERE bank = $1 AND is_active";
+    let sidecar_active = "SELECT count(*) FROM sidecar_session WHERE bank = ?1 AND is_active";
     Ok(match key {
         "enablebanking" => {
             let eb = EnableBankingSettings::new(state);
@@ -307,7 +307,7 @@ pub async fn integration_effectively_enabled(
         "traderepublic" => {
             count(
                 state,
-                "SELECT count(*) FROM sidecar_session WHERE bank = $1",
+                "SELECT count(*) FROM sidecar_session WHERE bank = ?1",
                 Some("TRADE_REPUBLIC"),
                 None,
             )
@@ -319,7 +319,7 @@ pub async fn integration_effectively_enabled(
         "boursobank" => count(state, sidecar_active, Some("BOURSO"), None).await? > 0,
         "fortuneo" => count(
             state,
-            "SELECT count(*) FROM sidecar_session WHERE bank = $1 AND member_id = $2 AND is_active",
+            "SELECT count(*) FROM sidecar_session WHERE bank = ?1 AND member_id = ?2 AND is_active",
             Some("FORTUNEO"),
             Some(member_id),
         )
@@ -328,7 +328,7 @@ pub async fn integration_effectively_enabled(
         "lbp" => {
             count(
                 state,
-                "SELECT count(*) FROM lbp_session WHERE member_id = $1 AND is_active",
+                "SELECT count(*) FROM lbp_session WHERE member_id = ?1 AND is_active",
                 None,
                 Some(member_id),
             )

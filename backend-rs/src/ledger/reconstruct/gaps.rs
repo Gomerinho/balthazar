@@ -243,7 +243,7 @@ async fn line_prices(
         .into_iter()
         .collect();
     let rows: Vec<(String, NaiveDate)> = crate::db::query_as(crate::db::sql!(
-        "SELECT ticker, MAX(date) FROM price_snapshot WHERE ticker = ANY($1) GROUP BY ticker"
+        "SELECT ticker, MAX(date) FROM price_snapshot WHERE ticker IN (SELECT value FROM json_each(?1)) GROUP BY ticker"
     ))
     .bind(&keys)
     .fetch_all(&mut *conn)
@@ -278,7 +278,7 @@ async fn line_prices(
             .into_iter()
             .collect();
         let rows: Vec<(String, NaiveDate)> = crate::db::query_as(crate::db::sql!(
-            "SELECT ticker, date FROM price_snapshot WHERE ticker = ANY($1)"
+            "SELECT ticker, date FROM price_snapshot WHERE ticker IN (SELECT value FROM json_each(?1))"
         ))
         .bind(&spaced_keys)
         .fetch_all(&mut *conn)

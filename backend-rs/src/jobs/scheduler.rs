@@ -302,7 +302,7 @@ pub async fn refresh_dividend_history_pass(state: &AppState) -> AppResult<usize>
         HashSet::new()
     } else {
         let rows: Vec<String> = crate::db::query_scalar(crate::db::sql!(
-            "SELECT ticker FROM security_profile WHERE isin IS NOT NULL AND upper(ticker) = ANY($1)"
+            "SELECT ticker FROM security_profile WHERE isin IS NOT NULL AND upper(ticker) IN (SELECT value FROM json_each(?1))"
         ))
         .bind(&wanted)
         .fetch_all(&state.db)

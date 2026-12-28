@@ -6,6 +6,7 @@
 //!   honoring `#[db(rename_all = "...")]`
 //!   and per-variant `rename = "..."`.
 //! - `sql!("...")`: the same literal, refused at compile time when SQLite cannot prepare it.
+//! - `migrations!()`: every migration script, found in its folder.
 
 mod sql;
 
@@ -492,6 +493,23 @@ pub fn sql(input: TokenStream) -> TokenStream {
     match sql::check(&literal.value()) {
         Ok(()) => quote!(#literal).into(),
         Err(message) => syn::Error::new(literal.span(), format!("SQL: {message}"))
+            .to_compile_error()
+            .into(),
+    }
+}
+
+/// `&[(version, description, script)]` for `schema.sql` and every file of `migrations/`, by number.
+#[proc_macro]
+pub fn migrations(_: TokenStream) -> TokenStream {
+    match sql::broken_schema().map_or_else(sql::scripts, Err) {
+        Ok(scripts) => {
+            let entries = scripts.iter().map(|(version, description, path)| {
+                let version = version.to_string();
+                quote!((#version, #description, include_str!(#path)))
+            });
+            quote!(&[#(#entries),*]).into()
+        }
+        Err(message) => syn::Error::new(Span::call_site(), message)
             .to_compile_error()
             .into(),
     }

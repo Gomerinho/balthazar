@@ -1,4 +1,4 @@
-//! FamilyMemberRepository: member lookups and the per-member write lock syncs serialize on.
+//! FamilyMemberRepository: member lookups.
 
 use super::model::FamilyMember;
 use crate::db::DbExec;
@@ -8,7 +8,7 @@ const COLUMNS: &str = "id, display_name, avatar_color, is_managed, created_at";
 
 pub async fn find_by_id<'e>(db: impl DbExec<'e>, id: i64) -> sqlx::Result<Option<FamilyMember>> {
     crate::db::query_as(&format!(
-        "SELECT {COLUMNS} FROM family_member WHERE id = $1"
+        "SELECT {COLUMNS} FROM family_member WHERE id = ?1"
     ))
     .bind(id)
     .fetch_optional(db)
@@ -30,38 +30,23 @@ pub async fn find_by_managed<'e>(
     managed: bool,
 ) -> sqlx::Result<Vec<FamilyMember>> {
     crate::db::query_as(&format!(
-        "SELECT {COLUMNS} FROM family_member WHERE is_managed = $1 ORDER BY id"
+        "SELECT {COLUMNS} FROM family_member WHERE is_managed = ?1 ORDER BY id"
     ))
     .bind(managed)
     .fetch_all(db)
     .await
 }
 
-/// SidecarSyncTemplate.lockMember: lock, or the 404 "Family member not found".
-pub async fn lock_or_throw<'e>(db: impl DbExec<'e>, member_id: i64) -> AppResult<FamilyMember> {
-    lock(db, member_id)
+/// The member, or the 404 "Family member not found".
+pub async fn find_or_throw<'e>(db: impl DbExec<'e>, member_id: i64) -> AppResult<FamilyMember> {
+    find(db, member_id)
         .await?
         .ok_or_else(|| AppError::NotFound("Family member not found".to_owned()))
 }
 
-/// The lock an insert that refers to the member takes, taken early: a sync holds the member
-/// ([`lock`]) before it writes accounts, so a request that locks an account and then inserts such a
-/// row calls this first.
-pub async fn lock_shared<'e>(db: impl DbExec<'e>, member_id: i64) -> sqlx::Result<()> {
-    crate::db::query(crate::db::sql!(
-        "SELECT id FROM family_member WHERE id = $1 FOR KEY SHARE"
-    ))
-    .bind(member_id)
-    .execute(db)
-    .await?;
-    Ok(())
-}
-
-/// findByIdForUpdate: row-locks the member until the transaction ends, so two syncs (or a sync
-/// and an account deletion) of one member never interleave their writes.
-pub async fn lock<'e>(db: impl DbExec<'e>, member_id: i64) -> sqlx::Result<Option<FamilyMember>> {
+pub async fn find<'e>(db: impl DbExec<'e>, member_id: i64) -> sqlx::Result<Option<FamilyMember>> {
     crate::db::query_as(&format!(
-        "SELECT {COLUMNS} FROM family_member WHERE id = $1 FOR UPDATE"
+        "SELECT {COLUMNS} FROM family_member WHERE id = ?1"
     ))
     .bind(member_id)
     .fetch_optional(db)

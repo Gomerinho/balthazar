@@ -842,7 +842,7 @@ pub async fn account_needs_of_member(
 ) -> sqlx::Result<PriceNeeds> {
     let stored: Vec<(String, Option<String>)> = crate::db::query_as(crate::db::sql!(
         "SELECT DISTINCT a.currency, a.ticker FROM account a \
-         WHERE a.member_id = $1 AND a.deleted_at IS NULL AND a.external_account_id IS NOT NULL"
+         WHERE a.member_id = ?1 AND a.deleted_at IS NULL AND a.external_account_id IS NOT NULL"
     ))
     .bind(member_id)
     .fetch_all(&mut *conn)
@@ -866,7 +866,7 @@ pub async fn currency_needs_of_account(
 ) -> sqlx::Result<PriceNeeds> {
     let currencies: Vec<String> = crate::db::query_scalar(crate::db::sql!(
         "SELECT DISTINCT native_currency FROM \"transaction\" \
-         WHERE account_id = $1 AND native_currency IS NOT NULL"
+         WHERE account_id = ?1 AND native_currency IS NOT NULL"
     ))
     .bind(account.id)
     .fetch_all(&mut *conn)
@@ -887,10 +887,10 @@ pub async fn currency_needs_of_member(
     member_id: i64,
 ) -> sqlx::Result<PriceNeeds> {
     let currencies: Vec<String> = crate::db::query_scalar(crate::db::sql!(
-        "SELECT DISTINCT a.currency FROM account a WHERE a.member_id = $1 \
+        "SELECT DISTINCT a.currency FROM account a WHERE a.member_id = ?1 \
          UNION SELECT DISTINCT t.native_currency FROM \"transaction\" t \
          JOIN account a ON a.id = t.account_id \
-         WHERE a.member_id = $1 AND t.native_currency IS NOT NULL"
+         WHERE a.member_id = ?1 AND t.native_currency IS NOT NULL"
     ))
     .bind(member_id)
     .fetch_all(&mut *conn)

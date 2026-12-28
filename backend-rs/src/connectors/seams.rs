@@ -97,7 +97,7 @@ impl RecordedSecurityIdentities {
     ) {
         let outcome = crate::db::query(
             crate::db::sql!("INSERT INTO security_profile (ticker, asset_type, isin, status, created_at, updated_at) \
-             VALUES ($1, 'UNKNOWN', $2, 'NEVER_FETCHED', $3, $3) \
+             VALUES (?1, 'UNKNOWN', ?2, 'NEVER_FETCHED', ?3, ?3) \
              ON CONFLICT (ticker) DO UPDATE SET isin = EXCLUDED.isin, updated_at = EXCLUDED.updated_at \
              WHERE security_profile.isin IS NULL"),
         )
@@ -350,7 +350,7 @@ pub struct SyncedFund {
 }
 
 /// ScpiFundReconciler and ScpiPositionService.applySyncedPosition (track T4), as the CORUM and
-/// Sofidy syncs call them: in the sync's own transaction, after the member row lock.
+/// Sofidy syncs call them: in the sync's own transaction.
 #[async_trait]
 pub trait ScpiFunds: Send + Sync {
     /// reconcile: the outcome per fund code, in snapshot order, then the funds no longer listed.
@@ -411,7 +411,7 @@ impl SavingsAutoConfig for RegulatedSavingsDefaults {
         // ON CONFLICT, not insert-and-catch: a violation would abort the sync's transaction.
         let inserted = crate::db::query(
             crate::db::sql!("INSERT INTO savings_interest_config (account_id, product, annual_rate, rate_basis, ceiling) \
-             VALUES ($1, $2::savings_product, $3, 'NET'::rate_basis, $4) \
+             VALUES (?1, ?2, ?3, 'NET', ?4) \
              ON CONFLICT (account_id) DO NOTHING"),
         )
         .bind(account_id)

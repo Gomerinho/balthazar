@@ -129,11 +129,11 @@ pub async fn leave_paypal_copies_out_of_budget(
         (
             out,
             "UPDATE \"transaction\" SET budget_neutral = true \
-             WHERE id = ANY($1) AND is_manual = false AND category_manual = false",
+             WHERE id IN (SELECT value FROM json_each(?1)) AND is_manual = false AND category_manual = false",
         ),
         (
             back,
-            "UPDATE \"transaction\" SET budget_neutral = false WHERE id = ANY($1)",
+            "UPDATE \"transaction\" SET budget_neutral = false WHERE id IN (SELECT value FROM json_each(?1))",
         ),
     ] {
         if !ids.is_empty() {

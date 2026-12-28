@@ -208,7 +208,7 @@ async fn try_sync(
     prefetch_rates(state, &jars, member_id).await?;
     let mut tx = state.db.begin().await?;
     // The connection first, then its accounts: the order an account deletion takes them in.
-    if !store::lock(&mut tx, connection.id).await? {
+    if !store::exists(&mut tx, connection.id).await? {
         return Err(WiseError::sync(
             "The Wise connection was removed during the sync.",
         ));

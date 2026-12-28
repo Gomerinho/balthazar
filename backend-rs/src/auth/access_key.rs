@@ -41,7 +41,7 @@ pub async fn validate(state: &AppState, raw: &str) -> Result<Option<ResolvedKey>
         return Ok(None);
     }
     let row: Option<KeyRow> = crate::db::query_as(
-        crate::db::sql!("SELECT id, created_by, key_hash, scopes, expires_at, revoked_at FROM access_key WHERE key_prefix = $1"),
+        crate::db::sql!("SELECT id, created_by, key_hash, scopes, expires_at, revoked_at FROM access_key WHERE key_prefix = ?1"),
     )
     .bind(&raw[..PREFIX_LENGTH])
     .fetch_optional(&state.db)
@@ -90,7 +90,7 @@ async fn record_usage(state: &AppState, key_id: i64, now: DateTime<Utc>) {
         touched.insert(key_id, now);
     }
     if let Err(e) = crate::db::query(crate::db::sql!(
-        "UPDATE access_key SET last_used_at = $1 WHERE id = $2"
+        "UPDATE access_key SET last_used_at = ?1 WHERE id = ?2"
     ))
     .bind(now)
     .bind(key_id)

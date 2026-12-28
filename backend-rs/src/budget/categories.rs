@@ -33,7 +33,7 @@ pub fn category_not_found() -> AppError {
 /// CategoryService.getOrThrow / requireCategory: the member's category or 404.
 pub async fn require<'e>(db: impl DbExec<'e>, id: i64, member_id: i64) -> AppResult<Category> {
     crate::db::query_as::<Category>(&format!(
-        "SELECT {CATEGORY_COLUMNS} FROM category c WHERE c.id = $1 AND c.member_id = $2"
+        "SELECT {CATEGORY_COLUMNS} FROM category c WHERE c.id = ?1 AND c.member_id = ?2"
     ))
     .bind(id)
     .bind(member_id)
@@ -150,7 +150,7 @@ async fn resolve_parent(
 
 async fn next_sort_order(state: &AppState, member_id: i64) -> AppResult<i32> {
     let max: Option<i32> = crate::db::query_scalar::<Option<i32>>(crate::db::sql!(
-        "SELECT MAX(sort_order) FROM category WHERE member_id = $1"
+        "SELECT MAX(sort_order) FROM category WHERE member_id = ?1"
     ))
     .bind(member_id)
     .fetch_one(&state.db)
@@ -172,8 +172,8 @@ pub async fn create(
     let now = state.clock.now();
     let category: Category = crate::db::query_as::<Category>(
         crate::db::sql!("INSERT INTO category (member_id, parent_id, name, kind, color, icon, is_default, archived, \
-         sort_order, created_at, updated_at) VALUES ($1, $2, $3, $4::category_kind, $5, $6, false, false, $7, $8, $8) \
-         RETURNING id, member_id, parent_id, name, slug, kind::text AS kind, color, icon, is_default, archived, sort_order"),
+         sort_order, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, false, false, ?7, ?8, ?8) \
+         RETURNING id, member_id, parent_id, name, slug, kind AS kind, color, icon, is_default, archived, sort_order"),
     )
     .bind(member_id)
     .bind(parent.map(|p| p.id))
@@ -192,10 +192,10 @@ pub async fn create(
 }
 
 async fn save<'e>(db: impl DbExec<'e>, c: &Category, now: DateTime<Utc>) -> sqlx::Result<()> {
-    crate::db::query(
-        crate::db::sql!("UPDATE category SET parent_id = $2, name = $3, kind = $4::category_kind, color = $5, icon = $6, \
-         archived = $7, sort_order = $8, updated_at = $9 WHERE id = $1"),
-    )
+    crate::db::query(crate::db::sql!(
+        "UPDATE category SET parent_id = ?2, name = ?3, kind = ?4, color = ?5, icon = ?6, \
+         archived = ?7, sort_order = ?8, updated_at = ?9 WHERE id = ?1"
+    ))
     .bind(c.id)
     .bind(c.parent_id)
     .bind(&c.name)
@@ -219,7 +219,7 @@ pub async fn update(
     let member_id = auth.member_id;
     let mut category = require(&state.db, id, member_id).await?;
     let has_children: bool = crate::db::query_scalar::<bool>(crate::db::sql!(
-        "SELECT EXISTS(SELECT 1 FROM category WHERE member_id = $1 AND parent_id = $2)"
+        "SELECT EXISTS(SELECT 1 FROM category WHERE member_id = ?1 AND parent_id = ?2)"
     ))
     .bind(member_id)
     .bind(id)

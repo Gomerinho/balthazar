@@ -50,7 +50,7 @@ pub async fn keys(
     }
     let rows: Vec<(i64, String)> = db::query_as::<(i64, String)>(&format!(
         "SELECT a.id, COALESCE({LINKED_TICKER}, a.tracked_isin) FROM account a \
-         WHERE a.id = ANY($1) AND a.tracked_isin IS NOT NULL \
+         WHERE a.id IN (SELECT value FROM json_each(?1)) AND a.tracked_isin IS NOT NULL \
          AND NOT EXISTS (SELECT 1 FROM account_holding h WHERE h.account_id = a.id)"
     ))
     .bind(&ids)
@@ -78,7 +78,7 @@ pub async fn tracked_tickers(
     }
     let rows: Vec<(i64, Option<String>)> = db::query_as::<(i64, Option<String>)>(&format!(
         "SELECT a.id, {LINKED_TICKER} FROM account a \
-         WHERE a.id = ANY($1) AND a.tracked_isin IS NOT NULL"
+         WHERE a.id IN (SELECT value FROM json_each(?1)) AND a.tracked_isin IS NOT NULL"
     ))
     .bind(&ids)
     .fetch_all(&mut *conn)
@@ -89,9 +89,9 @@ pub async fn tracked_tickers(
         .collect())
 }
 
-/// The smallest ticker linked to the ISIN bound as `$1`, other than the ISIN itself.
+/// The smallest ticker linked to the ISIN bound as `?1`, other than the ISIN itself.
 const LINKED_TICKER_OF: &str =
-    "SELECT min(sp.ticker) FROM security_profile sp WHERE sp.isin = $1 AND sp.ticker <> $1";
+    "SELECT min(sp.ticker) FROM security_profile sp WHERE sp.isin = ?1 AND sp.ticker <> ?1";
 
 /// Asks the resolver for the ticker of `isin`, bypassing its cache so a lookup that failed
 /// before is tried again, and, when it names one other than the ISIN itself, records the pair

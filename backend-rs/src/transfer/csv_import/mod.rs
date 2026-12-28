@@ -415,7 +415,7 @@ async fn import_cash(
         Some((from, to)) => {
             let held = crate::db::query_as::<(NaiveDate, Decimal, String)>(crate::db::sql!(
                 "SELECT date, amount, description FROM \"transaction\" \
-                 WHERE account_id = $1 AND date BETWEEN $2 AND $3 ORDER BY date, id"
+                 WHERE account_id = ?1 AND date BETWEEN ?2 AND ?3 ORDER BY date, id"
             ))
             .bind(account.id)
             .bind(from)
@@ -772,7 +772,7 @@ fn trade_currency_of(raw: Option<&str>, fallback: &str) -> String {
     fallback.to_owned()
 }
 
-/// Ensures a parsed trade figure fits PostgreSQL `NUMERIC(20, 8)` (12 integer digits, 8 decimals)
+/// Ensures a parsed trade figure fits its column (12 integer digits, 8 decimals)
 /// so an oversized CSV row is reported as a row error instead of aborting the whole commit.
 fn fit_numeric_20_8(value: Decimal) -> Result<Decimal, String> {
     let rounded = value.round_dp_with_strategy(ledger_lines::LEDGER_SCALE, HALF_UP);

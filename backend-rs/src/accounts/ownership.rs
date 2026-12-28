@@ -223,7 +223,7 @@ pub async fn replace_ownership(
         let m = member(&mut tx.as_handle(), member_id).await?;
         db::query(
             db::sql!("INSERT INTO account_ownership (account_id, member_id, share_percent, created_at, updated_at) \
-             VALUES ($1, $2, $3, $4, $4)"),
+             VALUES (?1, ?2, ?3, ?4, ?4)"),
         )
         .bind(id)
         .bind(member_id)

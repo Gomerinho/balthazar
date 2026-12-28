@@ -2,9 +2,7 @@
 //! LouveSyncService, the OAuth and MCP clients, the portfolio mapper and the client registry.
 //!
 //! Entry points for the scheduler and the member sync: service::resync_reporting (source
-//! "louve") and service::sync; for an account deletion, service::delete_connection_in. The
-//! account-deletion lock is the ledger's MemberRowLock: Java's lockMemberForAccountDeletion only
-//! locks the family_member row.
+//! "louve") and service::sync; for an account deletion, service::delete_connection_in.
 
 mod adapter;
 mod codes;

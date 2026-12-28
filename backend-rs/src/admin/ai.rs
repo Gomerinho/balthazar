@@ -291,11 +291,11 @@ pub async fn calls(
     // profiles so the diagnostic log never exposes an independent (or deleted) member's unshared
     // transaction labels, amounts, or categorization prompts.
     let items: Vec<AiCallLogResponse> = crate::db::query_as(
-        crate::db::sql!("SELECT id, created_at, member_id, transaction_id, merchant_label, batch_id::text AS batch_id, provider, model, prompt, \
+        crate::db::sql!("SELECT id, created_at, member_id, transaction_id, merchant_label, batch_id AS batch_id, provider, model, prompt, \
          response, prompt_tokens, completion_tokens, total_tokens, latency_ms, status, error, chosen_slug, \
          confidence, applied FROM ai_call_log \
          WHERE ai_call_log.member_id IS NULL \
-            OR ai_call_log.member_id = $1 \
+            OR ai_call_log.member_id = ?1 \
             OR EXISTS ( \
                 SELECT 1 FROM family_member m \
                 WHERE m.id = ai_call_log.member_id \
@@ -306,7 +306,7 @@ pub async fn calls(
                         AND (u.is_activated = true OR u.role = 'ADMIN' OR trim(u.password_hash) <> '') \
                   ) \
             ) \
-         ORDER BY created_at DESC LIMIT $2 OFFSET $3"),
+         ORDER BY created_at DESC LIMIT ?2 OFFSET ?3"),
     )
     .bind(viewer_member_id)
     .bind(i64::from(limit))
@@ -314,9 +314,9 @@ pub async fn calls(
     .fetch_all(&state.db)
     .await?;
     let (total, total_tokens): (i64, i64) = crate::db::query_as(
-        crate::db::sql!("SELECT count(*), COALESCE(sum(total_tokens), 0)::bigint FROM ai_call_log \
+        crate::db::sql!("SELECT count(*), COALESCE(sum(total_tokens), 0) FROM ai_call_log \
          WHERE ai_call_log.member_id IS NULL \
-            OR ai_call_log.member_id = $1 \
+            OR ai_call_log.member_id = ?1 \
             OR EXISTS ( \
                 SELECT 1 FROM family_member m \
                 WHERE m.id = ai_call_log.member_id \

@@ -499,7 +499,7 @@ pub async fn scpi_position_of(
     member_id: i64,
 ) -> sqlx::Result<Option<ScpiPosition>> {
     db::query_as(&format!(
-        "SELECT {SCPI_COLUMNS} FROM scpi_position WHERE account_id = $1 AND member_id = $2"
+        "SELECT {SCPI_COLUMNS} FROM scpi_position WHERE account_id = ?1 AND member_id = ?2"
     ))
     .bind(account_id)
     .bind(member_id)
@@ -516,7 +516,7 @@ async fn scpi_positions_of(
         return Ok(HashMap::new());
     }
     let rows: Vec<ScpiPosition> = db::query_as(&format!(
-        "SELECT {SCPI_COLUMNS} FROM scpi_position WHERE account_id = ANY($1)"
+        "SELECT {SCPI_COLUMNS} FROM scpi_position WHERE account_id IN (SELECT value FROM json_each(?1))"
     ))
     .bind(account_ids)
     .fetch_all(db)
@@ -613,7 +613,7 @@ pub async fn real_estate_of(
     account_id: i64,
 ) -> sqlx::Result<Option<RealEstateMetadata>> {
     db::query_as(&format!(
-        "SELECT {REAL_ESTATE_COLUMNS} FROM real_estate_metadata WHERE account_id = $1"
+        "SELECT {REAL_ESTATE_COLUMNS} FROM real_estate_metadata WHERE account_id = ?1"
     ))
     .bind(account_id)
     .fetch_optional(db)
@@ -629,7 +629,7 @@ async fn real_estate_of_accounts(
         return Ok(HashMap::new());
     }
     let rows: Vec<RealEstateMetadata> = db::query_as(&format!(
-        "SELECT {REAL_ESTATE_COLUMNS} FROM real_estate_metadata WHERE account_id = ANY($1)"
+        "SELECT {REAL_ESTATE_COLUMNS} FROM real_estate_metadata WHERE account_id IN (SELECT value FROM json_each(?1))"
     ))
     .bind(account_ids)
     .fetch_all(db)
@@ -647,7 +647,7 @@ pub async fn last_valued_at(
     account_id: i64,
 ) -> sqlx::Result<Option<NaiveDate>> {
     db::query_scalar(
-        db::sql!("SELECT valued_at FROM property_valuation WHERE account_id = $1 ORDER BY valued_at DESC LIMIT 1"),
+        db::sql!("SELECT valued_at FROM property_valuation WHERE account_id = ?1 ORDER BY valued_at DESC LIMIT 1"),
     )
     .bind(account_id)
     .fetch_optional(db)
@@ -663,7 +663,7 @@ async fn last_valued_at_of_accounts(
     }
     let rows: Vec<(i64, Option<NaiveDate>)> = db::query_as(db::sql!(
         "SELECT account_id, MAX(valued_at) FROM property_valuation \
-         WHERE account_id = ANY($1) GROUP BY account_id"
+         WHERE account_id IN (SELECT value FROM json_each(?1)) GROUP BY account_id"
     ))
     .bind(account_ids)
     .fetch_all(db)
@@ -688,10 +688,10 @@ async fn savings_config_of(
     db: impl DbExec<'_>,
     account_id: i64,
 ) -> sqlx::Result<Option<SavingsConfigDto>> {
-    db::query_as(
-        db::sql!("SELECT product::text AS product, annual_rate, rate_basis::text AS rate_basis, tax_rate_pct, ceiling \
-         FROM savings_interest_config WHERE account_id = $1"),
-    )
+    db::query_as(db::sql!(
+        "SELECT product AS product, annual_rate, rate_basis AS rate_basis, tax_rate_pct, ceiling \
+         FROM savings_interest_config WHERE account_id = ?1"
+    ))
     .bind(account_id)
     .fetch_optional(db)
     .await
@@ -713,8 +713,8 @@ async fn savings_configs_of_accounts(
         return Ok(HashMap::new());
     }
     let rows: Vec<SavingsConfigRow> = db::query_as(db::sql!(
-        "SELECT account_id, product::text AS product, annual_rate, rate_basis::text AS rate_basis, \
-         tax_rate_pct, ceiling FROM savings_interest_config WHERE account_id = ANY($1)"
+        "SELECT account_id, product AS product, annual_rate, rate_basis AS rate_basis, \
+         tax_rate_pct, ceiling FROM savings_interest_config WHERE account_id IN (SELECT value FROM json_each(?1))"
     ))
     .bind(account_ids)
     .fetch_all(db)

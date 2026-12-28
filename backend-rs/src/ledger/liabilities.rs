@@ -16,7 +16,7 @@ pub async fn debt_of_account<'e>(
     account_id: i64,
 ) -> sqlx::Result<Option<Debt>> {
     crate::db::query_as(&format!(
-        "SELECT {DEBT_COLUMNS} FROM debt WHERE account_id = $1"
+        "SELECT {DEBT_COLUMNS} FROM debt WHERE account_id = ?1"
     ))
     .bind(account_id)
     .fetch_optional(db)
@@ -31,7 +31,7 @@ pub async fn debts_of_accounts<'e>(
         return Ok(Vec::new());
     }
     crate::db::query_as(&format!(
-        "SELECT {DEBT_COLUMNS} FROM debt WHERE account_id = ANY($1) ORDER BY id"
+        "SELECT {DEBT_COLUMNS} FROM debt WHERE account_id IN (SELECT value FROM json_each(?1)) ORDER BY id"
     ))
     .bind(account_ids)
     .fetch_all(db)
@@ -40,7 +40,7 @@ pub async fn debts_of_accounts<'e>(
 
 pub async fn debts_of_member<'e>(db: impl DbExec<'e>, member_id: i64) -> sqlx::Result<Vec<Debt>> {
     crate::db::query_as(&format!(
-        "SELECT {DEBT_COLUMNS} FROM debt WHERE member_id = $1 ORDER BY id"
+        "SELECT {DEBT_COLUMNS} FROM debt WHERE member_id = ?1 ORDER BY id"
     ))
     .bind(member_id)
     .fetch_all(db)
@@ -50,7 +50,7 @@ pub async fn debts_of_member<'e>(db: impl DbExec<'e>, member_id: i64) -> sqlx::R
 /// Debts whose repayments are debited from the account.
 pub async fn debts_linked_to<'e>(db: impl DbExec<'e>, account_id: i64) -> sqlx::Result<Vec<Debt>> {
     crate::db::query_as(&format!(
-        "SELECT {DEBT_COLUMNS} FROM debt WHERE linked_account_id = $1 ORDER BY id"
+        "SELECT {DEBT_COLUMNS} FROM debt WHERE linked_account_id = ?1 ORDER BY id"
     ))
     .bind(account_id)
     .fetch_all(db)
@@ -62,7 +62,7 @@ pub async fn peer_loan_terms_of_account<'e>(
     account_id: i64,
 ) -> sqlx::Result<Option<PeerLoanTerms>> {
     crate::db::query_as(&format!(
-        "SELECT {TERMS_COLUMNS} FROM peer_loan_terms t WHERE t.account_id = $1"
+        "SELECT {TERMS_COLUMNS} FROM peer_loan_terms t WHERE t.account_id = ?1"
     ))
     .bind(account_id)
     .fetch_optional(db)
@@ -76,7 +76,7 @@ pub async fn peer_loan_terms_of_member<'e>(
 ) -> sqlx::Result<Vec<PeerLoanTerms>> {
     crate::db::query_as(&format!(
         "SELECT {TERMS_COLUMNS} FROM peer_loan_terms t JOIN account a ON a.id = t.account_id \
-         WHERE a.member_id = $1 AND a.deleted_at IS NULL ORDER BY t.lent_at, t.id"
+         WHERE a.member_id = ?1 AND a.deleted_at IS NULL ORDER BY t.lent_at, t.id"
     ))
     .bind(member_id)
     .fetch_all(db)
@@ -89,7 +89,7 @@ pub async fn peer_loan_repayments_of_account<'e>(
     account_id: i64,
 ) -> sqlx::Result<Vec<PeerLoanRepayment>> {
     crate::db::query_as(&format!(
-        "SELECT {REPAYMENT_COLUMNS} FROM peer_loan_repayment r WHERE r.account_id = $1 ORDER BY r.paid_on, r.id"
+        "SELECT {REPAYMENT_COLUMNS} FROM peer_loan_repayment r WHERE r.account_id = ?1 ORDER BY r.paid_on, r.id"
     ))
     .bind(account_id)
     .fetch_all(db)
@@ -104,7 +104,7 @@ pub async fn peer_loan_terms_of_accounts<'e>(
         return Ok(Vec::new());
     }
     crate::db::query_as(&format!(
-        "SELECT {TERMS_COLUMNS} FROM peer_loan_terms t WHERE t.account_id = ANY($1) ORDER BY t.id"
+        "SELECT {TERMS_COLUMNS} FROM peer_loan_terms t WHERE t.account_id IN (SELECT value FROM json_each(?1)) ORDER BY t.id"
     ))
     .bind(account_ids)
     .fetch_all(db)
@@ -119,7 +119,7 @@ pub async fn peer_loan_repayments_of_accounts<'e>(
         return Ok(Vec::new());
     }
     crate::db::query_as(&format!(
-        "SELECT {REPAYMENT_COLUMNS} FROM peer_loan_repayment r WHERE r.account_id = ANY($1) ORDER BY r.paid_on, r.id"
+        "SELECT {REPAYMENT_COLUMNS} FROM peer_loan_repayment r WHERE r.account_id IN (SELECT value FROM json_each(?1)) ORDER BY r.paid_on, r.id"
     ))
     .bind(account_ids)
     .fetch_all(db)

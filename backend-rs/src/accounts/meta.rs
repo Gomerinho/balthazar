@@ -23,7 +23,7 @@ use crate::error::{AppError, AppResult};
 use crate::http::json::Path;
 use crate::ledger::model::{AccountType, Debt, ValuationMode};
 use crate::ledger::prices::PriceNeeds;
-use crate::ledger::{access, accounts, liabilities, loans, members, purchase_history, valuation};
+use crate::ledger::{access, accounts, liabilities, loans, purchase_history, valuation};
 
 static ENERGY_CLASS: LazyLock<regex::Regex> =
     LazyLock::new(|| regex::Regex::new("^[A-G]$").expect("regex"));
@@ -177,12 +177,8 @@ pub async fn update_real_estate(
     }
     prefetch_rate(&state, id, auth.member_id).await?;
     let mut tx = state.db.begin().await?;
-    // Only a first save inserts: a sync may hold a loan of this property, then want the member.
-    if real_estate_of(&mut tx, id).await?.is_none() {
-        members::lock_shared(&mut tx, auth.member_id).await?;
-    }
     let mut account =
-        super::scale::fixed(accounts::lock_or_throw(&mut tx, id, auth.member_id).await?);
+        super::scale::fixed(accounts::get_or_throw(&mut tx, id, auth.member_id).await?);
     let existing = real_estate_of(&mut tx, id).await?;
     let address_changed = existing.as_ref().is_none_or(|m| {
         m.address != req.address || m.postal_code != req.postal_code || m.city != req.city
@@ -298,9 +294,9 @@ async fn save_real_estate(
          insee_code, latitude, longitude, ban_id, geocode_score, geocoded_at, surface_area, land_area, \
          construction_year, rooms, bedrooms, bathrooms, floor_number, floors_total, has_elevator, garage_count, \
          parking_count, has_garden, has_terrace, has_balcony, energy_class, valuation_mode, rental_income, \
-         created_at, updated_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, \
-         $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28, $29, $30, $31, $32, $33, $34, $35, $36, $37, \
-         $38, $38) ON CONFLICT (account_id) DO UPDATE SET purchase_price = EXCLUDED.purchase_price, \
+         created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, \
+         ?17, ?18, ?19, ?20, ?21, ?22, ?23, ?24, ?25, ?26, ?27, ?28, ?29, ?30, ?31, ?32, ?33, ?34, ?35, ?36, ?37, \
+         ?38, ?38) ON CONFLICT (account_id) DO UPDATE SET purchase_price = EXCLUDED.purchase_price, \
          purchase_date = EXCLUDED.purchase_date, agency_fees = EXCLUDED.agency_fees, \
          notary_fees = EXCLUDED.notary_fees, works_cost = EXCLUDED.works_cost, \
          property_type = EXCLUDED.property_type, category = EXCLUDED.category, \
@@ -405,11 +401,7 @@ pub async fn update_debt(
     }
     prefetch_rate(&state, id, auth.member_id).await?;
     let mut tx = state.db.begin().await?;
-    // Only a first save inserts: a sync may hold the account of a known loan, then want the member.
-    if liabilities::debt_of_account(&mut tx, id).await?.is_none() {
-        members::lock_shared(&mut tx, auth.member_id).await?;
-    }
-    let account = super::scale::fixed(accounts::lock_or_throw(&mut tx, id, auth.member_id).await?);
+    let account = super::scale::fixed(accounts::get_or_throw(&mut tx, id, auth.member_id).await?);
     let existing = liabilities::debt_of_account(&mut tx, id).await?;
     // Member-scoped like every lookup here: a request-supplied id never escapes the member.
     let linked = match req.linked_account_id {
@@ -437,7 +429,7 @@ pub async fn update_debt(
     db::query(
         db::sql!("INSERT INTO debt (account_id, member_id, linked_account_id, borrowed_amount, interest_rate, \
          monthly_payment, lender_name, start_date, end_date, insurance_monthly, file_fees, created_at, updated_at) \
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $12) ON CONFLICT (account_id) DO UPDATE SET \
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?12) ON CONFLICT (account_id) DO UPDATE SET \
          linked_account_id = EXCLUDED.linked_account_id, borrowed_amount = EXCLUDED.borrowed_amount, \
          interest_rate = EXCLUDED.interest_rate, monthly_payment = EXCLUDED.monthly_payment, \
          lender_name = EXCLUDED.lender_name, start_date = EXCLUDED.start_date, end_date = EXCLUDED.end_date, \
@@ -638,7 +630,7 @@ async fn tombstone(
     };
     db::query(
         db::sql!("INSERT INTO scpi_provider_fund (member_id, provider, fund_code, ignored, created_at, updated_at) \
-         VALUES ($1, $2, $3, TRUE, $4, $4) ON CONFLICT (member_id, provider, fund_code) \
+         VALUES (?1, ?2, ?3, TRUE, ?4, ?4) ON CONFLICT (member_id, provider, fund_code) \
          DO UPDATE SET ignored = TRUE, updated_at = EXCLUDED.updated_at"),
     )
     .bind(member_id)
@@ -661,8 +653,8 @@ async fn clear_tombstone(
         return Ok(());
     }
     db::query(db::sql!(
-        "UPDATE scpi_provider_fund SET ignored = FALSE, updated_at = $4 \
-         WHERE member_id = $1 AND provider = $2 AND fund_code = $3 AND ignored"
+        "UPDATE scpi_provider_fund SET ignored = FALSE, updated_at = ?4 \
+         WHERE member_id = ?1 AND provider = ?2 AND fund_code = ?3 AND ignored"
     ))
     .bind(member_id)
     .bind(provider)
@@ -709,7 +701,7 @@ pub async fn detach_scpi_funds(
     .await?;
     db::query(
         db::sql!("UPDATE scpi_position SET corum_fund_code = NULL, sofidy_fund_code = NULL, louve_fund_code = NULL, \
-         updated_at = $2 WHERE id = $1"),
+         updated_at = ?2 WHERE id = ?1"),
     )
     .bind(p.id)
     .bind(at)
@@ -829,8 +821,8 @@ async fn save_scpi(db: impl DbExec<'_>, p: &ScpiPosition, at: DateTime<Utc>) -> 
         db::sql!("INSERT INTO scpi_position (account_id, member_id, isin, management_company, share_count, \
          subscription_price_eur, withdrawal_price_eur, dividend_policy, jouissance_date, valuation_status, \
          corum_fund_code, sofidy_fund_code, louve_fund_code, annual_distribution_per_share_eur, \
-         distribution_frequency, created_at, updated_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, \
-         $13, $14, $15, $16, $16) ON CONFLICT (account_id) DO UPDATE SET isin = EXCLUDED.isin, \
+         distribution_frequency, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, \
+         ?13, ?14, ?15, ?16, ?16) ON CONFLICT (account_id) DO UPDATE SET isin = EXCLUDED.isin, \
          management_company = EXCLUDED.management_company, share_count = EXCLUDED.share_count, \
          subscription_price_eur = EXCLUDED.subscription_price_eur, \
          withdrawal_price_eur = EXCLUDED.withdrawal_price_eur, dividend_policy = EXCLUDED.dividend_policy, \
@@ -913,7 +905,7 @@ impl PropertyValuer for ValuationDisabled {
             access::require_owner(&mut tx.as_handle(), account_id, member_id).await?,
         );
         let meta = db::query_as::<RealEstateMetadata>(&format!(
-            "SELECT {REAL_ESTATE_COLUMNS} FROM real_estate_metadata WHERE account_id = $1"
+            "SELECT {REAL_ESTATE_COLUMNS} FROM real_estate_metadata WHERE account_id = ?1"
         ))
         .bind(account_id)
         .fetch_optional(&mut tx)

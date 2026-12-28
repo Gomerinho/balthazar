@@ -435,7 +435,7 @@ async fn reject_stored_credentials(
     }
     let mut tx = state.db.begin().await?;
     // A newer login's password must survive an older rejection.
-    if let Some(mut current) = session::find_for_update(&mut tx, BANK, member_id)
+    if let Some(mut current) = session::find(&mut tx, BANK, member_id)
         .await?
         .filter(|s| s.encrypted_credentials.as_deref() == Some(encrypted))
     {

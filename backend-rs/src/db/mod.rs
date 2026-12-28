@@ -6,7 +6,6 @@ pub mod args;
 pub mod query;
 pub mod release_cli;
 pub mod row;
-pub mod schema;
 pub mod sqlite;
 
 pub use picsou_db_macros::{DbEnum, DbFromRow, sql};
@@ -32,7 +31,7 @@ pub(crate) fn values_list(rows: usize, columns: usize) -> String {
             if col > 1 {
                 sql.push(',');
             }
-            write!(sql, "${}", row * columns + col).unwrap();
+            write!(sql, "?{}", row * columns + col).unwrap();
         }
         sql.push(')');
     }
@@ -84,8 +83,7 @@ impl Db {
         DbHandle::Pool(self)
     }
 
-    /// Executes a raw SQL script (possibly containing multiple semicolon-separated statements),
-    /// translated by `db::sqlite::dialect`.
+    /// Executes a raw SQL script (possibly containing multiple semicolon-separated statements).
     pub async fn execute_batch(&self, sql: &str) -> Result<(), sqlx::Error> {
         match self {
             Self::Sqlite(sq) => sq.execute_batch(sql).await,

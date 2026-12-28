@@ -3,9 +3,6 @@
 //! own account. CORUM asks for no second factor, so a login stores the session and queues the
 //! import at once. With \`remember\`, the credentials are stored encrypted and a sync that finds
 //! its session expired logs in again with them, once, before reading.
-//!
-//! The account deletion lock (lockMemberForAccountDeletion) is the family_member row lock this
-//! sync takes, which is the ledger's default \`MemberRowLock\`.
 
 pub mod adapter;
 pub mod life;
@@ -182,7 +179,7 @@ pub async fn authenticate(
         None
     };
     let mut tx = state.db.begin().await?;
-    members::lock_or_throw(&mut tx, member_id).await?;
+    members::find_or_throw(&mut tx, member_id).await?;
     let removals = &state.connectors.removals;
     if removals.removed_since(sign_in, BANK.as_str(), member_id) {
         return Err(error(
@@ -268,7 +265,7 @@ fn expired(message: &str) -> SyncError {
 async fn reauthenticate_and_fetch(state: &AppState, job: &SyncJob) -> JobResult<Portfolio> {
     let current = {
         let mut tx = state.db.begin().await?;
-        let found = session::find_by_id_for_update(&mut tx, job.session_id, job.member_id).await?;
+        let found = session::find_by_id(&mut tx, job.session_id, job.member_id).await?;
         tx.commit().await?;
         found
     };
@@ -316,12 +313,11 @@ async fn reauthenticate_and_fetch(state: &AppState, job: &SyncJob) -> JobResult<
     Ok(adapter::fetch_portfolio(state, &new_state).await?)
 }
 
-/// Clears the job's stored credentials, under the member lock, if its session is still in flight.
+/// Clears the job's stored credentials if its session is still in flight.
 async fn clear_stored_credentials(state: &AppState, job: &SyncJob) -> JobResult<()> {
     let mut tx = state.db.begin().await?;
-    members::lock_or_throw(&mut tx, job.member_id).await?;
-    if let Some(mut current) =
-        session::find_by_id_for_update(&mut tx, job.session_id, job.member_id).await?
+    members::find_or_throw(&mut tx, job.member_id).await?;
+    if let Some(mut current) = session::find_by_id(&mut tx, job.session_id, job.member_id).await?
         && current.is_sync_in_flight()
     {
         current.encrypted_credentials = None;

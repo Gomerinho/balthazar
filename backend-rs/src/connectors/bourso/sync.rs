@@ -623,7 +623,7 @@ fn expired(message: &str) -> SyncError {
 async fn reauthenticate_and_fetch(state: &AppState, job: &SyncJob) -> JobResult<Fetched> {
     let current = {
         let mut tx = state.db.begin().await?;
-        let found = session::find_by_id_for_update(&mut tx, job.session_id, job.member_id).await?;
+        let found = session::find_by_id(&mut tx, job.session_id, job.member_id).await?;
         tx.commit().await?;
         found
     };
@@ -667,9 +667,7 @@ async fn reauthenticate_and_fetch(state: &AppState, job: &SyncJob) -> JobResult<
 
 async fn clear_stored_credentials(state: &AppState, job: &SyncJob) -> Result<(), JobError> {
     let mut tx = state.db.begin().await?;
-    if let Some(mut current) =
-        session::find_by_id_for_update(&mut tx, job.session_id, job.member_id).await?
-    {
+    if let Some(mut current) = session::find_by_id(&mut tx, job.session_id, job.member_id).await? {
         current.encrypted_credentials = None;
         session::save(&mut tx, &current, state.clock.now()).await?;
     }

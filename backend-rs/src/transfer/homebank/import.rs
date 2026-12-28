@@ -928,7 +928,7 @@ async fn validate_existing_transaction_ownership(
     for batch in external_ids.chunks(LOOKUP_BATCH) {
         let existing: Vec<(String, i64)> = crate::db::query_as(
             crate::db::sql!("SELECT t.external_id, t.account_id FROM \"transaction\" t JOIN account a ON a.id = t.account_id \
-             WHERE a.member_id = $1 AND a.deleted_at IS NULL AND t.external_id = ANY($2)"),
+             WHERE a.member_id = ?1 AND a.deleted_at IS NULL AND t.external_id IN (SELECT value FROM json_each(?2))"),
         )
         .bind(member_id)
         .bind(batch)
@@ -993,8 +993,8 @@ async fn insert_category(
     } = category;
     Ok(crate::db::query_as(
         crate::db::sql!("INSERT INTO category (member_id, parent_id, slug, name, kind, color, is_default, archived, \
-         sort_order, created_at, updated_at) VALUES ($1, $2, $3, $4, $5::category_kind, $6, false, false, 0, $7, $7) \
-         RETURNING id, member_id, parent_id, name, slug, kind::text AS kind, color, icon, is_default, archived, sort_order"),
+         sort_order, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, false, false, 0, ?7, ?7) \
+         RETURNING id, member_id, parent_id, name, slug, kind AS kind, color, icon, is_default, archived, sort_order"),
     )
     .bind(member_id)
     .bind(parent_id)
@@ -1031,7 +1031,7 @@ pub async fn execute(
         .prefetch(&needs, state.clock.today())
         .await;
     let mut tx = state.db.begin().await?;
-    members::lock(&mut tx, member_id)
+    members::find(&mut tx, member_id)
         .await?
         .ok_or_else(|| bad("Family member not found"))?;
     let account_mappings = mappings_by_source(
@@ -1215,7 +1215,6 @@ async fn write_import(
 
     let prices = &*state.ledger.prices;
     let mut with_new_rows: HashSet<i64> = HashSet::new();
-    // In id order, as each is locked.
     let mut counted = BTreeMap::new();
     for target in targets.values().filter(|t| t.is_manual) {
         counted.insert(target.id, HashMap::new());

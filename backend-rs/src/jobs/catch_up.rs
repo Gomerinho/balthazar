@@ -212,14 +212,14 @@ pub trait LastRunStore: Send + Sync {
     async fn save(&self, key: &str, value: &str) -> AppResult<()>;
 }
 
-/// Default `LastRunStore` backed by PostgreSQL `app_setting`.
+/// Default `LastRunStore` backed by `app_setting`.
 pub struct SqlLastRunStore(pub Db);
 
 #[async_trait]
 impl LastRunStore for SqlLastRunStore {
     async fn load(&self, key: &str) -> AppResult<Option<String>> {
         Ok(crate::db::query_scalar(crate::db::sql!(
-            "SELECT value FROM app_setting WHERE setting_key = $1"
+            "SELECT value FROM app_setting WHERE setting_key = ?1"
         ))
         .bind(key)
         .fetch_optional(&self.0)
@@ -228,7 +228,7 @@ impl LastRunStore for SqlLastRunStore {
 
     async fn save(&self, key: &str, value: &str) -> AppResult<()> {
         crate::db::query(crate::db::sql!(
-            "INSERT INTO app_setting (setting_key, value) VALUES ($1, $2) \
+            "INSERT INTO app_setting (setting_key, value) VALUES (?1, ?2) \
              ON CONFLICT (setting_key) DO UPDATE SET value = EXCLUDED.value"
         ))
         .bind(key)

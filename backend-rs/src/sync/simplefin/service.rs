@@ -66,7 +66,7 @@ impl From<sqlx::Error> for Failure {
 
 async fn member_exists(state: &AppState, member_id: i64) -> sqlx::Result<bool> {
     crate::db::query_scalar(crate::db::sql!(
-        "SELECT EXISTS(SELECT 1 FROM family_member WHERE id = $1)"
+        "SELECT EXISTS(SELECT 1 FROM family_member WHERE id = ?1)"
     ))
     .bind(member_id)
     .fetch_one(&state.db)
@@ -288,7 +288,7 @@ async fn do_sync(
 
     let mut tx = state.db.begin().await?;
     // The connection first, then its accounts: the order an account deletion takes them in.
-    if !connection::lock(&mut tx, stored.id).await? {
+    if !connection::exists(&mut tx, stored.id).await? {
         return Err(SyncError::new("The SimpleFIN connection was removed during the sync.").into());
     }
     let kb = state.ledger.knowledge_base_on(&mut tx.as_handle()).await?;

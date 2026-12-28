@@ -110,7 +110,7 @@ pub fn net_positions(trades: &[Transaction]) -> BTreeMap<String, NetPosition> {
 }
 
 async fn delete_holding<'e>(db: impl crate::db::DbExec<'e>, id: i64) -> sqlx::Result<()> {
-    crate::db::query(crate::db::sql!("DELETE FROM account_holding WHERE id = $1"))
+    crate::db::query(crate::db::sql!("DELETE FROM account_holding WHERE id = ?1"))
         .bind(id)
         .execute(db)
         .await?;

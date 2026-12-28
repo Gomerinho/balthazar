@@ -595,7 +595,7 @@ pub async fn change_username(
     let persistent_device = verified_series.is_some();
     let mut tx = state.db.begin().await?;
     let old_username: String = crate::db::query_scalar(crate::db::sql!(
-        "SELECT username FROM app_user WHERE id = $1 FOR UPDATE"
+        "SELECT username FROM app_user WHERE id = ?1"
     ))
     .bind(user.id)
     .fetch_optional(&mut tx)
@@ -613,7 +613,7 @@ pub async fn change_username(
         );
     }
     crate::db::query(crate::db::sql!(
-        "UPDATE app_user SET username = $1, updated_at = $3 WHERE id = $2"
+        "UPDATE app_user SET username = ?1, updated_at = ?3 WHERE id = ?2"
     ))
     .bind(&new_username)
     .bind(user.id)
@@ -623,14 +623,14 @@ pub async fn change_username(
     // Clear any stale rows orphaned under the freed username before reassigning this user's rows.
     crate::identity::oauth::apps::forget_principal(&mut tx.as_handle(), &new_username).await?;
     crate::db::query(crate::db::sql!(
-        "UPDATE oauth2_authorization SET principal_name = $1 WHERE principal_name = $2"
+        "UPDATE oauth2_authorization SET principal_name = ?1 WHERE principal_name = ?2"
     ))
     .bind(&new_username)
     .bind(&old_username)
     .execute(&mut tx)
     .await?;
     crate::db::query(crate::db::sql!(
-        "UPDATE oauth2_authorization_consent SET principal_name = $1 WHERE principal_name = $2"
+        "UPDATE oauth2_authorization_consent SET principal_name = ?1 WHERE principal_name = ?2"
     ))
     .bind(&new_username)
     .bind(&old_username)
@@ -710,8 +710,8 @@ pub async fn change_password(
     let hash = password::hash(&req.new_password.unwrap_or_default()).await?;
     let mut tx = state.db.begin().await?;
     user.token_version = crate::db::query_scalar(
-        crate::db::sql!("UPDATE app_user SET password_hash = $1, token_version = token_version + 1, updated_at = $3 \
-         WHERE id = $2 RETURNING token_version"),
+        crate::db::sql!("UPDATE app_user SET password_hash = ?1, token_version = token_version + 1, updated_at = ?3 \
+         WHERE id = ?2 RETURNING token_version"),
     )
     .bind(&hash)
     .bind(user.id)
@@ -719,7 +719,7 @@ pub async fn change_password(
     .fetch_one(&mut tx)
     .await?;
     crate::db::query(crate::db::sql!(
-        "UPDATE persistent_session SET revoked_at = $1 WHERE user_id = $2 AND revoked_at IS NULL"
+        "UPDATE persistent_session SET revoked_at = ?1 WHERE user_id = ?2 AND revoked_at IS NULL"
     ))
     .bind(state.clock.now())
     .bind(user.id)
@@ -779,7 +779,7 @@ pub async fn activate(
     Path(token): Path<String>,
     Json(req): Json<ActivationRequest>,
 ) -> AppResult<Response> {
-    let user = users::find_by_activation_token(&state.db, &token, false)
+    let user = users::find_by_activation_token(&state.db, &token)
         .await?
         .ok_or(AppError::BadCredentials)?;
     if user
@@ -823,8 +823,8 @@ pub async fn complete_invitation_on(
     now: DateTime<Utc>,
 ) -> Result<(), sqlx::Error> {
     crate::db::query(
-        crate::db::sql!("UPDATE app_user SET password_hash = $1, activation_token = NULL, activation_token_expires = NULL, \
-         is_activated = true, acknowledged_warning = true, token_version = token_version + 1, updated_at = $3 WHERE id = $2"),
+        crate::db::sql!("UPDATE app_user SET password_hash = ?1, activation_token = NULL, activation_token_expires = NULL, \
+         is_activated = true, acknowledged_warning = true, token_version = token_version + 1, updated_at = ?3 WHERE id = ?2"),
     )
     .bind(hash)
     .bind(user_id)
@@ -832,7 +832,7 @@ pub async fn complete_invitation_on(
     .execute(&mut *tx)
     .await?;
     crate::db::query(crate::db::sql!(
-        "UPDATE persistent_session SET revoked_at = $1 WHERE user_id = $2 AND revoked_at IS NULL"
+        "UPDATE persistent_session SET revoked_at = ?1 WHERE user_id = ?2 AND revoked_at IS NULL"
     ))
     .bind(now)
     .bind(user_id)
@@ -841,7 +841,7 @@ pub async fn complete_invitation_on(
     Ok(())
 }
 
-/// ActivationService.completeInvitation: checks the token again on the locked row.
+/// ActivationService.completeInvitation: checks the token again inside the transaction.
 pub async fn complete_invitation(
     state: &AppState,
     token: &str,
@@ -849,7 +849,7 @@ pub async fn complete_invitation(
     ctx: &AuditContext<'_>,
 ) -> AppResult<Invitation> {
     let mut tx = state.db.begin().await?;
-    let Some(user) = users::find_by_activation_token(&mut tx, token, true).await? else {
+    let Some(user) = users::find_by_activation_token(&mut tx, token).await? else {
         return Ok(Invitation::Unknown);
     };
     if user

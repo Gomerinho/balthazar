@@ -535,7 +535,7 @@ impl PropertyValuer for WealthPropertyValuer {
 }
 
 /// Removes the T5/T6 connection feeding a deleted account inside the account deletion's own
-/// transaction so row locks (CORUM/Louve) never deadlock and rollback stays atomic.
+/// transaction so both roll back together.
 struct SyncConnectionRemoval(StateRef);
 
 #[async_trait]
@@ -580,64 +580,6 @@ impl ConnectionRemoval for SyncConnectionRemoval {
         }
     }
 
-    async fn lock_connection(
-        &self,
-        conn: &mut DbHandle<'_>,
-        connection: &ConnectionRef,
-        member_id: i64,
-    ) -> AppResult<()> {
-        use ConnectionKind as K;
-        if let Some(bank) = sidecar_bank(connection.kind) {
-            session::find_for_update(conn, bank, member_id).await?;
-            return Ok(());
-        }
-        match connection.kind {
-            K::Lbp => connectors::lbp::lock_session(conn, member_id).await?,
-            K::Degiro => {
-                crate::db::query(crate::db::sql!(
-                    "SELECT id FROM degiro_session WHERE member_id = $1 FOR UPDATE"
-                ))
-                .bind(member_id)
-                .fetch_optional(conn)
-                .await?;
-            }
-            K::Wallet => {
-                if let Ok(wallet_id) = connection.discriminator.parse::<i64>() {
-                    crate::sync::wallets::lock_wallet(conn, wallet_id, member_id).await?;
-                }
-            }
-            K::Wise => {
-                crate::db::query(crate::db::sql!(
-                    "SELECT id FROM wise_connection WHERE member_id = $1 FOR UPDATE"
-                ))
-                .bind(member_id)
-                .fetch_optional(conn)
-                .await?;
-            }
-            K::Simplefin => {
-                crate::db::query(crate::db::sql!(
-                    "SELECT id FROM simplefin_connection WHERE member_id = $1 FOR UPDATE"
-                ))
-                .bind(member_id)
-                .fetch_optional(conn)
-                .await?;
-            }
-            K::Exchange => {
-                crate::db::query(crate::db::sql!(
-                    "SELECT id FROM crypto_exchange_session \
-                     WHERE exchange_type = $1 AND member_id = $2 FOR UPDATE"
-                ))
-                .bind(&connection.discriminator)
-                .bind(member_id)
-                .fetch_all(conn)
-                .await?;
-            }
-            // The syncs of the others write the accounts first, or lock the member before both.
-            _ => {}
-        }
-        Ok(())
-    }
-
     async fn remove(
         &self,
         conn: &mut DbHandle<'_>,
@@ -656,7 +598,7 @@ impl ConnectionRemoval for SyncConnectionRemoval {
                     return Ok(RemovedConnection::simple(false));
                 };
                 let exists: bool = crate::db::query_scalar(crate::db::sql!(
-                    "SELECT EXISTS(SELECT 1 FROM wallet_address WHERE id = $1 AND member_id = $2)"
+                    "SELECT EXISTS(SELECT 1 FROM wallet_address WHERE id = ?1 AND member_id = ?2)"
                 ))
                 .bind(wallet_id)
                 .bind(member_id)
@@ -709,9 +651,8 @@ impl ConnectionRemoval for SyncConnectionRemoval {
             }
             K::Bricks => delete_sidecar(&state, &mut *conn, SidecarBank::Bricks, member_id).await?,
             K::PremiereBrique => {
-                // A sign-in still waiting on the sidecar must not bring the connection back: the
-                // member lock orders this removal with the sign-in's own check and insert.
-                crate::ledger::members::lock_or_throw(&mut *conn, member_id).await?;
+                // A sign-in still waiting on the sidecar must not bring the connection back.
+                crate::ledger::members::find_or_throw(&mut *conn, member_id).await?;
                 delete_sidecar(&state, &mut *conn, SidecarBank::PremiereBrique, member_id).await?
             }
             K::Degiro => connectors::degiro::remove_session(&state, &mut *conn, member_id).await?,
@@ -719,7 +660,7 @@ impl ConnectionRemoval for SyncConnectionRemoval {
                 debug_assert!(lock.covers(K::Lbp));
                 connectors::lbp::forget_member(&state, member_id);
                 let rows = crate::db::query(crate::db::sql!(
-                    "DELETE FROM lbp_session WHERE member_id = $1"
+                    "DELETE FROM lbp_session WHERE member_id = ?1"
                 ))
                 .bind(member_id)
                 .execute(&mut *conn)
@@ -729,7 +670,7 @@ impl ConnectionRemoval for SyncConnectionRemoval {
             }
             K::Ibkr => {
                 let rows = crate::db::query(crate::db::sql!(
-                    "DELETE FROM ibkr_connection WHERE member_id = $1"
+                    "DELETE FROM ibkr_connection WHERE member_id = ?1"
                 ))
                 .bind(member_id)
                 .execute(&mut *conn)
@@ -766,37 +707,7 @@ impl ConnectionRemoval for SyncConnectionRemoval {
     }
 }
 
-/// The bank whose `sidecar_session` row a connection is.
-fn sidecar_bank(kind: ConnectionKind) -> Option<SidecarBank> {
-    use ConnectionKind as K;
-    match kind {
-        K::Amundi => Some(SidecarBank::Amundi),
-        K::Bnp => Some(SidecarBank::Bnp),
-        K::BourseDirect => Some(SidecarBank::BourseDirect),
-        K::Bourso => Some(SidecarBank::Bourso),
-        K::Bricks => Some(SidecarBank::Bricks),
-        K::Cic => Some(SidecarBank::Cic),
-        K::Cmes => Some(SidecarBank::Cmes),
-        K::Corum => Some(SidecarBank::Corum),
-        K::Fortuneo => Some(SidecarBank::Fortuneo),
-        K::Linxea => Some(SidecarBank::Linxea),
-        K::Natixis => Some(SidecarBank::Natixis),
-        K::PremiereBrique => Some(SidecarBank::PremiereBrique),
-        K::TradeRepublic => Some(SidecarBank::TradeRepublic),
-        K::Degiro
-        | K::EnableBanking
-        | K::Exchange
-        | K::Ibkr
-        | K::Lbp
-        | K::Louve
-        | K::Simplefin
-        | K::Wallet
-        | K::Wise
-        | K::Yomoni => None,
-    }
-}
-
-/// Deletes the session row, locked since the deletion started, and voids the sign-ins in flight.
+/// Deletes the session row and voids the sign-ins in flight.
 async fn delete_sidecar(
     state: &AppState,
     exec: impl crate::db::DbExec<'_>,
@@ -1068,7 +979,7 @@ impl SecurityProfileRefresher for MarketSecurityProfiles {
         let known: HashMap<String, ProfileFreshness> =
             match crate::db::query_as::<ProfileFreshness>(crate::db::sql!(
                 "SELECT ticker, status, refreshed_at, last_attempt_at, isin \
-             FROM security_profile WHERE ticker = ANY($1)"
+             FROM security_profile WHERE ticker IN (SELECT value FROM json_each(?1))"
             ))
             .bind(keys.as_slice())
             .fetch_all(db)
@@ -1259,10 +1170,10 @@ impl MarketSecurityProfiles {
                     crate::db::query(crate::db::sql!(
                         "UPDATE security_profile \
                             SET status = 'FAILED', \
-                                last_error = $2, \
-                                last_attempt_at = $3, \
-                                updated_at = $3 \
-                          WHERE ticker = $1 AND status <> 'OK'"
+                                last_error = ?2, \
+                                last_attempt_at = ?3, \
+                                updated_at = ?3 \
+                          WHERE ticker = ?1 AND status <> 'OK'"
                     ))
                     .bind(upper)
                     .bind("rate limited")
@@ -1282,7 +1193,7 @@ impl MarketSecurityProfiles {
              (ticker, asset_type, isin, sector_key, country_key, source, as_of, status, last_error, \
               last_attempt_at, refreshed_at, ter_percent, distribution_policy, replication, domicile_country, \
               created_at, updated_at) \
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NULL, $9, $9, $10, $11, $12, $13, $9, $9) \
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, NULL, ?9, ?9, ?10, ?11, ?12, ?13, ?9, ?9) \
              ON CONFLICT (ticker) DO UPDATE SET \
               asset_type = CASE \
                   WHEN EXCLUDED.asset_type = 'UNKNOWN' AND security_profile.asset_type <> 'UNKNOWN' THEN security_profile.asset_type \
@@ -1290,13 +1201,13 @@ impl MarketSecurityProfiles {
               END, \
               isin = COALESCE(security_profile.isin, EXCLUDED.isin), \
               sector_key = CASE \
-                  WHEN $14 AND EXCLUDED.asset_type = 'STOCK' THEN COALESCE(EXCLUDED.sector_key, security_profile.sector_key) \
-                  WHEN $14 THEN EXCLUDED.sector_key \
+                  WHEN ?14 AND EXCLUDED.asset_type = 'STOCK' THEN COALESCE(EXCLUDED.sector_key, security_profile.sector_key) \
+                  WHEN ?14 THEN EXCLUDED.sector_key \
                   ELSE security_profile.sector_key \
               END, \
               country_key = CASE \
-                  WHEN $14 AND EXCLUDED.asset_type = 'STOCK' THEN COALESCE(EXCLUDED.country_key, security_profile.country_key) \
-                  WHEN $14 THEN EXCLUDED.country_key \
+                  WHEN ?14 AND EXCLUDED.asset_type = 'STOCK' THEN COALESCE(EXCLUDED.country_key, security_profile.country_key) \
+                  WHEN ?14 THEN EXCLUDED.country_key \
                   ELSE security_profile.country_key \
               END, \
               source = COALESCE(EXCLUDED.source, security_profile.source), \
@@ -1340,7 +1251,7 @@ impl MarketSecurityProfiles {
 
         if replace_slices {
             crate::db::query(crate::db::sql!(
-                "DELETE FROM security_composition_slice WHERE profile_id = $1"
+                "DELETE FROM security_composition_slice WHERE profile_id = ?1"
             ))
             .bind(profile_id)
             .execute(&mut tx)
@@ -1348,7 +1259,7 @@ impl MarketSecurityProfiles {
             for (kind, label, percent) in &slices {
                 crate::db::query(crate::db::sql!(
                     "INSERT INTO security_composition_slice (profile_id, kind, label, percent) \
-                     VALUES ($1, $2, $3, $4)"
+                     VALUES (?1, ?2, ?3, ?4)"
                 ))
                 .bind(profile_id)
                 .bind(*kind)

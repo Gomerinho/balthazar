@@ -385,7 +385,7 @@ async fn run_sync(
     let outcome = async {
         let session_id = match &target {
             Target::Existing(id) => {
-                store::lock_session(&mut tx, *id, member_id)
+                store::session_of_member(&mut tx, *id, member_id)
                     .await?
                     .ok_or_else(|| removed(exchange, "sync"))?
                     .id
@@ -636,7 +636,7 @@ async fn apply(
 pub async fn remove_exchange(state: &AppState, session_id: i64, member_id: i64) -> AppResult<()> {
     let now = state.clock.now();
     let mut tx = state.db.begin().await?;
-    let session = store::lock_session(&mut tx, session_id, member_id)
+    let session = store::session_of_member(&mut tx, session_id, member_id)
         .await?
         .ok_or_else(session_not_found)?;
     let exchange = ExchangeType::parse(&session.exchange_type);

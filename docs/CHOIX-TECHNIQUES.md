@@ -37,13 +37,13 @@
 | 5 connecteurs Python en double | Ces banques tournent déjà en Rust dans l'application |
 | shadcn et ses 25 composants, `radix-ui`, `cva`, `input-otp`, `tw-animate-css` | 17 n'étaient plus appelés, les 7 autres sont passés à Astryx |
 | `@sentry/react`, `tower`, `crc32fast`, `fancy-regex` | Plus aucun usage |
+| Traducteur PostgreSQL → SQLite, verrous de ligne, `schema.tsv`, `migrations.py` | Le SQL s'écrit pour SQLite. La compilation trouve les migrations et vérifie les requêtes |
 | Fragments de changelog, modèles de tickets, index de documentation | Utiles à plusieurs, pas seul |
 
 ## Ce qui reste à changer, dans l'ordre
 
-1. **Écrire le SQL directement pour SQLite**, puis supprimer le traducteur PostgreSQL
-   (`db/sqlite/dialect.rs`) et la couche qui imite `sqlx`. `sql!` sert de filet pour les 570 requêtes qu'il
-   vérifie ; environ 250 autres, assemblées à l'exécution, sont à reprendre avant.
+1. **Remplacer la couche qui imite `sqlx`** (`db/query.rs`, `row.rs`, `args.rs`) par `rusqlite` seul. Le SQL est
+   déjà celui de SQLite ; il reste l'enveloppe et le type d'erreur de `sqlx`.
 2. **Retirer le SSO.** Inutilisé, mais mêlé à la réauthentification, à la 2FA et au mot de passe. À faire
    seul, en rejouant chaque parcours de connexion.
 3. **Finir l'interface.** Il reste un dialogue Radix (la connexion à distance d'AMEX et Revolut), à remplacer avec

@@ -433,8 +433,8 @@ pub async fn complete(
     }
     let mut tx = state.db.begin().await?;
     // Member first, then the session, as a sync does: the insert below checks the member too.
-    members::lock_or_throw(&mut tx, member_id).await?;
-    if let Some(previous) = session::find_for_update(&mut tx, bank.codes, member_id).await? {
+    members::find_or_throw(&mut tx, member_id).await?;
+    if let Some(previous) = session::find(&mut tx, bank.codes, member_id).await? {
         session::delete(&mut tx, previous.id).await?;
     }
     let now = state.clock.now();
@@ -712,7 +712,7 @@ pub async fn forget_customer_id(
     read_ciphertext: &str,
 ) -> AppResult<()> {
     let mut tx = state.db.begin().await?;
-    if let Some(mut current) = session::find_for_update(&mut tx, bank.codes, member_id).await?
+    if let Some(mut current) = session::find(&mut tx, bank.codes, member_id).await?
         && current.encrypted_credentials.as_deref() == Some(read_ciphertext)
     {
         current.encrypted_credentials = None;

@@ -98,7 +98,7 @@ async fn draw_account(state: &AppState, account: &Account) -> AppResult<()> {
         |synced| synced.with_timezone(&zone).date_naive(),
     );
     let mut tx = state.db.begin().await?;
-    members::lock_or_throw(&mut tx.as_handle(), account.member_id).await?;
+    members::find_or_throw(&mut tx.as_handle(), account.member_id).await?;
     reconstruct::reconstruct_trades(
         &mut tx.as_handle(),
         account,
@@ -135,7 +135,7 @@ async fn isins_of(
             Some(isin)
         } else {
             crate::db::query_scalar(crate::db::sql!(
-                "SELECT isin FROM security_profile WHERE upper(ticker) = $1 AND isin IS NOT NULL"
+                "SELECT isin FROM security_profile WHERE upper(ticker) = ?1 AND isin IS NOT NULL"
             ))
             .bind(&upper)
             .fetch_optional(&state.db)

@@ -227,8 +227,8 @@ impl SyncStrategy for Strategy {
         }
         let accounts: Vec<(i64, String)> = match crate::db::query_as(crate::db::sql!(
             "SELECT id, external_account_id FROM account \
-             WHERE member_id = $1 AND deleted_at IS NULL AND is_manual = false \
-               AND requisition_id IS NULL AND external_account_id = ANY($2) \
+             WHERE member_id = ?1 AND deleted_at IS NULL AND is_manual = false \
+               AND requisition_id IS NULL AND external_account_id IN (SELECT value FROM json_each(?2)) \
              ORDER BY id"
         ))
         .bind(job.member_id)

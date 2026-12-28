@@ -47,7 +47,7 @@ const COLUMNS: &str = "id, chain, address, label, last_synced_at";
 
 pub async fn find_all_by_member<'e>(db: impl DbExec<'e>, member_id: i64) -> AppResult<Vec<Wallet>> {
     let rows: Vec<WalletRow> = db::query_as(&format!(
-        "SELECT {COLUMNS} FROM wallet_address WHERE member_id = $1 ORDER BY id"
+        "SELECT {COLUMNS} FROM wallet_address WHERE member_id = ?1 ORDER BY id"
     ))
     .bind(member_id)
     .fetch_all(db)
@@ -61,7 +61,7 @@ pub async fn find_by_id_and_member<'e>(
     member_id: i64,
 ) -> AppResult<Option<Wallet>> {
     let row: Option<WalletRow> = db::query_as(&format!(
-        "SELECT {COLUMNS} FROM wallet_address WHERE id = $1 AND member_id = $2"
+        "SELECT {COLUMNS} FROM wallet_address WHERE id = ?1 AND member_id = ?2"
     ))
     .bind(id)
     .bind(member_id)
@@ -70,10 +70,10 @@ pub async fn find_by_id_and_member<'e>(
     row.map(Wallet::try_from).transpose()
 }
 
-/// The member's wallet, row-locked until the caller's transaction ends.
-pub async fn lock<'e>(db: impl DbExec<'e>, id: i64, member_id: i64) -> AppResult<Option<Wallet>> {
+/// The member's wallet.
+pub async fn find<'e>(db: impl DbExec<'e>, id: i64, member_id: i64) -> AppResult<Option<Wallet>> {
     let row: Option<WalletRow> = db::query_as(&format!(
-        "SELECT {COLUMNS} FROM wallet_address WHERE id = $1 AND member_id = $2 FOR UPDATE"
+        "SELECT {COLUMNS} FROM wallet_address WHERE id = ?1 AND member_id = ?2"
     ))
     .bind(id)
     .bind(member_id)
@@ -92,7 +92,7 @@ pub async fn insert<'e>(
 ) -> AppResult<Wallet> {
     let row: WalletRow = db::query_as(&format!(
         "INSERT INTO wallet_address (member_id, chain, address, label, created_at, updated_at) \
-         VALUES ($1, $2, $3, $4, $5, $5) RETURNING {COLUMNS}"
+         VALUES (?1, ?2, ?3, ?4, ?5, ?5) RETURNING {COLUMNS}"
     ))
     .bind(member_id)
     .bind(chain.as_str())
@@ -110,7 +110,7 @@ pub async fn set_last_synced<'e>(
     now: DateTime<Utc>,
 ) -> AppResult<()> {
     db::query(db::sql!(
-        "UPDATE wallet_address SET last_synced_at = $2, updated_at = $2 WHERE id = $1"
+        "UPDATE wallet_address SET last_synced_at = ?2, updated_at = ?2 WHERE id = ?1"
     ))
     .bind(id)
     .bind(now)
@@ -120,7 +120,7 @@ pub async fn set_last_synced<'e>(
 }
 
 pub async fn delete<'e>(db: impl DbExec<'e>, id: i64) -> AppResult<()> {
-    db::query(db::sql!("DELETE FROM wallet_address WHERE id = $1"))
+    db::query(db::sql!("DELETE FROM wallet_address WHERE id = ?1"))
         .bind(id)
         .execute(db)
         .await?;

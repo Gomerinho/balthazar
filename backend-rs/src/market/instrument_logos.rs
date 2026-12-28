@@ -274,7 +274,7 @@ impl InstrumentLogos {
         }
         let keys: Vec<&str> = candidates.iter().map(String::as_str).collect();
         let priced: Vec<String> = db::query_scalar(db::sql!(
-            "SELECT DISTINCT ticker FROM price_snapshot WHERE ticker = ANY($1) ORDER BY ticker"
+            "SELECT DISTINCT ticker FROM price_snapshot WHERE ticker IN (SELECT value FROM json_each(?1)) ORDER BY ticker"
         ))
         .bind(keys.as_slice())
         .fetch_all(&self.db)
@@ -282,7 +282,7 @@ impl InstrumentLogos {
         type Row = (String, String, DateTime<Utc>, Option<DateTime<Utc>>);
         let rows: Vec<Row> = db::query_as(db::sql!(
             "SELECT ticker, status, attempted_at, isin_answered_at FROM instrument_logo \
-             WHERE ticker = ANY($1)"
+             WHERE ticker IN (SELECT value FROM json_each(?1))"
         ))
         .bind(keys.as_slice())
         .fetch_all(&self.db)
@@ -507,7 +507,7 @@ impl InstrumentLogos {
         isin_answered_at: Option<DateTime<Utc>>,
     ) -> sqlx::Result<()> {
         db::query(db::sql!(
-            "UPDATE instrument_logo SET attempted_at = $2, isin_answered_at = $3 WHERE ticker = $1"
+            "UPDATE instrument_logo SET attempted_at = ?2, isin_answered_at = ?3 WHERE ticker = ?1"
         ))
         .bind(ticker)
         .bind(self.clock.now())
@@ -531,7 +531,7 @@ impl InstrumentLogos {
         db::query(db::sql!(
             "INSERT INTO instrument_logo (ticker, status, image, content_type, image_dark, \
              content_type_dark, attempted_at, fetched_at, isin_answered_at) \
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) \
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9) \
              ON CONFLICT (ticker) DO UPDATE SET status = EXCLUDED.status, image = EXCLUDED.image, \
              content_type = EXCLUDED.content_type, image_dark = EXCLUDED.image_dark, \
              content_type_dark = EXCLUDED.content_type_dark, \

@@ -19,7 +19,6 @@ use crate::db::{self, AsDbHandle, DbExec, DbHandle};
 use crate::error::{AppError, AppResult};
 use crate::http::json::Path;
 use crate::ledger::accounts;
-use crate::ledger::locks::LockedConnection;
 use crate::ledger::model::{
     Account, AccountType, CORUM_LIFE_EXTERNAL_ID_PREFIX, YOMONI_LIFE_EXTERNAL_ID_PREFIX,
 };
@@ -70,7 +69,7 @@ struct ScpiLinks {
 async fn scpi_links(db: impl DbExec<'_>, member_id: i64) -> sqlx::Result<ScpiLinks> {
     let rows: Vec<(i64, bool, bool)> = db::query_as(
         db::sql!("SELECT p.account_id, p.corum_fund_code IS NOT NULL, p.louve_fund_code IS NOT NULL FROM scpi_position p \
-         JOIN account a ON a.id = p.account_id AND a.deleted_at IS NULL WHERE a.member_id = $1"),
+         JOIN account a ON a.id = p.account_id AND a.deleted_at IS NULL WHERE a.member_id = ?1"),
     )
     .bind(member_id)
     .fetch_all(db)
@@ -198,7 +197,7 @@ async fn label(
             let wallet: Option<(Option<String>, String)> =
                 match connection.discriminator.parse::<i64>() {
                     Ok(id) => db::query_as(db::sql!(
-                        "SELECT label, chain FROM wallet_address WHERE id = $1 AND member_id = $2"
+                        "SELECT label, chain FROM wallet_address WHERE id = ?1 AND member_id = ?2"
                     ))
                     .bind(id)
                     .bind(member_id)
@@ -241,7 +240,7 @@ async fn label(
             let name: Option<Option<String>> =
                 match connection.discriminator.parse::<i64>() {
                     Ok(id) => db::query_scalar(db::sql!(
-                        "SELECT institution_name FROM requisition WHERE id = $1 AND member_id = $2"
+                        "SELECT institution_name FROM requisition WHERE id = ?1 AND member_id = ?2"
                     ))
                     .bind(id)
                     .bind(member_id)
@@ -316,7 +315,7 @@ pub async fn delete_account_with_impact(
         Some(kind) => state.accounts.connections.lock_for_removal(kind).await,
         None => RemovalLock::none(),
     };
-    let (mut tx, account, mut links, connection) =
+    let (mut tx, account, links, connection) =
         loop {
             let mut tx = state.db.begin().await?;
             let account = find_owned(&mut tx.as_handle(), id, member_id).await?;
@@ -334,31 +333,6 @@ pub async fn delete_account_with_impact(
             }
             break (tx, account, links, connection);
         };
-    let locked = match connection.as_ref().map(|c| c.kind) {
-        Some(ConnectionKind::Corum) => Some(LockedConnection::Corum),
-        Some(ConnectionKind::Fortuneo) => Some(LockedConnection::Fortuneo),
-        Some(ConnectionKind::Ibkr) => Some(LockedConnection::Ibkr),
-        Some(ConnectionKind::Louve) => Some(LockedConnection::Louve),
-        Some(ConnectionKind::PremiereBrique) => Some(LockedConnection::PremiereBrique),
-        Some(ConnectionKind::Yomoni) => Some(LockedConnection::Yomoni),
-        _ => None,
-    };
-    if let Some(locked) = locked {
-        // Serialize with a running sync that locks the member first, then read its links again.
-        state
-            .ledger
-            .connection_locks
-            .lock_member_for_account_deletion(&mut tx.as_handle(), locked, member_id)
-            .await?;
-        links = scpi_links(&mut tx, member_id).await?;
-    }
-    if let Some(connection) = &connection {
-        state
-            .accounts
-            .connections
-            .lock_connection(&mut tx.as_handle(), connection, member_id)
-            .await?;
-    }
     soft_delete(
         &mut tx.as_handle(),
         &account,
@@ -381,7 +355,7 @@ pub async fn delete_account_with_impact(
         let removed = if connection.kind == ConnectionKind::EnableBanking {
             if let Ok(requisition) = connection.discriminator.parse::<i64>() {
                 db::query(db::sql!(
-                    "DELETE FROM requisition WHERE id = $1 AND member_id = $2"
+                    "DELETE FROM requisition WHERE id = ?1 AND member_id = ?2"
                 ))
                 .bind(requisition)
                 .bind(member_id)
@@ -430,13 +404,13 @@ pub(crate) async fn soft_delete(
     detach_scpi_funds(&mut *conn, account.id, member_id, now).await?;
     // ON DELETE SET NULL never fires on a soft delete.
     db::query(db::sql!(
-        "UPDATE debt SET linked_account_id = NULL WHERE linked_account_id = $1"
+        "UPDATE debt SET linked_account_id = NULL WHERE linked_account_id = ?1"
     ))
     .bind(account.id)
     .execute(&mut *conn)
     .await?;
     db::query(db::sql!(
-        "UPDATE peer_loan_terms SET linked_account_id = NULL WHERE linked_account_id = $1"
+        "UPDATE peer_loan_terms SET linked_account_id = NULL WHERE linked_account_id = ?1"
     ))
     .bind(account.id)
     .execute(&mut *conn)
@@ -444,7 +418,7 @@ pub(crate) async fn soft_delete(
     // deleted_at is a TIMESTAMP without zone, written as Hibernate writes an Instant there: the
     // wall-clock time of the JVM zone, which TimeZoneConfig pins to app.timezone.
     db::query(db::sql!(
-        "UPDATE account SET deleted_at = $2, updated_at = $3 WHERE id = $1"
+        "UPDATE account SET deleted_at = ?2, updated_at = ?3 WHERE id = ?1"
     ))
     .bind(account.id)
     .bind(now.with_timezone(&zone).naive_local())
@@ -475,7 +449,7 @@ async fn wallet_address_exists<'e>(
     member_id: i64,
 ) -> AppResult<bool> {
     Ok(crate::db::query_scalar(db::sql!(
-        "SELECT EXISTS(SELECT 1 FROM wallet_address WHERE id = $1 AND member_id = $2)"
+        "SELECT EXISTS(SELECT 1 FROM wallet_address WHERE id = ?1 AND member_id = ?2)"
     ))
     .bind(id)
     .bind(member_id)

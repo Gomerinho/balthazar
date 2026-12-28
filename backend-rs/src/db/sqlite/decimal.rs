@@ -1,8 +1,7 @@
 //! Exact `rust_decimal::Decimal` codec and SQLite custom functions.
 //!
 //! Picsou NEVER stores financial quantities, amounts, prices, or rates in SQLite `REAL` columns.
-//! Every PostgreSQL `NUMERIC` column is stored as canonical `TEXT` preserving exact decimal
-//! precision and scale, and every SQLite connection registers deterministic, innocuous
+//! They are stored as canonical `TEXT` preserving exact decimal precision and scale, and every SQLite connection registers deterministic, innocuous
 //! `rust_decimal::Decimal` functions (`dec_add`, `dec_sub`, `dec_mul`, `dec_div`, `dec_cmp`,
 //! `dec_abs`, `dec_neg`, and aggregate `dec_sum`).
 
@@ -104,7 +103,7 @@ fn arg_scale(ctx: &Context<'_>, idx: usize) -> rusqlite::Result<Option<u32>> {
 
 /// SQLite aggregate `dec_sum(x)`: exact sum over canonical decimal `TEXT` values.
 ///
-/// Mirrors PostgreSQL `SUM(numeric)`: returns `NULL` when given zero non-NULL rows, and preserves
+/// Like `SUM`, returns `NULL` when given zero non-NULL rows, and preserves
 /// exact `rust_decimal::Decimal` arithmetic with overflow checking.
 struct DecSum;
 
@@ -235,10 +234,9 @@ pub fn register_decimal_functions(conn: &Connection) -> rusqlite::Result<()> {
 
     conn.create_aggregate_function("dec_sum", 1, flags, DecSum)?;
 
-    // dec_round(x, s): x rounded HALF_UP to s decimals, as PostgreSQL stores a value in a
-    // NUMERIC(p, s) column. A value that already fits comes back as the same text, so a trigger
+    // dec_round(x, s): x rounded HALF_UP to s decimals. A value that already fits comes back as the same text, so a trigger
     // can tell with IS NOT whether there is anything to rewrite.
-    // A value that is not a decimal (PostgreSQL's 'NaN', a REAL written by hand) comes back
+    // A value that is not a decimal ('NaN', a REAL written by hand) comes back
     // untouched, provided the driver can decode it.
     conn.create_scalar_function("dec_round", 2, flags, |ctx| {
         let raw = ctx.get_raw(0);
@@ -257,33 +255,19 @@ pub fn register_decimal_functions(conn: &Connection) -> rusqlite::Result<()> {
     Ok(())
 }
 
-/// Every NUMERIC column of the schema with the scale PostgreSQL gives it: (table, column, scale).
-pub fn numeric_columns() -> Vec<(&'static str, &'static str, u32)> {
-    crate::db::schema::EXPECTED
-        .lines()
-        .filter_map(|line| {
-            let mut fields = line.split('\t');
-            match (fields.next(), fields.next(), fields.next(), fields.next()) {
-                (Some("column"), Some(table), Some(column), Some("numeric")) => {
-                    pg_numeric_column_scale(&format!("FROM {table}"), column)
-                        .map(|scale| (table, column, scale))
-                }
-                _ => None,
-            }
-        })
-        .collect()
-}
-
-/// Makes this connection round what it writes into a NUMERIC column to the column's scale, as
-/// PostgreSQL does on write. Without it SQLite keeps every decimal it is given: a read rounds
-/// the value, but a sum adds the unrounded ones and can differ from PostgreSQL's by a step.
+/// Makes this connection round what it writes into a decimal column to the column's scale. Without it
+/// SQLite keeps every decimal it is given: a read rounds the value, but a sum adds the unrounded
+/// ones and can differ from the sum of what the screen shows by a step.
 ///
 /// The triggers are TEMP: they belong to the connection, not to the file, so the schema stays
 /// the one the migrations describe. Only the writer connection needs them.
 pub fn install_write_rounding(conn: &Connection) -> rusqlite::Result<()> {
     let mut by_table: std::collections::BTreeMap<&str, Vec<(&str, u32)>> = Default::default();
-    for (table, column, scale) in numeric_columns() {
-        by_table.entry(table).or_default().push((column, scale));
+    let schema = super::migrate::introspect_sqlite_schema(conn)?;
+    for (table, column) in schema.keys() {
+        if let Some(scale) = decimal_column_scale(&format!("FROM {table}"), column) {
+            by_table.entry(table).or_default().push((column, scale));
+        }
     }
     for (table, columns) in by_table {
         let needs_rounding = columns
@@ -315,10 +299,9 @@ pub fn install_write_rounding(conn: &Connection) -> rusqlite::Result<()> {
     Ok(())
 }
 
-/// Returns the fixed PostgreSQL `NUMERIC(p, s)` fractional scale for a column read from SQLite,
-/// matching every `NUMERIC` column in `schema.tsv` so SQLite returns identical decimal scales
-/// (and HALF_UP rounding) to PostgreSQL.
-pub fn pg_numeric_column_scale(sql: &str, col_name: &str) -> Option<u32> {
+/// The number of decimals of a column, or None when it holds no decimal. SQLite stores decimals as
+/// text and knows no scale: a new decimal column is added here, or it is neither rounded nor padded.
+pub fn decimal_column_scale(sql: &str, col_name: &str) -> Option<u32> {
     match col_name {
         // Scale 8: NUMERIC(20, 8)
         "cash_balance"
@@ -403,7 +386,7 @@ pub fn pg_numeric_column_scale(sql: &str, col_name: &str) -> Option<u32> {
         | "ceiling"
         | "tax_rate_pct" => Some(2),
 
-        // Disambiguated columns (different PostgreSQL scales across tables)
+        // Disambiguated columns (different scales across tables)
         "amount" => {
             if sql.contains("goal_manual_contribution") || sql.contains("goal_month_override") {
                 Some(2)
@@ -436,9 +419,8 @@ pub fn pg_numeric_column_scale(sql: &str, col_name: &str) -> Option<u32> {
     }
 }
 
-/// Normalizes a raw SQLite decimal text string to exact PostgreSQL `NUMERIC(p, scale)`
-/// HALF_UP rounding and trailing-zero formatting.
-pub fn format_pg_numeric_scale(raw: &str, scale: u32) -> Option<String> {
+/// `raw` rounded HALF_UP to `scale` decimals, trailing zeros included.
+pub fn format_decimal_scale(raw: &str, scale: u32) -> Option<String> {
     let trimmed = raw.trim();
     if trimmed.is_empty() {
         return None;

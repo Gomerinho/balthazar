@@ -125,7 +125,7 @@ const RATE_LIMIT: Decimal = Decimal::from_parts(100_000, 0, 0, false, 0);
 const AMOUNT_LIMIT: Decimal = Decimal::from_parts(3_567_587_328, 232, 0, false, 0);
 
 /// Whether every rate and amount of the records, added up and rounded as the columns store them,
-/// fits its column: one that does not would fail the whole import on PostgreSQL.
+/// fits its column: one that does not is a misread figure.
 pub fn fits(records: &[LoanRecord]) -> bool {
     let amount = |v: &Decimal| v.round_dp(8).abs() < AMOUNT_LIMIT;
     records.iter().all(|r| {

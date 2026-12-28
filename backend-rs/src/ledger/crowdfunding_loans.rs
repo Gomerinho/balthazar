@@ -117,17 +117,17 @@ pub async fn write(
             "INSERT INTO crowdfunding_loan (account_id, provider, product, project_key, name, \
              status, rate_percent, collected_on, maturity_on, invested_eur, capital_repaid_eur, \
              repaid, late, last_synced_at, created_at, updated_at) \
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $14, $14) \
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?14, ?14) \
              ON CONFLICT (account_id, product, project_key) DO UPDATE SET \
              provider = EXCLUDED.provider, name = EXCLUDED.name, status = EXCLUDED.status, \
              rate_percent = EXCLUDED.rate_percent, collected_on = EXCLUDED.collected_on, \
              maturity_on = EXCLUDED.maturity_on, invested_eur = EXCLUDED.invested_eur, \
              capital_repaid_eur = EXCLUDED.capital_repaid_eur, \
-             repaid = CASE WHEN $15 THEN (crowdfunding_loan.repaid OR EXCLUDED.repaid) \
+             repaid = CASE WHEN ?15 THEN (crowdfunding_loan.repaid OR EXCLUDED.repaid) \
              ELSE EXCLUDED.repaid END, \
-             late = CASE WHEN $15 AND NOT (crowdfunding_loan.repaid OR EXCLUDED.repaid) \
+             late = CASE WHEN ?15 AND NOT (crowdfunding_loan.repaid OR EXCLUDED.repaid) \
              THEN crowdfunding_loan.late ELSE EXCLUDED.late END, \
-             last_synced_at = CASE WHEN $15 THEN crowdfunding_loan.last_synced_at \
+             last_synced_at = CASE WHEN ?15 THEN crowdfunding_loan.last_synced_at \
              ELSE EXCLUDED.last_synced_at END, \
              updated_at = EXCLUDED.updated_at \
              RETURNING id"
@@ -158,7 +158,7 @@ pub async fn write(
             continue;
         }
         db::query(db::sql!(
-            "DELETE FROM crowdfunding_instalment WHERE loan_id = $1"
+            "DELETE FROM crowdfunding_instalment WHERE loan_id = ?1"
         ))
         .bind(loan_id)
         .execute(&mut *conn)
@@ -168,7 +168,7 @@ pub async fn write(
                 "INSERT INTO crowdfunding_instalment (loan_id, number, status, paid, due_on, \
                  paid_on, amount_eur, capital_owed_before_eur, capital_eur, interest_eur, \
                  bonus_eur, penalty_eur, extended) \
-                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)"
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)"
             ))
             .bind(loan_id)
             .bind(line.number)
@@ -195,21 +195,21 @@ pub async fn write(
         return Ok(());
     }
     let stored: Vec<i64> = db::query_scalar(db::sql!(
-        "SELECT id FROM crowdfunding_loan WHERE account_id = $1"
+        "SELECT id FROM crowdfunding_loan WHERE account_id = ?1"
     ))
     .bind(account_id)
     .fetch_all(&mut *conn)
     .await?;
     for loan_id in stored.into_iter().filter(|id| !written.contains(id)) {
         db::query(db::sql!(
-            "DELETE FROM crowdfunding_instalment WHERE loan_id = $1 AND paid = $2"
+            "DELETE FROM crowdfunding_instalment WHERE loan_id = ?1 AND paid = ?2"
         ))
         .bind(loan_id)
         .bind(false)
         .execute(&mut *conn)
         .await?;
         db::query(db::sql!(
-            "UPDATE crowdfunding_loan SET late = $1, updated_at = $2 WHERE id = $3"
+            "UPDATE crowdfunding_loan SET late = ?1, updated_at = ?2 WHERE id = ?3"
         ))
         .bind(false)
         .bind(synced_at)
@@ -226,7 +226,7 @@ pub async fn find_by_account<'e>(
     account_id: i64,
 ) -> sqlx::Result<Vec<StoredLoan>> {
     let mut loans: Vec<StoredLoan> = db::query_as(&format!(
-        "SELECT {LOAN_COLUMNS} FROM crowdfunding_loan WHERE account_id = $1"
+        "SELECT {LOAN_COLUMNS} FROM crowdfunding_loan WHERE account_id = ?1"
     ))
     .bind(account_id)
     .fetch_all(db)
@@ -242,7 +242,7 @@ pub async fn find_one<'e>(
     loan_id: i64,
 ) -> sqlx::Result<Option<StoredLoan>> {
     db::query_as(&format!(
-        "SELECT {LOAN_COLUMNS} FROM crowdfunding_loan WHERE account_id = $1 AND id = $2"
+        "SELECT {LOAN_COLUMNS} FROM crowdfunding_loan WHERE account_id = ?1 AND id = ?2"
     ))
     .bind(account_id)
     .bind(loan_id)
@@ -260,7 +260,7 @@ pub async fn instalments<'e>(
     db::query_as(&format!(
         "SELECT {INSTALMENT_COLUMNS} FROM crowdfunding_instalment i \
          JOIN crowdfunding_loan l ON l.id = i.loan_id \
-         WHERE l.account_id = $1 AND ($2 IS NULL OR l.id = $2) \
+         WHERE l.account_id = ?1 AND (?2 IS NULL OR l.id = ?2) \
          ORDER BY i.loan_id, i.due_on IS NULL, i.due_on, i.number IS NULL, i.number, i.id"
     ))
     .bind(account_id)

@@ -88,7 +88,7 @@ const SELECT: &str = "SELECT u.id, u.username, u.password_hash, u.role, u.is_act
     m.is_managed FROM app_user u JOIN family_member m ON m.id = u.member_id";
 
 pub async fn find_by_id<'e>(db: impl DbExec<'e>, id: i64) -> Result<Option<AppUser>, sqlx::Error> {
-    let sql = format!("{SELECT} WHERE u.id = $1");
+    let sql = format!("{SELECT} WHERE u.id = ?1");
     Ok(crate::db::query_as::<Row>(&sql)
         .bind(id)
         .fetch_optional(db)
@@ -100,7 +100,7 @@ pub async fn find_by_username<'e>(
     db: impl DbExec<'e>,
     username: &str,
 ) -> Result<Option<AppUser>, sqlx::Error> {
-    let sql = format!("{SELECT} WHERE u.username = $1");
+    let sql = format!("{SELECT} WHERE u.username = ?1");
     Ok(crate::db::query_as::<Row>(&sql)
         .bind(username)
         .fetch_optional(db)
@@ -112,7 +112,7 @@ pub async fn find_by_member_id<'e>(
     db: impl DbExec<'e>,
     member_id: i64,
 ) -> Result<Option<AppUser>, sqlx::Error> {
-    let sql = format!("{SELECT} WHERE u.member_id = $1");
+    let sql = format!("{SELECT} WHERE u.member_id = ?1");
     Ok(crate::db::query_as::<Row>(&sql)
         .bind(member_id)
         .fetch_optional(db)
@@ -123,10 +123,8 @@ pub async fn find_by_member_id<'e>(
 pub async fn find_by_activation_token<'e>(
     db: impl DbExec<'e>,
     token: &str,
-    for_update: bool,
 ) -> Result<Option<AppUser>, sqlx::Error> {
-    let lock = if for_update { " FOR UPDATE OF u" } else { "" };
-    let sql = format!("{SELECT} WHERE u.activation_token = $1{lock}");
+    let sql = format!("{SELECT} WHERE u.activation_token = ?1");
     Ok(crate::db::query_as::<Row>(&sql)
         .bind(token)
         .fetch_optional(db)
@@ -139,7 +137,7 @@ pub async fn exists_by_username<'e>(
     username: &str,
 ) -> Result<bool, sqlx::Error> {
     crate::db::query_scalar(crate::db::sql!(
-        "SELECT EXISTS (SELECT 1 FROM app_user WHERE username = $1)"
+        "SELECT EXISTS (SELECT 1 FROM app_user WHERE username = ?1)"
     ))
     .bind(username)
     .fetch_one(db)

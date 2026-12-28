@@ -93,8 +93,8 @@ fn member_join() -> &'static str {
 /// Both recurring detection and budget summaries use the same visibility and ordering rules.
 fn member_range(columns: &str) -> String {
     format!(
-        "SELECT {columns} {} WHERE a.member_id = $1 AND a.hidden = false AND t.budget_neutral = false \
-         AND t.date BETWEEN $2 AND $3 ORDER BY t.date, t.id",
+        "SELECT {columns} {} WHERE a.member_id = ?1 AND a.hidden = false AND t.budget_neutral = false \
+         AND t.date BETWEEN ?2 AND ?3 ORDER BY t.date, t.id",
         member_join()
     )
 }
@@ -153,8 +153,8 @@ pub(super) async fn movements(
         Selection::All => member_range(FIELDS),
         // Keep the transfer query's original order. Ties in the diagram retain insertion order.
         Selection::Transfers => format!(
-            "SELECT {FIELDS} {} JOIN category c ON c.id = t.category_id WHERE a.member_id = $1 AND a.hidden = false \
-             AND t.budget_neutral = false AND c.kind = 'TRANSFER'::category_kind AND t.date BETWEEN $2 AND $3",
+            "SELECT {FIELDS} {} JOIN category c ON c.id = t.category_id WHERE a.member_id = ?1 AND a.hidden = false \
+             AND t.budget_neutral = false AND c.kind = 'TRANSFER' AND t.date BETWEEN ?2 AND ?3",
             member_join()
         ),
     };
@@ -211,8 +211,8 @@ pub async fn sums_by_categories_between<'e>(
     }
     let sum = "dec_sum(t.amount)";
     let sql = format!(
-        "SELECT t.category_id, t.native_currency, {sum} AS amount {} WHERE t.category_id = ANY($1) \
-         AND a.hidden = false AND t.budget_neutral = false AND t.date BETWEEN $2 AND $3 \
+        "SELECT t.category_id, t.native_currency, {sum} AS amount {} WHERE t.category_id IN (SELECT value FROM json_each(?1)) \
+         AND a.hidden = false AND t.budget_neutral = false AND t.date BETWEEN ?2 AND ?3 \
          GROUP BY t.category_id, t.native_currency",
         member_join()
     );
@@ -244,8 +244,8 @@ pub async fn member_in_categories_between<'e>(
     to: NaiveDate,
 ) -> sqlx::Result<Vec<Transaction>> {
     crate::db::query_as::<Transaction>(&format!(
-        "SELECT {TX} {} WHERE a.member_id = $1 AND a.hidden = false AND t.budget_neutral = false \
-         AND t.category_id = ANY($2) AND t.date BETWEEN $3 AND $4 ORDER BY t.date DESC, t.id DESC",
+        "SELECT {TX} {} WHERE a.member_id = ?1 AND a.hidden = false AND t.budget_neutral = false \
+         AND t.category_id IN (SELECT value FROM json_each(?2)) AND t.date BETWEEN ?3 AND ?4 ORDER BY t.date DESC, t.id DESC",
         member_join()
     ))
     .bind(member_id)
@@ -264,7 +264,7 @@ pub async fn uncategorized<'e>(
     member_id: i64,
 ) -> sqlx::Result<Vec<Transaction>> {
     crate::db::query_as::<Transaction>(&format!(
-        "SELECT {TX} {} WHERE a.member_id = $1 AND a.hidden = false AND t.category_id IS NULL \
+        "SELECT {TX} {} WHERE a.member_id = ?1 AND a.hidden = false AND t.category_id IS NULL \
          AND t.budget_neutral = false ORDER BY t.date DESC, t.id DESC",
         member_join()
     ))
@@ -277,7 +277,7 @@ pub async fn uncategorized<'e>(
 /// by hand).
 pub async fn changeable<'e>(db: impl DbExec<'e>, member_id: i64) -> sqlx::Result<Vec<Transaction>> {
     crate::db::query_as::<Transaction>(&format!(
-        "SELECT {TX} {} WHERE a.member_id = $1 AND a.hidden = false \
+        "SELECT {TX} {} WHERE a.member_id = ?1 AND a.hidden = false \
          AND (t.category_id IS NULL OR t.category_manual = false) \
          AND t.budget_neutral = false ORDER BY t.date DESC, t.id DESC",
         member_join()
@@ -297,9 +297,9 @@ pub async fn search<'e>(
     category_id: Option<i64>,
 ) -> sqlx::Result<Vec<Transaction>> {
     crate::db::query_as::<Transaction>(&format!(
-        "SELECT {TX} {} WHERE a.member_id = $1 AND t.budget_neutral = false AND t.date BETWEEN $2 AND $3 \
-         AND (($4::bigint IS NULL AND a.hidden = false) OR t.account_id = $4) \
-         AND ($5::bigint IS NULL OR t.category_id = $5) ORDER BY t.date DESC, t.id DESC",
+        "SELECT {TX} {} WHERE a.member_id = ?1 AND t.budget_neutral = false AND t.date BETWEEN ?2 AND ?3 \
+         AND ((?4 IS NULL AND a.hidden = false) OR t.account_id = ?4) \
+         AND (?5 IS NULL OR t.category_id = ?5) ORDER BY t.date DESC, t.id DESC",
         member_join()
     ))
     .bind(member_id)
@@ -318,8 +318,8 @@ pub async fn recent_categorized<'e>(
     limit: i64,
 ) -> sqlx::Result<Vec<Transaction>> {
     crate::db::query_as::<Transaction>(&format!(
-        "SELECT {TX} {} WHERE a.member_id = $1 AND t.category_id IS NOT NULL AND t.merchant_label IS NOT NULL \
-         AND t.budget_neutral = false ORDER BY t.date DESC, t.id DESC LIMIT $2",
+        "SELECT {TX} {} WHERE a.member_id = ?1 AND t.category_id IS NOT NULL AND t.merchant_label IS NOT NULL \
+         AND t.budget_neutral = false ORDER BY t.date DESC, t.id DESC LIMIT ?2",
         member_join()
     ))
     .bind(member_id)
@@ -331,8 +331,8 @@ pub async fn recent_categorized<'e>(
 /// Writes what the categorization pipeline sets on a stored row.
 pub async fn save_categorization<'e>(db: impl DbExec<'e>, tx: &Transaction) -> sqlx::Result<()> {
     crate::db::query(crate::db::sql!(
-        "UPDATE \"transaction\" SET merchant_label = $2, merchant_brand_id = $3, category_id = $4, \
-         category_manual = $5, ai_suggested_category_id = $6, ai_confidence = $7 WHERE id = $1"
+        "UPDATE \"transaction\" SET merchant_label = ?2, merchant_brand_id = ?3, category_id = ?4, \
+         category_manual = ?5, ai_suggested_category_id = ?6, ai_confidence = ?7 WHERE id = ?1"
     ))
     .bind(tx.id)
     .bind(&tx.merchant_label)
@@ -354,9 +354,9 @@ pub async fn save_automatic_categorization<'e>(
     tx: &Transaction,
 ) -> sqlx::Result<bool> {
     let saved = crate::db::query(crate::db::sql!(
-        "UPDATE \"transaction\" SET merchant_label = $2, merchant_brand_id = $3, category_id = $4, \
-         ai_suggested_category_id = $5, ai_confidence = $6 \
-         WHERE id = $1 AND (category_manual = false OR category_id IS NULL)"
+        "UPDATE \"transaction\" SET merchant_label = ?2, merchant_brand_id = ?3, category_id = ?4, \
+         ai_suggested_category_id = ?5, ai_confidence = ?6 \
+         WHERE id = ?1 AND (category_manual = false OR category_id IS NULL)"
     ))
     .bind(tx.id)
     .bind(&tx.merchant_label)
@@ -375,7 +375,7 @@ pub async fn categories_by_ids<'e>(
     ids: &[i64],
 ) -> sqlx::Result<HashMap<i64, Category>> {
     let rows: Vec<Category> = crate::db::query_as::<Category>(&format!(
-        "SELECT {CATEGORY} FROM category c WHERE c.id = ANY($1)"
+        "SELECT {CATEGORY} FROM category c WHERE c.id IN (SELECT value FROM json_each(?1))"
     ))
     .bind(ids)
     .fetch_all(db)
@@ -390,7 +390,7 @@ pub async fn children<'e>(
     parent_id: i64,
 ) -> sqlx::Result<Vec<Category>> {
     crate::db::query_as::<Category>(&format!(
-        "SELECT {CATEGORY} FROM category c WHERE c.member_id = $1 AND c.parent_id = $2 ORDER BY c.sort_order, c.id"
+        "SELECT {CATEGORY} FROM category c WHERE c.member_id = ?1 AND c.parent_id = ?2 ORDER BY c.sort_order, c.id"
     ))
     .bind(member_id)
     .bind(parent_id)
@@ -477,8 +477,8 @@ pub async fn member_rows_by_ids<'e>(
     member_id: i64,
 ) -> sqlx::Result<Vec<Transaction>> {
     crate::db::query_as::<Transaction>(&format!(
-        "SELECT {TX} FROM \"transaction\" t WHERE t.id = ANY($1) \
-         AND EXISTS (SELECT 1 FROM account a WHERE a.id = t.account_id AND a.member_id = $2 AND a.deleted_at IS NULL) \
+        "SELECT {TX} FROM \"transaction\" t WHERE t.id IN (SELECT value FROM json_each(?1)) \
+         AND EXISTS (SELECT 1 FROM account a WHERE a.id = t.account_id AND a.member_id = ?2 AND a.deleted_at IS NULL) \
          ORDER BY t.id"
     ))
     .bind(ids)

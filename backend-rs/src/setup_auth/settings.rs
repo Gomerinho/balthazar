@@ -23,7 +23,7 @@ pub async fn read(state: &AppState, key: &str) -> Result<Option<String>, sqlx::E
 
 pub async fn read_with<'e>(db: impl DbExec<'e>, key: &str) -> Result<Option<String>, sqlx::Error> {
     crate::db::query_scalar(crate::db::sql!(
-        "SELECT value FROM app_setting WHERE setting_key = $1"
+        "SELECT value FROM app_setting WHERE setting_key = ?1"
     ))
     .bind(key)
     .fetch_optional(db)
@@ -38,7 +38,7 @@ pub async fn read_many<'e>(
         return Ok(HashMap::new());
     }
     let rows: Vec<(String, String)> = crate::db::query_as(crate::db::sql!(
-        "SELECT setting_key, value FROM app_setting WHERE setting_key = ANY($1)"
+        "SELECT setting_key, value FROM app_setting WHERE setting_key IN (SELECT value FROM json_each(?1))"
     ))
     .bind(keys)
     .fetch_all(db)
@@ -53,7 +53,7 @@ pub async fn upsert<'e>(
     at: DateTime<Utc>,
 ) -> Result<(), sqlx::Error> {
     crate::db::query(
-        crate::db::sql!("INSERT INTO app_setting (setting_key, value, created_at, updated_at) VALUES ($1, $2, $3, $3) \
+        crate::db::sql!("INSERT INTO app_setting (setting_key, value, created_at, updated_at) VALUES (?1, ?2, ?3, ?3) \
          ON CONFLICT (setting_key) DO UPDATE SET value = EXCLUDED.value, updated_at = EXCLUDED.updated_at"),
     )
     .bind(key)

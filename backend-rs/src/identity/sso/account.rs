@@ -158,7 +158,7 @@ async fn linked_user_id<'e>(
     identity: &SsoIdentity,
 ) -> Result<Option<i64>, sqlx::Error> {
     crate::db::query_scalar(crate::db::sql!(
-        "SELECT user_id FROM user_identity WHERE issuer = $1 AND subject = $2"
+        "SELECT user_id FROM user_identity WHERE issuer = ?1 AND subject = ?2"
     ))
     .bind(&identity.issuer)
     .bind(&identity.subject)
@@ -236,7 +236,7 @@ pub async fn derive_username<'e>(
     let mut candidate = base.clone();
     let mut n = 2;
     while crate::db::query_scalar::<bool>(crate::db::sql!(
-        "SELECT EXISTS (SELECT 1 FROM app_user WHERE username = $1)"
+        "SELECT EXISTS (SELECT 1 FROM app_user WHERE username = ?1)"
     ))
     .bind(&candidate)
     .fetch_one(db)
@@ -270,14 +270,14 @@ async fn insert_account(
     display_name: &str,
 ) -> Result<i64, sqlx::Error> {
     let member_id: i64 = crate::db::query_scalar(crate::db::sql!(
-        "INSERT INTO family_member (display_name, is_managed) VALUES ($1, false) RETURNING id"
+        "INSERT INTO family_member (display_name, is_managed) VALUES (?1, false) RETURNING id"
     ))
     .bind(display_name)
     .fetch_one(&mut *tx)
     .await?;
     let user_id: i64 = crate::db::query_scalar(
         crate::db::sql!("INSERT INTO app_user (username, password_hash, member_id, role, is_activated, acknowledged_warning) \
-         VALUES ($1, '', $2, 'ADMIN', true, true) RETURNING id"),
+         VALUES (?1, '', ?2, 'ADMIN', true, true) RETURNING id"),
     )
     .bind(username)
     .bind(member_id)
@@ -295,7 +295,7 @@ async fn insert_identity(
 ) -> Result<(), sqlx::Error> {
     crate::db::query(crate::db::sql!(
         "INSERT INTO user_identity (user_id, issuer, subject, email, display_name, last_login_at) \
-         VALUES ($1, $2, $3, $4, $5, $6)"
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6)"
     ))
     .bind(user_id)
     .bind(&identity.issuer)
@@ -343,8 +343,8 @@ async fn touch_login_on<'e>(
     now: DateTime<Utc>,
 ) -> Result<(), sqlx::Error> {
     crate::db::query(
-        crate::db::sql!("UPDATE user_identity SET last_login_at = $3, email = $4, display_name = $5, updated_at = $3 \
-         WHERE issuer = $1 AND subject = $2"),
+        crate::db::sql!("UPDATE user_identity SET last_login_at = ?3, email = ?4, display_name = ?5, updated_at = ?3 \
+         WHERE issuer = ?1 AND subject = ?2"),
     )
     .bind(&identity.issuer)
     .bind(&identity.subject)
@@ -378,7 +378,7 @@ async fn sync_role(
     let in_group = groups.is_some_and(|g| g.contains(&group));
     if in_group && user.role == Role::Member {
         crate::db::query(crate::db::sql!(
-            "UPDATE app_user SET role = 'ADMIN', updated_at = $2 WHERE id = $1"
+            "UPDATE app_user SET role = 'ADMIN', updated_at = ?2 WHERE id = ?1"
         ))
         .bind(user.id)
         .bind(state.clock.now())
@@ -397,7 +397,7 @@ async fn sync_role(
     } else if !in_group && user.role == Role::Admin {
         let mut tx = state.db.begin().await?;
         let admins: Vec<i64> = crate::db::query_scalar(crate::db::sql!(
-            "SELECT id FROM app_user WHERE role = 'ADMIN' ORDER BY id FOR UPDATE"
+            "SELECT id FROM app_user WHERE role = 'ADMIN' ORDER BY id"
         ))
         .fetch_all(&mut tx)
         .await?;
@@ -422,7 +422,7 @@ async fn sync_role(
             return Ok(());
         }
         crate::db::query(crate::db::sql!(
-            "UPDATE app_user SET role = 'MEMBER', updated_at = $2 WHERE id = $1"
+            "UPDATE app_user SET role = 'MEMBER', updated_at = ?2 WHERE id = ?1"
         ))
         .bind(user.id)
         .bind(state.clock.now())
@@ -516,7 +516,7 @@ async fn link(
         Some(owner) if owner != user_id => Err(Refused("IDENTITY_IN_USE")),
         Some(_) => {
             crate::db::query(
-                crate::db::sql!("UPDATE user_identity SET email = $3, display_name = $4, updated_at = $5 WHERE issuer = $1 AND subject = $2"),
+                crate::db::sql!("UPDATE user_identity SET email = ?3, display_name = ?4, updated_at = ?5 WHERE issuer = ?1 AND subject = ?2"),
             )
             .bind(&identity.issuer)
             .bind(&identity.subject)
@@ -545,7 +545,7 @@ async fn activate(
     let token = intent.activation_token.clone().unwrap_or_default();
     let now = state.clock.now();
     let mut tx = state.db.begin().await.map_err(internal)?;
-    let invited = users::find_by_activation_token(&mut tx, &token, true)
+    let invited = users::find_by_activation_token(&mut tx, &token)
         .await
         .map_err(internal)?
         .filter(|u| !u.activated)
@@ -614,12 +614,12 @@ pub async fn delete_mfa_on(
     user_id: i64,
 ) -> Result<(), sqlx::Error> {
     crate::db::query(
-        crate::db::sql!("DELETE FROM user_mfa_recovery_code WHERE user_mfa_id IN (SELECT id FROM user_mfa WHERE user_id = $1)"),
+        crate::db::sql!("DELETE FROM user_mfa_recovery_code WHERE user_mfa_id IN (SELECT id FROM user_mfa WHERE user_id = ?1)"),
     )
     .bind(user_id)
     .execute(&mut *tx)
     .await?;
-    crate::db::query(crate::db::sql!("DELETE FROM user_mfa WHERE user_id = $1"))
+    crate::db::query(crate::db::sql!("DELETE FROM user_mfa WHERE user_id = ?1"))
         .bind(user_id)
         .execute(&mut *tx)
         .await?;
@@ -639,7 +639,7 @@ async fn seed_sso_admin(state: &AppState, identity: &SsoIdentity) -> AppResult<A
         return Err(AppError::Internal("An account already exists".into()));
     }
     let claimed = crate::db::query(
-        crate::db::sql!("UPDATE app_setting SET value = 'IN_PROGRESS' WHERE setting_key = $1 AND value = 'PENDING_ADMIN'"),
+        crate::db::sql!("UPDATE app_setting SET value = 'IN_PROGRESS' WHERE setting_key = ?1 AND value = 'PENDING_ADMIN'"),
     )
     .bind(settings::SETUP_STATE)
     .execute(&mut tx)

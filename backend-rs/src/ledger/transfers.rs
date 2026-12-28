@@ -148,7 +148,7 @@ async fn pair_on(
         .iter()
         .flat_map(|&(debit, credit)| [legs[debit].id, legs[credit].id])
         .collect();
-    let mut automatic = transactions::lock_not_filed_by_hand(&mut *tx, &ids).await?;
+    let mut automatic = transactions::not_filed_by_hand(&mut *tx, &ids).await?;
     let as_read = |i: usize| {
         automatic
             .get(&legs[i].id)
@@ -277,7 +277,7 @@ pub(crate) async fn transfer_category_ids<'e>(
     ids: &[i64],
 ) -> sqlx::Result<HashSet<i64>> {
     let found: Vec<i64> = crate::db::query_scalar(crate::db::sql!(
-        "SELECT id FROM category WHERE id = ANY($1) AND kind::text = 'TRANSFER'"
+        "SELECT id FROM category WHERE id IN (SELECT value FROM json_each(?1)) AND kind = 'TRANSFER'"
     ))
     .bind(ids)
     .fetch_all(db)

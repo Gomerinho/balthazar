@@ -14,7 +14,6 @@
 //!   the writer gate.
 
 pub mod decimal;
-pub mod dialect;
 pub mod error;
 pub mod migrate;
 pub mod seed;
@@ -235,10 +234,7 @@ impl SqliteReadPool {
         conn.pragma_update(None, "temp_store", "MEMORY")?;
         conn.pragma_update(None, "cache_size", DEFAULT_CACHE_SIZE_KIB)?;
         conn.set_prepared_statement_cache_capacity(PREPARED_STATEMENT_CACHE_CAPACITY);
-        decimal::register_decimal_functions(&conn)?;
-        register_now_function(&conn)?;
-        register_pg_extrema_functions(&conn)?;
-        register_unicode_case_functions(&conn)?;
+        register_functions(&conn)?;
         Ok(conn)
     }
 
@@ -420,8 +416,8 @@ impl SqliteDb {
         seed::ensure_seeded(self)
     }
 
-    /// Verifies migration history and 100% table/column parity with `schema.tsv`.
-    pub fn verify_schema(&self) -> Result<migrate::SchemaVerificationReport, SqliteError> {
+    /// Checks that every migration is applied and that the tables are the ones they create.
+    pub fn verify_schema(&self) -> Result<(), SqliteError> {
         self.with_conn(|conn| Ok(migrate::verify(conn)?))
     }
 
@@ -496,13 +492,12 @@ impl SqliteDb {
         })
     }
 
-    /// Executes a raw SQL script (translating PostgreSQL syntax via `dialect`) under the writer gate.
+    /// Executes a raw SQL script under the writer gate.
     pub async fn execute_batch(&self, sql: &str) -> Result<(), sqlx::Error> {
-        let translated = dialect::translate_pg_to_sqlite(sql);
+        let sql = sql.to_owned();
         let _gate = self.acquire_writer_gate().await?;
         run_on_writer(Arc::clone(&self.conn), move |conn| {
-            conn.execute_batch(&translated)
-                .map_err(error::rusqlite_to_sqlx)
+            conn.execute_batch(&sql).map_err(error::rusqlite_to_sqlx)
         })
         .await
     }
@@ -571,17 +566,15 @@ impl SqliteDb {
         sql: &str,
         params: Vec<SqliteValue>,
     ) -> Result<Vec<SqliteRow>, sqlx::Error> {
-        let translated = dialect::translate_cached(sql);
-        if dialect::is_read_only_sql(&translated)
+        let sql = sql.to_owned();
+        if is_read_only_sql(&sql)
             && let Some(pool) = &self.read_pool
         {
-            return pool
-                .run(move |conn| query_rows(conn, &translated, &params))
-                .await;
+            return pool.run(move |conn| query_rows(conn, &sql, &params)).await;
         }
         let _gate = self.acquire_writer_gate().await?;
         run_on_writer(Arc::clone(&self.conn), move |conn| {
-            query_rows(conn, &translated, &params)
+            query_rows(conn, &sql, &params)
         })
         .await
     }
@@ -614,10 +607,10 @@ impl SqliteDb {
         sql: &str,
         params: Vec<SqliteValue>,
     ) -> Result<u64, sqlx::Error> {
-        let translated = dialect::translate_cached(sql);
+        let sql = sql.to_owned();
         let _gate = self.acquire_writer_gate().await?;
         run_on_writer(Arc::clone(&self.conn), move |conn| {
-            execute_stmt(conn, &translated, &params)
+            execute_stmt(conn, &sql, &params)
         })
         .await
     }
@@ -635,9 +628,9 @@ impl SqliteConn {
         sql: &str,
         params: Vec<SqliteValue>,
     ) -> Result<Vec<SqliteRow>, sqlx::Error> {
-        let translated = dialect::translate_cached(sql);
+        let sql = sql.to_owned();
         run_on_writer(Arc::clone(&self.conn), move |conn| {
-            query_rows(conn, &translated, &params)
+            query_rows(conn, &sql, &params)
         })
         .await
     }
@@ -670,9 +663,9 @@ impl SqliteConn {
         sql: &str,
         params: Vec<SqliteValue>,
     ) -> Result<u64, sqlx::Error> {
-        let translated = dialect::translate_cached(sql);
+        let sql = sql.to_owned();
         run_on_writer(Arc::clone(&self.conn), move |conn| {
-            execute_stmt(conn, &translated, &params)
+            execute_stmt(conn, &sql, &params)
         })
         .await
     }
@@ -718,9 +711,9 @@ impl<'a> SqliteHandle<'a> {
         sql: &str,
         params: Vec<SqliteValue>,
     ) -> Result<Vec<SqliteRow>, sqlx::Error> {
-        let translated = dialect::translate_cached(sql);
+        let sql = sql.to_owned();
         run_on_writer(Arc::clone(self.conn), move |conn| {
-            query_rows(conn, &translated, &params)
+            query_rows(conn, &sql, &params)
         })
         .await
     }
@@ -753,9 +746,9 @@ impl<'a> SqliteHandle<'a> {
         sql: &str,
         params: Vec<SqliteValue>,
     ) -> Result<u64, sqlx::Error> {
-        let translated = dialect::translate_cached(sql);
+        let sql = sql.to_owned();
         run_on_writer(Arc::clone(self.conn), move |conn| {
-            execute_stmt(conn, &translated, &params)
+            execute_stmt(conn, &sql, &params)
         })
         .await
     }
@@ -883,9 +876,9 @@ impl<'a> SqliteTx<'a> {
         sql: &str,
         params: Vec<SqliteValue>,
     ) -> Result<Vec<SqliteRow>, sqlx::Error> {
-        let translated = dialect::translate_cached(sql);
+        let sql = sql.to_owned();
         run_on_writer(Arc::clone(&self.conn), move |conn| {
-            query_rows(conn, &translated, &params)
+            query_rows(conn, &sql, &params)
         })
         .await
     }
@@ -918,9 +911,9 @@ impl<'a> SqliteTx<'a> {
         sql: &str,
         params: Vec<SqliteValue>,
     ) -> Result<u64, sqlx::Error> {
-        let translated = dialect::translate_cached(sql);
+        let sql = sql.to_owned();
         run_on_writer(Arc::clone(&self.conn), move |conn| {
-            execute_stmt(conn, &translated, &params)
+            execute_stmt(conn, &sql, &params)
         })
         .await
     }
@@ -1050,7 +1043,7 @@ fn query_rows(
     let mut col_names = Vec::with_capacity(col_count);
     let mut col_scales = Vec::with_capacity(col_count);
     for name in stmt.column_names() {
-        let scale = decimal::pg_numeric_column_scale(sql, name);
+        let scale = decimal::decimal_column_scale(sql, name);
         col_names.push(name.to_owned());
         col_scales.push(scale);
     }
@@ -1069,13 +1062,12 @@ fn query_rows(
             if let Some(s) = *scale {
                 match &val {
                     SqliteValue::Text(raw) => {
-                        if let Some(formatted) = decimal::format_pg_numeric_scale(raw, s) {
+                        if let Some(formatted) = decimal::format_decimal_scale(raw, s) {
                             val = SqliteValue::Text(formatted);
                         }
                     }
                     SqliteValue::Integer(n) => {
-                        if let Some(formatted) = decimal::format_pg_numeric_scale(&n.to_string(), s)
-                        {
+                        if let Some(formatted) = decimal::format_decimal_scale(&n.to_string(), s) {
                             val = SqliteValue::Text(formatted);
                         }
                     }
@@ -1107,9 +1099,25 @@ fn execute_stmt(conn: &Connection, sql: &str, params: &[SqliteValue]) -> Result<
     Ok(u64::try_from(changed).unwrap_or(0))
 }
 
+/// Whether `sql` can run on a read-only connection. When in doubt it says no, and the query goes to
+/// the writer, where everything works: a `WITH` that names a write keyword anywhere is one.
+fn is_read_only_sql(sql: &str) -> bool {
+    let mut words = sql
+        .split(|c: char| !c.is_ascii_alphanumeric() && c != '_')
+        .filter(|word| !word.is_empty());
+    let is = |word: &str, list: &[&str]| list.iter().any(|w| word.eq_ignore_ascii_case(w));
+    match words.next() {
+        Some(first) if is(first, &["SELECT", "VALUES", "EXPLAIN"]) => true,
+        Some(first) if is(first, &["WITH"]) => {
+            !words.any(|word| is(word, &["INSERT", "UPDATE", "DELETE", "REPLACE"]))
+        }
+        _ => false,
+    }
+}
+
 /// Registers the `now()` SQLite scalar UDF returning an RFC 3339 UTC microsecond timestamp string.
 // Application SQL binds the app clock (see db/clock_guard.rs). This UDF only serves migration
-// `DEFAULT now()`, Flyway and writes outside the application, so it keeps the system clock.
+// `DEFAULT now()` and writes outside the application, so it keeps the system clock.
 #[allow(clippy::disallowed_methods)]
 pub fn register_now_function(conn: &Connection) -> rusqlite::Result<()> {
     let flags = FunctionFlags::SQLITE_UTF8 | FunctionFlags::SQLITE_INNOCUOUS;
@@ -1118,21 +1126,18 @@ pub fn register_now_function(conn: &Connection) -> rusqlite::Result<()> {
     })
 }
 
-/// Registers PostgreSQL-compatible `pg_least(...)` and `pg_greatest(...)` variadic scalar UDFs.
-///
-/// Unlike SQLite's built-in scalar `MIN(a, b)` / `MAX(a, b)`, PostgreSQL `LEAST` and `GREATEST`
-/// ignore `NULL` arguments (returning `NULL` only when every argument is `NULL`) and compare
-/// exact `NUMERIC` values numerically rather than lexicographically.
-pub fn register_pg_extrema_functions(conn: &Connection) -> rusqlite::Result<()> {
+/// Registers `least(...)` and `greatest(...)`. Unlike SQLite's own `min(a, b)` and `max(a, b)`, they
+/// skip NULL arguments (NULL only when all are) and compare decimals stored as text by value.
+pub fn register_extrema_functions(conn: &Connection) -> rusqlite::Result<()> {
     let flags = FunctionFlags::SQLITE_UTF8
         | FunctionFlags::SQLITE_INNOCUOUS
         | FunctionFlags::SQLITE_DETERMINISTIC;
-    conn.create_scalar_function("pg_least", -1, flags, |ctx| eval_pg_extrema(ctx, true))?;
-    conn.create_scalar_function("pg_greatest", -1, flags, |ctx| eval_pg_extrema(ctx, false))?;
+    conn.create_scalar_function("least", -1, flags, |ctx| eval_extrema(ctx, true))?;
+    conn.create_scalar_function("greatest", -1, flags, |ctx| eval_extrema(ctx, false))?;
     Ok(())
 }
 
-fn eval_pg_extrema(
+fn eval_extrema(
     ctx: &rusqlite::functions::Context<'_>,
     pick_min: bool,
 ) -> rusqlite::Result<SqliteValue> {
@@ -1145,7 +1150,7 @@ fn eval_pg_extrema(
         best = match best {
             None => Some(val),
             Some(current) => {
-                let ord = compare_pg_values(&val, &current);
+                let ord = compare_values(&val, &current);
                 let replace = if pick_min { ord.is_lt() } else { ord.is_gt() };
                 Some(if replace { val } else { current })
             }
@@ -1154,7 +1159,7 @@ fn eval_pg_extrema(
     Ok(best.unwrap_or(SqliteValue::Null))
 }
 
-fn compare_pg_values(a: &SqliteValue, b: &SqliteValue) -> std::cmp::Ordering {
+fn compare_values(a: &SqliteValue, b: &SqliteValue) -> std::cmp::Ordering {
     match (a, b) {
         (SqliteValue::Integer(x), SqliteValue::Integer(y)) => x.cmp(y),
         (SqliteValue::Text(x), SqliteValue::Text(y)) => {
@@ -1191,8 +1196,8 @@ fn compare_pg_values(a: &SqliteValue, b: &SqliteValue) -> std::cmp::Ordering {
 }
 
 /// Overrides SQLite's ASCII-only built-in `lower(x)` and `upper(x)` with Unicode-aware
-/// equivalents so expression unique indexes (`lower(name)`, `lower(label)`) and queries match
-/// PostgreSQL's UTF-8 case folding on accented letters.
+/// equivalents, so expression unique indexes (`lower(name)`, `lower(label)`) and queries fold
+/// accented letters too.
 pub fn register_unicode_case_functions(conn: &Connection) -> rusqlite::Result<()> {
     let flags = FunctionFlags::SQLITE_UTF8
         | FunctionFlags::SQLITE_INNOCUOUS
@@ -1221,7 +1226,7 @@ fn eval_unicode_case(
 }
 
 /// Applies Picsou's mandatory PRAGMAs and registers all exact decimal SQLite functions plus `now()`,
-/// `pg_least`/`pg_greatest`, and Unicode `lower`/`upper`.
+/// `least`/`greatest`, and Unicode `lower`/`upper`.
 pub fn configure_connection(
     conn: &Connection,
     busy_timeout_ms: u32,
@@ -1246,11 +1251,16 @@ pub fn configure_connection(
         return Err(SqliteError::ForeignKeysNotEnabled);
     }
 
+    register_functions(conn)?;
+    Ok(())
+}
+
+/// The functions the queries and the migrations call. A new one goes in `macros/src/sql.rs` too.
+fn register_functions(conn: &Connection) -> rusqlite::Result<()> {
     decimal::register_decimal_functions(conn)?;
     register_now_function(conn)?;
-    register_pg_extrema_functions(conn)?;
-    register_unicode_case_functions(conn)?;
-    Ok(())
+    register_extrema_functions(conn)?;
+    register_unicode_case_functions(conn)
 }
 
 #[cfg(unix)]
