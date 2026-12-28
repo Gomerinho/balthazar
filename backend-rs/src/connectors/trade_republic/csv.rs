@@ -337,8 +337,7 @@ struct ValidatedRow {
     amount: Decimal,
 }
 
-// Reject rows before binding any ids. Even a lookup can fail if a discarded
-// row contains a value that PostgreSQL cannot represent as text.
+// Reject rows before binding any ids.
 fn validated_row(
     line: &str,
     currency_column: Option<usize>,

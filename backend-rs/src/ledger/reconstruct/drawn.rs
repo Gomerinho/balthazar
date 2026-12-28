@@ -74,7 +74,7 @@ async fn correct_account(
     let zone = state.clock.zone();
     let mut tx = state.db.begin().await?;
     // A sync of the member writes the same rows: one waits for the other.
-    members::lock_or_throw(&mut tx.as_handle(), account.member_id).await?;
+    members::find_or_throw(&mut tx.as_handle(), account.member_id).await?;
     let ledger =
         transactions::find_synced_by_account(&mut tx.as_handle(), account.id, None).await?;
     // Anchored as the rebuild after a price alias is.

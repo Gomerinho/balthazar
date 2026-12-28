@@ -461,7 +461,7 @@ impl SyncStrategy for Strategy {
         prepared: &Prepared,
         synced_at: DateTime<Utc>,
     ) -> JobResult<()> {
-        let imported = accounts::find_all_by_member_and_external_id_prefix_for_update(
+        let imported = accounts::find_all_by_member_and_external_id_prefix(
             &mut *conn,
             job.member_id,
             EXTERNAL_ID_PREFIX,

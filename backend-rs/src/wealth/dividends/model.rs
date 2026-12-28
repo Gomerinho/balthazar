@@ -96,7 +96,7 @@ pub async fn sources_by_ticker_on(
     }
     let rows: Vec<(i64, String, Option<String>)> =
         crate::db::query_as::<(i64, String, Option<String>)>(crate::db::sql!(
-            "SELECT id, ticker, currency FROM dividend_source WHERE ticker = ANY($1) ORDER BY id"
+            "SELECT id, ticker, currency FROM dividend_source WHERE ticker IN (SELECT value FROM json_each(?1)) ORDER BY id"
         ))
         .bind(&upper)
         .fetch_all(&mut *conn)
@@ -104,7 +104,7 @@ pub async fn sources_by_ticker_on(
     let ids: Vec<i64> = rows.iter().map(|r| r.0).collect();
     let events: Vec<DividendEvent> = crate::db::query_as::<DividendEvent>(crate::db::sql!(
         "SELECT source_id, ex_date, amount, amount_eur, payment_date, declared FROM dividend_event \
-         WHERE source_id = ANY($1) ORDER BY source_id, ex_date"
+         WHERE source_id IN (SELECT value FROM json_each(?1)) ORDER BY source_id, ex_date"
     ))
     .bind(&ids)
     .fetch_all(&mut *conn)

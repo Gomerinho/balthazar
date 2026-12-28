@@ -280,12 +280,11 @@ pub async fn owned_holdings_batch(
     Ok(result)
 }
 
-/// findByAccountIdOrderByCurrentPriceDesc as PostgreSQL answers it for Java:
-/// `ORDER BY current_price DESC NULLS FIRST, ticker ASC`, sorted in Rust with exact `Decimal`
-/// comparison so SQLite (which stores `NUMERIC` as canonical `TEXT`) produces identical ordering.
+/// By price, highest first, unpriced lines before them, then by ticker. Sorted in Rust: SQLite
+/// stores amounts as text and would order them as such.
 async fn by_price_desc(db: impl DbExec<'_>, account_id: i64) -> sqlx::Result<Vec<AccountHolding>> {
     let mut rows: Vec<AccountHolding> = db::query_as(&format!(
-        "SELECT {HOLDING_COLUMNS} FROM account_holding h WHERE h.account_id = $1 \
+        "SELECT {HOLDING_COLUMNS} FROM account_holding h WHERE h.account_id = ?1 \
          ORDER BY h.ticker"
     ))
     .bind(account_id)
@@ -304,7 +303,7 @@ async fn by_price_desc_for_accounts(
         return Ok(HashMap::new());
     }
     let mut rows: Vec<AccountHolding> = db::query_as(&format!(
-        "SELECT {HOLDING_COLUMNS} FROM account_holding h WHERE h.account_id = ANY($1) \
+        "SELECT {HOLDING_COLUMNS} FROM account_holding h WHERE h.account_id IN (SELECT value FROM json_each(?1)) \
          ORDER BY h.account_id, h.ticker"
     ))
     .bind(account_ids)
@@ -383,7 +382,7 @@ async fn coin_names(
     }
     let keys: Vec<&str> = tickers.iter().map(String::as_str).collect();
     let rows: Vec<(String, String)> = db::query_as(db::sql!(
-        "SELECT ticker, name FROM crypto_asset WHERE ticker = ANY($1)"
+        "SELECT ticker, name FROM crypto_asset WHERE ticker IN (SELECT value FROM json_each(?1))"
     ))
     .bind(keys.as_slice())
     .fetch_all(db)
@@ -568,7 +567,7 @@ async fn remove(
     let holding = holdings::find_by_account_and_ticker(&mut tx, id, &ticker)
         .await?
         .ok_or_else(holding_not_found)?;
-    db::query(db::sql!("DELETE FROM account_holding WHERE id = $1"))
+    db::query(db::sql!("DELETE FROM account_holding WHERE id = ?1"))
         .bind(holding.id)
         .execute(&mut tx)
         .await?;

@@ -442,7 +442,7 @@ async fn load_categories(
         return Ok(HashMap::new());
     }
     let found: Vec<(i64, CategoryKind, Option<String>)> = db::query_as(db::sql!(
-        "SELECT id, kind::text AS kind, slug FROM category WHERE id = ANY($1)"
+        "SELECT id, kind AS kind, slug FROM category WHERE id IN (SELECT value FROM json_each(?1))"
     ))
     .bind(&ids)
     .fetch_all(&mut *conn)
@@ -462,9 +462,9 @@ async fn load_peer_loan_transaction_ids(
         return Ok(HashSet::new());
     }
     let found: Vec<i64> = db::query_scalar(db::sql!(
-        "SELECT cash_transaction_id FROM peer_loan_repayment WHERE cash_transaction_id = ANY($1) \
+        "SELECT cash_transaction_id FROM peer_loan_repayment WHERE cash_transaction_id IN (SELECT value FROM json_each(?1)) \
          UNION \
-         SELECT lending_transaction_id FROM peer_loan_terms WHERE lending_transaction_id = ANY($2)"
+         SELECT lending_transaction_id FROM peer_loan_terms WHERE lending_transaction_id IN (SELECT value FROM json_each(?2))"
     ))
     .bind(&ids)
     .bind(&ids)
@@ -513,9 +513,9 @@ async fn load_member_debits(
     let extra: Vec<(i64, NaiveDate, String, Decimal)> = db::query_as(db::sql!(
         "SELECT t.account_id, t.date, t.native_currency, t.amount \
          FROM \"transaction\" t \
-         WHERE t.account_id = ANY($1) \
+         WHERE t.account_id IN (SELECT value FROM json_each(?1)) \
            AND t.budget_neutral = false \
-           AND t.date BETWEEN $2 AND $3 \
+           AND t.date BETWEEN ?2 AND ?3 \
          ORDER BY t.date, t.id"
     ))
     .bind(&other_ids)
@@ -744,8 +744,8 @@ pub async fn detect(
         .collect();
     let query_ids: Vec<i64> = loaded_ids.iter().copied().collect();
     let rows: Vec<Transaction> = db::query_as(&format!(
-        "SELECT {TRANSACTION_COLUMNS} FROM \"transaction\" t WHERE t.account_id = ANY($1) \
-         AND t.date BETWEEN $2 AND $3 ORDER BY t.date, t.id"
+        "SELECT {TRANSACTION_COLUMNS} FROM \"transaction\" t WHERE t.account_id IN (SELECT value FROM json_each(?1)) \
+         AND t.date BETWEEN ?2 AND ?3 ORDER BY t.date, t.id"
     ))
     .bind(&query_ids)
     .bind(from - gap)

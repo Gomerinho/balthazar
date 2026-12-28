@@ -504,7 +504,7 @@ async fn start(
         Kind::Activate => {
             let token = intent.activation_token.clone().unwrap_or_default();
             let invited = if params.get("ack").is_some_and(|v| v == "1") {
-                users::find_by_activation_token(&state.db, &token, false)
+                users::find_by_activation_token(&state.db, &token)
                     .await
                     .ok()
                     .flatten()

@@ -7,15 +7,14 @@ It applies the pending migrations at startup (`backend-rs/src/db/sqlite/migrate.
 `schema.sql` baseline, then `backend-rs/src/db/sqlite/migrations/`
 ([how to add one](../../backend-rs/src/db/sqlite/migrations/README.md)).
 
-A schema change also updates `backend-rs/src/db/schema.tsv` by hand: `picsou verify` compares a
-database with it.
+`picsou verify` compares a database with an empty one that just ran every migration.
 
 ## Migrations
 
-- `make new-migration NAME=<snake_case>` creates `V{n}__description.sql` with the next free number
-  and registers it in `migrate.rs`.
-- Store `NUMERIC` columns as `TEXT` (never `REAL`, `FLOAT` or `DOUBLE`), and use
-  `MigrationMode::TableRebuild` when altering a table beyond `ALTER TABLE ... ADD COLUMN`.
+- `make new-migration NAME=<snake_case>` creates `V{n}__description.sql` with the next number; the build finds
+  the file by itself.
+- Store `NUMERIC` columns as `TEXT` (never `REAL`, `FLOAT` or `DOUBLE`), and give a
+  new one its number of decimals in `decimal_column_scale` (`backend-rs/src/db/sqlite/decimal.rs`).
 - Try it on a copy of a database with data in it: `picsou migrate` then `picsou verify`.
 - **Never edit, rename or renumber a migration a deployed database may have applied**, not even a
   comment: rows are matched by version and checksum, and the app refuses to start.
@@ -24,8 +23,9 @@ database with it.
 
 A table row is a plain struct deriving `DbFromRow` next to the queries that use it (for example
 `Account` in `backend-rs/src/ledger/model.rs`). Queries go through `crate::db::query`, `query_as`
-and `query_scalar` with `$n` placeholders: the SQLite dialect layer
-(`backend-rs/src/db/sqlite/dialect.rs`) translates the PostgreSQL syntax they were first written in.
+and `query_scalar`, in SQLite's own SQL with `?n` placeholders. A list is bound once, as JSON:
+`id IN (SELECT value FROM json_each(?1))`. `now()`, `least`, `greatest`, the `dec_*` functions and a
+`lower`/`upper` that know accents are registered in `backend-rs/src/db/sqlite/mod.rs`.
 
 Write the statement as `db::query(db::sql!("SELECT ..."))`. The macro prepares it against the schema and
 every migration while the crate compiles, so an unknown table or column stops `cargo check` at that line.
@@ -36,10 +36,10 @@ call the route to try it.
 
 | Pattern | Convention |
 |---------|-----------|
-| Monetary values | `NUMERIC(20, 8)` in SQL, `rust_decimal::Decimal` in Rust. Never `f32` or `f64` |
-| Timestamps | `TIMESTAMPTZ` in SQL, `chrono::DateTime<Utc>` in Rust, taken from `state.clock` (`clippy.toml` refuses `Utc::now`) |
-| Dates | `DATE` in SQL, `chrono::NaiveDate` in Rust |
-| Enums | A `string_enum!` type in Rust. In SQL, older types are native enums cast in the query (`$4::account_type`); recent migrations use `VARCHAR` + `CHECK (... IN (...))` |
+| Monetary values | `TEXT` in SQL, `rust_decimal::Decimal` in Rust. Never `f32` or `f64` |
+| Timestamps | `TEXT` (RFC 3339, UTC) in SQL, `chrono::DateTime<Utc>` in Rust, taken from `state.clock` (`clippy.toml` refuses `Utc::now`) |
+| Dates | `TEXT` (ISO 8601) in SQL, `chrono::NaiveDate` in Rust |
+| Enums | A `string_enum!` type in Rust. In SQL, `TEXT` with `CHECK (... IN (...))` |
 | Nullable columns | `Option<T>` |
 | `created_at`, `updated_at` | set by the query, from the `now` the caller passes |
 | Foreign keys | Always `ON DELETE CASCADE` where appropriate |
@@ -58,6 +58,7 @@ read-write, so to check a read-only backup, verify a copy of it.
 
 `db.begin()` takes the only writer connection until the transaction commits or rolls back.
 Reads outside a transaction use the WAL reader pool and are not affected.
+There are no row locks: to check then write, read the row again inside the transaction.
 
 - **Fetch first, then write.** Do the outbound calls (a bank or broker API, an ISIN lookup,
   prices, FX rates) before `db.begin()`. Inside a transaction they keep every other write of the

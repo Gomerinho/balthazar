@@ -95,7 +95,7 @@ pub async fn find_by_client_id(
     client_id: &str,
 ) -> Result<Option<RegisteredClient>, sqlx::Error> {
     let row: Option<ClientRow> = crate::db::query_as(&format!(
-        "SELECT {COLUMNS} FROM oauth2_registered_client WHERE client_id = $1"
+        "SELECT {COLUMNS} FROM oauth2_registered_client WHERE client_id = ?1"
     ))
     .bind(client_id)
     .fetch_optional(&state.db)
@@ -108,7 +108,7 @@ pub async fn find_by_id(
     id: &str,
 ) -> Result<Option<RegisteredClient>, sqlx::Error> {
     let row: Option<ClientRow> = crate::db::query_as(&format!(
-        "SELECT {COLUMNS} FROM oauth2_registered_client WHERE id = $1"
+        "SELECT {COLUMNS} FROM oauth2_registered_client WHERE id = ?1"
     ))
     .bind(id)
     .fetch_optional(&state.db)
@@ -133,7 +133,7 @@ async fn insert(state: &AppState, client: NewClient<'_>) -> Result<String, sqlx:
         crate::db::sql!("INSERT INTO oauth2_registered_client (id, client_id, client_id_issued_at, client_secret, \
          client_secret_expires_at, client_name, client_authentication_methods, authorization_grant_types, \
          redirect_uris, post_logout_redirect_uris, scopes, client_settings, token_settings) \
-         VALUES ($1, $2, $3, NULL, NULL, $4, 'none', 'refresh_token,authorization_code', $5, '', $6, $7, $8)"),
+         VALUES (?1, ?2, ?3, NULL, NULL, ?4, 'none', 'refresh_token,authorization_code', ?5, '', ?6, ?7, ?8)"),
     )
     .bind(&id)
     .bind(client.client_id)
@@ -174,7 +174,7 @@ pub async fn seed_ios_client(state: &AppState) -> Result<(), sqlx::Error> {
     .await?;
     // Spring's builder names an unnamed client after its id.
     crate::db::query(crate::db::sql!(
-        "UPDATE oauth2_registered_client SET client_name = id WHERE client_id = $1"
+        "UPDATE oauth2_registered_client SET client_name = id WHERE client_id = ?1"
     ))
     .bind(&client_id)
     .execute(&state.db)

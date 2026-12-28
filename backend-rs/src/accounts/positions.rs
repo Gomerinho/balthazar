@@ -101,7 +101,7 @@ pub async fn positions(
     }
     let rows: Vec<PositionRow> = db::query_as(db::sql!(
         "SELECT product, ticker, quantity, principal, interest FROM crypto_exchange_position \
-         WHERE account_id = $1 ORDER BY product, ticker"
+         WHERE account_id = ?1 ORDER BY product, ticker"
     ))
     .bind(id)
     .fetch_all(&state.db)

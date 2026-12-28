@@ -127,7 +127,7 @@ pub async fn insert_rule<'e>(
 ) -> sqlx::Result<CategorizationRule> {
     crate::db::query_as::<CategorizationRule>(&format!(
         "INSERT INTO categorization_rule (member_id, match_type, pattern, category_id, priority, source, created_at) \
-         VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING {RULE_COLUMNS}"
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7) RETURNING {RULE_COLUMNS}"
     ))
     .bind(rule.member_id)
     .bind(rule.match_type)
@@ -169,7 +169,7 @@ pub async fn create(
 
 async fn find_rule(state: &AppState, id: i64, member_id: i64) -> AppResult<CategorizationRule> {
     crate::db::query_as::<CategorizationRule>(&format!(
-        "SELECT {RULE_COLUMNS} FROM categorization_rule WHERE id = $1 AND member_id = $2"
+        "SELECT {RULE_COLUMNS} FROM categorization_rule WHERE id = ?1 AND member_id = ?2"
     ))
     .bind(id)
     .bind(member_id)
@@ -198,7 +198,7 @@ pub async fn update(
         rule.priority = priority;
     }
     crate::db::query(
-        crate::db::sql!("UPDATE categorization_rule SET match_type = $2, pattern = $3, category_id = $4, priority = $5 WHERE id = $1"),
+        crate::db::sql!("UPDATE categorization_rule SET match_type = ?2, pattern = ?3, category_id = ?4, priority = ?5 WHERE id = ?1"),
     )
     .bind(rule.id)
     .bind(rule.match_type)
@@ -217,7 +217,7 @@ pub async fn delete(
 ) -> AppResult<StatusCode> {
     let rule = find_rule(&state, id, auth.member_id).await?;
     crate::db::query(crate::db::sql!(
-        "DELETE FROM categorization_rule WHERE id = $1"
+        "DELETE FROM categorization_rule WHERE id = ?1"
     ))
     .bind(rule.id)
     .execute(&state.db)

@@ -1,32 +1,15 @@
-# SQLite V2+ Migrations
+# SQLite migrations
 
-`../schema.sql` is the frozen **V1** baseline schema.
-Once released, **never edit `schema.sql`** — existing user databases have recorded its SHA-256
-checksum in `picsou_sqlite_migrations` and would refuse to start.
+`../schema.sql` is version 1. It and every file here are frozen once released: a database keeps the
+checksum of what it applied, and the app refuses to start when one differs.
 
-## Adding a new SQLite migration (V2+)
+`make new-migration NAME=<slug>` creates `V<n>__<slug>.sql` with the next number. Nothing else to
+register: the build finds the file, refuses a number used twice, and checks every `sql!` query against
+the new schema.
 
-Run `make new-migration NAME=<slug>` from the repository root to create the file with the next free version on up-to-date `main`
-and register it in `../migrate.rs` (defaulting to `MigrationMode::Transactional`).
-Or do the steps manually:
-
-1. Create an append-only SQL file in this directory named `V<n>__<slug>.sql` (for example,
-   `V2__add_example_column.sql`), where `<n>` is the next sequential integer.
-2. Register the migration at the end of `migrations()` in `../migrate.rs` using
-   `include_str!("migrations/V<n>__<slug>.sql")` and choose the appropriate [`MigrationMode`]:
-   - **`MigrationMode::Transactional`**: use for standard additive DDL (`CREATE TABLE`,
-     `CREATE INDEX`, `ALTER TABLE ... ADD COLUMN`, data backfills). The migrator wraps the script
-     and the `picsou_sqlite_migrations` insert in a single `BEGIN IMMEDIATE ... COMMIT` transaction.
-   - **`MigrationMode::TableRebuild`**: use whenever SQLite requires the 12-step table-rebuild
-     procedure (altering column types, nullability, `CHECK` constraints, defaults, or dropping/renaming
-     columns referenced by foreign keys). The migrator:
-     1. Runs `PRAGMA foreign_keys = OFF;` **outside** the transaction, guarded so
-        `PRAGMA foreign_keys = ON;` is unconditionally restored even on error or panic.
-     2. Opens `BEGIN IMMEDIATE` and executes the migration script.
-     3. Runs `PRAGMA foreign_key_check;` inside the transaction; if any violation is found, it rolls
-        back the transaction and returns `SqliteMigrationError::Validation`.
-     4. Records the migration in `picsou_sqlite_migrations`, commits, and restores
-        `PRAGMA foreign_keys = ON;`.
-3. Never use `REAL`, `FLOAT`, or `DOUBLE` for monetary/numeric columns — use `TEXT` with exact
-   `dec_*` helpers, matching `schema.sql`.
-4. Update `backend-rs/src/db/schema.tsv`: `picsou verify` compares a database with it.
+- A script runs in one transaction, foreign keys on.
+- A script that contains `DROP TABLE` rebuilds a table (new table, copy, drop, rename: what SQLite asks
+  for beyond `ADD COLUMN`). It runs with foreign keys off, then `PRAGMA foreign_key_check` must find
+  nothing, or it is rolled back.
+- Amounts are `TEXT`, never `REAL`, compared and summed with the `dec_*` functions. A new decimal column
+  also gets its number of decimals in `decimal_column_scale` (`../decimal.rs`).

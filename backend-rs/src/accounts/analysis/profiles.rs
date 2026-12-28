@@ -183,7 +183,7 @@ pub async fn load(
         Option<String>,
     );
     let rows: Vec<ProfileRow> = db::query_as(
-        db::sql!("SELECT id, ticker, status, sector_key, country_key, isin FROM security_profile WHERE ticker = ANY($1)"),
+        db::sql!("SELECT id, ticker, status, sector_key, country_key, isin FROM security_profile WHERE ticker IN (SELECT value FROM json_each(?1))"),
     )
     .bind(keys.as_slice())
     .fetch_all(&mut *conn)
@@ -192,7 +192,7 @@ pub async fn load(
     let mut slices: HashMap<i64, Vec<ProfileSlice>> = HashMap::new();
     let slice_rows: Vec<(i64, String, String, Decimal)> = db::query_as(db::sql!(
         "SELECT profile_id, kind, label, percent FROM security_composition_slice \
-         WHERE profile_id = ANY($1) ORDER BY id"
+         WHERE profile_id IN (SELECT value FROM json_each(?1)) ORDER BY id"
     ))
     .bind(&ids)
     .fetch_all(&mut *conn)

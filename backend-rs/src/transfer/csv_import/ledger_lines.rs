@@ -17,8 +17,8 @@ use crate::sync::simplefin::currency;
 
 const DESCRIPTION_MAX: usize = 255;
 const PLACEHOLDER_LABEL: &str = "CSV import";
-/// `amount` is NUMERIC(20,8): 8 decimal places and 12 integer digits. Rounding to 8 decimals
-/// before checking keeps a value like `999999999999.999999995` from overflowing PostgreSQL.
+/// `amount` holds 8 decimals and 12 integer digits. Round before checking: a value like
+/// `999999999999.999999995` rounds up to the limit.
 pub(super) const LEDGER_SCALE: u32 = 8;
 pub(super) const LEDGER_LIMIT: Decimal = Decimal::from_parts(0xD4A5_1000, 0xE8, 0, false, 0);
 

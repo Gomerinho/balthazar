@@ -35,8 +35,7 @@ const MAX_TICKER_LEN: usize = 30;
 const MAX_NAME_LEN: usize = 100;
 /// transaction.description is VARCHAR(255).
 const MAX_DESCRIPTION_LEN: usize = 255;
-/// PostgreSQL transaction.{amount,quantity,price_per_unit,fees} are NUMERIC(20, 8):
-/// 12 integer digits and 8 decimal places (|value| < 10^12 after rounding to 8 places).
+/// transaction.{amount,quantity,price_per_unit,fees} hold 12 integer digits and 8 decimal places (|value| < 10^12 after rounding to 8 places).
 const TRANSACTION_NUMERIC_LIMIT: Decimal = Decimal::from_parts(0xD4A5_1000, 0xE8, 0, false, 0);
 /// Prefix of the external id of an imported trade, followed by IBKR's tradeID.
 const TRADE_ID_PREFIX: &str = "ibkr_trade_";
@@ -258,7 +257,7 @@ async fn do_sync(
 
     let mut tx = state.db.begin().await?;
     // Never interleaved with a background trade-history import of the same member.
-    members::lock_or_throw(&mut tx.as_handle(), member_id).await?;
+    members::find_or_throw(&mut tx.as_handle(), member_id).await?;
     // The positions and CONNECTED status belong to the same credentials. Lock the
     // generation before either write, just as the background trade import does.
     if !connection::still_owned(&mut tx, connection.id, connection.credentials_generation).await? {
@@ -434,7 +433,7 @@ async fn import_trade_history(
     let now = state.clock.now();
     let mut tx = state.db.begin().await?;
     // A sync of the same member must not interleave its writes with these.
-    members::lock_or_throw(&mut tx.as_handle(), member_id).await?;
+    members::find_or_throw(&mut tx.as_handle(), member_id).await?;
     // A reconnect or refusal invalidates any trade history fetched before it.
     if !connection::still_owned(&mut tx, connection.id, connection.credentials_generation).await? {
         tracing::info!("IBKR: the connection changed during the trade history import; discarded");
@@ -1331,8 +1330,7 @@ fn account_ibkr_id(account: &Account) -> &str {
         .unwrap_or_default()
 }
 
-/// Whether `value` fits PostgreSQL NUMERIC(20, 8) (rounding ties away from zero at 8 places,
-/// as PostgreSQL does before checking the 12 integer digits).
+/// Whether `value` fits these columns once rounded to 8 places, ties away from zero.
 fn fits_transaction_numeric(value: Decimal) -> bool {
     value.round_dp_with_strategy(8, HALF_UP).abs() < TRANSACTION_NUMERIC_LIMIT
 }
@@ -1400,7 +1398,7 @@ fn trade_row(account_id: i64, line: &TradeLine, external_id: String) -> Option<N
             .checked_mul(trade.quantity)?
             .checked_add(fees.unwrap_or_default())?;
     }
-    // PostgreSQL transaction.{amount,quantity,price_per_unit,fees} are NUMERIC(20, 8): skip a
+    // Skip a
     // malformed row that would overflow any column instead of aborting the whole import.
     if !fits_transaction_numeric(trade.quantity)
         || !fits_transaction_numeric(amount)

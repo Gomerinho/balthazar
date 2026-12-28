@@ -73,14 +73,15 @@ pub async fn refresh(
     ) {
         return Ok(0);
     }
-    // Locked before anything is read: a save waiting on another redraws from what that one stored.
-    let Some((account_type, currency)) = accounts::lock(&mut *conn, account.id).await? else {
+    let Some((account_type, currency)) =
+        accounts::type_and_currency(&mut *conn, account.id).await?
+    else {
         return Ok(0);
     };
     let points = match account_type {
         AccountType::RealEstate => {
             let row: Option<(Option<NaiveDate>, Decimal)> = crate::db::query_as(
-                crate::db::sql!("SELECT purchase_date, purchase_price FROM real_estate_metadata WHERE account_id = $1"),
+                crate::db::sql!("SELECT purchase_date, purchase_price FROM real_estate_metadata WHERE account_id = ?1"),
             )
             .bind(account.id)
             .fetch_optional(&mut *conn)
@@ -117,7 +118,7 @@ pub async fn fill_missing(
         return Ok(0);
     }
     let carried: i64 = crate::db::query_scalar(crate::db::sql!(
-        "SELECT COUNT(*) FROM balance_snapshot WHERE account_id = $1 AND carried_back = $2"
+        "SELECT COUNT(*) FROM balance_snapshot WHERE account_id = ?1 AND carried_back = ?2"
     ))
     .bind(account.id)
     .bind(true)
@@ -142,7 +143,7 @@ pub async fn loans_financing(
     property_id: i64,
 ) -> sqlx::Result<Vec<Account>> {
     let ids: Vec<i64> = crate::db::query_scalar(crate::db::sql!(
-        "SELECT account_id FROM debt WHERE linked_account_id = $1"
+        "SELECT account_id FROM debt WHERE linked_account_id = ?1"
     ))
     .bind(property_id)
     .fetch_all(&mut *conn)
@@ -161,7 +162,7 @@ async fn financed_property_is_undated(conn: &mut DbHandle<'_>, loan_id: i64) -> 
             "SELECT m.purchase_date, m.purchase_price FROM debt d \
          JOIN account p ON p.id = d.linked_account_id AND p.type = 'REAL_ESTATE' \
          AND p.deleted_at IS NULL \
-         LEFT JOIN real_estate_metadata m ON m.account_id = p.id WHERE d.account_id = $1"
+         LEFT JOIN real_estate_metadata m ON m.account_id = p.id WHERE d.account_id = ?1"
         ))
         .bind(loan_id)
         .fetch_optional(&mut *conn)
@@ -187,8 +188,8 @@ async fn rewrite(
     // Any other row (typed, synced, imported, rebuilt or daily) is where the account's own history
     // starts.
     let first: Option<NaiveDate> = crate::db::query_scalar(crate::db::sql!(
-        "SELECT MIN(date) FROM balance_snapshot WHERE account_id = $1 \
-         AND NOT (carried_back = $2 AND source = 'DERIVED')"
+        "SELECT MIN(date) FROM balance_snapshot WHERE account_id = ?1 \
+         AND NOT (carried_back = ?2 AND source = 'DERIVED')"
     ))
     .bind(account_id)
     .bind(true)
@@ -227,7 +228,7 @@ async fn rewrite(
         return Ok(0);
     };
     let stored: Vec<(NaiveDate, Decimal)> = crate::db::query_as(crate::db::sql!(
-        "SELECT date, balance FROM balance_snapshot WHERE account_id = $1 AND carried_back = $2 \
+        "SELECT date, balance FROM balance_snapshot WHERE account_id = ?1 AND carried_back = ?2 \
          AND source = 'DERIVED' ORDER BY date"
     ))
     .bind(account_id)
@@ -274,9 +275,8 @@ fn stored_balance(amount: Decimal, rate: Decimal) -> Option<Decimal> {
 /// Deletes the account's carried-back points; a carried-back day the member has typed a statement
 /// over since is theirs, and kept.
 pub async fn forget(conn: &mut DbHandle<'_>, account_id: i64) -> sqlx::Result<u64> {
-    accounts::lock(&mut *conn, account_id).await?;
     Ok(crate::db::query(crate::db::sql!(
-        "DELETE FROM balance_snapshot WHERE account_id = $1 AND carried_back = $2 \
+        "DELETE FROM balance_snapshot WHERE account_id = ?1 AND carried_back = ?2 \
          AND source = 'DERIVED'"
     ))
     .bind(account_id)
@@ -290,7 +290,7 @@ pub async fn forget(conn: &mut DbHandle<'_>, account_id: i64) -> sqlx::Result<u6
 /// its own type back over the member's, and a loan's points would read as cash.
 pub async fn forget_retyped<'e>(db: impl DbExec<'e>) -> sqlx::Result<u64> {
     Ok(crate::db::query(crate::db::sql!(
-        "DELETE FROM balance_snapshot WHERE carried_back = $1 AND source = 'DERIVED' \
+        "DELETE FROM balance_snapshot WHERE carried_back = ?1 AND source = 'DERIVED' \
          AND account_id IN (SELECT id FROM account WHERE type NOT IN ('REAL_ESTATE', 'LOAN'))"
     ))
     .bind(true)

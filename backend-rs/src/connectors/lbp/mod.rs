@@ -16,8 +16,8 @@ use regex::Regex;
 use serde::Serialize;
 
 pub use sync::{
-    SessionStatusResponse, evict_expired_pending_logins, forget_member, lock_session,
-    recover_interrupted_syncs, resync_reporting, write_lock_owned,
+    SessionStatusResponse, evict_expired_pending_logins, forget_member, recover_interrupted_syncs,
+    resync_reporting, write_lock_owned,
 };
 
 use super::sidecar::keypad::{AnyBody, DeleteResponse, StrictBody, no_store, spend_token};

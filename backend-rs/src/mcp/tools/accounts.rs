@@ -432,7 +432,7 @@ pub async fn call(
             let holding = holdings::find_by_account_and_ticker(&mut tx, account_id, &ticker)
                 .await?
                 .ok_or_else(|| AppError::NotFound("Holding not found".to_owned()))?;
-            crate::db::query(crate::db::sql!("DELETE FROM account_holding WHERE id = $1"))
+            crate::db::query(crate::db::sql!("DELETE FROM account_holding WHERE id = ?1"))
                 .bind(holding.id)
                 .execute(&mut tx)
                 .await?;
@@ -534,9 +534,9 @@ fn parse_account_request(args: &Map<String, Value>) -> AppResult<AccountRequest>
     })
 }
 
-/// `account_holding.quantity`, `current_price` and `average_buy_in` are `NUMERIC(20, 8)`: below
-/// 10^12 in absolute value. PostgreSQL refuses more with an internal error while SQLite stores it,
-/// so the bound is checked here, before anything is written.
+/// `account_holding.quantity`, `current_price` and `average_buy_in` hold 12 digits and 8 decimals: below
+/// 10^12 in absolute value. SQLite would store more, so the bound is checked here, before
+/// anything is written.
 fn within_holding_column(
     field: &str,
     value: rust_decimal::Decimal,

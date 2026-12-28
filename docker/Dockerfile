@@ -30,9 +30,8 @@ WORKDIR /build/backend-rs
 # The layer fails if the binary survives.
 COPY backend-rs/Cargo.toml backend-rs/Cargo.lock ./
 COPY backend-rs/macros/ macros/
-# The sql! macro compiles this one file of the backend.
-COPY backend-rs/src/db/sqlite/dialect.rs src/db/sqlite/dialect.rs
-RUN echo 'fn main() {}' > src/main.rs \
+RUN mkdir src \
+    && echo 'fn main() {}' > src/main.rs \
     && touch src/lib.rs \
     && cargo build --release --locked --bin picsou \
     && cargo clean --release --package picsou \

@@ -538,7 +538,7 @@ pub async fn update(
 
     let mut tx = state.db.begin().await?;
     let mut account =
-        super::scale::fixed(accounts::lock_or_throw(&mut tx, id, auth.member_id).await?);
+        super::scale::fixed(accounts::get_or_throw(&mut tx, id, auth.member_id).await?);
     let name_changed = req.name() != account.name;
     let previous_type = account.account_type;
     let had_a_statement = account.opens_with_a_statement();
@@ -745,7 +745,7 @@ pub async fn update(
         )
     {
         db::query(db::sql!(
-            "UPDATE \"transaction\" SET merchant_label = $2 WHERE account_id = $1"
+            "UPDATE \"transaction\" SET merchant_label = ?2 WHERE account_id = ?1"
         ))
         .bind(account.id)
         .bind(&account.name)
@@ -865,8 +865,8 @@ async fn take_over_synced_history(
     // Only a statement the member typed says when: the bank's figure was read during the day, so what
     // is booked later that day still moves it (`manual_ledger::counted_days`).
     db::query(
-        db::sql!("UPDATE balance_snapshot SET source = 'MANUAL', native_balance = $2, statement_entered_at = $3 \
-         WHERE id = $1"),
+        db::sql!("UPDATE balance_snapshot SET source = 'MANUAL', native_balance = ?2, statement_entered_at = ?3 \
+         WHERE id = ?1"),
     )
     .bind(anchor_id)
     .bind(balance)
@@ -875,7 +875,7 @@ async fn take_over_synced_history(
     .await?;
     db::query(db::sql!(
         "UPDATE balance_snapshot SET source = 'MANUAL' \
-         WHERE account_id = $1 AND date < $2 AND source <> 'MANUAL'"
+         WHERE account_id = ?1 AND date < ?2 AND source <> 'MANUAL'"
     ))
     .bind(account.id)
     .bind(anchor_date)
@@ -964,7 +964,7 @@ async fn mark_manual(
     now: DateTime<Utc>,
 ) -> sqlx::Result<BalanceSnapshot> {
     db::query(db::sql!(
-        "UPDATE balance_snapshot SET source = 'MANUAL' WHERE id = $1"
+        "UPDATE balance_snapshot SET source = 'MANUAL' WHERE id = ?1"
     ))
     .bind(snapshot_id)
     .execute(&mut *conn)
@@ -975,8 +975,8 @@ async fn mark_manual(
 /// TransactionRepository.updateMerchantLabelForPocketWalletSide. The wallet-side legs end in
 /// the bank's raw pocket id, while the stored account id may carry the `revolut_` prefix since
 /// #1447: match both forms so the rename reaches them either way.
-const POCKET_WALLET_SIDE_SQL: &str = "UPDATE \"transaction\" SET merchant_label = $3 WHERE account_id = $1 \
-    AND (LOWER(description) LIKE LOWER('%mb:' || $2) OR LOWER(description) LIKE LOWER('%mb:' || $4))";
+const POCKET_WALLET_SIDE_SQL: &str = "UPDATE \"transaction\" SET merchant_label = ?3 WHERE account_id = ?1 \
+    AND (LOWER(description) LIKE LOWER('%mb:' || ?2) OR LOWER(description) LIKE LOWER('%mb:' || ?4))";
 
 async fn update_pocket_wallet_side(
     db: impl DbExec<'_>,
@@ -1009,7 +1009,7 @@ pub async fn set_hidden(
     }
     let mut tx = state.db.begin().await?;
     let mut account =
-        super::scale::fixed(accounts::lock_or_throw(&mut tx, id, auth.member_id).await?);
+        super::scale::fixed(accounts::get_or_throw(&mut tx, id, auth.member_id).await?);
     account.hidden = req.hidden;
     let saved = accounts::update(&mut tx, &account, state.clock.now()).await?;
     account.updated_at = saved.updated_at;
@@ -1191,7 +1191,7 @@ pub async fn add_snapshot(
         .await;
     let mut tx = state.db.begin().await?;
     let mut account =
-        super::scale::fixed(accounts::lock_or_throw(&mut tx, id, auth.member_id).await?);
+        super::scale::fixed(accounts::get_or_throw(&mut tx, id, auth.member_id).await?);
     if account.account_type == AccountType::PeerLoan {
         return Err(AppError::BadRequest(
             "A peer loan's balance comes from its repayment ledger, not a manual snapshot"
@@ -1314,11 +1314,12 @@ async fn category_names(
     if ids.is_empty() {
         return Ok(HashMap::new());
     }
-    let pairs: Vec<(i64, String)> =
-        db::query_as(db::sql!("SELECT id, name FROM category WHERE id = ANY($1)"))
-            .bind(&ids)
-            .fetch_all(db)
-            .await?;
+    let pairs: Vec<(i64, String)> = db::query_as(db::sql!(
+        "SELECT id, name FROM category WHERE id IN (SELECT value FROM json_each(?1))"
+    ))
+    .bind(&ids)
+    .fetch_all(db)
+    .await?;
     Ok(pairs.into_iter().collect())
 }
 
@@ -1334,7 +1335,7 @@ async fn peer_loan_links(
     let lending: Vec<(i64, i64, String)> = db::query_as(db::sql!(
         "SELECT t.lending_transaction_id, a.id, a.name FROM peer_loan_terms t \
          JOIN account a ON a.id = t.account_id AND a.deleted_at IS NULL \
-         WHERE t.lending_transaction_id = ANY($1) ORDER BY t.id"
+         WHERE t.lending_transaction_id IN (SELECT value FROM json_each(?1)) ORDER BY t.id"
     ))
     .bind(ids)
     .fetch_all(&mut *conn)
@@ -1349,7 +1350,7 @@ async fn peer_loan_links(
     let repayments: Vec<(i64, i64, String)> = db::query_as(db::sql!(
         "SELECT r.cash_transaction_id, a.id, a.name FROM peer_loan_repayment r \
          JOIN account a ON a.id = r.account_id AND a.deleted_at IS NULL \
-         WHERE r.cash_transaction_id = ANY($1) ORDER BY r.id"
+         WHERE r.cash_transaction_id IN (SELECT value FROM json_each(?1)) ORDER BY r.id"
     ))
     .bind(ids)
     .fetch_all(&mut *conn)

@@ -546,7 +546,7 @@ async fn run_job(
             .fetch_add(i32::try_from(chunk.len()).unwrap_or(0), Ordering::SeqCst);
     }
     crate::db::query(
-        crate::db::sql!("DELETE FROM ai_call_log WHERE id NOT IN (SELECT id FROM ai_call_log ORDER BY created_at DESC LIMIT $1)"),
+        crate::db::sql!("DELETE FROM ai_call_log WHERE id NOT IN (SELECT id FROM ai_call_log ORDER BY created_at DESC LIMIT ?1)"),
     )
     .bind(LOG_RETENTION)
     .execute(&state.db)
@@ -576,7 +576,7 @@ async fn log_calls(
         crate::db::query(
             crate::db::sql!("INSERT INTO ai_call_log (created_at, member_id, transaction_id, merchant_label, batch_id, provider, model, \
              prompt, response, prompt_tokens, completion_tokens, total_tokens, latency_ms, status, error, chosen_slug, \
-             confidence, applied) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)"),
+             confidence, applied) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18)"),
         )
         .bind(now)
         .bind(member_id)

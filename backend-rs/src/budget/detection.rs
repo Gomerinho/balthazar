@@ -481,7 +481,7 @@ pub async fn detect(state: &AppState, member_id: i64, today: NaiveDate) -> AppRe
     }
     let mut upserted = 0;
     let mut conn = state.db.begin().await?;
-    let mut series = recurring::lock_by_label(&mut conn.as_handle(), member_id).await?;
+    let mut series = recurring::find_by_label(&mut conn.as_handle(), member_id).await?;
     let mut labels: HashSet<String> = series.keys().cloned().collect();
     let stored: HashSet<i64> = series.values().map(|s| s.id).collect();
     let existing = assign(&mut series, &candidates, today);
@@ -850,7 +850,7 @@ fn unlinked(group: &[Transaction], series: i64) -> Vec<i64> {
 async fn link(conn: &mut DbHandle<'_>, series: i64, rows: &[i64]) -> AppResult<()> {
     if !rows.is_empty() {
         crate::db::query(crate::db::sql!(
-            "UPDATE \"transaction\" SET recurring_series_id = $1 WHERE id = ANY($2)"
+            "UPDATE \"transaction\" SET recurring_series_id = ?1 WHERE id IN (SELECT value FROM json_each(?2))"
         ))
         .bind(series)
         .bind(rows)

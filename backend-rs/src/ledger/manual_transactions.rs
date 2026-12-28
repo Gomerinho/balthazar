@@ -256,10 +256,9 @@ async fn instrument_fields(
     Ok(instrument::resolve(ticker.as_deref(), req.name.as_deref(), lookup).await)
 }
 
-/// The account of an entry, locked and read again when the entry recomputes it: a manual one. An
-/// entry rewrites nothing of a synced account, whose sync may hold it and be about to record the
-/// ISIN this entry has just recorded.
-async fn lock_if_manual(
+/// The account of an entry, read again inside the transaction when the entry recomputes it: a
+/// manual one.
+async fn read_again_if_manual(
     conn: &mut DbHandle<'_>,
     account: Account,
     member_id: i64,
@@ -267,7 +266,7 @@ async fn lock_if_manual(
     if !account.is_manual {
         return Ok(account);
     }
-    accounts::lock_or_throw(&mut *conn, account.id, member_id).await
+    accounts::get_or_throw(&mut *conn, account.id, member_id).await
 }
 
 /// A trade entered by ISIN keeps that ISIN as its instrument's identity (#703): the ticker it
@@ -315,13 +314,13 @@ async fn resolve_category<'e>(
         .ok_or_else(|| AppError::NotFound("Category not found".to_owned()))
 }
 
-async fn lock_manual_transaction<'e>(
+async fn find_manual_transaction<'e>(
     db: impl DbExec<'e>,
     account_id: i64,
     tx_id: i64,
     refusal: &str,
 ) -> AppResult<Transaction> {
-    let tx = transactions::lock_by_id_and_account(db, tx_id, account_id)
+    let tx = transactions::find_by_id_and_account(db, tx_id, account_id)
         .await?
         .ok_or_else(|| AppError::NotFound("Transaction not found".to_owned()))?;
     if !tx.is_manual {
@@ -368,7 +367,7 @@ pub async fn add_transaction(
     if let Some(resolved) = &resolved {
         remember_isin(&mut *conn, &account, resolved, ctx.now).await?;
     }
-    let account = lock_if_manual(&mut *conn, account, member_id).await?;
+    let account = read_again_if_manual(&mut *conn, account, member_id).await?;
 
     let mut tx = NewTransaction::new(
         account.id,
@@ -427,7 +426,7 @@ pub async fn update_transaction(
 ) -> AppResult<TransactionResponse> {
     let required = validated(req)?;
     let account = accounts::get_or_throw(&mut *conn, account_id, member_id).await?;
-    let mut tx = lock_manual_transaction(
+    let mut tx = find_manual_transaction(
         &mut *conn,
         account.id,
         tx_id,
@@ -445,7 +444,7 @@ pub async fn update_transaction(
     if let Some(resolved) = &resolved {
         remember_isin(&mut *conn, &account, resolved, ctx.now).await?;
     }
-    let account = lock_if_manual(&mut *conn, account, member_id).await?;
+    let account = read_again_if_manual(&mut *conn, account, member_id).await?;
 
     tx.date = required.date;
     let previous_description = std::mem::replace(&mut tx.description, required.description);
@@ -502,7 +501,7 @@ pub async fn delete_transaction(
     member_id: i64,
 ) -> AppResult<()> {
     let account = accounts::get_or_throw(&mut *conn, account_id, member_id).await?;
-    let tx = lock_manual_transaction(
+    let tx = find_manual_transaction(
         &mut *conn,
         account.id,
         tx_id,
@@ -512,12 +511,12 @@ pub async fn delete_transaction(
     // Deleting the outflow of a peer loan clears its link in the loan's terms, and the loan's
     // repayments lock those terms before this account: same order here.
     crate::db::query(crate::db::sql!(
-        "SELECT id FROM peer_loan_terms WHERE lending_transaction_id = $1 FOR NO KEY UPDATE"
+        "SELECT id FROM peer_loan_terms WHERE lending_transaction_id = ?1"
     ))
     .bind(tx.id)
     .execute(&mut *conn)
     .await?;
-    let account = lock_if_manual(&mut *conn, account, member_id).await?;
+    let account = read_again_if_manual(&mut *conn, account, member_id).await?;
     transactions::delete(&mut *conn, tx.id).await?;
     recompute_derived_state(&mut *conn, ctx, &account).await
 }

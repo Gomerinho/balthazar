@@ -40,7 +40,7 @@ pub async fn aliases_of<'e>(
     member_id: i64,
 ) -> sqlx::Result<HashMap<String, String>> {
     let rows: Vec<PriceAlias> = db::query_as(&format!(
-        "SELECT {COLUMNS} FROM price_alias WHERE member_id = $1 ORDER BY id"
+        "SELECT {COLUMNS} FROM price_alias WHERE member_id = ?1 ORDER BY id"
     ))
     .bind(member_id)
     .fetch_all(db)
@@ -105,12 +105,12 @@ pub(crate) async fn followed_for_chart(
     let row: Option<(Option<String>, Option<String>)> = db::query_as(db::sql!(
         "SELECT p.ticker, p.target FROM account a \
          LEFT JOIN account_holding h ON h.account_id = a.id \
-             AND (upper(h.ticker) = $3 OR upper(h.isin) = $3) \
-             AND ($4 = '' OR upper(h.ticker) = $4) \
+             AND (upper(h.ticker) = ?3 OR upper(h.isin) = ?3) \
+             AND (?4 = '' OR upper(h.ticker) = ?4) \
          LEFT JOIN price_alias p ON p.member_id = a.member_id AND p.ticker = upper(h.ticker) \
-         WHERE a.id = $1 AND a.deleted_at IS NULL \
-         AND (a.member_id = $2 OR EXISTS (SELECT 1 FROM account_ownership o \
-              WHERE o.account_id = a.id AND o.member_id = $2 AND o.share_percent > 0)) \
+         WHERE a.id = ?1 AND a.deleted_at IS NULL \
+         AND (a.member_id = ?2 OR EXISTS (SELECT 1 FROM account_ownership o \
+              WHERE o.account_id = a.id AND o.member_id = ?2 AND o.share_percent > 0)) \
          ORDER BY (p.target IS NULL), h.id LIMIT 1"
     ))
     .bind(account_id)
@@ -131,7 +131,7 @@ async fn find<'e>(
     ticker: &str,
 ) -> sqlx::Result<Option<PriceAlias>> {
     db::query_as(&format!(
-        "SELECT {COLUMNS} FROM price_alias WHERE member_id = $1 AND ticker = $2"
+        "SELECT {COLUMNS} FROM price_alias WHERE member_id = ?1 AND ticker = ?2"
     ))
     .bind(member_id)
     .bind(ticker)
@@ -182,7 +182,7 @@ impl Validate for PriceAliasRequest {
 /// owner's alias of.
 pub async fn holds<'e>(db: impl DbExec<'e>, account_id: i64, ticker: &str) -> sqlx::Result<bool> {
     db::query_scalar::<bool>(db::sql!(
-        "SELECT EXISTS (SELECT 1 FROM account_holding WHERE account_id = $1 AND upper(ticker) = $2)"
+        "SELECT EXISTS (SELECT 1 FROM account_holding WHERE account_id = ?1 AND upper(ticker) = ?2)"
     ))
     .bind(account_id)
     .bind(ticker)
@@ -237,7 +237,7 @@ async fn set(
     let Some(target) = target else {
         let existing = find(&mut tx, auth.member_id, &upper).await?;
         if let Some(row) = existing {
-            db::query(db::sql!("DELETE FROM price_alias WHERE id = $1"))
+            db::query(db::sql!("DELETE FROM price_alias WHERE id = ?1"))
                 .bind(row.id)
                 .execute(&mut tx)
                 .await?;
@@ -258,8 +258,8 @@ async fn set(
     // One hop only: the target's own price is read, never the price it would follow in turn.
     // Refusing chains (and so two-line cycles) keeps that rule visible instead of silent.
     let chained: bool = db::query_scalar(db::sql!(
-        "SELECT EXISTS (SELECT 1 FROM price_alias WHERE member_id = $1 \
-         AND ((ticker = $2) OR (target = $3 AND ticker <> $3)))"
+        "SELECT EXISTS (SELECT 1 FROM price_alias WHERE member_id = ?1 \
+         AND ((ticker = ?2) OR (target = ?3 AND ticker <> ?3)))"
     ))
     .bind(auth.member_id)
     .bind(&target)
@@ -276,7 +276,7 @@ async fn set(
     // An upsert: two first-time saves at once must not fail on the unique key.
     db::query(db::sql!(
         "INSERT INTO price_alias (member_id, ticker, target, created_at, updated_at) \
-         VALUES ($1, $2, $3, $4, $4) \
+         VALUES (?1, ?2, ?3, ?4, ?4) \
          ON CONFLICT (member_id, ticker) DO UPDATE SET target = EXCLUDED.target, \
          updated_at = EXCLUDED.updated_at"
     ))
@@ -311,7 +311,7 @@ async fn backfill_target(state: &AppState, member_id: i64, line: &str, target: &
         .unwrap_or(today);
     let first_row: Option<chrono::NaiveDate> = db::query_scalar(db::sql!(
         "SELECT MIN(t.date) FROM \"transaction\" t JOIN account a ON a.id = t.account_id \
-         WHERE a.member_id = $1 AND upper(t.ticker) = $2"
+         WHERE a.member_id = ?1 AND upper(t.ticker) = ?2"
     ))
     .bind(member_id)
     .bind(line)

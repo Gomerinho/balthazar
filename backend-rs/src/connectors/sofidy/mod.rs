@@ -249,7 +249,7 @@ async fn insert_pending<'e>(
     let now = state.clock.now();
     let session_id: i64 = crate::db::query_scalar(
         crate::db::sql!("INSERT INTO sidecar_session (bank, member_id, session_state, last_validated_at, is_active, sync_status, \
-         last_sync_life_ambiguous, created_at, updated_at) VALUES ($1, $2, $3, $4, false, 'IDLE', 0, $4, $4) \
+         last_sync_life_ambiguous, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, false, 'IDLE', 0, ?4, ?4) \
          RETURNING id"),
     )
     .bind(BANK.as_str())
@@ -272,24 +272,22 @@ async fn current_attempt<'e>(
     attempt: &AuthAttempt,
 ) -> AppResult<SidecarSession> {
     let now = state.clock.now();
-    Ok(
-        session::find_by_id_for_update(db, attempt.session_id, member_id)
-            .await?
-            .filter(|s| {
-                !s.active
-                    && !s.is_sync_in_flight()
-                    && is_current(s, now)
-                    && s.session_state == attempt.encrypted_state
-            })
-            .ok_or_else(expired_attempt)?,
-    )
+    Ok(session::find_by_id(db, attempt.session_id, member_id)
+        .await?
+        .filter(|s| {
+            !s.active
+                && !s.is_sync_in_flight()
+                && is_current(s, now)
+                && s.session_state == attempt.encrypted_state
+        })
+        .ok_or_else(expired_attempt)?)
 }
 
 /// Replaces whatever the member had with a fresh reservation.
 async fn reserve_auth_attempt(state: &AppState, member_id: i64) -> AppResult<AuthAttempt> {
     let mut tx = state.db.begin().await?;
-    members::lock_or_throw(&mut tx, member_id).await?;
-    if let Some(existing) = session::find_for_update(&mut tx, BANK, member_id).await? {
+    members::find_or_throw(&mut tx, member_id).await?;
+    if let Some(existing) = session::find(&mut tx, BANK, member_id).await? {
         session::delete(&mut tx, existing.id).await?;
     }
     let marker = format!("{AUTH_START_PREFIX}{}", uuid::Uuid::new_v4());
@@ -339,7 +337,7 @@ pub async fn initiate_auth(
         "Sofidy asked for a code without giving an attempt to complete",
     )?;
     let mut tx = state.db.begin().await?;
-    members::lock_or_throw(&mut tx, member_id).await?;
+    members::find_or_throw(&mut tx, member_id).await?;
     let current = current_attempt(state, &mut tx, member_id, &attempt).await?;
     session::delete(&mut tx, current.id).await?;
     insert_pending(
@@ -373,9 +371,9 @@ pub async fn complete_auth(
 ) -> AppResult<SessionStatusResponse> {
     let attempt = {
         let mut tx = state.db.begin().await?;
-        members::lock_or_throw(&mut tx, member_id).await?;
+        members::find_or_throw(&mut tx, member_id).await?;
         let now = state.clock.now();
-        let pending = session::find_for_update(&mut tx, BANK, member_id)
+        let pending = session::find(&mut tx, BANK, member_id)
             .await?
             .filter(|s| !s.active && !s.is_sync_in_flight() && is_current(s, now));
         let pending = match pending {
@@ -416,7 +414,7 @@ async fn store_session(
     attempt: &AuthAttempt,
 ) -> AppResult<SessionStatusResponse> {
     let mut tx = state.db.begin().await?;
-    members::lock_or_throw(&mut tx, member_id).await?;
+    members::find_or_throw(&mut tx, member_id).await?;
     current_attempt(state, &mut tx, member_id, attempt).await?;
     let job = template()
         .insert_queued(

@@ -1,7 +1,7 @@
 //! The default of the \`scpi_funds\` seam: Java's ScpiFundReconciler and
 //! ScpiPositionService.applySyncedPosition (track T4), on scpi_position and scpi_provider_fund.
-//! Every write runs in the caller's sync transaction, after its member row lock, so two syncs of
-//! one member cannot both create one account; the per-member unique fund-code indexes back that.
+//! Every write runs in the caller's sync transaction, so two syncs of one
+//! member cannot both create one account; the per-member unique fund-code indexes back that.
 
 use std::collections::HashSet;
 use std::sync::LazyLock;
@@ -134,7 +134,7 @@ async fn position_by_code<'e>(
 ) -> sqlx::Result<Option<Position>> {
     let column = code_column(provider);
     db::query_as(&format!(
-        "SELECT {POSITION_COLUMNS} FROM scpi_position p WHERE p.member_id = $1 AND p.{column} = $2"
+        "SELECT {POSITION_COLUMNS} FROM scpi_position p WHERE p.member_id = ?1 AND p.{column} = ?2"
     ))
     .bind(member_id)
     .bind(code)
@@ -148,7 +148,7 @@ async fn position_by_account<'e>(
     member_id: i64,
 ) -> sqlx::Result<Option<Position>> {
     db::query_as(&format!(
-        "SELECT {POSITION_COLUMNS} FROM scpi_position p WHERE p.account_id = $1 AND p.member_id = $2"
+        "SELECT {POSITION_COLUMNS} FROM scpi_position p WHERE p.account_id = ?1 AND p.member_id = ?2"
     ))
     .bind(account_id)
     .bind(member_id)
@@ -165,7 +165,7 @@ async fn linked_positions(
     let column = code_column(provider);
     let positions: Vec<Position> = db::query_as(&format!(
         "SELECT {POSITION_COLUMNS} FROM scpi_position p JOIN account a ON a.id = p.account_id \
-         WHERE a.member_id = $1 AND a.deleted_at IS NULL AND a.type = 'SCPI' \
+         WHERE a.member_id = ?1 AND a.deleted_at IS NULL AND a.type = 'SCPI' \
          AND p.{column} IS NOT NULL ORDER BY p.id"
     ))
     .bind(member_id)
@@ -173,7 +173,7 @@ async fn linked_positions(
     .await?;
     let mut linked = Vec::with_capacity(positions.len());
     for position in positions {
-        let name: String = db::query_scalar(db::sql!("SELECT name FROM account WHERE id = $1"))
+        let name: String = db::query_scalar(db::sql!("SELECT name FROM account WHERE id = ?1"))
             .bind(position.account_id)
             .fetch_one(&mut *conn)
             .await?;
@@ -185,7 +185,7 @@ async fn linked_positions(
 /// The position's account as its lazy association loads it: by id alone.
 async fn account_of<'e>(db: impl DbExec<'e>, position: &Position) -> AppResult<Account> {
     db::query_as::<Account>(&format!(
-        "SELECT {ACCOUNT_COLUMNS} FROM account a WHERE a.id = $1"
+        "SELECT {ACCOUNT_COLUMNS} FROM account a WHERE a.id = ?1"
     ))
     .bind(position.account_id)
     .fetch_optional(db)
@@ -201,9 +201,9 @@ async fn save_position<'e>(
     match position.id {
         Some(id) => {
             db::query(
-                db::sql!("UPDATE scpi_position SET management_company = $2, share_count = $3, subscription_price_eur = $4, \
-                 withdrawal_price_eur = $5, corum_fund_code = $6, sofidy_fund_code = $7, valuation_status = $8, \
-                 updated_at = $9 WHERE id = $1"),
+                db::sql!("UPDATE scpi_position SET management_company = ?2, share_count = ?3, subscription_price_eur = ?4, \
+                 withdrawal_price_eur = ?5, corum_fund_code = ?6, sofidy_fund_code = ?7, valuation_status = ?8, \
+                 updated_at = ?9 WHERE id = ?1"),
             )
             .bind(id)
             .bind(&position.management_company)
@@ -222,7 +222,7 @@ async fn save_position<'e>(
                 db::sql!("INSERT INTO scpi_position (account_id, member_id, management_company, share_count, \
                  subscription_price_eur, withdrawal_price_eur, dividend_policy, corum_fund_code, sofidy_fund_code, \
                  valuation_status, created_at, updated_at) \
-                 VALUES ($1, $2, $3, $4, $5, $6, 'CASH', $7, $8, $9, $10, $10) RETURNING id"),
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, 'CASH', ?7, ?8, ?9, ?10, ?10) RETURNING id"),
             )
             .bind(position.account_id)
             .bind(position.member_id)
@@ -294,7 +294,7 @@ async fn fund_row<'e>(
 ) -> sqlx::Result<FundRow> {
     let found: Option<FundRow> = db::query_as(db::sql!(
         "SELECT id, fund_code, label, ignored, last_seen_at FROM scpi_provider_fund \
-         WHERE member_id = $1 AND provider = $2 AND fund_code = $3"
+         WHERE member_id = ?1 AND provider = ?2 AND fund_code = ?3"
     ))
     .bind(member_id)
     .bind(provider.as_str())
@@ -325,8 +325,8 @@ async fn save_fund_row<'e>(
     match row.id {
         Some(id) => {
             db::query(db::sql!(
-                "UPDATE scpi_provider_fund SET label = $2, last_outcome = $3, last_seen_at = $4, \
-                 last_synced_at = $5, updated_at = $5 WHERE id = $1"
+                "UPDATE scpi_provider_fund SET label = ?2, last_outcome = ?3, last_seen_at = ?4, \
+                 last_synced_at = ?5, updated_at = ?5 WHERE id = ?1"
             ))
             .bind(id)
             .bind(&row.label)
@@ -339,7 +339,7 @@ async fn save_fund_row<'e>(
         None => {
             db::query(
                 db::sql!("INSERT INTO scpi_provider_fund (member_id, provider, fund_code, label, ignored, last_outcome, \
-                 last_seen_at, last_synced_at, created_at, updated_at) VALUES ($1, $2, $3, $4, false, $5, $6, $7, $7, $7)"),
+                 last_seen_at, last_synced_at, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, false, ?5, ?6, ?7, ?7, ?7)"),
             )
             .bind(member_id)
             .bind(provider.as_str())
@@ -484,7 +484,7 @@ async fn report_missing(
     outcomes: &mut Vec<(String, ScpiFundOutcome)>,
 ) -> AppResult<()> {
     let rows: Vec<(String, Option<String>, bool)> = db::query_as(
-        db::sql!("SELECT fund_code, label, ignored FROM scpi_provider_fund WHERE member_id = $1 AND provider = $2 \
+        db::sql!("SELECT fund_code, label, ignored FROM scpi_provider_fund WHERE member_id = ?1 AND provider = ?2 \
          ORDER BY id"),
     )
     .bind(member_id)

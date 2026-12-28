@@ -292,9 +292,6 @@ fn client(state: &AppState) -> SidecarClient {
     SidecarClient::new(state, BANK, SidecarErrorCode::AuthAttemptExpired)
 }
 
-/// Locks the member before the session on every commit, like the credential and manual-login
-/// paths: a commit that inserts a new account takes a key lock on the member, which would
-/// otherwise wait in a cycle with a credential change holding the member and waiting on the session.
 fn template() -> SyncTemplate<Strategy> {
     SyncTemplate::new(BANK, Strategy, true)
 }
@@ -606,29 +603,28 @@ async fn relogin_status(state: &AppState, process_id: &str, timeout: Duration) -
 /// The encrypted credentials of the job's session, if it is still the active running one.
 async fn running_credentials(state: &AppState, job: &SyncJob) -> JobResult<Option<String>> {
     let mut tx = state.db.begin().await?;
-    let found = session::find_by_id_for_update(&mut tx, job.session_id, job.member_id).await?;
+    let found = session::find_by_id(&mut tx, job.session_id, job.member_id).await?;
     tx.commit().await?;
     Ok(found
         .filter(|s| s.active && s.is_running())
         .and_then(|s| s.encrypted_credentials))
 }
 
-/// Stores the session the relogin returned on the running row, under the member lock, keeping the
+/// Stores the session the relogin returned on the running row keeping the
 /// credentials; the row replaced or finished meanwhile ends the run as SESSION_EXPIRED.
 async fn replace_session_state(state: &AppState, job: &SyncJob, new_state: &str) -> JobResult<()> {
     let encrypted_state = state.crypto.encrypt(new_state)?;
     let mut tx = state.db.begin().await?;
-    members::lock_or_throw(&mut tx, job.member_id).await?;
-    let updated =
-        match session::find_by_id_for_update(&mut tx, job.session_id, job.member_id).await? {
-            Some(mut current) if current.active && current.is_running() => {
-                let now = state.clock.now();
-                current.update_session_state(encrypted_state, now);
-                session::save(&mut tx, &current, now).await?;
-                true
-            }
-            _ => false,
-        };
+    members::find_or_throw(&mut tx, job.member_id).await?;
+    let updated = match session::find_by_id(&mut tx, job.session_id, job.member_id).await? {
+        Some(mut current) if current.active && current.is_running() => {
+            let now = state.clock.now();
+            current.update_session_state(encrypted_state, now);
+            session::save(&mut tx, &current, now).await?;
+            true
+        }
+        _ => false,
+    };
     tx.commit().await?;
     if updated {
         Ok(())
@@ -641,7 +637,7 @@ async fn replace_session_state(state: &AppState, job: &SyncJob, new_state: &str)
     }
 }
 
-/// Clears a session's stored credentials, under the member lock, if it is still in flight and
+/// Clears a session's stored credentials if it is still in flight and
 /// still holds the ciphertext the run attempted: credentials a member stored while the relogin
 /// was pending are a newer opt-in and stay.
 async fn clear_stored_credentials(
@@ -651,9 +647,8 @@ async fn clear_stored_credentials(
     attempted: &str,
 ) -> JobResult<()> {
     let mut tx = state.db.begin().await?;
-    members::lock_or_throw(&mut tx, member_id).await?;
-    if let Some(mut current) =
-        session::find_by_id_for_update(&mut tx, session_id, member_id).await?
+    members::find_or_throw(&mut tx, member_id).await?;
+    if let Some(mut current) = session::find_by_id(&mut tx, session_id, member_id).await?
         && current.is_sync_in_flight()
         && current.encrypted_credentials.as_deref() == Some(attempted)
     {
@@ -711,8 +706,8 @@ async fn set_stored_credentials(
     needs_session: bool,
 ) -> AppResult<SessionStatusResponse> {
     let mut tx = state.db.begin().await?;
-    members::lock_or_throw(&mut tx, member_id).await?;
-    let Some(mut current) = session::find_for_update(&mut tx, BANK, member_id).await? else {
+    members::find_or_throw(&mut tx, member_id).await?;
+    let Some(mut current) = session::find(&mut tx, BANK, member_id).await? else {
         if needs_session {
             return Err(AppError::Status {
                 status: http::StatusCode::CONFLICT,
@@ -740,10 +735,8 @@ async fn insert_queued_keeping_credentials(
     plain_state: String,
     history: bool,
 ) -> AppResult<SyncJob> {
-    // Member first, then the session, as the PUT and DELETE handlers do: the session read below
-    // and the reinsert's foreign-key check on the member would otherwise cross their locks.
-    members::lock_or_throw(&mut *conn, member_id).await?;
-    let kept = session::find_for_update(&mut *conn, BANK, member_id)
+    members::find_or_throw(&mut *conn, member_id).await?;
+    let kept = session::find(&mut *conn, BANK, member_id)
         .await?
         .and_then(|s| s.encrypted_credentials);
     template()
@@ -851,7 +844,7 @@ pub async fn reconcile_remote_profiles(state: &AppState) -> Option<u64> {
         return None;
     }
     let members: Vec<i64> = match crate::db::query_scalar(crate::db::sql!(
-        "SELECT member_id FROM sidecar_session WHERE bank = $1"
+        "SELECT member_id FROM sidecar_session WHERE bank = ?1"
     ))
     .bind(BANK.as_str())
     .fetch_all(&state.db)

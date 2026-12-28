@@ -710,7 +710,7 @@ async fn zero_legacy_duplicate_pea_accounts(
     // A concurrent manual takeover must be visible before deleting holdings. Avoid
     // locking cleared accounts while sync owns the session that deletion may need.
     let candidates =
-        accounts::lock_nonempty_synced_accounts(&mut *conn, member_id, "tr_pea_", AccountType::Pea)
+        accounts::find_nonempty_synced_accounts(&mut *conn, member_id, "tr_pea_", AccountType::Pea)
             .await?;
     let ctx = SnapshotContext {
         prices: &*state.ledger.prices,

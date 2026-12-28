@@ -37,8 +37,8 @@ pub async fn run(state: &AppState) -> anyhow::Result<()> {
     for (id, username) in admins {
         let token = generate_token();
         crate::db::query(
-            crate::db::sql!("UPDATE app_user SET activation_token = $2, activation_token_expires = $3, is_activated = false, \
-             token_version = token_version + 1, updated_at = $4 WHERE id = $1"),
+            crate::db::sql!("UPDATE app_user SET activation_token = ?2, activation_token_expires = ?3, is_activated = false, \
+             token_version = token_version + 1, updated_at = ?4 WHERE id = ?1"),
         )
         .bind(id)
         .bind(&token)
@@ -60,7 +60,7 @@ pub async fn run(state: &AppState) -> anyhow::Result<()> {
         tracing::warn!("");
         // Not a request: the audit row has no address and no user agent.
         if let Err(e) = crate::db::query(
-            crate::db::sql!("INSERT INTO setup_audit (event, actor_username, ip, user_agent, details, at) VALUES ($1, $2, NULL, NULL, $3, $4)"),
+            crate::db::sql!("INSERT INTO setup_audit (event, actor_username, ip, user_agent, details, at) VALUES (?1, ?2, NULL, NULL, ?3, ?4)"),
         )
         .bind("admin.recovery.token-generated")
         .bind(&username)

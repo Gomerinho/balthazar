@@ -94,7 +94,7 @@ pub async fn authenticate(
         .filter(|s| !s.trim().is_empty() && !result.mfa_required)
         .ok_or_else(|| error(SidecarErrorCode::InvalidData, NO_SESSION))?;
     let mut tx = state.db.begin().await?;
-    members::lock_or_throw(&mut tx, member_id).await?;
+    members::find_or_throw(&mut tx, member_id).await?;
     let removals = &state.connectors.removals;
     if removals.removed_since(sign_in, BANK.as_str(), member_id) {
         return Err(error(
@@ -604,14 +604,11 @@ async fn write_loans(
 ) -> JobResult<Option<Account>> {
     // Locked until the import ends: a member who makes it manual meanwhile waits for it, or the
     // import sees the change and leaves it alone.
-    let existing = accounts::find_all_by_member_and_external_id_prefix_for_update(
-        &mut *conn,
-        member_id,
-        PORTFOLIO_ID,
-    )
-    .await?
-    .into_iter()
-    .find(|a| a.external_account_id.as_deref() == Some(PORTFOLIO_ID));
+    let existing =
+        accounts::find_all_by_member_and_external_id_prefix(&mut *conn, member_id, PORTFOLIO_ID)
+            .await?
+            .into_iter()
+            .find(|a| a.external_account_id.as_deref() == Some(PORTFOLIO_ID));
     if existing.as_ref().is_some_and(|a| a.is_manual) {
         // The member took the loans account over: it is theirs, never overwritten.
         tracing::warn!(
@@ -742,9 +739,8 @@ async fn write_loan_data(
 /// provider label is the member's to edit. One the member turned manual, or retyped, is theirs:
 /// it is neither migrated nor deleted, with what its type carries (loan terms, a loan to a
 /// relative's settlement account, a liability). Its loan may then count next to the loans
-/// account's line: the member made it so. Read without a row lock: one the member makes manual
-/// meanwhile is still migrated by this import, but the DELETE that ends the migration only removes
-/// an account that is still not manual, else the import fails and rolls back, the migration with it.
+/// account's line: the member made it so. The DELETE that ends the migration
+/// only removes an account that is still not manual, else the import fails and rolls back.
 async fn retired_accounts(conn: &mut DbHandle<'_>, member_id: i64) -> JobResult<Vec<Account>> {
     Ok(accounts::find_all_by_member_and_external_id_prefix(
         &mut *conn,
@@ -843,7 +839,7 @@ async fn migrate_accounts_per_loan(
         .map(|a| a.id)
         .collect();
     let linked: i64 = crate::db::query_scalar(crate::db::sql!(
-        "SELECT COUNT(DISTINCT goal_id) FROM goal_account WHERE account_id = ANY($1)"
+        "SELECT COUNT(DISTINCT goal_id) FROM goal_account WHERE account_id IN (SELECT value FROM json_each(?1))"
     ))
     .bind(&ids)
     .fetch_one(&mut *conn)
@@ -857,12 +853,12 @@ async fn migrate_accounts_per_loan(
             let all = if funded.is_empty() {
                 ""
             } else {
-                "AND goal_id IN (SELECT goal_id FROM goal_account WHERE account_id = ANY($3) \
-                 GROUP BY goal_id HAVING COUNT(*) = $4)"
+                "AND goal_id IN (SELECT goal_id FROM goal_account WHERE account_id IN (SELECT value FROM json_each(?3)) \
+                 GROUP BY goal_id HAVING COUNT(*) = ?4)"
             };
             let sql = format!(
-                "UPDATE goal_account SET account_id = $1 WHERE account_id = $2 {all} \
-                 AND goal_id NOT IN (SELECT goal_id FROM goal_account WHERE account_id = $1)"
+                "UPDATE goal_account SET account_id = ?1 WHERE account_id = ?2 {all} \
+                 AND goal_id NOT IN (SELECT goal_id FROM goal_account WHERE account_id = ?1)"
             );
             let mut query = crate::db::query(&sql).bind(loans.id).bind(account.id);
             if !funded.is_empty() {
@@ -894,10 +890,10 @@ async fn migrate_accounts_per_loan(
         // From a hidden account, they counted in no budget: they arrive budget-neutral, so they
         // stay out of it whether the loans account is hidden now or later shown.
         moved += crate::db::query(crate::db::sql!(
-            "UPDATE transaction SET account_id = $1, budget_neutral = (budget_neutral OR $3) \
-             WHERE account_id = $2 \
-             AND (external_id IS NULL OR external_id NOT IN (SELECT external_id FROM transaction \
-             WHERE account_id = $1 AND external_id IS NOT NULL))"
+            "UPDATE \"transaction\" SET account_id = ?1, budget_neutral = (budget_neutral OR ?3) \
+             WHERE account_id = ?2 \
+             AND (external_id IS NULL OR external_id NOT IN (SELECT external_id FROM \"transaction\" \
+             WHERE account_id = ?1 AND external_id IS NOT NULL))"
         ))
         .bind(loans.id)
         .bind(account.id)
@@ -909,8 +905,8 @@ async fn migrate_accounts_per_loan(
         // id) since it was read is the member's; the import then fails and rolls back rather than
         // leave the account counted twice.
         let deleted = crate::db::query(crate::db::sql!(
-            "DELETE FROM account WHERE id = $1 AND member_id = $2 AND is_manual = FALSE \
-             AND external_account_id = $3 AND type = 'CROWDFUNDING' AND deleted_at IS NULL"
+            "DELETE FROM account WHERE id = ?1 AND member_id = ?2 AND is_manual = FALSE \
+             AND external_account_id = ?3 AND type = 'CROWDFUNDING' AND deleted_at IS NULL"
         ))
         .bind(account.id)
         .bind(member_id)

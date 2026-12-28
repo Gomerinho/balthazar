@@ -219,8 +219,8 @@ async fn sync_locked(
     member_id: i64,
     prepared: &Prepared,
 ) -> AppResult<Option<Account>> {
-    // Re-read under a row lock: the wallet may have been removed while the chain answered.
-    let wallet = repo::lock(&mut *conn, wallet_id, member_id)
+    // Read again: the wallet may have been removed while the chain answered.
+    let wallet = repo::find(&mut *conn, wallet_id, member_id)
         .await?
         .ok_or_else(wallet_not_found)?;
     write(state, conn, &wallet, prepared, member_id).await
@@ -278,7 +278,7 @@ pub async fn remove_wallet(
     wallet_id: i64,
     member_id: i64,
 ) -> AppResult<()> {
-    let wallet = repo::lock(&mut *conn, wallet_id, member_id)
+    let wallet = repo::find(&mut *conn, wallet_id, member_id)
         .await?
         .ok_or_else(wallet_not_found)?;
     if let Some(account) =
@@ -287,9 +287,9 @@ pub async fn remove_wallet(
     {
         // Not accounts::update: the row it returns carries deleted_at, a TIMESTAMP column the
         // ledger model decodes as TIMESTAMPTZ. Written as the UTC instant, as Hibernate does.
-        crate::db::query(
-            crate::db::sql!("UPDATE account SET deleted_at = ($2::timestamptz AT TIME ZONE 'UTC'), updated_at = $2 WHERE id = $1"),
-        )
+        crate::db::query(crate::db::sql!(
+            "UPDATE account SET deleted_at = (?2), updated_at = ?2 WHERE id = ?1"
+        ))
         .bind(account.id)
         .bind(now)
         .execute(&mut *conn)

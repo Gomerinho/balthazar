@@ -75,7 +75,7 @@ pub struct Inner {
     pub login_timing: TimingEqualizer,
     pub access_key_usage: UsageThrottle,
     pub bearer_authenticators: Vec<Arc<dyn BearerAuthenticator>>,
-    /// The ledger's plug-in points (prices, connection locks, merchant knowledge base).
+    /// The ledger's plug-in points (prices, merchant knowledge base).
     pub ledger: ledger::Ledger,
     /// The identity module's in-memory state (SSO discovery and handshakes).
     pub identity: identity::Runtime,

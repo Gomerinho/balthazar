@@ -214,7 +214,7 @@ impl InstitutionLogos {
 /// BudgetSettingsService.logoFetchEnabled: the member's opt-in, off without a settings row.
 async fn logo_fetch_enabled(state: &AppState, member_id: i64) -> sqlx::Result<bool> {
     let enabled: Option<bool> = db::query_scalar(db::sql!(
-        "SELECT logo_fetch_enabled FROM budget_settings WHERE member_id = $1"
+        "SELECT logo_fetch_enabled FROM budget_settings WHERE member_id = ?1"
     ))
     .bind(member_id)
     .fetch_optional(&state.db)

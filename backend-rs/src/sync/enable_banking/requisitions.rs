@@ -65,7 +65,7 @@ pub async fn find_all_by_member<'e>(
     member_id: i64,
 ) -> sqlx::Result<Vec<Requisition>> {
     db::query_as(&format!(
-        "SELECT {COLUMNS} FROM requisition WHERE member_id = $1 ORDER BY updated_at ASC, id ASC"
+        "SELECT {COLUMNS} FROM requisition WHERE member_id = ?1 ORDER BY updated_at ASC, id ASC"
     ))
     .bind(member_id)
     .fetch_all(db)
@@ -78,7 +78,7 @@ pub async fn find_by_id_and_member<'e>(
     member_id: i64,
 ) -> sqlx::Result<Option<Requisition>> {
     db::query_as(&format!(
-        "SELECT {COLUMNS} FROM requisition WHERE id = $1 AND member_id = $2"
+        "SELECT {COLUMNS} FROM requisition WHERE id = ?1 AND member_id = ?2"
     ))
     .bind(id)
     .bind(member_id)
@@ -93,7 +93,7 @@ pub async fn find_by_status_and_member<'e>(
     member_id: i64,
 ) -> sqlx::Result<Vec<Requisition>> {
     db::query_as(&format!(
-        "SELECT {COLUMNS} FROM requisition WHERE status = $1 AND member_id = $2 \
+        "SELECT {COLUMNS} FROM requisition WHERE status = ?1 AND member_id = ?2 \
          ORDER BY created_at DESC, id DESC"
     ))
     .bind(status)
@@ -114,8 +114,8 @@ pub async fn find_retryable_failed_by_member<'e>(
     failed_before: DateTime<Utc>,
 ) -> sqlx::Result<Vec<Requisition>> {
     db::query_as(&format!(
-        "SELECT {COLUMNS} FROM requisition WHERE status = 'FAILED' AND member_id = $1 \
-         AND (error_code IS NULL OR error_code <> $2) AND updated_at < $3 \
+        "SELECT {COLUMNS} FROM requisition WHERE status = 'FAILED' AND member_id = ?1 \
+         AND (error_code IS NULL OR error_code <> ?2) AND updated_at < ?3 \
          ORDER BY created_at DESC, id DESC"
     ))
     .bind(member_id)
@@ -132,7 +132,7 @@ pub async fn find_by_status_member_and_institution<'e>(
     institution_id: &str,
 ) -> sqlx::Result<Vec<Requisition>> {
     db::query_as(&format!(
-        "SELECT {COLUMNS} FROM requisition WHERE status = $1 AND member_id = $2 AND institution_id = $3 \
+        "SELECT {COLUMNS} FROM requisition WHERE status = ?1 AND member_id = ?2 AND institution_id = ?3 \
          ORDER BY created_at DESC, id DESC"
     ))
     .bind(status)
@@ -149,7 +149,7 @@ pub async fn find_by_oauth_state<'e>(
     oauth_state: &str,
 ) -> sqlx::Result<Option<Requisition>> {
     db::query_as(&format!(
-        "SELECT {COLUMNS} FROM requisition WHERE oauth_state = $1"
+        "SELECT {COLUMNS} FROM requisition WHERE oauth_state = ?1"
     ))
     .bind(oauth_state)
     .fetch_optional(db)
@@ -163,7 +163,7 @@ pub async fn insert<'e>(
 ) -> sqlx::Result<Requisition> {
     db::query_as(&format!(
         "INSERT INTO requisition (member_id, requisition_id, institution_id, institution_name, logo_url, status, \
-         auth_link, oauth_state, created_at, updated_at) VALUES ($1, $2, $3, $4, $5, 'CREATED', $6, $7, $8, $8) \
+         auth_link, oauth_state, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, 'CREATED', ?6, ?7, ?8, ?8) \
          RETURNING {COLUMNS}"
     ))
     .bind(new.member_id)
@@ -185,9 +185,9 @@ pub async fn save<'e>(
     now: DateTime<Utc>,
 ) -> sqlx::Result<()> {
     db::query(
-        db::sql!("UPDATE requisition SET requisition_id = $2, institution_id = $3, institution_name = $4, logo_url = $5, \
-         logo_backfill_attempted_at = $6, status = $7, error_code = $8, auth_link = $9, oauth_state = $10, \
-         last_synced_at = $11, updated_at = $12 WHERE id = $1"),
+        db::sql!("UPDATE requisition SET requisition_id = ?2, institution_id = ?3, institution_name = ?4, logo_url = ?5, \
+         logo_backfill_attempted_at = ?6, status = ?7, error_code = ?8, auth_link = ?9, oauth_state = ?10, \
+         last_synced_at = ?11, updated_at = ?12 WHERE id = ?1"),
     )
     .bind(r.id)
     .bind(&r.requisition_id)
@@ -207,7 +207,7 @@ pub async fn save<'e>(
 }
 
 pub async fn delete<'e>(db: impl DbExec<'e>, id: i64) -> sqlx::Result<()> {
-    db::query(db::sql!("DELETE FROM requisition WHERE id = $1"))
+    db::query(db::sql!("DELETE FROM requisition WHERE id = ?1"))
         .bind(id)
         .execute(db)
         .await?;
@@ -224,8 +224,8 @@ pub async fn checkpoint_session<'e>(
     now: DateTime<Utc>,
 ) -> Result<(), AppError> {
     let updated = db::query(db::sql!(
-        "UPDATE requisition SET requisition_id = $3, oauth_state = NULL, updated_at = $4 \
-         WHERE id = $1 AND member_id = $2"
+        "UPDATE requisition SET requisition_id = ?3, oauth_state = NULL, updated_at = ?4 \
+         WHERE id = ?1 AND member_id = ?2"
     ))
     .bind(id)
     .bind(member_id)
@@ -248,7 +248,7 @@ pub async fn mark_failed<'e>(
     now: DateTime<Utc>,
 ) -> Result<(), AppError> {
     let updated = db::query(
-        db::sql!("UPDATE requisition SET status = 'FAILED', error_code = $3, updated_at = $4 WHERE id = $1 AND member_id = $2"),
+        db::sql!("UPDATE requisition SET status = 'FAILED', error_code = ?3, updated_at = ?4 WHERE id = ?1 AND member_id = ?2"),
     )
     .bind(id)
     .bind(member_id)

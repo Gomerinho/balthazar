@@ -187,7 +187,7 @@ async fn upsert_config(
         AccountType::Savings
     };
     crate::db::query(crate::db::sql!(
-        "UPDATE account SET type = $2::account_type, updated_at = $3 WHERE id = $1"
+        "UPDATE account SET type = ?2, updated_at = ?3 WHERE id = ?1"
     ))
     .bind(id)
     .bind(account.account_type.as_str())

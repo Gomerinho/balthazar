@@ -21,7 +21,7 @@ pub async fn find_by_member<'e>(
     member_id: i64,
 ) -> sqlx::Result<Option<FinarySession>> {
     db::query_as(
-        db::sql!("SELECT id, email, password, status, last_synced_at FROM finary_session WHERE member_id = $1 ORDER BY id LIMIT 1"),
+        db::sql!("SELECT id, email, password, status, last_synced_at FROM finary_session WHERE member_id = ?1 ORDER BY id LIMIT 1"),
     )
     .bind(member_id)
     .fetch_optional(db)
@@ -37,7 +37,7 @@ pub async fn insert<'e>(
 ) -> sqlx::Result<()> {
     db::query(db::sql!(
         "INSERT INTO finary_session (member_id, email, password, status, created_at, updated_at) \
-         VALUES ($1, $2, $3, 'CONNECTED', $4, $4)"
+         VALUES (?1, ?2, ?3, 'CONNECTED', ?4, ?4)"
     ))
     .bind(member_id)
     .bind(email)
@@ -56,7 +56,7 @@ pub async fn replace_credentials<'e>(
     now: DateTime<Utc>,
 ) -> sqlx::Result<()> {
     db::query(
-        db::sql!("UPDATE finary_session SET email = $2, password = $3, status = 'CONNECTED', updated_at = $4 WHERE id = $1"),
+        db::sql!("UPDATE finary_session SET email = ?2, password = ?3, status = 'CONNECTED', updated_at = ?4 WHERE id = ?1"),
     )
     .bind(id)
     .bind(email)
@@ -76,7 +76,7 @@ pub async fn update_status<'e>(
     now: DateTime<Utc>,
 ) -> sqlx::Result<()> {
     db::query(
-        db::sql!("UPDATE finary_session SET status = $2, last_synced_at = COALESCE($3, last_synced_at), updated_at = $4 WHERE id = $1"),
+        db::sql!("UPDATE finary_session SET status = ?2, last_synced_at = COALESCE(?3, last_synced_at), updated_at = ?4 WHERE id = ?1"),
     )
     .bind(id)
     .bind(status)
@@ -96,7 +96,7 @@ pub async fn delete_if_password<'e>(
     password: &str,
 ) -> sqlx::Result<bool> {
     let done = db::query(db::sql!(
-        "DELETE FROM finary_session WHERE id = $1 AND password = $2"
+        "DELETE FROM finary_session WHERE id = ?1 AND password = ?2"
     ))
     .bind(id)
     .bind(password)
@@ -106,7 +106,7 @@ pub async fn delete_if_password<'e>(
 }
 
 pub async fn delete<'e>(db: impl DbExec<'e>, id: i64) -> sqlx::Result<()> {
-    db::query(db::sql!("DELETE FROM finary_session WHERE id = $1"))
+    db::query(db::sql!("DELETE FROM finary_session WHERE id = ?1"))
         .bind(id)
         .execute(db)
         .await?;

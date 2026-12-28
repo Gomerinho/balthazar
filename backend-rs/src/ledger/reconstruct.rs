@@ -313,7 +313,6 @@ pub async fn has_drawn_days(
     let stored = snapshots::find_by_account_between(
         &mut *conn,
         account_id,
-        // NaiveDate::MIN is out of PostgreSQL's range.
         NaiveDate::from_ymd_opt(1900, 1, 1).expect("a valid date"),
         as_of - Days::new(1),
     )
@@ -428,7 +427,7 @@ pub async fn rebuild_securities_history(
         super::valuation::currency_needs_of_member(&mut state.db.pool_handle(), member_id).await?;
     let prices = FrozenRates::resolve(state, &needs).await;
     let mut tx = state.db.begin().await?;
-    super::members::lock_or_throw(&mut tx.as_handle(), member_id).await?;
+    super::members::find_or_throw(&mut tx.as_handle(), member_id).await?;
     let list = super::accounts::find_all_by_member(&mut tx.as_handle(), member_id).await?;
     let mut total = 0usize;
     for account in list.iter().filter(|a| is_redrawable(a)) {
@@ -642,8 +641,7 @@ fn is_reconstructable_account(account: &Account) -> bool {
 /// Rebuilds the history holes of the given synced (non-manual) accounts of `member_id` (ids of
 /// other members' accounts are ignored), anchored on each account's latest snapshot. Runs after
 /// an import, in its own transaction under the same discipline as
-/// [`reconstruct_member_accounts`]: member row lock at `READ COMMITTED`, one savepoint per
-/// account, FX rates frozen before the transaction opens. A failure is logged by the callers and
+/// [`reconstruct_member_accounts`]: one savepoint per account, FX rates frozen before the transaction opens. A failure is logged by the callers and
 /// never fails the sync. Returns how many snapshots were created.
 pub async fn reconstruct_accounts(
     state: &AppState,
@@ -693,11 +691,7 @@ fn kept_by_member_sweep(account: &Account, explicit_ids: bool) -> bool {
 }
 
 /// Rebuilds the history holes of every eligible synced (non-manual) account owned by `member_id`,
-/// anchored on each account's latest snapshot. Runs after an import, in its own transaction that
-/// takes the member row lock (`family_member FOR UPDATE`) at `READ COMMITTED` isolation: a waiting
-/// sweep blocks until any in-flight member-locking sync commits, then reads the freshly committed
-/// anchor and ledger while holding the lock through commit (under PostgreSQL `REPEATABLE READ`,
-/// the snapshot is fixed before waiting on `FOR UPDATE`, which would read stale pre-commit data).
+/// anchored on each account's latest snapshot. Runs after an import, in its own transaction.
 /// Each eligible account is wrapped in a savepoint, so one account's failure rolls back only its
 /// own writes. Every FX rate the sweep can need is resolved before the write transaction opens and
 /// served from a frozen in-memory view, so no provider is awaited while the transaction is held.
@@ -721,9 +715,9 @@ pub async fn reconstruct_provider_accounts(
     // their `provider` holds the institution name.
     let ids: Vec<i64> = crate::db::query_scalar(crate::db::sql!(
         "SELECT a.id FROM account a \
-         WHERE a.member_id = $1 AND a.deleted_at IS NULL AND a.is_manual = false \
+         WHERE a.member_id = ?1 AND a.deleted_at IS NULL AND a.is_manual = false \
            AND a.requisition_id IS NULL \
-           AND substr(a.external_account_id, 1, length($2)) = $2"
+           AND substr(a.external_account_id, 1, length(?2)) = ?2"
     ))
     .bind(member_id)
     .bind(id_prefix)
@@ -745,10 +739,8 @@ async fn sweep(
     // opening the write transaction.
     let needs = currency_needs(&mut state.db.pool_handle(), member_id, account_ids).await?;
     let prices = FrozenRates::resolve(state, &needs).await;
-    // READ COMMITTED on purpose: under PostgreSQL REPEATABLE READ the snapshot is fixed before
-    // waiting on `FOR UPDATE`, which would read stale pre-commit data from a concurrent sync.
     let mut tx = state.db.begin().await?;
-    super::members::lock_or_throw(&mut tx.as_handle(), member_id).await?;
+    super::members::find_or_throw(&mut tx.as_handle(), member_id).await?;
     let list = match account_ids {
         Some(ids) => {
             super::accounts::find_by_ids_and_member(&mut tx.as_handle(), ids, member_id).await?
@@ -892,12 +884,12 @@ async fn currency_needs(
     let currencies: Vec<String> = match account_ids {
         Some(ids) => {
             crate::db::query_scalar(
-                crate::db::sql!("SELECT DISTINCT a.currency FROM account a \n                 WHERE a.member_id = $1 AND a.deleted_at IS NULL AND a.is_manual = false \
-                   AND a.id = ANY($2) AND a.type::text = ANY($3) \
+                crate::db::sql!("SELECT DISTINCT a.currency FROM account a \n                 WHERE a.member_id = ?1 AND a.deleted_at IS NULL AND a.is_manual = false \
+                   AND a.id IN (SELECT value FROM json_each(?2)) AND a.type IN (SELECT value FROM json_each(?3)) \
                  UNION SELECT DISTINCT t.native_currency FROM \"transaction\" t \
                  JOIN account a ON a.id = t.account_id \
-                 WHERE a.member_id = $1 AND a.deleted_at IS NULL AND a.is_manual = false \
-                   AND a.id = ANY($2) AND a.type::text = ANY($3) \
+                 WHERE a.member_id = ?1 AND a.deleted_at IS NULL AND a.is_manual = false \
+                   AND a.id IN (SELECT value FROM json_each(?2)) AND a.type IN (SELECT value FROM json_each(?3)) \
                    AND t.is_manual = false AND t.native_currency IS NOT NULL"),
             )
             .bind(member_id)
@@ -909,14 +901,14 @@ async fn currency_needs(
         None => {
             // Same affirmative rule as kept_by_member_sweep: Enable Banking rows (requisition
             // id) and the allow-listed id prefixes only — never a user-editable provider
-            // label (#1447). Exact prefix comparison via substr, not LIKE: `LIKE ANY` is not
-            // translated for SQLite, and `_` would be a LIKE wildcard.
+            // label (#1447). Exact prefix comparison via substr, not LIKE, where `_` is a
+            // wildcard.
             let clauses: Vec<String> = super::providers::COMPLETE_LEDGER_ID_PREFIXES
                 .iter()
                 .enumerate()
                 .map(|(i, _)| {
                     let p = 3 + i;
-                    format!("substr(a.external_account_id, 1, length(${p})) = ${p}")
+                    format!("substr(a.external_account_id, 1, length(?{p})) = ?{p}")
                 })
                 .collect();
             let prefix_clause = if clauses.is_empty() {
@@ -927,12 +919,12 @@ async fn currency_needs(
             let kept = format!("AND (a.requisition_id IS NOT NULL OR {prefix_clause})");
             let query = format!(
                 "SELECT DISTINCT a.currency FROM account a \
-                 WHERE a.member_id = $1 AND a.deleted_at IS NULL AND a.is_manual = false \
-                   AND a.type::text = ANY($2) {kept} \
+                 WHERE a.member_id = ?1 AND a.deleted_at IS NULL AND a.is_manual = false \
+                   AND a.type IN (SELECT value FROM json_each(?2)) {kept} \
                  UNION SELECT DISTINCT t.native_currency FROM \"transaction\" t \
                  JOIN account a ON a.id = t.account_id \
-                 WHERE a.member_id = $1 AND a.deleted_at IS NULL AND a.is_manual = false \
-                   AND a.type::text = ANY($2) {kept} \
+                 WHERE a.member_id = ?1 AND a.deleted_at IS NULL AND a.is_manual = false \
+                   AND a.type IN (SELECT value FROM json_each(?2)) {kept} \
                    AND t.is_manual = false AND t.native_currency IS NOT NULL"
             );
             let mut q = crate::db::query_scalar(&query)
@@ -2586,7 +2578,7 @@ fn to_eur_pre(value: Decimal, rate: Option<Decimal>) -> Decimal {
     }
 }
 
-/// Rounds a derived EUR value to 8 places, the column's scale, so PostgreSQL and SQLite agree.
+/// Rounds a derived EUR value to 8 places, the column's scale.
 fn round8(value: Decimal) -> Decimal {
     divide(value, Decimal::ONE, 8, HALF_UP)
 }
@@ -2613,9 +2605,7 @@ async fn persist(
     if created.is_empty() {
         return Ok(0);
     }
-    // ON CONFLICT DO NOTHING: a concurrent sync may have written the same date first, and a plain
-    // INSERT conflict would abort the enclosing PostgreSQL transaction; batching avoids one SQL
-    // round-trip per reconstructed day.
+    // ON CONFLICT DO NOTHING: a concurrent sync may have written the same date first.
     let written = snapshots::insert_if_absent_batch(&mut *conn, created, now).await?;
     tracing::info!(
         "Reconstructed {} balance snapshot(s) from the ledger (account={})",

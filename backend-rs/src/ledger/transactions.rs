@@ -21,40 +21,22 @@ pub async fn find_by_id_and_account<'e>(
     id: i64,
     account_id: i64,
 ) -> sqlx::Result<Option<Transaction>> {
-    crate::db::query_as(&select("t.id = $1 AND t.account_id = $2"))
+    crate::db::query_as(&select("t.id = ?1 AND t.account_id = ?2"))
         .bind(id)
         .bind(account_id)
         .fetch_optional(db)
         .await
 }
 
-/// [`find_by_id_and_account`] for a request that rewrites the row: it stays locked until the
-/// transaction ends. Taken before the account's lock, as an import changes rows, then balances.
-pub async fn lock_by_id_and_account<'e>(
-    db: impl DbExec<'e>,
-    id: i64,
-    account_id: i64,
-) -> sqlx::Result<Option<Transaction>> {
-    crate::db::query_as(&format!(
-        "{} FOR UPDATE",
-        select("t.id = $1 AND t.account_id = $2")
-    ))
-    .bind(id)
-    .bind(account_id)
-    .fetch_optional(db)
-    .await
-}
-
-/// Those of the rows no member filed by hand, as they are now, locked until the transaction ends:
-/// what an automatic pass may still file. [`update`] writes the whole row, and a sync may have corrected
+/// Those of the rows no member filed by hand, as they are now: what an automatic pass may still file. [`update`] writes the whole row, and a sync may have corrected
 /// it since the pass read it: the pass writes this version, or checks that the row is still the same.
-pub async fn lock_not_filed_by_hand<'e>(
+pub async fn not_filed_by_hand<'e>(
     db: impl DbExec<'e>,
     ids: &[i64],
 ) -> sqlx::Result<HashMap<i64, Transaction>> {
     let rows: Vec<Transaction> = crate::db::query_as(&format!(
-        "{} ORDER BY t.id FOR UPDATE",
-        select("t.id = ANY($1) AND t.category_manual = false")
+        "{} ORDER BY t.id",
+        select("t.id IN (SELECT value FROM json_each(?1)) AND t.category_manual = false")
     ))
     .bind(ids)
     .fetch_all(db)
@@ -69,7 +51,7 @@ pub async fn find_by_id_and_member<'e>(
     member_id: i64,
 ) -> sqlx::Result<Option<Transaction>> {
     crate::db::query_as(&select(
-        "t.id = $1 AND EXISTS (SELECT 1 FROM account a WHERE a.id = t.account_id AND a.member_id = $2 AND a.deleted_at IS NULL)",
+        "t.id = ?1 AND EXISTS (SELECT 1 FROM account a WHERE a.id = t.account_id AND a.member_id = ?2 AND a.deleted_at IS NULL)",
     ))
     .bind(id)
     .bind(member_id)
@@ -85,7 +67,7 @@ pub async fn find_by_ids_and_member<'e>(
     crate::db::query_as(&format!(
         "{} ORDER BY t.id",
         select(
-            "t.id = ANY($1) AND EXISTS (SELECT 1 FROM account a WHERE a.id = t.account_id AND a.member_id = $2 AND a.deleted_at IS NULL)"
+            "t.id IN (SELECT value FROM json_each(?1)) AND EXISTS (SELECT 1 FROM account a WHERE a.id = t.account_id AND a.member_id = ?2 AND a.deleted_at IS NULL)"
         )
     ))
     .bind(ids)
@@ -101,7 +83,7 @@ pub async fn find_by_account_newest_first<'e>(
 ) -> sqlx::Result<Vec<Transaction>> {
     crate::db::query_as(&format!(
         "{} ORDER BY t.date DESC, t.id DESC",
-        select("t.account_id = $1")
+        select("t.account_id = ?1")
     ))
     .bind(account_id)
     .fetch_all(db)
@@ -116,7 +98,7 @@ pub async fn find_synced_by_account<'e>(
 ) -> sqlx::Result<Vec<Transaction>> {
     crate::db::query_as(&format!(
         "{} ORDER BY t.id",
-        select("t.account_id = $1 AND t.is_manual = false AND ($2::date IS NULL OR t.date >= $2)")
+        select("t.account_id = ?1 AND t.is_manual = false AND (?2 IS NULL OR t.date >= ?2)")
     ))
     .bind(account_id)
     .bind(from)
@@ -135,7 +117,7 @@ pub async fn find_synced_by_accounts<'e>(
     }
     crate::db::query_as(&format!(
         "{} ORDER BY t.account_id, t.id",
-        select("t.account_id = ANY($1) AND t.is_manual = false")
+        select("t.account_id IN (SELECT value FROM json_each(?1)) AND t.is_manual = false")
     ))
     .bind(account_ids)
     .fetch_all(db)
@@ -159,11 +141,11 @@ pub(super) async fn synced_for_import<'e>(
     account_id: i64,
     from: Option<NaiveDate>,
 ) -> sqlx::Result<Vec<StoredMovement>> {
-    crate::db::query_as(
-        crate::db::sql!("SELECT date, amount, description, external_id, external_transaction_id, native_currency \
+    crate::db::query_as(crate::db::sql!(
+        "SELECT date, amount, description, external_id, external_transaction_id, native_currency \
          FROM \"transaction\" \
-         WHERE account_id = $1 AND is_manual = false AND ($2::date IS NULL OR date >= $2) ORDER BY id"),
-    )
+         WHERE account_id = ?1 AND is_manual = false AND (?2 IS NULL OR date >= ?2) ORDER BY id"
+    ))
     .bind(account_id)
     .bind(from)
     .fetch_all(db)
@@ -179,7 +161,7 @@ pub async fn find_by_accounts_between<'e>(
 ) -> sqlx::Result<Vec<Transaction>> {
     crate::db::query_as(&format!(
         "{} ORDER BY t.date, t.id",
-        select("t.account_id = ANY($1) AND t.date BETWEEN $2 AND $3")
+        select("t.account_id IN (SELECT value FROM json_each(?1)) AND t.date BETWEEN ?2 AND ?3")
     ))
     .bind(account_ids)
     .bind(from)
@@ -196,8 +178,8 @@ pub async fn oldest_synced_since<'e>(
 ) -> sqlx::Result<Option<NaiveDate>> {
     crate::db::query_scalar(crate::db::sql!(
         "SELECT MIN(t.date) FROM \"transaction\" t JOIN account a ON a.id = t.account_id \
-         WHERE a.member_id = $1 AND a.deleted_at IS NULL AND a.hidden = false \
-         AND t.is_manual = false AND t.created_at >= $2"
+         WHERE a.member_id = ?1 AND a.deleted_at IS NULL AND a.hidden = false \
+         AND t.is_manual = false AND t.created_at >= ?2"
     ))
     .bind(member_id)
     .bind(since)
@@ -214,7 +196,7 @@ pub async fn find_by_account_and_tx_types<'e>(
     let types: Vec<&str> = types.iter().map(|t| t.as_str()).collect();
     crate::db::query_as(&format!(
         "{} ORDER BY t.date, t.id",
-        select("t.account_id = $1 AND t.tx_type = ANY($2)")
+        select("t.account_id = ?1 AND t.tx_type IN (SELECT value FROM json_each(?2))")
     ))
     .bind(account_id)
     .bind(types.as_slice())
@@ -228,7 +210,7 @@ pub async fn native_currencies<'e>(
     account_id: i64,
 ) -> sqlx::Result<Vec<String>> {
     crate::db::query_scalar(crate::db::sql!(
-        "SELECT DISTINCT native_currency FROM \"transaction\" WHERE account_id = $1 \
+        "SELECT DISTINCT native_currency FROM \"transaction\" WHERE account_id = ?1 \
          AND native_currency IS NOT NULL"
     ))
     .bind(account_id)
@@ -242,7 +224,7 @@ pub async fn latest_synced_date<'e>(
     account_id: i64,
 ) -> sqlx::Result<Option<NaiveDate>> {
     crate::db::query_scalar(crate::db::sql!(
-        "SELECT MAX(date) FROM \"transaction\" WHERE account_id = $1 AND is_manual = false"
+        "SELECT MAX(date) FROM \"transaction\" WHERE account_id = ?1 AND is_manual = false"
     ))
     .bind(account_id)
     .fetch_one(db)
@@ -255,7 +237,7 @@ pub async fn exists_by_account_and_external_id<'e>(
     external_id: &str,
 ) -> sqlx::Result<bool> {
     crate::db::query_scalar(crate::db::sql!(
-        "SELECT EXISTS(SELECT 1 FROM \"transaction\" WHERE account_id = $1 AND external_id = $2)"
+        "SELECT EXISTS(SELECT 1 FROM \"transaction\" WHERE account_id = ?1 AND external_id = ?2)"
     ))
     .bind(account_id)
     .bind(external_id)
@@ -268,7 +250,7 @@ pub async fn find_by_account_and_external_id<'e>(
     account_id: i64,
     external_id: &str,
 ) -> sqlx::Result<Option<Transaction>> {
-    crate::db::query_as(&select("t.account_id = $1 AND t.external_id = $2"))
+    crate::db::query_as(&select("t.account_id = ?1 AND t.external_id = ?2"))
         .bind(account_id)
         .bind(external_id)
         .fetch_optional(db)
@@ -279,7 +261,7 @@ pub async fn find_by_account_and_external_id<'e>(
 pub async fn sum_amount<'e>(db: impl DbExec<'e>, account_id: i64) -> sqlx::Result<Decimal> {
     let sum = "COALESCE(dec_sum(amount), '0') AS amount";
     crate::db::query_scalar(&format!(
-        "SELECT {sum} FROM \"transaction\" WHERE account_id = $1"
+        "SELECT {sum} FROM \"transaction\" WHERE account_id = ?1"
     ))
     .bind(account_id)
     .fetch_one(db)
@@ -293,7 +275,7 @@ pub async fn sum_amount_by_currency<'e>(
 ) -> sqlx::Result<Vec<(String, Decimal)>> {
     let sum = "COALESCE(dec_sum(amount), '0') AS amount";
     crate::db::query_as(&format!(
-        "SELECT native_currency, {sum} FROM \"transaction\" WHERE account_id = $1 \
+        "SELECT native_currency, {sum} FROM \"transaction\" WHERE account_id = ?1 \
          GROUP BY native_currency ORDER BY native_currency"
     ))
     .bind(account_id)
@@ -311,8 +293,8 @@ pub async fn sum_amount_after_statement<'e>(
 ) -> sqlx::Result<Decimal> {
     let sum = "COALESCE(dec_sum(amount), '0') AS amount";
     crate::db::query_scalar(&format!(
-        "SELECT {sum} FROM \"transaction\" WHERE account_id = $1 \
-         AND (date > $2 OR (date = $2 AND created_at > $3))"
+        "SELECT {sum} FROM \"transaction\" WHERE account_id = ?1 \
+         AND (date > ?2 OR (date = ?2 AND created_at > ?3))"
     ))
     .bind(account_id)
     .bind(date)
@@ -331,8 +313,8 @@ pub async fn sum_amount_by_currency_after_statement<'e>(
 ) -> sqlx::Result<Vec<(String, Decimal)>> {
     let sum = "COALESCE(dec_sum(amount), '0') AS amount";
     crate::db::query_as(&format!(
-        "SELECT native_currency, {sum} FROM \"transaction\" WHERE account_id = $1 \
-         AND (date > $2 OR (date = $2 AND created_at > $3)) \
+        "SELECT native_currency, {sum} FROM \"transaction\" WHERE account_id = ?1 \
+         AND (date > ?2 OR (date = ?2 AND created_at > ?3)) \
          GROUP BY native_currency ORDER BY native_currency"
     ))
     .bind(account_id)
@@ -351,7 +333,7 @@ pub async fn sum_synced_after<'e>(
     let sum = "COALESCE(dec_sum(amount), '0') AS amount";
     crate::db::query_as(&format!(
         "SELECT native_currency, {sum} FROM \"transaction\" \
-         WHERE account_id = $1 AND is_manual = false AND created_at > $2 \
+         WHERE account_id = ?1 AND is_manual = false AND created_at > ?2 \
          GROUP BY native_currency ORDER BY native_currency"
     ))
     .bind(account_id)
@@ -368,7 +350,7 @@ pub async fn sum_amount_after<'e>(
 ) -> sqlx::Result<Decimal> {
     let sum = "COALESCE(dec_sum(amount), '0') AS amount";
     crate::db::query_scalar(&format!(
-        "SELECT {sum} FROM \"transaction\" WHERE account_id = $1 AND date > $2"
+        "SELECT {sum} FROM \"transaction\" WHERE account_id = ?1 AND date > ?2"
     ))
     .bind(account_id)
     .bind(date)
@@ -394,7 +376,7 @@ pub async fn stored_external_ids<'e>(
     crate::db::query_as(crate::db::sql!(
         "SELECT t.id, t.external_id, t.account_id, t.description FROM \"transaction\" t \
          JOIN account a ON a.id = t.account_id \
-         WHERE a.member_id = $1 AND a.deleted_at IS NULL AND t.external_id = ANY($2) ORDER BY t.id"
+         WHERE a.member_id = ?1 AND a.deleted_at IS NULL AND t.external_id IN (SELECT value FROM json_each(?2)) ORDER BY t.id"
     ))
     .bind(member_id)
     .bind(external_ids)
@@ -413,7 +395,7 @@ pub(crate) async fn stored_leg_keys<'e>(
 ) -> sqlx::Result<Vec<(i64, String)>> {
     crate::db::query_as(
         crate::db::sql!("SELECT t.account_id, t.external_id FROM \"transaction\" t JOIN account a ON a.id = t.account_id \
-         WHERE a.member_id = $1 AND t.account_id = ANY($2) AND t.external_id = ANY($3)"),
+         WHERE a.member_id = ?1 AND t.account_id IN (SELECT value FROM json_each(?2)) AND t.external_id IN (SELECT value FROM json_each(?3))"),
     )
     .bind(member_id)
     .bind(account_ids)
@@ -439,9 +421,9 @@ pub(crate) async fn complete_trade_leg<'e>(
     detail: &TradeDetail,
 ) -> sqlx::Result<()> {
     crate::db::query(
-        crate::db::sql!("UPDATE \"transaction\" SET ticker = COALESCE(ticker, $3), quantity = COALESCE(quantity, $4), \
-         price_per_unit = COALESCE(price_per_unit, $5), fees = COALESCE(fees, $6) \
-         WHERE account_id = $1 AND external_id = $2 AND is_manual = false \
+        crate::db::sql!("UPDATE \"transaction\" SET ticker = COALESCE(ticker, ?3), quantity = COALESCE(quantity, ?4), \
+         price_per_unit = COALESCE(price_per_unit, ?5), fees = COALESCE(fees, ?6) \
+         WHERE account_id = ?1 AND external_id = ?2 AND is_manual = false \
            AND upper(type) IN ('BUY', 'SELL') AND (ticker IS NULL OR quantity IS NULL)"),
     )
     .bind(account_id)
@@ -461,7 +443,7 @@ pub(crate) async fn oldest_leg_without_quantity<'e>(
     account_ids: &[i64],
 ) -> sqlx::Result<Option<NaiveDate>> {
     crate::db::query_scalar(crate::db::sql!(
-        "SELECT MIN(date) FROM \"transaction\" WHERE account_id = ANY($1) AND is_manual = false \
+        "SELECT MIN(date) FROM \"transaction\" WHERE account_id IN (SELECT value FROM json_each(?1)) AND is_manual = false \
          AND quantity IS NULL AND upper(type) IN ('BUY', 'SELL') AND external_id LIKE '%_inv'"
     ))
     .bind(account_ids)
@@ -510,7 +492,7 @@ pub async fn insert<'e>(
     now: DateTime<Utc>,
 ) -> sqlx::Result<Transaction> {
     let sql = format!(
-        "{INSERT}($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23) RETURNING {TRANSACTION_RETURNING}"
+        "{INSERT}(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18,?19,?20,?21,?22,?23) RETURNING {TRANSACTION_RETURNING}"
     );
     let row = bind_insert(crate::db::query(&sql), tx, now)
         .fetch_one(db)
@@ -540,7 +522,7 @@ pub(crate) async fn insert_batch(
 
 /// Writes every mutable column of a loaded row back (JPA save).
 pub async fn update<'e>(db: impl DbExec<'e>, tx: &Transaction) -> sqlx::Result<Transaction> {
-    write_back(db, tx, "category_id = $8, category_manual = $9", None).await
+    write_back(db, tx, "category_id = ?8, category_manual = ?9", None).await
 }
 
 /// [`update`] for a bank sync, which rewrites rows it read a moment earlier. The category is
@@ -553,11 +535,11 @@ pub async fn update_synced<'e>(
 ) -> sqlx::Result<Transaction> {
     // A row without a category is nobody's choice, even one flagged as filed by hand (the interest
     // of a peer loan).
-    let filed_here = "$27 AND category_id IS NOT DISTINCT FROM $28 \
+    let filed_here = "?27 AND category_id IS NOT DISTINCT FROM ?28 \
                       AND (category_manual = false OR category_id IS NULL)";
     let category = format!(
-        "category_id = CASE WHEN {filed_here} THEN $8 ELSE category_id END, \
-         category_manual = CASE WHEN {filed_here} THEN $9 ELSE category_manual END"
+        "category_id = CASE WHEN {filed_here} THEN ?8 ELSE category_id END, \
+         category_manual = CASE WHEN {filed_here} THEN ?9 ELSE category_manual END"
     );
     write_back(db, tx, &category, Some(read_category)).await
 }
@@ -569,12 +551,12 @@ async fn write_back<'e>(
     read_category: Option<Option<i64>>,
 ) -> sqlx::Result<Transaction> {
     let sql = format!(
-        "UPDATE \"transaction\" SET account_id = $2, date = $3, description = $4, amount = $5, type = $6, \
-         category = $7, {category}, counterparty = $10, merchant_label = $11, \
-         merchant_brand_id = $12, ai_suggested_category_id = $13, ai_confidence = $14, external_id = $15, \
-         recurring_series_id = $16, native_currency = $17, is_manual = $18, budget_neutral = $19, \
-         external_transaction_id = $20, tx_type = $21, ticker = $22, name = $23, quantity = $24, \
-         price_per_unit = $25, fees = $26 WHERE id = $1 RETURNING {TRANSACTION_RETURNING}"
+        "UPDATE \"transaction\" SET account_id = ?2, date = ?3, description = ?4, amount = ?5, type = ?6, \
+         category = ?7, {category}, counterparty = ?10, merchant_label = ?11, \
+         merchant_brand_id = ?12, ai_suggested_category_id = ?13, ai_confidence = ?14, external_id = ?15, \
+         recurring_series_id = ?16, native_currency = ?17, is_manual = ?18, budget_neutral = ?19, \
+         external_transaction_id = ?20, tx_type = ?21, ticker = ?22, name = ?23, quantity = ?24, \
+         price_per_unit = ?25, fees = ?26 WHERE id = ?1 RETURNING {TRANSACTION_RETURNING}"
     );
     let mut query = crate::db::query_as(&sql)
         .bind(tx.id)
@@ -610,7 +592,7 @@ async fn write_back<'e>(
 }
 
 pub async fn delete<'e>(db: impl DbExec<'e>, id: i64) -> sqlx::Result<()> {
-    crate::db::query(crate::db::sql!("DELETE FROM \"transaction\" WHERE id = $1"))
+    crate::db::query(crate::db::sql!("DELETE FROM \"transaction\" WHERE id = ?1"))
         .bind(id)
         .execute(db)
         .await?;
@@ -623,7 +605,7 @@ pub async fn earliest_synced_date<'e>(
     account_id: i64,
 ) -> sqlx::Result<Option<NaiveDate>> {
     crate::db::query_scalar(crate::db::sql!(
-        "SELECT MIN(date) FROM \"transaction\" WHERE account_id = $1 AND is_manual = false"
+        "SELECT MIN(date) FROM \"transaction\" WHERE account_id = ?1 AND is_manual = false"
     ))
     .bind(account_id)
     .fetch_one(db)
@@ -654,9 +636,9 @@ pub async fn leave_card_copies_out_of_budget(
         }
     }
     crate::db::query(crate::db::sql!(
-        "UPDATE \"transaction\" SET budget_neutral = ($2::date IS NOT NULL AND date >= $2) \
-         WHERE account_id = $1 AND is_manual = false \
-         AND budget_neutral <> ($2::date IS NOT NULL AND date >= $2)"
+        "UPDATE \"transaction\" SET budget_neutral = (?2 IS NOT NULL AND date >= ?2) \
+         WHERE account_id = ?1 AND is_manual = false \
+         AND budget_neutral <> (?2 IS NOT NULL AND date >= ?2)"
     ))
     .bind(account.id)
     .bind(since)
@@ -744,7 +726,7 @@ pub async fn replace_synced(
     }
     let gone: Vec<i64> = stored.left().iter().map(|row| row.id).collect();
     crate::db::query(crate::db::sql!(
-        "DELETE FROM \"transaction\" WHERE id = ANY($1)"
+        "DELETE FROM \"transaction\" WHERE id IN (SELECT value FROM json_each(?1))"
     ))
     .bind(&gone)
     .execute(&mut *conn)

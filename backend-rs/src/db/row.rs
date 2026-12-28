@@ -166,8 +166,7 @@ impl DbDecode for String {
     fn decode_sqlite(value: &SqliteValue) -> Result<Self, sqlx::Error> {
         match value {
             SqliteValue::Text(s) => Ok(s.clone()),
-            // When `col::text` is stripped on SQLite for an integer column, preserve
-            // the expected textual rendering seamlessly.
+            // An integer column read as text.
             SqliteValue::Integer(n) => Ok(n.to_string()),
             SqliteValue::Null => Err(unexpected_null_err("String")),
             other => Err(decode_err(format!(

@@ -2,7 +2,7 @@
 
 use chrono::{DateTime, Utc};
 
-use crate::db::{self, DbExec, DbFromRow, DbHandle};
+use crate::db::{self, DbExec, DbFromRow};
 
 pub const STATUS_ERROR: &str = "ERROR";
 /// Louve refused the grant (revoked, expired, unknown client): only a new consent helps.
@@ -32,23 +32,10 @@ pub async fn find_by_member<'e>(
     member_id: i64,
 ) -> sqlx::Result<Option<Connection>> {
     db::query_as(&format!(
-        "SELECT {COLUMNS} FROM louve_connection WHERE member_id = $1"
+        "SELECT {COLUMNS} FROM louve_connection WHERE member_id = ?1"
     ))
     .bind(member_id)
     .fetch_optional(db)
-    .await
-}
-
-/// findByMemberIdForUpdate: the member's row, locked until the transaction ends.
-pub async fn lock_by_member(
-    conn: &mut DbHandle<'_>,
-    member_id: i64,
-) -> sqlx::Result<Option<Connection>> {
-    db::query_as(&format!(
-        "SELECT {COLUMNS} FROM louve_connection WHERE member_id = $1 FOR UPDATE"
-    ))
-    .bind(member_id)
-    .fetch_optional(&mut *conn)
     .await
 }
 
@@ -69,14 +56,14 @@ pub async fn save_attempt<'e>(
 ) -> sqlx::Result<()> {
     let query = match existing {
         Some(id) => db::query(
-            db::sql!("UPDATE louve_connection SET oauth_state = $2, oauth_verifier = $3, oauth_redirect_uri = $4, \
-             oauth_client_id = $5, oauth_started_at = $6, updated_at = $6 WHERE id = $1"),
+            db::sql!("UPDATE louve_connection SET oauth_state = ?2, oauth_verifier = ?3, oauth_redirect_uri = ?4, \
+             oauth_client_id = ?5, oauth_started_at = ?6, updated_at = ?6 WHERE id = ?1"),
         )
         .bind(id),
         None => db::query(
             db::sql!("INSERT INTO louve_connection (member_id, oauth_state, oauth_verifier, oauth_redirect_uri, \
              oauth_client_id, oauth_started_at, status, created_at, updated_at) \
-             VALUES ($1, $2, $3, $4, $5, $6, 'PENDING', $6, $6)"),
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, 'PENDING', ?6, ?6)"),
         )
         .bind(member_id),
     };
@@ -99,7 +86,7 @@ pub async fn clear_attempt<'e>(
 ) -> sqlx::Result<()> {
     db::query(
         db::sql!("UPDATE louve_connection SET oauth_state = NULL, oauth_verifier = NULL, oauth_redirect_uri = NULL, \
-         oauth_client_id = NULL, oauth_started_at = NULL, updated_at = $2 WHERE id = $1"),
+         oauth_client_id = NULL, oauth_started_at = NULL, updated_at = ?2 WHERE id = ?1"),
     )
     .bind(id)
     .bind(now)
@@ -116,8 +103,8 @@ pub async fn store_grant<'e>(
     now: DateTime<Utc>,
 ) -> sqlx::Result<()> {
     db::query(db::sql!(
-        "UPDATE louve_connection SET token_state = $2, grant_generation = grant_generation + 1, \
-         status = 'CONNECTED', updated_at = $3 WHERE id = $1"
+        "UPDATE louve_connection SET token_state = ?2, grant_generation = grant_generation + 1, \
+         status = 'CONNECTED', updated_at = ?3 WHERE id = ?1"
     ))
     .bind(id)
     .bind(token_state)
@@ -135,7 +122,7 @@ pub async fn store_tokens<'e>(
     now: DateTime<Utc>,
 ) -> sqlx::Result<()> {
     db::query(db::sql!(
-        "UPDATE louve_connection SET token_state = $2, updated_at = $3 WHERE id = $1"
+        "UPDATE louve_connection SET token_state = ?2, updated_at = ?3 WHERE id = ?1"
     ))
     .bind(id)
     .bind(token_state)
@@ -152,7 +139,7 @@ pub async fn set_status<'e>(
     now: DateTime<Utc>,
 ) -> sqlx::Result<()> {
     db::query(db::sql!(
-        "UPDATE louve_connection SET status = $2, updated_at = $3 WHERE id = $1"
+        "UPDATE louve_connection SET status = ?2, updated_at = ?3 WHERE id = ?1"
     ))
     .bind(id)
     .bind(status)
@@ -169,7 +156,7 @@ pub async fn set_synced<'e>(
     now: DateTime<Utc>,
 ) -> sqlx::Result<()> {
     db::query(
-        db::sql!("UPDATE louve_connection SET status = 'CONNECTED', last_synced_at = $2, updated_at = $3 WHERE id = $1"),
+        db::sql!("UPDATE louve_connection SET status = 'CONNECTED', last_synced_at = ?2, updated_at = ?3 WHERE id = ?1"),
     )
     .bind(id)
     .bind(synced_at)
@@ -180,7 +167,7 @@ pub async fn set_synced<'e>(
 }
 
 pub async fn delete<'e>(db: impl DbExec<'e>, id: i64) -> sqlx::Result<()> {
-    db::query(db::sql!("DELETE FROM louve_connection WHERE id = $1"))
+    db::query(db::sql!("DELETE FROM louve_connection WHERE id = ?1"))
         .bind(id)
         .execute(db)
         .await?;

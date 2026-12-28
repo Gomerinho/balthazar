@@ -102,8 +102,8 @@ impl<'a> WriteContext<'a> {
         }
         let id: i64 = crate::db::query_scalar::<i64>(
             crate::db::sql!("INSERT INTO category (member_id, slug, name, kind, color, icon, is_default, archived, sort_order, \
-             created_at, updated_at) VALUES ($1, $2, 'Virement interne', 'TRANSFER'::category_kind, '#64748b', \
-             'arrow-left-right', true, false, 0, $3, $3) RETURNING id"),
+             created_at, updated_at) VALUES (?1, ?2, 'Virement interne', 'TRANSFER', '#64748b', \
+             'arrow-left-right', true, false, 0, ?3, ?3) RETURNING id"),
         )
         .bind(self.member_id)
         .bind(TRANSFER_SLUG)
@@ -509,7 +509,7 @@ pub async fn add_repayment(
 
     let mut account = accounts::get_or_throw(&mut tx, account_id, member_id).await?;
     require_type(&account)?;
-    let mut terms = lock_configured_terms(&mut tx, account_id).await?;
+    let mut terms = configured_terms(&mut tx, account_id).await?;
     require_open(&terms)?;
     require_completed_repayment_date(paid_on, ctx.today)?;
     let kind = req.kind.unwrap_or(PeerLoanRepaymentKind::Principal);
@@ -574,7 +574,7 @@ pub async fn add_repayment_from_transaction(
 
     let mut account = accounts::get_or_throw(&mut tx, account_id, member_id).await?;
     require_type(&account)?;
-    let mut terms = lock_configured_terms(&mut tx, account_id).await?;
+    let mut terms = configured_terms(&mut tx, account_id).await?;
     require_open(&terms)?;
     let kind = req.kind.unwrap_or(PeerLoanRepaymentKind::Principal);
     if kind == PeerLoanRepaymentKind::WriteOff {
@@ -661,7 +661,7 @@ pub async fn update_repayment(
 
     let mut account = accounts::get_or_throw(&mut tx, account_id, member_id).await?;
     require_type(&account)?;
-    let mut terms = lock_configured_terms(&mut tx, account_id).await?;
+    let mut terms = configured_terms(&mut tx, account_id).await?;
     require_open(&terms)?;
 
     let mut repayment = repo::find_repayment(&mut tx, repayment_id, account_id)
@@ -739,7 +739,7 @@ pub async fn delete_repayment(
 
     let mut account = accounts::get_or_throw(&mut tx, account_id, member_id).await?;
     require_type(&account)?;
-    let mut terms = lock_configured_terms(&mut tx, account_id).await?;
+    let mut terms = configured_terms(&mut tx, account_id).await?;
 
     let mut repayment = repo::find_repayment(&mut tx, repayment_id, account_id)
         .await?
@@ -783,7 +783,7 @@ pub async fn close(
 
     let mut account = accounts::get_or_throw(&mut tx, account_id, member_id).await?;
     require_type(&account)?;
-    let mut terms = lock_configured_terms(&mut tx, account_id).await?;
+    let mut terms = configured_terms(&mut tx, account_id).await?;
 
     let date = closed_at.unwrap_or(today);
     if terms.closed_at.is_some() {
@@ -1053,17 +1053,10 @@ fn repayment_not_found() -> AppError {
     AppError::NotFound("Repayment not found".to_owned())
 }
 
-/// The terms, locked until the transaction ends: the cap check reads the whole ledger, so two
-/// writers must not validate against the same state.
-async fn lock_configured_terms<'e>(
-    db: impl DbExec<'e>,
-    account_id: i64,
-) -> AppResult<PeerLoanTerms> {
-    repo::find_terms_for_update(db, account_id)
-        .await?
-        .ok_or_else(|| {
-            AppError::NotFound("Peer loan terms are not set for this account".to_owned())
-        })
+async fn configured_terms<'e>(db: impl DbExec<'e>, account_id: i64) -> AppResult<PeerLoanTerms> {
+    repo::find_terms(db, account_id).await?.ok_or_else(|| {
+        AppError::NotFound("Peer loan terms are not set for this account".to_owned())
+    })
 }
 
 fn require_open(terms: &PeerLoanTerms) -> AppResult<()> {

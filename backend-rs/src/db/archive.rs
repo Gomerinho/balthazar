@@ -993,8 +993,7 @@ fn backup_dir_name(secs: i64, attempt: u32) -> String {
 }
 
 /// What identifies the file an import placed, so the rollback can tell it from a file that
-/// another import put at the same path afterwards (the advisory lock of a lost PostgreSQL session
-/// no longer keeps that import out). The inode stays allocated while the file lives, even when it
+/// another import put at the same path afterwards. The inode stays allocated while the file lives, even when it
 /// is renamed into a backup directory; the size and modification time guard against a reused
 /// inode number. Platforms without inodes compare size and modification time only.
 #[derive(Debug, Clone, PartialEq, Eq)]

@@ -386,7 +386,7 @@ async fn reauthenticate_and_fetch(
 ) -> JobResult<Vec<Option<PlanData>>> {
     let current = {
         let mut tx = state.db.begin().await?;
-        let found = session::find_by_id_for_update(&mut tx, job.session_id, job.member_id).await?;
+        let found = session::find_by_id(&mut tx, job.session_id, job.member_id).await?;
         tx.commit().await?;
         found
     };

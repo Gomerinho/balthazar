@@ -14,7 +14,7 @@ pub async fn sessions_of_member<'e>(
     member_id: i64,
 ) -> sqlx::Result<Vec<SessionRow>> {
     db::query_as(&format!(
-        "SELECT {SESSION_COLUMNS} FROM crypto_exchange_session WHERE member_id = $1 ORDER BY id"
+        "SELECT {SESSION_COLUMNS} FROM crypto_exchange_session WHERE member_id = ?1 ORDER BY id"
     ))
     .bind(member_id)
     .fetch_all(db)
@@ -28,23 +28,7 @@ pub async fn session_of_member<'e>(
     member_id: i64,
 ) -> sqlx::Result<Option<SessionRow>> {
     db::query_as(&format!(
-        "SELECT {SESSION_COLUMNS} FROM crypto_exchange_session WHERE id = $1 AND member_id = $2"
-    ))
-    .bind(id)
-    .bind(member_id)
-    .fetch_optional(db)
-    .await
-}
-
-/// `session_of_member`, locked: a sync and a removal take the session first, then its account.
-pub async fn lock_session<'e>(
-    db: impl DbExec<'e>,
-    id: i64,
-    member_id: i64,
-) -> sqlx::Result<Option<SessionRow>> {
-    db::query_as(&format!(
-        "SELECT {SESSION_COLUMNS} FROM crypto_exchange_session WHERE id = $1 AND member_id = $2 \
-         FOR UPDATE"
+        "SELECT {SESSION_COLUMNS} FROM crypto_exchange_session WHERE id = ?1 AND member_id = ?2"
     ))
     .bind(id)
     .bind(member_id)
@@ -59,7 +43,7 @@ pub async fn session_by_type<'e>(
     member_id: i64,
 ) -> sqlx::Result<Option<SessionRow>> {
     db::query_as(&format!(
-        "SELECT {SESSION_COLUMNS} FROM crypto_exchange_session WHERE exchange_type = $1 AND member_id = $2 \
+        "SELECT {SESSION_COLUMNS} FROM crypto_exchange_session WHERE exchange_type = ?1 AND member_id = ?2 \
          ORDER BY id LIMIT 1"
     ))
     .bind(exchange_type)
@@ -88,8 +72,8 @@ pub async fn save_session<'e>(
     match existing {
         Some(id) => {
             db::query(
-                db::sql!("UPDATE crypto_exchange_session SET api_key = $2, api_secret = $3, api_passphrase = $4, \
-                 region = $5, status = 'CONNECTED', updated_at = $6 WHERE id = $1"),
+                db::sql!("UPDATE crypto_exchange_session SET api_key = ?2, api_secret = ?3, api_passphrase = ?4, \
+                 region = ?5, status = 'CONNECTED', updated_at = ?6 WHERE id = ?1"),
             )
             .bind(id)
             .bind(draft.api_key)
@@ -104,7 +88,7 @@ pub async fn save_session<'e>(
         None => db::query_scalar(db::sql!(
             "INSERT INTO crypto_exchange_session (member_id, exchange_type, api_key, api_secret, \
                  api_passphrase, region, status, created_at, updated_at) \
-                 VALUES ($1, $2, $3, $4, $5, $6, 'CONNECTED', $7, $7) RETURNING id"
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, 'CONNECTED', ?7, ?7) RETURNING id"
         ))
         .bind(draft.member_id)
         .bind(draft.exchange_type)
@@ -125,8 +109,8 @@ pub async fn mark_connected<'e>(
     now: DateTime<Utc>,
 ) -> sqlx::Result<()> {
     db::query(
-        db::sql!("UPDATE crypto_exchange_session SET status = 'CONNECTED', last_synced_at = $2, updated_at = $2 \
-         WHERE id = $1"),
+        db::sql!("UPDATE crypto_exchange_session SET status = 'CONNECTED', last_synced_at = ?2, updated_at = ?2 \
+         WHERE id = ?1"),
     )
     .bind(id)
     .bind(now)
@@ -138,7 +122,7 @@ pub async fn mark_connected<'e>(
 /// CryptoExchangeStatusWriter.markError: a session not committed or already gone is a no-op.
 pub async fn mark_error<'e>(db: impl DbExec<'e>, id: i64, now: DateTime<Utc>) -> sqlx::Result<()> {
     db::query(db::sql!(
-        "UPDATE crypto_exchange_session SET status = 'ERROR', updated_at = $2 WHERE id = $1"
+        "UPDATE crypto_exchange_session SET status = 'ERROR', updated_at = ?2 WHERE id = ?1"
     ))
     .bind(id)
     .bind(now)
@@ -149,7 +133,7 @@ pub async fn mark_error<'e>(db: impl DbExec<'e>, id: i64, now: DateTime<Utc>) ->
 
 pub async fn delete_session<'e>(db: impl DbExec<'e>, id: i64) -> sqlx::Result<()> {
     db::query(db::sql!(
-        "DELETE FROM crypto_exchange_session WHERE id = $1"
+        "DELETE FROM crypto_exchange_session WHERE id = ?1"
     ))
     .bind(id)
     .execute(db)
@@ -164,7 +148,7 @@ pub async fn delete_by_type<'e>(
     member_id: i64,
 ) -> sqlx::Result<bool> {
     let deleted = db::query(db::sql!(
-        "DELETE FROM crypto_exchange_session WHERE exchange_type = $1 AND member_id = $2"
+        "DELETE FROM crypto_exchange_session WHERE exchange_type = ?1 AND member_id = ?2"
     ))
     .bind(exchange_type)
     .bind(member_id)
@@ -180,7 +164,7 @@ pub async fn positions_of_account<'e>(
 ) -> sqlx::Result<Vec<PositionRow>> {
     db::query_as(db::sql!(
         "SELECT product, ticker, quantity, principal, interest FROM crypto_exchange_position \
-         WHERE account_id = $1 ORDER BY product, ticker"
+         WHERE account_id = ?1 ORDER BY product, ticker"
     ))
     .bind(account_id)
     .fetch_all(db)
@@ -196,7 +180,7 @@ pub async fn replace_positions(
     now: DateTime<Utc>,
 ) -> sqlx::Result<()> {
     db::query(db::sql!(
-        "DELETE FROM crypto_exchange_position WHERE account_id = $1"
+        "DELETE FROM crypto_exchange_position WHERE account_id = ?1"
     ))
     .bind(account_id)
     .execute(&mut *conn)
@@ -204,7 +188,7 @@ pub async fn replace_positions(
     for position in positions {
         db::query(
             db::sql!("INSERT INTO crypto_exchange_position (account_id, product, ticker, quantity, principal, interest, \
-             last_synced_at, created_at, updated_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $7, $7)"),
+             last_synced_at, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?7, ?7)"),
         )
         .bind(account_id)
         .bind(position.product.as_str())
@@ -226,9 +210,9 @@ pub async fn soft_delete_account<'e>(
     account_id: i64,
     now: DateTime<Utc>,
 ) -> sqlx::Result<()> {
-    db::query(
-        db::sql!("UPDATE account SET deleted_at = ($2::timestamptz AT TIME ZONE 'UTC'), updated_at = $2 WHERE id = $1"),
-    )
+    db::query(db::sql!(
+        "UPDATE account SET deleted_at = (?2), updated_at = ?2 WHERE id = ?1"
+    ))
     .bind(account_id)
     .bind(now)
     .execute(db)

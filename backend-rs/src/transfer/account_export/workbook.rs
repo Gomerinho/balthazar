@@ -219,7 +219,7 @@ pub async fn build(
     let profile: Profile = crate::db::query_as(
         crate::db::sql!("SELECT birth_date, marginal_tax_rate, household_status, tax_household_parts, dependents, \
          annual_gross_income, monthly_net_before_tax, withholding_tax_rate, monthly_savings_capacity, \
-         target_retirement_age, risk_profile FROM member_profile WHERE member_id = $1"),
+         target_retirement_age, risk_profile FROM member_profile WHERE member_id = ?1"),
     )
     .bind(member_id)
     .fetch_optional(&mut conn)
@@ -245,12 +245,12 @@ async fn gather(
     let balance_eur = valuation::live_balance_eur(conn, prices, &account, today).await?;
 
     let mut stored: Vec<AccountHolding> = crate::db::query_as(&format!(
-        "SELECT {HOLDING_COLUMNS} FROM account_holding h WHERE h.account_id = $1 ORDER BY h.id"
+        "SELECT {HOLDING_COLUMNS} FROM account_holding h WHERE h.account_id = ?1 ORDER BY h.id"
     ))
     .bind(id)
     .fetch_all(&mut *conn)
     .await?;
-    // Match PostgreSQL `ORDER BY h.current_price DESC, h.id` (NULLS FIRST + exact Decimal order).
+    // Highest price first, unpriced lines before them: exact decimals, which SQLite stores as text.
     stored.sort_by(|a, b| {
         match (a.current_price, b.current_price) {
             (None, None) => Ordering::Equal,
@@ -269,7 +269,7 @@ async fn gather(
     let (real_estate, valuations) = if account.account_type == AccountType::RealEstate {
         let valuations: Vec<PropertyValuation> = crate::db::query_as(
             crate::db::sql!("SELECT valued_at, estimated_value, low_value, high_value, price_per_sqm, provider, confidence, \
-             sample_size, source_year FROM property_valuation WHERE account_id = $1 ORDER BY valued_at DESC, id DESC"),
+             sample_size, source_year FROM property_valuation WHERE account_id = ?1 ORDER BY valued_at DESC, id DESC"),
         )
         .bind(id)
         .fetch_all(&mut *conn)
@@ -277,7 +277,7 @@ async fn gather(
         let meta: Option<RealEstate> = crate::db::query_as(
             crate::db::sql!("SELECT purchase_price, purchase_date, agency_fees, notary_fees, works_cost, property_type, category, \
              address, postal_code, city, country, surface_area, land_area, construction_year, rooms, energy_class, \
-             rental_income, valuation_mode FROM real_estate_metadata WHERE account_id = $1"),
+             rental_income, valuation_mode FROM real_estate_metadata WHERE account_id = ?1"),
         )
         .bind(id)
         .fetch_optional(&mut *conn)
@@ -373,7 +373,7 @@ async fn peer_loan(
         .map(|p| p.planned_interest);
     let (counterparty, closed_at): (Option<String>, Option<NaiveDate>) = crate::db::query_as(
         crate::db::sql!("SELECT c.name, t.closed_at FROM peer_loan_terms t LEFT JOIN peer_counterparty c ON c.id = t.counterparty_id \
-         WHERE t.id = $1"),
+         WHERE t.id = ?1"),
     )
     .bind(terms.id)
     .fetch_one(&mut *conn)
@@ -405,13 +405,13 @@ async fn peer_loan(
 async fn recurring_plans(conn: &mut DbHandle<'_>, member_id: i64) -> AppResult<Vec<PlanData>> {
     let plans: Vec<Plan> = crate::db::query_as(crate::db::sql!(
         "SELECT id, name, monthly_amount, expected_return, start_date, end_date FROM goal \
-         WHERE member_id = $1 AND type = 'RECURRING_INVESTMENT' ORDER BY created_at, id"
+         WHERE member_id = ?1 AND type = 'RECURRING_INVESTMENT' ORDER BY created_at, id"
     ))
     .bind(member_id)
     .fetch_all(&mut *conn)
     .await?;
     let first_sql = "SELECT a.id, a.name FROM goal_account ga JOIN account a ON a.id = ga.account_id \
-         WHERE ga.goal_id = $1 AND a.deleted_at IS NULL ORDER BY ga.rowid LIMIT 1";
+         WHERE ga.goal_id = ?1 AND a.deleted_at IS NULL ORDER BY ga.rowid LIMIT 1";
     let mut out = Vec::new();
     for plan in plans {
         let first: Option<(i64, String)> = crate::db::query_as(first_sql)
@@ -419,7 +419,7 @@ async fn recurring_plans(conn: &mut DbHandle<'_>, member_id: i64) -> AppResult<V
             .fetch_optional(&mut *conn)
             .await?;
         let lines: Vec<(String, Decimal)> = crate::db::query_as(crate::db::sql!(
-            "SELECT ticker, monthly_amount FROM goal_allocation WHERE goal_id = $1 ORDER BY id"
+            "SELECT ticker, monthly_amount FROM goal_allocation WHERE goal_id = ?1 ORDER BY id"
         ))
         .bind(plan.id)
         .fetch_all(&mut *conn)
@@ -429,7 +429,7 @@ async fn recurring_plans(conn: &mut DbHandle<'_>, member_id: i64) -> AppResult<V
             && !lines.is_empty()
         {
             let held: Vec<(String, Option<String>)> = crate::db::query_as(crate::db::sql!(
-                "SELECT ticker, name FROM account_holding WHERE account_id = $1"
+                "SELECT ticker, name FROM account_holding WHERE account_id = ?1"
             ))
             .bind(account_id)
             .fetch_all(&mut *conn)

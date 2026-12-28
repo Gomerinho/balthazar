@@ -58,8 +58,12 @@ deps frontend/node_modules: ## install the frontend packages (after a bun.lock c
 warm: ## clone this machine's last backend build into a new worktree
 	@backend-rs/scripts/target-cache seed
 
-new-migration: ## NAME=x, the next SQLite migration, registered in migrate.rs
-	python3 backend-rs/scripts/migrations.py new --remote origin -- "$(NAME)"
+MIGRATIONS := backend-rs/src/db/sqlite/migrations
+new-migration: ## NAME=x, the next SQLite migration, empty
+	@echo "$(NAME)" | grep -Eqx '[a-z][a-z0-9_]*' || { echo "usage: make new-migration NAME=snake_case"; exit 1; }
+	@last=$$(ls $(MIGRATIONS) | sed -nE 's/^V([0-9]+)__.*\.sql$$/\1/p' | sort -n | tail -1); \
+	  file="$(MIGRATIONS)/V$$((last + 1))__$(NAME).sql"; \
+	  echo "-- What changes, and why." > "$$file" && echo "$$file"
 
 build: ## the images, or only SERVICES="app tr-auth"
 	$(COMPOSE) $(if $(SERVICES),,--profile all-connectors) build $(SERVICES)

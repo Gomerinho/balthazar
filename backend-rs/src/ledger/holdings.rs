@@ -21,7 +21,7 @@ pub async fn find_by_account<'e>(
     db: impl DbExec<'e>,
     account_id: i64,
 ) -> sqlx::Result<Vec<AccountHolding>> {
-    crate::db::query_as(&format!("{} ORDER BY h.id", select("h.account_id = $1")))
+    crate::db::query_as(&format!("{} ORDER BY h.id", select("h.account_id = ?1")))
         .bind(account_id)
         .fetch_all(db)
         .await
@@ -37,7 +37,7 @@ pub async fn find_by_accounts<'e>(
     }
     let rows: Vec<AccountHolding> = crate::db::query_as(&format!(
         "{} ORDER BY h.account_id, h.id",
-        select("h.account_id = ANY($1)")
+        select("h.account_id IN (SELECT value FROM json_each(?1))")
     ))
     .bind(account_ids)
     .fetch_all(db)
@@ -59,7 +59,7 @@ pub async fn account_ids_with_holdings<'e>(
         return Ok(HashSet::new());
     }
     let ids: Vec<i64> = crate::db::query_scalar(db::sql!(
-        "SELECT DISTINCT h.account_id FROM account_holding h WHERE h.account_id = ANY($1)"
+        "SELECT DISTINCT h.account_id FROM account_holding h WHERE h.account_id IN (SELECT value FROM json_each(?1))"
     ))
     .bind(account_ids)
     .fetch_all(db)
@@ -67,9 +67,8 @@ pub async fn account_ids_with_holdings<'e>(
     Ok(ids.into_iter().collect())
 }
 
-/// Sorts holdings by `current_price DESC NULLS FIRST, id ASC` using exact `Decimal` order
-/// (matching PostgreSQL's `ORDER BY h.current_price DESC, h.id` even when SQLite stores prices
-/// as canonical `TEXT`).
+/// Sorts holdings by `current_price DESC NULLS FIRST, id ASC` in Rust: SQLite stores
+/// prices as text and would order them as such.
 fn sort_by_price_desc(rows: &mut [AccountHolding]) {
     rows.sort_by(|a, b| match (a.current_price, b.current_price) {
         (None, None) => a.id.cmp(&b.id),
@@ -79,13 +78,13 @@ fn sort_by_price_desc(rows: &mut [AccountHolding]) {
     });
 }
 
-/// findByAccountIdOrderByCurrentPriceDesc (nulls first, as PostgreSQL sorts DESC).
+/// findByAccountIdOrderByCurrentPriceDesc (unpriced lines first).
 pub async fn find_by_account_by_price_desc<'e>(
     db: impl DbExec<'e>,
     account_id: i64,
 ) -> sqlx::Result<Vec<AccountHolding>> {
     let mut rows: Vec<AccountHolding> =
-        crate::db::query_as(&format!("{} ORDER BY h.id", select("h.account_id = $1")))
+        crate::db::query_as(&format!("{} ORDER BY h.id", select("h.account_id = ?1")))
             .bind(account_id)
             .fetch_all(db)
             .await?;
@@ -100,7 +99,7 @@ pub async fn find_by_account_and_ticker<'e>(
 ) -> sqlx::Result<Option<AccountHolding>> {
     crate::db::query_as(&format!(
         "{} ORDER BY h.id LIMIT 1",
-        select("h.account_id = $1 AND h.ticker = $2")
+        select("h.account_id = ?1 AND h.ticker = ?2")
     ))
     .bind(account_id)
     .bind(ticker)
@@ -116,7 +115,7 @@ pub async fn find_positive_by_accounts<'e>(
     let qty_pred = "dec_cmp(h.quantity, '0') > 0";
     crate::db::query_as(&format!(
         "SELECT {HOLDING_COLUMNS} FROM account_holding h JOIN account a ON a.id = h.account_id \
-         WHERE a.id = ANY($1) AND a.deleted_at IS NULL AND {qty_pred} ORDER BY h.id"
+         WHERE a.id IN (SELECT value FROM json_each(?1)) AND a.deleted_at IS NULL AND {qty_pred} ORDER BY h.id"
     ))
     .bind(account_ids)
     .fetch_all(db)
@@ -131,8 +130,8 @@ pub async fn exists_for_readable_account<'e>(
 ) -> sqlx::Result<bool> {
     crate::db::query_scalar(
         db::sql!("SELECT EXISTS(SELECT 1 FROM account_holding h JOIN account a ON a.id = h.account_id \
-         WHERE h.account_id = $1 AND a.deleted_at IS NULL AND (a.member_id = $2 OR EXISTS (SELECT 1 FROM account_ownership o \
-         WHERE o.account_id = $1 AND o.member_id = $2)))"),
+         WHERE h.account_id = ?1 AND a.deleted_at IS NULL AND (a.member_id = ?2 OR EXISTS (SELECT 1 FROM account_ownership o \
+         WHERE o.account_id = ?1 AND o.member_id = ?2)))"),
     )
     .bind(account_id)
     .bind(member_id)
@@ -147,8 +146,8 @@ pub async fn distinct_tickers<'e>(
 ) -> sqlx::Result<Vec<String>> {
     let filter = match account_type {
         None => String::new(),
-        Some((_, false)) => " AND a.type = $1::account_type".to_owned(),
-        Some((_, true)) => " AND a.type <> $1::account_type".to_owned(),
+        Some((_, false)) => " AND a.type = ?1".to_owned(),
+        Some((_, true)) => " AND a.type <> ?1".to_owned(),
     };
     let sql = format!(
         "SELECT DISTINCT h.ticker FROM account_holding h JOIN account a ON a.id = h.account_id \
@@ -168,9 +167,9 @@ pub async fn distinct_market_priced_tickers<'e>(db: impl DbExec<'e>) -> sqlx::Re
     crate::db::query_scalar(db::sql!(
         "SELECT DISTINCT h.ticker FROM account_holding h JOIN account a ON a.id = h.account_id \
          WHERE h.ticker IS NOT NULL AND a.deleted_at IS NULL \
-         AND (a.provider IS NULL OR NOT (a.provider = ANY($1))) \
+         AND (a.provider IS NULL OR NOT (a.provider IN (SELECT value FROM json_each(?1)))) \
          AND (a.is_manual = true OR a.external_account_id IS NULL \
-              OR SUBSTR(a.external_account_id, 1, LENGTH($2)) <> $2) \
+              OR SUBSTR(a.external_account_id, 1, LENGTH(?2)) <> ?2) \
          ORDER BY h.ticker"
     ))
     .bind(super::providers::NEVER_MARKET_PRICED)
@@ -183,7 +182,7 @@ pub async fn distinct_market_priced_tickers<'e>(db: impl DbExec<'e>) -> sqlx::Re
 pub async fn distinct_isins<'e>(db: impl DbExec<'e>) -> sqlx::Result<Vec<String>> {
     crate::db::query_scalar(db::sql!(
         "SELECT DISTINCT h.isin FROM account_holding h JOIN account a ON a.id = h.account_id \
-         WHERE h.isin IS NOT NULL AND a.deleted_at IS NULL AND a.type <> $1::account_type \
+         WHERE h.isin IS NOT NULL AND a.deleted_at IS NULL AND a.type <> ?1 \
          ORDER BY h.isin"
     ))
     .bind(AccountType::Crypto)
@@ -197,7 +196,7 @@ pub async fn isins_by_ticker<'e>(db: impl DbExec<'e>) -> sqlx::Result<HashMap<St
     let rows: Vec<(String, String)> = db::query_as(db::sql!(
         "SELECT DISTINCT UPPER(TRIM(h.ticker)), h.isin FROM account_holding h \
          JOIN account a ON a.id = h.account_id \
-         WHERE h.isin IS NOT NULL AND a.deleted_at IS NULL AND a.type <> $1::account_type \
+         WHERE h.isin IS NOT NULL AND a.deleted_at IS NULL AND a.type <> ?1 \
          ORDER BY h.isin"
     ))
     .bind(AccountType::Crypto)
@@ -218,7 +217,7 @@ pub async fn record_ticker_isin<'e>(
 ) -> sqlx::Result<()> {
     crate::db::query(db::sql!(
         "INSERT INTO security_profile (ticker, asset_type, isin, status, created_at, updated_at) \
-         VALUES ($1, 'UNKNOWN', $2, 'NEVER_FETCHED', $3, $3) \
+         VALUES (?1, 'UNKNOWN', ?2, 'NEVER_FETCHED', ?3, ?3) \
          ON CONFLICT (ticker) DO UPDATE SET isin = EXCLUDED.isin, updated_at = EXCLUDED.updated_at \
          WHERE security_profile.isin IS NULL"
     ))
@@ -240,7 +239,7 @@ pub async fn link_known_isins<'e>(
     account_id: Option<i64>,
 ) -> sqlx::Result<u64> {
     let scope = match account_id {
-        Some(_) => "a.id = $2",
+        Some(_) => "a.id = ?2",
         None => "a.is_manual = true AND a.deleted_at IS NULL",
     };
     let ticker_is_isin = "length(UPPER(TRIM(account_holding.ticker))) = 12 \
@@ -254,7 +253,7 @@ pub async fn link_known_isins<'e>(
          AND p.isin NOT LIKE 'XF000%') END \
          WHERE isin IS NULL \
          AND EXISTS (SELECT 1 FROM account a WHERE a.id = account_holding.account_id \
-         AND a.type <> $1::account_type AND {scope}) \
+         AND a.type <> ?1 AND {scope}) \
          AND (({ticker_is_isin}) \
          OR EXISTS (SELECT 1 FROM security_profile p \
          WHERE p.ticker = UPPER(TRIM(account_holding.ticker)) AND p.isin IS NOT NULL \
@@ -277,8 +276,8 @@ pub async fn insert<'e>(
     crate::db::query_as(&format!(
         "INSERT INTO account_holding (account_id, ticker, name, quantity, average_buy_in, current_price, \
          quote_currency, provider_value_eur, provider_price_date, provider_pnl_eur, last_synced_at, \
-         provider_wealth_tier, isin, created_at, updated_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, \
-         $13, $14, $14) RETURNING {HOLDING_RETURNING}"
+         provider_wealth_tier, isin, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, \
+         ?13, ?14, ?14) RETURNING {HOLDING_RETURNING}"
     ))
     .bind(account_id)
     .bind(&holding.ticker)
@@ -306,10 +305,10 @@ pub async fn update<'e>(
     now: DateTime<Utc>,
 ) -> sqlx::Result<AccountHolding> {
     crate::db::query_as(&format!(
-        "UPDATE account_holding SET ticker = $2, name = $3, quantity = $4, average_buy_in = $5, \
-         current_price = $6, quote_currency = $7, provider_value_eur = $8, provider_price_date = $9, \
-         provider_pnl_eur = $10, last_synced_at = $11, provider_wealth_tier = $12, isin = $13, updated_at = $14 \
-         WHERE id = $1 RETURNING {HOLDING_RETURNING}"
+        "UPDATE account_holding SET ticker = ?2, name = ?3, quantity = ?4, average_buy_in = ?5, \
+         current_price = ?6, quote_currency = ?7, provider_value_eur = ?8, provider_price_date = ?9, \
+         provider_pnl_eur = ?10, last_synced_at = ?11, provider_wealth_tier = ?12, isin = ?13, updated_at = ?14 \
+         WHERE id = ?1 RETURNING {HOLDING_RETURNING}"
     ))
     .bind(id)
     .bind(&holding.ticker)
@@ -331,7 +330,7 @@ pub async fn update<'e>(
 
 pub async fn delete_by_account<'e>(db: impl DbExec<'e>, account_id: i64) -> sqlx::Result<u64> {
     Ok(crate::db::query(db::sql!(
-        "DELETE FROM account_holding WHERE account_id = $1"
+        "DELETE FROM account_holding WHERE account_id = ?1"
     ))
     .bind(account_id)
     .execute(db)
@@ -345,7 +344,7 @@ pub async fn delete_by_account_except<'e>(
     keep_tickers: &[String],
 ) -> sqlx::Result<u64> {
     Ok(crate::db::query(db::sql!(
-        "DELETE FROM account_holding WHERE account_id = $1 AND NOT (ticker = ANY($2))"
+        "DELETE FROM account_holding WHERE account_id = ?1 AND NOT (ticker IN (SELECT value FROM json_each(?2)))"
     ))
     .bind(account_id)
     .bind(keep_tickers)
@@ -360,7 +359,7 @@ pub async fn delete_by_accounts_and_tickers<'e>(
     tickers: &[String],
 ) -> sqlx::Result<u64> {
     Ok(crate::db::query(db::sql!(
-        "DELETE FROM account_holding WHERE account_id = ANY($1) AND ticker = ANY($2)"
+        "DELETE FROM account_holding WHERE account_id IN (SELECT value FROM json_each(?1)) AND ticker IN (SELECT value FROM json_each(?2))"
     ))
     .bind(account_ids)
     .bind(tickers)

@@ -43,7 +43,7 @@ pub async fn list(
     let rows: Vec<Row> = crate::db::query_as(
         crate::db::sql!("SELECT a.id, c.client_name, a.authorized_scopes AS scopes, a.access_token_issued_at AS issued_at \
          FROM oauth2_authorization a JOIN oauth2_registered_client c ON c.id = a.registered_client_id \
-         WHERE a.principal_name = $1 AND a.access_token_value IS NOT NULL \
+         WHERE a.principal_name = ?1 AND a.access_token_value IS NOT NULL \
          ORDER BY a.access_token_issued_at DESC"),
     )
     .bind(&auth.user.username)
@@ -87,13 +87,13 @@ pub async fn forget_principal(
     principal_name: &str,
 ) -> Result<(), sqlx::Error> {
     crate::db::query(crate::db::sql!(
-        "DELETE FROM oauth2_authorization WHERE principal_name = $1"
+        "DELETE FROM oauth2_authorization WHERE principal_name = ?1"
     ))
     .bind(principal_name)
     .execute(&mut *conn)
     .await?;
     crate::db::query(crate::db::sql!(
-        "DELETE FROM oauth2_authorization_consent WHERE principal_name = $1"
+        "DELETE FROM oauth2_authorization_consent WHERE principal_name = ?1"
     ))
     .bind(principal_name)
     .execute(&mut *conn)
@@ -108,7 +108,7 @@ pub async fn revoke(
 ) -> AppResult<StatusCode> {
     let mut tx = state.db.begin().await?;
     let client_id: Option<String> = crate::db::query_scalar(crate::db::sql!(
-        "DELETE FROM oauth2_authorization WHERE id = $1 AND principal_name = $2 \
+        "DELETE FROM oauth2_authorization WHERE id = ?1 AND principal_name = ?2 \
          RETURNING registered_client_id"
     ))
     .bind(&id)
@@ -120,7 +120,7 @@ pub async fn revoke(
     };
     crate::db::query(crate::db::sql!(
         "DELETE FROM oauth2_authorization_consent \
-         WHERE registered_client_id = $1 AND principal_name = $2"
+         WHERE registered_client_id = ?1 AND principal_name = ?2"
     ))
     .bind(&client_id)
     .bind(&auth.user.username)

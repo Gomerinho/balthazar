@@ -231,7 +231,7 @@ impl<'g> MonthActuals<'g> {
         if !ids.is_empty() {
             let rows: Vec<(i64, NaiveDate, Decimal)> = crate::db::query_as(crate::db::sql!(
                 "SELECT account_id, date, balance FROM balance_snapshot \
-                 WHERE account_id = ANY($1) AND date <= $2 AND carried_back = FALSE \
+                 WHERE account_id IN (SELECT value FROM json_each(?1)) AND date <= ?2 AND carried_back = FALSE \
                  ORDER BY account_id, date"
             ))
             .bind(&ids)
@@ -421,7 +421,7 @@ fn is_on_track_from_batch(
 
 /// Batched counterpart of [`to_response`] for all goals of one member (`GET /api/goals` and
 /// `GET /api/dashboard`). Replaces per-goal / per-account N+1 queries with a fixed set of batched
-/// `ANY($1)` lookups and reuses `preloaded` valuation/share data when supplied.
+/// lookups and reuses `preloaded` valuation/share data when supplied.
 pub async fn to_responses_batch(
     state: &AppState,
     conn: &mut DbHandle<'_>,
@@ -551,7 +551,7 @@ pub async fn to_responses_batch(
         let rows: Vec<(i64, NaiveDate, Decimal)> = if needs_full_history {
             crate::db::query_as(crate::db::sql!(
                 "SELECT account_id, date, balance FROM balance_snapshot \
-                 WHERE account_id = ANY($1) AND carried_back = FALSE \
+                 WHERE account_id IN (SELECT value FROM json_each(?1)) AND carried_back = FALSE \
                  ORDER BY account_id, date"
             ))
             .bind(&savings_account_ids)
@@ -565,7 +565,7 @@ pub async fn to_responses_batch(
                 .expect("a representable date");
             crate::db::query_as(crate::db::sql!(
                 "SELECT account_id, date, balance FROM balance_snapshot \
-                 WHERE account_id = ANY($1) AND date >= $2 AND carried_back = FALSE \
+                 WHERE account_id IN (SELECT value FROM json_each(?1)) AND date >= ?2 AND carried_back = FALSE \
                  ORDER BY account_id, date"
             ))
             .bind(&savings_account_ids)

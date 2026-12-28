@@ -283,7 +283,7 @@ async fn find_session<'e>(
     member_id: i64,
 ) -> sqlx::Result<Option<SessionRow>> {
     crate::db::query_as(crate::db::sql!(
-        "SELECT id, last_synced_at FROM revolut_session WHERE member_id = $1 ORDER BY id LIMIT 1"
+        "SELECT id, last_synced_at FROM revolut_session WHERE member_id = ?1 ORDER BY id LIMIT 1"
     ))
     .bind(member_id)
     .fetch_optional(db)
@@ -569,7 +569,7 @@ async fn mark_session_synced(
     match find_session(&mut *conn, member_id).await? {
         Some(session) => {
             crate::db::query(crate::db::sql!(
-                "UPDATE revolut_session SET last_synced_at = $2, updated_at = $2 WHERE id = $1"
+                "UPDATE revolut_session SET last_synced_at = ?2, updated_at = ?2 WHERE id = ?1"
             ))
             .bind(session.id)
             .bind(now)
@@ -582,7 +582,7 @@ async fn mark_session_synced(
             }
             crate::db::query(crate::db::sql!(
                 "INSERT INTO revolut_session (member_id, last_synced_at, created_at, updated_at) \
-                 VALUES ($1, $2, $2, $2)"
+                 VALUES (?1, ?2, ?2, ?2)"
             ))
             .bind(member_id)
             .bind(now)
@@ -634,8 +634,8 @@ async fn detach_pockets_of_kept_wallets(
     for wallet in accounts::find_all_by_member(&mut *conn, member_id).await? {
         if wallet.is_kept_by_hand() {
             crate::db::query(crate::db::sql!(
-                "UPDATE account SET parent_account_id = NULL, updated_at = $3 \
-                 WHERE parent_account_id = $1 AND provider = $2"
+                "UPDATE account SET parent_account_id = NULL, updated_at = ?3 \
+                 WHERE parent_account_id = ?1 AND provider = ?2"
             ))
             .bind(wallet.id)
             .bind(PROVIDER)
@@ -845,7 +845,7 @@ async fn ensure_session_row(
     match find_session(&mut *conn, member_id).await? {
         Some(session) => {
             crate::db::query(crate::db::sql!(
-                "UPDATE revolut_session SET updated_at = $2 WHERE id = $1"
+                "UPDATE revolut_session SET updated_at = ?2 WHERE id = ?1"
             ))
             .bind(session.id)
             .bind(now)
@@ -858,7 +858,7 @@ async fn ensure_session_row(
             }
             crate::db::query(crate::db::sql!(
                 "INSERT INTO revolut_session (member_id, last_synced_at, created_at, updated_at) \
-                 VALUES ($1, NULL, $2, $2)"
+                 VALUES (?1, NULL, ?2, ?2)"
             ))
             .bind(member_id)
             .bind(now)
@@ -1159,7 +1159,7 @@ pub async fn disconnect(state: &AppState, member_id: i64) -> AppResult<()> {
         let webviews = logins.forget_member(member_id);
         if let Some(session) = find_session(&state.db, member_id).await? {
             crate::db::query(crate::db::sql!(
-                "DELETE FROM revolut_session WHERE id = $1 AND member_id = $2"
+                "DELETE FROM revolut_session WHERE id = ?1 AND member_id = ?2"
             ))
             .bind(session.id)
             .bind(member_id)

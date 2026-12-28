@@ -20,7 +20,7 @@ pub async fn ownerships_of_account<'e>(
     account_id: i64,
 ) -> sqlx::Result<Vec<AccountOwnership>> {
     crate::db::query_as(
-        crate::db::sql!("SELECT id, account_id, member_id, share_percent FROM account_ownership WHERE account_id = $1 ORDER BY id"),
+        crate::db::sql!("SELECT id, account_id, member_id, share_percent FROM account_ownership WHERE account_id = ?1 ORDER BY id"),
     )
     .bind(account_id)
     .fetch_all(db)
@@ -32,7 +32,7 @@ pub async fn ownerships_of_accounts<'e>(
     account_ids: &[i64],
 ) -> sqlx::Result<Vec<AccountOwnership>> {
     crate::db::query_as(
-        crate::db::sql!("SELECT id, account_id, member_id, share_percent FROM account_ownership WHERE account_id = ANY($1) \
+        crate::db::sql!("SELECT id, account_id, member_id, share_percent FROM account_ownership WHERE account_id IN (SELECT value FROM json_each(?1)) \
          ORDER BY id"),
     )
     .bind(account_ids)
@@ -45,7 +45,7 @@ pub async fn ownerships_of_member<'e>(
     member_id: i64,
 ) -> sqlx::Result<Vec<AccountOwnership>> {
     crate::db::query_as(
-        crate::db::sql!("SELECT id, account_id, member_id, share_percent FROM account_ownership WHERE member_id = $1 ORDER BY id"),
+        crate::db::sql!("SELECT id, account_id, member_id, share_percent FROM account_ownership WHERE member_id = ?1 ORDER BY id"),
     )
     .bind(member_id)
     .fetch_all(db)
@@ -58,7 +58,7 @@ pub async fn co_owned_account_ids<'e>(
     member_id: i64,
 ) -> sqlx::Result<Vec<i64>> {
     crate::db::query_scalar(crate::db::sql!(
-        "SELECT account_id FROM account_ownership WHERE member_id = $1 ORDER BY id"
+        "SELECT account_id FROM account_ownership WHERE member_id = ?1 ORDER BY id"
     ))
     .bind(member_id)
     .fetch_all(db)
@@ -70,7 +70,7 @@ pub async fn delete_ownerships_of_account<'e>(
     account_id: i64,
 ) -> sqlx::Result<u64> {
     Ok(crate::db::query(crate::db::sql!(
-        "DELETE FROM account_ownership WHERE account_id = $1"
+        "DELETE FROM account_ownership WHERE account_id = ?1"
     ))
     .bind(account_id)
     .execute(db)

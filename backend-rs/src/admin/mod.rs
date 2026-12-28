@@ -193,7 +193,7 @@ async fn eb_call_log(
 ) -> crate::error::AppResult<axum::Json<Vec<CallEntry>>> {
     let allowed: std::collections::HashSet<i64> = crate::db::query_scalar::<i64>(
         crate::db::sql!("SELECT m.id FROM family_member m \
-         WHERE m.id = $1 \
+         WHERE m.id = ?1 \
             OR ( \
                 m.is_managed = true \
                 AND NOT EXISTS ( \

@@ -17,7 +17,7 @@ pub async fn find_terms<'e>(
     account_id: i64,
 ) -> sqlx::Result<Option<PeerLoanTerms>> {
     let terms: Option<PeerLoanTerms> = crate::db::query_as::<PeerLoanTerms>(&format!(
-        "SELECT {TERMS_COLUMNS} FROM peer_loan_terms WHERE account_id = $1"
+        "SELECT {TERMS_COLUMNS} FROM peer_loan_terms WHERE account_id = ?1"
     ))
     .bind(account_id)
     .fetch_optional(db)
@@ -37,26 +37,12 @@ fn with_column_scale(mut terms: PeerLoanTerms) -> PeerLoanTerms {
     terms
 }
 
-/// findForUpdateByAccountId: the row, locked until the transaction ends.
-pub async fn find_terms_for_update<'e>(
-    db: impl DbExec<'e>,
-    account_id: i64,
-) -> sqlx::Result<Option<PeerLoanTerms>> {
-    let terms: Option<PeerLoanTerms> = crate::db::query_as::<PeerLoanTerms>(&format!(
-        "SELECT {TERMS_COLUMNS} FROM peer_loan_terms WHERE account_id = $1 FOR UPDATE"
-    ))
-    .bind(account_id)
-    .fetch_optional(db)
-    .await?;
-    Ok(terms.map(with_column_scale))
-}
-
 pub async fn lending_transaction_linked<'e>(
     db: impl DbExec<'e>,
     transaction_id: i64,
 ) -> sqlx::Result<bool> {
     crate::db::query_scalar::<bool>(crate::db::sql!(
-        "SELECT EXISTS (SELECT 1 FROM peer_loan_terms WHERE lending_transaction_id = $1)"
+        "SELECT EXISTS (SELECT 1 FROM peer_loan_terms WHERE lending_transaction_id = ?1)"
     ))
     .bind(transaction_id)
     .fetch_one(db)
@@ -73,12 +59,12 @@ pub async fn save_terms<'e>(
         "INSERT INTO peer_loan_terms (account_id, counterparty_id, principal, lent_at, expected_back, \
          annual_rate, rate_period, planned_monthly_amount, planned_months, linked_account_id, \
          lending_transaction_id, note, closed_at, created_at, updated_at) \
-         VALUES ($2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $15) RETURNING id"
+         VALUES (?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?15) RETURNING id"
     } else {
-        "UPDATE peer_loan_terms SET account_id = $2, counterparty_id = $3, principal = $4, lent_at = $5, \
-         expected_back = $6, annual_rate = $7, rate_period = $8, planned_monthly_amount = $9, \
-         planned_months = $10, linked_account_id = $11, lending_transaction_id = $12, note = $13, \
-         closed_at = $14, updated_at = $15 WHERE id = $1 RETURNING id"
+        "UPDATE peer_loan_terms SET account_id = ?2, counterparty_id = ?3, principal = ?4, lent_at = ?5, \
+         expected_back = ?6, annual_rate = ?7, rate_period = ?8, planned_monthly_amount = ?9, \
+         planned_months = ?10, linked_account_id = ?11, lending_transaction_id = ?12, note = ?13, \
+         closed_at = ?14, updated_at = ?15 WHERE id = ?1 RETURNING id"
     };
     crate::db::query_scalar::<i64>(sql)
         .bind(terms.id)
@@ -106,7 +92,7 @@ pub async fn repayments<'e>(
     account_id: i64,
 ) -> sqlx::Result<Vec<PeerLoanRepayment>> {
     crate::db::query_as::<PeerLoanRepayment>(&format!(
-        "SELECT {REPAYMENT_COLUMNS} FROM peer_loan_repayment WHERE account_id = $1 ORDER BY paid_on, id"
+        "SELECT {REPAYMENT_COLUMNS} FROM peer_loan_repayment WHERE account_id = ?1 ORDER BY paid_on, id"
     ))
     .bind(account_id)
     .fetch_all(db)
@@ -119,7 +105,7 @@ pub async fn find_repayment<'e>(
     account_id: i64,
 ) -> sqlx::Result<Option<PeerLoanRepayment>> {
     crate::db::query_as::<PeerLoanRepayment>(&format!(
-        "SELECT {REPAYMENT_COLUMNS} FROM peer_loan_repayment WHERE id = $1 AND account_id = $2"
+        "SELECT {REPAYMENT_COLUMNS} FROM peer_loan_repayment WHERE id = ?1 AND account_id = ?2"
     ))
     .bind(id)
     .bind(account_id)
@@ -132,7 +118,7 @@ pub async fn cash_transaction_linked<'e>(
     transaction_id: i64,
 ) -> sqlx::Result<bool> {
     crate::db::query_scalar::<bool>(crate::db::sql!(
-        "SELECT EXISTS (SELECT 1 FROM peer_loan_repayment WHERE cash_transaction_id = $1)"
+        "SELECT EXISTS (SELECT 1 FROM peer_loan_repayment WHERE cash_transaction_id = ?1)"
     ))
     .bind(transaction_id)
     .fetch_one(db)
@@ -147,7 +133,7 @@ pub async fn insert_repayment<'e>(
 ) -> sqlx::Result<i64> {
     crate::db::query_scalar::<i64>(
         crate::db::sql!("INSERT INTO peer_loan_repayment (account_id, paid_on, amount, kind, note, cash_transaction_id, \
-         cash_leg_owned, created_at, updated_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $8) RETURNING id"),
+         cash_leg_owned, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?8) RETURNING id"),
     )
     .bind(repayment.account_id)
     .bind(repayment.paid_on)
@@ -167,8 +153,8 @@ pub async fn update_repayment<'e>(
     now: DateTime<Utc>,
 ) -> sqlx::Result<()> {
     crate::db::query(crate::db::sql!(
-        "UPDATE peer_loan_repayment SET paid_on = $2, amount = $3, kind = $4, note = $5, \
-         cash_transaction_id = $6, cash_leg_owned = $7, updated_at = $8 WHERE id = $1"
+        "UPDATE peer_loan_repayment SET paid_on = ?2, amount = ?3, kind = ?4, note = ?5, \
+         cash_transaction_id = ?6, cash_leg_owned = ?7, updated_at = ?8 WHERE id = ?1"
     ))
     .bind(repayment.id)
     .bind(repayment.paid_on)
@@ -185,7 +171,7 @@ pub async fn update_repayment<'e>(
 
 pub async fn delete_repayment<'e>(db: impl DbExec<'e>, id: i64) -> sqlx::Result<()> {
     crate::db::query(crate::db::sql!(
-        "DELETE FROM peer_loan_repayment WHERE id = $1"
+        "DELETE FROM peer_loan_repayment WHERE id = ?1"
     ))
     .bind(id)
     .execute(db)
@@ -205,7 +191,7 @@ pub async fn counterparty_id(
 ) -> sqlx::Result<i64> {
     let target = name.to_lowercase();
     let rows: Vec<(i64, String)> = crate::db::query_as(crate::db::sql!(
-        "SELECT id, name FROM peer_counterparty WHERE member_id = $1 ORDER BY id"
+        "SELECT id, name FROM peer_counterparty WHERE member_id = ?1 ORDER BY id"
     ))
     .bind(member_id)
     .fetch_all(&mut *conn)
@@ -214,7 +200,7 @@ pub async fn counterparty_id(
         return Ok(id);
     }
     crate::db::query_scalar::<i64>(
-        crate::db::sql!("INSERT INTO peer_counterparty (member_id, name, created_at, updated_at) VALUES ($1, $2, $3, $3) RETURNING id"),
+        crate::db::sql!("INSERT INTO peer_counterparty (member_id, name, created_at, updated_at) VALUES (?1, ?2, ?3, ?3) RETURNING id"),
     )
     .bind(member_id)
     .bind(name)

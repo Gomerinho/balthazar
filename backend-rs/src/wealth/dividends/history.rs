@@ -88,7 +88,7 @@ pub async fn refresh_stale(state: &AppState, tickers: &[String], limit: usize) -
         return Ok(0);
     }
     let known: HashMap<String, SourceRow> = crate::db::query_as::<SourceRow>(
-        crate::db::sql!("SELECT ticker, status, refreshed_at, last_attempt_at FROM dividend_source WHERE ticker = ANY($1)"),
+        crate::db::sql!("SELECT ticker, status, refreshed_at, last_attempt_at FROM dividend_source WHERE ticker IN (SELECT value FROM json_each(?1))"),
     )
     .bind(&wanted)
     .fetch_all(&state.db)
@@ -267,8 +267,8 @@ async fn persist(
 ) -> AppResult<bool> {
     let now = state.clock.now();
     let source_id: i64 = crate::db::query_scalar::<i64>(
-        crate::db::sql!("INSERT INTO dividend_source (ticker, status, created_at, updated_at) VALUES ($1, 'NEVER_FETCHED', $2, $2) \
-         ON CONFLICT (ticker) DO UPDATE SET updated_at = $2 RETURNING id"),
+        crate::db::sql!("INSERT INTO dividend_source (ticker, status, created_at, updated_at) VALUES (?1, 'NEVER_FETCHED', ?2, ?2) \
+         ON CONFLICT (ticker) DO UPDATE SET updated_at = ?2 RETURNING id"),
     )
     .bind(ticker)
     .bind(now)
@@ -279,7 +279,7 @@ async fn persist(
         Fetched::Failed(message) => {
             let message: String = message.chars().take(200).collect();
             tracing::warn!("Dividend history lookup failed for {ticker}: {message}");
-            crate::db::query(crate::db::sql!("UPDATE dividend_source SET status = 'FAILED', last_error = $2, last_attempt_at = $3 WHERE id = $1"))
+            crate::db::query(crate::db::sql!("UPDATE dividend_source SET status = 'FAILED', last_error = ?2, last_attempt_at = ?3 WHERE id = ?1"))
                 .bind(source_id)
                 .bind(&message)
                 .bind(now)
@@ -296,7 +296,7 @@ async fn persist(
     };
     write_events(conn, source_id, &incoming, keep_future_declared, today, now).await?;
     let count: i64 = crate::db::query_scalar::<i64>(crate::db::sql!(
-        "SELECT count(*) FROM dividend_event WHERE source_id = $1"
+        "SELECT count(*) FROM dividend_event WHERE source_id = ?1"
     ))
     .bind(source_id)
     .fetch_one(&mut *conn)
@@ -307,8 +307,8 @@ async fn persist(
         "NO_DATA"
     };
     crate::db::query(
-        crate::db::sql!("UPDATE dividend_source SET status = $2, currency = COALESCE($3, currency), last_error = NULL, \
-         refreshed_at = $4, last_attempt_at = $4, updated_at = $4 WHERE id = $1"),
+        crate::db::sql!("UPDATE dividend_source SET status = ?2, currency = COALESCE(?3, currency), last_error = NULL, \
+         refreshed_at = ?4, last_attempt_at = ?4, updated_at = ?4 WHERE id = ?1"),
     )
     .bind(source_id)
     .bind(status)
@@ -412,7 +412,7 @@ async fn write_events(
     now: DateTime<Utc>,
 ) -> sqlx::Result<()> {
     let stored: Vec<(NaiveDate, bool)> = crate::db::query_as::<(NaiveDate, bool)>(crate::db::sql!(
-        "SELECT ex_date, declared FROM dividend_event WHERE source_id = $1"
+        "SELECT ex_date, declared FROM dividend_event WHERE source_id = ?1"
     ))
     .bind(source_id)
     .fetch_all(&mut *conn)
@@ -423,7 +423,7 @@ async fn write_events(
             || (ex_date > today && keep_future_declared && declared);
         if !keep {
             crate::db::query(crate::db::sql!(
-                "DELETE FROM dividend_event WHERE source_id = $1 AND ex_date = $2"
+                "DELETE FROM dividend_event WHERE source_id = ?1 AND ex_date = ?2"
             ))
             .bind(source_id)
             .bind(ex_date)
@@ -435,7 +435,7 @@ async fn write_events(
         let declared = event.declared || event.ex_date > today;
         crate::db::query(
             crate::db::sql!("INSERT INTO dividend_event (source_id, ex_date, amount, amount_eur, payment_date, declared, created_at, updated_at) \
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $7) ON CONFLICT (source_id, ex_date) DO UPDATE SET \
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?7) ON CONFLICT (source_id, ex_date) DO UPDATE SET \
              amount = EXCLUDED.amount, amount_eur = EXCLUDED.amount_eur, \
              payment_date = COALESCE(EXCLUDED.payment_date, dividend_event.payment_date), \
              declared = EXCLUDED.declared, updated_at = EXCLUDED.updated_at"),

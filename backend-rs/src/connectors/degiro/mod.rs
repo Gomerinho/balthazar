@@ -122,7 +122,7 @@ async fn find_session<'e>(
     member_id: i64,
 ) -> sqlx::Result<Option<DegiroSession>> {
     db::query_as(db::sql!(
-        "SELECT session_blob, status, last_synced_at FROM degiro_session WHERE member_id = $1"
+        "SELECT session_blob, status, last_synced_at FROM degiro_session WHERE member_id = ?1"
     ))
     .bind(member_id)
     .fetch_optional(db)
@@ -150,9 +150,9 @@ async fn record_outcome<'e>(
         ImportOutcome::Expired => ("REAUTH_REQUIRED", Some("SESSION_EXPIRED"), None),
     };
     Ok(db::query(db::sql!(
-        "UPDATE degiro_session SET status = $2, last_error = $3, \
-         last_synced_at = COALESCE($4, last_synced_at), updated_at = $5 \
-         WHERE member_id = $1 AND session_blob = $6 AND status = 'ACTIVE'"
+        "UPDATE degiro_session SET status = ?2, last_error = ?3, \
+         last_synced_at = COALESCE(?4, last_synced_at), updated_at = ?5 \
+         WHERE member_id = ?1 AND session_blob = ?6 AND status = 'ACTIVE'"
     ))
     .bind(member_id)
     .bind(status)
@@ -316,7 +316,7 @@ pub async fn remove_session(
     member_id: i64,
 ) -> AppResult<bool> {
     state.connectors.removals.record(PROVIDER, member_id).await;
-    let deleted = db::query(db::sql!("DELETE FROM degiro_session WHERE member_id = $1"))
+    let deleted = db::query(db::sql!("DELETE FROM degiro_session WHERE member_id = ?1"))
         .bind(member_id)
         .execute(db)
         .await?;
@@ -355,7 +355,7 @@ async fn store_session_and_sync(
         }
         db::query(
             db::sql!("INSERT INTO degiro_session (member_id, session_blob, status, last_error, created_at, updated_at) \
-             VALUES ($1, $2, 'ACTIVE', NULL, $3, $3) ON CONFLICT (member_id) DO UPDATE SET \
+             VALUES (?1, ?2, 'ACTIVE', NULL, ?3, ?3) ON CONFLICT (member_id) DO UPDATE SET \
              session_blob = EXCLUDED.session_blob, status = 'ACTIVE', last_error = NULL, updated_at = EXCLUDED.updated_at"),
         )
         .bind(member_id)

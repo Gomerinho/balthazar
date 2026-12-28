@@ -99,7 +99,7 @@ impl CoinGecko {
     /// The registry's display name of a known coin (BTC to "Bitcoin").
     pub async fn display_name(&self, ticker: &str) -> Option<String> {
         crate::db::query_scalar::<String>(crate::db::sql!(
-            "SELECT name FROM crypto_asset WHERE upper(ticker) = upper($1)"
+            "SELECT name FROM crypto_asset WHERE upper(ticker) = upper(?1)"
         ))
         .bind(ticker)
         .fetch_optional(&self.db)
@@ -116,7 +116,7 @@ impl CoinGecko {
         let tickers: Vec<&str> = tickers.iter().map(String::as_str).collect();
         let rows: Result<Vec<(String, String)>, _> =
             crate::db::query_as::<(String, String)>(crate::db::sql!(
-                "SELECT upper(ticker), coingecko_id FROM crypto_asset WHERE upper(ticker) = ANY($1)"
+                "SELECT upper(ticker), coingecko_id FROM crypto_asset WHERE upper(ticker) IN (SELECT value FROM json_each(?1))"
             ))
             .bind(tickers.as_slice())
             .fetch_all(&self.db)
@@ -132,7 +132,7 @@ impl CoinGecko {
 
     async fn coin_id(&self, ticker: &str) -> Option<String> {
         crate::db::query_scalar::<String>(crate::db::sql!(
-            "SELECT coingecko_id FROM crypto_asset WHERE upper(ticker) = upper($1)"
+            "SELECT coingecko_id FROM crypto_asset WHERE upper(ticker) = upper(?1)"
         ))
         .bind(ticker)
         .fetch_optional(&self.db)
@@ -148,7 +148,7 @@ impl CoinGecko {
         let mut tx = self.db.begin().await?;
         let inserted = crate::db::query(crate::db::sql!(
             "INSERT INTO crypto_asset (ticker, coingecko_id, name, source) \
-             VALUES ($1, $2, $3, 'AUTO') ON CONFLICT (ticker) DO NOTHING"
+             VALUES (?1, ?2, ?3, 'AUTO') ON CONFLICT (ticker) DO NOTHING"
         ))
         .bind(&key)
         .bind(id)
@@ -158,7 +158,7 @@ impl CoinGecko {
         .rows_affected();
         if inserted > 0 {
             let dropped = crate::db::query(crate::db::sql!(
-                "DELETE FROM price_snapshot WHERE ticker = $1"
+                "DELETE FROM price_snapshot WHERE ticker = ?1"
             ))
             .bind(&key)
             .execute(&mut tx)

@@ -1,7 +1,7 @@
 //! Query parameter bindings (`DbArgs` and `DbBind`).
 //!
 //! Each `.bind(val)` call encodes into a `Vec<rusqlite::types::Value>` buffer (exact canonical `TEXT` for `Decimal`, RFC 3339
-//! UTC for timestamps, ISO-8601 for dates, JSON arrays for `= ANY($n)` / `!= ALL($n)`).
+//! UTC for timestamps, ISO-8601 for dates, JSON arrays for lists).
 
 use std::borrow::Cow;
 
@@ -207,8 +207,7 @@ impl DbBind for &serde_json::Value {
     }
 }
 
-// Array bindings (`= ANY($n)` / `!= ALL($n)`):
-// encoded as JSON arrays consumed by `json_each(?n)`.
+// Lists are JSON arrays, for `IN (SELECT value FROM json_each(?n))`.
 
 fn to_json_array<T: serde::Serialize>(slice: &[T]) -> SqliteValue {
     SqliteValue::Text(serde_json::to_string(slice).unwrap_or_else(|_| "[]".to_owned()))

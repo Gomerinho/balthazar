@@ -228,7 +228,7 @@ async fn apply_fund(
         return Ok(Outcome::Ignored);
     }
     let linked: Option<PositionRow> = db::query_as(&format!(
-        "SELECT {POSITION_COLUMNS} FROM scpi_position p WHERE p.member_id = $1 AND p.louve_fund_code = $2"
+        "SELECT {POSITION_COLUMNS} FROM scpi_position p WHERE p.member_id = ?1 AND p.louve_fund_code = ?2"
     ))
     .bind(member_id)
     .bind(&fund.fund_code)
@@ -259,7 +259,7 @@ async fn apply_fund(
     }
     if let Some(account_id) = candidates.first().copied() {
         let existing: Option<PositionRow> = db::query_as(&format!(
-            "SELECT {POSITION_COLUMNS} FROM scpi_position p WHERE p.account_id = $1 AND p.member_id = $2"
+            "SELECT {POSITION_COLUMNS} FROM scpi_position p WHERE p.account_id = ?1 AND p.member_id = ?2"
         ))
         .bind(account_id)
         .bind(member_id)
@@ -356,8 +356,8 @@ async fn apply(
     position.valuation_status = status.to_owned();
     save_position(&mut *conn, position, member_id, now).await?;
     db::query(
-        db::sql!("UPDATE account SET currency = 'EUR', current_balance = COALESCE($2, current_balance), \
-         cash_balance = CASE WHEN $2 IS NULL THEN cash_balance ELSE 0 END, updated_at = $3 WHERE id = $1"),
+        db::sql!("UPDATE account SET currency = 'EUR', current_balance = COALESCE(?2, current_balance), \
+         cash_balance = CASE WHEN ?2 IS NULL THEN cash_balance ELSE 0 END, updated_at = ?3 WHERE id = ?1"),
     )
     .bind(account.id)
     .bind(value)
@@ -384,17 +384,17 @@ async fn save_position<'e>(
 ) -> AppResult<()> {
     let query = match p.id {
         Some(id) => db::query(
-            db::sql!("UPDATE scpi_position SET isin = $2, management_company = $3, share_count = $4, \
-             subscription_price_eur = $5, withdrawal_price_eur = $6, annual_distribution_per_share_eur = $7, \
-             distribution_frequency = $8, louve_fund_code = $9, valuation_status = $10, updated_at = $11 \
-             WHERE id = $1"),
+            db::sql!("UPDATE scpi_position SET isin = ?2, management_company = ?3, share_count = ?4, \
+             subscription_price_eur = ?5, withdrawal_price_eur = ?6, annual_distribution_per_share_eur = ?7, \
+             distribution_frequency = ?8, louve_fund_code = ?9, valuation_status = ?10, updated_at = ?11 \
+             WHERE id = ?1"),
         )
         .bind(id),
         None => db::query(
             db::sql!("INSERT INTO scpi_position (account_id, isin, management_company, share_count, subscription_price_eur, \
              withdrawal_price_eur, annual_distribution_per_share_eur, distribution_frequency, louve_fund_code, \
              valuation_status, created_at, updated_at, member_id) \
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $11, $12)"),
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?11, ?12)"),
         )
         .bind(p.account_id),
     };
@@ -445,7 +445,7 @@ async fn adoption_candidates(
         }
         let linked: Option<bool> = db::query_scalar(
             db::sql!("SELECT corum_fund_code IS NOT NULL OR sofidy_fund_code IS NOT NULL OR louve_fund_code IS NOT NULL \
-             FROM scpi_position WHERE account_id = $1 AND member_id = $2"),
+             FROM scpi_position WHERE account_id = ?1 AND member_id = ?2"),
         )
         .bind(account.id)
         .bind(member_id)
@@ -468,7 +468,7 @@ async fn report_missing(
     outcomes: &mut Vec<(String, Outcome)>,
 ) -> AppResult<()> {
     let mut known: Vec<(String, Option<String>)> = db::query_as(db::sql!(
-        "SELECT fund_code, label FROM scpi_provider_fund WHERE member_id = $1 AND provider = $2 \
+        "SELECT fund_code, label FROM scpi_provider_fund WHERE member_id = ?1 AND provider = ?2 \
          AND NOT ignored ORDER BY id"
     ))
     .bind(member_id)
@@ -477,7 +477,7 @@ async fn report_missing(
     .await?;
     let linked: Vec<(String, String)> = db::query_as(
         db::sql!("SELECT p.louve_fund_code, a.name FROM scpi_position p JOIN account a ON a.id = p.account_id \
-         WHERE a.member_id = $1 AND a.deleted_at IS NULL AND p.louve_fund_code IS NOT NULL ORDER BY p.id"),
+         WHERE a.member_id = ?1 AND a.deleted_at IS NULL AND p.louve_fund_code IS NOT NULL ORDER BY p.id"),
     )
     .bind(member_id)
     .fetch_all(&mut *conn)
@@ -508,7 +508,7 @@ async fn fund_row<'e>(
 ) -> AppResult<FundRow> {
     let found: Option<FundRow> = db::query_as(
         db::sql!("SELECT id, label, ignored, last_outcome, last_seen_at, last_synced_at FROM scpi_provider_fund \
-         WHERE member_id = $1 AND provider = $2 AND fund_code = $3"),
+         WHERE member_id = ?1 AND provider = ?2 AND fund_code = ?3"),
     )
     .bind(member_id)
     .bind(PROVIDER)
@@ -538,14 +538,14 @@ async fn save_fund_row<'e>(
 ) -> AppResult<()> {
     let query = match row.id {
         Some(id) => db::query(
-            db::sql!("UPDATE scpi_provider_fund SET label = $2, ignored = $3, last_outcome = $4, last_seen_at = $5, \
-             last_synced_at = $6, updated_at = $7 WHERE id = $1"),
+            db::sql!("UPDATE scpi_provider_fund SET label = ?2, ignored = ?3, last_outcome = ?4, last_seen_at = ?5, \
+             last_synced_at = ?6, updated_at = ?7 WHERE id = ?1"),
         )
         .bind(id),
         None => db::query(
             db::sql!("INSERT INTO scpi_provider_fund (member_id, fund_code, label, ignored, last_outcome, last_seen_at, \
              last_synced_at, created_at, updated_at, provider) \
-             VALUES ($8, $1, $2, $3, $4, $5, $6, $7, $7, 'LOUVE')"),
+             VALUES (?8, ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?7, 'LOUVE')"),
         )
         .bind(fund_code),
     };

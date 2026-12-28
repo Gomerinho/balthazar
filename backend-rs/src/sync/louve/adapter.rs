@@ -1,6 +1,6 @@
 //! LouveAdapter: the protocol and the token state. The session state is the token set,
 //! serialized here and stored encrypted by the caller. Louve rotates refresh tokens: refresh
-//! returns the new state, which the caller persists under the connection row lock before read
+//! returns the new state, which the caller persists before read
 //! uses it. Which figures become a balance is decided by the mapper.
 
 use std::collections::HashMap;

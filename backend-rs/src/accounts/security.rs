@@ -266,7 +266,7 @@ async fn classify<'e>(
     upper: &str,
 ) -> sqlx::Result<&'static str> {
     let coin: bool = db::query_scalar(db::sql!(
-        "SELECT EXISTS(SELECT 1 FROM crypto_asset WHERE upper(ticker) = $1)"
+        "SELECT EXISTS(SELECT 1 FROM crypto_asset WHERE upper(ticker) = ?1)"
     ))
     .bind(upper)
     .fetch_one(db)
@@ -533,7 +533,7 @@ async fn stored_isin(conn: &mut db::DbHandle<'_>, ticker: &str) -> sqlx::Result<
         return Ok(None);
     }
     db::query_scalar(db::sql!(
-        "SELECT isin FROM security_profile WHERE upper(ticker) = $1 AND isin IS NOT NULL"
+        "SELECT isin FROM security_profile WHERE upper(ticker) = ?1 AND isin IS NOT NULL"
     ))
     .bind(ticker.to_uppercase())
     .fetch_optional(conn)

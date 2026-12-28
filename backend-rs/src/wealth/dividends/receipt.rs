@@ -468,7 +468,7 @@ pub async fn classify_recent(
     let ids: Vec<i64> = changed.iter().map(|(_, credit)| credit.id).collect();
     // A credit the member filed since it was read is not a dividend to them, and one a sync corrected
     // may match none: no later pass would take the type back.
-    let automatic = transactions::lock_not_filed_by_hand(&mut db_tx, &ids).await?;
+    let automatic = transactions::not_filed_by_hand(&mut db_tx, &ids).await?;
     changed.retain(|(read, _)| automatic.get(&read.id) == Some(read));
     for (_, credit) in &changed {
         transactions::update(&mut db_tx, credit).await?;
@@ -479,7 +479,7 @@ pub async fn classify_recent(
 
 async fn category_kinds(db: &Db, member_id: i64) -> sqlx::Result<HashMap<i64, CategoryKind>> {
     let rows: Vec<(i64, String)> = crate::db::query_as::<(i64, String)>(crate::db::sql!(
-        "SELECT id, kind::text FROM category WHERE member_id = $1"
+        "SELECT id, kind FROM category WHERE member_id = ?1"
     ))
     .bind(member_id)
     .fetch_all(db)

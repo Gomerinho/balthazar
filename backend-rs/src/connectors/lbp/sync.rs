@@ -356,20 +356,19 @@ async fn fetch_accounts(state: &AppState, job: &SyncJob) -> JobResult<AccountsSn
 async fn save_renewal(state: &AppState, job: &SyncJob, plain: &str) -> JobResult<()> {
     let encrypted = state.crypto.encrypt(plain)?;
     let mut tx = state.db.begin().await?;
-    let mut current =
-        session::find_by_id_and_member_for_update(&mut tx, job.session_id, job.member_id)
-            .await?
-            .filter(|s| {
-                s.active
-                    && s.sync_status == SidecarSyncStatus::Running
-                    && s.session_state == job.encrypted_state
-            })
-            .ok_or_else(|| {
-                error(
-                    SidecarErrorCode::UpstreamUnavailable,
-                    "La Banque Postale session changed",
-                )
-            })?;
+    let mut current = session::find_by_id_and_member(&mut tx, job.session_id, job.member_id)
+        .await?
+        .filter(|s| {
+            s.active
+                && s.sync_status == SidecarSyncStatus::Running
+                && s.session_state == job.encrypted_state
+        })
+        .ok_or_else(|| {
+            error(
+                SidecarErrorCode::UpstreamUnavailable,
+                "La Banque Postale session changed",
+            )
+        })?;
     let now = state.clock.now();
     current.session_state = encrypted;
     current.last_validated_at = Some(now);
@@ -575,7 +574,7 @@ async fn store_session(
         if members::find_by_id(&mut tx, member_id).await?.is_none() {
             return Err(AppError::NotFound("Family member not found".to_owned()));
         }
-        if let Some(existing) = session::find_by_member_for_update(&mut tx, member_id).await? {
+        if let Some(existing) = session::find_by_member(&mut tx, member_id).await? {
             session::delete(&mut tx, existing.id).await?;
         }
         session::insert(
@@ -604,7 +603,7 @@ struct SyncJob {
 /// Queues an import of the stored session; one already in flight is left alone.
 pub async fn queue_sync(state: &AppState, member_id: i64) -> AppResult<SessionStatusResponse> {
     let mut tx = state.db.begin().await?;
-    let mut current = session::find_by_member_for_update(&mut tx, member_id)
+    let mut current = session::find_by_member(&mut tx, member_id)
         .await?
         .ok_or_else(|| {
             error(
@@ -737,7 +736,7 @@ async fn execute(state: &AppState, job: SyncJob) {
 async fn mark_running(state: &AppState, job: &SyncJob) -> JobResult<bool> {
     let mut tx = state.db.begin().await?;
     let Some(mut current) =
-        session::find_by_id_and_member_for_update(&mut tx, job.session_id, job.member_id).await?
+        session::find_by_id_and_member(&mut tx, job.session_id, job.member_id).await?
     else {
         tracing::info!(
             "La Banque Postale sync session disappeared before execution (member={})",
@@ -765,7 +764,7 @@ async fn mark_failed(state: &AppState, job: &SyncJob, code: SidecarErrorCode) {
     let outcome = async {
         let mut tx = state.db.begin().await?;
         let Some(mut current) =
-            session::find_by_id_and_member_for_update(&mut tx, job.session_id, job.member_id)
+            session::find_by_id_and_member(&mut tx, job.session_id, job.member_id)
                 .await?
         else {
             tracing::info!(
@@ -927,7 +926,7 @@ fn prepare_transactions(raw: Vec<TransactionData>) -> Result<Vec<PreparedTransac
 async fn commit(state: &AppState, job: &SyncJob, prepared: &Prepared) -> JobResult<Option<usize>> {
     let mut tx = state.db.begin().await?;
     let Some(mut current) =
-        session::find_by_id_and_member_for_update(&mut tx, job.session_id, job.member_id).await?
+        session::find_by_id_and_member(&mut tx, job.session_id, job.member_id).await?
     else {
         tracing::info!(
             "La Banque Postale sync session disappeared before commit (member={})",
@@ -1226,7 +1225,7 @@ pub async fn clear_session(state: &AppState, member_id: i64) -> AppResult<bool> 
     let _write = write_lock_owned(state).await;
     forget_member(state, member_id);
     let mut tx = state.db.begin().await?;
-    let existing = session::find_by_member_for_update(&mut tx, member_id).await?;
+    let existing = session::find_by_member(&mut tx, member_id).await?;
     if let Some(existing) = &existing {
         session::delete(&mut tx, existing.id).await?;
     }
@@ -1245,12 +1244,6 @@ pub fn forget_member(state: &AppState, member_id: i64) {
     let mut maps = logins.maps();
     *maps.generations.entry(member_id).or_insert(0) += 1;
     maps.pending.retain(|_, p| p.member_id != member_id);
-}
-
-/// The member's session row, locked until the caller's transaction ends.
-pub async fn lock_session(conn: &mut DbHandle<'_>, member_id: i64) -> sqlx::Result<()> {
-    session::find_by_member_for_update(conn, member_id).await?;
-    Ok(())
 }
 
 /// LbpSyncRecovery: queued jobs live in a process-local executor and cannot survive a restart.

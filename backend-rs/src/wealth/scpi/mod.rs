@@ -100,7 +100,7 @@ async fn linked(
 ) -> sqlx::Result<Option<(i64, Option<i64>, Option<String>)>> {
     crate::db::query_as::<(i64, Option<i64>, Option<String>)>(&format!(
         "SELECT p.id, a.id, a.name FROM scpi_position p LEFT JOIN account a ON a.id = p.account_id \
-         AND a.deleted_at IS NULL WHERE p.member_id = $1 AND p.{} = $2 ORDER BY p.id LIMIT 1",
+         AND a.deleted_at IS NULL WHERE p.member_id = ?1 AND p.{} = ?2 ORDER BY p.id LIMIT 1",
         provider.fund_code_column()
     ))
     .bind(member_id)
@@ -132,7 +132,7 @@ async fn list(
     let mut conn = state.db.pool_handle();
     let rows: Vec<FundRow> = crate::db::query_as::<FundRow>(crate::db::sql!(
         "SELECT provider, fund_code, label, ignored, last_outcome, last_seen_at, last_synced_at \
-         FROM scpi_provider_fund WHERE member_id = $1 ORDER BY provider, label"
+         FROM scpi_provider_fund WHERE member_id = ?1 ORDER BY provider, label"
     ))
     .bind(auth.member_id)
     .fetch_all(&mut conn)
@@ -144,7 +144,7 @@ async fn list(
         crate::db::sql!("SELECT p.corum_fund_code, p.sofidy_fund_code, p.louve_fund_code, \
          a.id AS account_id, a.name AS account_name \
          FROM scpi_position p LEFT JOIN account a ON a.id = p.account_id AND a.deleted_at IS NULL \
-         WHERE p.member_id = $1 \
+         WHERE p.member_id = ?1 \
          AND (p.corum_fund_code IS NOT NULL OR p.sofidy_fund_code IS NOT NULL OR p.louve_fund_code IS NOT NULL) \
          ORDER BY p.id"),
     )
@@ -199,7 +199,7 @@ async fn ignore(
     let mut tx = state.db.begin().await?;
     if let Some((position_id, _, _)) = linked(&mut tx, auth.member_id, provider, &code).await? {
         crate::db::query(&format!(
-            "UPDATE scpi_position SET {} = NULL, updated_at = $2 WHERE id = $1",
+            "UPDATE scpi_position SET {} = NULL, updated_at = ?2 WHERE id = ?1",
             provider.fund_code_column()
         ))
         .bind(position_id)
@@ -220,8 +220,8 @@ async fn restore(
     let provider = Provider::parse(&provider)?;
     let code = require_code(&fund_code)?;
     let updated = crate::db::query(crate::db::sql!(
-        "UPDATE scpi_provider_fund SET ignored = false, updated_at = $4 \
-         WHERE member_id = $1 AND provider = $2 AND fund_code = $3"
+        "UPDATE scpi_provider_fund SET ignored = false, updated_at = ?4 \
+         WHERE member_id = ?1 AND provider = ?2 AND fund_code = ?3"
     ))
     .bind(auth.member_id)
     .bind(provider.as_str())
@@ -250,8 +250,8 @@ pub async fn tombstone(
     }
     crate::db::query(
         crate::db::sql!("INSERT INTO scpi_provider_fund (member_id, provider, fund_code, ignored, created_at, updated_at) \
-         VALUES ($1, $2, $3, true, $4, $4) ON CONFLICT (member_id, provider, fund_code) \
-         DO UPDATE SET ignored = true, updated_at = $4"),
+         VALUES (?1, ?2, ?3, true, ?4, ?4) ON CONFLICT (member_id, provider, fund_code) \
+         DO UPDATE SET ignored = true, updated_at = ?4"),
     )
     .bind(member_id)
     .bind(provider.as_str())
@@ -274,8 +274,8 @@ pub async fn clear_tombstone(
         return Ok(());
     }
     crate::db::query(crate::db::sql!(
-        "UPDATE scpi_provider_fund SET ignored = false, updated_at = $4 \
-         WHERE member_id = $1 AND provider = $2 AND fund_code = $3 AND ignored"
+        "UPDATE scpi_provider_fund SET ignored = false, updated_at = ?4 \
+         WHERE member_id = ?1 AND provider = ?2 AND fund_code = ?3 AND ignored"
     ))
     .bind(member_id)
     .bind(provider.as_str())

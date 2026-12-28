@@ -162,7 +162,7 @@ pub async fn profile_for(state: &AppState, member_id: i64) -> Result<Profile, sq
     let row: Option<ProfileRow> = crate::db::query_as(
         crate::db::sql!("SELECT birth_date, marginal_tax_rate, household_status, tax_household_parts, dependents, \
          annual_gross_income, monthly_net_before_tax, withholding_tax_rate, monthly_savings_capacity, \
-         target_retirement_age, risk_profile FROM member_profile WHERE member_id = $1"),
+         target_retirement_age, risk_profile FROM member_profile WHERE member_id = ?1"),
     )
     .bind(member_id)
     .fetch_optional(&state.db)
@@ -273,7 +273,7 @@ pub async fn replace(
     errors.into_result()?;
     let p = body.value;
     let member_exists: bool = crate::db::query_scalar(crate::db::sql!(
-        "SELECT EXISTS (SELECT 1 FROM family_member WHERE id = $1)"
+        "SELECT EXISTS (SELECT 1 FROM family_member WHERE id = ?1)"
     ))
     .bind(auth.member_id)
     .fetch_one(&state.db)
@@ -285,7 +285,7 @@ pub async fn replace(
         crate::db::sql!("INSERT INTO member_profile (member_id, birth_date, marginal_tax_rate, household_status, tax_household_parts, \
          dependents, annual_gross_income, monthly_net_before_tax, withholding_tax_rate, monthly_savings_capacity, \
          target_retirement_age, risk_profile, created_at, updated_at) \
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $13) \
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?13) \
          ON CONFLICT (member_id) DO UPDATE SET birth_date = EXCLUDED.birth_date, \
          marginal_tax_rate = EXCLUDED.marginal_tax_rate, household_status = EXCLUDED.household_status, \
          tax_household_parts = EXCLUDED.tax_household_parts, dependents = EXCLUDED.dependents, \

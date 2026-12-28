@@ -17,7 +17,6 @@ pub mod holdings;
 pub mod instrument;
 pub mod liabilities;
 pub mod loans;
-pub mod locks;
 pub mod manual_ledger;
 pub mod manual_transactions;
 pub mod members;
@@ -43,7 +42,6 @@ use std::sync::Arc;
 use crate::db::Db;
 use tokio::sync::OnceCell;
 
-use self::locks::{ConnectionLocks, MemberRowLock};
 use self::merchants::KnowledgeBase;
 use self::prices::{PriceRead, RecordedPrices};
 use self::transfers::{DividendClassifier, NoDividendClassifier};
@@ -58,8 +56,6 @@ pub struct Ledger {
     pub prices: Arc<dyn PriceRead>,
     /// Track T4 replaces it with DividendReceiptService.classifyRecent.
     pub dividends: Arc<dyn DividendClassifier>,
-    /// Tracks T5/T6 replace it if their syncs lock more than the member row.
-    pub connection_locks: Arc<dyn ConnectionLocks>,
     knowledge_base: OnceCell<Arc<KnowledgeBase>>,
 }
 
@@ -68,7 +64,6 @@ impl Ledger {
         Self {
             prices: Arc::new(RecordedPrices::new(db)),
             dividends: Arc::new(NoDividendClassifier),
-            connection_locks: Arc::new(MemberRowLock),
             knowledge_base: OnceCell::new(),
         }
     }

@@ -477,8 +477,8 @@ async fn stored_in_accounts(
 ) -> sqlx::Result<Vec<StoredRow>> {
     crate::db::query_as(
         crate::db::sql!("SELECT t.id, t.external_id, t.account_id FROM \"transaction\" t JOIN account a ON a.id = t.account_id \
-         WHERE a.member_id = $1 AND a.deleted_at IS NULL AND t.account_id = ANY($2) \
-         AND t.external_id LIKE $3 || '%' ORDER BY t.id"),
+         WHERE a.member_id = ?1 AND a.deleted_at IS NULL AND t.account_id IN (SELECT value FROM json_each(?2)) \
+         AND t.external_id LIKE ?3 || '%' ORDER BY t.id"),
     )
     .bind(member_id)
     .bind(account_ids)
@@ -661,7 +661,7 @@ pub(super) async fn execute(
     }
     let outcome = async {
         let member_exists: bool =
-            crate::db::query_scalar(crate::db::sql!("SELECT EXISTS(SELECT 1 FROM family_member WHERE id = $1)"))
+            crate::db::query_scalar(crate::db::sql!("SELECT EXISTS(SELECT 1 FROM family_member WHERE id = ?1)"))
                 .bind(member_id)
                 .fetch_one(&mut tx)
                 .await?;
@@ -711,7 +711,7 @@ pub(super) async fn execute(
 
         let plan = &resolved.plan;
         if !plan.to_delete.is_empty() {
-            crate::db::query(crate::db::sql!("DELETE FROM \"transaction\" WHERE id = ANY($1)"))
+            crate::db::query(crate::db::sql!("DELETE FROM \"transaction\" WHERE id IN (SELECT value FROM json_each(?1))"))
                 .bind(&plan.to_delete)
                 .execute(&mut tx)
                 .await?;
@@ -719,7 +719,7 @@ pub(super) async fn execute(
         let mut moved = 0;
         for (row_id, source) in &plan.to_move {
             let target = &resolved.targets[source];
-            moved += crate::db::query(crate::db::sql!("UPDATE \"transaction\" SET account_id = $2 WHERE id = $1"))
+            moved += crate::db::query(crate::db::sql!("UPDATE \"transaction\" SET account_id = ?2 WHERE id = ?1"))
                 .bind(row_id)
                 .bind(target.id)
                 .execute(&mut tx)
@@ -733,7 +733,6 @@ pub(super) async fn execute(
             .map(|c| (c.id.as_str(), c))
             .collect();
         let prices = &*state.ledger.prices;
-        // In id order, as each is locked.
         let zone = state.clock.zone();
         let mut counted = BTreeMap::new();
         for &i in &plan.to_add {
@@ -959,8 +958,8 @@ async fn insert_category(
 ) -> sqlx::Result<Category> {
     crate::db::query_as(
         crate::db::sql!("INSERT INTO category (member_id, parent_id, name, slug, kind, color, icon, is_default, archived, \
-         sort_order, created_at, updated_at) VALUES ($1, $2, $3, $4, $5::category_kind, $6, NULL, false, false, 0, $7, \
-         $7) RETURNING id, member_id, parent_id, name, slug, kind::text AS kind, color, icon, is_default, archived, sort_order"),
+         sort_order, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, NULL, false, false, 0, ?7, \
+         ?7) RETURNING id, member_id, parent_id, name, slug, kind AS kind, color, icon, is_default, archived, sort_order"),
     )
     .bind(member_id)
     .bind(parent_id)

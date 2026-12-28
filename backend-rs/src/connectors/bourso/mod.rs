@@ -110,7 +110,7 @@ async fn qr_code(
     ))
 }
 
-/// Throttled like every other sync entry point: queueing takes a row lock and decrypts the session.
+/// Throttled like every other sync entry point: queueing writes and decrypts the session.
 async fn sync_now(State(state): State<AppState>, auth: Auth, ip: ClientIp) -> AppResult<Response> {
     consume(&state, &policies::SYNC, &ip, SYNC_RATE_LIMITED)?;
     let status = sync::queue_sync(&state, auth.member_id).await?;

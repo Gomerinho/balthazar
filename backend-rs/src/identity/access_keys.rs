@@ -78,7 +78,7 @@ pub async fn list(
     auth: Auth,
 ) -> AppResult<axum::Json<Vec<AccessKeyResponse>>> {
     let rows: Vec<KeyRow> = crate::db::query_as(&format!(
-        "SELECT {COLUMNS} FROM access_key WHERE member_id = $1 ORDER BY created_at DESC"
+        "SELECT {COLUMNS} FROM access_key WHERE member_id = ?1 ORDER BY created_at DESC"
     ))
     .bind(auth.user.member_id)
     .fetch_all(&state.db)
@@ -149,7 +149,7 @@ pub async fn create(
     let raw = format!("psk_{}", generate_body());
     let row: KeyRow = crate::db::query_as(&format!(
         "INSERT INTO access_key (member_id, created_by, name, key_prefix, key_hash, scopes, expires_at, created_at, updated_at) \
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $8) RETURNING {COLUMNS}"
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?8) RETURNING {COLUMNS}"
     ))
     .bind(auth.user.member_id)
     .bind(auth.user.id)
@@ -177,7 +177,7 @@ pub async fn delete(
     Path(id): Path<i64>,
 ) -> AppResult<StatusCode> {
     let revoked = crate::db::query(
-        crate::db::sql!("UPDATE access_key SET revoked_at = COALESCE(revoked_at, $3), updated_at = $3 WHERE id = $1 AND member_id = $2"),
+        crate::db::sql!("UPDATE access_key SET revoked_at = COALESCE(revoked_at, ?3), updated_at = ?3 WHERE id = ?1 AND member_id = ?2"),
     )
     .bind(id)
     .bind(auth.user.member_id)

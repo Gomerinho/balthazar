@@ -44,7 +44,7 @@ pub async fn level<'e>(
     resource_type: &str,
 ) -> sqlx::Result<SharingLevel> {
     let level: Option<SharingLevel> = db::query_scalar(db::sql!(
-        "SELECT sharing_level FROM sharing_settings WHERE member_id = $1 AND resource_type = $2"
+        "SELECT sharing_level FROM sharing_settings WHERE member_id = ?1 AND resource_type = ?2"
     ))
     .bind(member_id)
     .bind(resource_type)
@@ -60,7 +60,7 @@ pub async fn shared_ids<'e>(
     resource_type: &str,
 ) -> sqlx::Result<Vec<i64>> {
     db::query_scalar(
-        db::sql!("SELECT resource_id FROM shared_resource WHERE owner_member_id = $1 AND resource_type = $2 ORDER BY id"),
+        db::sql!("SELECT resource_id FROM shared_resource WHERE owner_member_id = ?1 AND resource_type = ?2 ORDER BY id"),
     )
     .bind(member_id)
     .bind(resource_type)
@@ -75,7 +75,7 @@ pub async fn is_shared<'e>(
     resource_id: i64,
 ) -> sqlx::Result<bool> {
     db::query_scalar(
-        db::sql!("SELECT EXISTS (SELECT 1 FROM shared_resource WHERE owner_member_id = $1 AND resource_type = $2 AND resource_id = $3)"),
+        db::sql!("SELECT EXISTS (SELECT 1 FROM shared_resource WHERE owner_member_id = ?1 AND resource_type = ?2 AND resource_id = ?3)"),
     )
     .bind(member_id)
     .bind(resource_type)
@@ -175,7 +175,7 @@ async fn validated_ids(
             .len() as i64,
         _ => {
             db::query_scalar::<i64>(db::sql!(
-                "SELECT count(*) FROM goal WHERE id = ANY($1) AND member_id = $2"
+                "SELECT count(*) FROM goal WHERE id IN (SELECT value FROM json_each(?1)) AND member_id = ?2"
             ))
             .bind(&distinct)
             .bind(member_id)
@@ -218,7 +218,7 @@ async fn update_settings(
         Vec::new()
     };
     db::query(
-        db::sql!("INSERT INTO sharing_settings (member_id, resource_type, sharing_level) VALUES ($1, $2, $3) \
+        db::sql!("INSERT INTO sharing_settings (member_id, resource_type, sharing_level) VALUES (?1, ?2, ?3) \
          ON CONFLICT (member_id, resource_type) DO UPDATE SET sharing_level = EXCLUDED.sharing_level"),
     )
     .bind(member_id)
@@ -227,7 +227,7 @@ async fn update_settings(
     .execute(&mut tx)
     .await?;
     db::query(db::sql!(
-        "DELETE FROM shared_resource WHERE owner_member_id = $1 AND resource_type = $2"
+        "DELETE FROM shared_resource WHERE owner_member_id = ?1 AND resource_type = ?2"
     ))
     .bind(member_id)
     .bind(resource_type)
@@ -236,7 +236,7 @@ async fn update_settings(
     let now = state.clock.now();
     for id in manual_ids {
         db::query(
-            db::sql!("INSERT INTO shared_resource (owner_member_id, resource_type, resource_id, created_at) VALUES ($1, $2, $3, $4)"),
+            db::sql!("INSERT INTO shared_resource (owner_member_id, resource_type, resource_id, created_at) VALUES (?1, ?2, ?3, ?4)"),
         )
         .bind(member_id)
         .bind(resource_type)

@@ -11,7 +11,6 @@ use chrono_tz::Tz;
 use http::StatusCode;
 use rust_decimal::Decimal;
 
-use super::accounts;
 use super::decimal::{HALF_UP, divide};
 use super::model::{Account, AccountType, BalanceSnapshot, SnapshotSource};
 use super::prices::PriceRead;
@@ -191,8 +190,6 @@ pub async fn counted_days(
     account_id: i64,
     zone: Tz,
 ) -> sqlx::Result<HashMap<NaiveDate, DateTime<Utc>>> {
-    // A balance typed meanwhile would not know these rows, nor they it.
-    accounts::lock(&mut *conn, account_id).await?;
     let stored = snapshots::find_by_account(conn, account_id).await?;
     let counted = stored.into_iter().filter_map(|s| {
         // None on a point a bank gave, which became a statement when its account was taken over.
@@ -408,11 +405,10 @@ pub async fn reconstruct_snapshots_from_db(
     zone: Tz,
 ) -> AppResult<usize> {
     let today = now.with_timezone(&zone).date_naive();
-    accounts::lock(&mut *conn, account.id).await?;
     let ledger =
         crate::db::query_as::<(NaiveDate, Decimal, String, DateTime<Utc>, bool)>(crate::db::sql!(
             "SELECT date, amount, native_currency, created_at, is_manual FROM \"transaction\" \
-         WHERE account_id = $1 ORDER BY date DESC, id DESC"
+         WHERE account_id = ?1 ORDER BY date DESC, id DESC"
         ))
         .bind(account.id)
         .fetch_all(&mut *conn)
@@ -442,7 +438,7 @@ pub async fn reconstruct_snapshots_from_db(
 
     let plan = plan_reconstruction(current, &ledger_eur, &stored, &kept, &known, today);
     if !plan.delete_ids.is_empty() {
-        crate::db::query(crate::db::sql!("DELETE FROM balance_snapshot WHERE account_id = $1 AND id = ANY($2) AND source = 'DERIVED'"))
+        crate::db::query(crate::db::sql!("DELETE FROM balance_snapshot WHERE account_id = ?1 AND id IN (SELECT value FROM json_each(?2)) AND source = 'DERIVED'"))
             .bind(account.id)
             .bind(&plan.delete_ids)
             .execute(&mut *conn)

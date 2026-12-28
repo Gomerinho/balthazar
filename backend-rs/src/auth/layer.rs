@@ -70,7 +70,7 @@ fn bearer(request: &Request) -> Option<String> {
 async fn oauth_access_token_active(state: &AppState, principal_name: &str, token: &str) -> bool {
     let row: Result<Option<Option<String>>, _> = crate::db::query_scalar(crate::db::sql!(
         "SELECT access_token_metadata FROM oauth2_authorization \
-         WHERE access_token_value = $1 AND principal_name = $2 \
+         WHERE access_token_value = ?1 AND principal_name = ?2 \
          LIMIT 1"
     ))
     .bind(token)

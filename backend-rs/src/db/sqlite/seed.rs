@@ -1,13 +1,10 @@
 //! Idempotent reference seed data for fresh SQLite databases.
 //!
-//! Mirrors the exact reference rows inserted by PostgreSQL Flyway migrations `V1..V155`:
-//! - `app_setting` defaults (`V25`, `V31`, `V62`, `V95`)
-//! - `crypto_asset` curated tickers (`V122`)
-//! - `merchant_brand` and `merchant_alias` offline merchant knowledge base (`V39`)
+//! - `app_setting` defaults
+//! - `crypto_asset` curated tickers
+//! - `merchant_brand` and `merchant_alias`, the offline merchant knowledge base
 //!
-//! Kept intentionally separate from `schema.sql` DDL so `export_pg_to_sqlite` can mirror any live
-//! PostgreSQL database 1:1 without seed collisions, while fresh SQLite bootstrap calls
-//! [`ensure_seeded`] idempotently after [`SqliteDb::migrate`].
+//! [`ensure_seeded`] runs at each start, after [`SqliteDb::migrate`].
 
 use rusqlite::{Connection, TransactionBehavior, params};
 

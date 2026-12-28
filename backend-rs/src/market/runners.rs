@@ -34,7 +34,7 @@ pub struct SqlAppSettings(pub Db);
 impl AppSettings for SqlAppSettings {
     async fn value(&self, key: &str) -> AppResult<Option<String>> {
         Ok(crate::db::query_scalar::<String>(crate::db::sql!(
-            "SELECT value FROM app_setting WHERE setting_key = $1"
+            "SELECT value FROM app_setting WHERE setting_key = ?1"
         ))
         .bind(key)
         .fetch_optional(&self.0)
@@ -43,7 +43,7 @@ impl AppSettings for SqlAppSettings {
 
     async fn compare_and_set(&self, key: &str, expected: &str, value: &str) -> AppResult<u64> {
         Ok(crate::db::query(crate::db::sql!(
-            "UPDATE app_setting SET value = $3 WHERE setting_key = $1 AND value = $2"
+            "UPDATE app_setting SET value = ?3 WHERE setting_key = ?1 AND value = ?2"
         ))
         .bind(key)
         .bind(expected)
@@ -55,7 +55,7 @@ impl AppSettings for SqlAppSettings {
 
     async fn upsert(&self, key: &str, value: &str) -> AppResult<()> {
         crate::db::query(crate::db::sql!(
-            "INSERT INTO app_setting (setting_key, value) VALUES ($1, $2) \
+            "INSERT INTO app_setting (setting_key, value) VALUES (?1, ?2) \
              ON CONFLICT (setting_key) DO UPDATE SET value = EXCLUDED.value"
         ))
         .bind(key)
@@ -200,7 +200,7 @@ pub async fn price_fx_cleanup(state: &AppState, settings: &dyn AppSettings) -> A
 pub async fn schedule_security_profile_recheck(state: &AppState) -> AppResult<u64> {
     let mut tx = state.db.begin().await?;
     let claimed = crate::db::query(crate::db::sql!(
-        "INSERT INTO app_setting (setting_key, value) VALUES ($1, 'true') \
+        "INSERT INTO app_setting (setting_key, value) VALUES (?1, 'true') \
          ON CONFLICT (setting_key) DO NOTHING"
     ))
     .bind(PROFILE_RECHECK_FLAG)
@@ -250,12 +250,12 @@ pub async fn schedule_security_profile_recheck(state: &AppState) -> AppResult<u6
         let next_refreshed_at = current_refreshed_at.map_or(target, |cur| cur.min(target));
         crate::db::query(crate::db::sql!(
             "UPDATE security_profile \
-                SET refreshed_at = $2, \
+                SET refreshed_at = ?2, \
                     last_attempt_at = CASE \
-                        WHEN last_attempt_at IS NOT NULL AND last_attempt_at > $2 THEN $2 \
+                        WHEN last_attempt_at IS NOT NULL AND last_attempt_at > ?2 THEN ?2 \
                         ELSE last_attempt_at \
                     END \
-              WHERE id = $1"
+              WHERE id = ?1"
         ))
         .bind(*id)
         .bind(next_refreshed_at)
@@ -284,7 +284,7 @@ pub async fn schedule_security_profile_recheck(state: &AppState) -> AppResult<u6
 pub async fn schedule_isin_share_profile_recheck(state: &AppState) -> AppResult<u64> {
     let mut tx = state.db.begin().await?;
     let claimed = crate::db::query(crate::db::sql!(
-        "INSERT INTO app_setting (setting_key, value) VALUES ($1, 'true') \
+        "INSERT INTO app_setting (setting_key, value) VALUES (?1, 'true') \
          ON CONFLICT (setting_key) DO NOTHING"
     ))
     .bind(ISIN_SHARE_RECHECK_FLAG)
@@ -299,13 +299,13 @@ pub async fn schedule_isin_share_profile_recheck(state: &AppState) -> AppResult<
     let due = state.clock.now() - chrono::Duration::days(PROFILE_RECHECK_INITIAL_AGE_DAYS);
     let marked = crate::db::query(crate::db::sql!(
         "UPDATE security_profile \
-            SET refreshed_at = $1, \
+            SET refreshed_at = ?1, \
                 last_attempt_at = CASE \
-                    WHEN last_attempt_at IS NOT NULL AND last_attempt_at > $1 THEN $1 \
+                    WHEN last_attempt_at IS NOT NULL AND last_attempt_at > ?1 THEN ?1 \
                     ELSE last_attempt_at \
                 END \
           WHERE status = 'NO_DATA' AND asset_type = 'UNKNOWN' AND isin IS NOT NULL \
-            AND refreshed_at > $1"
+            AND refreshed_at > ?1"
     ))
     .bind(due)
     .execute(&mut tx)
@@ -436,7 +436,7 @@ async fn apply_repair(
     // background OpenFIGI lookup is in flight is never overwritten.
     let account_ids: Vec<i64> = crate::db::query_scalar::<i64>(crate::db::sql!(
         "SELECT DISTINCT account_id FROM \"transaction\" \
-         WHERE id = ANY($1) AND is_manual = true AND ticker = $2"
+         WHERE id IN (SELECT value FROM json_each(?1)) AND is_manual = true AND ticker = ?2"
     ))
     .bind(tx_ids)
     .bind(isin)
@@ -449,8 +449,8 @@ async fn apply_repair(
     }
 
     let updated = crate::db::query(crate::db::sql!(
-        "UPDATE \"transaction\" SET ticker = $2, name = COALESCE(name, $3) \
-         WHERE id = ANY($1) AND is_manual = true AND ticker = $4"
+        "UPDATE \"transaction\" SET ticker = ?2, name = COALESCE(name, ?3) \
+         WHERE id IN (SELECT value FROM json_each(?1)) AND is_manual = true AND ticker = ?4"
     ))
     .bind(tx_ids)
     .bind(&resolved.ticker)
@@ -491,7 +491,7 @@ async fn apply_repair(
     }
     if !investment_ids.is_empty() {
         crate::db::query(crate::db::sql!(
-            "DELETE FROM account_holding WHERE account_id = ANY($1) AND ticker = $2"
+            "DELETE FROM account_holding WHERE account_id IN (SELECT value FROM json_each(?1)) AND ticker = ?2"
         ))
         .bind(&investment_ids)
         .bind(isin)
@@ -552,7 +552,7 @@ pub async fn rewrite_isin_history(
     let lines: Vec<IsinLine> = crate::db::query_as(&format!(
         "SELECT h.account_id, h.ticker, h.isin, h.quantity FROM account_holding h \
          JOIN account a ON a.id = h.account_id \
-         WHERE h.isin IS NOT NULL AND a.deleted_at IS NULL AND a.type <> $1::account_type \
+         WHERE h.isin IS NOT NULL AND a.deleted_at IS NULL AND a.type <> ?1 \
          AND {positive} AND TRIM(h.ticker) <> '' AND UPPER(TRIM(h.ticker)) <> h.isin \
          ORDER BY h.account_id, h.id"
     ))

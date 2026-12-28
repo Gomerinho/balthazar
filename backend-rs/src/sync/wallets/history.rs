@@ -228,8 +228,7 @@ async fn commit(
     let now = state.clock.now();
     let mut tx = state.db.begin().await?;
     let mut conn = tx.as_handle();
-    // The wallet's row lock keeps two syncs from importing the same transaction.
-    let Some(wallet) = repo::lock(&mut conn, wallet_id, member_id).await? else {
+    let Some(wallet) = repo::find(&mut conn, wallet_id, member_id).await? else {
         return Ok(());
     };
     let Some(account) = writable_account(&mut conn, &wallet, member_id).await? else {

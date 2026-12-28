@@ -408,7 +408,7 @@ pub(super) async fn fill(
     let Some(first) = days.keys().next().copied() else {
         return Ok(0);
     };
-    // Read once, every point: a lower bound such as `NaiveDate::MIN` is out of PostgreSQL's range.
+    // Read once, every point.
     let mut stored: BTreeMap<NaiveDate, Stored> =
         snapshots::find_by_account(&mut *conn, account_id)
             .await?

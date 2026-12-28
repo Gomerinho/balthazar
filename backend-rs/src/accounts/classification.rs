@@ -47,7 +47,7 @@ pub async fn overrides_of<'e>(
     member_id: i64,
 ) -> sqlx::Result<HashMap<String, HoldingClassification>> {
     let rows: Vec<HoldingClassification> = db::query_as(&format!(
-        "SELECT {COLUMNS} FROM holding_classification WHERE member_id = $1 ORDER BY id"
+        "SELECT {COLUMNS} FROM holding_classification WHERE member_id = ?1 ORDER BY id"
     ))
     .bind(member_id)
     .fetch_all(db)
@@ -64,7 +64,7 @@ async fn find<'e>(
     ticker: &str,
 ) -> sqlx::Result<Option<HoldingClassification>> {
     db::query_as(&format!(
-        "SELECT {COLUMNS} FROM holding_classification WHERE member_id = $1 AND ticker = $2"
+        "SELECT {COLUMNS} FROM holding_classification WHERE member_id = ?1 AND ticker = ?2"
     ))
     .bind(member_id)
     .bind(ticker)
@@ -195,7 +195,7 @@ async fn classify(
     {
         // Every field cleared means "stop overriding": drop the row rather than keep a blank.
         if let Some(row) = existing {
-            db::query(db::sql!("DELETE FROM holding_classification WHERE id = $1"))
+            db::query(db::sql!("DELETE FROM holding_classification WHERE id = ?1"))
                 .bind(row.id)
                 .execute(&mut tx)
                 .await?;
@@ -211,8 +211,8 @@ async fn classify(
     let now = state.clock.now();
     let saved: HoldingClassification = match existing {
         Some(row) => db::query_as(&format!(
-            "UPDATE holding_classification SET ticker = $2, wealth_tier = $3, sector_key = $4, \
-             country_key = $5, updated_at = $6 WHERE id = $1 RETURNING {COLUMNS}"
+            "UPDATE holding_classification SET ticker = ?2, wealth_tier = ?3, sector_key = ?4, \
+             country_key = ?5, updated_at = ?6 WHERE id = ?1 RETURNING {COLUMNS}"
         ))
         .bind(row.id)
         .bind(&upper)
@@ -224,7 +224,7 @@ async fn classify(
         .await?,
         None => db::query_as(&format!(
             "INSERT INTO holding_classification (member_id, ticker, wealth_tier, sector_key, country_key, \
-             created_at, updated_at) VALUES ($1, $2, $3, $4, $5, $6, $6) RETURNING {COLUMNS}"
+             created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?6) RETURNING {COLUMNS}"
         ))
         .bind(auth.member_id)
         .bind(&upper)

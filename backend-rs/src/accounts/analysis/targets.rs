@@ -57,7 +57,7 @@ pub async fn profile_for<'e>(
 ) -> sqlx::Result<AllocationProfile> {
     let row: Option<AllocationProfile> = db::query_as(
         db::sql!("SELECT monthly_essential_expenses, safety_net_months, real_estate_pct, equity_pct, crypto_pct, \
-         alternative_pct FROM member_allocation_profile WHERE member_id = $1"),
+         alternative_pct FROM member_allocation_profile WHERE member_id = ?1"),
     )
     .bind(member_id)
     .fetch_optional(db)
@@ -216,7 +216,7 @@ pub async fn replace(
     db::query(
         db::sql!("INSERT INTO member_allocation_profile (member_id, monthly_essential_expenses, safety_net_months, \
          real_estate_pct, equity_pct, crypto_pct, alternative_pct, created_at, updated_at) \
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $8) ON CONFLICT (member_id) DO UPDATE SET \
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?8) ON CONFLICT (member_id) DO UPDATE SET \
          monthly_essential_expenses = EXCLUDED.monthly_essential_expenses, \
          safety_net_months = EXCLUDED.safety_net_months, real_estate_pct = EXCLUDED.real_estate_pct, \
          equity_pct = EXCLUDED.equity_pct, crypto_pct = EXCLUDED.crypto_pct, \

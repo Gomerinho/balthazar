@@ -15,7 +15,7 @@ use crate::ledger::decimal::{HALF_UP, divide, set_scale};
 use crate::ledger::model::{
     Account, AccountType, ValuationConfidence, ValuationMode, ValuationStatus,
 };
-use crate::ledger::{access, accounts, members, valuation};
+use crate::ledger::{access, accounts, valuation};
 use crate::market::cerema::{PropertyKind, ValuationInput, ValuationResult};
 use crate::market::geocoding;
 use crate::market::insee::YearMonth;
@@ -404,7 +404,7 @@ async fn load_metadata<'e>(
          surface_area, land_area, construction_year, rooms, bathrooms, floor_number, floors_total, \
          has_elevator, garage_count, parking_count, has_garden, has_terrace, has_balcony, \
          energy_class, valuation_mode \
-         FROM real_estate_metadata WHERE account_id = $1"
+         FROM real_estate_metadata WHERE account_id = ?1"
     ))
     .bind(account_id)
     .fetch_optional(db)
@@ -611,8 +611,6 @@ async fn estimate_for(
     // Whatever the mode: it is read again below, and may have become ESTIMATED meanwhile.
     valuation::prefetch_for(&mut state.db.pool_handle(), prices, account, today).await?;
     let mut tx = state.db.begin().await?;
-    members::lock_shared(&mut tx, metadata.member_id).await?;
-    accounts::lock(&mut tx, account.id).await?;
     if let Some(geo) = &geocode_update {
         persist_geocode(&mut tx.as_handle(), &metadata, geo, now).await?;
     }
@@ -620,7 +618,7 @@ async fn estimate_for(
         "INSERT INTO property_valuation \
          (account_id, member_id, valued_at, estimated_value, low_value, high_value, price_per_sqm, \
           provider, confidence, sample_size, source_year, method_detail, created_at, updated_at) \
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $13) \
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?13) \
          ON CONFLICT (account_id, valued_at) DO UPDATE SET \
            estimated_value = EXCLUDED.estimated_value, \
            low_value = EXCLUDED.low_value, \
@@ -659,7 +657,7 @@ async fn estimate_for(
         && let Some(mut valued) = accounts::find_by_id(&mut tx, account.id).await?
     {
         crate::db::query(crate::db::sql!(
-            "UPDATE account SET current_balance = $2, updated_at = $3 WHERE id = $1"
+            "UPDATE account SET current_balance = ?2, updated_at = ?3 WHERE id = ?1"
         ))
         .bind(account.id)
         .bind(final_value)
@@ -708,7 +706,6 @@ async fn finish_failed(
         valuation::prefetch_for(&mut state.db.pool_handle(), prices, account, today).await?;
     }
     let mut tx = state.db.begin().await?;
-    accounts::lock(&mut tx, account.id).await?;
     if let Some(geo) = geocode_update {
         persist_geocode(&mut tx.as_handle(), metadata, geo, state.clock.now()).await?;
     }
@@ -744,7 +741,7 @@ async fn with_cost_basis_floor(
         account.id
     );
     crate::db::query(crate::db::sql!(
-        "UPDATE account SET current_balance = $2 WHERE id = $1"
+        "UPDATE account SET current_balance = ?2 WHERE id = ?1"
     ))
     .bind(account.id)
     .bind(cost_basis)
@@ -764,9 +761,9 @@ async fn persist_geocode(
 ) -> sqlx::Result<()> {
     crate::db::query(crate::db::sql!(
         "UPDATE real_estate_metadata SET \
-           insee_code = $2, latitude = $3, longitude = $4, ban_id = $5, \
-           geocode_score = $6, geocoded_at = $7, postal_code = $8, city = $9, updated_at = $7 \
-         WHERE id = $1"
+           insee_code = ?2, latitude = ?3, longitude = ?4, ban_id = ?5, \
+           geocode_score = ?6, geocoded_at = ?7, postal_code = ?8, city = ?9, updated_at = ?7 \
+         WHERE id = ?1"
     ))
     .bind(m.id)
     .bind(&m.insee_code)
