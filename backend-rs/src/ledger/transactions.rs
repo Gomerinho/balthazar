@@ -277,11 +277,7 @@ pub async fn find_by_account_and_external_id<'e>(
 
 /// The sum of every row of the account (zero without any).
 pub async fn sum_amount<'e>(db: impl DbExec<'e>, account_id: i64) -> sqlx::Result<Decimal> {
-    let sum = if db.is_sqlite() {
-        "COALESCE(dec_sum(amount), '0') AS amount"
-    } else {
-        "COALESCE(SUM(amount), 0)"
-    };
+    let sum = "COALESCE(dec_sum(amount), '0') AS amount";
     crate::db::query_scalar(&format!(
         "SELECT {sum} FROM \"transaction\" WHERE account_id = $1"
     ))
@@ -295,11 +291,7 @@ pub async fn sum_amount_by_currency<'e>(
     db: impl DbExec<'e>,
     account_id: i64,
 ) -> sqlx::Result<Vec<(String, Decimal)>> {
-    let sum = if db.is_sqlite() {
-        "COALESCE(dec_sum(amount), '0') AS amount"
-    } else {
-        "COALESCE(SUM(amount), 0)"
-    };
+    let sum = "COALESCE(dec_sum(amount), '0') AS amount";
     crate::db::query_as(&format!(
         "SELECT native_currency, {sum} FROM \"transaction\" WHERE account_id = $1 \
          GROUP BY native_currency ORDER BY native_currency"
@@ -317,11 +309,7 @@ pub async fn sum_amount_after_statement<'e>(
     date: NaiveDate,
     entered_at: DateTime<Utc>,
 ) -> sqlx::Result<Decimal> {
-    let sum = if db.is_sqlite() {
-        "COALESCE(dec_sum(amount), '0') AS amount"
-    } else {
-        "COALESCE(SUM(amount), 0)"
-    };
+    let sum = "COALESCE(dec_sum(amount), '0') AS amount";
     crate::db::query_scalar(&format!(
         "SELECT {sum} FROM \"transaction\" WHERE account_id = $1 \
          AND (date > $2 OR (date = $2 AND created_at > $3))"
@@ -341,11 +329,7 @@ pub async fn sum_amount_by_currency_after_statement<'e>(
     date: NaiveDate,
     entered_at: DateTime<Utc>,
 ) -> sqlx::Result<Vec<(String, Decimal)>> {
-    let sum = if db.is_sqlite() {
-        "COALESCE(dec_sum(amount), '0') AS amount"
-    } else {
-        "COALESCE(SUM(amount), 0)"
-    };
+    let sum = "COALESCE(dec_sum(amount), '0') AS amount";
     crate::db::query_as(&format!(
         "SELECT native_currency, {sum} FROM \"transaction\" WHERE account_id = $1 \
          AND (date > $2 OR (date = $2 AND created_at > $3)) \
@@ -364,11 +348,7 @@ pub async fn sum_synced_after<'e>(
     account_id: i64,
     instant: DateTime<Utc>,
 ) -> sqlx::Result<Vec<(String, Decimal)>> {
-    let sum = if db.is_sqlite() {
-        "COALESCE(dec_sum(amount), '0') AS amount"
-    } else {
-        "COALESCE(SUM(amount), 0)"
-    };
+    let sum = "COALESCE(dec_sum(amount), '0') AS amount";
     crate::db::query_as(&format!(
         "SELECT native_currency, {sum} FROM \"transaction\" \
          WHERE account_id = $1 AND is_manual = false AND created_at > $2 \
@@ -386,11 +366,7 @@ pub async fn sum_amount_after<'e>(
     account_id: i64,
     date: NaiveDate,
 ) -> sqlx::Result<Decimal> {
-    let sum = if db.is_sqlite() {
-        "COALESCE(dec_sum(amount), '0') AS amount"
-    } else {
-        "COALESCE(SUM(amount), 0)"
-    };
+    let sum = "COALESCE(dec_sum(amount), '0') AS amount";
     crate::db::query_scalar(&format!(
         "SELECT {sum} FROM \"transaction\" WHERE account_id = $1 AND date > $2"
     ))

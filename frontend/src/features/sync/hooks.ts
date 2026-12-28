@@ -446,13 +446,6 @@ export function useSyncProgress(provider: 'revolut', enabled: boolean) {
   })
 }
 
-export function useStartRevolutSync() {
-  return useInvalidatingMutation({
-    mutationFn: () => revolutApi.startSync(),
-    writesTo: ['sync', 'revolut', 'progress'],
-  })
-}
-
 export function useConfirmRevolutSync() {
   return useInvalidatingMutation({
     mutationFn: ({

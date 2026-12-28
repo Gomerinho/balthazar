@@ -1,5 +1,8 @@
 # Technical Documentation Index
 
+> Since 2026-12-28 the project is web only and SQLite only, without automated tests. Older notes still
+> mention the desktop app, PostgreSQL and test files: those passages are history.
+
 > Picsou is a self-hosted personal finance dashboard.
 > It aggregates bank accounts, brokerage, crypto, and on-chain assets, and tracks net worth over time.
 >
@@ -168,7 +171,6 @@
 | [Dashboard — Liabilities separated from portfolio performance](./features/dashboard-liabilities-separation.md) |
 | [DEGIRO sync](./features/degiro-sync.md) |
 | [Demo mode](./features/demo-mode.md) |
-| [Desktop app](./features/desktop-app.md) |
 | [Dividend forecast](./features/dividend-forecast.md) |
 | [Docker deployment](./features/docker-deployment.md) |
 | [Embedded MCP server + scoped access-keys](./features/mcp-server.md) |
@@ -256,7 +258,6 @@
 | [Error Handling](./conventions/error-handling.md) |
 | [Frontend](./conventions/frontend.md) |
 | [REST API](./conventions/api-rest.md) |
-| [Testing](./conventions/testing.md) |
 
 ## Templates
 

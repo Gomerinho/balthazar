@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@astryxdesign/core/Button'
 import { Heading } from '@astryxdesign/core/Heading'
@@ -36,12 +35,6 @@ import { useRevolutDiscovery, useRevolutWebview } from '@/features/sync/use-revo
 import { RevolutSelectionCard } from '@/components/sync/RevolutSelectionCard'
 import { RemoteLoginDialog } from '@/components/sync/RemoteLoginDialog'
 import { revolutPhaseLabel } from '@/features/sync/revolut-phase'
-import {
-  buildEnableBankingCallbackPath,
-  openDesktopEnableBankingAuth,
-  shouldUseDesktopEnableBankingWindow,
-} from '@/features/desktop/enable-banking'
-import { useAppStore } from '@/stores/app-store'
 import {
   ArrowLeft,
   CheckCircle,
@@ -92,17 +85,13 @@ interface BankWizardProps {
    */
   institution: PickedInstitution | null
   onInstitution: (institution: PickedInstitution | null) => void
-  onDone: () => void
   onBack: () => void
 }
 
-export function BankWizard({ initialQuery, institution, onInstitution, onDone, onBack }: BankWizardProps) {
+export function BankWizard({ initialQuery, institution, onInstitution, onBack }: BankWizardProps) {
   const { t } = useTranslation()
-  const navigate = useNavigate()
-  const desktopMode = useAppStore((s) => s.desktopMode)
   const { error, errorCode, setError } = useConnectorError()
   const initiateMutation = useInitiateBankSync()
-  const [authWindowOpen, setAuthWindowOpen] = useState(false)
 
   function handleConnect(institutionId: string, institutionName: string) {
     setError(null)
@@ -114,27 +103,7 @@ export function BankWizard({ initialQuery, institution, onInstitution, onDone, o
             setError(t('sync.banks.initiateError'))
             return
           }
-          if (!shouldUseDesktopEnableBankingWindow(desktopMode)) {
-            window.location.href = data.authLink
-            return
-          }
-          setAuthWindowOpen(true)
-          void openDesktopEnableBankingAuth(data.authLink)
-            .then((outcome) => {
-              if (outcome.status === 'callback') {
-                onDone()
-                navigate(buildEnableBankingCallbackPath(outcome.query), { replace: true })
-              }
-            })
-            .catch((err: unknown) => {
-              setError(
-                formatApiError(err, t, 'sync.banks.initiateError'),
-                extractTypedErrorCode(err),
-              )
-            })
-            .finally(() => {
-              setAuthWindowOpen(false)
-            })
+          window.location.href = data.authLink
         },
         onError: (err: unknown) => {
           setError(
@@ -162,7 +131,7 @@ export function BankWizard({ initialQuery, institution, onInstitution, onDone, o
         {institution && (
           <AuthorizeBank
             name={institution.name}
-            pending={initiateMutation.isPending || authWindowOpen}
+            pending={initiateMutation.isPending}
             onContinue={() => handleConnect(institution.id, institution.name)}
           />
         )}
@@ -242,7 +211,7 @@ export function TradeRepublicWizard({ onDone, onBack }: { onDone: () => void; on
 }
 
 // ---------------------------------------------------------------------------
-// Wizard: Revolut (interactive sign-in: Desktop window or remote browser)
+// Wizard: Revolut (interactive sign-in in the remote browser)
 // ---------------------------------------------------------------------------
 
 export function RevolutWizard({ onDone, onBack }: { onDone: () => void; onBack: () => void }) {
@@ -254,7 +223,7 @@ export function RevolutWizard({ onDone, onBack }: { onDone: () => void; onBack: 
   const { data: status, isLoading: statusLoading } = useRevolutStatus()
   const confirmSync = useConfirmRevolutSync()
 
-  const { errorMsg, errorCode, setErrorMsg, isSyncing, progress, startPending, attachDiscovery } = useRevolutDiscovery({
+  const { errorMsg, errorCode, setErrorMsg, isSyncing, progress, attachDiscovery } = useRevolutDiscovery({
     onStart: () => setResultReady(false),
     onFinished: () => setResultReady(true),
   })
@@ -277,7 +246,7 @@ export function RevolutWizard({ onDone, onBack }: { onDone: () => void; onBack: 
   })
 
   const webviewSupported = status?.webviewLoginSupported === true
-  const busy = isSyncing || startPending || webviewStarting || webviewInProgress
+  const busy = isSyncing || webviewStarting || webviewInProgress
 
   function handleConfirm(selectedExternalIds: string[]) {
     confirmSync.mutate(
@@ -323,7 +292,7 @@ export function RevolutWizard({ onDone, onBack }: { onDone: () => void; onBack: 
           />
         )}
 
-        {/* The desktop sign-in window is open: Revolut waits on the member, Picsou on Revolut. */}
+        {/* Signing in without the remote view: Revolut waits on the member, Picsou on Revolut. */}
         {webviewInProgress && !showRemoteView && (
           <ConnectorWaiting
             title={webviewState === 'FETCHING' ? t('sync.revolut.webview.fetching') : t('sync.revolut.webview.waiting')}

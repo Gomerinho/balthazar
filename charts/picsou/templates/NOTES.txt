@@ -40,6 +40,7 @@ post-rendering, …), set secrets.existingSecret instead: `lookup` is not
 available there and the values would change on every render.
 {{- end }}
 
-Back up the {{ include "picsou.fullname" . }}-data volume: unless you provided
-crypto-encryption-key, it holds the key that decrypts the stored API secrets
-and bank session tokens.
+Back up the {{ include "picsou.fullname" . }}-data volume: it holds the SQLite
+database and, unless you provided crypto-encryption-key, the key that decrypts
+the stored API secrets and bank session tokens. Scale the app to zero before
+copying /data/picsou.db: a plain copy of a live WAL database can be corrupt.

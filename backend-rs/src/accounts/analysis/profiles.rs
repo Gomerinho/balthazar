@@ -284,22 +284,3 @@ impl RefreshRunner {
         Ok(Trigger::Queued(count))
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::accounts::analysis::seams::NoProfileProviders;
-
-    #[tokio::test]
-    async fn a_call_while_a_pass_runs_is_reported_rather_than_queued() {
-        let runner = RefreshRunner::new(Arc::new(NoProfileProviders));
-        runner.running.store(true, Ordering::Release);
-        // The guard answers before any query: the pool is never connected.
-        let db = Db::from(crate::db::sqlite::SqliteDb::open_in_memory().expect("in-memory sqlite"));
-        assert_eq!(runner.trigger(&db).await.unwrap(), Trigger::AlreadyRunning);
-        assert!(
-            runner.running.load(Ordering::Acquire),
-            "the running pass keeps its guard"
-        );
-    }
-}

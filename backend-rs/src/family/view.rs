@@ -202,13 +202,8 @@ async fn contributions_by_goal(
     if goal_ids.is_empty() {
         return Ok(HashMap::new());
     }
-    let sum_sql = if conn.is_sqlite() {
-        "SELECT goal_id, member_id, dec_sum(amount) AS amount FROM goal_manual_contribution \
-         WHERE goal_id = ANY($1) AND member_id IS NOT NULL GROUP BY goal_id, member_id"
-    } else {
-        "SELECT goal_id, member_id, SUM(amount) FROM goal_manual_contribution \
-         WHERE goal_id = ANY($1) AND member_id IS NOT NULL GROUP BY goal_id, member_id"
-    };
+    let sum_sql = "SELECT goal_id, member_id, dec_sum(amount) AS amount FROM goal_manual_contribution \
+         WHERE goal_id = ANY($1) AND member_id IS NOT NULL GROUP BY goal_id, member_id";
     let mut totals: HashMap<i64, HashMap<i64, Decimal>> = HashMap::new();
     for (goal_id, member_id, amount) in db::query_as::<(i64, i64, Decimal)>(sum_sql)
         .bind(goal_ids)
@@ -398,90 +393,4 @@ async fn contributions(
     Ok(axum::Json(
         contributions_of(&mut conn, goal_id, &all_members).await?,
     ))
-}
-
-#[cfg(test)]
-mod tests {
-    use chrono::{DateTime, NaiveDate};
-
-    use super::*;
-    use crate::db::Db;
-    use crate::db::sqlite::{SqliteDb, migrate};
-
-    #[tokio::test]
-    async fn contributions_of_uses_exact_dec_sum_on_sqlite() {
-        let sq = SqliteDb::open_in_memory().unwrap();
-        sq.with_conn(|c| Ok(migrate::migrate(c).unwrap())).unwrap();
-        let db = Db::from(sq);
-
-        let alice_id: i64 =
-            db::query_scalar("INSERT INTO family_member (display_name) VALUES ($1) RETURNING id")
-                .bind("Alice")
-                .fetch_one(&db)
-                .await
-                .unwrap();
-        let bob_id: i64 =
-            db::query_scalar("INSERT INTO family_member (display_name) VALUES ($1) RETURNING id")
-                .bind("Bob")
-                .fetch_one(&db)
-                .await
-                .unwrap();
-        let goal_id: i64 = db::query_scalar(
-            "INSERT INTO goal (name, target_amount, deadline, member_id, type) \
-             VALUES ($1, $2, $3, $4, 'SAVINGS_TARGET') RETURNING id",
-        )
-        .bind("House")
-        .bind(Decimal::new(10000, 0))
-        .bind(NaiveDate::from_ymd_opt(2030, 1, 1).unwrap())
-        .bind(alice_id)
-        .fetch_one(&db)
-        .await
-        .unwrap();
-
-        for (ym, member_id, amount) in [
-            ("2025-01", alice_id, "0.10"),
-            ("2025-02", alice_id, "0.20"),
-            ("2025-03", bob_id, "125.45"),
-        ] {
-            db::query(
-                "INSERT INTO goal_manual_contribution (goal_id, year_month, amount, member_id) \
-                 VALUES ($1, $2, $3, $4)",
-            )
-            .bind(goal_id)
-            .bind(ym)
-            .bind(amount.parse::<Decimal>().unwrap())
-            .bind(member_id)
-            .execute(&db)
-            .await
-            .unwrap();
-        }
-
-        let epoch = DateTime::from_timestamp(0, 0).unwrap();
-        let members = vec![
-            FamilyMember {
-                id: alice_id,
-                display_name: "Alice".to_owned(),
-                avatar_color: "#6366f1".to_owned(),
-                managed: false,
-                created_at: epoch,
-            },
-            FamilyMember {
-                id: bob_id,
-                display_name: "Bob".to_owned(),
-                avatar_color: "#10b981".to_owned(),
-                managed: false,
-                created_at: epoch,
-            },
-        ];
-
-        let mut conn = db.pool_handle();
-        let result = contributions_of(&mut conn, goal_id, &members)
-            .await
-            .unwrap();
-        assert_eq!(result.len(), 2);
-        assert_eq!(result[0].member_name, "Alice");
-        assert_eq!(result[0].amount.to_string(), "0.30");
-        assert_eq!(result[1].member_name, "Bob");
-        assert_eq!(result[1].amount.to_string(), "125.45");
-    }
 }

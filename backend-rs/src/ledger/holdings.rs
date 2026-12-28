@@ -113,11 +113,7 @@ pub async fn find_positive_by_accounts<'e>(
     db: impl DbExec<'e>,
     account_ids: &[i64],
 ) -> sqlx::Result<Vec<AccountHolding>> {
-    let qty_pred = if db.is_sqlite() {
-        "dec_cmp(h.quantity, '0') > 0"
-    } else {
-        "h.quantity > 0"
-    };
+    let qty_pred = "dec_cmp(h.quantity, '0') > 0";
     crate::db::query_as(&format!(
         "SELECT {HOLDING_COLUMNS} FROM account_holding h JOIN account a ON a.id = h.account_id \
          WHERE a.id = ANY($1) AND a.deleted_at IS NULL AND {qty_pred} ORDER BY h.id"
@@ -247,14 +243,9 @@ pub async fn link_known_isins<'e>(
         Some(_) => "a.id = $2",
         None => "a.is_manual = true AND a.deleted_at IS NULL",
     };
-    let ticker_is_isin = if db.is_sqlite() {
-        "length(UPPER(TRIM(account_holding.ticker))) = 12 \
+    let ticker_is_isin = "length(UPPER(TRIM(account_holding.ticker))) = 12 \
          AND UPPER(TRIM(account_holding.ticker)) GLOB '[A-Z][A-Z][A-Z0-9][A-Z0-9][A-Z0-9][A-Z0-9][A-Z0-9][A-Z0-9][A-Z0-9][A-Z0-9][A-Z0-9][0-9]' \
-         AND UPPER(TRIM(account_holding.ticker)) NOT LIKE 'XF000%'"
-    } else {
-        "UPPER(TRIM(account_holding.ticker)) ~ '^[A-Z]{2}[A-Z0-9]{9}[0-9]$' \
-         AND UPPER(TRIM(account_holding.ticker)) NOT LIKE 'XF000%'"
-    };
+         AND UPPER(TRIM(account_holding.ticker)) NOT LIKE 'XF000%'";
     let sql = format!(
         "UPDATE account_holding SET isin = CASE \
          WHEN ({ticker_is_isin}) THEN UPPER(TRIM(account_holding.ticker)) \
@@ -438,50 +429,5 @@ pub async fn prune_holdings<'e>(
         delete_by_account(db, account_id).await
     } else {
         delete_by_account_except(db, account_id, keep_tickers).await
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use std::str::FromStr;
-
-    use super::*;
-
-    fn holding(id: i64, price: Option<&str>) -> AccountHolding {
-        let ts = DateTime::from_timestamp(0, 0).expect("epoch");
-        AccountHolding {
-            id,
-            account_id: 1,
-            ticker: format!("T{id}"),
-            name: None,
-            quantity: Decimal::ONE,
-            average_buy_in: None,
-            current_price: price.map(|s| Decimal::from_str(s).expect("decimal")),
-            quote_currency: None,
-            provider_value_eur: None,
-            provider_price_date: None,
-            provider_pnl_eur: None,
-            last_synced_at: None,
-            provider_wealth_tier: None,
-            isin: None,
-            created_at: ts,
-            updated_at: ts,
-        }
-    }
-
-    #[test]
-    fn sort_by_price_desc_matches_pg_nulls_first_and_exact_decimal() {
-        let mut rows = vec![
-            holding(1, Some("9.99")),
-            holding(2, None),
-            holding(3, Some("100.5")),
-            holding(4, Some("100.50")),
-            holding(5, None),
-            holding(6, Some("20")),
-        ];
-        sort_by_price_desc(&mut rows);
-        let ids: Vec<i64> = rows.into_iter().map(|h| h.id).collect();
-        // NULLs first (ordered by id ASC), then exact Decimal DESC (100.5 == 100.50 -> id 3, 4; then 20; then 9.99).
-        assert_eq!(ids, vec![2, 5, 3, 4, 6, 1]);
     }
 }

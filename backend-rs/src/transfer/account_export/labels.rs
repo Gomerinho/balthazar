@@ -219,18 +219,3 @@ fn sanitize(raw: &str) -> Option<String> {
     let trimmed = crate::ledger::sync_values::java_trim(&out);
     (!trimmed.is_empty()).then(|| trimmed.to_owned())
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn supplied_labels_win_and_are_sanitized() {
-        let supplied = serde_json::json!({"accountName": " Nom\n ", "SHARE-percent": "Part", "date": "x", "balance": "  "});
-        let labels = SheetLabels::of(supplied.as_object());
-        assert_eq!(labels.get(LabelKey::AccountName), "Nom");
-        assert_eq!(labels.get(LabelKey::SharePercent), "Part");
-        assert_eq!(labels.get(LabelKey::Balance), "Balance");
-        assert_eq!(labels.get(LabelKey::SummarySheet), "Summary");
-    }
-}

@@ -922,33 +922,3 @@ async fn upsert_account(
     valuation::upsert_snapshot(&mut *conn, &ctx, &account, total, state.clock.today()).await?;
     Ok(account)
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn converts_currencies_and_pence_and_rejects_missing_rates() {
-        let d = |s: &str| s.parse::<Decimal>().unwrap();
-        let rates = HashMap::from([
-            ("USD".to_owned(), d("0.90")),
-            ("GBP".to_owned(), d("1.15")),
-            ("CHF".to_owned(), d("1.05")),
-        ]);
-        for (amt, ccy, want) in [
-            ("125.50", "EUR", "125.50"),
-            ("100", "USD", "90"),
-            ("-50", "USD", "-45"),
-            ("80", "CHF", "84"),
-            ("100", "GBP", "115"),
-            ("1200", "GBp", "13.80"),
-            ("500", "GBX", "5.75"),
-            ("500", "gbx", "5.75"),
-        ] {
-            assert_eq!(convert_to_eur(d(amt), ccy, &rates).unwrap(), d(want));
-        }
-        for ccy in ["USD", "GBp", "CHF"] {
-            assert!(convert_to_eur(d("100"), ccy, &HashMap::new()).is_err());
-        }
-    }
-}

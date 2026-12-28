@@ -25,7 +25,6 @@ import { isPlainHttpRemote } from '@/features/accessKeys/transport'
 import type { AccessKey, AccessKeyCreated } from '@/features/accessKeys/api'
 import { formatApiError } from '@/lib/errors'
 import { formatDate, formatSince } from '@/lib/utils'
-import { useAppStore } from '@/stores/app-store'
 import { ActionRow } from '../security/ActionRow'
 import { McpQuickConnect } from './McpQuickConnect'
 import { scopeSummary } from './scope-summary'
@@ -53,8 +52,6 @@ function resolveExpiryIso(preset: ExpiryPreset, nowMs = Date.now()): string | nu
  */
 export function AccessKeysSection() {
   const { t } = useTranslation()
-  const desktopMode = useAppStore((s) => s.desktopMode)
-  const desktopLockEnabled = useAppStore((s) => s.desktopLockEnabled)
   const { data: keys, isLoading } = useAccessKeys()
   const revokeKey = useRevokeAccessKey()
 
@@ -102,14 +99,6 @@ export function AccessKeysSection() {
       <Card padding={5}>
         <CardHeader title={t('accessKeys.connectTitle')} help={t('accessKeys.connectIntro')} />
         <div className="flex min-w-0 flex-col gap-5">
-          {desktopMode && !desktopLockEnabled && (
-            <Banner
-              status="info"
-              title={t('desktop.oauthLogin.apiTabNote')}
-              description={t('desktop.oauthLogin.apiTabNoteDetail')}
-              role="note"
-            />
-          )}
           {isPlainHttpRemote(window.location) && (
             <Banner
               status="warning"

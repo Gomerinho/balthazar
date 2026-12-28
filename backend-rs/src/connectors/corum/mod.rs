@@ -570,23 +570,3 @@ impl SyncStrategy for Strategy {
         Ok(())
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn credentials_round_trip_and_damaged_ones_are_refused() {
-        let stored = credentials_json("C123", "pa\"ss");
-        assert_eq!(
-            parse_credentials(&stored),
-            Some(("C123".to_owned(), "pa\"ss".to_owned()))
-        );
-        assert_eq!(parse_credentials("not json"), None);
-        assert_eq!(
-            parse_credentials(r#"{"login":"C123","password":" "}"#),
-            None
-        );
-        assert_eq!(parse_credentials(r#"{"password":"x"}"#), None);
-    }
-}

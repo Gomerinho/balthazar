@@ -41,33 +41,26 @@ const EXTERNAL_ID_PREFIX: &str = "amex_";
 const ACCOUNTS_TIMEOUT: Duration = Duration::from_secs(90);
 const HISTORY_TIMEOUT: Duration = Duration::from_secs(4 * 90);
 const WEBVIEW_TIMEOUT: Duration = Duration::from_secs(30);
-/// The Desktop WebView closes after 5 minutes.
-const WEBVIEW_ATTEMPT_SECONDS: i64 = 360;
 /// The sidecar keeps a remote-browser attempt 10 minutes (the member may leave to read a code).
 const REMOTE_ATTEMPT_SECONDS: i64 = 660;
 /// How often the sync reads a relogin attempt's status, and how long it waits for its outcome.
 const RELOGIN_POLL: Duration = Duration::from_secs(2);
 const RELOGIN_TIMEOUT: Duration = Duration::from_secs(3 * 60);
 
-/// Picsou Desktop: the interactive login runs in the app's own WebView, through the Tauri bridge.
-fn is_desktop(state: &AppState) -> bool {
-    state.config.desktop.eq_ignore_ascii_case("true")
-}
-
-/// Server and Docker installs: the sidecar runs a real Firefox on a VNC display the browser views.
+/// the sidecar runs a real Firefox on a VNC display the browser views.
 fn remote_browser_available(state: &AppState) -> bool {
     let base = state.connectors.base_url(BANK.service_name());
     !base.is_empty() && !is_native_url(base)
 }
 
 pub fn webview_supported(state: &AppState) -> bool {
-    is_desktop(state) || remote_browser_available(state)
+    remote_browser_available(state)
 }
 
 /// The automatic reconnection types the member's login into the sidecar's Firefox, so it exists
-/// only where that browser does; the Desktop WebView is incognito.
+/// only where that browser does.
 fn auto_reconnect_available(state: &AppState) -> bool {
-    !is_desktop(state) && remote_browser_available(state)
+    remote_browser_available(state)
 }
 
 /// The status a session row shows: the feature flag is on only where the feature exists.
@@ -77,15 +70,6 @@ fn status_of(state: &AppState, session: &SidecarSession) -> SessionStatusRespons
         .with_auto_reconnect(
             auto_reconnect_available(state).then_some(session.encrypted_credentials.is_some()),
         )
-}
-
-/// The sidecar path prefix of the interactive login: the Tauri bridge or the remote browser.
-fn webview_prefix(state: &AppState) -> &'static str {
-    if is_desktop(state) {
-        "/webview"
-    } else {
-        "/remote"
-    }
 }
 
 /// The sidecar keeps one Firefox profile per member, so the trusted-device cookie survives logins.
@@ -201,7 +185,7 @@ pub struct WebviewStartResponse {
     pub process_id: String,
     pub status: String,
     /// True when the login runs in the sidecar's browser, which the client views over the
-    /// WebSocket; absent on Desktop.
+    /// WebSocket.
     pub remote_view: Option<bool>,
 }
 
@@ -819,7 +803,7 @@ async fn cancel_bridge_webview(state: &AppState, process_id: &str) {
         return;
     }
     let http = SidecarHttp::new(state, BANK.service_name(), BANK.label());
-    let path = format!("{}/cancel/{process_id}", webview_prefix(state));
+    let path = format!("/remote/cancel/{process_id}");
     let _ = http
         .send::<Value>(http::Method::POST, &path, Some(&json!({})), WEBVIEW_TIMEOUT)
         .await;
@@ -829,7 +813,7 @@ async fn cancel_bridge_webview(state: &AppState, process_id: &str) {
 /// cookie) once the connection is removed. The connection is removed whatever the sidecar
 /// answers, so a failure is only logged; [`reconcile_remote_profiles`] retries it later.
 async fn forget_remote_profile(state: &AppState, member_id: i64) {
-    if is_desktop(state) || !remote_browser_available(state) {
+    if !remote_browser_available(state) {
         return;
     }
     let http = SidecarHttp::new(state, BANK.service_name(), BANK.label());
@@ -858,12 +842,12 @@ async fn forget_remote_profile(state: &AppState, member_id: i64) {
 /// Idempotent retry of every failed [`forget_remote_profile`]: tells the sidecar which profiles
 /// to keep (one per member that still has an AMEX session) and it deletes the others, except the
 /// ones a login is using or has just touched. Returns how many it deleted, or `None` when it did
-/// not run (Desktop, no remote browser) or failed, which is logged without the sidecar's text.
+/// not run (no remote browser) or failed, which is logged without the sidecar's text.
 ///
 /// The keep list comes from the database only: when that query fails nothing is sent, because an
 /// empty list by mistake would delete every member's profile.
 pub async fn reconcile_remote_profiles(state: &AppState) -> Option<u64> {
-    if is_desktop(state) || !remote_browser_available(state) {
+    if !remote_browser_available(state) {
         return None;
     }
     let members: Vec<i64> = match crate::db::query_scalar(
@@ -932,10 +916,10 @@ fn call_error_kind(error: &CallError) -> &'static str {
 }
 
 /// The checks before the browser is wired to the sidecar's display: the remote browser exists
-/// (not Desktop) and the attempt is the member's own and still open. Every refusal is a 404, so
+/// and the attempt is the member's own and still open. Every refusal is a 404, so
 /// another member's id is indistinguishable from an unknown one.
 pub fn authorize_remote_view(state: &AppState, process_id: &str, member_id: i64) -> AppResult<()> {
-    if is_desktop(state) || !remote_browser_available(state) {
+    if !remote_browser_available(state) {
         return Err(AppError::NotFound(
             "American Express remote browser is not available".to_owned(),
         ));
@@ -964,17 +948,11 @@ pub async fn start_webview(
     require_webview(state)?;
     let logins = webview_logins(state);
     let generation = logins.generation(member_id);
-    let desktop = is_desktop(state);
-    let body = if desktop {
-        json!({})
-    } else {
-        let mut body = json!({ "profileKey": profile_key(member_id) });
-        if let Some(viewport) = viewport {
-            body["viewport"] = json!(viewport);
-        }
-        body
-    };
-    let path = format!("{}/start", webview_prefix(state));
+    let mut body = json!({ "profileKey": profile_key(member_id) });
+    if let Some(viewport) = viewport {
+        body["viewport"] = json!(viewport);
+    }
+    let path = "/remote/start".to_owned();
     let started: BridgeWebviewStart = client(state)
         .post(
             &path,
@@ -1002,12 +980,7 @@ pub async fn start_webview(
                     process_id.clone(),
                     PendingWebview {
                         member_id,
-                        deadline: now
-                            + chrono::Duration::seconds(if desktop {
-                                WEBVIEW_ATTEMPT_SECONDS
-                            } else {
-                                REMOTE_ATTEMPT_SECONDS
-                            }),
+                        deadline: now + chrono::Duration::seconds(REMOTE_ATTEMPT_SECONDS),
                         generation,
                     },
                 );
@@ -1023,7 +996,7 @@ pub async fn start_webview(
     Ok(WebviewStartResponse {
         process_id,
         status,
-        remote_view: (!desktop).then_some(true),
+        remote_view: Some(true),
     })
 }
 
@@ -1037,7 +1010,7 @@ pub async fn poll_webview_status(
     let current = logins.owned_attempt(process_id, member_id, state.clock.now())?;
     let c = client(state);
     let http = SidecarHttp::new(state, BANK.service_name(), BANK.label());
-    let path = format!("{}/status/{process_id}", webview_prefix(state));
+    let path = format!("/remote/status/{process_id}");
     let raw = http
         .send::<()>(http::Method::GET, &path, None, WEBVIEW_TIMEOUT)
         .await

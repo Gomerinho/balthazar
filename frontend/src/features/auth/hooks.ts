@@ -1,9 +1,7 @@
-import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { authApi } from './api'
-import { SETUP_STATUS_KEY, SETUP_STATUS_STALE_TIME, fetchSetupStatus } from '@/features/setup/hooks'
-import { useAppStore } from '@/stores/app-store'
 import { useAuthStore } from '@/stores/auth-store'
 import { ANY_PROFILE } from '@/features/family/profile-switch'
 import { resetClientState } from '@/lib/reset-client-state'
@@ -57,45 +55,11 @@ export function useLogout() {
  * The probe bypasses the API client's 401 interceptor, so it marks the SSO re-validation flag
  * itself: /login then restarts the IdP round trip instead of showing a bare form.
  */
-export async function probeSession(queryClient: QueryClient) {
+export async function probeSession() {
   try {
     return await authApi.refresh({ skipGlobalErrorRedirect: true })
   } catch (err: unknown) {
-    if (getErrorCode(err) === 'SSO_REVALIDATE') {
-      markSsoRevalidate()
-      throw err
-    }
-    // Skip Desktop autologin on setup_required, 5xx, 403/429, or network errors.
-    const status = getErrorStatus(err)
-    const axiosCode = (err as { code?: string })?.code
-    if (
-      getErrorCode(err) === 'setup_required' ||
-      (status !== undefined && status !== 401) ||
-      axiosCode === 'ERR_NETWORK' ||
-      axiosCode === 'ECONNABORTED' ||
-      axiosCode === 'ETIMEDOUT'
-    ) {
-      throw err
-    }
-    // When boot prefetch runs setup/status and session-probe in parallel, refresh may
-    // return 401 before setup/status populates desktopMode. Wait only on this 401 path.
-    let setupStatus = queryClient.getQueryData<{ needsSetup?: boolean }>(SETUP_STATUS_KEY)
-    if (
-      !useAppStore.getState().desktopMode &&
-      queryClient.getQueryState(SETUP_STATUS_KEY)?.fetchStatus === 'fetching'
-    ) {
-      setupStatus = await queryClient
-        .ensureQueryData({
-          queryKey: SETUP_STATUS_KEY,
-          queryFn: () => fetchSetupStatus(queryClient),
-          staleTime: SETUP_STATUS_STALE_TIME,
-        })
-        .catch(() => undefined)
-    }
-    const { desktopMode, desktopLockEnabled } = useAppStore.getState()
-    if (desktopMode && !desktopLockEnabled && !setupStatus?.needsSetup) {
-      return await authApi.desktopAutologin()
-    }
+    if (getErrorCode(err) === 'SSO_REVALIDATE') markSsoRevalidate()
     throw err
   }
 }
@@ -108,7 +72,7 @@ export function useSessionProbe(enabled: boolean) {
   const isConfirmedUnauthenticated = cachedErrorStatus === 401 || cachedErrorStatus === 403
   return useQuery({
     queryKey: authKeys.sessionProbe,
-    queryFn: () => probeSession(queryClient),
+    queryFn: probeSession,
     enabled,
     retry: false,
     // Keep a confirmed 401/403 cached from boot prefetch so RequireAuth does not double-fire

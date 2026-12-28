@@ -1,11 +1,9 @@
 import { useMemo, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Badge } from '@astryxdesign/core/Badge'
 import { Heading } from '@astryxdesign/core/Heading'
 import { List, ListItem } from '@astryxdesign/core/List'
 import { Text } from '@astryxdesign/core/Text'
 import { CaretRight, MagnifyingGlass } from '@phosphor-icons/react'
-import { useDesktopUnavailable } from '@/features/desktop/hooks'
 import {
   ADD_ACCOUNT_GROUPS,
   ADD_ACCOUNT_SOURCES,
@@ -47,9 +45,8 @@ interface AddAccountSourceListProps {
  */
 export function AddAccountSourceList({ query, onPick, onSearchBanks }: AddAccountSourceListProps) {
   const { t } = useTranslation()
-  const desktopUnavailable = useDesktopUnavailable()
   const trimmed = query.trim()
-  const offersBankSearch = trimmed.length >= BANK_SEARCH_MIN_LENGTH && !desktopUnavailable('banks')
+  const offersBankSearch = trimmed.length >= BANK_SEARCH_MIN_LENGTH
 
   const groups = useMemo(
     () =>
@@ -88,7 +85,6 @@ export function AddAccountSourceList({ query, onPick, onSearchBanks }: AddAccoun
             <SourceRow
               key={source.key}
               source={source}
-              unavailable={desktopUnavailable(source.key)}
               onPick={onPick}
             />
           ))}
@@ -108,11 +104,9 @@ export function AddAccountSourceList({ query, onPick, onSearchBanks }: AddAccoun
 
 function SourceRow({
   source,
-  unavailable,
   onPick,
 }: {
   source: AddAccountSourceEntry
-  unavailable: boolean
   onPick: (key: AddAccountSourceKey) => void
 }) {
   const { t } = useTranslation()
@@ -120,17 +114,11 @@ function SourceRow({
   return (
     <ListItem
       onClick={() => onPick(source.key)}
-      isDisabled={unavailable}
       // Nodes, not strings: Astryx cuts a string label or description on one line.
       label={<span>{t(source.labelKey)}</span>}
       description={source.group === 'other' ? <span>{t(source.descKey)}</span> : undefined}
       startContent={<SourceDisc><Logo className="size-5" /></SourceDisc>}
-      endContent={
-        <span className="flex items-center gap-2">
-          {unavailable && <Badge label={t('desktop.unavailable')} />}
-          <CaretRight data-slot="source-arrow" className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-        </span>
-      }
+      endContent={<CaretRight data-slot="source-arrow" className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />}
     />
   )
 }

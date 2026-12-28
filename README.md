@@ -6,28 +6,16 @@
 
 Track bank accounts, brokerage, crypto, and net worth — all in one place.
 
-[![macOS (Apple Silicon)](https://img.shields.io/badge/Download-macOS%20%28Apple%20Silicon%29-2563eb?style=for-the-badge)](https://github.com/Cloeille/picsou-finance/releases/latest/download/Picsou-macOS-arm64.dmg)
-[![Windows](https://img.shields.io/badge/Download-Windows-2563eb?style=for-the-badge)](https://github.com/Cloeille/picsou-finance/releases/latest/download/Picsou-Windows-x64.exe)
-[![Linux](https://img.shields.io/badge/Download-Linux-2563eb?style=for-the-badge)](https://github.com/Cloeille/picsou-finance/releases/latest/download/Picsou-Linux-x64.AppImage)
-
 [![License: Apache 2.0 + Commons Clause](https://img.shields.io/badge/License-Apache%202.0%20%2B%20Commons%20Clause-blue.svg)](LICENSE)
 
-[Download](#desktop-app) · [Web app](#install-the-web-app-on-iphone-or-windows) · [Getting started](#getting-started) · [Screenshots](#screenshots) · [Features](#features) · [Another machine](#another-machine) · [Development](#development) · [Security](SECURITY.md)
+[Web app](#install-the-web-app-on-iphone-or-windows) · [Getting started](#getting-started) · [Screenshots](#screenshots) · [Features](#features) · [Another machine](#another-machine) · [Development](#development) · [Security](SECURITY.md)
 
 </div>
 
 ---
 
-## Desktop app
-
-Picsou is a personal finance dashboard. It shows your bank accounts, investments, crypto, real estate and net worth in one place. The desktop app is the simplest way to use it. It installs like any other program, with no Docker, no server and no terminal.
-
-- **Your data on your computer.** Picsou stores it in a local database on your machine. No online account is needed.
-- **Your banks in the app.** The bank connections run inside the app. Some of them use a browser component of about 150 MB, which the app downloads once in the background after the first launch.
-- **Automatic updates.** The app checks for new versions in the background. You install them from the tray menu. To try the next version early, turn on **Nightly versions** in **Settings > System**.
-- **First launch.** The installers are not signed yet, so macOS Gatekeeper or Windows SmartScreen asks you to confirm the first launch. The [opening guide](docs/features/desktop-app.md#opening-the-unsigned-desktop-app-macos-gatekeeper--windows-smartscreen) shows each step.
-
-Use the download buttons above for macOS on Apple Silicon (Intel Macs are not supported), Windows 64-bit, or Linux x86_64 (AppImage).
+Picsou is a self-hosted personal finance dashboard. It shows your bank accounts, investments,
+crypto, real estate and net worth in one place.
 
 ## Install the web app on iPhone or Windows
 
@@ -42,9 +30,7 @@ the steps for your device. You can also install it from the browser.
 - On **Windows**, select the **App available** icon in the Microsoft Edge address bar, then **Install**.
 
 Launch Picsou from the Home Screen or the Start menu. The web app opens in its own window and
-needs a connection to your server. The desktop app keeps a separate local database. To move it
-to a new server, [import an encrypted archive](docs/features/docker-desktop-archive.md#ui) during
-initial setup.
+needs a connection to your server.
 
 ---
 
@@ -98,8 +84,8 @@ initial setup.
 
 ```
 ┌──────────────────┐     ┌───────────────────────┐     ┌────────────┐
-│  React Frontend  │────▶│     Rust Backend       │────▶│ PostgreSQL │
-│   (Vite/Bun)     │◀────│      (Axum :8080)      │     │ or SQLite  │
+│  React Frontend  │────▶│     Rust Backend       │────▶│   SQLite   │
+│   (Vite/Bun)     │◀────│      (Axum :8080)      │     │ (embedded) │
 └──────────────────┘     └───────────┬────────────┘     └────────────┘
                                      │
                       ┌──────────────┼──────────────┬──────────────┐
@@ -116,12 +102,10 @@ Modules, data flows and key constraints: [docs/ARCHITECTURE.md](docs/ARCHITECTUR
 |-------|-----------|
 | Backend | Rust (Axum, Tokio, sqlx) |
 | Frontend | React 19, TypeScript 5.9, Vite 8, Tailwind v4, Bun |
-| Database | PostgreSQL 16, or embedded SQLite (desktop app, single-container Docker) |
-| Runtime | Docker (one non-root process), or the desktop app (Tauri) |
+| Database | Embedded SQLite |
+| Runtime | Docker (one non-root process) |
 
 ## Getting started
-
-> Want the desktop app instead of Docker? See [Desktop app](#desktop-app).
 
 ### Prerequisites
 
@@ -155,7 +139,7 @@ Picsou publishes pre-built, multi-arch (amd64/arm64) images to the GitHub Contai
 | `ghcr.io/cloeille/picsou-finance/cmes-auth` | Crédit Mutuel / CIC Épargne Salariale login/2FA and plans sidecar |
 | `ghcr.io/cloeille/picsou-finance/natixis-auth` | Natixis Interépargne login/2FA and plans sidecar |
 
-Bank connectors (the `*-auth` sidecars) are opt-in: with no profile, Compose pulls and runs only the app and the database. Pick the banks you sync through a comma-separated `COMPOSE_PROFILES` list, or use `all-connectors` for every one. Add `tls` to that same list when you use the bundled Caddy proxy. Connector profiles: `amex`, `amundi`, `banque-populaire`, `bourse-direct`, `bnp`, `caisse-epargne`, `corum`, `credit-agricole`, `fortuneo`, `lbp`, `revolut`, and `tr` (Trade Republic). BoursoBank, CIC and Crédit Mutuel, CIC Épargne Salariale, DEGIRO, Natixis Interépargne, Louve Invest and Sofidy need no profile: the app talks to them itself, over HTTPS. The `tls` profile enables the bundled Caddy proxy. The app and the enabled connectors authenticate each other with one shared secret, `APP_SIDECAR_API_KEY`, required as soon as one connector is enabled; each connector refuses to start without it. Set the shared key before the first launch:
+Bank connectors (the `*-auth` sidecars) are opt-in: with no profile, Compose pulls and runs only the app. Pick the banks you sync through a comma-separated `COMPOSE_PROFILES` list, or use `all-connectors` for every one. Add `tls` to that same list when you use the bundled Caddy proxy. Connector profiles: `amex`, `amundi`, `banque-populaire`, `bourse-direct`, `bnp`, `caisse-epargne`, `corum`, `credit-agricole`, `fortuneo`, `lbp`, `revolut`, and `tr` (Trade Republic). BoursoBank, CIC and Crédit Mutuel, CIC Épargne Salariale, DEGIRO, Natixis Interépargne, Louve Invest and Sofidy need no profile: the app talks to them itself, over HTTPS. The `tls` profile enables the bundled Caddy proxy. The app and the enabled connectors authenticate each other with one shared secret, `APP_SIDECAR_API_KEY`, required as soon as one connector is enabled; each connector refuses to start without it. Set the shared key before the first launch:
 
 ```bash
 [ -f docker/.env ] || cp docker/.env.example docker/.env
@@ -180,7 +164,7 @@ docker compose -f docker/docker-compose.yml up -d
 >
 > Building from source instead of pulling? Run `docker compose -f docker/docker-compose.yml up --build` — the `build:` sections are kept for contributors.
 
-On first launch the app auto-generates `JWT_SECRET` and `CRYPTO_ENCRYPTION_KEY` (persisted to the `picsou_data` volume under `/data/.secrets/`). The database password defaults to `picsou` for both the app and PostgreSQL; set `POSTGRES_PASSWORD` in `docker/.env` before the first start to change it.
+On first launch the app auto-generates `JWT_SECRET` and `CRYPTO_ENCRYPTION_KEY` (persisted to the `picsou_data` volume under `/data/.secrets/`). Everything persists in that volume: `picsou.db` (embedded SQLite), `.secrets/` and `keys/`. Five pure-HTTP connectors (`bourso`, `cic`, `cmes`, `degiro`, `natixis`) and Sofidy run inside the app; an explicit `SOFIDY_AUTH_URL=http://…` still routes Sofidy to a container you run yourself.
 
 > [!IMPORTANT]
 > **Planning to sync bank accounts? Set up HTTPS now, before opening the wizard — jump to
@@ -206,64 +190,20 @@ to rehearse migrations on a restored backup, migrate the live database, and veri
 before declaring the release ready. Keep Flyway enabled; a historical
 `SPRING_FLYWAY_ENABLED=false` workaround is not a migration strategy.
 
-### 2b. Single-Container SQLite Mode (optional, no PostgreSQL)
-
-Want the lightest possible self-hosted setup with a single container and a single `/data` volume? Picsou can run directly on an embedded SQLite database (`DATABASE_URL=sqlite:///data/picsou.db`) instead of PostgreSQL, with the pure-HTTP bank connectors running inside the app:
-
-```bash
-docker compose -f docker/compose.sqlite.yml pull
-docker compose -f docker/compose.sqlite.yml up -d
-```
-
-Or without Compose, as a single `docker run`:
-
-```bash
-docker run -d --name picsou --restart unless-stopped \
-  -p 8080:8080 \
-  -e DATABASE_URL=sqlite:///data/picsou.db \
-  -v picsou_data:/data \
-  ghcr.io/cloeille/picsou-finance:latest
-```
-
-Everything persists under `/data` (`picsou.db`, `.secrets/`, and `keys/`).
-
-Five pure-HTTP connectors (`bourso`, `cic`, `cmes`, `degiro`, `natixis`) and Sofidy run inside the app; an explicit `SOFIDY_AUTH_URL=http://…` still routes Sofidy to a container you run yourself. Browser-based connectors — including **Trade Republic** (`tr`, Chromium) — run as opt-in sidecar containers behind Compose profiles in `docker/compose.sqlite.yml`:
-
-- **Chromium profiles:** `amundi`, `banque-populaire`, `bourse-direct`, `caisse-epargne`, `corum`, `fortuneo`, `lbp`, `tr` (Trade Republic)
-- **Camoufox profile:** `bnp`
-- **Firefox over VNC profiles** (a plain Firefox the member drives): `amex`, `revolut`
-
-To enable one or more browser connectors on SQLite (or `all-connectors` for all 11), set `COMPOSE_PROFILES` and `APP_SIDECAR_API_KEY` in `docker/.env` before pulling and starting:
-
-```bash
-[ -f docker/.env ] || cp docker/.env.example docker/.env
-grep -q '^COMPOSE_PROFILES=' docker/.env || printf '\nCOMPOSE_PROFILES=%s\n' tr >> docker/.env
-grep -q '^APP_SIDECAR_API_KEY=' docker/.env || printf '\nAPP_SIDECAR_API_KEY=%s\n' "$(openssl rand -base64 32)" >> docker/.env
-docker compose -f docker/compose.sqlite.yml pull
-docker compose -f docker/compose.sqlite.yml up -d
-```
-
-PostgreSQL (`docker/docker-compose.yml` and the Helm chart) remains the default for multi-member deployments and the bundled Caddy `tls` profile.
-
 > [!TIP]
 > **A bank stopped syncing after an upgrade?** The app now talks to BoursoBank, CIC, CMES, DEGIRO and Natixis itself. To go back to their Python sidecar, set `APP_NATIVE_SIDECARS=false` in `docker/.env` and keep the profile of the bank (Helm: `nativeSidecars: false`), then tell us in an issue: the next release removes these five sidecars. Explicit `<BANK>_AUTH_URL` variables still take precedence.
 
-#### Backing up SQLite
+#### Backing up
 
-SQLite runs in WAL mode (`picsou.db`, `picsou.db-wal`, `picsou.db-shm`). **Never hot-copy `/data/picsou.db` with `cp` or `tar` while the container is running**: copying a live WAL database mid-write can produce an inconsistent or corrupt backup.
+SQLite runs in WAL mode (`picsou.db`, `picsou.db-wal`, `picsou.db-shm`). **Never hot-copy `/data/picsou.db` with `cp` or `tar` while the container is running**: the copy can be inconsistent or corrupt. `docker/deploy.sh` stops the app before it backs up. By hand:
 
-Choose one of two safe methods (and always back up `/data/.secrets/` alongside the database so stored bank sessions and API keys remain decryptable):
+```bash
+docker compose -f docker/docker-compose.yml stop app
+# Copy /data/picsou.db (plus -wal / -shm if present) and /data/.secrets/
+docker compose -f docker/docker-compose.yml start app
+```
 
-1. **Online backup (no downtime)** using SQLite's backup API:
-   ```bash
-   sqlite3 /path/to/data/picsou.db ".backup '/path/to/backups/picsou.db'"
-   ```
-2. **Cold backup (brief stop)** for named Docker volumes:
-   ```bash
-   docker compose -f docker/compose.sqlite.yml stop app
-   # Copy /data/picsou.db (plus -wal / -shm if present) and /data/.secrets/
-   docker compose -f docker/compose.sqlite.yml start app
-   ```
+Keep `/data/.secrets/` with the database, or stored bank sessions and API keys cannot be decrypted.
 
 ### 3. HTTPS (decide before the first launch)
 
@@ -484,10 +424,10 @@ you actually hit a **403**.
 > directly in the database and restart:
 >
 > ```bash
-> docker compose -f docker/docker-compose.yml exec db \
->   psql -U picsou -d picsou -c \
->   "update app_setting set value='false' where setting_key='app.secure-cookies';"
-> docker compose -f docker/docker-compose.yml restart app
+> docker compose -f docker/docker-compose.yml stop app
+> docker run --rm -v docker_picsou_data:/data python:3.12-alpine python -c \
+>   'import sqlite3; c = sqlite3.connect("/data/picsou.db"); c.execute("update app_setting set value=? where setting_key=?", ("false", "app.secure-cookies")); c.commit()'
+> docker compose -f docker/docker-compose.yml up -d
 > ```
 
 ### 4. Advanced configuration (optional)
@@ -500,11 +440,10 @@ cp docker/.env.example docker/.env
 
 | Variable | When to set | Description |
 |----------|-------------|-------------|
-| `DATABASE_URL` | Embedded SQLite or custom DB URI | `sqlite:///data/picsou.db` for single-container embedded SQLite mode, or a `postgres://` / `postgresql://` URL. Takes precedence over `SPRING_DATASOURCE_URL` |
-| `COMPOSE_PROFILES` | To enable connectors or TLS | Comma-separated connector profiles (`fortuneo,revolut`), optionally including `tls`, or `all-connectors`. Empty: app and database only |
+| `DATABASE_URL` | Bare-metal run | `sqlite:///path/to/picsou.db`. Compose and Helm set it to `sqlite:///data/picsou.db` |
+| `COMPOSE_PROFILES` | To enable connectors or TLS | Comma-separated connector profiles (`fortuneo,revolut`), optionally including `tls`, or `all-connectors`. Empty: the app only |
 | `APP_NATIVE_SIDECARS` | To go back to the Python containers of 5 banks | `true` by default: the app talks to BoursoBank, CIC, CMES, DEGIRO and Natixis itself. `false` uses their Python sidecars, which also need their profile and `APP_SIDECAR_API_KEY`, until the next release removes them |
 | `APP_SIDECAR_API_KEY` | When a connector is enabled | `openssl rand -base64 32`. Shared by the app and every enabled `*-auth` sidecar; recreate them together after a rotation |
-| `POSTGRES_PASSWORD` | Before the first start | Strong random password, shared by the app and PostgreSQL (default `picsou`) |
 | `JWT_SECRET` | Override auto-gen | `openssl rand -base64 48` |
 | `CRYPTO_ENCRYPTION_KEY` | Override auto-gen | `openssl rand -base64 32` |
 | `APP_USERNAME` / `APP_PASSWORD_HASH` | Skip wizard | `htpasswd -bnBC 12 "" YOUR_PASSWORD \| tr -d ':\r\n'` |
@@ -553,8 +492,7 @@ dashboard. An imported key must be an unencrypted PKCS#8 RSA private key
 ### Kubernetes (Helm)
 
 A Helm chart in [`charts/picsou`](charts/picsou/README.md) deploys the same images on Kubernetes:
-the app, the sidecars, an optional single-instance PostgreSQL, network policies, and a pre-upgrade
-migration Job. TLS terminates on your Ingress or Gateway.
+the app (with its SQLite volume), the sidecars and network policies. TLS terminates on your Ingress or Gateway.
 
 ```bash
 helm install picsou oci://ghcr.io/cloeille/charts/picsou -n picsou --create-namespace -f values.yaml

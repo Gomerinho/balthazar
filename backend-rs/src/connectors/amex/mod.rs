@@ -1,4 +1,4 @@
-//! AmexController (track T6): the sign-in runs in a remote browser (Docker) or the Desktop WebView,
+//! AmexController (track T6): the sign-in runs in a remote browser (Docker),
 //! then a queued import of the card balance, statement figures and transactions; an explicit history recovery
 //! re-imports the provider's full transaction history.
 
@@ -103,8 +103,8 @@ fn validate_process_id(process_id: &str) -> AppResult<()> {
     Ok(())
 }
 
-/// Opens an interactive login (never handles credentials): the OS WebView on Picsou Desktop, the
-/// sidecar's remote browser elsewhere. The body is optional: `{"viewport": {"width", "height"}}`.
+/// Opens an interactive login (never handles credentials): in the
+/// sidecar's remote browser. The body is optional: `{"viewport": {"width", "height"}}`.
 async fn webview_start(
     State(state): State<AppState>,
     auth: Auth,

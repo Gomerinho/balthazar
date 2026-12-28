@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { remoteViewport } from '@/components/sync/remote-browser-viewport'
 import { revolutApi } from '@/features/sync/api'
-import { useStartRevolutSync, useSyncProgress } from '@/features/sync/hooks'
+import { useSyncProgress } from '@/features/sync/hooks'
 import { syncKeys } from '@/features/sync/keys'
 import { revolutErrorLabel } from '@/features/sync/revolut-phase'
 import { useConnectorError } from '@/features/sync/use-connector-error'
@@ -14,25 +14,24 @@ import type { SyncProgress } from '@/types/api'
 const WEBVIEW_POLL_MS = 1_500
 
 interface RevolutDiscoveryOptions {
-  /** Runs when a new discovery is requested, before the job starts. */
+  /** Runs when the hook attaches to a new discovery job. */
   onStart: () => void
   /** Runs when a discovery finishes without error; `data` is the final progress snapshot. */
   onFinished: (data: SyncProgress | undefined) => void
 }
 
 /**
- * Drives a Revolut discovery job: start it, poll its progress, and detect the
+ * Follows a Revolut discovery job: poll its progress and detect the
  * running → done transition. What to do with a successful result is the caller's call.
  */
 export function useRevolutDiscovery({ onStart, onFinished }: RevolutDiscoveryOptions) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const { error: errorMsg, errorCode, setError: setErrorMsg } = useConnectorError()
-  // Whether a discovery job is currently running (from the moment the 202 comes back
+  // Whether a discovery job is currently running (from the moment the hook attaches to it
   // to the running → done transition detected below) — gates both the poll and the UI.
   const [isSyncing, setIsSyncing] = useState(false)
 
-  const startSync = useStartRevolutSync()
   const progress = useSyncProgress('revolut', isSyncing)
 
   // Detect the running → done transition (mirrors CategorizeTab's AI-job pattern) to stop
@@ -57,16 +56,7 @@ export function useRevolutDiscovery({ onStart, onFinished }: RevolutDiscoveryOpt
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the running dep is the trigger; the rest is read on purpose
   }, [progress.data?.running, isSyncing])
 
-  function startDiscovery() {
-    setErrorMsg(null)
-    onStart()
-    startSync.mutate(undefined, {
-      onSuccess: () => setIsSyncing(true),
-      onError: (err: unknown) => setErrorMsg(formatApiError(err, t), extractTypedErrorCode(err)),
-    })
-  }
-
-  /** Attaches to a discovery job already started by the backend (e.g. Desktop WebView login). */
+  /** Attaches to a discovery job already started by the backend (after the remote-browser sign-in). */
   function attachDiscovery() {
     setErrorMsg(null)
     onStart()
@@ -81,8 +71,6 @@ export function useRevolutDiscovery({ onStart, onFinished }: RevolutDiscoveryOpt
     setErrorMsg,
     isSyncing,
     progress,
-    startPending: startSync.isPending,
-    startDiscovery,
     attachDiscovery,
   }
 }
@@ -121,7 +109,7 @@ function formatWebviewError(t: (key: string) => string, err: unknown): string {
 }
 
 /**
- * Drives the Picsou Desktop native OS WebView login flow for Revolut:
+ * Drives the remote-browser login flow for Revolut:
  * opens the OS window on app.revolut.com, polls status until DONE/SYNCING, and hands off
  * smoothly to the standard Revolut discovery flow.
  */

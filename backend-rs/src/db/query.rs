@@ -1,15 +1,12 @@
-//! Unified dual-engine query builders (`DbQuery`, `DbQueryAs`, `DbQueryScalar`) and the
+//! Query builders (`DbQuery`, `DbQueryAs`, `DbQueryScalar`) and the
 //! [`DbExec`] executor trait.
 
 use std::marker::PhantomData;
 
-use futures::future::BoxFuture;
-use sqlx::pool::PoolConnection;
-use sqlx::{PgConnection, PgPool, Postgres, Transaction};
-
 use super::args::{DbArgs, DbBind};
 use super::row::{DbDecode, DbFromRow, DbRow};
 use super::{Db, DbConn, DbHandle, DbTx};
+use futures::future::BoxFuture;
 
 /// Result metadata returned by [`DbQuery::execute`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -27,14 +24,11 @@ impl DbQueryResult {
     }
 }
 
-/// Unified database executor implemented for `&Db`, `&PgPool`, `&mut DbTx<'_>`, `&mut DbConn`,
-/// `&mut PgConnection`, and `&mut sqlx::Transaction<'_, Postgres>`.
+/// Database executor implemented for `&Db`, `&mut DbTx<'_>`, `&mut DbConn` and `&mut DbHandle`.
 ///
 /// Repository functions accept `exec: impl DbExec<'_>` (for single-statement helpers) or `&Db` /
 /// `&mut DbTx<'_>` (for multi-statement helpers).
 pub trait DbExec<'e>: Send {
-    fn is_sqlite(&self) -> bool;
-
     fn fetch_all_raw<'f>(
         self,
         sql: &'f str,
@@ -66,168 +60,9 @@ pub trait DbExec<'e>: Send {
     ) -> BoxFuture<'f, Result<DbQueryResult, sqlx::Error>>
     where
         Self: 'f;
-}
-
-macro_rules! impl_pg_exec {
-    ($ty:ty, $($lt:lifetime),+ $(,)?) => {
-        impl<$($lt),+> DbExec<'e> for $ty {
-            fn is_sqlite(&self) -> bool {
-                false
-            }
-
-            fn fetch_all_raw<'f>(
-                self,
-                sql: &'f str,
-                args: DbArgs,
-            ) -> BoxFuture<'f, Result<Vec<DbRow>, sqlx::Error>>
-            where
-                Self: 'f,
-            {
-                Box::pin(async move {
-                    let pg_args = args.into_pg()?;
-                    let rows = sqlx::query_with(sqlx::AssertSqlSafe(sql), pg_args)
-                        .fetch_all(self)
-                        .await?;
-                    Ok(rows.into_iter().map(DbRow::Postgres).collect())
-                })
-            }
-
-            fn fetch_optional_raw<'f>(
-                self,
-                sql: &'f str,
-                args: DbArgs,
-            ) -> BoxFuture<'f, Result<Option<DbRow>, sqlx::Error>>
-            where
-                Self: 'f,
-            {
-                Box::pin(async move {
-                    let pg_args = args.into_pg()?;
-                    let row = sqlx::query_with(sqlx::AssertSqlSafe(sql), pg_args)
-                        .fetch_optional(self)
-                        .await?;
-                    Ok(row.map(DbRow::Postgres))
-                })
-            }
-
-            fn fetch_one_raw<'f>(
-                self,
-                sql: &'f str,
-                args: DbArgs,
-            ) -> BoxFuture<'f, Result<DbRow, sqlx::Error>>
-            where
-                Self: 'f,
-            {
-                Box::pin(async move {
-                    let pg_args = args.into_pg()?;
-                    let row = sqlx::query_with(sqlx::AssertSqlSafe(sql), pg_args)
-                        .fetch_one(self)
-                        .await?;
-                    Ok(DbRow::Postgres(row))
-                })
-            }
-
-            fn execute_raw<'f>(
-                self,
-                sql: &'f str,
-                args: DbArgs,
-            ) -> BoxFuture<'f, Result<DbQueryResult, sqlx::Error>>
-            where
-                Self: 'f,
-            {
-                Box::pin(async move {
-                    let pg_args = args.into_pg()?;
-                    let res = sqlx::query_with(sqlx::AssertSqlSafe(sql), pg_args)
-                        .execute(self)
-                        .await?;
-                    Ok(DbQueryResult::new(res.rows_affected()))
-                })
-            }
-        }
-    };
-}
-
-impl_pg_exec!(&'e PgPool, 'e);
-impl_pg_exec!(&'e mut PgConnection, 'e);
-
-impl<'e, 'tx> DbExec<'e> for &'e mut Transaction<'tx, Postgres> {
-    fn is_sqlite(&self) -> bool {
-        false
-    }
-
-    fn fetch_all_raw<'f>(
-        self,
-        sql: &'f str,
-        args: DbArgs,
-    ) -> BoxFuture<'f, Result<Vec<DbRow>, sqlx::Error>>
-    where
-        Self: 'f,
-    {
-        Box::pin(async move {
-            let pg_args = args.into_pg()?;
-            let rows = sqlx::query_with(sqlx::AssertSqlSafe(sql), pg_args)
-                .fetch_all(&mut **self)
-                .await?;
-            Ok(rows.into_iter().map(DbRow::Postgres).collect())
-        })
-    }
-
-    fn fetch_optional_raw<'f>(
-        self,
-        sql: &'f str,
-        args: DbArgs,
-    ) -> BoxFuture<'f, Result<Option<DbRow>, sqlx::Error>>
-    where
-        Self: 'f,
-    {
-        Box::pin(async move {
-            let pg_args = args.into_pg()?;
-            let row = sqlx::query_with(sqlx::AssertSqlSafe(sql), pg_args)
-                .fetch_optional(&mut **self)
-                .await?;
-            Ok(row.map(DbRow::Postgres))
-        })
-    }
-
-    fn fetch_one_raw<'f>(
-        self,
-        sql: &'f str,
-        args: DbArgs,
-    ) -> BoxFuture<'f, Result<DbRow, sqlx::Error>>
-    where
-        Self: 'f,
-    {
-        Box::pin(async move {
-            let pg_args = args.into_pg()?;
-            let row = sqlx::query_with(sqlx::AssertSqlSafe(sql), pg_args)
-                .fetch_one(&mut **self)
-                .await?;
-            Ok(DbRow::Postgres(row))
-        })
-    }
-
-    fn execute_raw<'f>(
-        self,
-        sql: &'f str,
-        args: DbArgs,
-    ) -> BoxFuture<'f, Result<DbQueryResult, sqlx::Error>>
-    where
-        Self: 'f,
-    {
-        Box::pin(async move {
-            let pg_args = args.into_pg()?;
-            let res = sqlx::query_with(sqlx::AssertSqlSafe(sql), pg_args)
-                .execute(&mut **self)
-                .await?;
-            Ok(DbQueryResult::new(res.rows_affected()))
-        })
-    }
 }
 
 impl<'e> DbExec<'e> for &'e Db {
-    fn is_sqlite(&self) -> bool {
-        Db::is_sqlite(self)
-    }
-
     fn fetch_all_raw<'f>(
         self,
         sql: &'f str,
@@ -237,7 +72,6 @@ impl<'e> DbExec<'e> for &'e Db {
         Self: 'f,
     {
         match self {
-            Db::Postgres(pool) => pool.fetch_all_raw(sql, args),
             Db::Sqlite(sq) => Box::pin(async move {
                 let rows = sq.fetch_all(sql, args.into_sqlite()).await?;
                 Ok(rows.into_iter().map(DbRow::Sqlite).collect())
@@ -254,7 +88,6 @@ impl<'e> DbExec<'e> for &'e Db {
         Self: 'f,
     {
         match self {
-            Db::Postgres(pool) => pool.fetch_optional_raw(sql, args),
             Db::Sqlite(sq) => Box::pin(async move {
                 let row = sq.fetch_optional(sql, args.into_sqlite()).await?;
                 Ok(row.map(DbRow::Sqlite))
@@ -271,7 +104,6 @@ impl<'e> DbExec<'e> for &'e Db {
         Self: 'f,
     {
         match self {
-            Db::Postgres(pool) => pool.fetch_one_raw(sql, args),
             Db::Sqlite(sq) => Box::pin(async move {
                 let row = sq.fetch_one(sql, args.into_sqlite()).await?;
                 Ok(DbRow::Sqlite(row))
@@ -288,7 +120,6 @@ impl<'e> DbExec<'e> for &'e Db {
         Self: 'f,
     {
         match self {
-            Db::Postgres(pool) => pool.execute_raw(sql, args),
             Db::Sqlite(sq) => Box::pin(async move {
                 let n = sq.execute(sql, args.into_sqlite()).await?;
                 Ok(DbQueryResult::new(n))
@@ -298,10 +129,6 @@ impl<'e> DbExec<'e> for &'e Db {
 }
 
 impl<'e, 'tx> DbExec<'e> for &'e mut DbTx<'tx> {
-    fn is_sqlite(&self) -> bool {
-        matches!(self, DbTx::Sqlite(_))
-    }
-
     fn fetch_all_raw<'f>(
         self,
         sql: &'f str,
@@ -311,7 +138,6 @@ impl<'e, 'tx> DbExec<'e> for &'e mut DbTx<'tx> {
         Self: 'f,
     {
         match self {
-            DbTx::Postgres(tx) => tx.fetch_all_raw(sql, args),
             DbTx::Sqlite(tx) => Box::pin(async move {
                 let rows = tx.fetch_all(sql, args.into_sqlite()).await?;
                 Ok(rows.into_iter().map(DbRow::Sqlite).collect())
@@ -328,7 +154,6 @@ impl<'e, 'tx> DbExec<'e> for &'e mut DbTx<'tx> {
         Self: 'f,
     {
         match self {
-            DbTx::Postgres(tx) => tx.fetch_optional_raw(sql, args),
             DbTx::Sqlite(tx) => Box::pin(async move {
                 let row = tx.fetch_optional(sql, args.into_sqlite()).await?;
                 Ok(row.map(DbRow::Sqlite))
@@ -345,7 +170,6 @@ impl<'e, 'tx> DbExec<'e> for &'e mut DbTx<'tx> {
         Self: 'f,
     {
         match self {
-            DbTx::Postgres(tx) => tx.fetch_one_raw(sql, args),
             DbTx::Sqlite(tx) => Box::pin(async move {
                 let row = tx.fetch_one(sql, args.into_sqlite()).await?;
                 Ok(DbRow::Sqlite(row))
@@ -362,7 +186,6 @@ impl<'e, 'tx> DbExec<'e> for &'e mut DbTx<'tx> {
         Self: 'f,
     {
         match self {
-            DbTx::Postgres(tx) => tx.execute_raw(sql, args),
             DbTx::Sqlite(tx) => Box::pin(async move {
                 let n = tx.execute(sql, args.into_sqlite()).await?;
                 Ok(DbQueryResult::new(n))
@@ -372,10 +195,6 @@ impl<'e, 'tx> DbExec<'e> for &'e mut DbTx<'tx> {
 }
 
 impl<'e> DbExec<'e> for &'e mut DbConn {
-    fn is_sqlite(&self) -> bool {
-        matches!(self, DbConn::Sqlite(_))
-    }
-
     fn fetch_all_raw<'f>(
         self,
         sql: &'f str,
@@ -385,7 +204,6 @@ impl<'e> DbExec<'e> for &'e mut DbConn {
         Self: 'f,
     {
         match self {
-            DbConn::Postgres(conn) => (&mut **conn).fetch_all_raw(sql, args),
             DbConn::Sqlite(conn) => Box::pin(async move {
                 let rows = conn.fetch_all(sql, args.into_sqlite()).await?;
                 Ok(rows.into_iter().map(DbRow::Sqlite).collect())
@@ -402,7 +220,6 @@ impl<'e> DbExec<'e> for &'e mut DbConn {
         Self: 'f,
     {
         match self {
-            DbConn::Postgres(conn) => (&mut **conn).fetch_optional_raw(sql, args),
             DbConn::Sqlite(conn) => Box::pin(async move {
                 let row = conn.fetch_optional(sql, args.into_sqlite()).await?;
                 Ok(row.map(DbRow::Sqlite))
@@ -419,7 +236,6 @@ impl<'e> DbExec<'e> for &'e mut DbConn {
         Self: 'f,
     {
         match self {
-            DbConn::Postgres(conn) => (&mut **conn).fetch_one_raw(sql, args),
             DbConn::Sqlite(conn) => Box::pin(async move {
                 let row = conn.fetch_one(sql, args.into_sqlite()).await?;
                 Ok(DbRow::Sqlite(row))
@@ -436,7 +252,6 @@ impl<'e> DbExec<'e> for &'e mut DbConn {
         Self: 'f,
     {
         match self {
-            DbConn::Postgres(conn) => (&mut **conn).execute_raw(sql, args),
             DbConn::Sqlite(conn) => Box::pin(async move {
                 let n = conn.execute(sql, args.into_sqlite()).await?;
                 Ok(DbQueryResult::new(n))
@@ -445,61 +260,7 @@ impl<'e> DbExec<'e> for &'e mut DbConn {
     }
 }
 
-impl<'e> DbExec<'e> for &'e mut PoolConnection<Postgres> {
-    fn is_sqlite(&self) -> bool {
-        false
-    }
-
-    fn fetch_all_raw<'f>(
-        self,
-        sql: &'f str,
-        args: DbArgs,
-    ) -> BoxFuture<'f, Result<Vec<DbRow>, sqlx::Error>>
-    where
-        Self: 'f,
-    {
-        (&mut **self).fetch_all_raw(sql, args)
-    }
-
-    fn fetch_optional_raw<'f>(
-        self,
-        sql: &'f str,
-        args: DbArgs,
-    ) -> BoxFuture<'f, Result<Option<DbRow>, sqlx::Error>>
-    where
-        Self: 'f,
-    {
-        (&mut **self).fetch_optional_raw(sql, args)
-    }
-
-    fn fetch_one_raw<'f>(
-        self,
-        sql: &'f str,
-        args: DbArgs,
-    ) -> BoxFuture<'f, Result<DbRow, sqlx::Error>>
-    where
-        Self: 'f,
-    {
-        (&mut **self).fetch_one_raw(sql, args)
-    }
-
-    fn execute_raw<'f>(
-        self,
-        sql: &'f str,
-        args: DbArgs,
-    ) -> BoxFuture<'f, Result<DbQueryResult, sqlx::Error>>
-    where
-        Self: 'f,
-    {
-        (&mut **self).execute_raw(sql, args)
-    }
-}
-
 impl<'e, 'h> DbExec<'e> for &'e mut DbHandle<'h> {
-    fn is_sqlite(&self) -> bool {
-        DbHandle::is_sqlite(self)
-    }
-
     fn fetch_all_raw<'f>(
         self,
         sql: &'f str,
@@ -509,7 +270,6 @@ impl<'e, 'h> DbExec<'e> for &'e mut DbHandle<'h> {
         Self: 'f,
     {
         match self {
-            DbHandle::Postgres(conn) => (&mut **conn).fetch_all_raw(sql, args),
             DbHandle::Sqlite(handle) => Box::pin(async move {
                 let rows = handle.fetch_all(sql, args.into_sqlite()).await?;
                 Ok(rows.into_iter().map(DbRow::Sqlite).collect())
@@ -527,7 +287,6 @@ impl<'e, 'h> DbExec<'e> for &'e mut DbHandle<'h> {
         Self: 'f,
     {
         match self {
-            DbHandle::Postgres(conn) => (&mut **conn).fetch_optional_raw(sql, args),
             DbHandle::Sqlite(handle) => Box::pin(async move {
                 let row = handle.fetch_optional(sql, args.into_sqlite()).await?;
                 Ok(row.map(DbRow::Sqlite))
@@ -545,7 +304,6 @@ impl<'e, 'h> DbExec<'e> for &'e mut DbHandle<'h> {
         Self: 'f,
     {
         match self {
-            DbHandle::Postgres(conn) => (&mut **conn).fetch_one_raw(sql, args),
             DbHandle::Sqlite(handle) => Box::pin(async move {
                 let row = handle.fetch_one(sql, args.into_sqlite()).await?;
                 Ok(DbRow::Sqlite(row))
@@ -563,7 +321,6 @@ impl<'e, 'h> DbExec<'e> for &'e mut DbHandle<'h> {
         Self: 'f,
     {
         match self {
-            DbHandle::Postgres(conn) => (&mut **conn).execute_raw(sql, args),
             DbHandle::Sqlite(handle) => Box::pin(async move {
                 let n = handle.execute(sql, args.into_sqlite()).await?;
                 Ok(DbQueryResult::new(n))

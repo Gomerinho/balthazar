@@ -323,13 +323,7 @@ A choice from a list is an Astryx `Selector`, with `presentation="adaptive"` so 
 
 The `shadcn` CLI has no make target: run it with `bunx shadcn` from `frontend/`.
 
-Develop, test and format through `make dev`, `make test-frontend`, `make test-e2e` and `make format`
-(Prettier), listed in [`CONTRIBUTING.md`](../../CONTRIBUTING.md#commands). Vitest picks up
-`src/**/*.{test,spec}.{ts,tsx}`, Playwright `e2e/*.spec.ts`.
-
-Vitest and Playwright both claim the `.spec.ts` extension, so `vitest.config.ts`
-scopes `include` to `src/` — otherwise `vitest run` would try to execute the Playwright
-e2e specs (which need a browser) and fail. Keep unit tests under `src/`, e2e under `e2e/`.
+Develop and format through `make dev` and `make format` (Prettier).
 
 ## Don'ts
 

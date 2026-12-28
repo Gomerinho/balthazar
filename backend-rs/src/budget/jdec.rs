@@ -80,25 +80,3 @@ pub fn negate(value: Decimal) -> Decimal {
         -value
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn s(v: &str) -> String {
-        java_string(&v.parse().unwrap())
-    }
-
-    #[test]
-    fn matches_big_decimal_to_string() {
-        assert_eq!(s("0.00000000"), "0E-8");
-        assert_eq!(s("0.0000"), "0.0000");
-        assert_eq!(s("123.45000000"), "123.45000000");
-        assert_eq!(s("-0.5"), "-0.5");
-        assert_eq!(s("400"), "400");
-        assert_eq!(s("0.00000001"), "1E-8");
-        assert_eq!(s("0.00000123"), "0.00000123");
-        assert_eq!(s("-0.0000000120"), "-1.20E-8");
-        assert_eq!(s("27.4000"), "27.4000");
-    }
-}

@@ -6,7 +6,7 @@ import { Input } from '@/components/ui/input'
 type SecretInputProps = Omit<React.ComponentProps<typeof Input>, 'type'>
 
 /**
- * A password field with the show/hide toggle used by the login form and the desktop lock.
+ * A password field with the show/hide toggle used by the login form.
  * Autofill and spellcheck stay off: it holds secrets the browser must not keep.
  */
 export function SecretInput({ className, ...props }: SecretInputProps) {

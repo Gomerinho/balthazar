@@ -30,7 +30,6 @@ import {
   useUncategorized,
 } from '@/features/budget/hooks'
 import { useAuthStore } from '@/stores/auth-store'
-import { selectIsAdvancedMode, useAppStore } from '@/stores/app-store'
 import { buildBackState } from '@/lib/back-navigation'
 import { localeFromLanguage } from '@/lib/utils'
 import { extractErrorMessage } from '@/lib/errors'
@@ -164,8 +163,6 @@ export function CategorizeTab({ leading }: { leading?: ReactNode }) {
   const navigate = useNavigate()
   const location = useLocation()
   const isAdmin = useAuthStore((s) => s.user?.role === 'ADMIN')
-  const isAdvancedMode = useAppStore(selectIsAdvancedMode)
-  const setAdvancedMode = useAppStore((s) => s.setAdvancedMode)
   const { data: txs, isLoading, isError, refetch } = useUncategorized()
   const { data: categories } = useCategories()
   const { data: settings } = useBudgetSettings()
@@ -354,27 +351,13 @@ export function CategorizeTab({ leading }: { leading?: ReactNode }) {
       icon: <Icon icon={SlidersHorizontal} />,
       onClick: () => navigate(`${BUDGET_SETTINGS_PATH}#rules`),
     },
-    ...(isAdmin && isAdvancedMode
+    ...(isAdmin
       ? [
           { type: 'divider' as const },
           {
             label: canRunAi ? t('budget.categorize.aiSettings') : t('budget.categorize.configureAi'),
             icon: <Icon icon={GearSix} />,
             onClick: () => navigate(settingsPath('ai'), { state: buildBackState(location) }),
-          },
-        ]
-      : []),
-    ...(isAdmin && !isAdvancedMode && !canRunAi
-      ? [
-          { type: 'divider' as const },
-          {
-            label: t('budget.categorize.enableAdvancedMode'),
-            description: t('budget.categorize.enableAdvancedModeHint'),
-            icon: <Icon icon={GearSix} />,
-            onClick: () => {
-              setAdvancedMode(true)
-              navigate(settingsPath('ai'), { state: buildBackState(location) })
-            },
           },
         ]
       : []),

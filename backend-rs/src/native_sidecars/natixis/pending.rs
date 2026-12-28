@@ -183,9 +183,4 @@ impl PendingStore {
         let cutoff = self.cutoff();
         Self::sweep_locked(&mut self.lock(), cutoff);
     }
-
-    #[cfg(test)]
-    pub fn len(&self) -> usize {
-        self.lock().parked.len()
-    }
 }

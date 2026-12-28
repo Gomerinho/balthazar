@@ -149,12 +149,3 @@ pub async fn count<'e>(db: impl DbExec<'e>) -> Result<i64, sqlx::Error> {
         .fetch_one(db)
         .await
 }
-
-/// Earliest created active user — used by local Desktop Mode auto-login.
-pub async fn find_primary_active<'e>(db: impl DbExec<'e>) -> Result<Option<AppUser>, sqlx::Error> {
-    let sql = format!("{SELECT} WHERE u.is_activated = true ORDER BY u.id ASC LIMIT 1");
-    Ok(crate::db::query_as::<Row>(&sql)
-        .fetch_optional(db)
-        .await?
-        .map(Into::into))
-}

@@ -13,7 +13,6 @@ import { archiveCodeKey, ARCHIVE_MIN_PASSPHRASE_CHARS, passphraseLength } from '
 import { formatSsoApiError } from '@/features/sso/errors'
 import { useSignInMethods } from '@/features/sso/hooks'
 import { formatApiError, getErrorCode, getErrorStatus } from '@/lib/errors'
-import { useAppStore } from '@/stores/app-store'
 import { ReauthPanel } from './ReauthPanel'
 import { SecurityDialog } from './SecurityDialog'
 import { CodeField, FieldToggle, PasswordField } from '@/components/shared/AuthFields'
@@ -21,10 +20,7 @@ import { CodeField, FieldToggle, PasswordField } from '@/components/shared/AuthF
 /**
  * Downloads the encrypted archive of the whole instance (`.picsou-archive`), to move it to
  * another install. Same proof as the data export: the current password (or the TOTP code when
- * 2FA is on), or an IdP confirmation for a password-less account (ReauthPanel). The desktop app
- * without its password lock asks for nothing first: the window stands for the proof of the
- * account it signs in itself. Any other client of that account has no password to type, so the
- * dialog sends the user to the lock card instead of asking for one.
+ * 2FA is on), or an IdP confirmation for a password-less account (ReauthPanel).
  *
  * The archive passphrase is typed twice, lives in this component's state only and is gone when
  * the dialog closes. It cannot be recovered: nothing on the server keeps it.
@@ -62,14 +58,9 @@ function ExportArchiveForm({ resumed, close }: { resumed: boolean; close: () => 
   const [attempted, setAttempted] = useState(false)
   const [reauthConfirmed, setReauthConfirmed] = useState(resumed)
   const [reauthExpired, setReauthExpired] = useState(false)
-  const [windowRefused, setWindowRefused] = useState(false)
   const passwordless = signInMethods.data?.hasPassword === false
-  const desktopUnlocked = useAppStore((s) => s.desktopMode && !s.desktopLockEnabled)
-  const asksCredentials = !passwordless && !(desktopUnlocked && !windowRefused)
+  const asksCredentials = !passwordless
   const usesCode = mfaStatus?.enabled === true
-  // The window did not vouch for this session: a password is asked, and the quick-start account
-  // has none anyone knows, so the lock has to set one first.
-  const needsLock = desktopUnlocked && windowRefused
   const step = signInMethods.isPending
     ? 'loading'
     : !signInMethods.data
@@ -114,9 +105,6 @@ function ExportArchiveForm({ resumed, close }: { resumed: boolean; close: () => 
         // The proof expired before the archive was built.
         setReauthConfirmed(false)
         setReauthExpired(true)
-      } else if (status === 401 && !asksCredentials) {
-        // Not the account the app signs in itself: its password is asked, or has to be set.
-        setWindowRefused(true)
       } else if (status === 401) setError(t('settings.exportInvalidCredentials'))
       else if (status === 429) setError(t('settings.archive.rateLimited'))
       else if (code === 'EXPORT_UNAVAILABLE') setError(t('settings.archive.unavailable'))
@@ -211,8 +199,6 @@ function ExportArchiveForm({ resumed, close }: { resumed: boolean; close: () => 
         ) : (
           <PasswordField label={t('settings.currentPassword')} value={password} onChange={setPassword} error={credentialsError} />
         ))}
-
-        {needsLock && <Banner status="error" title={t('settings.archive.needsLock')} role="alert" />}
       </DialogLayout>
     </form>
   )

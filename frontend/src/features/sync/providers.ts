@@ -226,7 +226,7 @@ export const sidecarProviders = {
     queryKey: syncKeys.amex(),
     refreshOnSuccess: PORTFOLIO_VIEWS,
     getStatus: () => amexApi.getStatus(),
-    // The login only runs in the remote browser (Docker) or the Desktop WebView: the panel requires these two.
+    // The login only runs in the remote browser: the panel requires these two.
     initiate: neverInitiated,
     complete: neverCompletedAmex,
     sync: () => amexApi.sync(),

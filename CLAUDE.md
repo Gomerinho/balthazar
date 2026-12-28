@@ -1,58 +1,43 @@
 # Picsou
 
-Self-hosted personal-finance dashboard: Rust backend (`backend-rs/`), React frontend (`frontend/`),
-Python bank sidecars (`services/`), Tauri desktop shell (`desktop/`), Helm chart (`charts/picsou`).
+Self-hosted personal-finance web app: Rust backend (`backend-rs/`), React frontend (`frontend/`),
+Python bank sidecars (`services/`), Helm chart (`charts/picsou`). Its own project since 2026-12:
+nothing is merged from the original one. Web only, SQLite only, and no automated tests, by choice of
+the maintainer: do not add any back without being asked.
 
-`make help` lists one target per task, run from the repository root. Lints, the type checker and
-the guard tests (`frontend/src/conventions.test.ts`, `frontend/src/design-guardrails.test.ts`,
-`.github/tests/test_repo_conventions.py` through `make test-repo`,
-`backend-rs/tests/integration/foundation/`) enforce the mechanical rules. This file holds only what they cannot check.
+## Checks
 
-## Fast loop (this fork ships the web server only)
-
-- New worktree: `make warm` first. While coding: `cargo test --test integration <module>::` with
-  `PICSOU_TEST_DB=sqlite`. Before committing: `make check` (`TEST=` filters).
-- `make test-db` then `make test-backend` for a change to SQL, migrations or `src/db/`.
-- Skip `desktop/`, `charts/` and the sidecar images unless the change touches them. Frontend:
-  `vitest related --run <files>` while coding, the full suite once at the end.
+- `make lint-backend` for a Rust change, `make lint-frontend` for a frontend one, both with
+  `make check`. New worktree: `make warm` first.
+- Nothing else catches a mistake: run the app (`make dev`) and use the screen or call the route you
+  changed, its failure case included, before you say it works. Say what you did not try.
+- A new SQLite migration (`make new-migration NAME=x`) runs on a copy of a database with data in it.
+  Never edit one that shipped: installs refuse a changed checksum.
 - Never share a cargo target folder between worktrees: cargo can run another one's binary.
-  Why: `docs/decisions/2026-12-26-fast-local-builds.md`.
 
-## Before you code
+## Judgment the lints cannot make
 
-- Read the feature note in `docs/features/` for the area you touch, and check `docs/decisions/`
-  before proposing an alternative that an ADR already rejected. `docs/INDEX.md` lists both
-  (`make docs-index` adds the notes merged since the last release).
-- Backend, frontend, API, errors, database, tests: `docs/conventions/`. UI: `DESIGN.md` first;
-  product questions: `PRODUCT.md`.
-
-## Judgment the checks cannot make
-
-- Every behaviour change has a test that fails without it. Backend tests go through the API with
-  `TestApp` and run on both engines; time comes from the injected clock.
 - Scope every query by the member `Auth` gives. A second member must never read the first one's data.
-- Bank connectors: synthetic fixtures only. Never commit real account data, sessions, tokens,
-  screenshots or logs.
-- No real personal or financial data anywhere: commits and their messages, pull request titles,
-  descriptions and review comments, issues, fixtures, test names, docs. That covers amounts, dates
-  tied to a person, names, addresses, IBANs, account numbers, tokens and infrastructure (IPs,
-  hostnames, machine paths). Use obviously fake or round placeholders, and grep your diff for
-  numbers and dates taken from real accounts before pushing. If any was pushed or posted, stop and
-  tell the maintainer, who runs the cleanup; a fix-up commit is not enough. A leaked token or
-  credential is revoked or rotated first, since no cleanup invalidates it. If the data reached a
-  commit, the history is rewritten and GitHub Support purges the cached commits. Pull request and
-  issue titles, descriptions and comments (bots included) that contain or once contained the data
-  are edited or deleted, and their edit history is deleted.
-- Never weaken a lint, a test or a guard to make a change pass. Changing a rule is a pull request
-  of its own, never part of the diff it would excuse.
+- Time comes from the injected clock (`clippy.toml` refuses the real one).
+- Never hold a SQLite write transaction across a network call: there is one writer.
+- Amounts are `Decimal` in Rust and go through `CurrencyDisplay` or `useMoney()` on screen, which
+  privacy mode masks. New text goes in all four locales.
 - Fix the whole bug class, not only the reported line: find the other callers first.
+- Never weaken a lint to make a change pass.
+- UI: `DESIGN.md`. Why something is the way it is: `docs/features/`, `docs/decisions/`.
 
-## After you code
+## Personal data
 
-- Update the feature note the change touches, in English, in the same pull request; an
-  architectural choice gets an ADR (`docs/templates/`, or the `/decision` and `/document` commands).
-- Pull requests follow [`CONTRIBUTING.md`](CONTRIBUTING.md#before-you-open-a-pull-request): one
-  concern, about 600 changed lines, a `changelog.d/` fragment for a user-visible change, a schema
-  change as a new migration numbered with `make new-migration`, and your whole diff reviewed by a
-  reviewer agent before each push, its findings in the description.
-- Releases are for maintainers: [`CONTRIBUTING.md`](CONTRIBUTING.md#releases).
+- Never commit real account data, sessions, tokens, screenshots or logs.
+- No real personal or financial data anywhere: commits and their messages, pull request titles,
+  descriptions and review comments, issues, docs. That covers amounts, dates tied to a person,
+  names, addresses, IBANs, account numbers, tokens and infrastructure (IPs, hostnames, machine
+  paths). Use obviously fake or round placeholders, and grep your diff for numbers and dates taken
+  from real accounts before pushing. If any was pushed or posted, stop and tell the maintainer, who
+  runs the cleanup; a fix-up commit is not enough. A leaked token or credential is revoked or
+  rotated first, since no cleanup invalidates it. If the data reached a commit, the history is
+  rewritten and GitHub Support purges the cached commits. Pull request and issue titles,
+  descriptions and comments (bots included) that contain or once contained the data are edited or
+  deleted, and their edit history is deleted.
+
+A user-visible change gets a `changelog.d/` fragment.

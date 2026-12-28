@@ -1,6 +1,4 @@
-//! LouveConnectionRepository: the member's louve_connection row. Locked reads bound their wait
-//! with SET LOCAL lock_timeout (five seconds, the rest of the transaction included), so slow
-//! refreshes cannot pile up waiters that each hold a pooled connection.
+//! LouveConnectionRepository: the member's louve_connection row.
 
 use chrono::{DateTime, Utc};
 
@@ -46,11 +44,6 @@ pub async fn lock_by_member(
     conn: &mut DbHandle<'_>,
     member_id: i64,
 ) -> sqlx::Result<Option<Connection>> {
-    if !conn.is_sqlite() {
-        db::query("SET LOCAL lock_timeout = '5s'")
-            .execute(&mut *conn)
-            .await?;
-    }
     db::query_as(&format!(
         "SELECT {COLUMNS} FROM louve_connection WHERE member_id = $1 FOR UPDATE"
     ))

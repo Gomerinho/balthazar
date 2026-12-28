@@ -24,7 +24,7 @@ export interface AccountsExportRequest {
 
 export interface ArchiveExportRequest {
   passphrase: string
-  /** Omitted when a `reauth_proof` cookie, or the desktop window's gate, authorizes the export. */
+  /** Omitted when a `reauth_proof` cookie, authorizes the export. */
   reAuth?: {
     password?: string | null
     totpCode?: string | null

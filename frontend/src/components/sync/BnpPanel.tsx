@@ -1,9 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import { Bank, DeviceMobile } from '@phosphor-icons/react'
 import { useTranslation } from "react-i18next"
-import { Button } from "@astryxdesign/core/Button"
 import { Field } from "@astryxdesign/core/Field"
-import { Icon } from "@astryxdesign/core/Icon"
 import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl"
 import { Text } from "@astryxdesign/core/Text"
 import { Token } from "@astryxdesign/core/Token"
@@ -50,9 +48,6 @@ type AuthState =
   | "AWAITING_APP"
   | "AWAITING_CODE"
   | "SENDING_CODE"
-  | "WEBVIEW_STARTING"
-  | "WEBVIEW_WAITING"
-  | "WEBVIEW_FETCHING"
   | "ERROR"
 
 /** The bank's password is exactly 6 digits; the sidecar and backend require exactly 6. */
@@ -71,7 +66,6 @@ const LOST_COMPLETION_WAIT_MS = 210_000
 const LOST_COMPLETION_POLL_MS = 3_000
 /** Each poll tick is its own bounded status read; reads may overlap, the first live answer wins. */
 const LOST_COMPLETION_READ_TIMEOUT_MS = 10_000
-const WEBVIEW_POLL_MS = 1_500
 
 /** Ten distinct single digits, or nothing is clickable. */
 function safeKeys(keys: unknown): keys is string[] {
@@ -109,7 +103,6 @@ export function BnpPanel({ onConnected }: BnpPanelProps = {}) {
   // The attempt waiting for the SMS code, and the code being typed (never kept past sending).
   const [codeProcessId, setCodeProcessId] = useState<string | null>(null)
   const [code, setCode] = useState("")
-  const [webviewProcessId, setWebviewProcessId] = useState<string | null>(null)
   const [lostCompletionAt, setLostCompletionAt] = useState<number | null>(null)
   const submitting = useRef(false)
   const notifyConnectedOnSuccess = useRef(false)
@@ -125,7 +118,7 @@ export function BnpPanel({ onConnected }: BnpPanelProps = {}) {
   const { refetch: refetchStatus } = status
 
   const {
-    error, setError, setLocalError, messageForCode, formatSyncError, formatError,
+    error, setError, setLocalError, formatSyncError, formatError,
     statusError, visibleError, visibleErrorCode, canReportError,
   } = useSidecarErrors("sync.bnp", status)
 
@@ -182,67 +175,9 @@ export function BnpPanel({ onConnected }: BnpPanelProps = {}) {
   if (confirmingDisconnect && !connected && !logout.isPending) {
     setConfirmingDisconnect(false)
   }
-  const webviewSupported = status.data?.webviewLoginSupported === true
   const syncStatus = status.data?.syncStatus ?? "IDLE"
   const isSyncing = syncStatus === "QUEUED" || syncStatus === "RUNNING"
   const requestingSync = sync.isPending || isSyncing
-
-  useEffect(() => {
-    if (!webviewProcessId) return
-    if (authState !== "WEBVIEW_WAITING" && authState !== "WEBVIEW_FETCHING") return
-    let cancelled = false
-    let inFlight = false
-    const timer = setInterval(() => {
-      if (inFlight) return
-      inFlight = true
-      void bnpApi
-        .getWebviewStatus(webviewProcessId)
-        .then((res) => {
-          if (cancelled) return
-          if (res.status === "WAITING_LOGIN") {
-            setAuthState("WEBVIEW_WAITING")
-          } else if (res.status === "FETCHING") {
-            setAuthState("WEBVIEW_FETCHING")
-          } else if (res.status === "SYNCING" || res.status === "DONE") {
-            cancelled = true
-            clearInterval(timer)
-            setWebviewProcessId(null)
-            setError(null)
-            setAuthState("IDLE")
-            firstSyncStarted.current = true
-            notifyConnectedOnSuccess.current = true
-            void refetchStatus()
-          } else if (res.status === "CANCELLED") {
-            cancelled = true
-            clearInterval(timer)
-            setWebviewProcessId(null)
-            setError(null)
-            setAuthState("IDLE")
-          } else if (res.status === "FAILED") {
-            cancelled = true
-            clearInterval(timer)
-            setWebviewProcessId(null)
-            setError(messageForCode(res.errorCode), res.errorCode ?? null)
-            setAuthState("ERROR")
-          }
-        })
-        .catch((value) => {
-          if (cancelled) return
-          cancelled = true
-          clearInterval(timer)
-          setWebviewProcessId(null)
-          setError(formatError(value), extractTypedErrorCode(value))
-          setAuthState("ERROR")
-        })
-        .finally(() => {
-          inFlight = false
-        })
-    }, WEBVIEW_POLL_MS)
-    return () => {
-      cancelled = true
-      clearInterval(timer)
-    }
-  }, [authState, formatError, messageForCode, refetchStatus, setError, t, webviewProcessId])
 
   // A login that finished while the panel was unmounted still needs its first sync queued:
   // the stored session holds no accounts until then. Decided only from a settled, fresh
@@ -452,60 +387,18 @@ export function BnpPanel({ onConnected }: BnpPanelProps = {}) {
     )
   }
 
-  const startWebviewLogin = async () => {
-    if (submitting.current) return
-    submitting.current = true
-    firstSyncStarted.current = false
-    notifyConnectedOnSuccess.current = false
-    setError(null)
-    setAuthState("WEBVIEW_STARTING")
-    try {
-      const result = await bnpApi.startWebview(brand)
-      if (!result.processId) {
-        setError(t("sync.bnp.errors.serverError"), "INTERNAL_ERROR")
-        setAuthState("ERROR")
-        return
-      }
-      setWebviewProcessId(result.processId)
-      setAuthState("WEBVIEW_WAITING")
-    } catch (value) {
-      setError(formatError(value), extractTypedErrorCode(value))
-      setAuthState("ERROR")
-    } finally {
-      submitting.current = false
-    }
-  }
-
-  const cancelWebviewLogin = () => {
-    const pid = webviewProcessId
-    setWebviewProcessId(null)
-    setError(null)
-    setAuthState("IDLE")
-    if (pid) {
-      void bnpApi.cancelWebview(pid).catch(() => {
-        // Best effort: window may already be closed.
-      })
-    }
-  }
-
   if (status.isLoading) return <Text type="supporting" color="secondary">{t("common.loading")}</Text>
 
-  const webviewInProgress =
-    authState === "WEBVIEW_WAITING" || authState === "WEBVIEW_FETCHING"
   const waiting =
     authState === "AWAITING_APP" ||
     authState === "AWAITING_CODE" ||
-    authState === "SENDING_CODE" ||
-    webviewInProgress
+    authState === "SENDING_CODE"
   const keypadUp = authState === "KEYPAD" && pad !== null
   const showForm = !connected && !waiting && !keypadUp
   const pending =
     authState === "SUBMITTING" ||
     authState === "KEYPAD" ||
-    authState === "SENDING_KEYPAD" ||
-    authState === "WEBVIEW_STARTING"
-  const selectedBrandLabel = t(`sync.bnp.brands.${brand}`)
-  const sessionExpired = status.data?.lastSyncError === "SESSION_EXPIRED"
+    authState === "SENDING_KEYPAD"
 
   // BNP Paribas and Hello bank! side by side: one bank's site or the other's.
   const brandChoice = (
@@ -583,40 +476,7 @@ export function BnpPanel({ onConnected }: BnpPanelProps = {}) {
         </>
       )}
 
-      {showForm && webviewSupported && (
-        <ConnectorSection>
-          {brandChoice}
-          <Text type="supporting" color="secondary">{t("sync.bnp.webview.hint")}</Text>
-          <div className="flex">
-            <Button
-              type="button"
-              label={pending
-                ? t("sync.bnp.connecting")
-                : sessionExpired
-                  ? t("sync.bnp.webview.reconnect", { brand: selectedBrandLabel })
-                  : t("sync.bnp.webview.connect", { brand: selectedBrandLabel })}
-              icon={<Icon icon={Bank} />}
-              variant="primary"
-              isLoading={pending}
-              onClick={() => void startWebviewLogin()}
-            />
-          </div>
-        </ConnectorSection>
-      )}
-
-      {!connected && webviewInProgress && (
-        <ConnectorWaiting
-          title={authState === "WEBVIEW_FETCHING"
-            ? t("sync.bnp.webview.fetching")
-            : t("sync.bnp.webview.waiting", { brand: selectedBrandLabel })}
-          hint={authState === "WEBVIEW_WAITING" ? t("sync.bnp.webview.waitingHint") : undefined}
-          action={authState === "WEBVIEW_WAITING" && (
-            <Button type="button" label={t("common.cancel")} variant="secondary" size="sm" onClick={cancelWebviewLogin} />
-          )}
-        />
-      )}
-
-      {showForm && !webviewSupported && (
+      {showForm && (
         <form
           // submit() checks the identifier and shows the bank's translated length limits.
           noValidate

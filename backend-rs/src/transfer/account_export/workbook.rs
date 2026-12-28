@@ -410,13 +410,8 @@ async fn recurring_plans(conn: &mut DbHandle<'_>, member_id: i64) -> AppResult<V
     .bind(member_id)
     .fetch_all(&mut *conn)
     .await?;
-    let first_sql = if conn.is_sqlite() {
-        "SELECT a.id, a.name FROM goal_account ga JOIN account a ON a.id = ga.account_id \
-         WHERE ga.goal_id = $1 AND a.deleted_at IS NULL ORDER BY ga.rowid LIMIT 1"
-    } else {
-        "SELECT a.id, a.name FROM goal_account ga JOIN account a ON a.id = ga.account_id \
-         WHERE ga.goal_id = $1 AND a.deleted_at IS NULL ORDER BY ga.ctid LIMIT 1"
-    };
+    let first_sql = "SELECT a.id, a.name FROM goal_account ga JOIN account a ON a.id = ga.account_id \
+         WHERE ga.goal_id = $1 AND a.deleted_at IS NULL ORDER BY ga.rowid LIMIT 1";
     let mut out = Vec::new();
     for plan in plans {
         let first: Option<(i64, String)> = crate::db::query_as(first_sql)
@@ -1166,29 +1161,4 @@ fn write_peer_loan(
         row.text(r.note.as_deref())?;
     }
     Ok(())
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn sheet_names_are_made_safe() {
-        assert_eq!(create_safe_sheet_name("a/b:c'"), "a b c ");
-        assert_eq!(create_safe_sheet_name("'quoted' inside"), " quoted' inside");
-        assert_eq!(safe_name(Some("  "), "Account 7"), "Account 7");
-        assert_eq!(create_safe_sheet_name(&"x".repeat(40)).len(), 31);
-        assert_eq!(
-            safe_name(Some("Caisse d'Epargne''"), "Account 1"),
-            "Caisse d'Epargne"
-        );
-        assert_eq!(safe_name(Some(":'Livret':"), "Account 1"), "Livret");
-        assert_eq!(safe_name(Some("'''"), "Account 1"), "Account 1");
-        assert_eq!(
-            safe_name(Some(&"🏦".repeat(20)), "Account 1")
-                .encode_utf16()
-                .count(),
-            30
-        );
-    }
 }

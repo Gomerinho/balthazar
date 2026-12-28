@@ -13,7 +13,6 @@ import { Bank, CaretRight, MagnifyingGlass } from '@phosphor-icons/react'
 import { SourceDisc } from '@/components/shared/AddAccountSourceList'
 import { extractErrorMessage, formatApiError, getErrorCode, getErrorDetail } from '@/lib/errors'
 import { useBankCountries, useSearchInstitutions } from '@/features/sync/hooks'
-import { selectIsAdvancedMode, useAppStore } from '@/stores/app-store'
 import { useAuthStore } from '@/stores/auth-store'
 import type { Institution } from '@/types/api'
 import { formatCountryName } from '@/lib/utils'
@@ -58,8 +57,6 @@ export function InstitutionSearch({ onConnect, connecting, layout, initialQuery 
   const { t } = useTranslation()
   const modal = layout === 'modal'
   const isAdmin = useAuthStore((s) => s.user?.role) === 'ADMIN'
-  const isAdvancedMode = useAppStore(selectIsAdvancedMode)
-  const showAdminConfig = isAdmin && isAdvancedMode
   const [searchQuery, setSearchQuery] = useState(initialQuery)
   const [country, setCountry] = useState(DEFAULT_BANK_COUNTRY)
 
@@ -78,7 +75,7 @@ export function InstitutionSearch({ onConnect, connecting, layout, initialQuery 
   // Restricted mode is the admin's setup at Enable Banking, in its own vocabulary ("Control
   // Panel"): it helps the person who configured it, and reads as noise to a member adding a bank,
   // who learns what it means from the error a restricted connection returns.
-  const showRestrictedModeNote = showAdminConfig && countriesLoaded && hasCountries && !enableBankingNotConfigured
+  const showRestrictedModeNote = isAdmin && countriesLoaded && hasCountries && !enableBankingNotConfigured
 
   const {
     data: institutions,
@@ -125,8 +122,8 @@ export function InstitutionSearch({ onConnect, connecting, layout, initialQuery 
         <Banner
           status="warning"
           role="alert"
-          title={t(showAdminConfig ? 'sync.banks.notConfigured' : 'sync.banks.notConfiguredMember')}
-          endContent={showAdminConfig ? (
+          title={t(isAdmin ? 'sync.banks.notConfigured' : 'sync.banks.notConfiguredMember')}
+          endContent={isAdmin ? (
             <Button label={t('sync.banks.configureEnableBanking')} variant="secondary" size="sm" href={settingsPath('integrations')} />
           ) : undefined}
         />

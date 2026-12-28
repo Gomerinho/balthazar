@@ -8,7 +8,6 @@ import { Text } from '@astryxdesign/core/Text'
 import { BoursoBankLogo } from '../components/IntegrationLogos'
 import { SetupHeader } from '../components/SetupHeader'
 import { useBoursoBankHealth } from '@/features/setup/hooks'
-import { useAppStore } from '@/stores/app-store'
 import { useSetupFlowStore } from '@/stores/setup-flow-store'
 import { nextIntegrationRoute } from './navigation'
 
@@ -23,7 +22,6 @@ type Phase = 'checking' | 'ok' | 'ko'
 export function SetupStepBoursoBank() {
   const { t } = useTranslation()
   const navigate = useNavigate()
-  const desktopMode = useAppStore((s) => s.desktopMode)
   const health = useBoursoBankHealth()
   // Pull out the referentially-stable mutate fn so the check callback can
   // depend on it directly — depending on `health.mutate` makes exhaustive-deps
@@ -90,7 +88,7 @@ export function SetupStepBoursoBank() {
           status="error"
           role="alert"
           title={t('setup.bourso.downTitle')}
-          description={detail ?? (desktopMode ? t('setup.bourso.downHintDesktop') : t('setup.bourso.downHint'))}
+          description={detail ?? t('setup.bourso.downHint')}
         />
       )}
 

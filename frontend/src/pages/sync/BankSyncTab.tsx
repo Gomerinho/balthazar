@@ -35,12 +35,6 @@ import {
   useWiseStatus,
 } from '@/features/sync/hooks'
 import { useConnectorError } from '@/features/sync/use-connector-error'
-import {
-  buildEnableBankingCallbackPath,
-  openDesktopEnableBankingAuth,
-  shouldUseDesktopEnableBankingWindow,
-} from '@/features/desktop/enable-banking'
-import { useAppStore } from '@/stores/app-store'
 import { useNoAccountsMessageKey } from '@/features/sync/use-no-accounts-message'
 
 type CallbackStatus = 'completing' | 'done' | 'error'
@@ -113,7 +107,6 @@ export function BankSyncTab({ onOpenWiseJars }: BankSyncTabProps = {}) {
   const [searchParams] = useSearchParams()
   const location = useLocation()
   const navigate = useNavigate()
-  const desktopMode = useAppStore((s) => s.desktopMode)
   const noAccountsKey = useNoAccountsMessageKey()
 
   const [deleteId, setDeleteId] = useState<number | null>(null)
@@ -125,8 +118,6 @@ export function BankSyncTab({ onOpenWiseJars }: BankSyncTabProps = {}) {
   const initiateErr = useConnectorError()
   const retryErr = useConnectorError()
   const [retryingIds, setRetryingIds] = useState<Set<number>>(() => new Set())
-  const [authWindowOpen, setAuthWindowOpen] = useState(false)
-  const [reconnectingWindowId, setReconnectingWindowId] = useState<number | null>(null)
   const handledCode = useRef(sentCodes.get(queryClient) ?? null)
   /** The code this page finds already sent when it starts over: its address has nothing left to say. */
   const spentCode = useRef(sentCodes.get(queryClient) ?? null)
@@ -196,39 +187,19 @@ export function BankSyncTab({ onOpenWiseJars }: BankSyncTabProps = {}) {
   const initiateMutation = useInitiateBankSync()
   const retryMutation = useRetryBankSync()
 
-  async function openAuthLink(
-    authLink: string,
-    onError: (err: unknown) => void,
-    reconnectId?: number,
-  ) {
+  function openAuthLink(authLink: string, onError: (err: unknown) => void) {
     if (!isHttpUrl(authLink)) {
       onError(new Error(t('sync.banks.initiateError')))
       return
     }
-    if (!shouldUseDesktopEnableBankingWindow(desktopMode)) {
-      redirectToAuthLink(authLink)
-      return
-    }
-    setAuthWindowOpen(true)
-    if (reconnectId !== undefined) setReconnectingWindowId(reconnectId)
-    try {
-      const outcome = await openDesktopEnableBankingAuth(authLink)
-      if (outcome.status === 'callback') {
-        navigate(buildEnableBankingCallbackPath(outcome.query), { replace: true })
-      }
-    } catch (err: unknown) {
-      onError(err)
-    } finally {
-      setAuthWindowOpen(false)
-      setReconnectingWindowId(null)
-    }
+    redirectToAuthLink(authLink)
   }
 
   function handleInitiate(institutionId: string, institutionName: string) {
     initiateMutation.mutate({ institutionId, institutionName }, {
       onSuccess: (data) => {
         initiateErr.setError(null)
-        void openAuthLink(data.authLink, (err) => {
+        openAuthLink(data.authLink, (err) => {
           initiateErr.setError(extractErrorMessage(err, t('sync.banks.initiateError')), extractTypedErrorCode(err))
         })
       },
@@ -271,13 +242,9 @@ export function BankSyncTab({ onOpenWiseJars }: BankSyncTabProps = {}) {
       onSuccess: (data) => {
         retryErr.setError(null)
         if (data.authLink) {
-          void openAuthLink(
-            data.authLink,
-            (err) => {
-              retryErr.setError(formatApiError(err, t, 'sync.banks.initiateError'), extractTypedErrorCode(err))
-            },
-            id,
-          )
+          openAuthLink(data.authLink, (err) => {
+            retryErr.setError(formatApiError(err, t, 'sync.banks.initiateError'), extractTypedErrorCode(err))
+          })
         }
       },
       onError: (err: unknown) => {
@@ -372,9 +339,7 @@ export function BankSyncTab({ onOpenWiseJars }: BankSyncTabProps = {}) {
                   const displayStatus = isNoAccounts ? 'NO_ACCOUNTS' : conn.status
                   const statusLabel = t(`sync.connectionStatus.${displayStatus}`, { defaultValue: displayStatus })
                   const isRetrying = retryingIds.has(conn.id)
-                  const isReconnecting =
-                    (reconnectMutation.isPending && reconnectMutation.variables === conn.id) ||
-                    reconnectingWindowId === conn.id
+                  const isReconnecting = reconnectMutation.isPending && reconnectMutation.variables === conn.id
                   const failed = conn.status === 'FAILED' && !isNoAccounts
                   // An expired consent (PSD2 lasts 180 days) only comes back by signing in again.
                   const expired = conn.status === 'EXPIRED'
@@ -468,7 +433,7 @@ export function BankSyncTab({ onOpenWiseJars }: BankSyncTabProps = {}) {
           <InstitutionSearch
             layout="page"
             onConnect={handleInitiate}
-            connecting={initiateMutation.isPending || authWindowOpen}
+            connecting={initiateMutation.isPending}
           />
         </div>
       </Card>

@@ -350,7 +350,6 @@ function AddAccountSteps({ step, onStep, query, onQuery, onClose, onManual, onPr
               initialQuery={bankQuery}
               institution={institution}
               onInstitution={setInstitution}
-              onDone={onClose}
               onBack={back}
             />
           )}

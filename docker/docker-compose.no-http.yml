@@ -13,7 +13,7 @@
 # Why a separate file rather than an env var: Compose cannot vary a service's
 # `ports` by profile, and interpolating a host-address prefix into the port
 # string turns a missing trailing colon into an opaque "invalid published port"
-# that aborts the entire stack — db and tr-auth included.
+# that aborts the entire stack — tr-auth included.
 #
 # `!reset` requires Compose v2.24+. On older versions, comment out the `ports:`
 # block in docker/docker-compose.yml by hand instead.

@@ -1,4 +1,4 @@
-# Every "now" comes from crate::clock, so tests can fix it (docs/conventions/testing.md).
+# Every "now" comes from crate::clock, the one place that reads the time.
 disallowed-methods = [
   { path = "chrono::Utc::now", reason = "read time through state.clock (crate::clock::Clock)" },
   { path = "chrono::Local::now", reason = "read time through state.clock (crate::clock::Clock)" },

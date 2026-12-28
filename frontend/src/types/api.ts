@@ -1207,7 +1207,7 @@ export interface SidecarSessionStatus extends SidecarSyncTimes {
   canReconnect?: boolean
   /** Set by providers whose login form offers to remember the credentials (CORUM). Never the credentials. */
   credentialsRemembered?: boolean
-  /** Present and true on Picsou Desktop where native OS WebView login is available. */
+  /** Present and true when the remote-browser sign-in is available. */
   webviewLoginSupported?: boolean
 }
 
@@ -1226,16 +1226,14 @@ interface SessionExpiry {
 export interface RevolutSessionStatus {
   connected: boolean
   lastSyncedAt: string | null
-  /** Present and true when an interactive login is available: the Desktop WebView or the remote browser. */
+  /** Present and true when the remote-browser sign-in is available. */
   webviewLoginSupported?: boolean
-  /** True in Docker/server remote-browser mode: no quick sync, every sync is a new interactive login. */
-  remoteLogin?: boolean
 }
 
 export interface RevolutWebviewStartResponse {
   processId: string
   status: 'WAITING_LOGIN'
-  /** True when the login runs in a remote browser to show in the tab (Docker), absent on Desktop. */
+  /** True when the login runs in a remote browser to show in the tab. */
   remoteView?: boolean
 }
 
@@ -1485,23 +1483,6 @@ export interface BnpSessionStatus extends SidecarSyncTimes {
   lastSyncError: BnpErrorCode | null
   unsupported: BnpUnsupportedProduct[]
   unsupportedCount: number
-  /** Present and true on Picsou Desktop where native OS WebView login is available. */
-  webviewLoginSupported?: boolean
-}
-
-export interface BnpWebviewStartResponse {
-  processId: string
-  status: 'WAITING_LOGIN'
-}
-
-export interface BnpWebviewStatusResponse {
-  status: 'WAITING_LOGIN' | 'FETCHING' | 'SYNCING' | 'DONE' | 'CANCELLED' | 'FAILED'
-  errorCode?: BnpErrorCode
-  session?: BnpSessionStatus
-}
-
-export interface BnpWebviewCancelResponse {
-  cancelled: boolean
 }
 
 /**
@@ -1688,8 +1669,7 @@ export type AmundiAuthInitResponse = SidecarAuthInitResponse<'APP_PUSH' | 'SMS'>
 // --- American Express ---
 
 /**
- * `autoReconnect` is present only where the remote browser exists (server/Docker, never the
- * desktop app): `true` once the member stored credentials so an expired session logs in again.
+ * `autoReconnect` is present only where the remote browser exists: `true` once the member stored credentials so an expired session logs in again.
  * The login and password are never returned.
  */
 export type AmexSessionStatus = SidecarSessionStatusOf<AmexErrorCode, { autoReconnect?: boolean }>
@@ -1707,7 +1687,7 @@ export type AmexErrorCode =
 export interface AmexWebviewStartResponse {
   processId: string
   status: 'WAITING_LOGIN'
-  /** True when the login runs in a remote browser to show in the panel (Docker), absent on Desktop. */
+  /** True when the login runs in a remote browser to show in the panel. */
   remoteView?: boolean
 }
 

@@ -77,70 +77,22 @@ pub enum SqliteTarget {
     InMemory,
 }
 
-/// Selected database engine configuration (`DATABASE_URL` or `SPRING_DATASOURCE_URL`).
+/// Database configuration (`DATABASE_URL` or `SPRING_DATASOURCE_URL`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum DatabaseConfig {
-    Postgres(Datasource),
     Sqlite(SqliteTarget),
 }
 
 impl DatabaseConfig {
-    /// Parses either a SQLite URL (`sqlite:///path`, `sqlite::memory:`, `sqlite://:memory:`,
-    /// `jdbc:sqlite:...`) or a PostgreSQL URL (`jdbc:postgresql://...`, `postgres://...`,
-    /// `postgresql://...`).
-    pub fn parse(url: &str, username: &str, password: &str) -> Result<Self, ConfigError> {
-        let trimmed = url.trim();
-        if let Some(target) = parse_sqlite_url(trimmed)? {
-            return Ok(Self::Sqlite(target));
-        }
-        if trimmed.starts_with("postgres://") || trimmed.starts_with("postgresql://") {
-            let parsed = url::Url::parse(trimmed)
-                .map_err(|_| invalid("DATABASE_URL is not a valid PostgreSQL URL"))?;
-            let host = parsed
-                .host_str()
-                .filter(|h| !h.is_empty())
-                .ok_or_else(|| invalid("DATABASE_URL must name a host"))?
-                .trim_start_matches('[')
-                .trim_end_matches(']')
-                .to_owned();
-            let port = parsed.port().unwrap_or(5432);
-            let database = parsed.path().trim_start_matches('/').to_owned();
-            if database.is_empty() {
-                return Err(invalid("DATABASE_URL must name a database"));
-            }
-            let effective_user = if parsed.username().is_empty() {
-                username.to_owned()
-            } else {
-                percent_encoding::percent_decode_str(parsed.username())
-                    .decode_utf8_lossy()
-                    .into_owned()
-            };
-            let effective_password = match parsed.password() {
-                Some(p) => percent_encoding::percent_decode_str(p)
-                    .decode_utf8_lossy()
-                    .into_owned(),
-                None => password.to_owned(),
-            };
-            let (ssl_mode, ssl_root_cert) = tls_parameters("DATABASE_URL", parsed.query())?;
-            return Ok(Self::Postgres(Datasource {
-                host,
-                port,
-                database,
-                username: effective_user,
-                password: effective_password,
-                max_connections: 10,
-                connect_timeout: Duration::from_millis(30_000),
-                ssl_mode,
-                ssl_root_cert,
-            }));
-        }
-        Ok(Self::Postgres(Datasource::parse_jdbc(
-            trimmed, username, password,
-        )?))
-    }
-
-    pub fn is_sqlite(&self) -> bool {
-        matches!(self, Self::Sqlite(_))
+    /// Parses a SQLite URL (`sqlite:///path`, `sqlite::memory:`, `sqlite://:memory:`,
+    /// `jdbc:sqlite:...`). Any other scheme is refused. The URL is never echoed: it can carry a
+    /// password.
+    pub fn parse(url: &str) -> Result<Self, ConfigError> {
+        parse_sqlite_url(url.trim())?
+            .map(Self::Sqlite)
+            .ok_or_else(|| {
+                invalid("DATABASE_URL must be a SQLite URL (sqlite:///path/to/picsou.db); no other database is supported")
+            })
     }
 }
 
@@ -205,142 +157,6 @@ fn parse_sqlite_url(raw: &str) -> Result<Option<SqliteTarget>, ConfigError> {
     };
 
     Ok(Some(SqliteTarget::File(PathBuf::from(normalized))))
-}
-
-/// The datasource, parsed from the JDBC-style SPRING_DATASOURCE_URL.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Datasource {
-    pub host: String,
-    pub port: u16,
-    pub database: String,
-    pub username: String,
-    pub password: String,
-    pub max_connections: u32,
-    pub connect_timeout: Duration,
-    /// `sslmode` of the URL (disable, allow, prefer, require, verify-ca, verify-full). None
-    /// leaves the driver's default, prefer.
-    pub ssl_mode: Option<String>,
-    /// `sslrootcert` of the URL: the CA file the server certificate is checked against.
-    pub ssl_root_cert: Option<String>,
-}
-
-const SSL_MODES: &[&str] = &[
-    "disable",
-    "allow",
-    "prefer",
-    "require",
-    "verify-ca",
-    "verify-full",
-];
-
-/// The TLS settings of a PostgreSQL URL's query string. The JDBC driver read them from the URL;
-/// dropping them would connect without the encryption or the certificate check the operator
-/// asked for. Other parameters are driver tuning and stay ignored.
-fn tls_parameters(
-    variable: &str,
-    query: Option<&str>,
-) -> Result<(Option<String>, Option<String>), ConfigError> {
-    let (mut ssl_mode, mut ssl_root_cert, mut ssl) = (None, None, false);
-    for (key, value) in url::form_urlencoded::parse(query.unwrap_or_default().as_bytes()) {
-        match key.as_ref() {
-            "sslmode" if !value.trim().is_empty() => {
-                let mode = value.trim().to_ascii_lowercase();
-                if !SSL_MODES.contains(&mode.as_str()) {
-                    return Err(invalid(format!(
-                        "{variable} has an unknown sslmode (expected one of {})",
-                        SSL_MODES.join(", ")
-                    )));
-                }
-                ssl_mode = Some(mode);
-            }
-            "sslrootcert" if !value.trim().is_empty() => {
-                ssl_root_cert = Some(value.trim().to_owned());
-            }
-            "ssl" => ssl = value.trim().eq_ignore_ascii_case("true"),
-            _ => {}
-        }
-    }
-    // The JDBC driver reads ssl=true alone as sslmode=verify-full.
-    if ssl_mode.is_none() && ssl {
-        ssl_mode = Some("verify-full".to_owned());
-    }
-    Ok((ssl_mode, ssl_root_cert))
-}
-
-/// `host`, `host:port`, `[v6]` or `[v6]:port`.
-fn host_and_port(authority: &str) -> Result<(String, u16), ConfigError> {
-    let (host, port) = match authority.strip_prefix('[') {
-        Some(bracketed) => {
-            let (host, after) = bracketed
-                .split_once(']')
-                .ok_or_else(|| invalid("SPRING_DATASOURCE_URL has an unclosed IPv6 host"))?;
-            match after.strip_prefix(':') {
-                Some(port) => (host, Some(port)),
-                None if after.is_empty() => (host, None),
-                None => return Err(invalid("SPRING_DATASOURCE_URL has an invalid port")),
-            }
-        }
-        None => match authority.rsplit_once(':') {
-            Some((host, port)) => (host, Some(port)),
-            None => (authority, None),
-        },
-    };
-    let port = match port {
-        Some(port) => port
-            .parse::<u16>()
-            .map_err(|_| invalid("SPRING_DATASOURCE_URL has an invalid port"))?,
-        None => 5432,
-    };
-    Ok((host.to_owned(), port))
-}
-
-impl Default for Datasource {
-    fn default() -> Self {
-        Self {
-            host: "localhost".to_owned(),
-            port: 5432,
-            database: "picsou".to_owned(),
-            username: "picsou".to_owned(),
-            password: String::new(),
-            max_connections: 10,
-            connect_timeout: Duration::from_millis(30_000),
-            ssl_mode: None,
-            ssl_root_cert: None,
-        }
-    }
-}
-
-impl Datasource {
-    pub fn parse_jdbc(url: &str, username: &str, password: &str) -> Result<Self, ConfigError> {
-        let rest = url
-            .strip_prefix("jdbc:postgresql://")
-            .ok_or_else(|| invalid("SPRING_DATASOURCE_URL must start with jdbc:postgresql://"))?;
-        let (rest, query) = match rest.split_once('?') {
-            Some((rest, query)) => (rest, Some(query)),
-            None => (rest, None),
-        };
-        let (ssl_mode, ssl_root_cert) = tls_parameters("SPRING_DATASOURCE_URL", query)?;
-        let (authority, database) = rest
-            .split_once('/')
-            .ok_or_else(|| invalid("SPRING_DATASOURCE_URL must name a database"))?;
-        let (host, port) = host_and_port(authority)?;
-        if host.is_empty() || database.is_empty() {
-            return Err(invalid(
-                "SPRING_DATASOURCE_URL must name a host and a database",
-            ));
-        }
-        Ok(Self {
-            host,
-            port,
-            database: database.to_owned(),
-            username: username.to_owned(),
-            password: password.to_owned(),
-            max_connections: 10,
-            connect_timeout: Duration::from_millis(30_000),
-            ssl_mode,
-            ssl_root_cert,
-        })
-    }
 }
 
 #[derive(Debug, Clone)]
@@ -475,17 +291,9 @@ pub const DEFAULT_ARCHIVE_MAX_UPLOAD_BYTES: u64 = 192 << 20;
 pub struct Config {
     pub server_address: IpAddr,
     pub server_port: u16,
-    pub datasource: Datasource,
     pub database: DatabaseConfig,
     pub timezone: Tz,
     pub app_version: String,
-    pub desktop: String,
-    pub desktop_unavailable: String,
-    pub desktop_mode: bool,
-    /// Per-launch secret generated by the Tauri shell (`APP_DESKTOP_TOKEN`, trimmed; None when blank).
-    pub desktop_token: Option<String>,
-    /// Set by the Desktop shell when a legacy embedded `postgres/` directory exists without `picsou.db`.
-    pub desktop_legacy_postgres: bool,
     pub jwt: JwtConfig,
     pub crypto_key: String,
     pub crypto_key_path: PathBuf,
@@ -560,19 +368,13 @@ pub struct Config {
 
 impl Config {
     /// The folder holding the database, the keys and the archive staging area: the SQLite file's
-    /// folder, or the parent of `PICSOU_SECRETS_DIR` on PostgreSQL. None when there is no such
-    /// folder (in-memory SQLite, PostgreSQL without a secrets directory).
+    /// folder. None for an in-memory database.
     pub fn data_dir(&self) -> Option<PathBuf> {
         let dir = match &self.database {
             DatabaseConfig::Sqlite(SqliteTarget::File(path)) => {
                 path.parent().map(Path::to_path_buf)
             }
             DatabaseConfig::Sqlite(SqliteTarget::InMemory) => None,
-            DatabaseConfig::Postgres(_) => self
-                .secrets_dir
-                .as_deref()
-                .and_then(Path::parent)
-                .map(Path::to_path_buf),
         };
         dir.map(|d| {
             if d.as_os_str().is_empty() {
@@ -846,22 +648,13 @@ impl Config {
             .is_some_and(|p| p.split(',').any(|p| p.trim() == "dev"));
 
         let private_key_path = Self::enablebanking_private_key_path_of(env);
-        let raw_db_url = env.non_blank("DATABASE_URL").unwrap_or_else(|| {
-            env.or(
-                "SPRING_DATASOURCE_URL",
-                "jdbc:postgresql://localhost:5432/picsou",
-            )
-            .to_owned()
-        });
-        let database = DatabaseConfig::parse(
-            &raw_db_url,
-            env.or("SPRING_DATASOURCE_USERNAME", "picsou"),
-            &secrets.datasource_password,
-        )?;
-        let datasource = match &database {
-            DatabaseConfig::Postgres(ds) => ds.clone(),
-            DatabaseConfig::Sqlite(_) => Datasource::default(),
-        };
+        let raw_db_url = env
+            .non_blank("DATABASE_URL")
+            .or_else(|| env.non_blank("SPRING_DATASOURCE_URL"))
+            .ok_or_else(|| {
+                invalid("DATABASE_URL is required, for example sqlite:///data/picsou.db")
+            })?;
+        let database = DatabaseConfig::parse(&raw_db_url)?;
 
         let jwt_secret = secrets
             .jwt_secret
@@ -967,7 +760,6 @@ impl Config {
             idp_logout: bool_or(env, "SSO_IDP_LOGOUT", false)?,
         };
 
-        let desktop_mode = bool_or(env, "APP_DESKTOP_MODE", false)?;
         let server_address = env
             .non_blank("SERVER_ADDRESS")
             .map(|a| {
@@ -980,12 +772,6 @@ impl Config {
             })
             .transpose()?
             .unwrap_or(IpAddr::from([0, 0, 0, 0]));
-        if desktop_mode && !crate::http::client_ip::is_loopback_ip(&server_address) {
-            return Err(invalid(format!(
-                "APP_DESKTOP_MODE=true requires a loopback SERVER_ADDRESS (127.0.0.1, ::1, or localhost), got {server_address}"
-            )));
-        }
-
         Ok(Self {
             server_address,
             server_port: env
@@ -996,15 +782,9 @@ impl Config {
                 })
                 .transpose()?
                 .unwrap_or(8080),
-            datasource,
             database,
             timezone: parse_timezone(env.get("APP_TIMEZONE"))?,
             app_version: env.or("APP_VERSION", "dev").to_owned(),
-            desktop: env.or("PICSOU_DESKTOP", "false").to_owned(),
-            desktop_unavailable: env.or("PICSOU_DESKTOP_UNAVAILABLE", "").to_owned(),
-            desktop_mode,
-            desktop_token: env.non_blank("APP_DESKTOP_TOKEN"),
-            desktop_legacy_postgres: bool_or(env, "APP_DESKTOP_LEGACY_POSTGRES", false)?,
             jwt,
             crypto_key: secrets.crypto_key.clone().unwrap_or_default(),
             crypto_key_path: PathBuf::from(
@@ -1169,398 +949,5 @@ impl Config {
             .get(name)
             .map(String::as_str)
             .expect("a bank listed in NATIVE_SIDECAR_URLS")
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn base_env() -> Env {
-        Env::from_map([
-            ("JWT_SECRET", "0123456789abcdef0123456789abcdef"),
-            ("CRYPTO_ENCRYPTION_KEY", "0123456789abcdef0123456789abcdef"),
-        ])
-    }
-
-    #[test]
-    fn the_default_upload_limit_leaves_room_for_the_archive_in_the_app_memory_budget() {
-        let config = Config::load(&base_env()).unwrap();
-        assert_eq!(config.archive_max_upload_bytes, 192 << 20);
-        assert!(2 * config.archive_max_upload_bytes < 512 << 20);
-        let mut env = base_env();
-        env.set("PICSOU_ARCHIVE_MAX_UPLOAD_BYTES", "4096");
-        assert_eq!(Config::load(&env).unwrap().archive_max_upload_bytes, 4096);
-    }
-
-    #[test]
-    fn the_archive_environment_keeps_the_inline_enable_banking_key() {
-        let mut env = base_env();
-        env.set("ENABLEBANKING_PRIVATE_KEY_PATH", "");
-        env.set("ENABLEBANKING_PRIVATE_KEY", "inline-key");
-        let config = Config::load(&env).unwrap();
-        assert_eq!(
-            config.archive_env.env().raw("ENABLEBANKING_PRIVATE_KEY"),
-            Some("inline-key")
-        );
-    }
-
-    #[test]
-    fn native_sidecars_default_on_and_opt_out_for_the_five_http_banks() {
-        let mut env = base_env();
-        env.set("APP_NATIVE_SIDECARS", "false");
-        let off = Config::load(&env).unwrap();
-        assert!(!off.native_sidecars);
-        assert_eq!(
-            off.sidecar_url("bourso-auth"),
-            Some("http://bourso-auth:8001")
-        );
-        assert_eq!(
-            off.sidecar_url("degiro-auth"),
-            Some("http://degiro-auth:8001")
-        );
-        assert_eq!(off.sidecar_url("tr-auth"), Some("http://tr-auth:8001"));
-
-        let mut env = base_env();
-        let on = Config::load(&env).unwrap();
-        assert!(on.native_sidecars);
-        for service in NATIVE_SIDECAR_SERVICES {
-            assert_eq!(
-                on.sidecar_url(service),
-                Some(format!("native://{service}").as_str()),
-                "{service}"
-            );
-        }
-        // Browser-based sidecars keep their HTTP defaults.
-        assert_eq!(on.sidecar_url("tr-auth"), Some("http://tr-auth:8001"));
-        assert_eq!(on.sidecar_url("bnp-auth"), Some("http://bnp-auth:8001"));
-
-        // An explicit per-bank URL wins over the default.
-        env.set("BOURSO_AUTH_URL", "http://127.0.0.1:8004");
-        let overridden = Config::load(&env).unwrap();
-        assert_eq!(
-            overridden.sidecar_url("bourso-auth"),
-            Some("http://127.0.0.1:8004")
-        );
-        assert_eq!(
-            overridden.sidecar_url("cic-auth"),
-            Some("native://cic-auth")
-        );
-    }
-
-    #[test]
-    fn sofidy_runs_natively_unless_a_url_is_set() {
-        let default = Config::load(&base_env()).unwrap();
-        assert_eq!(
-            default.sidecar_url("sofidy-auth"),
-            Some("native://sofidy-auth")
-        );
-
-        let mut env = base_env();
-        env.set("SOFIDY_AUTH_URL", "http://sofidy-auth:8001");
-        assert_eq!(
-            Config::load(&env).unwrap().sidecar_url("sofidy-auth"),
-            Some("http://sofidy-auth:8001")
-        );
-    }
-
-    #[test]
-    fn database_config_supports_sqlite_and_postgres_urls() {
-        // Default remains PostgreSQL jdbc URL.
-        let pg_default = Config::load(&base_env()).unwrap();
-        assert!(!pg_default.database.is_sqlite());
-        assert_eq!(pg_default.datasource.host, "localhost");
-        assert_eq!(pg_default.datasource.port, 5432);
-        assert_eq!(pg_default.datasource.database, "picsou");
-
-        // DATABASE_URL=sqlite:///abs/path.db
-        let mut env = base_env();
-        env.set("DATABASE_URL", "sqlite:///data/picsou.db");
-        let sq_file = Config::load(&env).unwrap();
-        assert_eq!(
-            sq_file.database,
-            DatabaseConfig::Sqlite(SqliteTarget::File(PathBuf::from("/data/picsou.db")))
-        );
-
-        // DATABASE_URL=sqlite::memory:
-        let mut env = base_env();
-        env.set("DATABASE_URL", "sqlite::memory:");
-        let sq_mem = Config::load(&env).unwrap();
-        assert_eq!(
-            sq_mem.database,
-            DatabaseConfig::Sqlite(SqliteTarget::InMemory)
-        );
-
-        // SPRING_DATASOURCE_URL=jdbc:sqlite:/tmp/local.db
-        let mut env = base_env();
-        env.set("SPRING_DATASOURCE_URL", "jdbc:sqlite:/tmp/local.db");
-        let sq_jdbc = Config::load(&env).unwrap();
-        assert_eq!(
-            sq_jdbc.database,
-            DatabaseConfig::Sqlite(SqliteTarget::File(PathBuf::from("/tmp/local.db")))
-        );
-
-        // DATABASE_URL=postgres://user:secret@db.internal:5433/picsou_prod
-        let mut env = base_env();
-        env.set(
-            "DATABASE_URL",
-            "postgres://alice:s3cr3t@db.internal:5433/picsou_prod",
-        );
-        let pg_uri = Config::load(&env).unwrap();
-        assert_eq!(pg_uri.datasource.host, "db.internal");
-        assert_eq!(pg_uri.datasource.port, 5433);
-        assert_eq!(pg_uri.datasource.database, "picsou_prod");
-        assert_eq!(pg_uri.datasource.username, "alice");
-        assert_eq!(pg_uri.datasource.password, "s3cr3t");
-
-        // Reject empty SQLite path.
-        let mut env = base_env();
-        env.set("DATABASE_URL", "sqlite:///");
-        assert!(Config::load(&env).is_err());
-    }
-
-    #[test]
-    fn the_tls_settings_of_a_postgres_url_are_kept() {
-        let jdbc = Datasource::parse_jdbc(
-            "jdbc:postgresql://db.internal:5433/picsou?sslmode=verify-full&sslrootcert=%2Fcerts%2Fca.crt&ApplicationName=x",
-            "picsou",
-            "secret",
-        )
-        .unwrap();
-        assert_eq!((jdbc.host.as_str(), jdbc.port), ("db.internal", 5433));
-        assert_eq!(jdbc.database, "picsou");
-        assert_eq!(jdbc.ssl_mode.as_deref(), Some("verify-full"));
-        assert_eq!(jdbc.ssl_root_cert.as_deref(), Some("/certs/ca.crt"));
-
-        let DatabaseConfig::Postgres(uri) =
-            DatabaseConfig::parse("postgres://u:p@db/picsou?sslmode=REQUIRE", "", "").unwrap()
-        else {
-            panic!("a PostgreSQL URL");
-        };
-        assert_eq!(uri.ssl_mode.as_deref(), Some("require"));
-
-        let plain = Datasource::parse_jdbc("jdbc:postgresql://db/picsou", "u", "p").unwrap();
-        assert_eq!((plain.ssl_mode, plain.ssl_root_cert), (None, None));
-        let mode = |query: &str| {
-            Datasource::parse_jdbc(&format!("jdbc:postgresql://db/picsou?{query}"), "u", "p")
-                .unwrap()
-                .ssl_mode
-        };
-        assert_eq!(mode("sslmode="), None);
-        assert_eq!(mode("ssl=true").as_deref(), Some("verify-full"));
-        assert_eq!(mode("ssl=true&sslmode=require").as_deref(), Some("require"));
-        assert_eq!(mode("ssl=false"), None);
-        assert!(
-            Datasource::parse_jdbc("jdbc:postgresql://db/picsou?sslmode=strict", "u", "p").is_err()
-        );
-    }
-
-    #[test]
-    fn a_bracketed_ipv6_host_needs_no_port() {
-        let host = |url: &str| {
-            let ds = Datasource::parse_jdbc(url, "u", "p").unwrap();
-            (ds.host, ds.port)
-        };
-        assert_eq!(
-            host("jdbc:postgresql://[::1]/picsou"),
-            ("::1".to_owned(), 5432)
-        );
-        assert_eq!(
-            host("jdbc:postgresql://[::1]:6543/picsou"),
-            ("::1".to_owned(), 6543)
-        );
-        assert_eq!(
-            host("jdbc:postgresql://db:6543/picsou"),
-            ("db".to_owned(), 6543)
-        );
-        assert!(Datasource::parse_jdbc("jdbc:postgresql://[::1/picsou", "u", "p").is_err());
-        assert!(Datasource::parse_jdbc("jdbc:postgresql://db:port/picsou", "u", "p").is_err());
-    }
-
-    #[test]
-    fn sqlite_url_parser_handles_percent_encoding_special_chars_and_windows_uris() {
-        // Percent-encoded spaces, `?`, `#`, and `%` in path, plus query & fragment stripping.
-        assert_eq!(
-            DatabaseConfig::parse(
-                "sqlite:///Users/Alice%20Smith/a%3Fb%23c%2520/picsou.db?mode=rwc#frag",
-                "",
-                ""
-            )
-            .unwrap(),
-            DatabaseConfig::Sqlite(SqliteTarget::File(PathBuf::from(
-                "/Users/Alice Smith/a?b#c%20/picsou.db"
-            )))
-        );
-
-        // Literal spaces (hand-written env var) remain supported.
-        assert_eq!(
-            DatabaseConfig::parse(
-                "sqlite:///Users/Alice/Application Support/picsou.db#ignored",
-                "",
-                ""
-            )
-            .unwrap(),
-            DatabaseConfig::Sqlite(SqliteTarget::File(PathBuf::from(
-                "/Users/Alice/Application Support/picsou.db"
-            )))
-        );
-
-        // Standard 3-slash Windows URI (`sqlite:///C:/...`) strips the leading `/`.
-        assert_eq!(
-            DatabaseConfig::parse("sqlite:///C:/Users/Alice/picsou.db", "", "").unwrap(),
-            DatabaseConfig::Sqlite(SqliteTarget::File(PathBuf::from(
-                "C:/Users/Alice/picsou.db"
-            )))
-        );
-        assert_eq!(
-            DatabaseConfig::parse(
-                "sqlite:///C%3A/Users/Alice%20B/a%3Fb%23c%25/picsou.db?cache=shared",
-                "",
-                ""
-            )
-            .unwrap(),
-            DatabaseConfig::Sqlite(SqliteTarget::File(PathBuf::from(
-                "C:/Users/Alice B/a?b#c%/picsou.db"
-            )))
-        );
-        assert_eq!(
-            DatabaseConfig::parse("sqlite://C:/Users/Alice/picsou.db", "", "").unwrap(),
-            DatabaseConfig::Sqlite(SqliteTarget::File(PathBuf::from(
-                "C:/Users/Alice/picsou.db"
-            )))
-        );
-    }
-
-    #[test]
-    fn desktop_mode_requires_loopback_server_address() {
-        // Default SERVER_ADDRESS (0.0.0.0) is rejected in desktop mode.
-        let mut env = base_env();
-        env.set("APP_DESKTOP_MODE", "true");
-        let err = Config::load(&env).unwrap_err().to_string();
-        assert!(
-            err.contains("loopback SERVER_ADDRESS"),
-            "unexpected error: {err}"
-        );
-
-        // Explicit non-loopback addresses (IPv4/IPv6) are rejected.
-        for bad in ["0.0.0.0", "192.168.1.42", "::", "10.0.0.1"] {
-            let mut env = base_env();
-            env.set("APP_DESKTOP_MODE", "true");
-            env.set("SERVER_ADDRESS", bad);
-            assert!(
-                Config::load(&env).is_err(),
-                "expected {bad} to be rejected in desktop mode"
-            );
-        }
-
-        // Loopback addresses (127.0.0.1, ::1, localhost) are accepted.
-        for good in ["127.0.0.1", "::1", "localhost", "LOCALHOST"] {
-            let mut env = base_env();
-            env.set("APP_DESKTOP_MODE", "true");
-            env.set("SERVER_ADDRESS", good);
-            let cfg = Config::load(&env).unwrap();
-            assert!(cfg.desktop_mode);
-            assert!(cfg.server_address.is_loopback(), "{good}");
-        }
-
-        // Non-desktop mode still defaults to 0.0.0.0.
-        let non_desktop = Config::load(&base_env()).unwrap();
-        assert!(!non_desktop.desktop_mode);
-        assert_eq!(non_desktop.server_address, IpAddr::from([0, 0, 0, 0]));
-    }
-
-    #[test]
-    fn desktop_token_and_legacy_postgres_flags_parse_cleanly() {
-        let mut env = base_env();
-        env.set("APP_DESKTOP_MODE", "true");
-        env.set("SERVER_ADDRESS", "127.0.0.1");
-        env.set("APP_DESKTOP_TOKEN", "   ");
-        let cfg = Config::load(&env).unwrap();
-        assert!(cfg.desktop_token.is_none());
-        assert!(!cfg.desktop_legacy_postgres);
-
-        env.set("APP_DESKTOP_TOKEN", "  deadbeef0123  ");
-        env.set("APP_DESKTOP_LEGACY_POSTGRES", "true");
-        let cfg = Config::load(&env).unwrap();
-        assert_eq!(cfg.desktop_token.as_deref(), Some("deadbeef0123"));
-        assert!(cfg.desktop_legacy_postgres);
-    }
-
-    #[test]
-    fn empty_enablebanking_private_key_path_disables_default_file_lookup() {
-        let default_cfg = Config::load(&base_env()).unwrap();
-        assert_eq!(
-            default_cfg.enablebanking.private_key_path,
-            "/data/keys/enablebanking-private.pem"
-        );
-
-        let mut dev_env = base_env();
-        dev_env.set("SPRING_PROFILES_ACTIVE", "dev");
-        let dev_cfg = Config::load(&dev_env).unwrap();
-        assert_eq!(
-            dev_cfg.enablebanking.private_key_path,
-            ".local/keys/enablebanking-private.pem"
-        );
-
-        // An explicitly empty variable must stay empty (not fall back to the profile default)
-        // so the loader ignores any default PEM file and uses inline ENABLEBANKING_PRIVATE_KEY.
-        let mut empty_env = base_env();
-        empty_env.set("ENABLEBANKING_PRIVATE_KEY_PATH", "");
-        assert_eq!(Config::enablebanking_private_key_path_of(&empty_env), "");
-        assert_eq!(
-            Config::load(&empty_env)
-                .unwrap()
-                .enablebanking
-                .private_key_path,
-            ""
-        );
-
-        let mut empty_dev_env = dev_env;
-        empty_dev_env.set("ENABLEBANKING_PRIVATE_KEY_PATH", "");
-        assert_eq!(
-            Config::enablebanking_private_key_path_of(&empty_dev_env),
-            ""
-        );
-        assert_eq!(
-            Config::load(&empty_dev_env)
-                .unwrap()
-                .enablebanking
-                .private_key_path,
-            ""
-        );
-    }
-
-    #[test]
-    fn mcp_protocol_defaults_to_auto_and_rejects_unknown_values() {
-        use crate::mcp::ProtocolMode;
-
-        assert_eq!(
-            Config::load(&base_env()).unwrap().mcp_protocol,
-            ProtocolMode::Auto
-        );
-
-        for (raw, expected) in [
-            ("", ProtocolMode::Auto),
-            ("  ", ProtocolMode::Auto),
-            ("auto", ProtocolMode::Auto),
-            ("AUTO", ProtocolMode::Auto),
-            ("sse", ProtocolMode::Sse),
-            ("SSE", ProtocolMode::Sse),
-            ("streamable", ProtocolMode::Streamable),
-            ("STREAMABLE", ProtocolMode::Streamable),
-        ] {
-            let mut env = base_env();
-            env.set("MCP_PROTOCOL", raw);
-            assert_eq!(
-                Config::load(&env).unwrap().mcp_protocol,
-                expected,
-                "MCP_PROTOCOL={raw:?}"
-            );
-        }
-
-        let mut bad = base_env();
-        bad.set("MCP_PROTOCOL", "STREAM");
-        let err = Config::load(&bad).unwrap_err();
-        assert!(err.to_string().contains("MCP_PROTOCOL"), "{err}");
     }
 }

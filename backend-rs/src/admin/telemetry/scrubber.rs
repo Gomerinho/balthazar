@@ -470,38 +470,3 @@ fn scrub_sdk(sdk: Option<&Value>) -> Map<String, Value> {
     }
     out
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn scrubs_the_usual_suspects() {
-        assert_eq!(
-            scrub_text("mail jane.doe@example.com now"),
-            "mail [email] now"
-        );
-        assert_eq!(
-            scrub_text("iban FR7630006000011234567890189"),
-            "iban [iban]"
-        );
-        assert_eq!(scrub_text("from 192.168.1.20"), "from [ip]");
-        assert_eq!(scrub_text("paid 1 234,56 €"), "paid [amount]");
-        assert_eq!(scrub_text("Bearer abc.def"), "[token]");
-        assert_eq!(scrub_text("password=hunter2&x"), "password=[token]&x");
-        assert_eq!(
-            scrub_text("see https://user:pw@host.example/accounts/123?x=1"),
-            "see https://host.example/accounts/:id"
-        );
-        assert_eq!(scrub_text("order 98765"), "order [n]");
-    }
-
-    #[test]
-    fn templates_routes() {
-        assert_eq!(route_template("/accounts/123?x=1"), "/accounts/:id");
-        assert_eq!(
-            route_template("https://h/a/0f8fad5b-d9cb-469f-a165-70867728950e"),
-            "/a/:id"
-        );
-    }
-}

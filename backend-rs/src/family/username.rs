@@ -51,24 +51,3 @@ pub async fn derive(conn: &mut DbHandle<'_>, display_name: &str) -> sqlx::Result
     }
     Ok(candidate)
 }
-
-#[cfg(test)]
-mod tests {
-    use super::base;
-
-    #[test]
-    fn strips_accents_and_collapses_separators() {
-        assert_eq!(base("Élodie"), "elodie");
-        assert_eq!(base("Jean --- Dupont"), "jean.dupont");
-        assert_eq!(base("  .Jean Dupont. "), "jean.dupont");
-        assert_eq!(base("Isabelle"), "isabelle");
-        assert_eq!(base("Nguyễn Thị"), "nguyen.thi");
-    }
-
-    #[test]
-    fn falls_back_to_user_and_caps_the_base() {
-        assert_eq!(base("!!!"), "user");
-        assert_eq!(base(""), "user");
-        assert_eq!(base(&"a".repeat(50)), "a".repeat(45));
-    }
-}

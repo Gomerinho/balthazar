@@ -41,9 +41,6 @@ import type {
   BnpAuthKeypadResponse,
   BnpAuthCompleteResponse,
   BnpDeleteResponse,
-  BnpWebviewStartResponse,
-  BnpWebviewStatusResponse,
-  BnpWebviewCancelResponse,
   RevolutSessionStatus,
   RevolutWebviewStartResponse,
   RevolutWebviewStatusResponse,
@@ -418,21 +415,6 @@ export const bnpApi = {
 
   clearSession: () => api.delete<BnpDeleteResponse>('/bnp/session').then(r => r.data),
 
-  /** Picsou Desktop only: opens a native OS WebView directly on the bank's login page. */
-  startWebview: (brand: BnpBrand) =>
-    api.post<BnpWebviewStartResponse>('/bnp/webview/start', { brand }).then(r => r.data),
-
-  getWebviewStatus: (processId: string) =>
-    api
-      .get<BnpWebviewStatusResponse>(`/bnp/webview/status/${encodeURIComponent(processId)}`, {
-        skipGlobalErrorRedirect: true,
-      })
-      .then(r => r.data),
-
-  cancelWebview: (processId: string) =>
-    api
-      .post<BnpWebviewCancelResponse>(`/bnp/webview/cancel/${encodeURIComponent(processId)}`)
-      .then(r => r.data),
 }
 
 // --- Revolut ---
@@ -440,9 +422,6 @@ export const bnpApi = {
 export const revolutApi = {
   getSessionStatus: () =>
     api.get<RevolutSessionStatus>('/revolut/status').then(r => r.data),
-
-  startSync: () =>
-    api.post<SyncProgress>('/revolut/sync').then(r => r.data),
 
   getSyncProgress: () =>
     api.get<SyncProgress>('/revolut/sync/progress').then(r => r.data),
@@ -454,7 +433,7 @@ export const revolutApi = {
     api.delete('/revolut/session'),
 
   /**
-   * Opens the interactive login: the native OS WebView on Picsou Desktop, the sidecar's remote
+   * Opens the interactive login: the sidecar's remote
    * browser elsewhere (the viewport sizes its screen).
    */
   startWebview: (viewport?: { width: number; height: number }) =>
@@ -599,7 +578,7 @@ export const amexApi = {
   disableAutoReconnect: () => api.delete<AmexSessionStatus>('/amex/auto-reconnect').then(r => r.data),
 
   /**
-   * Opens the AMEX login: a native OS WebView on Picsou Desktop, a remote
+   * Opens the AMEX login: a remote
    * browser shown in the panel otherwise. The viewport sizes the remote screen.
    */
   startWebview: (viewport?: { width: number; height: number }) =>

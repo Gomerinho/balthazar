@@ -12,7 +12,6 @@ Follow this process strictly:
    - How it works: flow, components, key files
    - Technical choices: what was chosen and why, rejected alternatives
    - Gotchas: non-obvious behaviors, edge cases, things that break if touched carelessly
-   - Tests: which test files cover this feature
 5. If any significant technical decision was made during this work, ask me if I want to create an ADR for it
 
 Keep it concise. No filler. Only useful content that will help future sessions understand this feature without reading all the code.

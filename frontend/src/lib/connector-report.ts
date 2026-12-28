@@ -95,8 +95,6 @@ export const KNOWN_CONNECTOR_ERROR_CODES: ReadonlySet<string> = new Set([
   'UNKNOWN',
 ])
 
-export type ConnectorRuntime = 'desktop' | 'web'
-
 const SAFE_VERSION_RE = /^v?\d{1,4}\.\d{1,4}\.\d{1,4}(?:-[0-9A-Za-z.-]{1,20})?(?:\+[0-9A-Za-z.-]{1,20})?$/
 
 /** Returns the code if it is in the typed allowlist, otherwise `'UNKNOWN'`. */
@@ -129,14 +127,12 @@ export interface ConnectorReportInput {
   connectorId: BankConnectorId
   errorCode?: string | null
   appVersion?: string | null
-  runtime: ConnectorRuntime
 }
 
 export interface ConnectorReport {
   connectorId: string
   errorCode: string
   appVersion: string
-  runtime: ConnectorRuntime
   title: string
   body: string
   url: string
@@ -144,24 +140,23 @@ export interface ConnectorReport {
 
 /**
  * Builds the exact prefilled GitHub issue title, body, and URL for a broken
- * bank connector using ONLY the four allowlisted technical fields.
+ * bank connector using ONLY the three allowlisted technical fields.
  */
 export function buildConnectorReport(input: ConnectorReportInput): ConnectorReport {
   const connectorId = BANK_CONNECTOR_ID_SET.has(input.connectorId) ? input.connectorId : 'unknown'
   const errorCode = sanitizeConnectorErrorCode(input.errorCode)
   const appVersion = sanitizeAppVersion(input.appVersion)
-  const runtime: ConnectorRuntime = input.runtime === 'desktop' ? 'desktop' : 'web'
 
   const title = `Broken bank connector: ${connectorId} (${errorCode})`
   const body = [
     `- Connector: ${connectorId}`,
     `- Error code: ${errorCode}`,
     `- App version: ${appVersion}`,
-    `- Runtime: ${runtime}`,
+    '- Runtime: web',
   ].join('\n')
 
   const params = new URLSearchParams({ title, body })
   const url = `${PICSOU_NEW_ISSUE_URL}?${params.toString()}`
 
-  return { connectorId, errorCode, appVersion, runtime, title, body, url }
+  return { connectorId, errorCode, appVersion, title, body, url }
 }

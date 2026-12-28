@@ -130,8 +130,8 @@ async fn confirm_sync(
     Ok(StatusCode::NO_CONTENT)
 }
 
-/// Opens an interactive login (never handles credentials): the OS WebView on Picsou Desktop, the
-/// sidecar's remote browser elsewhere. The body is optional: `{"viewport": {"width", "height"}}`.
+/// Opens an interactive login (never handles credentials): in the
+/// sidecar's remote browser. The body is optional: `{"viewport": {"width", "height"}}`.
 async fn webview_start(
     State(state): State<AppState>,
     auth: Auth,

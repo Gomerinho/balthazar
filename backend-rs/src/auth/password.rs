@@ -7,7 +7,7 @@ use tokio::sync::OnceCell;
 use crate::error::AppError;
 
 /// Tests use bcrypt's minimum: every `TestApp` hashes several passwords.
-pub const COST: u32 = if crate::FAST_TESTS { 4 } else { 12 };
+pub const COST: u32 = 12;
 
 pub async fn hash(plain: &str) -> Result<String, AppError> {
     let plain = plain.to_owned();

@@ -19,7 +19,7 @@ import { useFamilyMembers } from '@/features/family/hooks'
 import { selectSwitchableMembers } from '@/features/family/members'
 import { useLogout } from '@/features/auth/hooks'
 import { useAuthStore } from '@/stores/auth-store'
-import { selectIsAdvancedMode, selectQuietDemo, useAppStore } from '@/stores/app-store'
+import { selectQuietDemo, useAppStore } from '@/stores/app-store'
 import { useProfileStore } from '@/stores/profile-store'
 import { ChristmasTree } from '@/components/christmas/ChristmasTree'
 import { BalthazarWordmark } from '@/components/shared/BalthazarWordmark'
@@ -67,9 +67,6 @@ function AccountMenu() {
   const queryClient = useQueryClient()
   const user = useAuthStore((s) => s.user)
   const demoMode = useAppStore((s) => s.demoMode)
-  const desktopMode = useAppStore((s) => s.desktopMode)
-  const desktopLockEnabled = useAppStore((s) => s.desktopLockEnabled)
-  const isAdvancedMode = useAppStore(selectIsAdvancedMode)
   const profilePhotos = useAppStore((s) => s.profilePhotos)
   const activeMemberId = useProfileStore((s) => s.activeMemberId)
   const setActiveMember = useProfileStore((s) => s.setActiveMember)
@@ -79,9 +76,7 @@ function AccountMenu() {
   // keeps the switcher closed; the everything-on demo opens it on its managed profile.
   const quietDemo = useAppStore(selectQuietDemo)
   const canSwitchProfile = !quietDemo && user?.role === 'ADMIN'
-  const showAdmin = user?.role === 'ADMIN' && isAdvancedMode
-  // The desktop app without its lock has no session to end.
-  const showLogout = !desktopMode || desktopLockEnabled
+  const showAdmin = user?.role === 'ADMIN'
   const { data: familyMembers, isSuccess: familyMembersLoaded } = useFamilyMembers({ enabled: canSwitchProfile })
   const switchableMembers = useMemo(() => selectSwitchableMembers(familyMembers ?? []), [familyMembers])
   const activeMember = switchableMembers.find((member) => member.id === activeMemberId)
@@ -153,23 +148,18 @@ function AccountMenu() {
           <DropdownMenuDivider />
         </>
       )}
-      {/* Always there, so the menu is never empty: a desktop app without its lock has no
-          session to end, and a member has no profile to switch or instance to administer. */}
+      {/* Always there: a member has no profile to switch or instance to administer. */}
       <DropdownMenuItem label={t('settings.tabs.profile')} icon={<Icon icon={UserCircle} />} href="/settings?tab=profile" />
       {showAdmin && (
         <DropdownMenuItem label={t('nav.admin')} icon={<Icon icon={Shield} />} href={settingsPath('members')} />
       )}
-      {showLogout && (
-        <>
-          <DropdownMenuDivider />
-          <DropdownMenuItem
-            label={t('settings.logout')}
-            icon={<Icon icon={SignOut} />}
-            isDisabled={logoutMutation.isPending}
-            onClick={() => logoutMutation.mutate()}
-          />
-        </>
-      )}
+      <DropdownMenuDivider />
+      <DropdownMenuItem
+        label={t('settings.logout')}
+        icon={<Icon icon={SignOut} />}
+        isDisabled={logoutMutation.isPending}
+        onClick={() => logoutMutation.mutate()}
+      />
     </DropdownMenu>
   )
 }

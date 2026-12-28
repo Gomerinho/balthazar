@@ -1,6 +1,6 @@
 apiVersion: v2
 name: picsou
-description: Self-hosted personal finance dashboard — app, bank sidecars and PostgreSQL
+description: Self-hosted personal finance dashboard — app (embedded SQLite) and bank sidecars
 type: application
 # Both are stamped by CI when the chart is published (.github/workflows/docker.yml):
 # a release tag publishes the chart under the same version, every push to main a

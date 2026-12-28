@@ -1,5 +1,5 @@
-//! SecretBootstrap: resolves JWT_SECRET, CRYPTO_ENCRYPTION_KEY and the datasource password,
-//! generating and persisting the app-owned secrets under PICSOU_SECRETS_DIR.
+//! SecretBootstrap: resolves JWT_SECRET and CRYPTO_ENCRYPTION_KEY,
+//! generating and persisting them under PICSOU_SECRETS_DIR.
 
 use std::fs;
 use std::io::{self, Write};
@@ -12,7 +12,6 @@ use rand::RngExt;
 
 use crate::config::Env;
 
-const DEFAULT_DATASOURCE_PASSWORD: &str = "picsou";
 const LOCK_WAIT: Duration = Duration::from_secs(10);
 
 #[derive(Debug, Clone, Default)]
@@ -20,7 +19,6 @@ pub struct Resolved {
     pub dir: Option<PathBuf>,
     pub jwt_secret: Option<String>,
     pub crypto_key: Option<String>,
-    pub datasource_password: String,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -30,7 +28,7 @@ pub struct SecretError(String);
 struct Secret {
     variable: &'static str,
     file: &'static str,
-    /// Size of a generated value in bytes; 0 for a secret the app never generates.
+    /// Size of a generated value in bytes.
     generated_bytes: usize,
 }
 
@@ -43,11 +41,6 @@ const CRYPTO: Secret = Secret {
     variable: "CRYPTO_ENCRYPTION_KEY",
     file: "crypto_key",
     generated_bytes: 32,
-};
-const POSTGRES: Secret = Secret {
-    variable: "POSTGRES_PASSWORD",
-    file: "postgres_password",
-    generated_bytes: 0,
 };
 
 fn non_empty<'a>(env: &'a Env, key: &str) -> Option<&'a str> {
@@ -66,28 +59,17 @@ pub fn bootstrap(env: &Env) -> Result<Resolved, SecretError> {
         dir: dir.clone(),
         ..Resolved::default()
     };
-    let mut postgres = non_empty(env, POSTGRES.variable).map(str::to_owned);
     match &dir {
         Some(dir) => {
             prepare_directory(dir)?;
             resolved.jwt_secret = Some(resolve_generated(env, dir, &JWT)?);
             resolved.crypto_key = Some(resolve_generated(env, dir, &CRYPTO)?);
-            if postgres.is_none() && non_empty(env, "SPRING_DATASOURCE_PASSWORD").is_none() {
-                let file = dir.join(POSTGRES.file);
-                if file.exists() {
-                    postgres = Some(read(&file, POSTGRES.variable)?);
-                }
-            }
         }
         None => {
             resolved.jwt_secret = env.raw(JWT.variable).map(str::to_owned);
             resolved.crypto_key = env.raw(CRYPTO.variable).map(str::to_owned);
         }
     }
-    resolved.datasource_password = non_empty(env, "SPRING_DATASOURCE_PASSWORD")
-        .map(str::to_owned)
-        .or(postgres)
-        .unwrap_or_else(|| DEFAULT_DATASOURCE_PASSWORD.to_owned());
     Ok(resolved)
 }
 

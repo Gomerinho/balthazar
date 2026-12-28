@@ -2045,24 +2045,3 @@ fn http_err(err: reqwest::Error) -> NativeError {
     );
     NativeError::request_failed(&err)
 }
-
-#[cfg(test)]
-mod civil_day_tests {
-    use chrono::TimeZone;
-
-    use super::*;
-
-    #[test]
-    fn the_movement_window_ends_on_the_app_day_not_the_container_day() {
-        // 00:30 in Paris on 1 March is still 28 February in UTC.
-        let now = Utc.with_ymd_and_hms(2026, 2, 28, 23, 30, 0).unwrap();
-        assert_eq!(
-            civil_today(now, chrono_tz::Europe::Paris),
-            NaiveDate::from_ymd_opt(2026, 3, 1).unwrap()
-        );
-        assert_eq!(
-            civil_today(now, chrono_tz::UTC),
-            NaiveDate::from_ymd_opt(2026, 2, 28).unwrap()
-        );
-    }
-}

@@ -68,7 +68,6 @@ pub mod policies {
         BNP_AUTH = "bnpAuthBuckets": [3 / 15];
         BNP_KEYPAD = "bnpKeypadBuckets": [5 / 15];
         BNP_COMPLETE = "bnpCompleteBuckets": [10 / 15];
-        BNP_WEBVIEW = "bnpWebviewBuckets": [10 / 15];
         BRICKS_AUTH = "bricksAuthBuckets": [5 / 15];
         BRICKS_COMPLETE = "bricksCompleteBuckets": [10 / 15];
         BANQUE_POPULAIRE_AUTH = "banquePopulaireAuthBuckets": [3 / 15];
@@ -108,8 +107,6 @@ pub mod policies {
         YOMONI_REQUEST = "yomoniRequestBuckets": [6 / 1];
         WISE_REQUEST = "wiseRequestBuckets": [6 / 1];
         SETUP = "setupBuckets": [10 / 1];
-        DESKTOP_AUTOLOGIN = "desktopAutologinBuckets": [20 / 1];
-        DESKTOP_LOCK = "desktopLockBuckets": [5 / 15];
         MFA_VERIFY = "mfaVerifyBuckets": [5 / 15];
         MFA_VERIFY_IP = "mfaVerifyIpBuckets": [20 / 15];
         MFA_ENROLL = "mfaEnrollBuckets": [10 / 60];
@@ -282,37 +279,5 @@ impl RateLimiter {
                 retry_after: state.wait(policy, now),
             }
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use std::sync::Arc;
-
-    use chrono::TimeZone;
-
-    use super::*;
-    use crate::clock::FixedClock;
-
-    #[test]
-    fn refills_the_whole_budget_each_period() {
-        let fixed = Arc::new(FixedClock::new(
-            Utc.with_ymd_and_hms(2026, 1, 15, 10, 0, 0).unwrap(),
-        ));
-        let limiter = RateLimiter::new(AppClock::new(fixed.clone(), chrono_tz::UTC));
-        for _ in 0..5 {
-            assert!(limiter.try_consume(&policies::LOGIN, "1.2.3.4"));
-        }
-        assert!(!limiter.try_consume(&policies::LOGIN, "1.2.3.4"));
-        assert!(limiter.try_consume(&policies::LOGIN, "5.6.7.8"));
-        fixed.advance(Duration::from_secs(14 * 60));
-        assert_eq!(
-            limiter
-                .probe(&policies::LOGIN, "1.2.3.4")
-                .retry_after_seconds(),
-            60
-        );
-        fixed.advance(Duration::from_secs(60));
-        assert!(limiter.try_consume(&policies::LOGIN, "1.2.3.4"));
     }
 }

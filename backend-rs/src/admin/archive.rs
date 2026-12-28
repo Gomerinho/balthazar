@@ -17,7 +17,6 @@ use crate::http::client_ip::ClientIp;
 use crate::http::json::{Errors, Json, Validate};
 use crate::http::rate_limit::policies;
 use crate::routes::Routes;
-use crate::setup_auth::desktop::DesktopSessionGate;
 use crate::transfer::me_export::reauth::{self, ReAuth};
 
 pub const CONTENT_TYPE: &str = "application/octet-stream";
@@ -75,7 +74,6 @@ async fn export(
     auth: Auth,
     ip: ClientIp,
     headers: HeaderMap,
-    own_window: Result<DesktopSessionGate, AppError>,
     Json(req): Json<ExportRequest>,
 ) -> AppResult<Response> {
     let user = &auth.user;
@@ -86,14 +84,7 @@ async fn export(
         tracing::warn!(user_id = user.id, ip = %ip.as_java_string(), "archive.export.rate_limited");
         return Ok(StatusCode::TOO_MANY_REQUESTS.into_response());
     }
-    reauth::verify(
-        &state,
-        user,
-        req.re_auth.as_ref(),
-        &headers,
-        own_window.is_ok(),
-    )
-    .await?;
+    reauth::verify(&state, user, req.re_auth.as_ref(), &headers).await?;
     let passphrase = req.passphrase.unwrap_or_default();
     archive::check_passphrase(&passphrase).map_err(failed)?;
     let Some(data_dir) = state.config.data_dir() else {
@@ -112,14 +103,11 @@ async fn export(
     let scratch = Scratch::create(&data_dir, ".picsou-export").map_err(failed)?;
     let output = scratch.path().join("archive");
     let env = state.config.archive_env.env();
-    let report = match (&state.config.database, &state.db) {
-        (DatabaseConfig::Sqlite(SqliteTarget::File(path)), _) => {
+    let report = match &state.config.database {
+        DatabaseConfig::Sqlite(SqliteTarget::File(path)) => {
             archive::export_archive(ExportSource::Sqlite(path), &output, &passphrase, env).await
         }
-        (_, crate::db::Db::Postgres(pool)) => {
-            archive::export_archive(ExportSource::Postgres(pool), &output, &passphrase, env).await
-        }
-        _ => {
+        DatabaseConfig::Sqlite(SqliteTarget::InMemory) => {
             return Err(AppError::coded(
                 StatusCode::CONFLICT,
                 "EXPORT_UNAVAILABLE",

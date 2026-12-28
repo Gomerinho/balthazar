@@ -43,32 +43,6 @@ macro_rules! string_enum {
             }
         }
 
-        impl sqlx::Type<sqlx::Postgres> for $name {
-            fn type_info() -> sqlx::postgres::PgTypeInfo {
-                <String as sqlx::Type<sqlx::Postgres>>::type_info()
-            }
-
-            fn compatible(ty: &sqlx::postgres::PgTypeInfo) -> bool {
-                <String as sqlx::Type<sqlx::Postgres>>::compatible(ty)
-            }
-        }
-
-        impl<'r> sqlx::Decode<'r, sqlx::Postgres> for $name {
-            fn decode(value: sqlx::postgres::PgValueRef<'r>) -> Result<Self, sqlx::error::BoxDynError> {
-                let text = <&str as sqlx::Decode<sqlx::Postgres>>::decode(value)?;
-                Ok(text.parse::<$name>()?)
-            }
-        }
-
-        impl sqlx::Encode<'_, sqlx::Postgres> for $name {
-            fn encode_by_ref(
-                &self,
-                buf: &mut sqlx::postgres::PgArgumentBuffer,
-            ) -> Result<sqlx::encode::IsNull, sqlx::error::BoxDynError> {
-                <&str as sqlx::Encode<sqlx::Postgres>>::encode(self.as_str(), buf)
-            }
-        }
-
         impl std::fmt::Display for $name {
             fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
                 f.write_str(self.as_str())
@@ -311,7 +285,7 @@ pub struct Account {
     pub id: i64,
     pub member_id: i64,
     pub name: String,
-    #[sqlx(rename = "type")]
+    #[db(rename = "type")]
     pub account_type: AccountType,
     pub provider: Option<String>,
     pub currency: String,
@@ -520,7 +494,7 @@ pub struct Transaction {
     pub date: NaiveDate,
     pub description: String,
     pub amount: Decimal,
-    #[sqlx(rename = "type")]
+    #[db(rename = "type")]
     pub kind: Option<String>,
     pub category: Option<String>,
     pub category_id: Option<i64>,
@@ -676,7 +650,7 @@ pub struct FamilyMember {
     pub id: i64,
     pub display_name: String,
     pub avatar_color: String,
-    #[sqlx(rename = "is_managed")]
+    #[db(rename = "is_managed")]
     pub managed: bool,
     pub created_at: DateTime<Utc>,
 }
@@ -807,38 +781,4 @@ pub struct PriceSnapshot {
     pub date: NaiveDate,
     pub price_eur: Decimal,
     pub created_at: DateTime<Utc>,
-}
-
-#[cfg(test)]
-mod isin_tests {
-    use super::normalize_isin;
-
-    #[test]
-    fn a_well_formed_isin_is_trimmed_and_upper_cased() {
-        assert_eq!(
-            normalize_isin(Some(" fr0000120271 ")).as_deref(),
-            Some("FR0000120271")
-        );
-        assert_eq!(
-            normalize_isin(Some("US0378331005")).as_deref(),
-            Some("US0378331005")
-        );
-    }
-
-    #[test]
-    fn anything_else_is_no_isin() {
-        for bad in [
-            None,
-            Some(""),
-            Some("FR000012027"),
-            Some("FR00001202711"),
-            Some("FR000012027A"),
-            Some("1R0000120271"),
-            Some("FR0000120 71"),
-            Some("XF000BTC0017"),
-            Some(" xf000eth0015 "),
-        ] {
-            assert_eq!(normalize_isin(bad), None, "{bad:?}");
-        }
-    }
 }

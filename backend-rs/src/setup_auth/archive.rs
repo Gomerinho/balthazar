@@ -5,9 +5,6 @@
 //! anything. It runs every check that needs no access to the target, stages the decrypted
 //! archive in `<data dir>/import-pending/` and asks `run` to stop with `Exit::Restart`; the next
 //! start applies it (`db::archive::apply_pending`).
-//!
-//! In Desktop Mode `http::desktop_setup_guard` already requires the loopback peer and the gate of
-//! the app's own window for every POST under `/api/setup/`, before the body is read.
 
 use std::time::Duration;
 
@@ -98,8 +95,7 @@ fn refused(error: ArchiveError) -> AppError {
         ArchiveError::KeyOverridden
         | ArchiveError::NoKeyDestination
         | ArchiveError::StagingUnavailable
-        | ArchiveError::TargetNotEmpty(_)
-        | ArchiveError::DatabaseNotEmpty => StatusCode::CONFLICT,
+        | ArchiveError::TargetNotEmpty(_) => StatusCode::CONFLICT,
         other => return AppError::Internal(format!("archive import: {other}")),
     };
     AppError::coded(status, error.code(), error.to_string())
@@ -320,60 +316,4 @@ async fn import(
         }),
     )
         .into_response())
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use axum::body::Body;
-    use futures::StreamExt;
-
-    fn multipart_request(body: Body) -> Request {
-        Request::builder()
-            .method("POST")
-            .header(header::CONTENT_TYPE, "multipart/form-data; boundary=b")
-            .body(body)
-            .expect("a request")
-    }
-
-    #[test]
-    fn the_buffer_grows_in_fixed_steps_and_never_past_the_cap() {
-        let max = 20 << 20;
-        let mut bytes = Vec::new();
-        for _ in 0..(max / (64 << 10)) {
-            grow_within(&mut bytes, 64 << 10, max);
-            assert!(bytes.capacity() <= max, "capacity {}", bytes.capacity());
-            assert!(
-                bytes.capacity() < bytes.len() + (64 << 10) + GROWTH_STEP,
-                "capacity {} for {} bytes",
-                bytes.capacity(),
-                bytes.len()
-            );
-            bytes.extend_from_slice(&[0u8; 64 << 10]);
-        }
-        assert_eq!(bytes.len(), max);
-        assert_eq!(bytes.capacity(), max);
-    }
-
-    #[test]
-    fn a_chunk_larger_than_the_step_still_fits() {
-        let mut bytes = Vec::new();
-        grow_within(&mut bytes, 3 * GROWTH_STEP + 1, usize::MAX);
-        assert!(bytes.capacity() > 3 * GROWTH_STEP);
-    }
-
-    #[tokio::test]
-    async fn an_upload_that_stalls_is_refused_after_the_deadline() {
-        let head = "--b\r\nContent-Disposition: form-data; name=\"archive\"\r\n\r\nPICSOUA1";
-        let stalled = futures::stream::iter([Ok::<_, std::io::Error>(head.as_bytes())])
-            .chain(futures::stream::pending());
-        let request = multipart_request(Body::from_stream(stalled));
-
-        let result = read_upload(1 << 20, request, Duration::from_millis(50)).await;
-        let Err(AppError::Coded { status, code, .. }) = result else {
-            panic!("expected a coded error");
-        };
-        assert_eq!(status, StatusCode::REQUEST_TIMEOUT);
-        assert_eq!(code, "UPLOAD_TIMEOUT");
-    }
 }

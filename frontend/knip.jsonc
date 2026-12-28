@@ -9,8 +9,7 @@
     // the compiled picsou.js beside it.
     "src/astryx/theme.ts"
   ],
-  // src/test holds helpers for vitest only.
-  "project": ["src/**/*.{ts,tsx}!", "!src/test/**!", ".ds-entry.tsx!"],
+  "project": ["src/**/*.{ts,tsx}!", ".ds-entry.tsx!"],
   // The compiled Astryx theme: generated declarations for picsou.js.
   "ignore": ["src/astryx/picsou.*"]
 }

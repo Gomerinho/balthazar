@@ -1,10 +1,9 @@
-//! Procedural macros for Picsou's dual-engine (`PostgreSQL` + `SQLite`) database layer.
+//! Procedural macros for Picsou's `SQLite` database layer.
 //!
 //! Exports:
-//! - `#[derive(DbFromRow)]`: generates `DbFromRow` for named and tuple structs, supporting both
-//!   `#[db(...)]` and `#[sqlx(...)]` attributes (`rename = "..."`, `default`, `flatten`, `skip`).
+//! - `#[derive(DbFromRow)]`: generates `DbFromRow` for named and tuple structs, with `#[db(...)]` attributes (`rename = "..."`, `default`, `flatten`, `skip`).
 //! - `#[derive(DbEnum)]`: generates `DbBind` (owned & borrowed) and `DbDecode` for unit enums
-//!   that also derive `sqlx::Type`, honoring `#[sqlx(rename_all = "...")]` / `#[db(rename_all = "...")]`
+//!   honoring `#[db(rename_all = "...")]`
 //!   and per-variant `rename = "..."`.
 
 use proc_macro::TokenStream;
@@ -41,7 +40,7 @@ struct FieldOpts {
 fn parse_struct_opts(attrs: &[Attribute]) -> syn::Result<StructOpts> {
     let mut opts = StructOpts::default();
     for attr in attrs {
-        if !attr.path().is_ident("db") && !attr.path().is_ident("sqlx") {
+        if !attr.path().is_ident("db") {
             continue;
         }
         let nested = attr.parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)?;
@@ -67,7 +66,7 @@ fn parse_struct_opts(attrs: &[Attribute]) -> syn::Result<StructOpts> {
                     })?;
                     opts.crate_path = Some(lit.parse::<syn::Path>()?);
                 }
-                // Ignore unknown sqlx-only container attributes gracefully if present.
+                // Ignore unknown container attributes.
                 _ => {}
             }
         }
@@ -78,7 +77,7 @@ fn parse_struct_opts(attrs: &[Attribute]) -> syn::Result<StructOpts> {
 fn parse_field_opts(attrs: &[Attribute]) -> syn::Result<FieldOpts> {
     let mut opts = FieldOpts::default();
     for attr in attrs {
-        if !attr.path().is_ident("db") && !attr.path().is_ident("sqlx") {
+        if !attr.path().is_ident("db") {
             continue;
         }
         let nested = attr.parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)?;
@@ -110,7 +109,7 @@ fn parse_field_opts(attrs: &[Attribute]) -> syn::Result<FieldOpts> {
                 other => {
                     return Err(syn::Error::new_spanned(
                         other,
-                        "unsupported #[db(...)] / #[sqlx(...)] field attribute in DbFromRow",
+                        "unsupported #[db(...)] field attribute in DbFromRow",
                     ));
                 }
             }
@@ -131,14 +130,14 @@ fn parse_field_opts(attrs: &[Attribute]) -> syn::Result<FieldOpts> {
     Ok(opts)
 }
 
-/// Derives `DbFromRow` for a struct so it can be decoded from both PostgreSQL and SQLite rows.
+/// Derives `DbFromRow` for a struct so it can be decoded from a database row.
 ///
-/// Supported attributes (either `#[db(...)]` or `#[sqlx(...)]`):
+/// Supported attributes (`#[db(...)]`):
 /// - `rename = "column_name"`
 /// - `default` (on a field or on the struct; falls back to `Default::default()` if the column is absent)
 /// - `flatten` (delegates to the field type's `DbFromRow` impl)
 /// - `skip` (populates with `Default::default()` without reading from the row)
-#[proc_macro_derive(DbFromRow, attributes(db, sqlx))]
+#[proc_macro_derive(DbFromRow, attributes(db))]
 pub fn derive_db_from_row(input: TokenStream) -> TokenStream {
     let input = parse_macro_input!(input as DeriveInput);
     match expand_db_from_row(input) {
@@ -332,7 +331,7 @@ struct EnumOpts {
 fn parse_enum_opts(attrs: &[Attribute]) -> syn::Result<EnumOpts> {
     let mut opts = EnumOpts::default();
     for attr in attrs {
-        if !attr.path().is_ident("db") && !attr.path().is_ident("sqlx") {
+        if !attr.path().is_ident("db") {
             continue;
         }
         let nested = attr.parse_args_with(|input: ParseStream<'_>| {
@@ -364,7 +363,7 @@ fn parse_enum_opts(attrs: &[Attribute]) -> syn::Result<EnumOpts> {
 
 fn parse_variant_rename(attrs: &[Attribute]) -> syn::Result<Option<String>> {
     for attr in attrs {
-        if !attr.path().is_ident("db") && !attr.path().is_ident("sqlx") {
+        if !attr.path().is_ident("db") {
             continue;
         }
         let nested = attr.parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)?;
@@ -383,12 +382,11 @@ fn parse_variant_rename(attrs: &[Attribute]) -> syn::Result<Option<String>> {
     Ok(None)
 }
 
-/// Derives `DbBind` (owned & borrowed) and `DbDecode` for unit enums that also derive `sqlx::Type`.
+/// Derives `DbBind` (owned & borrowed) and `DbDecode` for unit enums.
 ///
-/// On PostgreSQL, delegates directly to `sqlx::Encode<Postgres>` / `sqlx::Decode<Postgres>`.
-/// On SQLite, binds and decodes canonical `TEXT` labels honoring `#[sqlx(rename_all = "...")]`
-/// and `#[db(rename_all = "...")]` / `rename = "..."`.
-#[proc_macro_derive(DbEnum, attributes(db, sqlx))]
+/// Binds and decodes canonical `TEXT` labels honoring `#[sqlx(rename_all = "...")]`
+/// and `rename = "..."`.
+#[proc_macro_derive(DbEnum, attributes(db))]
 pub fn derive_db_enum(input: TokenStream) -> TokenStream {
     let input = parse_macro_input!(input as DeriveInput);
     match expand_db_enum(input) {
@@ -432,18 +430,6 @@ fn expand_db_enum(input: DeriveInput) -> syn::Result<TokenStream2> {
 
     Ok(quote! {
         impl #db::DbBind for #ident {
-            fn bind_pg(
-                self,
-                args: &mut ::sqlx::postgres::PgArguments,
-            ) -> ::core::result::Result<(), ::sqlx::error::BoxDynError> {
-                ::sqlx::Arguments::add(args, self)
-            }
-
-            fn bind_null_pg(
-                args: &mut ::sqlx::postgres::PgArguments,
-            ) -> ::core::result::Result<(), ::sqlx::error::BoxDynError> {
-                ::sqlx::Arguments::add(args, ::core::option::Option::<Self>::None)
-            }
 
             fn to_sqlite_value(&self) -> ::rusqlite::types::Value {
                 let s: &'static str = match self {
@@ -454,18 +440,6 @@ fn expand_db_enum(input: DeriveInput) -> syn::Result<TokenStream2> {
         }
 
         impl #db::DbBind for &#ident {
-            fn bind_pg(
-                self,
-                args: &mut ::sqlx::postgres::PgArguments,
-            ) -> ::core::result::Result<(), ::sqlx::error::BoxDynError> {
-                ::sqlx::Arguments::add(args, self)
-            }
-
-            fn bind_null_pg(
-                args: &mut ::sqlx::postgres::PgArguments,
-            ) -> ::core::result::Result<(), ::sqlx::error::BoxDynError> {
-                ::sqlx::Arguments::add(args, ::core::option::Option::<#ident>::None)
-            }
 
             fn to_sqlite_value(&self) -> ::rusqlite::types::Value {
                 <#ident as #db::DbBind>::to_sqlite_value(*self)
@@ -473,25 +447,6 @@ fn expand_db_enum(input: DeriveInput) -> syn::Result<TokenStream2> {
         }
 
         impl #db::DbDecode for #ident {
-            fn decode_pg<I>(
-                row: &::sqlx::postgres::PgRow,
-                index: I,
-            ) -> ::core::result::Result<Self, ::sqlx::Error>
-            where
-                I: ::sqlx::ColumnIndex<::sqlx::postgres::PgRow>,
-            {
-                ::sqlx::Row::try_get::<Self, _>(row, index)
-            }
-
-            fn decode_pg_opt<I>(
-                row: &::sqlx::postgres::PgRow,
-                index: I,
-            ) -> ::core::result::Result<::core::option::Option<Self>, ::sqlx::Error>
-            where
-                I: ::sqlx::ColumnIndex<::sqlx::postgres::PgRow>,
-            {
-                ::sqlx::Row::try_get::<::core::option::Option<Self>, _>(row, index)
-            }
 
             fn decode_sqlite(
                 value: &::rusqlite::types::Value,

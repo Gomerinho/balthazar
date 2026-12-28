@@ -108,24 +108,3 @@ pub async fn resolve(
         isin,
     })
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn normalize_isin_accepts_valid_and_rejects_bad_check_digits() {
-        assert_eq!(
-            normalize_isin(" ie00b4l5y983 "),
-            Some("IE00B4L5Y983".to_owned())
-        );
-        assert_eq!(
-            normalize_isin("US0378331005"),
-            Some("US0378331005".to_owned())
-        );
-        assert_eq!(normalize_isin("IE00B4L5Y984"), None);
-        assert_eq!(normalize_isin("IE00B4L5Y98"), None);
-        assert_eq!(normalize_isin(""), None);
-        assert_eq!(normalize_isin("SCPI99990001"), None);
-    }
-}

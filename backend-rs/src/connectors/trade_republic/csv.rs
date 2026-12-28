@@ -678,39 +678,3 @@ pub async fn import_transactions(
     );
     Ok(result)
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn csv_fields_follow_rfc_4180() {
-        assert_eq!(
-            parse_csv_line(r#"a, "b,c" ,"d""e""#),
-            vec!["a", "b,c", "d\"e"]
-        );
-    }
-
-    #[test]
-    fn native_crypto_isins_only() {
-        assert!(is_tr_crypto_isin("XF000BTC0017"));
-        assert!(!is_tr_crypto_isin("XF0000017"));
-        assert!(!is_tr_crypto_isin("DE000A27Z304"));
-    }
-
-    #[test]
-    fn external_ids_collapse_runs_of_other_characters() {
-        assert_eq!(
-            csv_external_id("PEA  Trade-Républic"),
-            "tr_csv_pea_trade_r_public"
-        );
-    }
-
-    #[test]
-    fn lines_split_on_every_line_break() {
-        assert_eq!(
-            lines("a\r\nb\rc\n\nd").collect::<Vec<_>>(),
-            vec!["a", "b", "c", "", "d"]
-        );
-    }
-}

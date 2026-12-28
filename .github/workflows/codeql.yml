@@ -79,12 +79,6 @@ jobs:
               - '**/dist/**'
               - '**/target/**'
               - 'frontend/public/**'
-              # desktop/src-tauri requires Linux WebKitGTK/GTK/AppIndicator dev packages
-              # and desktop/runtime/ for tauri-build, so keep Rust analysis on backend-rs/.
-              - 'desktop/src-tauri/**'
-              # Integration tests seed fixed fake passwords and keys; scanning them only
-              # yields hard-coded-credential false positives.
-              - 'backend-rs/tests/**'
       - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           category: /language:${{ matrix.language }}

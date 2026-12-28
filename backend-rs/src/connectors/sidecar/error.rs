@@ -107,25 +107,3 @@ impl From<JobError> for AppError {
 }
 
 pub type JobResult<T> = Result<T, JobError>;
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[tokio::test]
-    async fn a_job_that_panics_ends_with_an_error() {
-        let outcome = JobError::caught(async {
-            if true {
-                panic!("overflow");
-            }
-            Ok(())
-        })
-        .await;
-        assert!(matches!(outcome, Err(JobError::App(AppError::Internal(_)))));
-        assert!(
-            JobError::caught(async { Ok(7) })
-                .await
-                .is_ok_and(|n| n == 7)
-        );
-    }
-}

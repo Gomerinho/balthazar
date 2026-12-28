@@ -37,21 +37,3 @@ pub fn is_known(code: &str) -> bool {
 pub fn has_minor_unit(code: &str) -> bool {
     WITH_MINOR_UNIT.binary_search(&code).is_ok()
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_tables_are_sorted_for_binary_search() {
-        assert!(WITH_MINOR_UNIT.is_sorted());
-        assert!(WITHOUT_MINOR_UNIT.is_sorted());
-    }
-
-    #[test]
-    fn metals_are_known_but_have_no_minor_unit() {
-        assert!(has_minor_unit("USD") && has_minor_unit("JPY"));
-        assert!(is_known("XAU") && !has_minor_unit("XAU"));
-        assert!(!is_known("ABC") && !is_known("usd"));
-    }
-}

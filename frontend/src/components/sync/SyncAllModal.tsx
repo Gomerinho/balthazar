@@ -1,14 +1,8 @@
-import { useState, useCallback, useEffect, useRef } from 'react'
+import { useState, useCallback, useEffect } from 'react'
 import { useNavigate } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import { useQueryClient } from '@tanstack/react-query'
-import {
-  buildEnableBankingCallbackPath,
-  openDesktopEnableBankingAuth,
-  shouldUseDesktopEnableBankingWindow,
-} from '@/features/desktop/enable-banking'
-import { useAppStore } from '@/stores/app-store'
 import { isLostConfirmation } from '@/features/sync/use-lost-confirmation'
 import { useNoAccountsMessageKey } from '@/features/sync/use-no-accounts-message'
 import { Badge, type BadgeVariant } from '@astryxdesign/core/Badge'
@@ -41,9 +35,6 @@ import {
   useCryptoWallets,
   useTrSessionStatus,
   useRevolutStatus,
-  useStartRevolutSync,
-  useSyncProgress,
-  useConfirmRevolutSync,
   useFinaryConnectionStatus,
   useRetryBankSync,
   useReconnectBankSync,
@@ -76,7 +67,6 @@ import { extractTypedErrorCode, sanitizeConnectorErrorCode, SIDECAR_PROVIDER_TO_
 import { formatApiError, formatCryptoExchangeError, formatTrAuthError, formatYomoniError, isTrAttemptOverError, isTrInvalidSessionStateError, isTrSessionDeadError } from '@/lib/errors'
 import { TrAppConfirmation } from '@/components/sync/TrAppConfirmation'
 import { syncKeys } from '@/features/sync/keys'
-import { isRevolutReady, revolutErrorLabel } from '@/features/sync/revolut-phase'
 import { TR_AUTHENTICATOR_CODE_LENGTH, TR_PIN_MAX_LENGTH, TR_VERIFICATION_CODE_LENGTH } from '@/lib/constants'
 import type { TrAuthInitResponse } from '@/types/api'
 
@@ -170,13 +160,13 @@ const ProviderIcon: Record<SyncConnection['providerType'], React.ComponentType<{
  * batch filter (`isBatchSyncable`) so the two cannot disagree about who navigates:
  * - Finary is a manual two-phase import;
  * - an expired session re-authenticates through its own tab's form;
- * - Revolut when not ready (`!isRevolutReady`) needs its own tab to log in.
+ * - Revolut needs its own tab to log in: every sync is a new sign-in.
  */
-function ownTab(c: SyncConnection, revolutReady: boolean): string | undefined {
+function ownTab(c: SyncConnection): string | undefined {
   if (c.providerType === 'finary') return 'finary'
   // Session connector ids are their tab slugs. Enable Banking reconnects inline.
   if (c.needsReauth && c.providerType !== 'bank') return c.providerType
-  if (c.providerType === 'revolut' && !revolutReady) return 'revolut'
+  if (c.providerType === 'revolut') return 'revolut'
   return undefined
 }
 
@@ -281,16 +271,14 @@ interface SyncAllModalProps {
 
 /**
  * Every provider connection with its status, synced in place from one dialog. A row that needs its
- * own form (Finary, an expired session, Revolut without an active Desktop session) opens its Sync
+ * own form (Finary, an expired session, Revolut) opens its Sync
  * tab instead, and a row spins while its server-side job is queued or running.
  */
 export function SyncAllModal({ open, onOpenChange, onActiveSyncChange }: SyncAllModalProps) {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
-  const desktopMode = useAppStore((s) => s.desktopMode)
   const noAccountsKey = useNoAccountsMessageKey()
-  const [reconnectingBankWindowId, setReconnectingBankWindowId] = useState<number | null>(null)
 
   // Queries
   const { data: banks, isLoading: banksLoading } = useBankSyncStatus()
@@ -320,7 +308,6 @@ export function SyncAllModal({ open, onOpenChange, onActiveSyncChange }: SyncAll
   // exists even if every synced account was soft-deleted.
   const hasRevolutSession = revolutStatus?.connected === true
   const hasRevolutAccount = (accounts?.some(a => a.provider === 'Revolut') ?? false) || hasRevolutSession
-  const revolutReady = isRevolutReady(revolutStatus)
 
   // The provider string matches the accounts the connector stamps. An adopted
   // manual SCPI keeps its original provider, so also match its fund code.
@@ -400,8 +387,6 @@ export function SyncAllModal({ open, onOpenChange, onActiveSyncChange }: SyncAll
   const syncSimplefinMutation    = useSyncSimplefin()
   const syncYomoniMutation = useSyncYomoni()
   const syncWiseMutation         = useSyncWise()
-  const startRevolutMutation     = useStartRevolutSync()
-  const confirmRevolutMutation   = useConfirmRevolutSync()
   const syncLouveMutation        = useSyncLouve()
 
   // Track syncing state per connection
@@ -428,18 +413,10 @@ export function SyncAllModal({ open, onOpenChange, onActiveSyncChange }: SyncAll
     completedAt: string | null
   }>>({})
 
-  // Remembered-Revolut in-place sync: a discovery job runs in the background (202 + progress),
-  // polled until it finishes, then everything found is confirmed. Mirrors RevolutTab's quick sync.
-  const [revolutPolling, setRevolutPolling] = useState(false)
-  const revolutProgress = useSyncProgress('revolut', revolutPolling)
-  const prevRevolutRunningRef = useRef<boolean | undefined>(undefined)
-
-  // Keep the modal mounted while an in-modal sync (including Revolut discovery -> confirm or a
-  // desktop Enable Banking auth window) is in flight so closing the dialog does not drop the handoff.
+  // Keep the modal mounted while an in-modal sync is in flight so closing the dialog does not
+  // drop the handoff.
   const hasActiveInModalSync =
     syncingIds.size > 0
-    || revolutPolling
-    || reconnectingBankWindowId !== null
     || reconnectBankMutation.isPending
     // A sidecar or Trade Republic sync answers QUEUED at once and keeps running server-side: keep
     // the status hooks mounted until it ends so they refresh the account views when it completes.
@@ -552,7 +529,7 @@ export function SyncAllModal({ open, onOpenChange, onActiveSyncChange }: SyncAll
       id: REVOLUT_CONNECTION_ID,
       providerType: 'revolut',
       name: 'Revolut',
-      status: revolutReady ? 'active' : 'SESSION_EXPIRED',
+      status: 'SESSION_EXPIRED',
       lastSyncedAt: revolutAccount?.lastSyncedAt ?? revolutStatus?.lastSyncedAt ?? null,
     })
   }
@@ -670,28 +647,8 @@ export function SyncAllModal({ open, onOpenChange, onActiveSyncChange }: SyncAll
         syncLouveMutation.mutate(undefined, rowCallbacks(formatGeneric))
         break
       case 'revolut':
-        // Desktop: the WebView session is still open, so the backend harvests again. The spinner
-        // stays on until the discover → confirm effect below finishes or fails.
-        clearRowError()
-        prevRevolutRunningRef.current = undefined
-        startRevolutMutation.mutate(undefined, {
-          onSuccess: () => {
-            // The hook caches the start response before this callback. Arm the transition
-            // explicitly so a discovery that already finished is handled on the next effect.
-            prevRevolutRunningRef.current = true
-            setRevolutPolling(true)
-          },
-          onError: (err: unknown) => {
-            setRowErrors(prev => ({ ...prev, [REVOLUT_CONNECTION_ID]: formatGeneric(err) }))
-            queryClient.invalidateQueries({ queryKey: syncKeys.revolut() })
-            prevRevolutRunningRef.current = undefined
-            setRevolutPolling(false)
-            clearSyncing()
-          },
-        })
-        break
       case 'finary':
-        // Unreachable: Finary always owns its tab (see `ownTab`). Kept so the switch stays exhaustive.
+        // Unreachable: both always own their tab (see `ownTab`). Kept so the switch stays exhaustive.
         clearSyncing()
         break
     }
@@ -705,56 +662,11 @@ export function SyncAllModal({ open, onOpenChange, onActiveSyncChange }: SyncAll
     syncSimplefinMutation,
     syncYomoniMutation,
     syncWiseMutation,
-    startRevolutMutation,
     syncLouveMutation,
     clearRowErrorById,
     queryClient,
     t,
   ])
-
-  // Revolut discovery job finished: surface its error, or confirm everything
-  // it found. voluntary=false keeps accounts the user deleted from coming back.
-  useEffect(() => {
-    const running = revolutProgress.data?.running
-    if (revolutPolling && prevRevolutRunningRef.current === true && running === false) {
-      setRevolutPolling(false)
-      const data = revolutProgress.data
-      const clearSyncing = () => setSyncingIds(prev => {
-        const next = new Set(prev)
-        next.delete(REVOLUT_CONNECTION_ID)
-        return next
-      })
-      const setError = (message: string) => setRowErrors(prev => ({ ...prev, [REVOLUT_CONNECTION_ID]: message }))
-      if (data?.error) {
-        setError(revolutErrorLabel(t, data))
-        queryClient.invalidateQueries({ queryKey: syncKeys.revolut() })
-        clearSyncing()
-      } else if (data && data.discovered.length > 0) {
-        confirmRevolutMutation.mutate(
-          {
-            selectedExternalIds: data.discovered.map(d => d.externalId),
-            voluntary: false,
-          },
-          {
-            onSuccess: () => setRowErrors(prev => {
-              if (!(REVOLUT_CONNECTION_ID in prev)) return prev
-              const next = { ...prev }
-              delete next[REVOLUT_CONNECTION_ID]
-              return next
-            }),
-            onError: (err: unknown) => setError(formatApiError(err, t, 'common.errors.serverError')),
-            onSettled: clearSyncing,
-          },
-        )
-      } else {
-        clearSyncing()
-      }
-    }
-    prevRevolutRunningRef.current = running
-    // revolutProgress.data/confirmRevolutMutation/t are read through the running dep on purpose
-    // (same pattern as RevolutTab) — the mutation object is a fresh one every render.
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- the running dep is the trigger; the rest is read on purpose
-  }, [revolutPolling, revolutProgress.data?.running])
 
   const handleSync = useCallback((connection: SyncConnection) => {
     if (connection.retryStatus) {
@@ -767,9 +679,9 @@ export function SyncAllModal({ open, onOpenChange, onActiveSyncChange }: SyncAll
       setTrAuthStep('phone')
       return
     }
-    // Rows that own a surface (expired session, Finary, unready Revolut) go to their tab:
+    // Rows that own a surface (expired session, Finary, Revolut) go to their tab:
     // those flows need multi-step forms or a mobile approval, and firing a sync would only 401.
-    const tab = ownTab(connection, revolutReady)
+    const tab = ownTab(connection)
     if (tab) {
       // A lapsed session with stored credentials only needs the phone confirmation: the tab
       // starts that reconnect on arrival instead of showing the login form.
@@ -779,16 +691,16 @@ export function SyncAllModal({ open, onOpenChange, onActiveSyncChange }: SyncAll
       return
     }
     syncInPlace(connection)
-  }, [trStatus?.isActive, revolutReady, syncInPlace, navigate, onOpenChange])
+  }, [trStatus?.isActive, syncInPlace, navigate, onOpenChange])
 
   // "Sync all" only fires what a single click can actually complete in place: every row that
   // owns a surface (`ownTab`) is excluded, as is TR without a session (inline auth). Those rows
   // keep their own button. The batch calls `syncInPlace` directly, so it can never navigate.
   const isBatchSyncable = useCallback((c: SyncConnection) =>
-    !c.retryStatus && !ownTab(c, revolutReady) &&
+    !c.retryStatus && !ownTab(c) &&
     !(c.providerType === 'bank' && c.needsReauth) &&
     !(c.providerType === 'tr' && !trStatus?.isActive)
-  , [trStatus?.isActive, revolutReady])
+  , [trStatus?.isActive])
 
   const handleSyncAll = () => {
     connections
@@ -958,8 +870,8 @@ export function SyncAllModal({ open, onOpenChange, onActiveSyncChange }: SyncAll
               const failureCode = connection.failureCode
               const isTr = connection.providerType === 'tr'
               const isRevolut = connection.providerType === 'revolut'
-              const revolutNeedsEnrolment = isRevolut && !revolutReady && revolutStatus?.webviewLoginSupported !== true
-              const tab = ownTab(connection, revolutReady)
+              const revolutNeedsEnrolment = isRevolut && revolutStatus?.webviewLoginSupported !== true
+              const tab = ownTab(connection)
               const trSignIn = isTr && !trStatus?.isActive
               // The accessible name says which connection and where the button leads; the visible
               // words are the short verb, contained in that name.
@@ -1008,15 +920,13 @@ export function SyncAllModal({ open, onOpenChange, onActiveSyncChange }: SyncAll
                         // Pending state scoped to THIS row — the mutation is shared,
                         // so isPending alone would spin every bank's button at once.
                         const isReconnecting =
-                          (reconnectBankMutation.isPending && reconnectBankMutation.variables === connection.syncId) ||
-                          reconnectingBankWindowId === connection.syncId
+                          reconnectBankMutation.isPending && reconnectBankMutation.variables === connection.syncId
                         return (
                           <Button
                             label={t('sync.banks.reconnect')}
                             variant="secondary"
                             size="sm"
                             isLoading={isReconnecting}
-                            isDisabled={reconnectingBankWindowId !== null && !isReconnecting}
                             onClick={() => reconnectBankMutation.mutate(connection.syncId!, {
                               onSuccess: (data) => {
                                 clearRowErrorById(connection.id)
@@ -1028,23 +938,7 @@ export function SyncAllModal({ open, onOpenChange, onActiveSyncChange }: SyncAll
                                   }))
                                   return
                                 }
-                                if (!shouldUseDesktopEnableBankingWindow(desktopMode)) {
-                                  window.location.href = data.authLink
-                                  return
-                                }
-                                setReconnectingBankWindowId(connection.syncId!)
-                                void openDesktopEnableBankingAuth(data.authLink)
-                                  .then((outcome) => {
-                                    if (outcome.status === 'callback') {
-                                      onOpenChange(false)
-                                      navigate(buildEnableBankingCallbackPath(outcome.query), { replace: true })
-                                    }
-                                  })
-                                  .catch((err: unknown) => setRowErrors(prev => ({
-                                    ...prev,
-                                    [connection.id]: formatApiError(err, t, 'sync.banks.initiateError'),
-                                  })))
-                                  .finally(() => setReconnectingBankWindowId(null))
+                                window.location.href = data.authLink
                               },
                               onError: (err: unknown) => setRowErrors(prev => ({
                                 ...prev,

@@ -3,9 +3,9 @@
   prepare_release.py [VERSION]            (`make prepare-release [VERSION=x.y.z]`)
 
 VERSION defaults to the next patch of frontend/package.json. Moves the changelog fragments into a
-dated section, writes the version into the frontend, desktop and backend manifests, refreshes the
+dated section, writes the version into the frontend and backend manifests, refreshes the
 tables of docs/INDEX.md, archives the current What's New entry and leaves a new one filled with
-TODO, which `make test-repo` refuses. Prints the version. The tag and the publication stay with the maintainer (`make release`).
+TODO to replace. Prints the version. The tag and the publication stay with the maintainer (`make release`).
 """
 
 from datetime import datetime, timezone
@@ -15,7 +15,6 @@ import re
 import sys
 
 import changelog
-import desktop_release
 import docs_index
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -50,6 +49,19 @@ def archive_whats_new(latest, archive, version, date):
             archive.replace(ARCHIVE, ARCHIVE + moved))
 
 
+def crate_versions(version, backend):
+    """The backend manifest and lockfile with `version`, as (path, content) pairs."""
+    stamped = []
+    for name, pattern in (("Cargo.toml", r'(?m)^(\[package\]\nname = "picsou"\nversion = ")[^"]+'),
+                          ("Cargo.lock", r'(?m)^(name = "picsou"\nversion = ")[^"]+')):
+        path = backend / name
+        content, found = re.subn(pattern, rf"\g<1>{version}", path.read_text(encoding="utf-8"))
+        if found != 1:
+            raise SystemExit(f"{path} no longer has the expected package version")
+        stamped.append((path, content))
+    return stamped
+
+
 def prepare(root, date, version=None):
     package = root / "frontend/package.json"
     text = package.read_text(encoding="utf-8")
@@ -65,15 +77,17 @@ def prepare(root, date, version=None):
         raise SystemExit(str(error)) from None
     index = root / "docs/INDEX.md"
     tables = docs_index.render(index.read_text(encoding="utf-8"), root / "docs")
-    desktop_release.stamp(version, root / "desktop/src-tauri", root / "backend-rs")
+    manifests = crate_versions(version, root / "backend-rs")
     package.write_text(text.replace(f'"version": "{current}"', f'"version": "{version}"', 1), encoding="utf-8")
     (root / "CHANGELOG.md").write_text(notes, encoding="utf-8")
     index.write_text(tables, encoding="utf-8")
+    for path, content in manifests:
+        path.write_text(content, encoding="utf-8")
     for path, content in zip((latest, archive), entries):
         path.write_text(content, encoding="utf-8")
     for fragment in used:
         fragment.unlink()
-    return desktop_release.check_versions(version, root)
+    return version
 
 
 if __name__ == "__main__":

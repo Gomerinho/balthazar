@@ -2,7 +2,6 @@ import { useTranslation } from 'react-i18next'
 import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { ErrorState } from '@/components/shared/ErrorState'
 import { useAdminSettings } from '@/features/admin/hooks'
-import { selectIsAdvancedMode, useAppStore } from '@/stores/app-store'
 import { AiActivitySection } from './sections/AiActivitySection'
 import { AiCategorizationSection } from './sections/AiCategorizationSection'
 import { EnableBankingDebugSection } from './sections/EnableBankingDebugSection'
@@ -20,8 +19,6 @@ export type AdminSettingsSectionId = 'members' | 'integrations' | 'ai' | 'diagno
  */
 export function AdminSettingsSection({ section }: { section: AdminSettingsSectionId }) {
   const { t } = useTranslation()
-  const desktopMode = useAppStore((s) => s.desktopMode)
-  const isAdvancedMode = useAppStore(selectIsAdvancedMode)
   const { data, isLoading, isError, refetch } = useAdminSettings()
 
   if (isLoading) return <Skeleton height={240} />
@@ -32,8 +29,7 @@ export function AdminSettingsSection({ section }: { section: AdminSettingsSectio
       {section === 'members' && (
         <>
           <MembersSection />
-          {/* The desktop app has one member and no sign-in policy to set. */}
-          {!desktopMode && <SecuritySection settings={data.security} />}
+          <SecuritySection settings={data.security} />
         </>
       )}
       {/* The sync times live in Synchronisation only, beside the sync they set. */}
@@ -41,12 +37,12 @@ export function AdminSettingsSection({ section }: { section: AdminSettingsSectio
       {section === 'ai' && (
         <>
           <AiCategorizationSection settings={data.ai} />
-          {isAdvancedMode && <AiActivitySection />}
+          <AiActivitySection />
         </>
       )}
       {section === 'diagnostics' && (
         <>
-          {isAdvancedMode && <EnableBankingDebugSection />}
+          <EnableBankingDebugSection />
           <TelemetrySection settings={data.telemetry} />
         </>
       )}

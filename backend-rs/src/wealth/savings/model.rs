@@ -6,11 +6,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::db::{DbExec, DbFromRow};
 
-#[derive(
-    Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, sqlx::Type, crate::db::DbEnum,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, crate::db::DbEnum)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
-#[sqlx(type_name = "savings_product", rename_all = "SCREAMING_SNAKE_CASE")]
+#[db(rename_all = "SCREAMING_SNAKE_CASE")]
 pub enum SavingsProduct {
     LivretA,
     Ldds,
@@ -33,11 +31,9 @@ impl SavingsProduct {
     }
 }
 
-#[derive(
-    Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, sqlx::Type, crate::db::DbEnum,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, crate::db::DbEnum)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
-#[sqlx(type_name = "rate_basis", rename_all = "SCREAMING_SNAKE_CASE")]
+#[db(rename_all = "SCREAMING_SNAKE_CASE")]
 pub enum RateBasis {
     Gross,
     Net,

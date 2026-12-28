@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { useVerifyMfa } from '@/features/mfa/hooks'
-import { useAppStore } from '@/stores/app-store'
 import { safeRedirect, isOAuthAuthorizeRedirect } from '@/lib/utils'
 import { formatApiError, getErrorStatus } from '@/lib/errors'
 import { Banner } from '@astryxdesign/core/Banner'
@@ -20,7 +19,6 @@ import { PublicCard, PublicPage } from '@/components/shared/PublicPage'
  */
 export function MfaChallengePage() {
   const { t } = useTranslation()
-  const desktopMode = useAppStore((s) => s.desktopMode)
   const verify = useVerifyMfa()
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
@@ -56,7 +54,7 @@ export function MfaChallengePage() {
       const status = getErrorStatus(err)
       const ax = err as { response?: unknown; message?: string }
       if (!ax.response) {
-        setError(desktopMode ? t('auth.networkErrorDesktop') : t('auth.networkError'))
+        setError(t('auth.networkError'))
       } else if (status === 401) {
         // Most likely the mfa_challenge cookie expired (default 5 minutes)
         // or the user lingered on this page. Send them back to /login.

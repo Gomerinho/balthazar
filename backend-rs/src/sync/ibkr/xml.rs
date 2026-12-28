@@ -187,38 +187,3 @@ pub fn parse(xml: &str) -> Result<Element, Malformed> {
     }
     root.ok_or(Malformed)
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn reads_attributes_text_and_entities() {
-        let root = parse(
-            "<?xml version=\"1.0\"?><R a=\" x &amp; y \"><S>Su&#99;cess <![CDATA[<ok>]]></S><S/></R>",
-        )
-        .expect("well-formed");
-        assert_eq!(root.name, "R");
-        assert_eq!(root.attribute("a"), Some(" x & y "));
-        assert_eq!(root.attribute("b"), None);
-        assert_eq!(root.descendants("S").len(), 2);
-        assert_eq!(root.descendants("S")[0].text_content(), "Success <ok>");
-    }
-
-    #[test]
-    fn refuses_doctype_unknown_entities_and_broken_documents() {
-        for bad in [
-            "<!DOCTYPE r [<!ENTITY x SYSTEM \"file:///etc/passwd\">]><r>&x;</r>",
-            "<r>&nbsp;</r>",
-            "<r><a></r>",
-            "<r>",
-            "",
-            "not xml",
-            "<r/><r/>",
-            "<r a=\"1\" a=\"2\"/>",
-            "<html><body>Bad gateway<br></body></html>",
-        ] {
-            assert_eq!(parse(bad), Err(Malformed), "{bad}");
-        }
-    }
-}

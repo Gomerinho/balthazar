@@ -23,7 +23,6 @@ export function TelemetryConsentDialog() {
   // Waits for the one-time sidebar prompt so two modals never stack on first launch.
   const { open } = useTelemetryConsentPrompt()
   const dismiss = useAppStore((s) => s.dismissTelemetryConsent)
-  const desktopMode = useAppStore((s) => s.desktopMode)
   const update = useUpdateTelemetry()
   // Which answer is being saved, so only that button spins.
   const [choice, setChoice] = useState<boolean | null>(null)
@@ -70,7 +69,7 @@ export function TelemetryConsentDialog() {
           <ConsentList title={t('telemetry.consent.collectedTitle')} items={COLLECTED.map((k) => t(`telemetry.consent.${k}`))} />
           <ConsentList title={t('telemetry.consent.neverTitle')} items={NEVER.map((k) => t(`telemetry.consent.${k}`))} />
           <Text type="supporting" color="secondary">
-            {desktopMode ? t('telemetry.consent.tunnelDesktop') : t('telemetry.consent.tunnel')}
+            {t('telemetry.consent.tunnel')}
           </Text>
         </DialogLayout>
       )}

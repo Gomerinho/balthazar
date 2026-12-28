@@ -55,16 +55,15 @@ WORKDIR /build/backend-rs
 COPY backend-rs/Cargo.toml backend-rs/Cargo.lock ./
 COPY backend-rs/macros/ macros/
 # hadolint ignore=SC1091
-RUN mkdir -p src tests/integration \
+RUN mkdir -p src \
     && echo 'fn main() {}' > src/main.rs \
-    && touch src/lib.rs tests/integration/main.rs \
+    && touch src/lib.rs \
     && . /cross.env \
     && cargo build --release --locked --bin picsou \
     && cargo clean --release --package picsou --target "$CARGO_BUILD_TARGET" \
     && [ ! -e "target/$CARGO_BUILD_TARGET/release/picsou" ] \
-    && rm -r src tests
+    && rm -r src
 
-# The migrations (backend-rs/migrations) are embedded in the binary (include_dir!).
 # Only the binary stays in the layer: a build that exports its cache uploads it each time.
 COPY backend-rs/ .
 # hadolint ignore=SC1091
@@ -76,7 +75,7 @@ RUN . /cross.env \
 # ---------- Stage 3: Runtime ----------
 # One non-root process: the Rust backend serves the SPA and the API on 8080 and is PID 1.
 # A shell and coreutils stay: Compose's data-permissions service runs chown in this image,
-# and the Helm migration job runs the release CLI through sh.
+# and docker/deploy.sh backs up and rehearses the database with it.
 FROM debian:bookworm-slim@sha256:8fc23199a66929a35c183c2592c022cd5a99f07fd512fc0e1b9cee4b7329fe2c
 
 RUN groupadd --gid 1000 picsou \

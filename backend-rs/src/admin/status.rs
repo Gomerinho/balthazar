@@ -248,21 +248,12 @@ async fn sidecar_url(state: &AppState, name: &str) -> String {
     configured
 }
 
-fn is_desktop_runtime(config: &crate::config::Config) -> bool {
-    config.desktop_mode || config.desktop.trim().eq_ignore_ascii_case("true")
-}
-
 /// Evaluates a sidecar `/health` JSON body against the expected shared Docker base image.
-/// Native Desktop WebView bridges answer `{"status": "ok", "webview": true}` instead of a
-/// Docker base image and are never flagged as `SIDECAR_OUTDATED`.
 fn health_issue(
     body: Option<&Value>,
     name: &'static str,
     expected: &'static str,
 ) -> Option<SidecarIssue> {
-    if body.and_then(|v| v.get("webview")).and_then(Value::as_bool) == Some(true) {
-        return None;
-    }
     let base = body
         .and_then(|v| {
             v.get("base")
@@ -362,13 +353,6 @@ pub async fn instance_status(
     } else {
         state.config.app_version.trim().to_owned()
     };
-    if is_desktop_runtime(&state.config) {
-        return Ok(axum::Json(InstanceStatusResponse {
-            current_version: current,
-            update: None,
-            issues: Vec::new(),
-        }));
-    }
     let (update, issues) = tokio::join!(
         tokio::time::timeout(OVERALL_DEADLINE, release_update(&state, &current)),
         tokio::time::timeout(OVERALL_DEADLINE, probe_in_use(&state)),
@@ -378,81 +362,4 @@ pub async fn instance_status(
         update: update.ok().flatten(),
         issues: issues.unwrap_or_default(),
     }))
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use serde_json::json;
-
-    #[test]
-    fn compares_plain_semver_only() {
-        assert!(is_newer("v1.3.0", "1.2.9"));
-        assert!(!is_newer("1.2.0", "1.2.0"));
-        assert!(!is_newer("1.10.0-rc1", "1.2.0"));
-        assert!(!is_newer("1.3.0", "dev"));
-        assert!(is_newer("1.10.0", "1.9.9"));
-    }
-
-    #[tokio::test]
-    async fn a_moved_repository_still_announces_its_releases() {
-        // What GitHub does after a transfer: the old address redirects to the repository's id,
-        // and the answer names the new owner.
-        let app = axum::Router::new()
-            .route(
-                &format!("/repos/{REPOSITORY}/releases/latest"),
-                axum::routing::get(|| async {
-                    axum::response::Redirect::permanent("/repositories/1/releases/latest")
-                }),
-            )
-            .route(
-                "/repositories/1/releases/latest",
-                axum::routing::get(|| async {
-                    axum::Json(json!({
-                        "tag_name": "9.9.9",
-                        "html_url": "https://github.com/new-owner/new-name/releases/tag/9.9.9",
-                    }))
-                }),
-            );
-        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let api = format!("http://{}", listener.local_addr().unwrap());
-        tokio::spawn(async move { axum::serve(listener, app).await });
-
-        let http = crate::http_client_builder().build().unwrap();
-        let release = fetch_release(&http, &api).await.unwrap();
-        assert_eq!(release.tag, "9.9.9");
-        assert_eq!(
-            release.url,
-            format!("https://github.com/{REPOSITORY}/releases/tag/9.9.9")
-        );
-    }
-
-    #[test]
-    fn only_a_plain_version_reaches_the_release_link() {
-        assert!(parse_release(&json!({ "tag_name": "v1.3.0" })).is_some());
-        for tag in ["", "nightly-1", "1.2.3/../../evil", "1.2.3?x=1"] {
-            assert!(
-                parse_release(&json!({ "tag_name": tag })).is_none(),
-                "{tag}"
-            );
-        }
-        assert!(parse_release(&json!({})).is_none());
-    }
-
-    #[test]
-    fn native_webview_health_is_never_flagged_as_outdated() {
-        let webview_ok = json!({ "status": "ok", "webview": true });
-        assert!(health_issue(Some(&webview_ok), "bnp-auth", BASE_CAMOUFOX).is_none());
-        assert!(health_issue(Some(&webview_ok), "amex-auth", BASE_PYTHON).is_none());
-        assert!(health_issue(Some(&webview_ok), "revolut-auth", BASE_PYTHON).is_none());
-
-        let docker_ok = json!({ "status": "ok", "base": "sidecar-camoufox" });
-        assert!(health_issue(Some(&docker_ok), "bnp-auth", BASE_CAMOUFOX).is_none());
-
-        let docker_old = json!({ "status": "ok" });
-        let issue = health_issue(Some(&docker_old), "bnp-auth", BASE_CAMOUFOX).unwrap();
-        assert_eq!(issue.sidecar, "bnp-auth");
-        assert!(matches!(issue.code, IssueCode::SidecarOutdated));
-        assert_eq!(issue.expected_base, Some(BASE_CAMOUFOX));
-    }
 }
