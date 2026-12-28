@@ -37,6 +37,7 @@ struct BudgetRow {
     monthly_limit: Decimal,
 }
 
+/// A monthly envelope with its current-cycle progress (computed on read).
 #[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -56,6 +57,7 @@ pub struct BudgetResponse {
     #[serde(with = "jdec")]
     pub percent: Decimal,
     pub over_budget: bool,
+    /// True when the category is a parent — `spent` then covers its whole subtree.
     pub rollup: bool,
     pub cycle_start: NaiveDate,
     pub cycle_end: NaiveDate,

@@ -294,7 +294,7 @@ export function ActualBudgetTab() {
         mapping.action === 'SKIP' ||
         (mapping.action === 'MAP_EXISTING'
           ? mapping.targetAccountId != null
-          : !!mapping.newAccount?.name.trim()),
+          : !!mapping.newAccount?.name?.trim()),
     ) &&
     categoryMappings.every(
       (mapping) =>
@@ -476,7 +476,7 @@ export function ActualBudgetTab() {
                           {...NAME_LIMIT}
                           id={`actual-account-name-${index}`}
                           label={t('sync.actual.accountName')}
-                          value={mapping.newAccount.name}
+                          value={mapping.newAccount.name ?? ''}
                           onChange={(value) =>
                             updateAccount(index, {
                               newAccount: { ...mapping.newAccount!, name: value },
@@ -490,7 +490,7 @@ export function ActualBudgetTab() {
                             value: type.value,
                             label: t(type.labelKey),
                           }))}
-                          value={mapping.newAccount.type}
+                          value={mapping.newAccount.type ?? undefined}
                           onChange={(value) =>
                             updateAccount(index, {
                               newAccount: { ...mapping.newAccount!, type: value as AccountType },

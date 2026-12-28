@@ -28,6 +28,7 @@ pub struct CashflowBucket {
     pub label: String,
     #[serde(with = "jdec")]
     pub income: Decimal,
+    /// positive magnitude
     #[serde(with = "jdec")]
     pub expense: Decimal,
     #[serde(with = "jdec")]
@@ -43,6 +44,7 @@ pub struct CashflowResponse {
     pub to: NaiveDate,
     #[serde(with = "jdec")]
     pub income: Decimal,
+    /// positive magnitude
     #[serde(with = "jdec")]
     pub expense: Decimal,
     #[serde(with = "jdec")]

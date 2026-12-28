@@ -4,8 +4,8 @@ COMPOSE := docker compose -f docker/docker-compose.yml
 BUN     := $(shell command -v bun || echo npx --yes bun@1)
 DATA    := $(CURDIR)/backend-rs/.local
 
-.PHONY: help dev dev-backend dev-frontend check check-backend check-frontend check-services fix \
-        deps warm new-migration build release
+.PHONY: help dev dev-backend dev-frontend check check-backend check-frontend check-services \
+        check-types types fix deps warm new-migration build release
 .DEFAULT_GOAL := help
 
 help: ## this list
@@ -25,7 +25,7 @@ dev-frontend: | frontend/node_modules
 	cd frontend && $(BUN) run dev
 
 check: warm ## everything there is to run before a commit
-	@$(MAKE) --no-print-directory -j3 check-backend check-frontend check-services
+	@$(MAKE) --no-print-directory -j4 check-backend check-frontend check-services check-types
 	@backend-rs/scripts/target-cache save
 
 check-backend: ## rustfmt and clippy
@@ -36,6 +36,17 @@ check-frontend: | frontend/node_modules ## oxlint (with types), oxfmt, compiled 
 
 check-services: ## the Python sidecars parse
 	python3 -m compileall -q services
+
+# Reads the Rust sources: neither the backend nor its database has to be built.
+TYPEGEN := cd backend-rs/typegen && cargo run --quiet --locked --target-dir ../target/typegen -- \
+           ../src ../../frontend/src/types/api.gen.ts
+
+types: ## rewrite the TypeScript types from the Rust ones (after a change to what a route answers)
+	$(TYPEGEN)
+
+check-types: ## the generated TypeScript types match the Rust ones
+	$(TYPEGEN) --check
+	cd backend-rs/typegen && cargo fmt --check
 
 fix: | frontend/node_modules ## format everything, apply the safe lint fixes
 	cd backend-rs && cargo fmt

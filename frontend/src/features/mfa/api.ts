@@ -1,30 +1,13 @@
+import type * as Gen from '@/types/api.gen'
 import { api } from '@/lib/api-client'
 
-export interface MfaStatus {
-  enabled: boolean
-  enrolledAt: string | null
-  remainingRecoveryCodes: number
-}
+export type MfaStatus = Gen.MfaStatusResponse
 
-export interface MfaEnrollInitResponse {
-  qrCodeDataUri: string
-  secret: string
-}
+export type MfaEnrollInitResponse = Gen.EnrollInitResponse
 
-export interface RecoveryCodes {
-  recoveryCodes: string[]
-}
+export type RecoveryCodes = Gen.RecoveryCodesResponse
 
-export interface SessionItem {
-  id: number
-  userAgent: string | null
-  ipPrefix: string | null
-  createdAt: string
-  lastUsedAt: string
-  expiresAt: string
-  trustedFor2fa: boolean
-  current: boolean
-}
+export type SessionItem = Gen.SessionResponse
 
 /**
  * Login response is a discriminated union: when MFA is required the server

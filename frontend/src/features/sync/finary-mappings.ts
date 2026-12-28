@@ -38,7 +38,7 @@ function typesCompatible(category: string, type: AccountType): boolean {
 }
 
 /** Finary ids are only unique within a category, as on the backend (`finary_{category}_{id}`). */
-function finaryKey(row: { finaryCategory: string; finaryId: string }): string {
+function finaryKey(row: { finaryCategory?: string; finaryId?: string }): string {
   return JSON.stringify([row.finaryCategory, row.finaryId])
 }
 
@@ -95,7 +95,7 @@ function nameMatch(
   existing: Account[],
   claimed: Set<number>,
 ): number | undefined {
-  const needle = account.finaryName.trim().toLowerCase()
+  const needle = (account.finaryName ?? '').trim().toLowerCase()
   const hits = existing.filter(
     (acc) =>
       acc.isManual &&
@@ -151,6 +151,6 @@ function createNewMapping(
  */
 export function incompleteMapping(mapping: FinaryAccountMapping): boolean {
   if (mapping.action === 'MAP_EXISTING') return mapping.targetAccountId == null
-  if (mapping.action === 'CREATE_NEW') return !mapping.newAccount?.name.trim()
+  if (mapping.action === 'CREATE_NEW') return !mapping.newAccount?.name?.trim()
   return false
 }

@@ -46,7 +46,12 @@ pub struct HoldingResponse {
     /// The line's ISIN on a non-crypto account: its price history is recorded under it (#702).
     pub isin: Option<String>,
     pub name: Option<String>,
+    /// The image to show beside the ticker, or null when the asset has no known logo. A crypto
+    /// mark is a CoinGecko URL; a share or fund mark is Picsou's own /api/instrument-logos
+    /// endpoint, present once the background lookup stored one. A null is a normal answer, not a
+    /// failure — see docs/features/holding-logos.md.
     pub logo_url: Option<String>,
+    /// The same mark drawn for a dark background, when the source has a distinct one.
     pub logo_url_dark: Option<String>,
     #[serde(with = "crate::accounts::jdecimal")]
     pub quantity: Decimal,
@@ -64,8 +69,13 @@ pub struct HoldingResponse {
     #[serde(with = "crate::accounts::jdecimal::option")]
     pub pnl_percent: Option<Decimal>,
     pub price_updated_at: Option<DateTime<Utc>>,
+    /// The day the EUR price is for, and whether it is a recorded price rather than a live quote.
+    /// Set by the backend when the price provider could not be reached; the value is still shown,
+    /// marked, instead of leaving the line blank.
     pub price_as_of: Option<NaiveDate>,
     pub price_stale: bool,
+    /// The wealth tier the provider's own classification implies (a CORUM Life real-estate fund
+    /// line → REAL_ESTATE), or null when it implies none. A member override still wins.
     pub provider_wealth_tier: Option<WealthTier>,
     /// The stored name, when `name` is a readable form of it: what a form writes back.
     pub registered_name: Option<String>,

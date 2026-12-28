@@ -82,8 +82,9 @@ impl SessionStatusResponse {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AuthInitResponse {
-    pub process_id: Option<String>,
+    pub process_id: String,
     pub flow: Option<String>,
+    /// How long the member has to confirm in the app.
     pub countdown_in_seconds: Option<i32>,
     /// On the clock of `connected_at`: a page whose `complete` answer is lost tells by it the
     /// session this login stored from an older one, which stays active until then (#1476).
@@ -361,7 +362,7 @@ pub async fn initiate_auth(
     let result = adapter::initiate_auth(state, phone_number, pin).await?;
     template().wait_for_code(state, member_id, result.process_id.as_deref(), sign_in);
     Ok(AuthInitResponse {
-        process_id: result.process_id,
+        process_id: result.process_id.unwrap_or_default(),
         flow: result.flow,
         countdown_in_seconds: result.countdown_in_seconds,
         started_at: state.clock.now(),

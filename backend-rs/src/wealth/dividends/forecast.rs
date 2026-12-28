@@ -56,13 +56,19 @@ pub enum Basis {
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct UpcomingDividendResponse {
+    /// Deterministic: SOURCE:accountId:ticker-or-isin-or-'-':expectedDate
     pub id: String,
     pub source: Origin,
     pub account_id: i64,
     pub account_name: String,
+    /// Null for an SCPI that has no ticker.
     pub ticker: Option<String>,
+    /// Holding name, or the account name for an SCPI.
     pub name: String,
+    /// HOLDING: projected ex-date. SCPI: projected payment date.
     pub expected_date: NaiveDate,
+    /// Null on an announced line when no cadence was learned. The UI omits the
+    /// badge rather than inventing one.
     pub cadence: Option<Cadence>,
     pub basis: Basis,
     #[serde(with = "rust_decimal::serde::arbitrary_precision")]
@@ -70,14 +76,23 @@ pub struct UpcomingDividendResponse {
     #[serde(with = "rust_decimal::serde::arbitrary_precision")]
     pub amount_per_share: Decimal,
     pub currency: String,
+    /// quantity * amountPerShare * fx * member ownership share, already in euros.
     #[serde(with = "rust_decimal::serde::arbitrary_precision")]
     pub amount_eur: Decimal,
+    /// True only for an SCPI whose dividend policy is REINVEST.
     pub reinvested: bool,
     pub account_type: AccountType,
     pub counts_in_budget: bool,
+    /// HOLDING: the projected ex-date, equal to `expectedDate`.
+    /// SCPI: null — a declared distribution has a payment date, not an ex-date.
     pub ex_date: Option<NaiveDate>,
+    /// HOLDING: ex-date plus a lag learned from the member's own DIVIDEND transactions,
+    /// or null when nothing was learned. SCPI: the projected payment date (`expectedDate`).
+    /// Never a made-up default lag.
     pub payment_date: Option<NaiveDate>,
+    /// True when the payment date was derived (learned lag or the SCPI declared rule).
     pub payment_date_estimated: bool,
+    /// `amountPerShare` converted to euros. The row total stays `amountEur`.
     #[serde(with = "rust_decimal::serde::arbitrary_precision")]
     pub amount_per_share_eur: Decimal,
 }

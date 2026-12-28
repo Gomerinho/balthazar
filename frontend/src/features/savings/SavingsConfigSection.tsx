@@ -192,7 +192,11 @@ function RateCard({
   // with Undo in the notice, rather than behind a confirmation.
   function remove() {
     if (!initialConfig) return
-    const previous: SavingsConfigRequest = { ...initialConfig }
+    const previous: SavingsConfigRequest = {
+      ...initialConfig,
+      taxRatePct: initialConfig.taxRatePct ?? null,
+      ceiling: initialConfig.ceiling ?? null,
+    }
     deleteConfig.mutate(accountId, {
       onSuccess: () =>
         toast(t('savings.removed'), {

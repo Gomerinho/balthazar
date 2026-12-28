@@ -42,6 +42,8 @@ pub struct DeletedAccountResponse {
     pub deleted_at: DateTime<Utc>,
 }
 
+/// What deleting an account costs beyond the account itself. `connectionLabel` names the
+/// connection that goes with it — null when nothing else is removed.
 #[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]

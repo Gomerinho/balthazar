@@ -85,11 +85,14 @@ pub struct Profile {
     pub risk_profile: Option<RiskProfile>,
 }
 
+/// Every field is nullable and stays that way: null means "never stated", which is not the same
+/// as zero. The API omits nulls, so read these with `== null`, never `=== null`.
 #[skip_serializing_none]
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ProfileResponse {
     birth_date: Option<NaiveDate>,
+    /// Derived server-side from `birthDate`, so it cannot go stale in a cache.
     age: Option<i32>,
     #[serde(with = "rust_decimal::serde::arbitrary_precision_option")]
     marginal_tax_rate: Option<Decimal>,
@@ -97,12 +100,18 @@ pub struct ProfileResponse {
     #[serde(with = "rust_decimal::serde::arbitrary_precision_option")]
     tax_household_parts: Option<Decimal>,
     dependents: Option<i16>,
+    /// Gross: the figure a payslip states. Fiscal context; nothing is computed from it.
     #[serde(with = "rust_decimal::serde::arbitrary_precision_option")]
     annual_gross_income: Option<Decimal>,
+    /// The payslip's "net à payer avant impôt" — after contributions, before withholding.
     #[serde(with = "rust_decimal::serde::arbitrary_precision_option")]
     monthly_net_before_tax: Option<Decimal>,
+    /// Taux de prélèvement à la source, in percent.
     #[serde(with = "rust_decimal::serde::arbitrary_precision_option")]
     withholding_tax_rate: Option<Decimal>,
+    /// What reaches the account: `monthlyNetBeforeTax × (1 − withholdingTaxRate)`, derived
+    /// server-side. **Null unless both inputs are stated** — a blank rate means "not said", not
+    /// zero, so the savings rate is withheld rather than built on a guess.
     #[serde(with = "rust_decimal::serde::arbitrary_precision_option")]
     monthly_net_income: Option<Decimal>,
     #[serde(with = "rust_decimal::serde::arbitrary_precision_option")]

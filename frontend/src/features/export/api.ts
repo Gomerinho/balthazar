@@ -1,35 +1,16 @@
+import type * as Gen from '@/types/api.gen'
+import type { Refine, Needs } from '@/types/refine'
 import { api } from '@/lib/api-client'
 import { filenameFromDisposition } from '@/lib/download'
 
-export interface ExportRequest {
-  /** Omitted when a `reauth_proof` cookie (minted by `/auth/reauth` or an SSO round trip) authorizes the export. */
-  reAuth?: {
-    password?: string | null
-    totpCode?: string | null
-  }
-  includeBalanceSnapshots: boolean
-}
+export type ExportRequest = Needs<Gen.MeExportExportRequest, 'includeBalanceSnapshots'>
 
-export interface AccountsExportRequest {
-  accountIds: number[]
-  /**
-   * Column and section headings, keyed by the backend's `LabelKey` in lowerCamelCase.
-   *
-   * The server carries no message bundle, so the localized wording travels with the request;
-   * anything omitted falls back to that key's English default. See
-   * `docs/decisions/2026-08-18-client-supplied-labels-for-xlsx-export.md`.
-   */
-  labels: Record<string, string>
-}
+export type AccountsExportRequest = Refine<
+  Needs<Gen.AccountExportExportRequest, 'accountIds'>,
+  { labels: Record<string, string> }
+>
 
-export interface ArchiveExportRequest {
-  passphrase: string
-  /** Omitted when a `reauth_proof` cookie, authorizes the export. */
-  reAuth?: {
-    password?: string | null
-    totpCode?: string | null
-  }
-}
+export type ArchiveExportRequest = Needs<Gen.ArchiveExportRequest, 'passphrase'>
 
 interface DownloadedFile {
   blob: Blob

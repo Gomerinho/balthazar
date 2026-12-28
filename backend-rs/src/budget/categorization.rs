@@ -119,6 +119,7 @@ pub async fn uncategorized(
     ))
 }
 
+/// Assign a category to a transaction, optionally learning a rule from it.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CategorizeRequest {
@@ -128,8 +129,11 @@ pub struct CategorizeRequest {
     category_id: Option<Option<i64>>,
     #[serde(default, deserialize_with = "crate::http::json::null_as_false")]
     create_rule: bool,
+    /// Explicit rule pattern from RuleDialog (KEYWORDS_ALL/KEYWORDS_ANY). When set, ruleMatchType must also be set.
     rule_pattern: Option<String>,
+    /// Match type for the explicit rule pattern.
     rule_match_type: Option<RuleMatchType>,
+    /// Cherry-pick: if non-empty, retro-apply the rule only to these transaction ids.
     apply_to_transaction_ids: Option<Vec<Option<i64>>>,
 }
 

@@ -57,6 +57,7 @@ pub struct OwnershipResponse {
     shares: Vec<MemberShare>,
     #[serde(with = "jdecimal")]
     total_assigned: Decimal,
+    /// 100 − totalAssigned: held outside Picsou, so counted in nobody's net worth.
     #[serde(with = "jdecimal")]
     unassigned: Decimal,
 }

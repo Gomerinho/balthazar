@@ -80,7 +80,7 @@ function HoldingForm({
     editableAmount(holding.averageBuyIn, locale),
   )
   const [totalInvested, setTotalInvested] = useState(() =>
-    fmt(totalFromAvg(holding.averageBuyIn, holding.quantity)),
+    fmt(totalFromAvg(holding.averageBuyIn ?? null, holding.quantity)),
   )
   // A field's own mistake shows on that field; what the server said, under the fields.
   const [quantityError, setQuantityError] = useState<string | null>(null)

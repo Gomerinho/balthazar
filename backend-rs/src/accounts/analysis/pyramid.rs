@@ -66,10 +66,13 @@ pub struct WealthPyramidResponse {
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SafetyNet {
+    /// Savings passbooks only — a current account is not an emergency fund.
     #[serde(with = "crate::accounts::jdecimal")]
     pub value_eur: Decimal,
+    /// Current-account money: reported so it is visible, scored nowhere.
     #[serde(with = "crate::accounts::jdecimal")]
     pub daily_cash_eur: Decimal,
+    /// null until the member states their monthly expenses.
     #[serde(with = "crate::accounts::jdecimal::option")]
     pub target_eur: Option<Decimal>,
     #[serde(with = "crate::accounts::jdecimal::option")]
@@ -80,6 +83,7 @@ pub struct SafetyNet {
     pub score: Option<i64>,
 }
 
+/// Only the four investment tiers appear; the cushion is measured in euros, not as a share.
 #[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -91,6 +95,7 @@ pub struct TierLine {
     pub actual_percent: Decimal,
     #[serde(with = "crate::accounts::jdecimal")]
     pub target_percent: Decimal,
+    /// What the target percentage is worth today — a gap in euros is actionable, points are not.
     #[serde(with = "crate::accounts::jdecimal")]
     pub target_eur: Decimal,
     #[serde(with = "crate::accounts::jdecimal")]
@@ -116,7 +121,9 @@ pub struct TierAccount {
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Score {
+    /// Null when neither sub-score could be computed — nothing to allocate and no stated expenses.
     pub global: Option<i64>,
+    /// Null when nothing is allocatable. Having no allocation is not a perfect allocation.
     pub allocation: Option<i64>,
     #[serde(with = "crate::accounts::jdecimal")]
     pub misplaced_percent: Decimal,
@@ -130,6 +137,10 @@ pub struct Score {
     pub loan_to_value: Option<Decimal>,
 }
 
+/// An observation about the portfolio's shape that holds whatever the member's targets say.
+///
+/// The score measures conformity to self-chosen targets, so it cannot question the targets. These
+/// come from the portfolio alone and cannot be silenced by editing one.
 #[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]

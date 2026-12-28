@@ -131,7 +131,7 @@ type SyncConnection = {
   lastFailedAt?: string | null
   name: string
   status: string
-  lastSyncedAt: string | null
+  lastSyncedAt?: string | null
   syncId?: number
   /** Session-based providers open their tab to re-authenticate instead of firing a doomed sync. */
   needsReauth?: boolean
@@ -500,7 +500,7 @@ export function SyncAllModal({ open, onOpenChange, onActiveSyncChange }: SyncAll
       | string
       | {
           code: string
-          completedAt: string | null
+          completedAt?: string | null
         }
     >
   >({})
@@ -907,7 +907,7 @@ export function SyncAllModal({ open, onOpenChange, onActiveSyncChange }: SyncAll
         setTrProcessId(data.processId)
         setTrAuthError(null)
         if (data.flow === 'confirmInApp') {
-          setTrCountdown(data.countdownInSeconds)
+          setTrCountdown(data.countdownInSeconds ?? 0)
           setTrAuthStep('app')
           completeTrLogin(data.processId, { startedAt: data.startedAt })
           return

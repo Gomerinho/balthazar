@@ -178,7 +178,9 @@ function SharedGoalCard({ goal }: { goal: SharedGoalInfo }) {
   const money = useMoney()
   // Whole euros, as on the Goals page: cents say nothing about how far a goal is.
   const whole = (value: number) => money.amount(value, undefined, { maximumFractionDigits: 0 })
-  const percent = goal.targetAmount > 0 ? (goal.currentTotal / goal.targetAmount) * 100 : 0
+  // A monthly plan has no target: what it holds is all there is to say.
+  const target = goal.targetAmount
+  const percent = target ? (goal.currentTotal / target) * 100 : 0
   const showsContributions =
     goal.contributions.length > 1 ||
     (goal.contributions.length === 1 && goal.contributions[0].memberName !== goal.ownerName)
@@ -199,22 +201,28 @@ function SharedGoalCard({ goal }: { goal: SharedGoalInfo }) {
               <Text type="display-3" weight="semibold" hasTabularNumbers>
                 {whole(goal.currentTotal)}
               </Text>
-              <Text color="secondary" hasTabularNumbers>
-                {t('family.dashboard.goalOf', { target: whole(goal.targetAmount) })}
-              </Text>
+              {target != null && (
+                <Text color="secondary" hasTabularNumbers>
+                  {t('family.dashboard.goalOf', { target: whole(target) })}
+                </Text>
+              )}
             </span>
             {/* A share, so it survives privacy mode when the amounts beside it do not. */}
-            <Text color="secondary" hasTabularNumbers>
-              {formatPercent(percent, { fractionDigits: 0 })}
-            </Text>
+            {target != null && (
+              <Text color="secondary" hasTabularNumbers>
+                {formatPercent(percent, { fractionDigits: 0 })}
+              </Text>
+            )}
           </div>
-          <div className="mt-3">
-            <ProgressBar
-              label={t('family.dashboard.goalProgress', { name: goal.name })}
-              isLabelHidden
-              value={Math.min(100, Math.max(0, percent))}
-            />
-          </div>
+          {target != null && (
+            <div className="mt-3">
+              <ProgressBar
+                label={t('family.dashboard.goalProgress', { name: goal.name })}
+                isLabelHidden
+                value={Math.min(100, Math.max(0, percent))}
+              />
+            </div>
+          )}
         </div>
         {showsContributions && (
           <div className="flex flex-col gap-1.5 border-t border-border pt-3">

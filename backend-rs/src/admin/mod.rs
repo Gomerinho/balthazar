@@ -50,11 +50,9 @@ pub struct CallEntry {
     pub timestamp: DateTime<Utc>,
     pub method: String,
     pub url: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub request_body: Option<String>,
+    pub request_body: String,
     pub response_status: u16,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub response_body: Option<String>,
+    pub response_body: String,
 }
 
 /// EnableBankingCallLogger: the raw Enable Banking calls the connector records, in memory only.
@@ -75,10 +73,7 @@ struct RecordedCall {
 }
 
 fn body_chars(entry: &CallEntry) -> usize {
-    entry
-        .response_body
-        .as_deref()
-        .map_or(0, |body| body.chars().count())
+    entry.response_body.chars().count()
 }
 
 /// A body past the cap is cut on a character and says how long it was.
@@ -120,9 +115,9 @@ impl EnableBankingCallLog {
                 timestamp,
                 method: method.to_owned(),
                 url: url.to_owned(),
-                request_body: Some(String::new()),
+                request_body: String::new(),
                 response_status,
-                response_body: Some(cap_body(response_body)),
+                response_body: cap_body(response_body),
             },
         );
     }

@@ -344,6 +344,10 @@ pub struct ConsentInfoQuery {
     state: Option<String>,
 }
 
+/// Backend response shape for `GET /api/oauth2/consent-info` (see
+/// `com.picsou.dto.ConsentInfoResponse`). This one endpoint is snake_case — it mirrors the OAuth2
+/// wire vocabulary (`client_id`, `scope`, `state`) rather than the rest of Picsou's camelCase API —
+/// so it is mapped to a camelCase shape below before anything else in the app touches it.
 #[skip_serializing_none]
 #[derive(Serialize)]
 pub struct ConsentInfoResponse {

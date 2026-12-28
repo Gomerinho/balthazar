@@ -21,6 +21,7 @@ const POSITIONS_MAX: usize = 12;
 const PAD_SIZE: i64 = 10;
 const PROCESS_ID_MAX: usize = 100;
 
+/// The second factor is always Sécur'Pass: a human approves it on the phone.
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct KeypadResponse {
@@ -33,6 +34,7 @@ struct CompleteResponse {
     connected: bool,
 }
 
+/// `bankSessionRevoked` is always false: only Picsou's stored copy is deleted.
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct DeleteResponse {

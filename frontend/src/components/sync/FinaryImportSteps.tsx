@@ -320,7 +320,7 @@ export function FinaryMappingStep({
                   <TextInput
                     id={`finary-new-name-${index}`}
                     label={t('accounts.accountName')}
-                    value={mapping.newAccount.name}
+                    value={mapping.newAccount.name ?? ''}
                     onChange={(value) => onNewAccountField(index, 'name', value)}
                     placeholder={account.finaryName}
                   />
@@ -348,7 +348,7 @@ export function FinaryMappingStep({
                     id={`finary-new-currency-${index}`}
                     label={t('common.currency')}
                     autoCapitalize="characters"
-                    value={mapping.newAccount.currency}
+                    value={mapping.newAccount.currency ?? ''}
                     onChange={(value) => onNewAccountField(index, 'currency', value.toUpperCase())}
                   />
                   <div className="flex flex-col gap-2 sm:col-span-2">

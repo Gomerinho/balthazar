@@ -178,9 +178,11 @@ pub fn evict_expired_pending_logins(state: &AppState) {
 pub struct InitiateResponse {
     pub process_id: String,
     pub keypad: Keypad,
+    /// Lifetime of the keypad step, not of the second-factor wait.
     pub expires_in_seconds: i32,
 }
 
+/// `CODE_REQUIRED`: an SMS code is typed in Picsou. `APPROVAL_PENDING`: approve in the bank's app.
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct KeypadResponse {
@@ -188,6 +190,7 @@ pub struct KeypadResponse {
     pub status: String,
 }
 
+/// A product the sidecar saw but does not import: family code only, never the account id.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct UnsupportedProduct {

@@ -15,12 +15,18 @@ pub struct PeerLoanTermsRequest {
     pub principal: Option<Decimal>,
     pub lent_at: Option<NaiveDate>,
     pub expected_back: Option<NaiveDate>,
+    /// Annual rate as a fraction (0.06 = 6 %), whatever the period it was entered in.
     pub annual_rate: Option<Decimal>,
+    /// How the member stated the rate; defaults to annual.
     pub rate_period: Option<PeerLoanRatePeriod>,
+    /// Forecast only: both fields go together, or neither.
     pub planned_monthly_amount: Option<Decimal>,
     pub planned_months: Option<i64>,
+    /// Required: the receivable must balance a real cash movement.
     pub linked_account_id: Option<i64>,
     pub note: Option<String>,
+    /// Whether Picsou writes the lending outflow on a manual linked account. False is for a
+    /// loan recorded after the fact, already reflected in the account's typed balance.
     pub with_cash_leg: Option<bool>,
 }
 
@@ -85,8 +91,11 @@ impl Validate for PeerLoanTermsRequest {
 pub struct PeerLoanRepaymentRequest {
     pub paid_on: Option<NaiveDate>,
     pub amount: Option<Decimal>,
+    /// Omitted: a payment, interest first then capital.
     pub kind: Option<PeerLoanRepaymentKind>,
     pub note: Option<String>,
+    /// Whether Picsou writes the matching cash movement on a manual linked account.
+    /// False records a compensation: the receivable falls, the cash account is untouched.
     pub with_cash_leg: Option<bool>,
 }
 
@@ -117,6 +126,7 @@ impl Validate for PeerLoanRepaymentRequest {
 #[serde(rename_all = "camelCase")]
 pub struct PeerLoanRepaymentFromTransactionRequest {
     pub transaction_id: Option<i64>,
+    /// Omitted: a payment, interest first then capital.
     pub kind: Option<PeerLoanRepaymentKind>,
 }
 
@@ -130,6 +140,7 @@ impl Validate for PeerLoanRepaymentFromTransactionRequest {
 #[serde(rename_all = "camelCase")]
 pub struct PeerLoanFromTransactionRequest {
     pub transaction_id: Option<i64>,
+    /// Defaults to the transaction's merchant label or description.
     pub beneficiary: Option<String>,
 }
 
@@ -178,16 +189,20 @@ pub struct CurvePoint {
     pub date: NaiveDate,
     #[serde(with = "rust_decimal::serde::arbitrary_precision")]
     pub actual: Decimal,
+    /// Null when the loan has no plan.
     #[serde(with = "rust_decimal::serde::arbitrary_precision_option")]
     pub scheduled: Option<Decimal>,
 }
 
+/// Facts only: no score, no predicted risk.
 #[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PeerLoanDetailResponse {
     pub account_id: i64,
+    /// The borrower: one account is one loan, so its own name identifies the debt.
     pub account_name: String,
+    /// False while the account exists without terms yet.
     pub configured: bool,
     #[serde(with = "crate::accounts::jdecimal")]
     pub principal: Decimal,
@@ -195,6 +210,7 @@ pub struct PeerLoanDetailResponse {
     pub expected_back: Option<NaiveDate>,
     #[serde(with = "rust_decimal::serde::arbitrary_precision_option")]
     pub annual_rate: Option<Decimal>,
+    /// How the rate was stated, so the page shows it as agreed.
     pub rate_period: PeerLoanRatePeriod,
     #[serde(with = "rust_decimal::serde::arbitrary_precision_option")]
     pub planned_monthly_amount: Option<Decimal>,
@@ -217,12 +233,15 @@ pub struct PeerLoanDetailResponse {
     pub written_off: Decimal,
     #[serde(with = "rust_decimal::serde::arbitrary_precision")]
     pub repaid_pct: Decimal,
+    /// Forecast only; null without a plan.
     #[serde(with = "rust_decimal::serde::arbitrary_precision_option")]
     pub scheduled_remaining: Option<Decimal>,
     pub installments_behind: Option<i32>,
+    /// Total interest the plan implies over its whole duration; null without a plan.
     #[serde(with = "rust_decimal::serde::arbitrary_precision_option")]
     pub planned_interest: Option<Decimal>,
     pub repayments: Vec<PeerLoanRepaymentResponse>,
+    /// Actual capital over time, plus the forecast when a plan exists.
     pub curve: Vec<CurvePoint>,
 }
 
@@ -236,11 +255,15 @@ pub struct PeerLoanRepaymentResponse {
     pub amount: Decimal,
     pub kind: PeerLoanRepaymentKind,
     pub note: Option<String>,
+    /// Interest applied by this row (interest first, then capital).
     #[serde(with = "rust_decimal::serde::arbitrary_precision_option")]
     pub interest_part: Option<Decimal>,
     #[serde(with = "rust_decimal::serde::arbitrary_precision_option")]
     pub capital_part: Option<Decimal>,
+    /// True when this row has a cash movement in a linked account.
     pub has_cash_leg: bool,
+    /// True when Picsou wrote that movement and deletes it with the row; false when the row only
+    /// links a transaction that stays in its account.
     pub cash_leg_owned: bool,
 }
 
@@ -273,6 +296,7 @@ pub struct PeerLoanSimulationResponse {
     pub total_cost: Decimal,
 }
 
+/// An open loan a received transaction can be assigned to.
 #[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -283,6 +307,7 @@ pub struct PeerLoanOpenResponse {
     pub remaining: Decimal,
 }
 
+/// One row of the member-wide peer-loan view.
 #[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -301,6 +326,7 @@ pub struct LoanEntry {
     pub interest_received: Decimal,
     pub lent_at: NaiveDate,
     pub expected_back: Option<NaiveDate>,
+    /// Null without a plan; 0 or negative means on or ahead of schedule.
     pub installments_behind: Option<i32>,
     pub last_payment_date: Option<NaiveDate>,
     #[serde(with = "rust_decimal::serde::arbitrary_precision_option")]
@@ -317,6 +343,7 @@ pub struct OverviewPoint {
     pub outstanding: Decimal,
 }
 
+/// The member's peer loans as one view: who owes what, and the total over time.
 #[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -327,6 +354,7 @@ pub struct PeerLoansOverviewResponse {
     pub closed_count: i32,
     #[serde(with = "rust_decimal::serde::arbitrary_precision")]
     pub interest_accrued: Decimal,
+    /// Open loans first, then by name.
     pub loans: Vec<LoanEntry>,
     pub history: Vec<OverviewPoint>,
 }

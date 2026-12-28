@@ -61,18 +61,24 @@ fn is_risky(tier: WealthTier) -> bool {
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ProjectionResponse {
+    /// Investable only: no property, no loans, no alternative assets.
     #[serde(with = "crate::accounts::jdecimal")]
     base_value_eur: Decimal,
     #[serde(with = "crate::accounts::jdecimal")]
     monthly_inflow_eur: Decimal,
+    /// Observed monthly net external inflow into investments (member-weighted, rounded to 10 €), omitted when none.
     #[serde(with = "crate::accounts::jdecimal::option")]
     detected_monthly_inflow_eur: Option<Decimal>,
+    /// Unweighted monthly amount (rounded to 10 €) for the suggested account, used to prefill a recurring goal without double-weighting ownership shares.
     #[serde(with = "crate::accounts::jdecimal::option")]
     detected_inflow_prefill_amount_eur: Option<Decimal>,
+    /// Number of active months with positive net inflow in the 6-month rolling window.
     detected_inflow_active_months: Option<usize>,
+    /// Primary owned investment account id to prefill when creating a recurring plan from the suggestion.
     detected_inflow_account_id: Option<i64>,
     years: i64,
     scenarios: Vec<Scenario>,
+    /// Where the mix is heading — the question the pyramid asks and a total could never answer.
     allocation: Vec<AllocationPoint>,
 }
 
@@ -81,8 +87,12 @@ pub struct ProjectionResponse {
 #[serde(rename_all = "camelCase")]
 struct Scenario {
     key: &'static str,
+    /// The effective blended rate this scenario works out to, given where the money sits and where
+    /// each plan sends it. Not a headline applied to everything — the same "optimistic" curve is
+    /// 10 % for someone fully invested and 3 % for someone whose plans mostly feed a passbook.
     #[serde(with = "crate::accounts::jdecimal")]
     annual_percent: Decimal,
+    /// Points added to risky assets to obtain this scenario. Cash does not have a good year.
     #[serde(with = "crate::accounts::jdecimal")]
     risky_delta: Decimal,
     points: Vec<Point>,
@@ -95,10 +105,12 @@ struct Point {
     date: NaiveDate,
     #[serde(with = "crate::accounts::jdecimal")]
     value_eur: Decimal,
+    /// Capital in — the base plus everything paid in since, so the chart can shade the gain.
     #[serde(with = "crate::accounts::jdecimal")]
     contributed_eur: Decimal,
 }
 
+/// The mix at one horizon, under the reference scenario, beside the member's own targets.
 #[serde_with::skip_serializing_none]
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]

@@ -95,8 +95,8 @@ const round2 = (n: number): number => Math.round(n * 100) / 100
 /** A parent and the leaf rows that roll up into it, with the subtree's summed amount/count. */
 interface ParentGroup {
   parentId: number
-  parentName: string | null
-  parentColor: string | null
+  parentName?: string
+  parentColor?: string
   children: CategorySpend[]
   amount: number
   count: number
@@ -119,7 +119,7 @@ function buildDisplay(categories: CategorySpend[]): DisplayItem[] {
       standalone.push(row)
       continue
     }
-    let g = groups.get(row.parentId)
+    let g: ParentGroup | undefined = groups.get(row.parentId)
     if (!g) {
       g = {
         parentId: row.parentId,
@@ -149,16 +149,11 @@ function buildDisplay(categories: CategorySpend[]): DisplayItem[] {
 function ParentGroupRows({ group, total }: { group: ParentGroup; total: number }) {
   const header: CategorySpend = {
     categoryId: group.parentId,
-    slug: null,
     name: group.parentName,
     color: group.parentColor,
-    icon: null,
     amount: group.amount,
     count: group.count,
     share: total > 0 ? group.amount / total : 0,
-    parentId: null,
-    parentName: null,
-    parentColor: null,
   }
   return (
     <div>

@@ -134,9 +134,11 @@ pub fn evict_expired_pending_logins(state: &AppState) {
 pub struct InitiateResponse {
     pub process_id: String,
     pub keypad: Keypad,
+    /// Lifetime of the keypad step, not of the mobile-approval wait.
     pub expires_in_seconds: i32,
 }
 
+/// A product the sidecar saw but does not import: family code only, never the account id.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct UnsupportedProduct {

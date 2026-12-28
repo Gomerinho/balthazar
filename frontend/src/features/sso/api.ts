@@ -1,28 +1,11 @@
+import type * as Gen from '@/types/api.gen'
 import { api } from '@/lib/api-client'
 
-export interface SsoInfo {
-  enabled: boolean
-  providerName: string
-}
+export type SsoInfo = Gen.SsoInfoResponse
 
-export interface LinkedIdentity {
-  id: number
-  email: string | null
-  displayName: string | null
-  createdAt: string
-  /** Absent until the identity first signs in: the server omits null fields. */
-  lastLoginAt?: string | null
-  currentIssuer: boolean
-}
+export type LinkedIdentity = Gen.LinkedIdentity
 
-export interface SignInMethods {
-  hasPassword: boolean
-  mfaEnabled: boolean
-  identities: LinkedIdentity[]
-  ssoEnabled: boolean
-  providerName: string
-  adminGroupManaged: boolean
-}
+export type SignInMethods = Gen.SignInMethodsResponse
 
 export const ssoApi = {
   getInfo: () =>

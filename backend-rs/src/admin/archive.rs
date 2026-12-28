@@ -30,6 +30,7 @@ pub fn register(routes: &mut Routes) {
 #[serde(rename_all = "camelCase")]
 struct ExportRequest {
     passphrase: Option<String>,
+    /// Omitted when a `reauth_proof` cookie, authorizes the export.
     re_auth: Option<ReAuth>,
 }
 

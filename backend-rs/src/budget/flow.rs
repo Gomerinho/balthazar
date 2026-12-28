@@ -116,6 +116,11 @@ pub enum NodeType {
     Shortfall,
 }
 
+/// One node in the income→budget→expense Sankey. `key` is `cat:<id>` for a real category,
+/// `acct:<id>` for a savings/investment account, sink or withdrawal source (carries the account's name/colour), or a
+/// `__…__` sentinel for a synthetic node (hub, "other income", unspent, shortfall,
+/// uncategorized, rolled-up tail). Synthetic nodes carry `label`/`color` null and are
+/// labelled/coloured on the frontend.
 #[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -125,9 +130,11 @@ pub struct FlowNode {
     pub color: Option<String>,
     #[serde(rename = "type")]
     pub node_type: NodeType,
+    /// Only on account (`SAVINGS`/`WITHDRAWAL`) nodes: SAVINGS or INVESTMENT; the UI prefixes the name with it.
     pub asset_class: Option<AssetClass>,
 }
 
+/// A weighted edge: indices into the response's `nodes` array.
 #[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -147,16 +154,21 @@ pub struct CashflowFlowResponse {
     pub to: NaiveDate,
     #[serde(with = "jdec")]
     pub income: Decimal,
+    /// positive magnitude
     #[serde(with = "jdec")]
     pub expense: Decimal,
     #[serde(with = "jdec")]
     pub net: Decimal,
+    /// net moved into savings/investment accounts (sum of positive per-account nets)
     #[serde(with = "jdec")]
     pub saved: Decimal,
+    /// net taken out of savings/investment accounts (sum of negative per-account nets, positive magnitude)
     #[serde(with = "jdec")]
     pub withdrawn: Decimal,
+    /// net sent to accounts not linked in Picsou (>= 0, mutually exclusive with transferredIn)
     #[serde(with = "jdec")]
     pub transferred_out: Decimal,
+    /// net received from accounts not linked in Picsou (>= 0)
     #[serde(with = "jdec")]
     pub transferred_in: Decimal,
     pub nodes: Vec<FlowNode>,
@@ -518,6 +530,9 @@ fn withdrawal_nodes(tracked: &[(Account, Decimal)]) -> Vec<NodeValue> {
     out
 }
 
+/// One row of the ranked expense breakdown. `categoryId`/`slug`/`name` null = uncategorized.
+/// Rows are always leaf-scoped (no double-counting); `parent*` lets the client group a subtree.
+/// `parentId` null = a root category or the uncategorized bucket.
 #[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -527,9 +542,11 @@ pub struct CategorySpend {
     pub name: Option<String>,
     pub color: Option<String>,
     pub icon: Option<String>,
+    /// positive magnitude
     #[serde(with = "jdec")]
     pub amount: Decimal,
     pub count: i32,
+    /// fraction of totalExpense, 0..1 (4 decimals)
     #[serde(with = "jdec")]
     pub share: Decimal,
     pub parent_id: Option<i64>,
@@ -610,6 +627,7 @@ pub async fn spending_by_category(
     })
 }
 
+/// Per-child rollup shown above the transaction list when drilling a parent. `total` signed.
 #[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -618,11 +636,15 @@ pub struct ChildSpend {
     pub name: String,
     pub color: String,
     pub icon: Option<String>,
+    /// signed sum
     #[serde(with = "jdec")]
     pub total: Decimal,
     pub count: i32,
 }
 
+/// A single category's transactions over the period (the spending drill page). When the
+/// category is a parent, `total`/`count`/`transactions` span its whole subtree and `children`
+/// carries the per-child rollup; for a leaf category `children` is empty.
 #[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -635,6 +657,7 @@ pub struct SpendingDetailResponse {
     pub period: CashflowPeriod,
     pub from: NaiveDate,
     pub to: NaiveDate,
+    /// signed sum
     #[serde(with = "jdec")]
     pub total: Decimal,
     pub count: usize,

@@ -352,12 +352,17 @@ async fn build_preview(
     let mut preview = Vec::with_capacity(harvested.len());
     let mut conn = state.db.pool_handle();
     for data in harvested {
+        // The member picks accounts by this id: without one, there is nothing to offer.
+        let Some(external_id) = data.external_id.clone() else {
+            tracing::warn!("Revolut returned an account without an id for member {member_id}");
+            continue;
+        };
         let imported = find_active_account(&mut conn, data, member_id)
             .await?
             .is_some();
         preview.push(DiscoveredRevolutAccount {
-            external_id: data.external_id.clone(),
-            name: data.name.clone(),
+            name: data.name.clone().unwrap_or_else(|| external_id.clone()),
+            external_id,
             account_type: data.account_type.as_str().to_owned(),
             currency: data.currency.clone(),
             balance: data.balance,

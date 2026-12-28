@@ -1,53 +1,15 @@
+import type * as Gen from '@/types/api.gen'
 import { api } from '@/lib/api-client'
 
-export interface FamilyMemberItem {
-  id: number
-  displayName: string
-  avatarColor: string
-  managed: boolean
-  hasLogin: boolean
-  activated: boolean
-  loginName: string | null
-  mfaEnabled: boolean
-  hasPassword: boolean
-  ssoLinked: boolean
-}
+export type FamilyMemberItem = Gen.FamilyMemberResponse
 
-export interface FamilyDashboard {
-  sharedAccounts: SharedAccountInfo[]
-  sharedGoals: SharedGoalInfo[]
-  totalSharedNetWorth: number
-}
+export type FamilyDashboard = Gen.FamilyDashboardResponse
 
-export interface SharedAccountInfo {
-  id: number
-  ownerName: string
-  name: string
-  type: string
-  currency: string
-  balance: number
-  balanceEur: number
-}
+export type SharedAccountInfo = Gen.SharedAccountInfo
 
-export interface SharedGoalInfo {
-  id: number
-  ownerName: string
-  name: string
-  targetAmount: number
-  currentTotal: number
-  contributions: ContributionInfo[]
-}
+export type SharedGoalInfo = Gen.SharedGoalInfo
 
-interface ContributionInfo {
-  memberName: string
-  amount: number
-}
-
-export interface SharingSettings {
-  resourceType: string
-  sharingLevel: 'ALL' | 'NONE' | 'MANUAL'
-  sharedResourceIds: number[]
-}
+export type SharingSettings = Gen.SharingSettingsResponse
 
 export const familyApi = {
   listMembers: () => api.get<FamilyMemberItem[]>('/family/members').then((r) => r.data),

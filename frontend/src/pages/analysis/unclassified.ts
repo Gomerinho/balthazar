@@ -22,10 +22,10 @@ export function axisUnclassifiedItems(
     .filter((line) => (axis === 'sectors' ? line.sectorMissing : line.countryMissing))
     .map((line) => ({
       ticker: line.ticker,
-      isin: line.isin ?? null,
+      isin: line.isin,
       name: line.name,
-      accountId: line.accountId ?? null,
-      accountName: line.accountName ?? null,
+      accountId: line.accountId,
+      accountName: line.accountName,
       totalValueEur: line.valueEur,
       unclassifiedValueEur: line.valueEur,
       unclassifiedPercent: 100,

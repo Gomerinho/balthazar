@@ -147,6 +147,7 @@ async fn find<'e>(
 pub struct PriceAliasResponse {
     ticker: String,
     target: Option<String>,
+    /// Whether the caller may change it: the account's owner.
     editable: bool,
 }
 

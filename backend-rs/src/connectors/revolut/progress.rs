@@ -16,8 +16,8 @@ use super::adapter::RevolutAccountData;
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DiscoveredRevolutAccount {
-    pub external_id: Option<String>,
-    pub name: Option<String>,
+    pub external_id: String,
+    pub name: String,
     #[serde(rename = "type")]
     pub account_type: String,
     pub currency: String,
@@ -40,6 +40,7 @@ pub struct SyncProgress {
     pub accounts_found: Option<i32>,
     pub done: bool,
     pub error: Option<String>,
+    /// Stable code for `error` when the UI translates it (e.g. `HUMAN_VERIFICATION_REQUIRED`).
     pub error_code: Option<String>,
     pub discovered: Vec<DiscoveredRevolutAccount>,
 }

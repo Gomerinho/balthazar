@@ -47,6 +47,7 @@ const INVALID_BODY: &str = "The La Banque Postale request is not valid";
 /// 10 digits for a retail account; a small range keeps a typo from spending a sign-in attempt.
 static CUSTOMER_ID: LazyLock<Regex> = LazyLock::new(|| Regex::new("^[0-9]{6,12}$").expect("regex"));
 
+/// The second factor is a notification in the bank's mobile app: a human approves it.
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct KeypadResponse<'a> {

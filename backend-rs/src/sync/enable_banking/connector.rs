@@ -51,10 +51,11 @@ const PATH_SEGMENT: &AsciiSet = &NON_ALPHANUMERIC
 pub struct InstitutionData {
     /// Opaque round-trip token "name::country::psuType"; clients pass it back verbatim.
     pub id: String,
-    pub name: Option<String>,
+    pub name: String,
     pub bic: Option<String>,
     pub logo_url: Option<String>,
     pub country: Option<String>,
+    /// 'personal' | 'business' — kept as a string so an unknown provider value degrades to no badge.
     pub psu_type: String,
     /// The longest consent this bank grants, in seconds (Enable Banking's
     /// `maximum_consent_validity`). Internal: not part of the search answer.
@@ -652,19 +653,19 @@ fn to_institutions(
     }
     let mut by_id: Vec<InstitutionData> = Vec::new();
     for a in aspsps {
-        if !q.is_empty() && a.name.as_deref().is_none_or(|n| !key(n).contains(&q)) {
+        // A bank without a name cannot be shown, nor asked for.
+        let Some(name) = a.name.as_deref() else {
+            continue;
+        };
+        if !q.is_empty() && !key(name).contains(&q) {
             continue;
         }
         let country = a.country.as_deref().or(fallback_country);
         let psu_type = resolve_psu_type(a.psu_types.as_deref());
-        let id = format!(
-            "{}::{}::{psu_type}",
-            a.name.as_deref().unwrap_or("null"),
-            country.unwrap_or("")
-        );
+        let id = format!("{name}::{}::{psu_type}", country.unwrap_or(""));
         let candidate = InstitutionData {
             id,
-            name: a.name.clone(),
+            name: name.to_owned(),
             bic: a.bic.clone(),
             logo_url: a.logo.clone(),
             country: country.map(str::to_owned),

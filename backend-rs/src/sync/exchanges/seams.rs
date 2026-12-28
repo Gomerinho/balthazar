@@ -95,10 +95,14 @@ struct SavingsConfig {
     ceiling: Option<Decimal>,
 }
 
+/// What the insurer reports about a life-insurance contract as a whole. Each field is null when
+/// the provider does not report it. `netInvestedEur` is the contract's cost basis: the gain is
+/// the balance minus it, never a sum over the fund lines (see `docs/features/corum-life.md`).
 #[skip_serializing_none]
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct Contract {
+    /// Gross payments, entry fees included.
     #[serde(with = "rust_decimal::serde::arbitrary_precision_option")]
     paid_in_eur: Option<Decimal>,
     #[serde(with = "rust_decimal::serde::arbitrary_precision_option")]

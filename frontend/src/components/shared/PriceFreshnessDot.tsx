@@ -4,7 +4,7 @@ import { Tooltip } from '@astryxdesign/core/Tooltip'
 import { formatDate, formatSince } from '@/lib/utils'
 
 interface PriceFreshnessDotProps {
-  priceUpdatedAt: string | null
+  priceUpdatedAt?: string | null
   /**
    * The day the displayed price is for, set only when it is the last price we managed to
    * record rather than a live quote (backend: `priceStale` + `priceAsOf`).

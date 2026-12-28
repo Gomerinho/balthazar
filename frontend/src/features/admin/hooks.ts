@@ -70,7 +70,7 @@ export function useReloadCorsFromEnv() {
   })
 }
 
-async function scrubApiKey<T extends { apiKey?: string }, R>(
+async function scrubApiKey<T extends { apiKey?: string | null }, R>(
   body: T,
   fn: (payload: T) => Promise<R>,
 ): Promise<R> {

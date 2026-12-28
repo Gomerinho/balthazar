@@ -59,6 +59,7 @@ pub struct DiversificationResponse {
     securities: Vec<SecurityInfo>,
 }
 
+/// A holding a breakdown could not fully place, with what the editor needs to fix it.
 #[serde_with::skip_serializing_none]
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -66,12 +67,14 @@ struct UnclassifiedLine {
     ticker: String,
     isin: Option<String>,
     name: Option<String>,
+    /// An owned account holding it — the write is account-scoped because ownership authorises it.
     account_id: Option<i64>,
     account_name: Option<String>,
     #[serde(with = "crate::accounts::jdecimal")]
     value_eur: Decimal,
     sector_missing: bool,
     country_missing: bool,
+    /// False means no provider lookup has run yet, so a refresh may still fix it on its own.
     profile_looked: bool,
 }
 
@@ -88,6 +91,7 @@ enum UnclassifiedReason {
     IncompleteComposition,
 }
 
+/// One position's unclassified contribution on a single diversification axis.
 #[serde_with::skip_serializing_none]
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -115,6 +119,9 @@ struct Breakdown {
     effective_count: Decimal,
     target_count: i64,
     basis: &'static str,
+    /// What this axis alone could place. Not the same as the other axis's: a share often has a
+    /// known sector and no domicile, and a fund may disclose its countries far more completely than
+    /// its sectors. The top-level coveragePercent reports the more generous of the two.
     #[serde(with = "crate::accounts::jdecimal")]
     classified_value_eur: Decimal,
     #[serde(with = "crate::accounts::jdecimal")]
@@ -125,6 +132,10 @@ struct Breakdown {
     unclassified: Vec<AxisUnclassifiedItem>,
 }
 
+/// One bar of a breakdown, with the holdings behind it.
+///
+/// Distinct from WeightedSlice, which is shared with the single-security insight modal where a
+/// contributor means nothing.
 #[serde_with::skip_serializing_none]
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -135,13 +146,16 @@ struct Slice {
     #[serde(with = "crate::accounts::jdecimal")]
     value_eur: Decimal,
     contributors: Vec<Contributor>,
+    /// The real number of holdings, which exceeds contributors.length once the tail is folded.
     contributor_count: usize,
 }
 
+/// One holding's share of one slice — why "France" is 8.4 %.
 #[serde_with::skip_serializing_none]
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 struct Contributor {
+    /// Null on the folded tail of small contributors, rendered as "and N others".
     ticker: Option<String>,
     #[serde(with = "crate::accounts::jdecimal")]
     value_eur: Decimal,
@@ -149,6 +163,7 @@ struct Contributor {
     share_percent: Decimal,
 }
 
+/// Every security appearing as a contributor, once, so slices need not repeat its name.
 #[serde_with::skip_serializing_none]
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]

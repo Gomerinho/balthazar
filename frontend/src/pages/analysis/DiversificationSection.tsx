@@ -111,7 +111,6 @@ function mergeOtherSlice(
     }))
   if (foldedEur > 0) {
     contributors.push({
-      ticker: null,
       valueEur: Math.round(foldedEur * 100) / 100,
       sharePercent: valueEur > 0 ? Math.round((foldedEur / valueEur) * 10000) / 100 : 0,
     })
@@ -441,9 +440,9 @@ function UnclassifiedList({
 }
 
 interface ClassificationTarget {
-  accountId: number | null
+  accountId?: number
   ticker: string
-  name: string | null
+  name?: string
 }
 
 /**
@@ -534,7 +533,7 @@ export function DiversificationSection({ data }: { data: Diversification }) {
               data={data}
               onEdit={(line) =>
                 setEditing({
-                  accountId: line.accountId ?? null,
+                  accountId: line.accountId,
                   ticker: line.ticker,
                   name: line.name,
                 })
@@ -601,7 +600,7 @@ export function DiversificationSection({ data }: { data: Diversification }) {
         data={data}
         onAxisChange={setDialogAxis}
         onClassify={(item) =>
-          setEditing({ accountId: item.accountId ?? null, ticker: item.ticker, name: item.name })
+          setEditing({ accountId: item.accountId, ticker: item.ticker, name: item.name })
         }
         onClose={() => setDialogAxis(null)}
       />

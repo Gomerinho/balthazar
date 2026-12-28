@@ -35,7 +35,7 @@ interface BankPickerProps {
 interface PickerSuggestion {
   key: string
   name: string
-  logoUrl: string | null
+  logoUrl?: string | null
   badge: string
   institutionId?: string
 }
@@ -103,7 +103,7 @@ export function BankPicker({
         key: institution.id,
         name: institution.name,
         logoUrl: institution.logoUrl,
-        badge: institution.country,
+        badge: institution.country ?? '',
         institutionId: institution.id,
       })
     }

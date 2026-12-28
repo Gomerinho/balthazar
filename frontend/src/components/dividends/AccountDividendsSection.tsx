@@ -27,7 +27,7 @@ interface AccountDividendsSectionProps {
 
 function logoFor(
   holdings: HoldingResponse[] | undefined,
-  ticker: string | null,
+  ticker: string | undefined,
 ): HoldingResponse | undefined {
   if (!ticker || !holdings) return undefined
   const key = ticker.toUpperCase()

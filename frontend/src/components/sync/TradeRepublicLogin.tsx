@@ -114,7 +114,7 @@ export function TradeRepublicLogin({
     setErrorMsg(null)
     if (data.flow === 'confirmInApp') {
       // Nothing to type: hold the completion request open while the member confirms in the app.
-      setCountdown(data.countdownInSeconds)
+      setCountdown(data.countdownInSeconds ?? 0)
       setAuthState('AWAITING_APP')
       completeLogin(data.processId, { startedAt: data.startedAt })
       return

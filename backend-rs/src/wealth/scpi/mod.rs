@@ -74,6 +74,7 @@ pub struct ScpiFundResponse {
     pub ignored: bool,
     pub last_outcome: Option<String>,
     pub last_seen_at: Option<DateTime<Utc>>,
+    /// Shared by every fund the same sync run wrote.
     pub last_synced_at: Option<DateTime<Utc>>,
     pub account_id: Option<i64>,
     pub account_name: Option<String>,

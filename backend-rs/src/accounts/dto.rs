@@ -41,8 +41,12 @@ pub struct AccountResponse {
     pub color: String,
     pub ticker: Option<String>,
     pub logo_url: Option<String>,
+    /// Key of a bundled frontend asset (`lib/provider-logos.ts`); null for accounts with no choice made.
     pub logo_key: Option<String>,
     pub created_at: DateTime<Utc>,
+    /// When the member says the wrapper was opened — a PEA's fifth anniversary and an
+    /// assurance-vie's eighth turn on it. Distinct from `createdAt`, which dates the Picsou row.
+    /// Omitted by the API when never stated.
     pub opened_at: Option<NaiveDate>,
     pub real_estate: Option<RealEstateMetadataResponse>,
     pub debt: Option<DebtResponse>,
@@ -51,16 +55,28 @@ pub struct AccountResponse {
     pub payment_due_amount: Option<Decimal>,
     pub payment_due_date: Option<NaiveDate>,
     pub reward_points: Option<i64>,
+    /// Set for Revolut pocket sub-accounts: the id of the parent Revolut wallet.
+    ///  Null / absent for regular top-level accounts.
     pub parent_account_id: Option<i64>,
+    /// Display-only visibility flag; hidden account still syncs normally.
     pub hidden: bool,
+    /// Member-defined position in the account list; null keeps natural order. Display-only.
     pub list_position: Option<i32>,
+    /// Collapsed in the account list only; still counted in every total, budget and chart.
     pub list_collapsed: bool,
+    /// Set only when the member owns less than all of it — the co-ownership badge signal.
     #[serde(with = "jdecimal::option")]
     pub share_percent: Option<Decimal>,
+    /// Whether the viewer administers the account. Holding a share does not grant write access.
     pub is_owner: Option<bool>,
+    /// Present only for a SCPI account.
     pub scpi: Option<ScpiPositionResponse>,
+    /// Cards only: immediate debit, deferred debit or credit. Absent when the bank does not say.
     pub card_nature: Option<CardNature>,
+    /// Insurer-reported contract figures (a synced assurance-vie); null when the provider reports none.
     pub contract: Option<AccountContractResponse>,
+    /// The bank behind an account an aggregator (SimpleFIN) delivered. Absent when `provider`
+    /// already is the bank. `hasLogo` says only that a logo can be requested, never the domain.
     pub institution: Option<InstitutionResponse>,
     pub tracked_isin: Option<String>,
     /// The ticker the tracked ISIN resolves to; filled in by the response builder when known.
@@ -73,6 +89,10 @@ pub struct AccountResponse {
     /// management (#560); omitted when false.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub can_take_over: bool,
+    /// True for an account imported from a Trade Republic CSV file, which no session updates;
+    /// omitted when false.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub is_csv_import: bool,
     /// Share the edit rule without exposing the connector's external account ID.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub provider_locked: bool,
@@ -121,6 +141,9 @@ impl AccountResponse {
             tracked_ticker: None,
             is_insurer_contract: crate::ledger::providers::is_insurer_contract(a),
             can_take_over: a.can_be_taken_over(),
+            is_csv_import: a.external_account_id.as_deref().is_some_and(|id| {
+                id.starts_with(crate::connectors::trade_republic::csv::ID_PREFIX)
+            }),
             provider_locked: super::connection::provider_names_the_bank(a),
             dashboard_pinned: false,
         }
@@ -346,9 +369,13 @@ pub struct RealEstateMetadataResponse {
     pub notary_fees: Option<Decimal>,
     #[serde(with = "jdecimal::option")]
     pub works_cost: Option<Decimal>,
+    /// Purchase price plus every acquisition fee — what gain/loss is measured against.
     #[serde(with = "jdecimal")]
     pub cost_basis: Decimal,
     pub property_type: Option<String>,
+    /// `propertyType` normalised by the backend's lenient `PropertyKind.parse`, or null when the
+    /// free-text column holds something it does not recognise. Branch on this, not on the raw
+    /// string — old rows predate the enum and may hold French labels.
     pub property_kind: Option<&'static str>,
     pub category: Option<String>,
     pub description: Option<String>,
@@ -356,6 +383,7 @@ pub struct RealEstateMetadataResponse {
     pub postal_code: Option<String>,
     pub city: Option<String>,
     pub country: String,
+    /// Present once geocoded; its absence is why a valuation cannot run.
     pub insee_code: Option<String>,
     #[serde(with = "jdecimal::option")]
     pub latitude: Option<Decimal>,
@@ -382,6 +410,7 @@ pub struct RealEstateMetadataResponse {
     pub has_balcony: bool,
     pub energy_class: Option<String>,
     pub valuation_mode: ValuationMode,
+    /// Date of the newest valuation (`YYYY-MM-DD`), or null if the property was never valued.
     pub last_valued_at: Option<NaiveDate>,
     #[serde(with = "jdecimal::option")]
     pub rental_income: Option<Decimal>,
@@ -532,10 +561,12 @@ pub struct ScpiPositionResponse {
     pub subscription_price_eur: Option<Decimal>,
     #[serde(with = "jdecimal::option")]
     pub withdrawal_price_eur: Option<Decimal>,
+    /// Withdrawal price times share count. Null when the withdrawal price is missing.
     #[serde(with = "jdecimal::option")]
     pub withdrawal_value_eur: Option<Decimal>,
     pub dividend_policy: String,
     pub jouissance_date: Option<NaiveDate>,
+    /// Gross distribution per share, in euros. Null when the member has not declared one.
     #[serde(with = "jdecimal::option")]
     pub annual_distribution_per_share_eur: Option<Decimal>,
     pub distribution_frequency: Option<String>,

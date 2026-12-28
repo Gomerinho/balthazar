@@ -216,9 +216,12 @@ fn connection_removed(bank: &Bank) -> SyncError {
 pub struct InitiateResponse {
     pub process_id: String,
     pub keypad: KeypadView,
+    /// Lifetime of the keypad step (90 s), not of the Sécur'Pass wait.
     pub expires_in_seconds: i32,
 }
 
+/// The bank's virtual keypad for this login: 10 `data:image/png` images in the bank's DOM
+/// order. The user reads and clicks his digits himself; only the clicked positions go back.
 #[derive(Debug, Clone, Serialize)]
 pub struct KeypadView {
     pub images: Vec<String>,

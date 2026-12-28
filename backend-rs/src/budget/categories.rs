@@ -54,6 +54,7 @@ pub struct CategoryResponse {
     pub is_default: bool,
     pub archived: bool,
     pub sort_order: i32,
+    /// Parent category id, or null for a top-level category (one level of nesting only).
     pub parent_id: Option<i64>,
 }
 
@@ -90,6 +91,7 @@ pub struct CategoryRequest {
     color: Option<String>,
     icon: Option<String>,
     sort_order: Option<i32>,
+    /// Attach as a sub-category of this parent (must share kind, be a root). null/omit = top-level.
     parent_id: Option<i64>,
 }
 

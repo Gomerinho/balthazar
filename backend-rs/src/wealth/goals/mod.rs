@@ -300,7 +300,7 @@ pub async fn monthly_entries(
         let manual = manuals.get(&ym).copied();
         let override_amount = overrides.get(&ym).copied();
         entries.push(GoalMonthEntryResponse {
-            objective: Some(override_amount.unwrap_or(objective)),
+            objective: override_amount.unwrap_or(objective),
             effective: manual.or(actual),
             year_month: ym,
             actual,
@@ -405,7 +405,7 @@ async fn change_month(
     };
     Ok(GoalMonthEntryResponse {
         year_month: year_month.to_owned(),
-        objective: Some(objective),
+        objective,
         actual,
         manual_actual: manual,
         override_amount,

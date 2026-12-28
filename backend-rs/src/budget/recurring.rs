@@ -334,6 +334,7 @@ pub struct RecurringSeriesResponse {
     pub id: i64,
     pub label: String,
     pub counterparty: Option<String>,
+    /// signed
     #[serde(with = "jdec")]
     pub expected_amount: Decimal,
     pub cadence: RecurringCadence,
@@ -344,16 +345,23 @@ pub struct RecurringSeriesResponse {
     pub category_name: Option<String>,
     pub category_color: Option<String>,
     pub category_icon: Option<String>,
+    /// ── Detection v2 (M3) ──
+    /// 0–1; null for a manually-declared series
     #[serde(with = "jdec::option")]
     pub confidence: Option<Decimal>,
+    /// observed amount envelope (signed)
     #[serde(with = "jdec::option")]
     pub amount_min: Option<Decimal>,
     #[serde(with = "jdec::option")]
     pub amount_max: Option<Decimal>,
+    /// amount legitimately drifts each period (e.g. a utility bill)
     pub variable: bool,
+    /// expected amount before the last price step
     #[serde(with = "jdec::option")]
     pub previous_amount: Option<Decimal>,
+    /// ISO date the expected amount last moved
     pub price_changed_at: Option<NaiveDate>,
+    /// confirmed silently by the detector, not the user
     pub auto_confirmed: bool,
     pub runtime_status: RuntimeStatus,
 }

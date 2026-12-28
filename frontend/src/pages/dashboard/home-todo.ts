@@ -9,7 +9,7 @@ export type TodoItem =
   | { kind: 'review'; key: string; count: number }
   | { kind: 'recurring'; key: string; count: number }
   | { kind: 'card'; key: string; accountId: number; name: string; amount: number; dueDate: string }
-  | { kind: 'goal'; key: string; goalId: number; name: string; monthlyNeeded: number | null }
+  | { kind: 'goal'; key: string; goalId: number; name: string; monthlyNeeded?: number }
 
 interface TodoSources {
   /** `/sync/status` rows; a `FAILED` one needs reconnecting. */

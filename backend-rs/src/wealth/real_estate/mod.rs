@@ -96,6 +96,7 @@ pub struct PropertyLine {
     pub loans: Vec<LinkedLoan>,
 }
 
+/// One SCPI vehicle in the property summary. Kept out of the open-data gross.
 #[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -144,6 +145,7 @@ pub struct RealEstateSummaryResponse {
     #[serde(with = "rust_decimal::serde::arbitrary_precision")]
     pub monthly_rental_income: Decimal,
     pub properties: Vec<PropertyLine>,
+    /// SCPI shares. Not included in grossValue, which is the open-data figure for physical property.
     #[serde(with = "rust_decimal::serde::arbitrary_precision")]
     pub paper_gross: Decimal,
     #[serde(with = "rust_decimal::serde::arbitrary_precision")]
@@ -487,7 +489,7 @@ pub async fn valuations(
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct GeocodeSuggestion {
-    pub label: Option<String>,
+    pub label: String,
     #[serde(with = "rust_decimal::serde::arbitrary_precision_option")]
     pub score: Option<Decimal>,
     pub postcode: Option<String>,
@@ -527,14 +529,16 @@ async fn geocode(
     .await;
     let suggestions: Vec<GeocodeSuggestion> = results
         .into_iter()
-        .map(|r| GeocodeSuggestion {
-            label: r.label,
-            score: r.score,
-            postcode: r.postcode,
-            city: r.city,
-            insee_code: r.insee_code,
-            latitude: r.latitude,
-            longitude: r.longitude,
+        .filter_map(|r| {
+            Some(GeocodeSuggestion {
+                label: r.label?,
+                score: r.score,
+                postcode: r.postcode,
+                city: r.city,
+                insee_code: r.insee_code,
+                latitude: r.latitude,
+                longitude: r.longitude,
+            })
         })
         .collect();
     Ok(axum::Json(suggestions).into_response())

@@ -312,7 +312,7 @@ function LegendMark({ kind }: { kind: 'met' | 'short' | 'objective' | 'future' |
 }
 
 /** An amount as typed in a field, in the member's language: "78,25", "120". */
-function fieldValue(value: number | null, locale: string): string {
+function fieldValue(value: number | undefined, locale: string): string {
   return value == null
     ? ''
     : new Intl.NumberFormat(locale, { useGrouping: false, maximumFractionDigits: 2 }).format(value)

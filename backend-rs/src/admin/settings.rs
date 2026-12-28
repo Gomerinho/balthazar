@@ -1,7 +1,7 @@
 //! The app_setting keys the admin page writes, with the typed accessors other modules read, and
 //! AdminController's settings endpoints.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 use axum::extract::{Query, State};
 use axum::http::StatusCode;
@@ -357,6 +357,7 @@ struct EnableBankingView {
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct AiSettings {
+    /// 'none' | 'anthropic' | 'openai' | 'gemini' | 'mistral' | 'openrouter' | 'ollama' | 'custom'
     provider: String,
     model: String,
     base_url: String,
@@ -376,7 +377,7 @@ struct SyncScheduleSettings {
 pub struct SettingsResponse {
     security: SecuritySettings,
     enable_banking: EnableBankingView,
-    integrations: serde_json::Map<String, serde_json::Value>,
+    integrations: BTreeMap<&'static str, bool>,
     ai: AiSettings,
     sync_schedule: SyncScheduleSettings,
 }
@@ -393,13 +394,11 @@ pub async fn get_settings(
         .await?
         .is_some_and(|v| settings::parse_bool(&v));
     let eb = EnableBankingSettings::new(&state);
-    let mut integrations = serde_json::Map::new();
+    let mut integrations = BTreeMap::new();
     for name in INTEGRATIONS {
         integrations.insert(
-            (*name).to_owned(),
-            integration_effectively_enabled(&state, name, auth.user.member_id)
-                .await?
-                .into(),
+            *name,
+            integration_effectively_enabled(&state, name, auth.user.member_id).await?,
         );
     }
     let provider = settings::read(&state, AI_PROVIDER)
@@ -591,6 +590,8 @@ pub async fn reload_cors_from_env(
     }))
 }
 
+/// The user-editable credential fields (the PUT body). The Key ID is derived
+///  server-side from the Application ID (they are the same value in EB).
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct EnableBankingRequest {
@@ -722,6 +723,7 @@ pub async fn toggle_integration(
     Ok(StatusCode::NO_CONTENT)
 }
 
+/// Write body. apiKey omitted/empty = keep the existing stored key.
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AiRequest {

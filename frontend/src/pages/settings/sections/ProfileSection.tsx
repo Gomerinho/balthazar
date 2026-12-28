@@ -27,7 +27,7 @@ function numberOrNull(raw: string): number | null {
 }
 
 /** A stored number in the member's notation ("2,5" in French), ungrouped so it parses back whole. */
-function text(value: number | null): string {
+function text(value: number | undefined): string {
   return value == null
     ? ''
     : new Intl.NumberFormat(getLocale(), { useGrouping: false, maximumFractionDigits: 20 }).format(
@@ -53,7 +53,10 @@ function requestOf(profile: MemberProfile): MemberProfileRequest {
 }
 
 function sameRequest(a: MemberProfileRequest, b: MemberProfileRequest): boolean {
-  return (Object.keys(a) as (keyof MemberProfileRequest)[]).every((key) => a[key] === b[key])
+  return (Object.keys(a) as (keyof MemberProfileRequest)[]).every(
+    // The server leaves an empty field out, the form says null: the same.
+    (key) => (a[key] ?? null) === (b[key] ?? null),
+  )
 }
 
 /** One theme of the situation: its title over fields two to a row once the card has the room. */
@@ -87,7 +90,7 @@ function ProfileForm({
   const [birthDate, setBirthDate] = useState(() => profile.birthDate ?? '')
   const [marginalTaxRate, setMarginalTaxRate] = useState(() => text(profile.marginalTaxRate))
   const [householdStatus, setHouseholdStatus] = useState<HouseholdStatus | null>(
-    () => profile.householdStatus,
+    () => profile.householdStatus ?? null,
   )
   const [parts, setParts] = useState(() => text(profile.taxHouseholdParts))
   const [dependents, setDependents] = useState(() => text(profile.dependents))
@@ -96,7 +99,9 @@ function ProfileForm({
   const [withholding, setWithholding] = useState(() => text(profile.withholdingTaxRate))
   const [savingsCapacity, setSavingsCapacity] = useState(() => text(profile.monthlySavingsCapacity))
   const [retirementAge, setRetirementAge] = useState(() => text(profile.targetRetirementAge))
-  const [riskProfile, setRiskProfile] = useState<RiskProfile | null>(() => profile.riskProfile)
+  const [riskProfile, setRiskProfile] = useState<RiskProfile | null>(
+    () => profile.riskProfile ?? null,
+  )
 
   const body: MemberProfileRequest = {
     birthDate: birthDate === '' ? null : birthDate,

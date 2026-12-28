@@ -59,8 +59,14 @@ pub struct AccountRequest {
     pub is_manual: bool,
     pub color: Option<String>,
     pub ticker: Option<String>,
+    /// Omitted leaves the stored key untouched — the backend only overwrites it when set.
     pub logo_key: Option<String>,
+    /// The bank picked in the account form, as the catalog's own id. Consumed server-side to
+    /// resolve the logo (never sent as a URL — see `docs/features/bank-logos.md`) and not stored.
     pub institution_id: Option<String>,
+    /// ISO date. **Omitting it leaves the stored value alone** — the backend cannot tell an absent
+    /// field from a cleared one, and treating null as "clear" would let any client that predates
+    /// the field wipe it. The form can change the date but not blank it.
     pub opened_at: Option<NaiveDate>,
     /// The ISIN of the single fund the account holds: missing keeps it, blank clears it.
     pub tracked_isin: Option<String>,

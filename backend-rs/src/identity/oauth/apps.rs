@@ -12,6 +12,10 @@ use crate::auth::Auth;
 use crate::error::{AppError, AppResult};
 use crate::http::json::Path;
 
+/// An OAuth2-connected remote-MCP client (e.g. claude.ai) the current user has approved via the
+/// `/consent` screen. Mirrors backend `ConnectedAppResponse` — camelCase, unlike the OAuth2
+/// `consent-info` endpoint (see `features/oauthConsent/api.ts`), because this one is a regular
+/// first-party `/api/**` resource, not part of the OAuth2 wire vocabulary.
 #[skip_serializing_none]
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]

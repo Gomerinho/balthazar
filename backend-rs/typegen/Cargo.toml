@@ -1,0 +1,12 @@
+[package]
+name = "picsou-typegen"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+# Apart from the backend, so that it runs without compiling it.
+[workspace]
+
+[dependencies]
+quote = "1"
+syn = { version = "2", features = ["full"] }

@@ -18,7 +18,7 @@ export interface SortState<K extends string> {
  */
 interface SortColumn<T> {
   kind: 'text' | 'number'
-  value: (row: T) => string | number | null
+  value: (row: T) => string | number | null | undefined
 }
 
 export type SortColumns<T, K extends string> = Record<K, SortColumn<T>>

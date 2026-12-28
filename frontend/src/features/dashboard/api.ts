@@ -1,3 +1,4 @@
+import type * as Gen from '@/types/api.gen'
 import { api } from '@/lib/api-client'
 import type { DashboardData } from '@/types/api'
 
@@ -9,15 +10,7 @@ export interface IntradayPoint {
   pnl?: number
 }
 
-export interface PnlData {
-  total: number
-  invested: number | null
-  pnl: number | null
-  pnlPercent: number | null
-  valueAtFrom: number | null
-  rangePnl: number | null
-  rangePnlPercent: number | null
-}
+export type PnlData = Gen.PnlResponse
 
 export const dashboardApi = {
   get: (range?: string) =>

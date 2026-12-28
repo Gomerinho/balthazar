@@ -34,8 +34,9 @@ such as `SyncService` come from the Java version this replaced.
 ## Frontend (`frontend/src`)
 
 `features/<domain>/` holds the API calls and TanStack Query hooks, `pages/` the screens, `components/` what
-they share, `stores/` the little state that is not server data (Zustand), `types/api.ts` the shape of
-each response, written by hand from the Rust structs. Conventions:
+they share, `stores/` the little state that is not server data (Zustand), `types/api.gen.ts` the shape
+of each request and response, written by `make types` from the Rust structs, and `types/api.ts` the names the
+screens use for them. Conventions:
 [conventions/frontend.md](conventions/frontend.md).
 
 ## Sidecars (`services`)
