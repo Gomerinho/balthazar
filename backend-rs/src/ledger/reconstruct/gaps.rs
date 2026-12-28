@@ -73,12 +73,15 @@ pub async fn unpriced_lines(
         return Ok(Vec::new());
     };
     // A stored row is drawn whatever the replay finds: it is no gap, but it does not break one.
-    let stored: HashSet<NaiveDate> =
+    // Nor is a day left out because the orders of a line contradict its prices: they are there,
+    // and none to follow would draw it.
+    let mut no_gap: HashSet<NaiveDate> =
         snapshots::find_by_account_between(&mut *conn, account.id, first_day, as_of - Days::new(1))
             .await?
             .into_iter()
             .map(|row| row.date)
             .collect();
+    no_gap.extend(&replay.withheld);
     let held = holdings::find_by_account(&mut *conn, account.id).await?;
     // The replay reads prices under the exact tickers of the trades and holdings: so does this.
     let mut spellings: HashMap<String, BTreeSet<String>> = HashMap::new();
@@ -102,7 +105,7 @@ pub async fn unpriced_lines(
         }
     }
     let prices = line_prices(conn, account.member_id, &replay.unpriced, &spellings, as_of).await?;
-    let found = periods(&replay.unpriced, &stored, &prices, as_of);
+    let found = periods(&replay.unpriced, &no_gap, &prices, &replay.misled, as_of);
     if found.is_empty() {
         return Ok(Vec::new());
     }
@@ -138,7 +141,8 @@ pub async fn unpriced_lines(
 
 /// The held lines without a price on `day`, read as [`super::value_on`] and
 /// [`super::followed_on`] read them: a line taken off whole, or counted at today's figure, needs
-/// none. Upper-cased, as aliases are keyed: `abc` and `ABC` are one line to follow.
+/// none, and one whose prices its orders contradict has them. Upper-cased, as aliases are keyed:
+/// `abc` and `ABC` are one line to follow.
 pub(super) fn unpriced_on(
     day: NaiveDate,
     held: &BTreeMap<String, Position>,
@@ -146,15 +150,18 @@ pub(super) fn unpriced_on(
     fixed_tickers: &HashSet<String>,
     following: &[FollowedLine],
     prices_map: &HashMap<(String, NaiveDate), Decimal>,
+    contradicted: &HashSet<(String, NaiveDate)>,
 ) -> Vec<String> {
     let mut lines: Vec<String> = held
         .iter()
         .filter(|(ticker, position)| {
             let upper = ticker.to_uppercase();
             let quantity = position.quantity - excess.get(&upper).copied().unwrap_or_default();
+            let key = ((*ticker).clone(), day);
             quantity > Decimal::ZERO
                 && !fixed_tickers.contains(&upper)
-                && !prices_map.contains_key(&((*ticker).clone(), day))
+                && !prices_map.contains_key(&key)
+                && !contradicted.contains(&key)
         })
         .map(|(ticker, _)| ticker.to_uppercase())
         .collect();
@@ -315,7 +322,8 @@ fn usual_gap(dates: &BTreeSet<NaiveDate>) -> Option<i64> {
 /// Each line's periods without a price, cut to the unstored days that only blocking lines kept
 /// undrawn. A run blocks when the line (or the instrument it follows) never had a price, when its
 /// prices stopped before the run's end and none came since for a long gap (a delisted share), or
-/// when the run itself lasts a long gap (a source that starts late, a long suspension). A long gap
+/// when the run itself lasts a long gap (a source that starts late, a long suspension), or when it
+/// is a holding of `misled`, whose orders contradict the price the line follows. A long gap
 /// is at least [`LONG_RUN_DAYS`] and three times the line's usual gap between prices, so the
 /// weekend before an `as_of` whose prices are not stored yet is no delisting. A weekend, a
 /// holiday, a missed quote, a short outage or a fund priced once a month or a quarter are no line
@@ -327,11 +335,18 @@ fn periods(
     unpriced: &BTreeMap<NaiveDate, Vec<String>>,
     stored: &HashSet<NaiveDate>,
     prices: &HashMap<String, LinePrices>,
+    misled: &HashMap<String, Vec<(NaiveDate, NaiveDate)>>,
     as_of: NaiveDate,
 ) -> Vec<(String, NaiveDate, NaiveDate)> {
     let runs = runs_of(unpriced);
+    let follows_the_wrong_price = |line: &str, run: (NaiveDate, NaiveDate)| {
+        misled
+            .get(line)
+            .is_some_and(|held| held.iter().any(|h| h.0 <= run.1 && run.0 <= h.1))
+    };
     let blocking = |line: &str, run: (NaiveDate, NaiveDate)| match prices.get(line) {
         None => true,
+        Some(_) if follows_the_wrong_price(line, run) => true,
         Some(p) => {
             let long = LONG_RUN_DAYS.max(3 * p.usual_gap.unwrap_or_default());
             (p.last < run.1 && (as_of - p.last).num_days() >= long) || days_in(run) >= long
