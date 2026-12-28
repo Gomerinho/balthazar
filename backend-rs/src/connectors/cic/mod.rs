@@ -10,7 +10,6 @@ use std::collections::HashSet;
 use std::sync::LazyLock;
 use std::time::Duration;
 
-use crate::db::AsDbHandle;
 use crate::db::DbHandle;
 use async_trait::async_trait;
 use axum::Json as AxumJson;
@@ -613,7 +612,7 @@ pub async fn get_status(state: &AppState, member_id: i64) -> AppResult<StatusRes
 }
 
 /// Turns this bank's persisted in-flight syncs into retryable failures at startup.
-pub async fn recover_interrupted_syncs(state: &AppState) -> sqlx::Result<u64> {
+pub async fn recover_interrupted_syncs(state: &AppState) -> crate::db::Result<u64> {
     template().recover_interrupted(state).await
 }
 

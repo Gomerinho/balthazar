@@ -146,7 +146,7 @@ pub async fn get_insight<'e>(
     name: Option<&str>,
     isin: Option<&str>,
     now: DateTime<Utc>,
-) -> sqlx::Result<SecurityInsightResponse> {
+) -> db::Result<SecurityInsightResponse> {
     if java_is_blank(ticker) {
         return Ok(SecurityInsightResponse {
             ticker: Some(ticker.to_owned()),
@@ -264,7 +264,7 @@ async fn classify<'e>(
     db: impl DbExec<'e>,
     seams: &AnalysisSeams,
     upper: &str,
-) -> sqlx::Result<&'static str> {
+) -> db::Result<&'static str> {
     let coin: bool = db::query_scalar(db::sql!(
         "SELECT EXISTS(SELECT 1 FROM crypto_asset WHERE upper(ticker) = ?1)"
     ))
@@ -528,7 +528,7 @@ pub struct InsightQuery {
 }
 
 /// The ISIN the profiles recorded for a ticker.
-async fn stored_isin(conn: &mut db::DbHandle<'_>, ticker: &str) -> sqlx::Result<Option<String>> {
+async fn stored_isin(conn: &mut db::DbHandle<'_>, ticker: &str) -> db::Result<Option<String>> {
     if java_is_blank(ticker) {
         return Ok(None);
     }

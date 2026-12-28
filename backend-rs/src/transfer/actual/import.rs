@@ -3,7 +3,6 @@
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 
-use crate::db::AsDbHandle;
 use crate::db::DbHandle;
 use rust_decimal::Decimal;
 
@@ -474,7 +473,7 @@ async fn stored_in_accounts(
     exec: impl crate::db::DbExec<'_>,
     member_id: i64,
     account_ids: &[i64],
-) -> sqlx::Result<Vec<StoredRow>> {
+) -> crate::db::Result<Vec<StoredRow>> {
     crate::db::query_as(
         crate::db::sql!("SELECT t.id, t.external_id, t.account_id FROM \"transaction\" t JOIN account a ON a.id = t.account_id \
          WHERE a.member_id = ?1 AND a.deleted_at IS NULL AND t.account_id IN (SELECT value FROM json_each(?2)) \
@@ -723,8 +722,7 @@ pub(super) async fn execute(
                 .bind(row_id)
                 .bind(target.id)
                 .execute(&mut tx)
-                .await?
-                .rows_affected() as usize;
+                .await? as usize;
         }
 
         let source_categories: HashMap<&str, &SourceCategory> = budget
@@ -955,7 +953,7 @@ async fn insert_category(
     color: &str,
     parent_id: Option<i64>,
     now: chrono::DateTime<chrono::Utc>,
-) -> sqlx::Result<Category> {
+) -> crate::db::Result<Category> {
     crate::db::query_as(
         crate::db::sql!("INSERT INTO category (member_id, parent_id, name, slug, kind, color, icon, is_default, archived, \
          sort_order, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, NULL, false, false, 0, ?7, \

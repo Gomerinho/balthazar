@@ -71,7 +71,7 @@ pub async fn estimate(
     prices: &dyn PriceRead,
     member_id: i64,
     today: NaiveDate,
-) -> sqlx::Result<EssentialExpenseEstimateResponse> {
+) -> db::Result<EssentialExpenseEstimateResponse> {
     let readable = access::readable_accounts(&mut *conn, member_id).await?;
     if readable.is_empty() {
         return Ok(EssentialExpenseEstimateResponse {

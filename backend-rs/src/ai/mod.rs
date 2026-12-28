@@ -54,7 +54,7 @@ impl DynamicCategorizer {
         self
     }
 
-    async fn read_settings(&self) -> Result<HashMap<String, String>, sqlx::Error> {
+    async fn read_settings(&self) -> Result<HashMap<String, String>, crate::db::Error> {
         let keys: &[&str] = &[
             AI_PROVIDER,
             AI_MODEL,

@@ -70,7 +70,7 @@ pub fn is_internal(account_type: AccountType, row: &impl LedgerRow) -> bool {
 pub async fn dividend_categories<'e>(
     db: impl crate::db::DbExec<'e>,
     member_id: i64,
-) -> sqlx::Result<HashSet<i64>> {
+) -> crate::db::Result<HashSet<i64>> {
     let ids: Vec<i64> = crate::db::query_scalar(crate::db::sql!(
         "SELECT id FROM category WHERE member_id = ?1 AND slug = ?2"
     ))
@@ -146,7 +146,7 @@ pub async fn reconcile_history(
     obsolete: &[Transaction],
     upserts: &[Upsert],
     now: chrono::DateTime<chrono::Utc>,
-) -> sqlx::Result<()> {
+) -> crate::db::Result<()> {
     for row in obsolete {
         transactions::delete(&mut *conn, row.id).await?;
     }

@@ -9,7 +9,7 @@ use rust_decimal::Decimal;
 use super::dto::*;
 use super::repo;
 use crate::AppState;
-use crate::db::{AsDbHandle, DbExec, DbHandle};
+use crate::db::{DbExec, DbHandle};
 use crate::error::{AppError, AppResult};
 use crate::ledger::accounts::{self, NewAccount};
 use crate::ledger::categorize::{self, CategorizationContext};

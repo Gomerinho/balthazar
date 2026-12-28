@@ -4,11 +4,11 @@
 //! - `crypto_asset` curated tickers
 //! - `merchant_brand` and `merchant_alias`, the offline merchant knowledge base
 //!
-//! [`ensure_seeded`] runs at each start, after [`SqliteDb::migrate`].
+//! [`ensure_seeded`] runs at each start, after `Db::migrate`.
 
 use rusqlite::{Connection, TransactionBehavior, params};
 
-use super::{SqliteDb, SqliteError};
+use super::error::Result;
 
 /// Default rows in `app_setting` (excluding `setup.state`, which depends on `app_user`).
 const DEFAULT_APP_SETTINGS: &[(&str, &str)] = &[
@@ -1252,20 +1252,6 @@ const MERCHANT_ALIASES: &[(&str, &str, &str)] = &[
     ("caf", "caisse allocations", "PHRASE"),
 ];
 
-/// Ensures all reference seed data (`app_setting`, `crypto_asset`, `merchant_brand`,
-/// `merchant_alias`) is present on `db` idempotently.
-///
-/// Safe to invoke on every startup of a SQLite database: existing settings and user customizations
-/// are never overwritten, and re-running inserts zero duplicate rows.
-pub fn ensure_seeded(db: &SqliteDb) -> Result<(), SqliteError> {
-    db.with_conn(ensure_seeded_conn)
-}
-
-/// Async variant of [`ensure_seeded`] running on Tokio's blocking pool under the writer gate.
-pub async fn ensure_seeded_async(db: &SqliteDb) -> Result<(), SqliteError> {
-    db.interact(ensure_seeded_conn).await
-}
-
 const fn fnv1a_bytes(mut hash: u32, bytes: &[u8]) -> u32 {
     let mut i = 0;
     while i < bytes.len() {
@@ -1334,7 +1320,8 @@ const fn compute_seed_fingerprint() -> i32 {
 
 const SEED_FINGERPRINT: i32 = compute_seed_fingerprint();
 
-pub(crate) fn ensure_seeded_conn(conn: &mut Connection) -> Result<(), SqliteError> {
+/// Adds the reference rows that are missing. A setting or a brand the user changed is never overwritten.
+pub(super) fn ensure_seeded(conn: &mut Connection) -> Result<()> {
     let current_version: i32 = conn.pragma_query_value(None, "user_version", |r| r.get(0))?;
     if current_version == SEED_FINGERPRINT {
         return Ok(());

@@ -7,7 +7,6 @@ use std::collections::{BTreeSet, HashMap};
 use std::sync::LazyLock;
 use std::time::Duration;
 
-use crate::db::AsDbHandle;
 use crate::db::DbHandle;
 use axum::Json as AxumJson;
 use axum::extract::State;
@@ -120,7 +119,7 @@ struct DegiroSession {
 async fn find_session<'e>(
     db: impl DbExec<'e>,
     member_id: i64,
-) -> sqlx::Result<Option<DegiroSession>> {
+) -> db::Result<Option<DegiroSession>> {
     db::query_as(db::sql!(
         "SELECT session_blob, status, last_synced_at FROM degiro_session WHERE member_id = ?1"
     ))
@@ -143,7 +142,7 @@ async fn record_outcome<'e>(
     encrypted: &str,
     outcome: ImportOutcome,
     now: DateTime<Utc>,
-) -> sqlx::Result<bool> {
+) -> db::Result<bool> {
     let (status, error, synced_at) = match outcome {
         ImportOutcome::Success => ("ACTIVE", None, Some(now)),
         ImportOutcome::FirstImportFailed => ("ACTIVE", Some("FIRST_IMPORT_FAILED"), None),
@@ -162,7 +161,6 @@ async fn record_outcome<'e>(
     .bind(encrypted)
     .execute(db)
     .await?
-    .rows_affected()
         == 1)
 }
 
@@ -320,7 +318,7 @@ pub async fn remove_session(
         .bind(member_id)
         .execute(db)
         .await?;
-    Ok(deleted.rows_affected() > 0)
+    Ok(deleted > 0)
 }
 
 pub async fn get_status(state: &AppState, member_id: i64) -> AppResult<SessionStatusResponse> {

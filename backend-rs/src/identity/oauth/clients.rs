@@ -93,7 +93,7 @@ const COLUMNS: &str = "id, client_id, client_name, client_authentication_methods
 pub async fn find_by_client_id(
     state: &AppState,
     client_id: &str,
-) -> Result<Option<RegisteredClient>, sqlx::Error> {
+) -> Result<Option<RegisteredClient>, crate::db::Error> {
     let row: Option<ClientRow> = crate::db::query_as(&format!(
         "SELECT {COLUMNS} FROM oauth2_registered_client WHERE client_id = ?1"
     ))
@@ -106,7 +106,7 @@ pub async fn find_by_client_id(
 pub async fn find_by_id(
     state: &AppState,
     id: &str,
-) -> Result<Option<RegisteredClient>, sqlx::Error> {
+) -> Result<Option<RegisteredClient>, crate::db::Error> {
     let row: Option<ClientRow> = crate::db::query_as(&format!(
         "SELECT {COLUMNS} FROM oauth2_registered_client WHERE id = ?1"
     ))
@@ -126,7 +126,7 @@ struct NewClient<'a> {
     mcp: bool,
 }
 
-async fn insert(state: &AppState, client: NewClient<'_>) -> Result<String, sqlx::Error> {
+async fn insert(state: &AppState, client: NewClient<'_>) -> Result<String, crate::db::Error> {
     let id = Uuid::new_v4().to_string();
     let oauth = &state.config.oauth;
     crate::db::query(
@@ -152,7 +152,7 @@ async fn insert(state: &AppState, client: NewClient<'_>) -> Result<String, sqlx:
 }
 
 /// seedIosClientRunner: the first-party public client, inserted once, never reset.
-pub async fn seed_ios_client(state: &AppState) -> Result<(), sqlx::Error> {
+pub async fn seed_ios_client(state: &AppState) -> Result<(), crate::db::Error> {
     let client_id = state.config.oauth.client_id.clone();
     if find_by_client_id(state, &client_id).await?.is_some() {
         return Ok(());

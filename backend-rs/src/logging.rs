@@ -118,8 +118,7 @@ static FILE_GUARD: OnceLock<tracing_appender::non_blocking::WorkerGuard> = OnceL
 
 /// Installs the global subscriber once; later calls are ignored (tests start many apps).
 pub fn init(log_file: Option<&Path>) {
-    let filter =
-        EnvFilter::try_from_env("RUST_LOG").unwrap_or_else(|_| EnvFilter::new("info,sqlx=warn"));
+    let filter = EnvFilter::try_from_env("RUST_LOG").unwrap_or_else(|_| EnvFilter::new("info"));
     let stdout = tracing_subscriber::fmt::layer()
         .with_target(false)
         .with_writer(|| OneLine(io::stdout()));

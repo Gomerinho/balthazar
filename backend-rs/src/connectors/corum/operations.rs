@@ -194,7 +194,7 @@ async fn investment_category(
     state: &AppState,
     conn: &mut DbHandle<'_>,
     member_id: i64,
-) -> sqlx::Result<Option<i64>> {
+) -> crate::db::Result<Option<i64>> {
     let category =
         categorize::find_or_create_default(conn, member_id, INVESTMENT_SLUG, state.clock.now())
             .await?

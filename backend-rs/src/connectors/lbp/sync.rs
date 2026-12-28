@@ -6,7 +6,6 @@ use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 
-use crate::db::AsDbHandle;
 use crate::db::DbHandle;
 use chrono::{DateTime, NaiveDate, Utc};
 use rust_decimal::Decimal;
@@ -1247,7 +1246,7 @@ pub fn forget_member(state: &AppState, member_id: i64) {
 }
 
 /// LbpSyncRecovery: queued jobs live in a process-local executor and cannot survive a restart.
-pub async fn recover_interrupted_syncs(state: &AppState) -> sqlx::Result<u64> {
+pub async fn recover_interrupted_syncs(state: &AppState) -> crate::db::Result<u64> {
     let recovered = session::mark_interrupted_failed(&state.db, state.clock.now()).await?;
     if recovered > 0 {
         tracing::warn!("Recovered {recovered} interrupted La Banque Postale sync job(s)");

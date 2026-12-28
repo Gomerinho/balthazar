@@ -56,7 +56,7 @@ pub struct LogoUrls {
 async fn stored_urls<'e>(
     db: impl DbExec<'e>,
     tickers: &BTreeSet<String>,
-) -> sqlx::Result<HashMap<String, LogoUrls>> {
+) -> db::Result<HashMap<String, LogoUrls>> {
     if tickers.is_empty() {
         return Ok(HashMap::new());
     }
@@ -94,7 +94,7 @@ pub async fn stored_urls_following(
     conn: &mut DbHandle<'_>,
     tickers: &BTreeSet<String>,
     followed: &HashMap<String, String>,
-) -> sqlx::Result<HashMap<String, LogoUrls>> {
+) -> db::Result<HashMap<String, LogoUrls>> {
     let mut keys = tickers.clone();
     keys.extend(tickers.iter().filter_map(|t| followed.get(t)).cloned());
     let stored = stored_urls(&mut *conn, &keys).await?;

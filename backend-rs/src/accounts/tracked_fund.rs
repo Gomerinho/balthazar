@@ -39,7 +39,7 @@ pub fn eligible(account: &Account) -> bool {
 pub async fn keys(
     conn: &mut DbHandle<'_>,
     accounts: &[&Account],
-) -> sqlx::Result<HashMap<i64, String>> {
+) -> db::Result<HashMap<i64, String>> {
     let ids: Vec<i64> = accounts
         .iter()
         .filter(|a| eligible(a))
@@ -67,7 +67,7 @@ pub async fn keys(
 pub async fn tracked_tickers(
     conn: &mut DbHandle<'_>,
     accounts: &[&Account],
-) -> sqlx::Result<HashMap<i64, String>> {
+) -> db::Result<HashMap<i64, String>> {
     let ids: Vec<i64> = accounts
         .iter()
         .filter(|a| a.tracked_isin.is_some())
@@ -189,7 +189,7 @@ pub async fn resolve_pending(state: &AppState) -> usize {
 }
 
 /// The keys of the live tracked accounts (linked ticker, else ISIN), for the profile refresh.
-pub async fn profile_tickers<'e>(db: impl DbExec<'e>) -> sqlx::Result<Vec<String>> {
+pub async fn profile_tickers<'e>(db: impl DbExec<'e>) -> db::Result<Vec<String>> {
     let keys: Vec<String> = db::query_scalar::<String>(&format!(
         "SELECT DISTINCT COALESCE({LINKED_TICKER}, a.tracked_isin) FROM account a \
          WHERE a.tracked_isin IS NOT NULL AND a.deleted_at IS NULL"

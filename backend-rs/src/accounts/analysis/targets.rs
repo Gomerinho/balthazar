@@ -51,10 +51,7 @@ impl AllocationProfile {
 }
 
 /// profileFor: the stored profile, or an unsaved one carrying the defaults.
-pub async fn profile_for<'e>(
-    db: impl DbExec<'e>,
-    member_id: i64,
-) -> sqlx::Result<AllocationProfile> {
+pub async fn profile_for<'e>(db: impl DbExec<'e>, member_id: i64) -> db::Result<AllocationProfile> {
     let row: Option<AllocationProfile> = db::query_as(
         db::sql!("SELECT monthly_essential_expenses, safety_net_months, real_estate_pct, equity_pct, crypto_pct, \
          alternative_pct FROM member_allocation_profile WHERE member_id = ?1"),

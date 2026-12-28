@@ -27,7 +27,7 @@ pub fn register(routes: &mut Routes) {
 }
 
 /// The member's cycle start day, 1 when they have no settings row yet.
-pub async fn cycle_start_day<'e>(db: impl DbExec<'e>, member_id: i64) -> sqlx::Result<u32> {
+pub async fn cycle_start_day<'e>(db: impl DbExec<'e>, member_id: i64) -> crate::db::Result<u32> {
     Ok(crate::db::query_scalar::<i16>(crate::db::sql!(
         "SELECT cycle_start_day FROM budget_settings WHERE member_id = ?1"
     ))
@@ -38,7 +38,10 @@ pub async fn cycle_start_day<'e>(db: impl DbExec<'e>, member_id: i64) -> sqlx::R
 }
 
 /// Whether the member opted into online logo fetching; false without a settings row. A pure read.
-pub async fn logo_fetch_enabled<'e>(db: impl DbExec<'e>, member_id: i64) -> sqlx::Result<bool> {
+pub async fn logo_fetch_enabled<'e>(
+    db: impl DbExec<'e>,
+    member_id: i64,
+) -> crate::db::Result<bool> {
     Ok(crate::db::query_scalar::<bool>(crate::db::sql!(
         "SELECT logo_fetch_enabled FROM budget_settings WHERE member_id = ?1"
     ))
@@ -53,7 +56,7 @@ pub async fn get_or_create(
     db: &crate::db::Db,
     member_id: i64,
     now: DateTime<Utc>,
-) -> sqlx::Result<BudgetSettings> {
+) -> crate::db::Result<BudgetSettings> {
     if let Some(settings) = budget_settings_of_member(db, member_id).await? {
         return Ok(settings);
     }

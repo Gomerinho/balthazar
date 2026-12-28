@@ -11,7 +11,6 @@ pub mod scpi_funds;
 
 use std::collections::HashSet;
 
-use crate::db::AsDbHandle;
 use crate::db::DbHandle;
 use async_trait::async_trait;
 use axum::Json as AxumJson;
@@ -237,7 +236,7 @@ pub async fn get_status(state: &AppState, member_id: i64) -> AppResult<StatusRes
         .map_or_else(StatusResponse::inactive, |s| StatusResponse::of(&s)))
 }
 
-pub async fn recover_interrupted_syncs(state: &AppState) -> sqlx::Result<u64> {
+pub async fn recover_interrupted_syncs(state: &AppState) -> crate::db::Result<u64> {
     template().recover_interrupted(state).await
 }
 

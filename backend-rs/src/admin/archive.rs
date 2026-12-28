@@ -10,7 +10,7 @@ use tokio::io::AsyncReadExt;
 
 use crate::AppState;
 use crate::auth::Auth;
-use crate::config::{DatabaseConfig, SqliteTarget};
+use crate::config::DatabaseConfig;
 use crate::db::archive::{self, ArchiveError, ExportSource, Scratch};
 use crate::error::{AppError, AppResult};
 use crate::http::client_ip::ClientIp;
@@ -103,10 +103,10 @@ async fn export(
     let output = scratch.path().join("archive");
     let env = state.config.archive_env.env();
     let report = match &state.config.database {
-        DatabaseConfig::Sqlite(SqliteTarget::File(path)) => {
+        DatabaseConfig::File(path) => {
             archive::export_archive(ExportSource::Sqlite(path), &output, &passphrase, env).await
         }
-        DatabaseConfig::Sqlite(SqliteTarget::InMemory) => {
+        DatabaseConfig::InMemory => {
             return Err(AppError::coded(
                 StatusCode::CONFLICT,
                 "EXPORT_UNAVAILABLE",

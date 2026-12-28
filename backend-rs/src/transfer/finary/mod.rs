@@ -22,7 +22,6 @@ use self::parse::{ParsedAccount, ParsedData};
 use crate::AppState;
 use crate::auth::Auth;
 use crate::clock::AppClock;
-use crate::db::AsDbHandle;
 use crate::error::{AppError, AppResult};
 use crate::http::json::{Errors, Json, Validate};
 use crate::ledger::accounts::{self, NewAccount};

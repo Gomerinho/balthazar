@@ -1,444 +1,198 @@
-//! Query builders (`DbQuery`, `DbQueryAs`, `DbQueryScalar`) and the
-//! [`DbExec`] executor trait.
+//! `query`, `query_as`, `query_scalar`: a statement, its values, then where it runs.
 
-use std::marker::PhantomData;
+use std::sync::{Arc, Mutex};
 
-use super::args::{DbArgs, DbBind};
-use super::row::{DbDecode, DbFromRow, DbRow};
-use super::{Db, DbConn, DbHandle, DbTx};
 use futures::future::BoxFuture;
+use rusqlite::types::Value;
+use rusqlite::{Connection, params_from_iter};
 
-/// Result metadata returned by [`DbQuery::execute`].
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct DbQueryResult {
-    rows_affected: u64,
+use super::decimal;
+use super::engine::{Db, DbHandle, DbTx, on_connection};
+use super::error::{Error, Result};
+use super::value::{DbBind, DbDecode, DbFromRow, DbRow};
+
+/// A statement whose rows are [`DbRow`]s.
+pub fn query(sql: &str) -> DbQuery<'_> {
+    DbQuery::new(sql, Ok)
 }
 
-impl DbQueryResult {
-    pub const fn new(rows_affected: u64) -> Self {
-        Self { rows_affected }
+/// A statement whose rows are read into `T`: a struct deriving [`DbFromRow`], or a tuple.
+pub fn query_as<T: DbFromRow>(sql: &str) -> DbQuery<'_, T> {
+    DbQuery::new(sql, |row| T::from_row(&row))
+}
+
+/// A statement read for its first column.
+pub fn query_scalar<T: DbDecode>(sql: &str) -> DbQuery<'_, T> {
+    DbQuery::new(sql, |row| row.try_get(0))
+}
+
+#[must_use = "a query does nothing until it is fetched or executed"]
+pub struct DbQuery<'q, T = DbRow> {
+    sql: &'q str,
+    values: Vec<Value>,
+    read: fn(DbRow) -> Result<T>,
+}
+
+impl<'q, T> DbQuery<'q, T> {
+    fn new(sql: &'q str, read: fn(DbRow) -> Result<T>) -> Self {
+        Self {
+            sql,
+            values: Vec::new(),
+            read,
+        }
     }
 
-    pub const fn rows_affected(&self) -> u64 {
-        self.rows_affected
+    /// The value of the next `?n`, from `?1`.
+    pub fn bind(mut self, value: impl DbBind) -> Self {
+        self.values.push(value.to_sql());
+        self
+    }
+
+    pub async fn fetch_all<'e>(self, exec: impl DbExec<'e>) -> Result<Vec<T>> {
+        let rows = exec.target().rows(self.sql, self.values).await?;
+        rows.into_iter().map(self.read).collect()
+    }
+
+    pub async fn fetch_optional<'e>(self, exec: impl DbExec<'e>) -> Result<Option<T>> {
+        let rows = exec.target().rows(self.sql, self.values).await?;
+        rows.into_iter().next().map(self.read).transpose()
+    }
+
+    pub async fn fetch_one<'e>(self, exec: impl DbExec<'e>) -> Result<T> {
+        self.fetch_optional(exec).await?.ok_or(Error::RowNotFound)
+    }
+
+    /// Returns how many rows changed.
+    pub async fn execute<'e>(self, exec: impl DbExec<'e>) -> Result<u64> {
+        exec.target().execute(self.sql, self.values).await
     }
 }
 
-/// Database executor implemented for `&Db`, `&mut DbTx<'_>`, `&mut DbConn` and `&mut DbHandle`.
-///
-/// Repository functions accept `exec: impl DbExec<'_>` (for single-statement helpers) or `&Db` /
-/// `&mut DbTx<'_>` (for multi-statement helpers).
+/// Where a statement can run: `&Db`, `&mut DbTx` or `&mut DbHandle`. A function with one statement
+/// takes `impl DbExec<'_>`; one with several takes `&mut DbHandle<'_>`.
 pub trait DbExec<'e>: Send {
-    fn fetch_all_raw<'f>(
-        self,
-        sql: &'f str,
-        args: DbArgs,
-    ) -> BoxFuture<'f, Result<Vec<DbRow>, sqlx::Error>>
-    where
-        Self: 'f;
+    fn target(self) -> Target<'e>;
+}
 
-    fn fetch_optional_raw<'f>(
-        self,
-        sql: &'f str,
-        args: DbArgs,
-    ) -> BoxFuture<'f, Result<Option<DbRow>, sqlx::Error>>
-    where
-        Self: 'f;
-
-    fn fetch_one_raw<'f>(
-        self,
-        sql: &'f str,
-        args: DbArgs,
-    ) -> BoxFuture<'f, Result<DbRow, sqlx::Error>>
-    where
-        Self: 'f;
-
-    fn execute_raw<'f>(
-        self,
-        sql: &'f str,
-        args: DbArgs,
-    ) -> BoxFuture<'f, Result<DbQueryResult, sqlx::Error>>
-    where
-        Self: 'f;
+pub enum Target<'e> {
+    /// Outside a transaction: a read takes a reader, a write waits for the writer.
+    Pool(&'e Db),
+    /// The connection of an open transaction.
+    Transaction(&'e Arc<Mutex<Connection>>),
 }
 
 impl<'e> DbExec<'e> for &'e Db {
-    fn fetch_all_raw<'f>(
-        self,
-        sql: &'f str,
-        args: DbArgs,
-    ) -> BoxFuture<'f, Result<Vec<DbRow>, sqlx::Error>>
-    where
-        Self: 'f,
-    {
-        match self {
-            Db::Sqlite(sq) => Box::pin(async move {
-                let rows = sq.fetch_all(sql, args.into_sqlite()).await?;
-                Ok(rows.into_iter().map(DbRow::Sqlite).collect())
-            }),
-        }
+    fn target(self) -> Target<'e> {
+        Target::Pool(self)
     }
+}
 
-    fn fetch_optional_raw<'f>(
-        self,
-        sql: &'f str,
-        args: DbArgs,
-    ) -> BoxFuture<'f, Result<Option<DbRow>, sqlx::Error>>
-    where
-        Self: 'f,
-    {
-        match self {
-            Db::Sqlite(sq) => Box::pin(async move {
-                let row = sq.fetch_optional(sql, args.into_sqlite()).await?;
-                Ok(row.map(DbRow::Sqlite))
-            }),
-        }
+impl<'e> DbExec<'e> for &'e mut DbTx<'_> {
+    fn target(self) -> Target<'e> {
+        Target::Transaction(self.connection())
     }
+}
 
-    fn fetch_one_raw<'f>(
-        self,
-        sql: &'f str,
-        args: DbArgs,
-    ) -> BoxFuture<'f, Result<DbRow, sqlx::Error>>
-    where
-        Self: 'f,
-    {
+impl<'e> DbExec<'e> for &'e mut DbHandle<'_> {
+    fn target(self) -> Target<'e> {
         match self {
-            Db::Sqlite(sq) => Box::pin(async move {
-                let row = sq.fetch_one(sql, args.into_sqlite()).await?;
-                Ok(DbRow::Sqlite(row))
-            }),
-        }
-    }
-
-    fn execute_raw<'f>(
-        self,
-        sql: &'f str,
-        args: DbArgs,
-    ) -> BoxFuture<'f, Result<DbQueryResult, sqlx::Error>>
-    where
-        Self: 'f,
-    {
-        match self {
-            Db::Sqlite(sq) => Box::pin(async move {
-                let n = sq.execute(sql, args.into_sqlite()).await?;
-                Ok(DbQueryResult::new(n))
-            }),
+            DbHandle::Pool(db) => Target::Pool(db),
+            DbHandle::Transaction { conn, .. } => Target::Transaction(conn),
         }
     }
 }
 
-impl<'e, 'tx> DbExec<'e> for &'e mut DbTx<'tx> {
-    fn fetch_all_raw<'f>(
-        self,
-        sql: &'f str,
-        args: DbArgs,
-    ) -> BoxFuture<'f, Result<Vec<DbRow>, sqlx::Error>>
-    where
-        Self: 'f,
-    {
-        match self {
-            DbTx::Sqlite(tx) => Box::pin(async move {
-                let rows = tx.fetch_all(sql, args.into_sqlite()).await?;
-                Ok(rows.into_iter().map(DbRow::Sqlite).collect())
-            }),
-        }
+impl<'e> Target<'e> {
+    fn rows(self, sql: &str, values: Vec<Value>) -> BoxFuture<'e, Result<Vec<DbRow>>> {
+        let sql = sql.to_owned();
+        let read_only = is_read_only(&sql);
+        let run = move |conn: &Connection| read_rows(conn, &sql, &values);
+        Box::pin(async move {
+            match self {
+                Self::Transaction(conn) => on_connection(conn, run).await,
+                Self::Pool(db) if read_only => db.on_reader(run).await,
+                Self::Pool(db) => db.on_writer(run).await,
+            }
+        })
     }
 
-    fn fetch_optional_raw<'f>(
-        self,
-        sql: &'f str,
-        args: DbArgs,
-    ) -> BoxFuture<'f, Result<Option<DbRow>, sqlx::Error>>
-    where
-        Self: 'f,
-    {
-        match self {
-            DbTx::Sqlite(tx) => Box::pin(async move {
-                let row = tx.fetch_optional(sql, args.into_sqlite()).await?;
-                Ok(row.map(DbRow::Sqlite))
-            }),
-        }
-    }
-
-    fn fetch_one_raw<'f>(
-        self,
-        sql: &'f str,
-        args: DbArgs,
-    ) -> BoxFuture<'f, Result<DbRow, sqlx::Error>>
-    where
-        Self: 'f,
-    {
-        match self {
-            DbTx::Sqlite(tx) => Box::pin(async move {
-                let row = tx.fetch_one(sql, args.into_sqlite()).await?;
-                Ok(DbRow::Sqlite(row))
-            }),
-        }
-    }
-
-    fn execute_raw<'f>(
-        self,
-        sql: &'f str,
-        args: DbArgs,
-    ) -> BoxFuture<'f, Result<DbQueryResult, sqlx::Error>>
-    where
-        Self: 'f,
-    {
-        match self {
-            DbTx::Sqlite(tx) => Box::pin(async move {
-                let n = tx.execute(sql, args.into_sqlite()).await?;
-                Ok(DbQueryResult::new(n))
-            }),
-        }
+    fn execute(self, sql: &str, values: Vec<Value>) -> BoxFuture<'e, Result<u64>> {
+        let sql = sql.to_owned();
+        let run = move |conn: &Connection| execute(conn, &sql, &values);
+        Box::pin(async move {
+            match self {
+                Self::Transaction(conn) => on_connection(conn, run).await,
+                Self::Pool(db) => db.on_writer(run).await,
+            }
+        })
     }
 }
 
-impl<'e> DbExec<'e> for &'e mut DbConn {
-    fn fetch_all_raw<'f>(
-        self,
-        sql: &'f str,
-        args: DbArgs,
-    ) -> BoxFuture<'f, Result<Vec<DbRow>, sqlx::Error>>
-    where
-        Self: 'f,
-    {
-        match self {
-            DbConn::Sqlite(conn) => Box::pin(async move {
-                let rows = conn.fetch_all(sql, args.into_sqlite()).await?;
-                Ok(rows.into_iter().map(DbRow::Sqlite).collect())
-            }),
-        }
+fn read_rows(conn: &Connection, sql: &str, values: &[Value]) -> Result<Vec<DbRow>> {
+    let mut stmt = conn.prepare_cached(sql)?;
+    let columns: Arc<[String]> = stmt.column_names().map(str::to_owned).collect();
+    let scales: Vec<Option<u32>> = columns
+        .iter()
+        .map(|name| decimal::decimal_column_scale(sql, name))
+        .collect();
+    let mut rows = stmt.query(params_from_iter(values))?;
+    let mut out = Vec::new();
+    while let Some(row) = rows.next()? {
+        let values = scales
+            .iter()
+            .enumerate()
+            .map(|(i, scale)| Ok(pad_decimal(row.get(i)?, *scale)))
+            .collect::<Result<_>>()?;
+        out.push(DbRow::new(Arc::clone(&columns), values));
     }
+    Ok(out)
+}
 
-    fn fetch_optional_raw<'f>(
-        self,
-        sql: &'f str,
-        args: DbArgs,
-    ) -> BoxFuture<'f, Result<Option<DbRow>, sqlx::Error>>
-    where
-        Self: 'f,
-    {
-        match self {
-            DbConn::Sqlite(conn) => Box::pin(async move {
-                let row = conn.fetch_optional(sql, args.into_sqlite()).await?;
-                Ok(row.map(DbRow::Sqlite))
-            }),
-        }
+/// Gives the value of a decimal column the column's number of decimals.
+fn pad_decimal(value: Value, scale: Option<u32>) -> Value {
+    let Some(scale) = scale else { return value };
+    let padded = match &value {
+        Value::Text(raw) => decimal::format_decimal_scale(raw, scale),
+        Value::Integer(n) => decimal::format_decimal_scale(&n.to_string(), scale),
+        _ => None,
+    };
+    padded.map_or(value, Value::Text)
+}
+
+fn execute(conn: &Connection, sql: &str, values: &[Value]) -> Result<u64> {
+    let mut stmt = conn.prepare_cached(sql)?;
+    if stmt.column_count() == 0 {
+        return Ok(stmt.execute(params_from_iter(values))? as u64);
     }
+    // A statement with RETURNING writes its rows as they are read.
+    let mut rows = stmt.query(params_from_iter(values))?;
+    while rows.next()?.is_some() {}
+    Ok(conn.changes())
+}
 
-    fn fetch_one_raw<'f>(
-        self,
-        sql: &'f str,
-        args: DbArgs,
-    ) -> BoxFuture<'f, Result<DbRow, sqlx::Error>>
-    where
-        Self: 'f,
-    {
-        match self {
-            DbConn::Sqlite(conn) => Box::pin(async move {
-                let row = conn.fetch_one(sql, args.into_sqlite()).await?;
-                Ok(DbRow::Sqlite(row))
-            }),
+/// Whether `sql` can run on a read-only connection. When in doubt it says no, and the query goes to
+/// the writer, where everything works: a `WITH` that names a write keyword anywhere is one.
+fn is_read_only(sql: &str) -> bool {
+    let mut words = sql
+        .split(|c: char| !c.is_ascii_alphanumeric() && c != '_')
+        .filter(|word| !word.is_empty());
+    let is = |word: &str, list: &[&str]| list.iter().any(|w| word.eq_ignore_ascii_case(w));
+    match words.next() {
+        Some(first) if is(first, &["SELECT", "VALUES", "EXPLAIN"]) => true,
+        Some(first) if is(first, &["WITH"]) => {
+            !words.any(|word| is(word, &["INSERT", "UPDATE", "DELETE", "REPLACE"]))
         }
-    }
-
-    fn execute_raw<'f>(
-        self,
-        sql: &'f str,
-        args: DbArgs,
-    ) -> BoxFuture<'f, Result<DbQueryResult, sqlx::Error>>
-    where
-        Self: 'f,
-    {
-        match self {
-            DbConn::Sqlite(conn) => Box::pin(async move {
-                let n = conn.execute(sql, args.into_sqlite()).await?;
-                Ok(DbQueryResult::new(n))
-            }),
-        }
+        _ => false,
     }
 }
 
-impl<'e, 'h> DbExec<'e> for &'e mut DbHandle<'h> {
-    fn fetch_all_raw<'f>(
-        self,
-        sql: &'f str,
-        args: DbArgs,
-    ) -> BoxFuture<'f, Result<Vec<DbRow>, sqlx::Error>>
-    where
-        Self: 'f,
-    {
-        match self {
-            DbHandle::Sqlite(handle) => Box::pin(async move {
-                let rows = handle.fetch_all(sql, args.into_sqlite()).await?;
-                Ok(rows.into_iter().map(DbRow::Sqlite).collect())
-            }),
-            DbHandle::Pool(db) => (*db).fetch_all_raw(sql, args),
-        }
-    }
-
-    fn fetch_optional_raw<'f>(
-        self,
-        sql: &'f str,
-        args: DbArgs,
-    ) -> BoxFuture<'f, Result<Option<DbRow>, sqlx::Error>>
-    where
-        Self: 'f,
-    {
-        match self {
-            DbHandle::Sqlite(handle) => Box::pin(async move {
-                let row = handle.fetch_optional(sql, args.into_sqlite()).await?;
-                Ok(row.map(DbRow::Sqlite))
-            }),
-            DbHandle::Pool(db) => (*db).fetch_optional_raw(sql, args),
-        }
-    }
-
-    fn fetch_one_raw<'f>(
-        self,
-        sql: &'f str,
-        args: DbArgs,
-    ) -> BoxFuture<'f, Result<DbRow, sqlx::Error>>
-    where
-        Self: 'f,
-    {
-        match self {
-            DbHandle::Sqlite(handle) => Box::pin(async move {
-                let row = handle.fetch_one(sql, args.into_sqlite()).await?;
-                Ok(DbRow::Sqlite(row))
-            }),
-            DbHandle::Pool(db) => (*db).fetch_one_raw(sql, args),
-        }
-    }
-
-    fn execute_raw<'f>(
-        self,
-        sql: &'f str,
-        args: DbArgs,
-    ) -> BoxFuture<'f, Result<DbQueryResult, sqlx::Error>>
-    where
-        Self: 'f,
-    {
-        match self {
-            DbHandle::Sqlite(handle) => Box::pin(async move {
-                let n = handle.execute(sql, args.into_sqlite()).await?;
-                Ok(DbQueryResult::new(n))
-            }),
-            DbHandle::Pool(db) => (*db).execute_raw(sql, args),
-        }
-    }
-}
-
-/// Untyped dual-engine SQL query returning [`DbRow`]s or [`DbQueryResult`].
-pub struct DbQuery<'q> {
-    sql: &'q str,
-    args: DbArgs,
-}
-
-impl<'q> DbQuery<'q> {
-    pub fn new(sql: &'q str) -> Self {
-        Self {
-            sql,
-            args: DbArgs::new(),
-        }
-    }
-
-    pub fn bind<T: DbBind>(mut self, value: T) -> Self {
-        self.args.push(value);
-        self
-    }
-
-    pub async fn fetch_all<'e>(self, exec: impl DbExec<'e>) -> Result<Vec<DbRow>, sqlx::Error> {
-        exec.fetch_all_raw(self.sql, self.args).await
-    }
-
-    pub async fn fetch_optional<'e>(
-        self,
-        exec: impl DbExec<'e>,
-    ) -> Result<Option<DbRow>, sqlx::Error> {
-        exec.fetch_optional_raw(self.sql, self.args).await
-    }
-
-    pub async fn fetch_one<'e>(self, exec: impl DbExec<'e>) -> Result<DbRow, sqlx::Error> {
-        exec.fetch_one_raw(self.sql, self.args).await
-    }
-
-    pub async fn execute<'e>(self, exec: impl DbExec<'e>) -> Result<DbQueryResult, sqlx::Error> {
-        exec.execute_raw(self.sql, self.args).await
-    }
-}
-
-/// Typed dual-engine SQL query mapping each row via [`DbFromRow`].
-pub struct DbQueryAs<'q, T> {
-    sql: &'q str,
-    args: DbArgs,
-    _marker: PhantomData<fn() -> T>,
-}
-
-impl<'q, T: DbFromRow> DbQueryAs<'q, T> {
-    pub fn new(sql: &'q str) -> Self {
-        Self {
-            sql,
-            args: DbArgs::new(),
-            _marker: PhantomData,
-        }
-    }
-
-    pub fn bind<V: DbBind>(mut self, value: V) -> Self {
-        self.args.push(value);
-        self
-    }
-
-    pub async fn fetch_all<'e>(self, exec: impl DbExec<'e>) -> Result<Vec<T>, sqlx::Error> {
-        let rows = exec.fetch_all_raw(self.sql, self.args).await?;
-        rows.iter().map(T::from_row).collect()
-    }
-
-    pub async fn fetch_optional<'e>(self, exec: impl DbExec<'e>) -> Result<Option<T>, sqlx::Error> {
-        let row = exec.fetch_optional_raw(self.sql, self.args).await?;
-        row.as_ref().map(T::from_row).transpose()
-    }
-
-    pub async fn fetch_one<'e>(self, exec: impl DbExec<'e>) -> Result<T, sqlx::Error> {
-        let row = exec.fetch_one_raw(self.sql, self.args).await?;
-        T::from_row(&row)
-    }
-}
-
-/// Single-column dual-engine SQL query decoding column 0 via [`DbDecode`].
-pub struct DbQueryScalar<'q, T> {
-    sql: &'q str,
-    args: DbArgs,
-    _marker: PhantomData<fn() -> T>,
-}
-
-impl<'q, T: DbDecode> DbQueryScalar<'q, T> {
-    pub fn new(sql: &'q str) -> Self {
-        Self {
-            sql,
-            args: DbArgs::new(),
-            _marker: PhantomData,
-        }
-    }
-
-    pub fn bind<V: DbBind>(mut self, value: V) -> Self {
-        self.args.push(value);
-        self
-    }
-
-    pub async fn fetch_all<'e>(self, exec: impl DbExec<'e>) -> Result<Vec<T>, sqlx::Error> {
-        let rows = exec.fetch_all_raw(self.sql, self.args).await?;
-        rows.iter().map(|r| r.try_get(0usize)).collect()
-    }
-
-    pub async fn fetch_optional<'e>(self, exec: impl DbExec<'e>) -> Result<Option<T>, sqlx::Error> {
-        let row = exec.fetch_optional_raw(self.sql, self.args).await?;
-        row.as_ref().map(|r| r.try_get(0usize)).transpose()
-    }
-
-    pub async fn fetch_one<'e>(self, exec: impl DbExec<'e>) -> Result<T, sqlx::Error> {
-        let row = exec.fetch_one_raw(self.sql, self.args).await?;
-        row.try_get(0usize)
-    }
+/// Placeholders for a `VALUES` clause of several rows: `(?1,?2),(?3,?4)`.
+pub(crate) fn values_list(rows: usize, columns: usize) -> String {
+    let row = |r: usize| {
+        let numbers: Vec<String> = (1..=columns)
+            .map(|c| format!("?{}", r * columns + c))
+            .collect();
+        format!("({})", numbers.join(","))
+    };
+    (0..rows).map(row).collect::<Vec<_>>().join(",")
 }

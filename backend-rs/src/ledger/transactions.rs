@@ -20,7 +20,7 @@ pub async fn find_by_id_and_account<'e>(
     db: impl DbExec<'e>,
     id: i64,
     account_id: i64,
-) -> sqlx::Result<Option<Transaction>> {
+) -> crate::db::Result<Option<Transaction>> {
     crate::db::query_as(&select("t.id = ?1 AND t.account_id = ?2"))
         .bind(id)
         .bind(account_id)
@@ -33,7 +33,7 @@ pub async fn find_by_id_and_account<'e>(
 pub async fn not_filed_by_hand<'e>(
     db: impl DbExec<'e>,
     ids: &[i64],
-) -> sqlx::Result<HashMap<i64, Transaction>> {
+) -> crate::db::Result<HashMap<i64, Transaction>> {
     let rows: Vec<Transaction> = crate::db::query_as(&format!(
         "{} ORDER BY t.id",
         select("t.id IN (SELECT value FROM json_each(?1)) AND t.category_manual = false")
@@ -49,7 +49,7 @@ pub async fn find_by_id_and_member<'e>(
     db: impl DbExec<'e>,
     id: i64,
     member_id: i64,
-) -> sqlx::Result<Option<Transaction>> {
+) -> crate::db::Result<Option<Transaction>> {
     crate::db::query_as(&select(
         "t.id = ?1 AND EXISTS (SELECT 1 FROM account a WHERE a.id = t.account_id AND a.member_id = ?2 AND a.deleted_at IS NULL)",
     ))
@@ -63,7 +63,7 @@ pub async fn find_by_ids_and_member<'e>(
     db: impl DbExec<'e>,
     ids: &[i64],
     member_id: i64,
-) -> sqlx::Result<Vec<Transaction>> {
+) -> crate::db::Result<Vec<Transaction>> {
     crate::db::query_as(&format!(
         "{} ORDER BY t.id",
         select(
@@ -80,7 +80,7 @@ pub async fn find_by_ids_and_member<'e>(
 pub async fn find_by_account_newest_first<'e>(
     db: impl DbExec<'e>,
     account_id: i64,
-) -> sqlx::Result<Vec<Transaction>> {
+) -> crate::db::Result<Vec<Transaction>> {
     crate::db::query_as(&format!(
         "{} ORDER BY t.date DESC, t.id DESC",
         select("t.account_id = ?1")
@@ -95,7 +95,7 @@ pub async fn find_synced_by_account<'e>(
     db: impl DbExec<'e>,
     account_id: i64,
     from: Option<NaiveDate>,
-) -> sqlx::Result<Vec<Transaction>> {
+) -> crate::db::Result<Vec<Transaction>> {
     crate::db::query_as(&format!(
         "{} ORDER BY t.id",
         select("t.account_id = ?1 AND t.is_manual = false AND (?2 IS NULL OR t.date >= ?2)")
@@ -111,7 +111,7 @@ pub async fn find_synced_by_account<'e>(
 pub async fn find_synced_by_accounts<'e>(
     db: impl DbExec<'e>,
     account_ids: &[i64],
-) -> sqlx::Result<Vec<Transaction>> {
+) -> crate::db::Result<Vec<Transaction>> {
     if account_ids.is_empty() {
         return Ok(Vec::new());
     }
@@ -140,7 +140,7 @@ pub(super) async fn synced_for_import<'e>(
     db: impl DbExec<'e>,
     account_id: i64,
     from: Option<NaiveDate>,
-) -> sqlx::Result<Vec<StoredMovement>> {
+) -> crate::db::Result<Vec<StoredMovement>> {
     crate::db::query_as(crate::db::sql!(
         "SELECT date, amount, description, external_id, external_transaction_id, native_currency \
          FROM \"transaction\" \
@@ -158,7 +158,7 @@ pub async fn find_by_accounts_between<'e>(
     account_ids: &[i64],
     from: NaiveDate,
     to: NaiveDate,
-) -> sqlx::Result<Vec<Transaction>> {
+) -> crate::db::Result<Vec<Transaction>> {
     crate::db::query_as(&format!(
         "{} ORDER BY t.date, t.id",
         select("t.account_id IN (SELECT value FROM json_each(?1)) AND t.date BETWEEN ?2 AND ?3")
@@ -175,7 +175,7 @@ pub async fn oldest_synced_since<'e>(
     db: impl DbExec<'e>,
     member_id: i64,
     since: DateTime<Utc>,
-) -> sqlx::Result<Option<NaiveDate>> {
+) -> crate::db::Result<Option<NaiveDate>> {
     crate::db::query_scalar(crate::db::sql!(
         "SELECT MIN(t.date) FROM \"transaction\" t JOIN account a ON a.id = t.account_id \
          WHERE a.member_id = ?1 AND a.deleted_at IS NULL AND a.hidden = false \
@@ -192,7 +192,7 @@ pub async fn find_by_account_and_tx_types<'e>(
     db: impl DbExec<'e>,
     account_id: i64,
     types: &[TransactionType],
-) -> sqlx::Result<Vec<Transaction>> {
+) -> crate::db::Result<Vec<Transaction>> {
     let types: Vec<&str> = types.iter().map(|t| t.as_str()).collect();
     crate::db::query_as(&format!(
         "{} ORDER BY t.date, t.id",
@@ -208,7 +208,7 @@ pub async fn find_by_account_and_tx_types<'e>(
 pub async fn native_currencies<'e>(
     db: impl DbExec<'e>,
     account_id: i64,
-) -> sqlx::Result<Vec<String>> {
+) -> crate::db::Result<Vec<String>> {
     crate::db::query_scalar(crate::db::sql!(
         "SELECT DISTINCT native_currency FROM \"transaction\" WHERE account_id = ?1 \
          AND native_currency IS NOT NULL"
@@ -222,7 +222,7 @@ pub async fn native_currencies<'e>(
 pub async fn latest_synced_date<'e>(
     db: impl DbExec<'e>,
     account_id: i64,
-) -> sqlx::Result<Option<NaiveDate>> {
+) -> crate::db::Result<Option<NaiveDate>> {
     crate::db::query_scalar(crate::db::sql!(
         "SELECT MAX(date) FROM \"transaction\" WHERE account_id = ?1 AND is_manual = false"
     ))
@@ -235,7 +235,7 @@ pub async fn exists_by_account_and_external_id<'e>(
     db: impl DbExec<'e>,
     account_id: i64,
     external_id: &str,
-) -> sqlx::Result<bool> {
+) -> crate::db::Result<bool> {
     crate::db::query_scalar(crate::db::sql!(
         "SELECT EXISTS(SELECT 1 FROM \"transaction\" WHERE account_id = ?1 AND external_id = ?2)"
     ))
@@ -249,7 +249,7 @@ pub async fn find_by_account_and_external_id<'e>(
     db: impl DbExec<'e>,
     account_id: i64,
     external_id: &str,
-) -> sqlx::Result<Option<Transaction>> {
+) -> crate::db::Result<Option<Transaction>> {
     crate::db::query_as(&select("t.account_id = ?1 AND t.external_id = ?2"))
         .bind(account_id)
         .bind(external_id)
@@ -258,7 +258,7 @@ pub async fn find_by_account_and_external_id<'e>(
 }
 
 /// The sum of every row of the account (zero without any).
-pub async fn sum_amount<'e>(db: impl DbExec<'e>, account_id: i64) -> sqlx::Result<Decimal> {
+pub async fn sum_amount<'e>(db: impl DbExec<'e>, account_id: i64) -> crate::db::Result<Decimal> {
     let sum = "COALESCE(dec_sum(amount), '0') AS amount";
     crate::db::query_scalar(&format!(
         "SELECT {sum} FROM \"transaction\" WHERE account_id = ?1"
@@ -272,7 +272,7 @@ pub async fn sum_amount<'e>(db: impl DbExec<'e>, account_id: i64) -> sqlx::Resul
 pub async fn sum_amount_by_currency<'e>(
     db: impl DbExec<'e>,
     account_id: i64,
-) -> sqlx::Result<Vec<(String, Decimal)>> {
+) -> crate::db::Result<Vec<(String, Decimal)>> {
     let sum = "COALESCE(dec_sum(amount), '0') AS amount";
     crate::db::query_as(&format!(
         "SELECT native_currency, {sum} FROM \"transaction\" WHERE account_id = ?1 \
@@ -290,7 +290,7 @@ pub async fn sum_amount_after_statement<'e>(
     account_id: i64,
     date: NaiveDate,
     entered_at: DateTime<Utc>,
-) -> sqlx::Result<Decimal> {
+) -> crate::db::Result<Decimal> {
     let sum = "COALESCE(dec_sum(amount), '0') AS amount";
     crate::db::query_scalar(&format!(
         "SELECT {sum} FROM \"transaction\" WHERE account_id = ?1 \
@@ -310,7 +310,7 @@ pub async fn sum_amount_by_currency_after_statement<'e>(
     account_id: i64,
     date: NaiveDate,
     entered_at: DateTime<Utc>,
-) -> sqlx::Result<Vec<(String, Decimal)>> {
+) -> crate::db::Result<Vec<(String, Decimal)>> {
     let sum = "COALESCE(dec_sum(amount), '0') AS amount";
     crate::db::query_as(&format!(
         "SELECT native_currency, {sum} FROM \"transaction\" WHERE account_id = ?1 \
@@ -329,7 +329,7 @@ pub async fn sum_synced_after<'e>(
     db: impl DbExec<'e>,
     account_id: i64,
     instant: DateTime<Utc>,
-) -> sqlx::Result<Vec<(String, Decimal)>> {
+) -> crate::db::Result<Vec<(String, Decimal)>> {
     let sum = "COALESCE(dec_sum(amount), '0') AS amount";
     crate::db::query_as(&format!(
         "SELECT native_currency, {sum} FROM \"transaction\" \
@@ -347,7 +347,7 @@ pub async fn sum_amount_after<'e>(
     db: impl DbExec<'e>,
     account_id: i64,
     date: NaiveDate,
-) -> sqlx::Result<Decimal> {
+) -> crate::db::Result<Decimal> {
     let sum = "COALESCE(dec_sum(amount), '0') AS amount";
     crate::db::query_scalar(&format!(
         "SELECT {sum} FROM \"transaction\" WHERE account_id = ?1 AND date > ?2"
@@ -372,7 +372,7 @@ pub async fn stored_external_ids<'e>(
     db: impl DbExec<'e>,
     member_id: i64,
     external_ids: &[String],
-) -> sqlx::Result<Vec<StoredExternalId>> {
+) -> crate::db::Result<Vec<StoredExternalId>> {
     crate::db::query_as(crate::db::sql!(
         "SELECT t.id, t.external_id, t.account_id, t.description FROM \"transaction\" t \
          JOIN account a ON a.id = t.account_id \
@@ -392,7 +392,7 @@ pub(crate) async fn stored_leg_keys<'e>(
     member_id: i64,
     account_ids: &[i64],
     external_ids: &[String],
-) -> sqlx::Result<Vec<(i64, String)>> {
+) -> crate::db::Result<Vec<(i64, String)>> {
     crate::db::query_as(
         crate::db::sql!("SELECT t.account_id, t.external_id FROM \"transaction\" t JOIN account a ON a.id = t.account_id \
          WHERE a.member_id = ?1 AND t.account_id IN (SELECT value FROM json_each(?2)) AND t.external_id IN (SELECT value FROM json_each(?3))"),
@@ -419,7 +419,7 @@ pub(crate) async fn complete_trade_leg<'e>(
     account_id: i64,
     external_id: &str,
     detail: &TradeDetail,
-) -> sqlx::Result<()> {
+) -> crate::db::Result<()> {
     crate::db::query(
         crate::db::sql!("UPDATE \"transaction\" SET ticker = COALESCE(ticker, ?3), quantity = COALESCE(quantity, ?4), \
          price_per_unit = COALESCE(price_per_unit, ?5), fees = COALESCE(fees, ?6) \
@@ -441,7 +441,7 @@ pub(crate) async fn complete_trade_leg<'e>(
 pub(crate) async fn oldest_leg_without_quantity<'e>(
     db: impl DbExec<'e>,
     account_ids: &[i64],
-) -> sqlx::Result<Option<NaiveDate>> {
+) -> crate::db::Result<Option<NaiveDate>> {
     crate::db::query_scalar(crate::db::sql!(
         "SELECT MIN(date) FROM \"transaction\" WHERE account_id IN (SELECT value FROM json_each(?1)) AND is_manual = false \
          AND quantity IS NULL AND upper(type) IN ('BUY', 'SELL') AND external_id LIKE '%_inv'"
@@ -490,7 +490,7 @@ pub async fn insert<'e>(
     db: impl DbExec<'e>,
     tx: &NewTransaction,
     now: DateTime<Utc>,
-) -> sqlx::Result<Transaction> {
+) -> crate::db::Result<Transaction> {
     let sql = format!(
         "{INSERT}(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18,?19,?20,?21,?22,?23) RETURNING {TRANSACTION_RETURNING}"
     );
@@ -508,7 +508,7 @@ pub(crate) async fn insert_batch(
     conn: &mut DbHandle<'_>,
     rows: &[NewTransaction],
     now: DateTime<Utc>,
-) -> sqlx::Result<()> {
+) -> crate::db::Result<()> {
     for chunk in rows.chunks(INSERT_BATCH_SIZE) {
         let sql = format!("{INSERT}{}", crate::db::values_list(chunk.len(), 23));
         let mut query = crate::db::query(&sql);
@@ -521,7 +521,7 @@ pub(crate) async fn insert_batch(
 }
 
 /// Writes every mutable column of a loaded row back (JPA save).
-pub async fn update<'e>(db: impl DbExec<'e>, tx: &Transaction) -> sqlx::Result<Transaction> {
+pub async fn update<'e>(db: impl DbExec<'e>, tx: &Transaction) -> crate::db::Result<Transaction> {
     write_back(db, tx, "category_id = ?8, category_manual = ?9", None).await
 }
 
@@ -532,7 +532,7 @@ pub async fn update_synced<'e>(
     db: impl DbExec<'e>,
     tx: &Transaction,
     read_category: Option<i64>,
-) -> sqlx::Result<Transaction> {
+) -> crate::db::Result<Transaction> {
     // A row without a category is nobody's choice, even one flagged as filed by hand (the interest
     // of a peer loan).
     let filed_here = "?27 AND category_id IS NOT DISTINCT FROM ?28 \
@@ -549,7 +549,7 @@ async fn write_back<'e>(
     tx: &Transaction,
     category: &str,
     read_category: Option<Option<i64>>,
-) -> sqlx::Result<Transaction> {
+) -> crate::db::Result<Transaction> {
     let sql = format!(
         "UPDATE \"transaction\" SET account_id = ?2, date = ?3, description = ?4, amount = ?5, type = ?6, \
          category = ?7, {category}, counterparty = ?10, merchant_label = ?11, \
@@ -591,7 +591,7 @@ async fn write_back<'e>(
     query.fetch_one(db).await
 }
 
-pub async fn delete<'e>(db: impl DbExec<'e>, id: i64) -> sqlx::Result<()> {
+pub async fn delete<'e>(db: impl DbExec<'e>, id: i64) -> crate::db::Result<()> {
     crate::db::query(crate::db::sql!("DELETE FROM \"transaction\" WHERE id = ?1"))
         .bind(id)
         .execute(db)
@@ -603,7 +603,7 @@ pub async fn delete<'e>(db: impl DbExec<'e>, id: i64) -> sqlx::Result<()> {
 pub async fn earliest_synced_date<'e>(
     db: impl DbExec<'e>,
     account_id: i64,
-) -> sqlx::Result<Option<NaiveDate>> {
+) -> crate::db::Result<Option<NaiveDate>> {
     crate::db::query_scalar(crate::db::sql!(
         "SELECT MIN(date) FROM \"transaction\" WHERE account_id = ?1 AND is_manual = false"
     ))
@@ -625,7 +625,7 @@ pub async fn leave_card_copies_out_of_budget(
     conn: &mut DbHandle<'_>,
     account: &Account,
     drawn_on: &[i64],
-) -> sqlx::Result<Option<NaiveDate>> {
+) -> crate::db::Result<Option<NaiveDate>> {
     if !account.is_immediate_debit_card() {
         return Ok(None);
     }
@@ -705,7 +705,7 @@ pub async fn replace_synced(
     reported: &[NewTransaction],
     counted: &HashMap<NaiveDate, DateTime<Utc>>,
     now: DateTime<Utc>,
-) -> sqlx::Result<()> {
+) -> crate::db::Result<()> {
     let mut stored =
         StoredByContent::of(find_synced_by_account(&mut *conn, account_id, None).await?);
     for row in reported {

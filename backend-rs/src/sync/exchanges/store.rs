@@ -12,7 +12,7 @@ const SESSION_COLUMNS: &str = "id, member_id, exchange_type, api_key, api_secret
 pub async fn sessions_of_member<'e>(
     db: impl DbExec<'e>,
     member_id: i64,
-) -> sqlx::Result<Vec<SessionRow>> {
+) -> db::Result<Vec<SessionRow>> {
     db::query_as(&format!(
         "SELECT {SESSION_COLUMNS} FROM crypto_exchange_session WHERE member_id = ?1 ORDER BY id"
     ))
@@ -26,7 +26,7 @@ pub async fn session_of_member<'e>(
     db: impl DbExec<'e>,
     id: i64,
     member_id: i64,
-) -> sqlx::Result<Option<SessionRow>> {
+) -> db::Result<Option<SessionRow>> {
     db::query_as(&format!(
         "SELECT {SESSION_COLUMNS} FROM crypto_exchange_session WHERE id = ?1 AND member_id = ?2"
     ))
@@ -41,7 +41,7 @@ pub async fn session_by_type<'e>(
     db: impl DbExec<'e>,
     exchange_type: &str,
     member_id: i64,
-) -> sqlx::Result<Option<SessionRow>> {
+) -> db::Result<Option<SessionRow>> {
     db::query_as(&format!(
         "SELECT {SESSION_COLUMNS} FROM crypto_exchange_session WHERE exchange_type = ?1 AND member_id = ?2 \
          ORDER BY id LIMIT 1"
@@ -68,7 +68,7 @@ pub async fn save_session<'e>(
     existing: Option<i64>,
     draft: &SessionDraft<'_>,
     now: DateTime<Utc>,
-) -> sqlx::Result<i64> {
+) -> db::Result<i64> {
     match existing {
         Some(id) => {
             db::query(
@@ -107,7 +107,7 @@ pub async fn mark_connected<'e>(
     db: impl DbExec<'e>,
     id: i64,
     now: DateTime<Utc>,
-) -> sqlx::Result<()> {
+) -> db::Result<()> {
     db::query(
         db::sql!("UPDATE crypto_exchange_session SET status = 'CONNECTED', last_synced_at = ?2, updated_at = ?2 \
          WHERE id = ?1"),
@@ -120,7 +120,7 @@ pub async fn mark_connected<'e>(
 }
 
 /// CryptoExchangeStatusWriter.markError: a session not committed or already gone is a no-op.
-pub async fn mark_error<'e>(db: impl DbExec<'e>, id: i64, now: DateTime<Utc>) -> sqlx::Result<()> {
+pub async fn mark_error<'e>(db: impl DbExec<'e>, id: i64, now: DateTime<Utc>) -> db::Result<()> {
     db::query(db::sql!(
         "UPDATE crypto_exchange_session SET status = 'ERROR', updated_at = ?2 WHERE id = ?1"
     ))
@@ -131,7 +131,7 @@ pub async fn mark_error<'e>(db: impl DbExec<'e>, id: i64, now: DateTime<Utc>) ->
     Ok(())
 }
 
-pub async fn delete_session<'e>(db: impl DbExec<'e>, id: i64) -> sqlx::Result<()> {
+pub async fn delete_session<'e>(db: impl DbExec<'e>, id: i64) -> db::Result<()> {
     db::query(db::sql!(
         "DELETE FROM crypto_exchange_session WHERE id = ?1"
     ))
@@ -146,7 +146,7 @@ pub async fn delete_by_type<'e>(
     db: impl DbExec<'e>,
     exchange_type: &str,
     member_id: i64,
-) -> sqlx::Result<bool> {
+) -> db::Result<bool> {
     let deleted = db::query(db::sql!(
         "DELETE FROM crypto_exchange_session WHERE exchange_type = ?1 AND member_id = ?2"
     ))
@@ -154,14 +154,14 @@ pub async fn delete_by_type<'e>(
     .bind(member_id)
     .execute(db)
     .await?;
-    Ok(deleted.rows_affected() > 0)
+    Ok(deleted > 0)
 }
 
 /// findByAccountIdOrderByProductAscTickerAsc.
 pub async fn positions_of_account<'e>(
     db: impl DbExec<'e>,
     account_id: i64,
-) -> sqlx::Result<Vec<PositionRow>> {
+) -> db::Result<Vec<PositionRow>> {
     db::query_as(db::sql!(
         "SELECT product, ticker, quantity, principal, interest FROM crypto_exchange_position \
          WHERE account_id = ?1 ORDER BY product, ticker"
@@ -178,7 +178,7 @@ pub async fn replace_positions(
     account_id: i64,
     positions: &[ExchangePosition],
     now: DateTime<Utc>,
-) -> sqlx::Result<()> {
+) -> db::Result<()> {
     db::query(db::sql!(
         "DELETE FROM crypto_exchange_position WHERE account_id = ?1"
     ))
@@ -209,7 +209,7 @@ pub async fn soft_delete_account<'e>(
     db: impl DbExec<'e>,
     account_id: i64,
     now: DateTime<Utc>,
-) -> sqlx::Result<()> {
+) -> db::Result<()> {
     db::query(db::sql!(
         "UPDATE account SET deleted_at = (?2), updated_at = ?2 WHERE id = ?1"
     ))

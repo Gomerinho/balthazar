@@ -30,7 +30,7 @@ const COLUMNS: &str = "id, token_state, status, last_synced_at, grant_generation
 pub async fn find_by_member<'e>(
     db: impl DbExec<'e>,
     member_id: i64,
-) -> sqlx::Result<Option<Connection>> {
+) -> db::Result<Option<Connection>> {
     db::query_as(&format!(
         "SELECT {COLUMNS} FROM louve_connection WHERE member_id = ?1"
     ))
@@ -53,7 +53,7 @@ pub async fn save_attempt<'e>(
     existing: Option<i64>,
     attempt: &Attempt<'_>,
     now: DateTime<Utc>,
-) -> sqlx::Result<()> {
+) -> db::Result<()> {
     let query = match existing {
         Some(id) => db::query(
             db::sql!("UPDATE louve_connection SET oauth_state = ?2, oauth_verifier = ?3, oauth_redirect_uri = ?4, \
@@ -79,11 +79,7 @@ pub async fn save_attempt<'e>(
 }
 
 /// Clears the pending attempt: spent, abandoned or superseded.
-pub async fn clear_attempt<'e>(
-    db: impl DbExec<'e>,
-    id: i64,
-    now: DateTime<Utc>,
-) -> sqlx::Result<()> {
+pub async fn clear_attempt<'e>(db: impl DbExec<'e>, id: i64, now: DateTime<Utc>) -> db::Result<()> {
     db::query(
         db::sql!("UPDATE louve_connection SET oauth_state = NULL, oauth_verifier = NULL, oauth_redirect_uri = NULL, \
          oauth_client_id = NULL, oauth_started_at = NULL, updated_at = ?2 WHERE id = ?1"),
@@ -101,7 +97,7 @@ pub async fn store_grant<'e>(
     id: i64,
     token_state: &str,
     now: DateTime<Utc>,
-) -> sqlx::Result<()> {
+) -> db::Result<()> {
     db::query(db::sql!(
         "UPDATE louve_connection SET token_state = ?2, grant_generation = grant_generation + 1, \
          status = 'CONNECTED', updated_at = ?3 WHERE id = ?1"
@@ -120,7 +116,7 @@ pub async fn store_tokens<'e>(
     id: i64,
     token_state: &str,
     now: DateTime<Utc>,
-) -> sqlx::Result<()> {
+) -> db::Result<()> {
     db::query(db::sql!(
         "UPDATE louve_connection SET token_state = ?2, updated_at = ?3 WHERE id = ?1"
     ))
@@ -137,7 +133,7 @@ pub async fn set_status<'e>(
     id: i64,
     status: &str,
     now: DateTime<Utc>,
-) -> sqlx::Result<()> {
+) -> db::Result<()> {
     db::query(db::sql!(
         "UPDATE louve_connection SET status = ?2, updated_at = ?3 WHERE id = ?1"
     ))
@@ -154,7 +150,7 @@ pub async fn set_synced<'e>(
     id: i64,
     synced_at: DateTime<Utc>,
     now: DateTime<Utc>,
-) -> sqlx::Result<()> {
+) -> db::Result<()> {
     db::query(
         db::sql!("UPDATE louve_connection SET status = 'CONNECTED', last_synced_at = ?2, updated_at = ?3 WHERE id = ?1"),
     )
@@ -166,7 +162,7 @@ pub async fn set_synced<'e>(
     Ok(())
 }
 
-pub async fn delete<'e>(db: impl DbExec<'e>, id: i64) -> sqlx::Result<()> {
+pub async fn delete<'e>(db: impl DbExec<'e>, id: i64) -> db::Result<()> {
     db::query(db::sql!("DELETE FROM louve_connection WHERE id = ?1"))
         .bind(id)
         .execute(db)

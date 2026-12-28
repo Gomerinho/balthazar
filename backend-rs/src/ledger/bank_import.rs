@@ -16,7 +16,7 @@ use super::model::{Account, NewTransaction};
 use super::sidecar_import::is_sidecar_key;
 use super::sync_values::{java_is_blank, java_trim};
 use super::transactions;
-use crate::db::{AsDbHandle, DbExec, DbHandle};
+use crate::db::{DbExec, DbHandle};
 
 pub const DEFAULT_INITIAL_HISTORY_DAYS: u64 = 90;
 pub const OVERLAP_DAYS: u64 = 7;
@@ -49,7 +49,7 @@ pub async fn window_start(
     account_id: i64,
     today: NaiveDate,
     initial_history_days: u64,
-) -> sqlx::Result<NaiveDate> {
+) -> crate::db::Result<NaiveDate> {
     let initial = minus_days(today, initial_history_days);
     let Some(latest) = transactions::latest_synced_date(conn, account_id).await? else {
         return Ok(initial);
@@ -82,7 +82,7 @@ pub async fn import_fetched(
     fetched: &[TransactionData],
     now: DateTime<Utc>,
     ctx: &CategorizationContext,
-) -> sqlx::Result<usize> {
+) -> crate::db::Result<usize> {
     if account.external_account_id.is_none() || fetched.is_empty() {
         return Ok(0);
     }
@@ -95,7 +95,7 @@ pub async fn import_fetched(
     )
     .await?;
     save_all(
-        &mut conn.as_handle(),
+        conn,
         account,
         &mut to_insert,
         fetched.len(),
@@ -115,7 +115,7 @@ pub async fn import_provided(
     initial_history_days: u64,
     now: DateTime<Utc>,
     ctx: &CategorizationContext,
-) -> sqlx::Result<usize> {
+) -> crate::db::Result<usize> {
     if fetched.is_empty() {
         return Ok(0);
     }
@@ -123,7 +123,7 @@ pub async fn import_provided(
     let mut to_insert =
         select_new(&mut *conn, account, start, fetched, CurrencyScope::Account).await?;
     save_all(
-        &mut conn.as_handle(),
+        conn,
         account,
         &mut to_insert,
         fetched.len(),
@@ -142,7 +142,7 @@ async fn save_all(
     since: NaiveDate,
     now: DateTime<Utc>,
     ctx: &CategorizationContext,
-) -> sqlx::Result<usize> {
+) -> crate::db::Result<usize> {
     if rows.is_empty() {
         tracing::debug!(
             "No new transactions for account {} ({fetched} fetched, all known)",
@@ -208,7 +208,7 @@ async fn select_new<'e>(
     window_start: NaiveDate,
     fetched: &[TransactionData],
     scope: CurrencyScope,
-) -> sqlx::Result<Vec<NewTransaction>> {
+) -> crate::db::Result<Vec<NewTransaction>> {
     if fetched.is_empty() {
         return Ok(Vec::new());
     }

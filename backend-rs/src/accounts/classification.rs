@@ -12,7 +12,7 @@ use crate::AppState;
 use crate::accounts::analysis::profiles;
 use crate::accounts::price_alias;
 use crate::auth::Auth;
-use crate::db::{self, AsDbHandle, DbExec, DbFromRow};
+use crate::db::{self, DbExec, DbFromRow};
 use crate::error::AppResult;
 use crate::http::json::{Errors, Json, Path, Validate};
 use crate::ledger::access;
@@ -45,7 +45,7 @@ const COLUMNS: &str = "id, ticker, wealth_tier, sector_key, country_key";
 pub async fn overrides_of<'e>(
     db: impl DbExec<'e>,
     member_id: i64,
-) -> sqlx::Result<HashMap<String, HoldingClassification>> {
+) -> db::Result<HashMap<String, HoldingClassification>> {
     let rows: Vec<HoldingClassification> = db::query_as(&format!(
         "SELECT {COLUMNS} FROM holding_classification WHERE member_id = ?1 ORDER BY id"
     ))
@@ -62,7 +62,7 @@ async fn find<'e>(
     db: impl DbExec<'e>,
     member_id: i64,
     ticker: &str,
-) -> sqlx::Result<Option<HoldingClassification>> {
+) -> db::Result<Option<HoldingClassification>> {
     db::query_as(&format!(
         "SELECT {COLUMNS} FROM holding_classification WHERE member_id = ?1 AND ticker = ?2"
     ))

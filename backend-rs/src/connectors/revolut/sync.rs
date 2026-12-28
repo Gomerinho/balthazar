@@ -6,7 +6,6 @@ use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, LazyLock, Mutex, MutexGuard};
 use std::time::Duration;
 
-use crate::db::AsDbHandle;
 use crate::db::DbHandle;
 use chrono::{DateTime, Utc};
 use http::Method;
@@ -281,7 +280,7 @@ struct SessionRow {
 async fn find_session<'e>(
     db: impl crate::db::DbExec<'e>,
     member_id: i64,
-) -> sqlx::Result<Option<SessionRow>> {
+) -> crate::db::Result<Option<SessionRow>> {
     crate::db::query_as(crate::db::sql!(
         "SELECT id, last_synced_at FROM revolut_session WHERE member_id = ?1 ORDER BY id LIMIT 1"
     ))
@@ -348,7 +347,7 @@ async fn build_preview(
     state: &AppState,
     harvested: &[RevolutAccountData],
     member_id: i64,
-) -> sqlx::Result<Vec<DiscoveredRevolutAccount>> {
+) -> crate::db::Result<Vec<DiscoveredRevolutAccount>> {
     let mut preview = Vec::with_capacity(harvested.len());
     let mut conn = state.db.pool_handle();
     for data in harvested {
@@ -382,7 +381,7 @@ async fn find_active_account(
     conn: &mut DbHandle<'_>,
     data: &RevolutAccountData,
     member_id: i64,
-) -> sqlx::Result<Option<Account>> {
+) -> crate::db::Result<Option<Account>> {
     if let Some(iban) = &data.iban
         && let Some(account) = accounts::find_by_iban_currency_and_member(
             &mut *conn,
@@ -492,7 +491,7 @@ async fn prefetch_rates<'a>(
     state: &AppState,
     member_id: i64,
     accounts: impl Iterator<Item = &'a RevolutAccountData>,
-) -> sqlx::Result<()> {
+) -> crate::db::Result<()> {
     let mut needs = PriceNeeds::default();
     let mut conn = state.db.pool_handle();
     for data in accounts {
@@ -515,7 +514,7 @@ async fn prefetch_rates<'a>(
 async fn load_categorization(
     state: &AppState,
     member_id: i64,
-) -> sqlx::Result<CategorizationContext> {
+) -> crate::db::Result<CategorizationContext> {
     let knowledge_base = state.ledger.knowledge_base(&state.db).await?;
     categorize::load_context(&state.db, knowledge_base, member_id, state.clock.now()).await
 }
@@ -630,7 +629,7 @@ async fn detach_pockets_of_kept_wallets(
     conn: &mut DbHandle<'_>,
     member_id: i64,
     now: DateTime<Utc>,
-) -> sqlx::Result<()> {
+) -> crate::db::Result<()> {
     for wallet in accounts::find_all_by_member(&mut *conn, member_id).await? {
         if wallet.is_kept_by_hand() {
             crate::db::query(crate::db::sql!(

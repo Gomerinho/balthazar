@@ -3,9 +3,9 @@
 ## Schema ownership
 
 **Migrations own the schema.** The backend never creates or alters a table outside a migration.
-It applies the pending migrations at startup (`backend-rs/src/db/sqlite/migrate.rs`): the frozen
-`schema.sql` baseline, then `backend-rs/src/db/sqlite/migrations/`
-([how to add one](../../backend-rs/src/db/sqlite/migrations/README.md)).
+It applies the pending migrations at startup (`backend-rs/src/db/migrate.rs`): the frozen
+`schema.sql` baseline, then `backend-rs/src/db/migrations/`
+([how to add one](../../backend-rs/src/db/migrations/README.md)).
 
 `picsou verify` compares a database with an empty one that just ran every migration.
 
@@ -14,7 +14,7 @@ It applies the pending migrations at startup (`backend-rs/src/db/sqlite/migrate.
 - `make new-migration NAME=<snake_case>` creates `V{n}__description.sql` with the next number; the build finds
   the file by itself.
 - Store `NUMERIC` columns as `TEXT` (never `REAL`, `FLOAT` or `DOUBLE`), and give a
-  new one its number of decimals in `decimal_column_scale` (`backend-rs/src/db/sqlite/decimal.rs`).
+  new one its number of decimals in `decimal_column_scale` (`backend-rs/src/db/decimal.rs`).
 - Try it on a copy of a database with data in it: `picsou migrate` then `picsou verify`.
 - **Never edit, rename or renumber a migration a deployed database may have applied**, not even a
   comment: rows are matched by version and checksum, and the app refuses to start.
@@ -25,12 +25,18 @@ A table row is a plain struct deriving `DbFromRow` next to the queries that use 
 `Account` in `backend-rs/src/ledger/model.rs`). Queries go through `crate::db::query`, `query_as`
 and `query_scalar`, in SQLite's own SQL with `?n` placeholders. A list is bound once, as JSON:
 `id IN (SELECT value FROM json_each(?1))`. `now()`, `least`, `greatest`, the `dec_*` functions and a
-`lower`/`upper` that know accents are registered in `backend-rs/src/db/sqlite/mod.rs`.
+`lower`/`upper` that know accents are registered in `backend-rs/src/db/functions.rs`.
 
 Write the statement as `db::query(db::sql!("SELECT ..."))`. The macro prepares it against the schema and
 every migration while the crate compiles, so an unknown table or column stops `cargo check` at that line.
 A statement assembled at run time (`format!`) is not checked: keep it for the parts that really vary, and
 call the route to try it.
+
+`crate::db` is a thin layer over `rusqlite`, which is synchronous: it runs each statement off the async
+threads and picks the connection. `query.rs` builds and runs a statement, `value.rs` says how each Rust type is
+stored, `engine.rs` holds the connections and the transactions, `error.rs` the one error. A function with
+one statement takes `impl DbExec<'_>`; one with several takes `&mut DbHandle<'_>`, which a transaction gives
+with `tx.as_handle()` and the database with `db.pool_handle()`. `execute` returns the number of rows changed.
 
 ### Key patterns
 
@@ -39,7 +45,7 @@ call the route to try it.
 | Monetary values | `TEXT` in SQL, `rust_decimal::Decimal` in Rust. Never `f32` or `f64` |
 | Timestamps | `TEXT` (RFC 3339, UTC) in SQL, `chrono::DateTime<Utc>` in Rust, taken from `state.clock` (`clippy.toml` refuses `Utc::now`) |
 | Dates | `TEXT` (ISO 8601) in SQL, `chrono::NaiveDate` in Rust |
-| Enums | A `string_enum!` type in Rust. In SQL, `TEXT` with `CHECK (... IN (...))` |
+| Enums | A `crate::db::string_enum!` type in Rust. In SQL, `TEXT` with `CHECK (... IN (...))` |
 | Nullable columns | `Option<T>` |
 | `created_at`, `updated_at` | set by the query, from the `now` the caller passes |
 | Foreign keys | Always `ON DELETE CASCADE` where appropriate |
@@ -49,7 +55,7 @@ call the route to try it.
 ## Connection
 
 Settings are read in `backend-rs/src/config.rs` (`DATABASE_URL=sqlite:///path/picsou.db`). The
-engine (`backend-rs/src/db/sqlite/mod.rs`) needs WAL and runs one writer at a time.
+engine (`backend-rs/src/db/engine.rs`) needs WAL and runs one writer at a time.
 
 `picsou migrate` and `picsou verify` read the server's configuration. `verify` opens the file
 read-write, so to check a read-only backup, verify a copy of it.

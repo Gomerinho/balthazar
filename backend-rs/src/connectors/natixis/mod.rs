@@ -6,7 +6,6 @@ use std::collections::{BTreeMap, HashSet};
 use std::sync::LazyLock;
 use std::time::Duration;
 
-use crate::db::AsDbHandle;
 use crate::db::DbHandle;
 use async_trait::async_trait;
 use axum::Json as AxumJson;
@@ -331,18 +330,18 @@ pub async fn get_status(state: &AppState, member_id: i64) -> AppResult<SessionSt
 }
 
 /// NatixisSyncRecovery, at startup: every in-flight row left by the previous process.
-pub async fn recover_interrupted_syncs(state: &AppState) -> sqlx::Result<u64> {
+pub async fn recover_interrupted_syncs(state: &AppState) -> crate::db::Result<u64> {
     let now = state.clock.now();
     recover_before(state, now).await
 }
 
 /// The five-minute sweep (track T8): rows no live job touched for ten minutes.
-pub async fn recover_stale_syncs(state: &AppState) -> sqlx::Result<u64> {
+pub async fn recover_stale_syncs(state: &AppState) -> crate::db::Result<u64> {
     let stale_before = state.clock.now() - chrono::Duration::minutes(STALE_SYNC_AFTER_MINUTES);
     recover_before(state, stale_before).await
 }
 
-async fn recover_before(state: &AppState, stale_before: DateTime<Utc>) -> sqlx::Result<u64> {
+async fn recover_before(state: &AppState, stale_before: DateTime<Utc>) -> crate::db::Result<u64> {
     let recovered =
         session::mark_interrupted_failed_before(&state.db, BANK, state.clock.now(), stale_before)
             .await?;

@@ -431,7 +431,7 @@ fn prefill_amount_for_account(
 async fn load_categories(
     conn: &mut DbHandle<'_>,
     rows: &[Transaction],
-) -> sqlx::Result<HashMap<i64, CategoryMeta>> {
+) -> db::Result<HashMap<i64, CategoryMeta>> {
     let ids: Vec<i64> = rows
         .iter()
         .filter_map(|t| t.category_id)
@@ -456,7 +456,7 @@ async fn load_categories(
 async fn load_peer_loan_transaction_ids(
     conn: &mut DbHandle<'_>,
     rows: &[Transaction],
-) -> sqlx::Result<HashSet<i64>> {
+) -> db::Result<HashSet<i64>> {
     let ids: Vec<i64> = rows.iter().map(|t| t.id).collect();
     if ids.is_empty() {
         return Ok(HashSet::new());
@@ -483,7 +483,7 @@ async fn load_member_debits(
     tx_ctx: &TxContext<'_>,
     from: NaiveDate,
     to: NaiveDate,
-) -> sqlx::Result<Vec<MemberDebit>> {
+) -> db::Result<Vec<MemberDebit>> {
     let mut debits: Vec<MemberDebit> = tx_ctx
         .rows
         .iter()
@@ -679,7 +679,7 @@ pub async fn detect(
     pyramid: &WealthPyramidResponse,
     member_id: i64,
     today: NaiveDate,
-) -> sqlx::Result<Option<DetectedInflow>> {
+) -> db::Result<Option<DetectedInflow>> {
     let readable: Vec<Account> = access::readable_accounts(&mut *conn, member_id)
         .await?
         .into_iter()

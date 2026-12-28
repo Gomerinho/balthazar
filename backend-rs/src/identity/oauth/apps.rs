@@ -85,7 +85,7 @@ pub async fn list(
 pub async fn forget_principal(
     conn: &mut crate::db::DbHandle<'_>,
     principal_name: &str,
-) -> Result<(), sqlx::Error> {
+) -> Result<(), crate::db::Error> {
     crate::db::query(crate::db::sql!(
         "DELETE FROM oauth2_authorization WHERE principal_name = ?1"
     ))

@@ -1,6 +1,5 @@
 //! SyncService: connecting a bank through Enable Banking, refreshing it, and the requisitions.
 
-use crate::db::AsDbHandle;
 use crate::db::DbHandle;
 use serde::Serialize;
 
@@ -520,7 +519,7 @@ fn result(source: &str, status: SyncStatus, message: &str) -> SourceSyncResult {
 }
 
 /// MemberSyncService.executeSource's answer to an exception escaping the source.
-fn unexpected(source: &str, member_id: i64, error: &sqlx::Error) -> SourceSyncResult {
+fn unexpected(source: &str, member_id: i64, error: &crate::db::Error) -> SourceSyncResult {
     tracing::error!("{source} sync failed unexpectedly for member {member_id}: {error}");
     result(source, SyncStatus::Failed, "Unexpected sync error")
 }
@@ -1085,7 +1084,7 @@ async fn match_account(
     conn: &mut DbHandle<'_>,
     data: &AccountData,
     member_id: i64,
-) -> sqlx::Result<Stored> {
+) -> crate::db::Result<Stored> {
     let currency = data.currency.as_deref().unwrap_or("EUR");
     // A card may carry the IBAN of the account it is debited from: never match it on the card.
     let iban = data

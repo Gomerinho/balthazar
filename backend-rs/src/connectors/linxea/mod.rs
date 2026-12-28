@@ -31,7 +31,7 @@ async fn status(
     ))
 }
 
-pub async fn recover_interrupted_syncs(state: &AppState) -> sqlx::Result<u64> {
+pub async fn recover_interrupted_syncs(state: &AppState) -> crate::db::Result<u64> {
     let recovered = session::mark_interrupted_failed(&state.db, BANK, state.clock.now()).await?;
     if recovered > 0 {
         tracing::warn!(

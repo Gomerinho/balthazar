@@ -490,7 +490,7 @@ pub async fn clear_session(
 }
 
 /// Persisted QUEUED or RUNNING syncs cannot survive a restart: they become a retryable failure.
-pub async fn recover_interrupted(state: &AppState, bank: &'static Bank) -> sqlx::Result<u64> {
+pub async fn recover_interrupted(state: &AppState, bank: &'static Bank) -> crate::db::Result<u64> {
     bank.template().recover_interrupted(state).await
 }
 

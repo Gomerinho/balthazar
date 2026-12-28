@@ -148,7 +148,7 @@ pub fn for_line(
 /// Every ticker whose profile the instance keeps: the held lines, the tracked funds' keys and the
 /// instruments price aliases follow. A followed instrument nobody holds directly would otherwise
 /// never be looked up, and the lines following it would stay unclassified.
-pub async fn refresh_tickers(db: &Db) -> sqlx::Result<BTreeSet<String>> {
+pub async fn refresh_tickers(db: &Db) -> db::Result<BTreeSet<String>> {
     let mut tickers: BTreeSet<String> = holdings::distinct_tickers(db, None)
         .await?
         .into_iter()
@@ -168,7 +168,7 @@ pub async fn refresh_tickers(db: &Db) -> sqlx::Result<BTreeSet<String>> {
 pub async fn load(
     conn: &mut DbHandle<'_>,
     tickers: impl IntoIterator<Item = &str>,
-) -> sqlx::Result<HashMap<String, SecurityProfile>> {
+) -> db::Result<HashMap<String, SecurityProfile>> {
     let upper: BTreeSet<String> = tickers.into_iter().map(str::to_uppercase).collect();
     if upper.is_empty() {
         return Ok(HashMap::new());
@@ -251,7 +251,7 @@ impl RefreshRunner {
     }
 
     /// Queues a pass over every ticker of `refresh_tickers` (profiles are global).
-    pub async fn trigger(&self, db: &Db) -> sqlx::Result<Trigger> {
+    pub async fn trigger(&self, db: &Db) -> db::Result<Trigger> {
         if self
             .running
             .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)

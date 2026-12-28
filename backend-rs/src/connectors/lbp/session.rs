@@ -60,10 +60,10 @@ impl fmt::Debug for LbpSession {
 }
 
 impl TryFrom<Row> for LbpSession {
-    type Error = sqlx::Error;
+    type Error = db::Error;
 
     fn try_from(row: Row) -> Result<Self, Self::Error> {
-        let decode = |e: String| sqlx::Error::Decode(e.into());
+        let decode = |e: String| db::Error::Decode(e.into());
         Ok(Self {
             id: row.id,
             member_id: row.member_id,
@@ -175,14 +175,14 @@ impl LbpSession {
 const COLUMNS: &str = "id, member_id, session_state, encrypted_identifier, last_validated_at, is_active, \
     sync_status, last_sync_started_at, last_sync_completed_at, last_successful_sync_at, last_sync_error, unsupported_products";
 
-fn decode(row: Option<Row>) -> sqlx::Result<Option<LbpSession>> {
+fn decode(row: Option<Row>) -> db::Result<Option<LbpSession>> {
     row.map(LbpSession::try_from).transpose()
 }
 
 pub async fn find_by_member<'e>(
     db: impl DbExec<'e>,
     member_id: i64,
-) -> sqlx::Result<Option<LbpSession>> {
+) -> db::Result<Option<LbpSession>> {
     let sql = format!("SELECT {COLUMNS} FROM lbp_session WHERE member_id = ?1");
     decode(
         db::query_as(&sql)
@@ -197,7 +197,7 @@ pub async fn find_by_id_and_member<'e>(
     db: impl DbExec<'e>,
     id: i64,
     member_id: i64,
-) -> sqlx::Result<Option<LbpSession>> {
+) -> db::Result<Option<LbpSession>> {
     let sql = format!("SELECT {COLUMNS} FROM lbp_session WHERE id = ?1 AND member_id = ?2");
     decode(
         db::query_as(&sql)
@@ -215,7 +215,7 @@ pub async fn insert<'e>(
     encrypted_state: &str,
     encrypted_identifier: Option<&str>,
     now: DateTime<Utc>,
-) -> sqlx::Result<LbpSession> {
+) -> db::Result<LbpSession> {
     let sql = format!(
         "INSERT INTO lbp_session (member_id, session_state, encrypted_identifier, last_validated_at, is_active, \
          sync_status, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, true, 'IDLE', ?4, ?4) RETURNING {COLUMNS}"
@@ -235,7 +235,7 @@ pub async fn save<'e>(
     db: impl DbExec<'e>,
     session: &LbpSession,
     now: DateTime<Utc>,
-) -> sqlx::Result<()> {
+) -> db::Result<()> {
     db::query(
         db::sql!("UPDATE lbp_session SET session_state = ?2, encrypted_identifier = ?3, last_validated_at = ?4, \
          is_active = ?5, sync_status = ?6, last_sync_started_at = ?7, last_sync_completed_at = ?8, \
@@ -258,7 +258,7 @@ pub async fn save<'e>(
     Ok(())
 }
 
-pub async fn delete<'e>(db: impl DbExec<'e>, id: i64) -> sqlx::Result<()> {
+pub async fn delete<'e>(db: impl DbExec<'e>, id: i64) -> db::Result<()> {
     db::query(db::sql!("DELETE FROM lbp_session WHERE id = ?1"))
         .bind(id)
         .execute(db)
@@ -271,13 +271,12 @@ pub async fn delete<'e>(db: impl DbExec<'e>, id: i64) -> sqlx::Result<()> {
 pub async fn mark_interrupted_failed<'e>(
     db: impl DbExec<'e>,
     completed_at: DateTime<Utc>,
-) -> sqlx::Result<u64> {
-    Ok(db::query(db::sql!(
+) -> db::Result<u64> {
+    db::query(db::sql!(
         "UPDATE lbp_session SET sync_status = 'FAILED', last_sync_completed_at = ?1, \
          last_sync_error = 'INTERNAL_ERROR' WHERE sync_status IN ('QUEUED', 'RUNNING')"
     ))
     .bind(completed_at)
     .execute(db)
-    .await?
-    .rows_affected())
+    .await
 }

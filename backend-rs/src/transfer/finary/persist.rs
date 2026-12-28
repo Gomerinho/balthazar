@@ -97,7 +97,7 @@ pub async fn import_transactions(
     all: &[ParsedTransaction],
     now: DateTime<Utc>,
     zone: Tz,
-) -> sqlx::Result<usize> {
+) -> crate::db::Result<usize> {
     let rows: Vec<NewTransaction> = of_account(finary, all)
         .map(|tx| {
             let mut row =

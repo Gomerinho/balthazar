@@ -140,7 +140,7 @@ async fn history_changes(
     from: NaiveDate,
     list: &[Account],
     zone: Tz,
-) -> sqlx::Result<BTreeMap<NaiveDate, Vec<snapshots::SnapshotPoint>>> {
+) -> crate::db::Result<BTreeMap<NaiveDate, Vec<snapshots::SnapshotPoint>>> {
     let ids: Vec<i64> = list.iter().map(|a| a.id).collect();
     let mut changes = BTreeMap::new();
     for row in snapshots::forward_fill_data(&mut *conn, from, Some(&ids)).await? {

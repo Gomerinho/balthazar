@@ -67,7 +67,7 @@ contracts adding up to `contractsTotalEur`) and writes nothing when one fails. T
 - `services/bricks-auth/portfolio_parser.py` — pure checks and cents-to-euros conversion
 - `backend-rs/src/connectors/bricks/mod.rs` — routes, sync strategy, account writes
 - `backend-rs/migrations/V172__bricks_sidecar_session.sql`,
-  `backend-rs/src/db/sqlite/migrations/V19__bricks_sidecar_session.sql` — `BRICKS` in
+  `backend-rs/src/db/migrations/V19__bricks_sidecar_session.sql` — `BRICKS` in
   `sidecar_session`
 - `backend-rs/src/sidecars.tsv`, `docker/*.yml`, `charts/picsou/values.yaml` — wiring (`BRICKS_AUTH_URL`,
   Compose profile `bricks`)

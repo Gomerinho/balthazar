@@ -519,7 +519,7 @@ fn cadence_of(payment: Option<&ScheduledPayment>) -> Option<RecurringCadence> {
 async fn adoption_candidates(
     conn: &mut DbHandle<'_>,
     member_id: i64,
-) -> sqlx::Result<Vec<Account>> {
+) -> crate::db::Result<Vec<Account>> {
     let wanted = normalize(ACCOUNT_NAME);
     Ok(accounts::find_all_by_member(&mut *conn, member_id)
         .await?

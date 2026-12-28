@@ -5,7 +5,6 @@ use std::collections::HashSet;
 use std::io::Cursor;
 use std::sync::LazyLock;
 
-use crate::db::AsDbHandle;
 use axum::extract::State;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
@@ -50,7 +49,7 @@ struct UserMfa {
 async fn find<'e>(
     db: impl crate::db::DbExec<'e>,
     user_id: i64,
-) -> Result<Option<UserMfa>, sqlx::Error> {
+) -> Result<Option<UserMfa>, crate::db::Error> {
     crate::db::query_as(crate::db::sql!("SELECT id, enabled, totp_secret_enc, last_used_step, enrolled_at FROM user_mfa WHERE user_id = ?1"))
         .bind(user_id)
         .fetch_optional(db)
@@ -60,7 +59,7 @@ async fn find<'e>(
 pub async fn is_enabled<'e>(
     db: impl crate::db::DbExec<'e>,
     user_id: i64,
-) -> Result<bool, sqlx::Error> {
+) -> Result<bool, crate::db::Error> {
     crate::db::query_scalar(crate::db::sql!(
         "SELECT EXISTS (SELECT 1 FROM user_mfa WHERE user_id = ?1 AND enabled)"
     ))
@@ -135,8 +134,7 @@ pub async fn verify_totp(state: &AppState, user: &AppUser, code: &str) -> AppRes
     .bind(mfa.id)
     .bind(state.clock.now())
     .execute(&state.db)
-    .await?
-    .rows_affected();
+    .await?;
     Ok(taken == 1)
 }
 
@@ -157,8 +155,7 @@ pub async fn verify_recovery_code(state: &AppState, user: &AppUser, code: &str) 
             .bind(state.clock.now())
             .bind(id)
             .execute(&state.db)
-            .await?
-            .rows_affected();
+            .await?;
             return Ok(taken == 1);
         }
     }
@@ -197,7 +194,7 @@ async fn insert_recovery_codes(
     tx: &mut crate::db::DbHandle<'_>,
     mfa_id: i64,
     hashes: &[String],
-) -> Result<(), sqlx::Error> {
+) -> Result<(), crate::db::Error> {
     for hash in hashes {
         crate::db::query(crate::db::sql!(
             "INSERT INTO user_mfa_recovery_code (user_mfa_id, code_hash) VALUES (?1, ?2)"
@@ -383,8 +380,7 @@ pub async fn enroll_verify(
     .bind(step)
     .bind(mfa.id)
     .execute(&mut tx)
-    .await?
-    .rows_affected();
+    .await?;
     if updated == 0 {
         return Err(mfa_error("MFA is already enabled"));
     }

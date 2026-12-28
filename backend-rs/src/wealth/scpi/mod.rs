@@ -97,7 +97,7 @@ async fn linked(
     member_id: i64,
     provider: Provider,
     fund_code: &str,
-) -> sqlx::Result<Option<(i64, Option<i64>, Option<String>)>> {
+) -> crate::db::Result<Option<(i64, Option<i64>, Option<String>)>> {
     crate::db::query_as::<(i64, Option<i64>, Option<String>)>(&format!(
         "SELECT p.id, a.id, a.name FROM scpi_position p LEFT JOIN account a ON a.id = p.account_id \
          AND a.deleted_at IS NULL WHERE p.member_id = ?1 AND p.{} = ?2 ORDER BY p.id LIMIT 1",
@@ -228,8 +228,7 @@ async fn restore(
     .bind(&code)
     .bind(state.clock.now())
     .execute(&state.db)
-    .await?
-    .rows_affected();
+    .await?;
     if updated == 0 {
         return Err(AppError::NotFound("SCPI fund not found".to_owned()));
     }
@@ -244,7 +243,7 @@ pub async fn tombstone(
     provider: Provider,
     fund_code: &str,
     now: DateTime<Utc>,
-) -> sqlx::Result<()> {
+) -> crate::db::Result<()> {
     if fund_code.trim().is_empty() {
         return Ok(());
     }
@@ -269,7 +268,7 @@ pub async fn clear_tombstone(
     provider: Provider,
     fund_code: &str,
     now: DateTime<Utc>,
-) -> sqlx::Result<()> {
+) -> crate::db::Result<()> {
     if fund_code.trim().is_empty() {
         return Ok(());
     }

@@ -311,10 +311,10 @@ impl SimplefinAccountResponses for AccountsToResponse {
         prices: &dyn PriceRead,
         account: &Account,
         today: NaiveDate,
-    ) -> sqlx::Result<Value> {
+    ) -> crate::db::Result<Value> {
         match account_to_json(conn, prices, account, today).await {
             Ok(v) => Ok(v),
-            Err(other) => Err(sqlx::Error::Protocol(other.to_string())),
+            Err(other) => Err(crate::db::Error::Other(other.to_string())),
         }
     }
 }
@@ -664,8 +664,7 @@ impl ConnectionRemoval for SyncConnectionRemoval {
                 ))
                 .bind(member_id)
                 .execute(&mut *conn)
-                .await?
-                .rows_affected();
+                .await?;
                 rows > 0
             }
             K::Ibkr => {
@@ -674,8 +673,7 @@ impl ConnectionRemoval for SyncConnectionRemoval {
                 ))
                 .bind(member_id)
                 .execute(&mut *conn)
-                .await?
-                .rows_affected();
+                .await?;
                 rows > 0
             }
             K::Simplefin => {
@@ -1697,7 +1695,7 @@ impl SavingsAutoConfig for WealthSavingsAutoConfig {
         conn: &mut DbHandle<'_>,
         account_id: i64,
         account_type: AccountType,
-    ) -> sqlx::Result<bool> {
+    ) -> crate::db::Result<bool> {
         let (product, rate, ceiling) = match account_type {
             AccountType::LivretA => (
                 SavingsProduct::LivretA,

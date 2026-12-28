@@ -19,7 +19,7 @@ const COLUMNS: &str = "id, member_id, access_url, status, last_synced_at";
 pub async fn find_by_member<'e>(
     db: impl DbExec<'e>,
     member_id: i64,
-) -> sqlx::Result<Option<Connection>> {
+) -> db::Result<Option<Connection>> {
     db::query_as(&format!(
         "SELECT {COLUMNS} FROM simplefin_connection WHERE member_id = ?1"
     ))
@@ -34,7 +34,7 @@ pub async fn save_access<'e>(
     member_id: i64,
     encrypted_access_url: &str,
     now: DateTime<Utc>,
-) -> sqlx::Result<()> {
+) -> db::Result<()> {
     db::query(db::sql!(
         "INSERT INTO simplefin_connection (member_id, access_url, status, created_at, updated_at) \
          VALUES (?1, ?2, 'CONNECTED', ?3, ?3) ON CONFLICT (member_id) DO UPDATE SET \
@@ -49,7 +49,7 @@ pub async fn save_access<'e>(
 }
 
 /// Whether the connection a sync writes for is still there; false when it was removed meanwhile.
-pub async fn exists<'e>(db: impl DbExec<'e>, id: i64) -> sqlx::Result<bool> {
+pub async fn exists<'e>(db: impl DbExec<'e>, id: i64) -> db::Result<bool> {
     let found: Option<i64> = db::query_scalar(db::sql!(
         "SELECT id FROM simplefin_connection WHERE id = ?1"
     ))
@@ -59,7 +59,7 @@ pub async fn exists<'e>(db: impl DbExec<'e>, id: i64) -> sqlx::Result<bool> {
     Ok(found.is_some())
 }
 
-pub async fn mark_synced<'e>(db: impl DbExec<'e>, id: i64, now: DateTime<Utc>) -> sqlx::Result<()> {
+pub async fn mark_synced<'e>(db: impl DbExec<'e>, id: i64, now: DateTime<Utc>) -> db::Result<()> {
     db::query(
         db::sql!("UPDATE simplefin_connection SET status = 'CONNECTED', last_synced_at = ?2, updated_at = ?2 \
          WHERE id = ?1"),
@@ -72,11 +72,7 @@ pub async fn mark_synced<'e>(db: impl DbExec<'e>, id: i64, now: DateTime<Utc>) -
 }
 
 /// SimplefinStatusWriter.markError: false when the row is gone.
-pub async fn mark_error<'e>(
-    db: impl DbExec<'e>,
-    id: i64,
-    now: DateTime<Utc>,
-) -> sqlx::Result<bool> {
+pub async fn mark_error<'e>(db: impl DbExec<'e>, id: i64, now: DateTime<Utc>) -> db::Result<bool> {
     let updated = db::query(db::sql!(
         "UPDATE simplefin_connection SET status = 'ERROR', updated_at = ?2 WHERE id = ?1"
     ))
@@ -84,15 +80,15 @@ pub async fn mark_error<'e>(
     .bind(now)
     .execute(db)
     .await?;
-    Ok(updated.rows_affected() > 0)
+    Ok(updated > 0)
 }
 
-pub async fn delete_by_member<'e>(db: impl DbExec<'e>, member_id: i64) -> sqlx::Result<bool> {
+pub async fn delete_by_member<'e>(db: impl DbExec<'e>, member_id: i64) -> db::Result<bool> {
     let deleted = db::query(db::sql!(
         "DELETE FROM simplefin_connection WHERE member_id = ?1"
     ))
     .bind(member_id)
     .execute(db)
     .await?;
-    Ok(deleted.rows_affected() > 0)
+    Ok(deleted > 0)
 }

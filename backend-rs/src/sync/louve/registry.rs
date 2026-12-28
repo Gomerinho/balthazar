@@ -67,7 +67,7 @@ impl ClientSettings for AppSettingTable {
         .bind(value)
         .execute(&self.db)
         .await?;
-        Ok(result.rows_affected())
+        Ok(result)
     }
 }
 

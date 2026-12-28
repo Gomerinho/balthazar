@@ -303,7 +303,7 @@ pub async fn apply(
     account_id: i64,
     prepared: &Prepared,
     synced_at: DateTime<Utc>,
-) -> sqlx::Result<()> {
+) -> crate::db::Result<()> {
     let mut stored: HashMap<String, _> = holdings::find_by_account(&mut *conn, account_id)
         .await?
         .into_iter()

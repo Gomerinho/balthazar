@@ -395,7 +395,7 @@ impl Book {
         conn: &mut DbHandle<'_>,
         account_id: i64,
         now: DateTime<Utc>,
-    ) -> sqlx::Result<()> {
+    ) -> crate::db::Result<()> {
         for &i in &self.deleted {
             if let Some(stored) = &self.rows[i].stored {
                 transactions::delete(&mut *conn, stored.id).await?;
@@ -451,7 +451,7 @@ pub async fn sync_transactions(
     history: bool,
     today: NaiveDate,
     now: DateTime<Utc>,
-) -> sqlx::Result<()> {
+) -> crate::db::Result<()> {
     if transactions.is_empty() {
         return Ok(());
     }

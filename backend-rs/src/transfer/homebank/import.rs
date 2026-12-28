@@ -2,7 +2,6 @@
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 
-use crate::db::AsDbHandle;
 use crate::db::DbHandle;
 use chrono::{DateTime, Days, NaiveDate, Utc};
 use regex::Regex;

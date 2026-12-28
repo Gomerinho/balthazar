@@ -11,7 +11,7 @@ const COLUMNS: &str = "id, account_id, member_id, list_position, list_collapsed,
 pub async fn find_by_member<'e>(
     db: impl DbExec<'e>,
     member_id: i64,
-) -> sqlx::Result<Vec<AccountDisplayPref>> {
+) -> crate::db::Result<Vec<AccountDisplayPref>> {
     crate::db::query_as(&format!(
         "SELECT {COLUMNS} FROM account_display_pref WHERE member_id = ?1 ORDER BY id"
     ))
@@ -24,7 +24,7 @@ pub async fn find_by_member_and_account<'e>(
     db: impl DbExec<'e>,
     member_id: i64,
     account_id: i64,
-) -> sqlx::Result<Option<AccountDisplayPref>> {
+) -> crate::db::Result<Option<AccountDisplayPref>> {
     crate::db::query_as(&format!(
         "SELECT {COLUMNS} FROM account_display_pref WHERE member_id = ?1 AND account_id = ?2"
     ))
@@ -44,7 +44,7 @@ pub async fn upsert<'e>(
     collapsed: Option<bool>,
     pinned: Option<bool>,
     at: DateTime<Utc>,
-) -> sqlx::Result<()> {
+) -> crate::db::Result<()> {
     crate::db::query(
         crate::db::sql!("INSERT INTO account_display_pref (account_id, member_id, list_position, list_collapsed, dashboard_pinned, created_at, updated_at) \
          VALUES (?1, ?2, ?3, COALESCE(?4, FALSE), COALESCE(?5, FALSE), ?6, ?6) \
@@ -69,7 +69,7 @@ pub async fn clear_positions<'e>(
     db: impl DbExec<'e>,
     member_id: i64,
     at: DateTime<Utc>,
-) -> sqlx::Result<()> {
+) -> crate::db::Result<()> {
     crate::db::query(crate::db::sql!(
         "UPDATE account_display_pref SET list_position = NULL, updated_at = ?2 WHERE member_id = ?1"
     ))

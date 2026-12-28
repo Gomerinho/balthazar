@@ -15,7 +15,6 @@ use super::profiles::{self, ProfileSlice};
 use crate::accounts::classification::{HoldingClassification, overrides_of};
 use crate::accounts::price_alias;
 use crate::accounts::tracked_fund;
-use crate::db::AsDbHandle;
 use crate::error::AppResult;
 use crate::ledger::access::{self, weigh};
 use crate::ledger::decimal::{HALF_UP, divide, set_scale};
@@ -480,7 +479,7 @@ pub async fn diversification(
     }
 
     let loaded = profiles::load(
-        &mut conn.as_handle(),
+        conn,
         value_by_ticker
             .iter()
             .map(|(t, _)| t.as_str())

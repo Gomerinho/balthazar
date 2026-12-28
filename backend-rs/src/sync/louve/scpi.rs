@@ -12,7 +12,7 @@ use regex::Regex;
 use rust_decimal::Decimal;
 use unicode_normalization::UnicodeNormalization;
 
-use crate::db::{self, AsDbHandle, DbExec, DbFromRow, DbHandle};
+use crate::db::{self, DbExec, DbFromRow, DbHandle};
 use crate::error::{AppError, AppResult};
 use crate::ledger::accounts::{self, NewAccount};
 use crate::ledger::decimal::{HALF_UP, set_scale};
@@ -204,14 +204,7 @@ impl ScpiFunds for SqlScpiFunds {
             save_fund_row(&mut *conn, member_id, &fund.fund_code, &row, synced_at).await?;
             outcomes.push((fund.fund_code.clone(), outcome));
         }
-        report_missing(
-            &mut conn.as_handle(),
-            member_id,
-            &listed,
-            synced_at,
-            &mut outcomes,
-        )
-        .await?;
+        report_missing(conn, member_id, &listed, synced_at, &mut outcomes).await?;
         Ok(outcomes)
     }
 }

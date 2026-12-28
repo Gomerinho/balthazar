@@ -12,7 +12,7 @@ use super::error::{Failure, Kind, LouveResult};
 use super::repo::{self, Connection};
 use super::{adapter, mapper, oauth, registry};
 use crate::AppState;
-use crate::db::{AsDbHandle, DbHandle};
+use crate::db::DbHandle;
 use crate::error::AppResult;
 use crate::ledger::members;
 use crate::ledger::sidecar::{SidecarErrorCode, SourceSyncResult, SyncStatus};
@@ -517,7 +517,7 @@ pub async fn delete_connection_in(
 ) -> AppResult<Removal> {
     let removal: LouveResult<Removal> = async {
         require_member(&mut *conn, member_id).await?;
-        let Some(row) = repo::find_by_member(&mut conn.as_handle(), member_id).await? else {
+        let Some(row) = repo::find_by_member(&mut *conn, member_id).await? else {
             return Ok(Removal {
                 removed: false,
                 token_state: None,

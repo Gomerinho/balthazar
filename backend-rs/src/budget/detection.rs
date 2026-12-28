@@ -15,7 +15,7 @@ use rust_decimal::{Decimal, RoundingStrategy};
 use super::recurring::{self, RecurringStatus, Series};
 use super::repo;
 use crate::AppState;
-use crate::db::{AsDbHandle, DbHandle};
+use crate::db::DbHandle;
 use crate::error::AppResult;
 use crate::ledger::model::{AccountType, RecurringCadence, Transaction};
 use crate::ledger::sync_values::{java_is_blank, java_trim};

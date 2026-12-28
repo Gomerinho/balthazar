@@ -15,7 +15,7 @@ use super::meta::detach_scpi_funds;
 use super::seams::{ConnectionKind, ConnectionRef, RemovalLock};
 use crate::AppState;
 use crate::auth::Auth;
-use crate::db::{self, AsDbHandle, DbExec, DbHandle};
+use crate::db::{self, DbExec, DbHandle};
 use crate::error::{AppError, AppResult};
 use crate::http::json::Path;
 use crate::ledger::accounts;
@@ -66,7 +66,7 @@ struct ScpiLinks {
     louve: HashSet<i64>,
 }
 
-async fn scpi_links(db: impl DbExec<'_>, member_id: i64) -> sqlx::Result<ScpiLinks> {
+async fn scpi_links(db: impl DbExec<'_>, member_id: i64) -> db::Result<ScpiLinks> {
     let rows: Vec<(i64, bool, bool)> = db::query_as(
         db::sql!("SELECT p.account_id, p.corum_fund_code IS NOT NULL, p.louve_fund_code IS NOT NULL FROM scpi_position p \
          JOIN account a ON a.id = p.account_id AND a.deleted_at IS NULL WHERE a.member_id = ?1"),
@@ -177,7 +177,7 @@ async fn has_other_live_account(
     deleted_id: i64,
     member_id: i64,
     links: &ScpiLinks,
-) -> sqlx::Result<bool> {
+) -> db::Result<bool> {
     Ok(accounts::find_all_by_member(conn, member_id)
         .await?
         .iter()
@@ -190,7 +190,7 @@ async fn label(
     connection: &ConnectionRef,
     account: &Account,
     member_id: i64,
-) -> sqlx::Result<String> {
+) -> db::Result<String> {
     use ConnectionKind as K;
     Ok(match connection.kind {
         K::Wallet => {
@@ -361,7 +361,6 @@ pub async fn delete_account_with_impact(
                 .bind(member_id)
                 .execute(&mut tx)
                 .await?
-                .rows_affected()
                     > 0
             } else {
                 false

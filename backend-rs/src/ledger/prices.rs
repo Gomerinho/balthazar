@@ -401,7 +401,7 @@ pub async fn recorded_isin_quotes(
 pub async fn registered_coins<'e>(
     db: impl DbExec<'e>,
     tickers: &BTreeSet<String>,
-) -> sqlx::Result<BTreeSet<String>> {
+) -> crate::db::Result<BTreeSet<String>> {
     let tickers: Vec<&str> = tickers.iter().map(String::as_str).collect();
     let rows: Vec<String> = crate::db::query_scalar(crate::db::sql!(
         "SELECT DISTINCT upper(ticker) FROM crypto_asset WHERE upper(ticker) IN (SELECT value FROM json_each(?1))"
@@ -417,7 +417,7 @@ pub async fn last_known_prices<'e>(
     db: impl DbExec<'e>,
     tickers: &BTreeSet<String>,
     today: NaiveDate,
-) -> sqlx::Result<HashMap<String, PriceSnapshot>> {
+) -> crate::db::Result<HashMap<String, PriceSnapshot>> {
     let from = today
         .checked_sub_days(Days::new(MAX_FALLBACK_AGE_DAYS))
         .unwrap_or(today);
@@ -442,7 +442,7 @@ pub async fn latest_price_on_or_before<'e>(
     db: impl DbExec<'e>,
     ticker: &str,
     date: NaiveDate,
-) -> sqlx::Result<Option<PriceSnapshot>> {
+) -> crate::db::Result<Option<PriceSnapshot>> {
     crate::db::query_as(
         crate::db::sql!("SELECT id, ticker, date, price_eur, created_at FROM price_snapshot WHERE ticker = ?1 AND date <= ?2 \
          ORDER BY date DESC LIMIT 1"),
@@ -459,7 +459,7 @@ pub async fn latest_prices_on_or_before<'e>(
     db: impl DbExec<'e>,
     tickers: &BTreeSet<String>,
     date: NaiveDate,
-) -> sqlx::Result<HashMap<String, PriceSnapshot>> {
+) -> crate::db::Result<HashMap<String, PriceSnapshot>> {
     if tickers.is_empty() {
         return Ok(HashMap::new());
     }
@@ -484,7 +484,7 @@ pub async fn price_history<'e>(
     tickers: &[String],
     from: NaiveDate,
     to: NaiveDate,
-) -> sqlx::Result<Vec<PriceSnapshot>> {
+) -> crate::db::Result<Vec<PriceSnapshot>> {
     crate::db::query_as(crate::db::sql!(
         "SELECT id, ticker, date, price_eur, created_at FROM price_snapshot WHERE ticker IN (SELECT value FROM json_each(?1)) \
          AND date BETWEEN ?2 AND ?3 ORDER BY ticker, date"
@@ -500,7 +500,7 @@ pub async fn price_history<'e>(
 pub async fn priced_tickers<'e>(
     db: impl DbExec<'e>,
     tickers: &[String],
-) -> sqlx::Result<Vec<String>> {
+) -> crate::db::Result<Vec<String>> {
     crate::db::query_scalar(crate::db::sql!(
         "SELECT DISTINCT ticker FROM price_snapshot WHERE ticker IN (SELECT value FROM json_each(?1)) ORDER BY ticker"
     ))

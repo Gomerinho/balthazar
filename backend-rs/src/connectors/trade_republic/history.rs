@@ -9,7 +9,6 @@ use rust_decimal::Decimal;
 
 use super::sync::PROVIDER;
 use crate::AppState;
-use crate::db::AsDbHandle;
 use crate::error::AppResult;
 use crate::ledger::instrument::is_isin;
 use crate::ledger::model::{Account, AccountHolding, AccountType, Transaction, TransactionType};
@@ -118,7 +117,7 @@ async fn isins_of(
     state: &AppState,
     trades: &[Transaction],
     held: &[AccountHolding],
-) -> sqlx::Result<HashMap<String, String>> {
+) -> crate::db::Result<HashMap<String, String>> {
     let mut isins = HashMap::new();
     for ticker in trades.iter().filter_map(|t| t.ticker.as_deref()) {
         let upper = ticker.to_uppercase();

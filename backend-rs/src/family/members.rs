@@ -13,7 +13,6 @@ use super::username;
 use crate::AppState;
 use crate::auth::Auth;
 use crate::auth::users::{self, Role};
-use crate::db::AsDbHandle;
 use crate::db::{self, DbExec, DbFromRow};
 use crate::error::{AppError, AppResult};
 use crate::http::json::{Errors, Json, Path, Validate};
@@ -195,7 +194,7 @@ async fn update(
     .bind(state.clock.now())
     .execute(&state.db)
     .await?;
-    if updated.rows_affected() == 0 {
+    if updated == 0 {
         return Err(member_not_found());
     }
     let row: MemberRow = db::query_as(&format!("{MEMBER_SELECT} WHERE m.id = ?1"))
@@ -205,7 +204,7 @@ async fn update(
     Ok(axum::Json(row.into()))
 }
 
-async fn member_exists(db: impl DbExec<'_>, id: i64) -> sqlx::Result<bool> {
+async fn member_exists(db: impl DbExec<'_>, id: i64) -> db::Result<bool> {
     db::query_scalar(db::sql!(
         "SELECT EXISTS (SELECT 1 FROM family_member WHERE id = ?1)"
     ))

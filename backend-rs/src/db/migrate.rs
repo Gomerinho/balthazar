@@ -16,14 +16,14 @@ pub const HISTORY_TABLE: &str = "picsou_sqlite_migrations";
 
 /// One embedded SQLite migration script.
 #[derive(Debug, Clone)]
-pub struct SqliteMigration {
+pub struct Migration {
     pub version: &'static str,
     pub description: &'static str,
     pub sql: &'static str,
     pub checksum: String,
 }
 
-impl SqliteMigration {
+impl Migration {
     /// SQLite alters a table by building another, dropping the first and renaming. Foreign keys
     /// must be off meanwhile, or the drop deletes the rows that point to it.
     fn rebuilds_a_table(&self) -> bool {
@@ -35,7 +35,7 @@ impl SqliteMigration {
 }
 
 #[derive(Debug, thiserror::Error)]
-pub enum SqliteMigrationError {
+pub enum MigrationError {
     #[error("SQLite migration validation failed: {0}")]
     Validation(String),
     #[error("SQLite migration {version} ({description}) failed: {source}")]
@@ -63,10 +63,10 @@ pub fn sha256_checksum(sql: &str) -> String {
 }
 
 /// Every migration, in the order they apply.
-pub fn migrations() -> Vec<SqliteMigration> {
+pub fn migrations() -> Vec<Migration> {
     SCRIPTS
         .iter()
-        .map(|&(version, description, sql)| SqliteMigration {
+        .map(|&(version, description, sql)| Migration {
             version,
             description,
             sql,
@@ -76,7 +76,7 @@ pub fn migrations() -> Vec<SqliteMigration> {
 }
 
 /// Applies the pending migrations and returns how many there were.
-pub fn migrate(conn: &mut Connection) -> Result<usize, SqliteMigrationError> {
+pub fn migrate(conn: &mut Connection) -> Result<usize, MigrationError> {
     let local = migrations();
     ensure_history_table(conn)?;
     let applied = applied_map(conn)?;
@@ -137,12 +137,12 @@ impl Drop for ForeignKeysOffGuard<'_> {
 
 fn apply_transactional(
     conn: &mut Connection,
-    migration: &SqliteMigration,
-) -> Result<i64, SqliteMigrationError> {
+    migration: &Migration,
+) -> Result<i64, MigrationError> {
     let started = Instant::now();
     let tx = conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
     tx.execute_batch(migration.sql)
-        .map_err(|source| SqliteMigrationError::Failed {
+        .map_err(|source| MigrationError::Failed {
             version: migration.version.to_owned(),
             description: migration.description.to_owned(),
             source,
@@ -155,21 +155,21 @@ fn apply_transactional(
 
 fn apply_table_rebuild(
     conn: &mut Connection,
-    migration: &SqliteMigration,
-) -> Result<i64, SqliteMigrationError> {
+    migration: &Migration,
+) -> Result<i64, MigrationError> {
     let started = Instant::now();
     let fk_guard = ForeignKeysOffGuard::new(conn)?;
-    let apply_res = (|| -> Result<i64, SqliteMigrationError> {
+    let apply_res = (|| -> Result<i64, MigrationError> {
         let tx = fk_guard
             .conn
             .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
         tx.execute_batch(migration.sql)
-            .map_err(|source| SqliteMigrationError::Failed {
+            .map_err(|source| MigrationError::Failed {
                 version: migration.version.to_owned(),
                 description: migration.description.to_owned(),
                 source,
             })?;
-        let violations = super::query_foreign_key_violations(&tx)?;
+        let violations = super::engine::query_foreign_key_violations(&tx)?;
         if !violations.is_empty() {
             let details = violations
                 .iter()
@@ -182,7 +182,7 @@ fn apply_table_rebuild(
                 .collect::<Vec<_>>()
                 .join("; ");
             tx.rollback()?;
-            return Err(SqliteMigrationError::Validation(format!(
+            return Err(MigrationError::Validation(format!(
                 "migration V{} ({}) failed PRAGMA foreign_key_check: {details}",
                 migration.version, migration.description
             )));
@@ -200,7 +200,7 @@ fn apply_table_rebuild(
 
 fn record_migration(
     tx: &rusqlite::Transaction<'_>,
-    migration: &SqliteMigration,
+    migration: &Migration,
     elapsed_ms: i64,
 ) -> Result<(), rusqlite::Error> {
     tx.execute(
@@ -218,14 +218,14 @@ fn record_migration(
 
 /// Checks that every migration is applied, and that the tables and columns are those an empty
 /// database gets from the same migrations.
-pub fn verify(conn: &Connection) -> Result<(), SqliteMigrationError> {
+pub fn verify(conn: &Connection) -> Result<(), MigrationError> {
     let has_history: bool = conn.query_row(
         "SELECT EXISTS (SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?1)",
         params![HISTORY_TABLE],
         |r| r.get(0),
     )?;
     if !has_history {
-        return Err(SqliteMigrationError::Validation(
+        return Err(MigrationError::Validation(
             "picsou_sqlite_migrations table does not exist".into(),
         ));
     }
@@ -235,7 +235,7 @@ pub fn verify(conn: &Connection) -> Result<(), SqliteMigrationError> {
     validate_applied(&local, &applied)?;
     for m in &local {
         if !applied.contains_key(m.version) {
-            return Err(SqliteMigrationError::Validation(format!(
+            return Err(MigrationError::Validation(format!(
                 "migration V{} ({}) is pending",
                 m.version, m.description
             )));
@@ -243,7 +243,7 @@ pub fn verify(conn: &Connection) -> Result<(), SqliteMigrationError> {
     }
 
     let mut reference = Connection::open_in_memory()?;
-    super::register_functions(&reference)?;
+    super::functions::register(&reference)?;
     migrate(&mut reference)?;
     let expected = introspect_sqlite_schema(&reference)?;
     let actual = introspect_sqlite_schema(conn)?;
@@ -263,7 +263,7 @@ pub fn verify(conn: &Connection) -> Result<(), SqliteMigrationError> {
         }
     }
     if !problems.is_empty() {
-        return Err(SqliteMigrationError::Schema(problems.join("; ")));
+        return Err(MigrationError::Schema(problems.join("; ")));
     }
     Ok(())
 }
@@ -308,11 +308,10 @@ fn applied_map(conn: &Connection) -> Result<BTreeMap<String, (String, String)>, 
 }
 
 fn validate_applied(
-    local: &[SqliteMigration],
+    local: &[Migration],
     applied: &BTreeMap<String, (String, String)>,
-) -> Result<(), SqliteMigrationError> {
-    let local_by_ver: BTreeMap<&str, &SqliteMigration> =
-        local.iter().map(|m| (m.version, m)).collect();
+) -> Result<(), MigrationError> {
+    let local_by_ver: BTreeMap<&str, &Migration> = local.iter().map(|m| (m.version, m)).collect();
     let mut errors = Vec::new();
 
     for (version, (desc, checksum)) in applied {
@@ -333,6 +332,6 @@ fn validate_applied(
     if errors.is_empty() {
         Ok(())
     } else {
-        Err(SqliteMigrationError::Validation(errors.join("; ")))
+        Err(MigrationError::Validation(errors.join("; ")))
     }
 }

@@ -8,7 +8,6 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::{Arc, LazyLock, Mutex, MutexGuard};
 use std::time::Duration;
 
-use crate::db::AsDbHandle;
 use crate::db::DbHandle;
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
@@ -1242,7 +1241,7 @@ pub fn forget_member(state: &AppState, member_id: i64) {
     unsupported_by_member(state).map().remove(&member_id);
 }
 
-pub async fn recover_interrupted_syncs(state: &AppState) -> sqlx::Result<u64> {
+pub async fn recover_interrupted_syncs(state: &AppState) -> crate::db::Result<u64> {
     template().recover_interrupted(state).await
 }
 

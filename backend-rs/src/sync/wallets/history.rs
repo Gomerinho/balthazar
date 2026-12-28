@@ -9,7 +9,6 @@ use rust_decimal::Decimal;
 
 use super::repo;
 use crate::AppState;
-use crate::db::AsDbHandle;
 use crate::error::{AppError, AppResult};
 use crate::ledger::decimal::{HALF_UP, set_scale};
 use crate::ledger::model::{Account, NewTransaction, Transaction};

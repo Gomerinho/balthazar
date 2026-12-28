@@ -15,7 +15,7 @@ use super::model::{
     CategoryKind, NewTransaction, RuleMatchType, Transaction,
 };
 use super::sync_values::java_is_blank;
-use crate::db::{AsDbHandle, DbExec, DbHandle};
+use crate::db::{DbExec, DbHandle};
 
 struct DefaultCategory {
     slug: &'static str,
@@ -198,7 +198,7 @@ pub async fn categories_of_member<'e>(
     db: impl DbExec<'e>,
     member_id: i64,
     include_archived: bool,
-) -> sqlx::Result<Vec<Category>> {
+) -> crate::db::Result<Vec<Category>> {
     crate::db::query_as(&format!(
         "SELECT {CATEGORY_COLUMNS} FROM category c WHERE c.member_id = ?1 AND (?2 OR c.archived = false) \
          ORDER BY c.sort_order, c.id"
@@ -213,7 +213,7 @@ pub async fn category_of_member<'e>(
     db: impl DbExec<'e>,
     id: i64,
     member_id: i64,
-) -> sqlx::Result<Option<Category>> {
+) -> crate::db::Result<Option<Category>> {
     crate::db::query_as(&format!(
         "SELECT {CATEGORY_COLUMNS} FROM category c WHERE c.id = ?1 AND c.member_id = ?2"
     ))
@@ -229,7 +229,7 @@ async fn insert_default<'e>(
     d: &DefaultCategory,
     sort_order: i32,
     now: DateTime<Utc>,
-) -> sqlx::Result<Category> {
+) -> crate::db::Result<Category> {
     crate::db::query_as(&format!(
         "INSERT INTO category (member_id, slug, name, kind, color, icon, is_default, archived, sort_order, \
          created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, true, false, ?7, ?8, ?8) \
@@ -249,7 +249,7 @@ async fn insert_default<'e>(
 
 /// CategoryService.ensureSeeded: gives a member without any category the defaults, in a
 /// transaction of its own (REQUIRES_NEW) so the seed survives the caller's rollback.
-pub async fn ensure_seeded(db: &Db, member_id: i64, now: DateTime<Utc>) -> sqlx::Result<()> {
+pub async fn ensure_seeded(db: &Db, member_id: i64, now: DateTime<Utc>) -> crate::db::Result<()> {
     // Almost every call finds the categories already there: answer it on a read connection, so a
     // plain category read never waits behind SQLite's single writer (a sync, an import).
     let exists: bool = crate::db::query_scalar(crate::db::sql!(
@@ -273,7 +273,7 @@ pub async fn ensure_seeded_on(
     conn: &mut DbHandle<'_>,
     member_id: i64,
     now: DateTime<Utc>,
-) -> sqlx::Result<()> {
+) -> crate::db::Result<()> {
     seed_if_empty(conn, member_id, now).await
 }
 
@@ -281,7 +281,7 @@ async fn seed_if_empty(
     conn: &mut DbHandle<'_>,
     member_id: i64,
     now: DateTime<Utc>,
-) -> sqlx::Result<()> {
+) -> crate::db::Result<()> {
     let exists: bool = crate::db::query_scalar(crate::db::sql!(
         "SELECT EXISTS(SELECT 1 FROM category WHERE member_id = ?1)"
     ))
@@ -305,11 +305,11 @@ pub async fn find_or_create_default(
     member_id: i64,
     slug: &str,
     now: DateTime<Utc>,
-) -> sqlx::Result<Option<Category>> {
+) -> crate::db::Result<Option<Category>> {
     let Some(wanted) = DEFAULTS.iter().find(|d| d.slug == slug) else {
         return Ok(None);
     };
-    seed_if_empty(&mut conn.as_handle(), member_id, now).await?;
+    seed_if_empty(conn, member_id, now).await?;
     let existing = categories_of_member(&mut *conn, member_id, true).await?;
     if let Some(found) = existing.iter().find(|c| c.slug.as_deref() == Some(slug)) {
         return Ok((!found.archived).then(|| found.clone()));
@@ -326,7 +326,7 @@ pub async fn categories_by_slug(
     db: &Db,
     member_id: i64,
     now: DateTime<Utc>,
-) -> sqlx::Result<HashMap<String, Category>> {
+) -> crate::db::Result<HashMap<String, Category>> {
     ensure_seeded(db, member_id, now).await?;
     let mut by_slug = HashMap::new();
     for category in categories_of_member(db, member_id, false).await? {
@@ -342,7 +342,7 @@ pub async fn categories_by_slug_on(
     conn: &mut DbHandle<'_>,
     member_id: i64,
     now: DateTime<Utc>,
-) -> sqlx::Result<HashMap<String, Category>> {
+) -> crate::db::Result<HashMap<String, Category>> {
     seed_if_empty(&mut *conn, member_id, now).await?;
     let mut by_slug = HashMap::new();
     for category in categories_of_member(&mut *conn, member_id, false).await? {
@@ -357,7 +357,7 @@ pub async fn categories_by_slug_on(
 pub async fn rules_of_member<'e>(
     db: impl DbExec<'e>,
     member_id: i64,
-) -> sqlx::Result<Vec<CategorizationRule>> {
+) -> crate::db::Result<Vec<CategorizationRule>> {
     crate::db::query_as(crate::db::sql!(
         "SELECT id, member_id, match_type, pattern, category_id, priority, source, created_at \
          FROM categorization_rule WHERE member_id = ?1 ORDER BY priority DESC, id"
@@ -371,7 +371,7 @@ pub async fn rules_of_member<'e>(
 pub async fn budget_settings_of_member<'e>(
     db: impl DbExec<'e>,
     member_id: i64,
-) -> sqlx::Result<Option<BudgetSettings>> {
+) -> crate::db::Result<Option<BudgetSettings>> {
     crate::db::query_as(
         crate::db::sql!("SELECT id, member_id, cycle_start_day, logo_fetch_enabled, ai_categorization_enabled, ai_mode, \
          ai_confidence_threshold, updated_at FROM budget_settings WHERE member_id = ?1"),
@@ -395,7 +395,7 @@ pub async fn load_context(
     knowledge_base: Arc<KnowledgeBase>,
     member_id: i64,
     now: DateTime<Utc>,
-) -> sqlx::Result<CategorizationContext> {
+) -> crate::db::Result<CategorizationContext> {
     Ok(CategorizationContext {
         rules: rules_of_member(db, member_id).await?,
         categories_by_slug: categories_by_slug(db, member_id, now).await?,
@@ -409,7 +409,7 @@ pub async fn load_context_on(
     knowledge_base: Arc<KnowledgeBase>,
     member_id: i64,
     now: DateTime<Utc>,
-) -> sqlx::Result<CategorizationContext> {
+) -> crate::db::Result<CategorizationContext> {
     Ok(CategorizationContext {
         rules: rules_of_member(&mut *conn, member_id).await?,
         categories_by_slug: categories_by_slug_on(&mut *conn, member_id, now).await?,

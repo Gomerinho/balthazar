@@ -16,12 +16,12 @@ use zip::{CompressionMethod, ZipWriter};
 use super::Exporting;
 use super::exporters::{self, EXPORTERS, Exporter, GOAL_CHILDREN, GOAL_COLUMNS};
 use super::json::{Cell, JsonWriter, java_instant};
-use crate::db::{AsDbHandle, DbHandle};
+use crate::db::DbHandle;
 
 #[derive(Debug, thiserror::Error)]
 enum ExportError {
     #[error("database: {0}")]
-    Db(#[from] sqlx::Error),
+    Db(#[from] crate::db::Error),
     #[error("write: {0}")]
     Io(#[from] io::Error),
     #[error("zip: {0}")]
@@ -247,7 +247,7 @@ async fn write_goals_json(
     j.start_array(&mut archive.zip)?;
     for goal in exporters::goals(conn, who.member_id).await? {
         let Cell::Int(goal_id) = goal[0] else {
-            return Err(ExportError::Db(sqlx::Error::RowNotFound));
+            return Err(ExportError::Db(crate::db::Error::RowNotFound));
         };
         let out = &mut archive.zip;
         j.start_object(out)?;
@@ -305,7 +305,7 @@ async fn write_csv_entries(
             Exporter::Goals => {
                 for mut goal in exporters::goals(conn, who.member_id).await? {
                     let Cell::Int(goal_id) = goal[0] else {
-                        return Err(ExportError::Db(sqlx::Error::RowNotFound));
+                        return Err(ExportError::Db(crate::db::Error::RowNotFound));
                     };
                     let ids = exporters::goal_account_ids(conn, goal_id)
                         .await?

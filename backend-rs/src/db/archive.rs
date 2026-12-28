@@ -23,8 +23,8 @@ use rusqlite::{Connection, OpenFlags};
 use serde::{Deserialize, Serialize};
 use zeroize::Zeroizing;
 
-use super::sqlite::migrate::{HISTORY_TABLE, migrations};
-use super::sqlite::{SqliteDb, SqliteError};
+use super::migrate::{HISTORY_TABLE, migrations};
+use super::{Db, lock};
 use crate::clock::{Clock, SystemClock};
 use crate::config::{Config, Env};
 use crate::crypto::encryption::CryptoEncryption;
@@ -117,7 +117,7 @@ pub enum ArchiveError {
         source: std::io::Error,
     },
     #[error("SQLite error: {0}")]
-    Sqlite(#[from] SqliteError),
+    Sqlite(#[from] super::Error),
     #[error("SQLite driver error: {0}")]
     Rusqlite(#[from] rusqlite::Error),
     #[error(
@@ -578,7 +578,7 @@ fn latest_migration(conn: &Connection) -> Result<String, ArchiveError> {
 }
 
 fn open_read_only(path: &Path) -> Result<Connection, rusqlite::Error> {
-    super::sqlite::initialize_library();
+    super::initialize_library();
     Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)
 }
 
@@ -835,10 +835,10 @@ pub async fn export_archive(
     // concurrent import cannot swap the database and keys between reads. Filesystems that cannot
     // create or lock `<db>.lock` continue without it.
     let ExportSource::Sqlite(path) = source;
-    if !path.exists() && !super::sqlite::db_lock_path(path).exists() {
+    if !path.exists() && !lock::db_lock_path(path).exists() {
         return Err(ArchiveError::SourceMissing(path.to_path_buf()));
     }
-    let sqlite_lock = super::sqlite::try_lock_db_shared(path)?;
+    let sqlite_lock = lock::try_lock_db_shared(path)?;
     if !path.exists() {
         return Err(ArchiveError::SourceMissing(path.to_path_buf()));
     }
@@ -912,7 +912,7 @@ async fn snapshot_sqlite(source: &Path, snapshot: &Path) -> Result<(), ArchiveEr
         .to_str()
         .ok_or_else(|| corrupt("the scratch path is not valid UTF-8"))?
         .to_owned();
-    let db = SqliteDb::open(source)?;
+    let db = Db::open(source)?;
     let copied = db.with_conn(|conn| {
         conn.execute("VACUUM INTO ?1", [&target])?;
         Ok(())
@@ -1209,7 +1209,7 @@ fn ensure_not_in_use(path: &Path) -> Result<(), ArchiveError> {
         }
         _ => ArchiveError::Rusqlite(e),
     };
-    super::sqlite::initialize_library();
+    super::initialize_library();
     let conn =
         Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_WRITE).map_err(refused)?;
     conn.busy_timeout(INUSE_BUSY_TIMEOUT).map_err(refused)?;
@@ -1261,14 +1261,14 @@ fn check_counts(path: &Path, manifest: &Manifest) -> Result<(), ArchiveError> {
 /// database is opened like the server, brought to this binary's schema and checked.
 async fn verify_staged(db_path: &Path, manifest: &Manifest) -> Result<u64, ArchiveError> {
     check_counts(db_path, manifest)?;
-    let db = SqliteDb::open(db_path)?;
+    let db = Db::open(db_path)?;
     let outcome = check_schema(&db);
     db.close().await;
     outcome?;
     Ok(manifest.table_counts.values().sum())
 }
 
-fn check_schema(db: &SqliteDb) -> Result<(), ArchiveError> {
+fn check_schema(db: &Db) -> Result<(), ArchiveError> {
     db.migrate()?;
     db.verify_schema()?;
     let integrity = db.check_integrity()?;
@@ -1464,7 +1464,7 @@ pub async fn import_archive(
 /// staging directory and verified there. A target that holds users is refused unless `replace`.
 /// The target's `jwt_secret` is left alone.
 ///
-/// Once verified, an exclusive lock on `<db_path>.lock` (shared with [`SqliteDb::open`]) is held
+/// Once verified, an exclusive lock on `<db_path>.lock` (shared with [`Db::open`]) is held
 /// across the final target checks, placement, and any rollback, so the server cannot open the
 /// database mid-import and another import cannot race with it. A target that a running Picsou or
 /// an external SQLite connection has open is refused. The old database and keys move to
@@ -1618,10 +1618,8 @@ pub async fn apply_pending(
         return Ok(None);
     }
     let target = match &config.database {
-        crate::config::DatabaseConfig::Sqlite(crate::config::SqliteTarget::File(path)) => {
-            ImportTarget::Sqlite(path)
-        }
-        crate::config::DatabaseConfig::Sqlite(crate::config::SqliteTarget::InMemory) => {
+        crate::config::DatabaseConfig::File(path) => ImportTarget::Sqlite(path),
+        crate::config::DatabaseConfig::InMemory => {
             return Ok(None);
         }
     };
@@ -1764,10 +1762,10 @@ async fn import_sqlite(
     let rows = verify_staged(&staged_db, &prepared.contents.manifest).await?;
 
     // Hold the exclusive interlock from before target checks through placement and rollback so
-    // startup (`SqliteDb::open`) and concurrent imports stay out until the target is consistent.
-    let _db_lock = match super::sqlite::try_lock_db_exclusive(db_path) {
+    // startup (`Db::open`) and concurrent imports stay out until the target is consistent.
+    let _db_lock = match lock::try_lock_db_exclusive(db_path) {
         Ok(lock) => lock,
-        Err(SqliteError::Locked(_)) => return Err(ArchiveError::InUse(db_path.to_path_buf())),
+        Err(super::Error::Locked(_)) => return Err(ArchiveError::InUse(db_path.to_path_buf())),
         Err(e) => return Err(ArchiveError::Sqlite(e)),
     };
     if !replace && holds_data(db_path) {

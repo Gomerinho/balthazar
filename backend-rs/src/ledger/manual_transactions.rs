@@ -276,7 +276,7 @@ async fn remember_isin(
     account: &Account,
     resolved: &instrument::ResolvedInstrument,
     now: DateTime<Utc>,
-) -> sqlx::Result<()> {
+) -> crate::db::Result<()> {
     let Some(isin) = resolved.isin.as_deref() else {
         return Ok(());
     };

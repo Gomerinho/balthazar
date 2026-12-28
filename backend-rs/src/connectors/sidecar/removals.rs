@@ -102,7 +102,7 @@ impl Removals {
         sign_in: SignIn,
         bank: &'static str,
         member_id: i64,
-    ) -> sqlx::Result<bool> {
+    ) -> crate::db::Result<bool> {
         let _storing = self.storing().await;
         if self.removed_since(sign_in, bank, member_id) {
             tx.rollback().await?;

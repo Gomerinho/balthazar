@@ -621,7 +621,7 @@ impl PriceService {
         ticker: &str,
         from: NaiveDate,
         to: NaiveDate,
-    ) -> sqlx::Result<bool> {
+    ) -> crate::db::Result<bool> {
         // A range that starts after today (an operation dated ahead) has nothing to fetch yet.
         if from > to {
             return Ok(true);
@@ -821,7 +821,7 @@ async fn upsert_snapshot(
     date: NaiveDate,
     price: Decimal,
     now: DateTime<Utc>,
-) -> sqlx::Result<()> {
+) -> crate::db::Result<()> {
     // One atomic statement: a concurrent refresh or backfill writing the same (ticker, date)
     // can no longer fail the second writer on uk_price_snapshot_ticker_date.
     crate::db::query(crate::db::sql!(
@@ -843,7 +843,7 @@ async fn insert_snapshot_if_absent(
     date: NaiveDate,
     price: Decimal,
     now: DateTime<Utc>,
-) -> sqlx::Result<bool> {
+) -> crate::db::Result<bool> {
     let inserted = crate::db::query(crate::db::sql!(
         "INSERT INTO price_snapshot (ticker, date, price_eur, created_at) VALUES (?1, ?2, ?3, ?4) \
          ON CONFLICT (ticker, date) DO NOTHING"
@@ -853,7 +853,6 @@ async fn insert_snapshot_if_absent(
     .bind(price)
     .bind(now)
     .execute(db)
-    .await?
-    .rows_affected();
+    .await?;
     Ok(inserted == 1)
 }

@@ -3,9 +3,9 @@
 
 use std::path::Path;
 
-use crate::config::{DatabaseConfig, Env, SqliteTarget};
+use crate::config::{DatabaseConfig, Env};
+use crate::db::Db;
 use crate::db::archive::{self, ArchiveError, ExportSource, ImportTarget};
-use crate::db::sqlite::SqliteDb;
 
 /// Runs `migrate` or `verify` against the configured database; returns the exit code.
 pub async fn run(command: &str, env: &Env) -> i32 {
@@ -60,8 +60,7 @@ pub async fn run_with_args(command: &str, args: &[String], env: &Env) -> i32 {
         let input = args.iter().find(|a| *a != "--replace").map(Path::new);
         return run_import_archive(database, input.unwrap_or(Path::new("")), replace, env).await;
     }
-    let DatabaseConfig::Sqlite(target) = database;
-    match apply_sqlite(command, &target).await {
+    match apply_sqlite(command, &database).await {
         Ok(()) => 0,
         Err(lines) => {
             eprintln!("Migration command failed; database state was not accepted.");
@@ -82,10 +81,10 @@ fn resolve_database(env: &Env) -> Result<DatabaseConfig, String> {
     DatabaseConfig::parse(raw_url).map_err(|e| e.to_string())
 }
 
-async fn apply_sqlite(command: &str, target: &SqliteTarget) -> Result<(), Vec<String>> {
+async fn apply_sqlite(command: &str, target: &DatabaseConfig) -> Result<(), Vec<String>> {
     let path = match target {
-        SqliteTarget::File(path) => path.clone(),
-        SqliteTarget::InMemory => {
+        DatabaseConfig::File(path) => path.clone(),
+        DatabaseConfig::InMemory => {
             return Err(vec![
                 "Reason: SQLite maintenance commands require a file-backed database URL".to_owned(),
             ]);
@@ -97,7 +96,7 @@ async fn apply_sqlite(command: &str, target: &SqliteTarget) -> Result<(), Vec<St
         ]);
     }
     let command = command.to_owned();
-    let sq = tokio::task::spawn_blocking(move || SqliteDb::open(&path))
+    let sq = tokio::task::spawn_blocking(move || Db::open(&path))
         .await
         .map_err(|e| vec![format!("Reason: blocking SQLite open failed: {e}")])?
         .map_err(|e| vec![format!("Reason: {e}")])?;
@@ -142,10 +141,10 @@ async fn run_export_archive(database: DatabaseConfig, output: &Path, env: &Env) 
         Err(err) => return report_archive_failure(WHAT, &err),
     };
     let outcome = match database {
-        DatabaseConfig::Sqlite(SqliteTarget::File(path)) => {
+        DatabaseConfig::File(path) => {
             archive::export_archive(ExportSource::Sqlite(&path), output, &passphrase, env).await
         }
-        DatabaseConfig::Sqlite(SqliteTarget::InMemory) => {
+        DatabaseConfig::InMemory => {
             eprintln!("{WHAT} failed.");
             eprintln!("Reason: SQLite maintenance commands require a file-backed database URL");
             return 1;
@@ -183,10 +182,8 @@ async fn run_import_archive(
         Err(err) => return report_archive_failure(WHAT, &err),
     };
     let (target, destination) = match &database {
-        DatabaseConfig::Sqlite(SqliteTarget::File(path)) => {
-            (ImportTarget::Sqlite(path), path.display().to_string())
-        }
-        DatabaseConfig::Sqlite(SqliteTarget::InMemory) => {
+        DatabaseConfig::File(path) => (ImportTarget::Sqlite(path), path.display().to_string()),
+        DatabaseConfig::InMemory => {
             eprintln!("{WHAT} failed.");
             eprintln!("Reason: SQLite maintenance commands require a file-backed database URL");
             return 1;

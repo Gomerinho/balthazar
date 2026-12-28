@@ -3,7 +3,6 @@
 use std::collections::BTreeSet;
 use std::time::Duration;
 
-use crate::db::AsDbHandle;
 use crate::db::DbHandle;
 use chrono::{DateTime, NaiveDate, Utc};
 use http::StatusCode;

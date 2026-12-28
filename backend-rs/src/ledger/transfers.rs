@@ -15,7 +15,7 @@ use super::accounts;
 use super::categorize::{self, TRANSFER_SLUG};
 use super::model::{AccountType, CategoryKind, Transaction, TransactionType};
 use super::transactions;
-use crate::db::{AsDbHandle, Db, DbExec, DbTx};
+use crate::db::{Db, DbExec, DbTx};
 use crate::error::AppResult;
 
 /// The least a sync looks back; it goes further when it imported older rows.
@@ -33,7 +33,7 @@ pub async fn pair_all(
     member_id: i64,
     today: NaiveDate,
     now: DateTime<Utc>,
-) -> sqlx::Result<usize> {
+) -> crate::db::Result<usize> {
     let from = NaiveDate::from_ymd_opt(1970, 1, 1).unwrap_or(today);
     pair_then_give_back(db, member_id, from, today, |_, _| true, |_| true, now).await
 }
@@ -48,7 +48,7 @@ async fn pair_then_give_back(
     may_pair: impl Fn(&Transaction, &Transaction) -> bool,
     may_give_back: impl Fn(&Transaction) -> bool,
     now: DateTime<Utc>,
-) -> sqlx::Result<usize> {
+) -> crate::db::Result<usize> {
     let mut tx = db.begin().await?;
     let changed = pair_on(&mut tx, member_id, from, to, may_pair, now).await?;
     super::paypal::leave_paypal_copies_out_of_budget(
@@ -76,7 +76,7 @@ pub async fn pair_between(
     to: NaiveDate,
     may_pair: impl Fn(&Transaction, &Transaction) -> bool,
     now: DateTime<Utc>,
-) -> sqlx::Result<usize> {
+) -> crate::db::Result<usize> {
     let mut tx = db.begin().await?;
     let changed = pair_on(&mut tx, member_id, from, to, may_pair, now).await?;
     tx.commit().await?;
@@ -91,7 +91,7 @@ async fn pair_on(
     to: NaiveDate,
     may_pair: impl Fn(&Transaction, &Transaction) -> bool,
     now: DateTime<Utc>,
-) -> sqlx::Result<usize> {
+) -> crate::db::Result<usize> {
     // Locks the member, which an import does before it writes rows. The accounts and the legs are
     // read after it: they include every rival such an import stored.
     let Some(target) = categorize::categories_by_slug_on(&mut tx.as_handle(), member_id, now)
@@ -275,7 +275,7 @@ fn java_equals_ignore_case(a: &str, b: &str) -> bool {
 pub(crate) async fn transfer_category_ids<'e>(
     db: impl DbExec<'e>,
     ids: &[i64],
-) -> sqlx::Result<HashSet<i64>> {
+) -> crate::db::Result<HashSet<i64>> {
     let found: Vec<i64> = crate::db::query_scalar(crate::db::sql!(
         "SELECT id FROM category WHERE id IN (SELECT value FROM json_each(?1)) AND kind = 'TRANSFER'"
     ))

@@ -12,7 +12,7 @@ use rust_decimal::Decimal;
 
 use crate::db::{self, DbExec, DbFromRow, DbHandle};
 
-use crate::ledger::model::UnknownVariant;
+use crate::db::UnknownVariant;
 pub use crate::ledger::model::{LoanProduct as Product, LoanProvider as Provider};
 
 impl Product {
@@ -110,7 +110,7 @@ pub async fn write(
     provider: Provider,
     loans: &[LoanRecord],
     synced_at: DateTime<Utc>,
-) -> sqlx::Result<()> {
+) -> db::Result<()> {
     let mut written: Vec<i64> = Vec::with_capacity(loans.len());
     for loan in loans {
         let loan_id: i64 = db::query_scalar(db::sql!(
@@ -224,7 +224,7 @@ pub async fn write(
 pub async fn find_by_account<'e>(
     db: impl DbExec<'e>,
     account_id: i64,
-) -> sqlx::Result<Vec<StoredLoan>> {
+) -> db::Result<Vec<StoredLoan>> {
     let mut loans: Vec<StoredLoan> = db::query_as(&format!(
         "SELECT {LOAN_COLUMNS} FROM crowdfunding_loan WHERE account_id = ?1"
     ))
@@ -240,7 +240,7 @@ pub async fn find_one<'e>(
     db: impl DbExec<'e>,
     account_id: i64,
     loan_id: i64,
-) -> sqlx::Result<Option<StoredLoan>> {
+) -> db::Result<Option<StoredLoan>> {
     db::query_as(&format!(
         "SELECT {LOAN_COLUMNS} FROM crowdfunding_loan WHERE account_id = ?1 AND id = ?2"
     ))
@@ -256,7 +256,7 @@ pub async fn instalments<'e>(
     db: impl DbExec<'e>,
     account_id: i64,
     loan_id: Option<i64>,
-) -> sqlx::Result<Vec<StoredInstalment>> {
+) -> db::Result<Vec<StoredInstalment>> {
     db::query_as(&format!(
         "SELECT {INSTALMENT_COLUMNS} FROM crowdfunding_instalment i \
          JOIN crowdfunding_loan l ON l.id = i.loan_id \

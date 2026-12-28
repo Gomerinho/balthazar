@@ -19,7 +19,6 @@ use crate::connectors::sidecar::{
     JobResult, SessionStatusResponse, SidecarClient, SidecarSession, SyncError, SyncJob,
     SyncStrategy, SyncTemplate,
 };
-use crate::db::AsDbHandle;
 use crate::error::{AppError, AppResult};
 use crate::ledger::accounts::{self, NewAccount};
 use crate::ledger::categorize;
@@ -67,7 +66,7 @@ fn template() -> SyncTemplate<Strategy> {
     SyncTemplate::new(BANK, Strategy, true)
 }
 
-pub async fn recover_interrupted_syncs(state: &AppState) -> sqlx::Result<u64> {
+pub async fn recover_interrupted_syncs(state: &AppState) -> crate::db::Result<u64> {
     template().recover_interrupted(state).await
 }
 
@@ -866,7 +865,7 @@ async fn migrate_accounts_per_loan(
                     .bind(&funded)
                     .bind(i64::try_from(funded.len()).unwrap_or(i64::MAX));
             }
-            goals += query.execute(&mut *conn).await?.rows_affected();
+            goals += query.execute(&mut *conn).await?;
         }
     }
     let dropped = u64::try_from(linked).unwrap_or(0).saturating_sub(goals);
@@ -899,8 +898,7 @@ async fn migrate_accounts_per_loan(
         .bind(account.id)
         .bind(account.hidden)
         .execute(&mut *conn)
-        .await?
-        .rows_affected();
+        .await?;
         // Only while still the connector's: an account turned manual (or given another external
         // id) since it was read is the member's; the import then fails and rolls back rather than
         // leave the account counted twice.
@@ -912,8 +910,7 @@ async fn migrate_accounts_per_loan(
         .bind(member_id)
         .bind(account.external_account_id.as_deref())
         .execute(&mut *conn)
-        .await?
-        .rows_affected();
+        .await?;
         if deleted == 0 {
             return Err(error(
                 SidecarErrorCode::InvalidData,

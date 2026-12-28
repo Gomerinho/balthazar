@@ -385,7 +385,7 @@ pub trait SavingsAutoConfig: Send + Sync {
         conn: &mut DbHandle<'_>,
         account_id: i64,
         account_type: AccountType,
-    ) -> sqlx::Result<bool>;
+    ) -> crate::db::Result<bool>;
 }
 
 /// SavingsAutoConfigService itself: the legal product, rate (RegulatedRates, NET) and ceiling of
@@ -400,7 +400,7 @@ impl SavingsAutoConfig for RegulatedSavingsDefaults {
         conn: &mut DbHandle<'_>,
         account_id: i64,
         account_type: AccountType,
-    ) -> sqlx::Result<bool> {
+    ) -> crate::db::Result<bool> {
         let (product, rate, ceiling) = match account_type {
             AccountType::LivretA => ("LIVRET_A", "2.40", "22950.00"),
             AccountType::Ldds => ("LDDS", "2.40", "12000.00"),
@@ -419,8 +419,7 @@ impl SavingsAutoConfig for RegulatedSavingsDefaults {
         .bind(decimal(rate))
         .bind(decimal(ceiling))
         .execute(conn)
-        .await?
-        .rows_affected();
+        .await?;
         Ok(inserted > 0)
     }
 }

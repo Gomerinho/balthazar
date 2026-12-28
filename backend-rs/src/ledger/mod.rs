@@ -69,7 +69,7 @@ impl Ledger {
     }
 
     /// The merchant knowledge base, loaded once (MerchantKnowledgeBase's @PostConstruct).
-    pub async fn knowledge_base(&self, db: &Db) -> sqlx::Result<Arc<KnowledgeBase>> {
+    pub async fn knowledge_base(&self, db: &Db) -> crate::db::Result<Arc<KnowledgeBase>> {
         self.knowledge_base
             .get_or_try_init(|| async { KnowledgeBase::load(db).await.map(Arc::new) })
             .await
@@ -80,7 +80,7 @@ impl Ledger {
     pub async fn knowledge_base_on(
         &self,
         conn: &mut crate::db::DbHandle<'_>,
-    ) -> sqlx::Result<Arc<KnowledgeBase>> {
+    ) -> crate::db::Result<Arc<KnowledgeBase>> {
         self.knowledge_base
             .get_or_try_init(|| async { KnowledgeBase::load_on(conn).await.map(Arc::new) })
             .await

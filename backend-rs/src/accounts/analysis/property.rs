@@ -29,7 +29,7 @@ pub async fn visible_property_debt(
     batch: &ValuationBatch,
     member_id: i64,
     today: NaiveDate,
-) -> sqlx::Result<PropertyDebt> {
+) -> crate::db::Result<PropertyDebt> {
     let mut gross_total = Decimal::ZERO;
     let mut debt_total = Decimal::ZERO;
     let mut by_account = HashMap::new();
@@ -70,7 +70,7 @@ async fn loans_for(
     property: &Account,
     member_id: i64,
     today: NaiveDate,
-) -> sqlx::Result<Decimal> {
+) -> crate::db::Result<Decimal> {
     let debts = liabilities::debts_linked_to(&mut *conn, property.id).await?;
     if debts.is_empty() {
         return Ok(Decimal::ZERO);

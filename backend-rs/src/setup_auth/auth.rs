@@ -14,7 +14,6 @@ use crate::AppState;
 use crate::auth::cookies::{self, Cookies};
 use crate::auth::jwt::TokenType;
 use crate::auth::{AppUser, Auth, Role, password, persistent, users};
-use crate::db::AsDbHandle;
 use crate::error::{AppError, AppResult, Problem};
 use crate::http::client_ip::ClientIp;
 use crate::http::json::{Errors, Json, Path, Validate, null_as_false};

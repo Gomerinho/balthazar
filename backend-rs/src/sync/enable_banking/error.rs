@@ -58,8 +58,8 @@ impl From<AppError> for EbError {
     }
 }
 
-impl From<sqlx::Error> for EbError {
-    fn from(error: sqlx::Error) -> Self {
+impl From<crate::db::Error> for EbError {
+    fn from(error: crate::db::Error) -> Self {
         Self::Other(error.into())
     }
 }

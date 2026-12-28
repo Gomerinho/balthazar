@@ -404,7 +404,7 @@ pub(super) async fn fill(
     today: NaiveDate,
     zone: Tz,
     now: DateTime<Utc>,
-) -> sqlx::Result<u64> {
+) -> crate::db::Result<u64> {
     let Some(first) = days.keys().next().copied() else {
         return Ok(0);
     };
@@ -478,7 +478,7 @@ pub(super) async fn rebuild(
     today: NaiveDate,
     zone: Tz,
     now: DateTime<Utc>,
-) -> sqlx::Result<u64> {
+) -> crate::db::Result<u64> {
     let checked = curve(operations, records, today)
         .and_then(|curve| refusal(&curve, account.current_balance).map_or(Ok(curve), Err));
     match checked {

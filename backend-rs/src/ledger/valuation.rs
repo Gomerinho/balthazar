@@ -89,7 +89,7 @@ pub struct ValuationBatch {
 }
 
 impl ValuationBatch {
-    pub async fn load(conn: &mut DbHandle<'_>, accounts: &[Account]) -> sqlx::Result<Self> {
+    pub async fn load(conn: &mut DbHandle<'_>, accounts: &[Account]) -> crate::db::Result<Self> {
         if accounts.is_empty() {
             return Ok(Self::default());
         }
@@ -282,7 +282,7 @@ pub async fn valuation(
     prices: &dyn PriceRead,
     account: &Account,
     today: NaiveDate,
-) -> sqlx::Result<Valuation> {
+) -> crate::db::Result<Valuation> {
     match account.account_type {
         AccountType::Loan => {
             let debt = liabilities::debt_of_account(&mut *conn, account.id).await?;
@@ -808,7 +808,7 @@ pub async fn quotes_for(
 /// What valuing the account and rebuilding its manual ledger read, as the database has them
 /// now: the rate of its currency and of each currency its rows were entered in, its own ticker
 /// and the quotes of its holdings. For PriceRead::prefetch, before a write on it opens.
-pub async fn needs_of(conn: &mut DbHandle<'_>, account: &Account) -> sqlx::Result<PriceNeeds> {
+pub async fn needs_of(conn: &mut DbHandle<'_>, account: &Account) -> crate::db::Result<PriceNeeds> {
     let holdings = holdings::find_by_account(&mut *conn, account.id).await?;
     let mut needs = PriceNeeds::of(account, &holdings);
     for currency in transactions::native_currencies(&mut *conn, account.id).await? {
@@ -825,7 +825,7 @@ pub async fn needs_of_external(
     conn: &mut DbHandle<'_>,
     member_id: i64,
     external_id: &str,
-) -> sqlx::Result<PriceNeeds> {
+) -> crate::db::Result<PriceNeeds> {
     match accounts::find_by_external_id_and_member(&mut *conn, external_id, member_id).await? {
         Some(account) => needs_of(conn, &account).await,
         None => Ok(PriceNeeds::default()),
@@ -839,7 +839,7 @@ pub async fn needs_of_external(
 pub async fn account_needs_of_member(
     conn: &mut DbHandle<'_>,
     member_id: i64,
-) -> sqlx::Result<PriceNeeds> {
+) -> crate::db::Result<PriceNeeds> {
     let stored: Vec<(String, Option<String>)> = crate::db::query_as(crate::db::sql!(
         "SELECT DISTINCT a.currency, a.ticker FROM account a \
          WHERE a.member_id = ?1 AND a.deleted_at IS NULL AND a.external_account_id IS NOT NULL"
@@ -863,7 +863,7 @@ pub async fn account_needs_of_member(
 pub async fn currency_needs_of_account(
     conn: &mut DbHandle<'_>,
     account: &Account,
-) -> sqlx::Result<PriceNeeds> {
+) -> crate::db::Result<PriceNeeds> {
     let currencies: Vec<String> = crate::db::query_scalar(crate::db::sql!(
         "SELECT DISTINCT native_currency FROM \"transaction\" \
          WHERE account_id = ?1 AND native_currency IS NOT NULL"
@@ -885,7 +885,7 @@ pub async fn currency_needs_of_account(
 pub async fn currency_needs_of_member(
     conn: &mut DbHandle<'_>,
     member_id: i64,
-) -> sqlx::Result<PriceNeeds> {
+) -> crate::db::Result<PriceNeeds> {
     let currencies: Vec<String> = crate::db::query_scalar(crate::db::sql!(
         "SELECT DISTINCT a.currency FROM account a WHERE a.member_id = ?1 \
          UNION SELECT DISTINCT t.native_currency FROM \"transaction\" t \
@@ -908,7 +908,7 @@ pub async fn live_balance_eur(
     prices: &dyn PriceRead,
     account: &Account,
     today: NaiveDate,
-) -> sqlx::Result<Decimal> {
+) -> crate::db::Result<Decimal> {
     Ok(valuation(conn, prices, account, today).await?.live_eur)
 }
 
@@ -918,7 +918,7 @@ pub async fn signed_live_balance_eur(
     prices: &dyn PriceRead,
     account: &Account,
     today: NaiveDate,
-) -> sqlx::Result<Decimal> {
+) -> crate::db::Result<Decimal> {
     let value = live_balance_eur(conn, prices, account, today).await?;
     Ok(if account.account_type == AccountType::Loan {
         -value
@@ -934,7 +934,7 @@ pub async fn cost_from_lines(
     conn: &mut DbHandle<'_>,
     account_id: i64,
     balance_eur: Decimal,
-) -> sqlx::Result<Decimal> {
+) -> crate::db::Result<Decimal> {
     let lines = holdings::find_by_account(conn, account_id).await?;
     let paid = |h: &AccountHolding| {
         provider_cost_basis_eur(h).or(h.average_buy_in.map(|price| price * h.quantity))
@@ -951,7 +951,7 @@ pub async fn invested_amount(
     prices: &dyn PriceRead,
     account: &Account,
     today: NaiveDate,
-) -> sqlx::Result<Decimal> {
+) -> crate::db::Result<Decimal> {
     Ok(valuation(conn, prices, account, today).await?.invested_eur)
 }
 
@@ -970,7 +970,7 @@ pub async fn upsert_snapshot(
     account: &Account,
     balance_eur: Decimal,
     date: NaiveDate,
-) -> sqlx::Result<BalanceSnapshot> {
+) -> crate::db::Result<BalanceSnapshot> {
     let invested = invested_amount(&mut *conn, ctx.prices, account, ctx.today).await?;
     snapshots::upsert(conn, account.id, balance_eur, invested, date, ctx.now).await
 }
@@ -981,7 +981,7 @@ pub async fn prefetch_for(
     prices: &dyn PriceRead,
     account: &Account,
     today: NaiveDate,
-) -> sqlx::Result<()> {
+) -> crate::db::Result<()> {
     let needs = needs_of(conn, account).await?;
     prices.prefetch(&needs, today).await;
     Ok(())
@@ -996,7 +996,7 @@ pub async fn refresh_today_point(
     prices: &dyn PriceRead,
     account: &Account,
     today: NaiveDate,
-) -> sqlx::Result<()> {
+) -> crate::db::Result<()> {
     let ticker = account.ticker.as_deref();
     let rate = prices.to_eur_if_known(Decimal::ONE, &account.currency, ticker, today);
     if rate.await.is_none() {
@@ -1054,7 +1054,7 @@ async fn statement_invested(
     account: &Account,
     balance_eur: Decimal,
     date: NaiveDate,
-) -> sqlx::Result<Option<Decimal>> {
+) -> crate::db::Result<Option<Decimal>> {
     if matches!(
         account.account_type,
         AccountType::Loan | AccountType::PeerLoan
@@ -1116,7 +1116,7 @@ pub async fn upsert_synced_snapshot(
     account: &Account,
     native_balance: Decimal,
     date: NaiveDate,
-) -> sqlx::Result<()> {
+) -> crate::db::Result<()> {
     let ticker = account.ticker.as_deref();
     let eur = ctx
         .prices
@@ -1143,7 +1143,7 @@ pub async fn upsert_snapshot_from_native(
     account: &Account,
     native_balance: Decimal,
     date: NaiveDate,
-) -> sqlx::Result<BalanceSnapshot> {
+) -> crate::db::Result<BalanceSnapshot> {
     write_from_native(conn, ctx, account, native_balance, date, None).await
 }
 
@@ -1157,7 +1157,7 @@ pub async fn upsert_statement_from_native(
     account: &Account,
     native_balance: Decimal,
     date: NaiveDate,
-) -> sqlx::Result<BalanceSnapshot> {
+) -> crate::db::Result<BalanceSnapshot> {
     write_from_native(conn, ctx, account, native_balance, date, Some(zone)).await
 }
 
@@ -1168,7 +1168,7 @@ async fn write_from_native(
     native_balance: Decimal,
     date: NaiveDate,
     statement_zone: Option<Tz>,
-) -> sqlx::Result<BalanceSnapshot> {
+) -> crate::db::Result<BalanceSnapshot> {
     let eur = ctx
         .prices
         .to_eur(
@@ -1198,7 +1198,7 @@ async fn store_from_native(
     eur: Decimal,
     date: NaiveDate,
     statement_zone: Option<Tz>,
-) -> sqlx::Result<BalanceSnapshot> {
+) -> crate::db::Result<BalanceSnapshot> {
     let invested = match statement_zone {
         Some(zone) => statement_invested(&mut *conn, ctx, zone, account, eur, date).await?,
         None => None,

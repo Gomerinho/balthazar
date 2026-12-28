@@ -5,7 +5,6 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::db::AsDbHandle;
 use crate::db::Db;
 use async_trait::async_trait;
 use chrono::{DateTime, Days, Months, NaiveDate, Utc};
@@ -49,8 +48,7 @@ impl AppSettings for SqlAppSettings {
         .bind(expected)
         .bind(value)
         .execute(&self.0)
-        .await?
-        .rows_affected())
+        .await?)
     }
 
     async fn upsert(&self, key: &str, value: &str) -> AppResult<()> {
@@ -166,8 +164,7 @@ pub async fn price_fx_cleanup(state: &AppState, settings: &dyn AppSettings) -> A
     );
     let purged = crate::db::query(crate::db::sql!("DELETE FROM price_snapshot"))
         .execute(&state.db)
-        .await?
-        .rows_affected();
+        .await?;
     state.market.prices().clear_cache();
     if settings
         .compare_and_set(FX_CLEANUP_FLAG, "false", "true")
@@ -205,8 +202,7 @@ pub async fn schedule_security_profile_recheck(state: &AppState) -> AppResult<u6
     ))
     .bind(PROFILE_RECHECK_FLAG)
     .execute(&mut tx)
-    .await?
-    .rows_affected();
+    .await?;
     if claimed == 0 {
         tx.rollback().await?;
         return Ok(0);
@@ -289,8 +285,7 @@ pub async fn schedule_isin_share_profile_recheck(state: &AppState) -> AppResult<
     ))
     .bind(ISIN_SHARE_RECHECK_FLAG)
     .execute(&mut tx)
-    .await?
-    .rows_affected();
+    .await?;
     if claimed == 0 {
         tx.rollback().await?;
         return Ok(0);
@@ -309,8 +304,7 @@ pub async fn schedule_isin_share_profile_recheck(state: &AppState) -> AppResult<
     ))
     .bind(due)
     .execute(&mut tx)
-    .await?
-    .rows_affected();
+    .await?;
 
     tx.commit().await?;
     if marked > 0 {
@@ -457,8 +451,7 @@ async fn apply_repair(
     .bind(&resolved.name)
     .bind(isin)
     .execute(&mut tx)
-    .await?
-    .rows_affected();
+    .await?;
 
     if updated == 0 {
         tx.commit().await?;

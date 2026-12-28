@@ -12,7 +12,7 @@ use regex::Regex;
 use rust_decimal::Decimal;
 
 use crate::connectors::seams::{ScpiFundOutcome, ScpiFunds, ScpiProvider, SyncedFund};
-use crate::db::{self, AsDbHandle, DbExec, DbFromRow, DbHandle};
+use crate::db::{self, DbExec, DbFromRow, DbHandle};
 use crate::error::{AppError, AppResult};
 use crate::ledger::accounts::{self, NewAccount};
 use crate::ledger::decimal::{HALF_UP, set_scale};
@@ -131,7 +131,7 @@ async fn position_by_code<'e>(
     member_id: i64,
     provider: ScpiProvider,
     code: &str,
-) -> sqlx::Result<Option<Position>> {
+) -> db::Result<Option<Position>> {
     let column = code_column(provider);
     db::query_as(&format!(
         "SELECT {POSITION_COLUMNS} FROM scpi_position p WHERE p.member_id = ?1 AND p.{column} = ?2"
@@ -146,7 +146,7 @@ async fn position_by_account<'e>(
     db: impl DbExec<'e>,
     account_id: i64,
     member_id: i64,
-) -> sqlx::Result<Option<Position>> {
+) -> db::Result<Option<Position>> {
     db::query_as(&format!(
         "SELECT {POSITION_COLUMNS} FROM scpi_position p WHERE p.account_id = ?1 AND p.member_id = ?2"
     ))
@@ -161,7 +161,7 @@ async fn linked_positions(
     conn: &mut DbHandle<'_>,
     member_id: i64,
     provider: ScpiProvider,
-) -> sqlx::Result<Vec<(Position, String)>> {
+) -> db::Result<Vec<(Position, String)>> {
     let column = code_column(provider);
     let positions: Vec<Position> = db::query_as(&format!(
         "SELECT {POSITION_COLUMNS} FROM scpi_position p JOIN account a ON a.id = p.account_id \
@@ -197,7 +197,7 @@ async fn save_position<'e>(
     db: impl DbExec<'e>,
     position: &mut Position,
     now: DateTime<Utc>,
-) -> sqlx::Result<()> {
+) -> db::Result<()> {
     match position.id {
         Some(id) => {
             db::query(
@@ -291,7 +291,7 @@ async fn fund_row<'e>(
     provider: ScpiProvider,
     code: &str,
     label: Option<&str>,
-) -> sqlx::Result<FundRow> {
+) -> db::Result<FundRow> {
     let found: Option<FundRow> = db::query_as(db::sql!(
         "SELECT id, fund_code, label, ignored, last_seen_at FROM scpi_provider_fund \
          WHERE member_id = ?1 AND provider = ?2 AND fund_code = ?3"
@@ -321,7 +321,7 @@ async fn save_fund_row<'e>(
     row: &FundRow,
     outcome: ScpiFundOutcome,
     synced_at: DateTime<Utc>,
-) -> sqlx::Result<()> {
+) -> db::Result<()> {
     match row.id {
         Some(id) => {
             db::query(db::sql!(
@@ -561,15 +561,7 @@ impl ScpiFunds for RecordedScpiFunds {
             save_fund_row(&mut *conn, member_id, provider, &row, outcome, synced_at).await?;
             outcomes.push((fund.fund_code.clone(), outcome));
         }
-        report_missing(
-            &mut conn.as_handle(),
-            member_id,
-            provider,
-            &listed,
-            synced_at,
-            &mut outcomes,
-        )
-        .await?;
+        report_missing(conn, member_id, provider, &listed, synced_at, &mut outcomes).await?;
         Ok(outcomes)
     }
 
@@ -582,9 +574,7 @@ impl ScpiFunds for RecordedScpiFunds {
         now: DateTime<Utc>,
     ) -> AppResult<usize> {
         let mut closed = 0;
-        for (mut position, _) in
-            linked_positions(&mut conn.as_handle(), member_id, provider).await?
-        {
+        for (mut position, _) in linked_positions(conn, member_id, provider).await? {
             let Some(code) = position.fund_code(provider).map(str::to_owned) else {
                 continue;
             };

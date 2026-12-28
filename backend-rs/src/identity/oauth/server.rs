@@ -197,7 +197,7 @@ async fn consented_scopes(
     state: &AppState,
     client: &RegisteredClient,
     principal: &str,
-) -> Result<Option<Vec<String>>, sqlx::Error> {
+) -> Result<Option<Vec<String>>, crate::db::Error> {
     let authorities: Option<String> = crate::db::query_scalar(
         crate::db::sql!("SELECT authorities FROM oauth2_authorization_consent WHERE registered_client_id = ?1 AND principal_name = ?2"),
     )
@@ -763,8 +763,7 @@ pub async fn token(
     .bind((!scopes.is_empty()).then(|| scopes.join(",")))
     .bind(&found.authorization_code_metadata)
     .execute(&state.db)
-    .await?
-    .rows_affected();
+    .await?;
     if redeemed != 1 {
         return Ok(invalid_grant());
     }

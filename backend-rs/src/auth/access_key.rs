@@ -35,7 +35,10 @@ struct KeyRow {
     revoked_at: Option<DateTime<Utc>>,
 }
 
-pub async fn validate(state: &AppState, raw: &str) -> Result<Option<ResolvedKey>, sqlx::Error> {
+pub async fn validate(
+    state: &AppState,
+    raw: &str,
+) -> Result<Option<ResolvedKey>, crate::db::Error> {
     if raw.len() != FULL_LENGTH || !raw.starts_with(PREFIX) || !raw.is_char_boundary(PREFIX_LENGTH)
     {
         return Ok(None);

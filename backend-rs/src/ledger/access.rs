@@ -18,7 +18,7 @@ const FULL_SHARE: Decimal = Decimal::ONE_HUNDRED;
 pub async fn ownerships_of_account<'e>(
     db: impl DbExec<'e>,
     account_id: i64,
-) -> sqlx::Result<Vec<AccountOwnership>> {
+) -> crate::db::Result<Vec<AccountOwnership>> {
     crate::db::query_as(
         crate::db::sql!("SELECT id, account_id, member_id, share_percent FROM account_ownership WHERE account_id = ?1 ORDER BY id"),
     )
@@ -30,7 +30,7 @@ pub async fn ownerships_of_account<'e>(
 pub async fn ownerships_of_accounts<'e>(
     db: impl DbExec<'e>,
     account_ids: &[i64],
-) -> sqlx::Result<Vec<AccountOwnership>> {
+) -> crate::db::Result<Vec<AccountOwnership>> {
     crate::db::query_as(
         crate::db::sql!("SELECT id, account_id, member_id, share_percent FROM account_ownership WHERE account_id IN (SELECT value FROM json_each(?1)) \
          ORDER BY id"),
@@ -43,7 +43,7 @@ pub async fn ownerships_of_accounts<'e>(
 pub async fn ownerships_of_member<'e>(
     db: impl DbExec<'e>,
     member_id: i64,
-) -> sqlx::Result<Vec<AccountOwnership>> {
+) -> crate::db::Result<Vec<AccountOwnership>> {
     crate::db::query_as(
         crate::db::sql!("SELECT id, account_id, member_id, share_percent FROM account_ownership WHERE member_id = ?1 ORDER BY id"),
     )
@@ -56,7 +56,7 @@ pub async fn ownerships_of_member<'e>(
 pub async fn co_owned_account_ids<'e>(
     db: impl DbExec<'e>,
     member_id: i64,
-) -> sqlx::Result<Vec<i64>> {
+) -> crate::db::Result<Vec<i64>> {
     crate::db::query_scalar(crate::db::sql!(
         "SELECT account_id FROM account_ownership WHERE member_id = ?1 ORDER BY id"
     ))
@@ -68,21 +68,20 @@ pub async fn co_owned_account_ids<'e>(
 pub async fn delete_ownerships_of_account<'e>(
     db: impl DbExec<'e>,
     account_id: i64,
-) -> sqlx::Result<u64> {
-    Ok(crate::db::query(crate::db::sql!(
+) -> crate::db::Result<u64> {
+    crate::db::query(crate::db::sql!(
         "DELETE FROM account_ownership WHERE account_id = ?1"
     ))
     .bind(account_id)
     .execute(db)
-    .await?
-    .rows_affected())
+    .await
 }
 
 /// Accounts the member owns, plus the live ones they hold a share of, in creation order.
 pub async fn readable_accounts(
     conn: &mut DbHandle<'_>,
     member_id: i64,
-) -> sqlx::Result<Vec<Account>> {
+) -> crate::db::Result<Vec<Account>> {
     let owned = accounts::find_all_by_member(&mut *conn, member_id).await?;
     let co_owned = co_owned_account_ids(&mut *conn, member_id).await?;
     if co_owned.is_empty() {
@@ -105,7 +104,7 @@ pub async fn readable_accounts(
 pub async fn readable_account_ids(
     conn: &mut DbHandle<'_>,
     member_id: i64,
-) -> sqlx::Result<Vec<i64>> {
+) -> crate::db::Result<Vec<i64>> {
     Ok(readable_accounts(conn, member_id)
         .await?
         .into_iter()
@@ -119,7 +118,7 @@ pub async fn share_for<'e>(
     db: impl DbExec<'e>,
     account: &Account,
     member_id: i64,
-) -> sqlx::Result<Decimal> {
+) -> crate::db::Result<Decimal> {
     let rows = ownerships_of_account(db, account.id).await?;
     Ok(share_from(&rows, account, member_id))
 }
@@ -129,7 +128,7 @@ pub async fn shares_for<'e>(
     db: impl DbExec<'e>,
     accounts: &[Account],
     member_id: i64,
-) -> sqlx::Result<HashMap<i64, Decimal>> {
+) -> crate::db::Result<HashMap<i64, Decimal>> {
     shares_by(db, accounts, |_| member_id).await
 }
 
@@ -138,7 +137,7 @@ pub(crate) async fn shares_by<'e>(
     db: impl DbExec<'e>,
     accounts: &[Account],
     member: impl Fn(&Account) -> i64,
-) -> sqlx::Result<HashMap<i64, Decimal>> {
+) -> crate::db::Result<HashMap<i64, Decimal>> {
     if accounts.is_empty() {
         return Ok(HashMap::new());
     }
@@ -221,7 +220,7 @@ pub async fn is_readable(
     conn: &mut DbHandle<'_>,
     account_id: i64,
     member_id: i64,
-) -> sqlx::Result<bool> {
+) -> crate::db::Result<bool> {
     let Some(account) = accounts::find_by_id(&mut *conn, account_id).await? else {
         return Ok(false);
     };

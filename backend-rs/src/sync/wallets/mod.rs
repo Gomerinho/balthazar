@@ -33,7 +33,6 @@ pub use self::response::AccountResponse;
 pub use self::service::{DEFAULT_LOGO_KEY, ResyncSummary, remove_wallet, resync_all};
 use crate::AppState;
 use crate::auth::Auth;
-use crate::db::AsDbHandle;
 use crate::error::{AppError, AppResult};
 use crate::http::json::{Path, read_json};
 use crate::ledger::sync_values::java_trim;

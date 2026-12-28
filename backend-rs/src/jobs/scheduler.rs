@@ -18,7 +18,7 @@ pub const SECURITY_PROFILE_BATCH: usize = 40;
 /// Max dividend histories refreshed in one weekly pass (one chart call per ticker).
 pub const DIVIDEND_HISTORY_BATCH: usize = 40;
 
-async fn member_ids(state: &AppState) -> sqlx::Result<Vec<i64>> {
+async fn member_ids(state: &AppState) -> crate::db::Result<Vec<i64>> {
     crate::db::query_scalar(crate::db::sql!(
         "SELECT id FROM family_member ORDER BY created_at ASC"
     ))
@@ -372,6 +372,6 @@ pub fn run_60s_cleanups(state: &AppState) {
 }
 
 /// Every 300 s: marks Natixis sync jobs stuck in QUEUED/RUNNING past their stale threshold as failed.
-pub async fn run_300s_stale_recovery(state: &AppState) -> sqlx::Result<u64> {
+pub async fn run_300s_stale_recovery(state: &AppState) -> crate::db::Result<u64> {
     crate::connectors::natixis::recover_stale_syncs(state).await
 }

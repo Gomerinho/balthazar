@@ -3,7 +3,6 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
-use crate::db::AsDbHandle;
 use crate::db::DbHandle;
 use chrono::{DateTime, Duration, Utc};
 use rust_decimal::Decimal;
@@ -514,7 +513,7 @@ async fn ask_first(
     member_id: i64,
     accounts: &[Categorized],
     transactions: &HashMap<&'static str, Vec<Transaction>>,
-) -> sqlx::Result<()> {
+) -> crate::db::Result<()> {
     let mut needs =
         valuation::currency_needs_of_member(&mut state.db.pool_handle(), member_id).await?;
     for categorized in accounts {

@@ -111,7 +111,7 @@ pins that.
 - `backend-rs/src/accounts/analysis/profiles.rs` — `RefreshRunner::trigger` ticker set
 - `backend-rs/src/jobs/scheduler.rs` — `refresh_security_profiles`, the weekly retry
 - `backend-rs/migrations/V157__account_tracked_isin.sql`,
-  `backend-rs/src/db/sqlite/migrations/V4__account_tracked_isin.sql`
+  `backend-rs/src/db/migrations/V4__account_tracked_isin.sql`
 
 ### Flow
 

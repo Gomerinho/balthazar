@@ -9,7 +9,7 @@ use serde::Serialize;
 use serde_json::{Value, json};
 
 use crate::AppState;
-use crate::db::{AsDbHandle, DbExec, DbFromRow, DbHandle};
+use crate::db::{DbExec, DbFromRow, DbHandle};
 use crate::error::{AppError, AppResult};
 use crate::ledger::decimal::{HALF_UP, divide, set_scale};
 use crate::ledger::model::{
@@ -397,7 +397,7 @@ fn additive_sqm(
 async fn load_metadata<'e>(
     db: impl DbExec<'e>,
     account_id: i64,
-) -> sqlx::Result<Option<FullMetadata>> {
+) -> crate::db::Result<Option<FullMetadata>> {
     crate::db::query_as::<FullMetadata>(crate::db::sql!(
         "SELECT id, member_id, account_id, purchase_price, agency_fees, notary_fees, works_cost, \
          property_type, address, postal_code, city, country, insee_code, latitude, longitude, \
@@ -758,7 +758,7 @@ async fn persist_geocode(
     m: &FullMetadata,
     geo: &GeocodePersist,
     now: chrono::DateTime<chrono::Utc>,
-) -> sqlx::Result<()> {
+) -> crate::db::Result<()> {
     crate::db::query(crate::db::sql!(
         "UPDATE real_estate_metadata SET \
            insee_code = ?2, latitude = ?3, longitude = ?4, ban_id = ?5, \
