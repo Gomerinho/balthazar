@@ -9,22 +9,50 @@ import { Key, ShieldCheck, ShieldSlash } from '@phosphor-icons/react'
 import { CardHeader } from '@/components/shared/CardHeader'
 import { useMfaStatus } from '@/features/mfa/hooks'
 import { ActionRow } from './ActionRow'
+import { ChangePasswordDialog } from './ChangePasswordDialog'
 import { MfaDisableDialog } from './MfaDisableDialog'
 import { MfaEnrollDialog } from './MfaEnrollDialog'
 import { RecoveryCodesDialog } from './RecoveryCodesDialog'
 import { SessionsList } from './SessionsList'
 
-/** Security: the two-factor authentication, and the devices that stay signed in, one card each. */
+/**
+ * Security: the password, the two-factor authentication, and the devices that stay signed in, one
+ * card each.
+ */
 export function SecuritySection() {
   const { t } = useTranslation()
   return (
     <div className="flex flex-col gap-6">
+      <PasswordCard />
       <TwoFactorCard />
       <Card padding={5}>
         <CardHeader title={t('settings.sessions')} help={t('settings.sessionsDescription')} />
         <SessionsList />
       </Card>
     </div>
+  )
+}
+
+function PasswordCard() {
+  const { t } = useTranslation()
+  const [open, setOpen] = useState(false)
+
+  return (
+    <Card padding={5}>
+      <CardHeader title={t('auth.password')} />
+      <div className="@container">
+        <ActionRow label={t('settings.password.change')} description={t('settings.password.hint')}>
+          <Button
+            label={t('settings.password.submit')}
+            variant="secondary"
+            size="sm"
+            onClick={() => setOpen(true)}
+            className="picsou-touch-hit"
+          />
+        </ActionRow>
+      </div>
+      <ChangePasswordDialog open={open} onOpenChange={setOpen} />
+    </Card>
   )
 }
 

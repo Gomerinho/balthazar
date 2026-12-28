@@ -53,7 +53,8 @@ Sections:
   account, then, for an administrator, the daily sync times, set here only, on a 24-hour clock
   whatever the browser's habit, in the server's time zone named as a person reads it ("Paris
   (Central European Time)", not `Europe/Paris`).
-- **Security** (`security/SecuritySection.tsx`): two-factor authentication with one primary button, « Activer la double
+- **Security** (`security/SecuritySection.tsx`): the password change
+  (`ChangePasswordDialog.tsx`), two-factor authentication with one primary button, « Activer la double
   authentification », and the devices kept signed in, each signed out from its own row
   (`SessionsList.tsx`; « Déconnecter les autres appareils » appears only once two or more other
   devices are listed, since one is its own row's button; dates follow the member's date format). On the desktop app, the administrator's app lock comes first

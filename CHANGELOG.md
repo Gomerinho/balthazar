@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Settings → Security → Change password.**
+
 ### Removed
 
 - **German and Spanish.** The app speaks French and English.

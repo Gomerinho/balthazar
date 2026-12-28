@@ -3075,6 +3075,16 @@
     "themeLight": "Clair",
     "themeDark": "Sombre",
     "themeSystem": "Système",
+    "password": {
+      "change": "Changer le mot de passe",
+      "hint": "Vos autres appareils seront déconnectés.",
+      "description": "Vos autres appareils seront déconnectés. Vous restez connecté dans ce navigateur, jusqu'à sa fermeture.",
+      "submit": "Changer",
+      "new": "Nouveau mot de passe",
+      "confirm": "Confirmer le nouveau mot de passe",
+      "wrongCurrent": "Le mot de passe actuel est incorrect.",
+      "changed": "Mot de passe changé"
+    },
     "currentPassword": "Mot de passe actuel",
     "dateFormat": "Format de date",
     "dateFormatLocale": "Localisé",

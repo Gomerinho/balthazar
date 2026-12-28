@@ -3075,6 +3075,16 @@
     "themeLight": "Light",
     "themeDark": "Dark",
     "themeSystem": "System",
+    "password": {
+      "change": "Change password",
+      "hint": "Your other devices will be signed out.",
+      "description": "Your other devices will be signed out. You stay signed in on this browser until you close it.",
+      "submit": "Change",
+      "new": "New password",
+      "confirm": "Confirm new password",
+      "wrongCurrent": "The current password is incorrect.",
+      "changed": "Password changed"
+    },
     "currentPassword": "Current password",
     "dateFormat": "Date format",
     "dateFormatLocale": "Localized",
