@@ -47,26 +47,16 @@ export function visibleSections(access: SectionAccess): SettingsSection[] {
   return SETTINGS_SECTIONS.filter((section) => !section.admin || access.isAdmin)
 }
 
-/** The re-authentications an export asks for: they return to Space and system, where it is. */
-const EXPORT_RESUMES = new Set(['export', 'archive'])
-
 /**
  * The section an address asks for, if this member may open it; null when it names none, or one this
- * member may not open, which shows the list of sections. A return from a sign-in
- * provider or from a re-authentication lands on the section that started it, which reads its
- * parameters: Space and system for an export, Security otherwise.
+ * member may not open, which shows the list of sections.
  */
 export function requestedSection(
   params: URLSearchParams,
   access: SectionAccess,
 ): SettingsSectionId | null {
   const raw = params.get('tab')
-  const visible = visibleSections(access)
-  const found = visible.find((section) => section.id === raw)
-  if (found) return found.id
-  if (EXPORT_RESUMES.has(params.get('resume') ?? '')) return 'system'
-  if (params.has('resume') || params.has('sso') || params.has('ssoError')) return 'security'
-  return null
+  return visibleSections(access).find((section) => section.id === raw)?.id ?? null
 }
 
 /** Administration's former tabs, by their `?tab=` value, and the section each became. */

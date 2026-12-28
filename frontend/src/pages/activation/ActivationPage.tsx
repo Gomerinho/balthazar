@@ -1,18 +1,12 @@
 import { useState } from 'react'
-import { useParams, useNavigate, useSearchParams } from 'react-router'
+import { useParams, useNavigate } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { Banner } from '@astryxdesign/core/Banner'
 import { Button } from '@astryxdesign/core/Button'
 import { CheckboxInput } from '@astryxdesign/core/CheckboxInput'
-import { Divider } from '@astryxdesign/core/Divider'
-import { Icon } from '@astryxdesign/core/Icon'
 import { Link } from '@astryxdesign/core/Link'
 import { Text } from '@astryxdesign/core/Text'
-import { Key } from '@phosphor-icons/react'
 import { authApi } from '@/features/auth/api'
-import { ssoErrorMessage } from '@/features/sso/errors'
-import { useSsoInfo } from '@/features/sso/hooks'
-import { submitSsoStart } from '@/features/sso/start'
 import { formatApiError, getErrorStatus } from '@/lib/errors'
 import { FieldToggle, PasswordField } from '@/components/shared/AuthFields'
 import { PublicCard, PublicPage } from '@/components/shared/PublicPage'
@@ -21,29 +15,18 @@ const MIN_PASSWORD_LENGTH = 8
 
 /**
  * Where an invitation link leads: the new member acknowledges that the administrator can read
- * everything on the instance, then chooses a password or activates through the instance's SSO.
- * The acknowledgement guards both ways in, so either button says it is missing under the box.
+ * everything on the instance, then chooses a password.
  */
 export function ActivationPage() {
   const { t } = useTranslation()
   const { token } = useParams<{ token: string }>()
-  const [searchParams] = useSearchParams()
   const navigate = useNavigate()
-  const ssoInfo = useSsoInfo()
-  const sso = ssoInfo.data?.enabled ? ssoInfo.data : null
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
   const [showPasswords, setShowPasswords] = useState(false)
   const [acknowledged, setAcknowledged] = useState(false)
-  // Set by either button while the box is unticked: the box then says so under itself.
-  const [ackAsked, setAckAsked] = useState(false)
-  // Set by a press of Activate: the password fields then say what is wrong under themselves.
+  // Set by a press of Activate: the box and the password fields then say what is wrong under themselves.
   const [submitted, setSubmitted] = useState(false)
-  // A refusal from the identity provider's round trip arrives in the address; it heads the card.
-  const [ssoError] = useState<string | null>(() => {
-    const code = searchParams.get('ssoError')
-    return code ? ssoErrorMessage(t, code) : null
-  })
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
   const [success, setSuccess] = useState(false)
@@ -51,19 +34,10 @@ export function ActivationPage() {
   const tooShort = password.length < MIN_PASSWORD_LENGTH
   const mismatch = password !== confirmPassword
 
-  const startSso = () => {
-    if (!acknowledged) {
-      setAckAsked(true)
-      return
-    }
-    submitSsoStart({ intent: 'activate', token, ack: true })
-  }
-
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
     setError(null)
     setSubmitted(true)
-    if (!acknowledged) setAckAsked(true)
     if (!acknowledged || tooShort || mismatch) {
       // The focus goes to the first field that says what is wrong, once it has rendered.
       const form = e.currentTarget as HTMLFormElement
@@ -110,16 +84,7 @@ export function ActivationPage() {
 
   return (
     <PublicPage width={440}>
-      <PublicCard
-        title={t('activation.title')}
-        subtitle={
-          sso
-            ? t('activation.subtitleSso', { provider: sso.providerName })
-            : t('activation.subtitle')
-        }
-      >
-        {ssoError && <Banner role="alert" status="error" title={ssoError} />}
-
+      <PublicCard title={t('activation.title')} subtitle={t('activation.subtitle')}>
         <div className="flex flex-col gap-3">
           <div className="flex flex-col gap-1">
             <Text weight="medium">{t('activation.noticeTitle')}</Text>
@@ -128,45 +93,14 @@ export function ActivationPage() {
           <CheckboxInput
             label={t('activation.acknowledge')}
             value={acknowledged}
-            onChange={(checked) => {
-              setAcknowledged(checked)
-              if (checked) setAckAsked(false)
-            }}
+            onChange={setAcknowledged}
             status={
-              ackAsked && !acknowledged
+              submitted && !acknowledged
                 ? { type: 'error', message: t('activation.errors.acknowledgeRequired') }
                 : undefined
             }
           />
         </div>
-
-        {ssoInfo.isError && (
-          <Banner
-            role="alert"
-            status="error"
-            title={t('auth.sso.infoError')}
-            endContent={
-              <Button
-                label={t('common.retry')}
-                variant="secondary"
-                size="sm"
-                onClick={() => void ssoInfo.refetch()}
-              />
-            }
-          />
-        )}
-        {sso && (
-          <>
-            <Button
-              label={t('activation.ssoButton', { provider: sso.providerName })}
-              variant="secondary"
-              icon={<Icon icon={Key} />}
-              onClick={startSso}
-              className="w-full"
-            />
-            <Divider label={t('auth.sso.or')} />
-          </>
-        )}
 
         <form noValidate onSubmit={handleSubmit} className="flex flex-col gap-5">
           <PasswordField

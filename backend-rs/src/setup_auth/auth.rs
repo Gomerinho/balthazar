@@ -6,18 +6,17 @@ use std::sync::LazyLock;
 use axum::extract::State;
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
-use chrono::{DateTime, Utc};
 use regex::Regex;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::AppState;
 use crate::auth::cookies::{self, Cookies};
-use crate::auth::jwt::{Claims, TokenType};
-use crate::auth::{AppUser, Auth, Role, SsoRevalidate, password, persistent, users};
+use crate::auth::jwt::TokenType;
+use crate::auth::{AppUser, Auth, Role, password, persistent, users};
 use crate::db::AsDbHandle;
 use crate::error::{AppError, AppResult, Problem};
-use crate::http::client_ip::{ClientIp, RequestOrigin};
+use crate::http::client_ip::ClientIp;
 use crate::http::json::{Errors, Json, Path, Validate, null_as_false};
 use crate::http::rate_limit::policies;
 use crate::setup_auth::audit::{self, AuditContext};
@@ -49,60 +48,12 @@ pub(crate) async fn cookie_jar(state: &AppState) -> Cookies {
     Cookies::new(settings::secure_cookies(state).await)
 }
 
-fn bearer_token(headers: &HeaderMap) -> Option<String> {
-    let value = headers.get(header::AUTHORIZATION)?.to_str().ok()?;
-    let token = value.strip_prefix("Bearer ")?.trim();
-    (!token.starts_with("psk_")).then(|| token.to_owned())
-}
-
-/// The request's access claims, from the cookie or a non-key Bearer token.
-fn request_access_claims(state: &AppState, headers: &HeaderMap) -> Option<Claims> {
-    let token = cookies::read(headers, cookies::ACCESS).or_else(|| bearer_token(headers))?;
-    if token.trim().is_empty() {
-        return None;
-    }
-    state
-        .jwt
-        .parse(&token)
-        .ok()
-        .filter(|c| c.is(TokenType::Access))
-}
-
 fn persistent_cookie(headers: &HeaderMap) -> Option<String> {
     cookies::read(headers, cookies::PERSISTENT).filter(|c| !c.trim().is_empty())
 }
 
 fn current_series(headers: &HeaderMap) -> Option<Uuid> {
     persistent_cookie(headers).and_then(|c| persistent::series_from_cookie(&c))
-}
-
-/// SessionIssuer.currentSsoAt: the SSO sign-in time this browser's session carries, if any.
-pub async fn current_sso_at(
-    state: &AppState,
-    headers: &HeaderMap,
-    expected_user: Option<i64>,
-) -> AppResult<Option<DateTime<Utc>>> {
-    if let Some(refresh) = cookies::read(headers, cookies::REFRESH).filter(|r| !r.trim().is_empty())
-        && let Ok(claims) = state.jwt.parse(&refresh)
-        && claims.is(TokenType::Refresh)
-        && expected_user.is_none_or(|uid| claims.uid == Some(uid))
-        && let Some(at) = claims.sso_authenticated_at()
-    {
-        return Ok(Some(at));
-    }
-    if let Some(claims) = request_access_claims(state, headers)
-        .filter(|c| !c.is_authorization_server_token())
-        .filter(|c| expected_user.is_none_or(|uid| c.uid == Some(uid)))
-    {
-        return Ok(claims.sso_authenticated_at());
-    }
-    match persistent_cookie(headers) {
-        Some(cookie) => Ok(persistent::find_verified_active(state, &cookie)
-            .await?
-            .filter(|s| expected_user.is_none_or(|uid| s.user_id == uid))
-            .and_then(|s| s.sso_authenticated_at)),
-        None => Ok(None),
-    }
 }
 
 async fn verified_series_for(
@@ -119,32 +70,22 @@ async fn verified_series_for(
     }
 }
 
-fn rotated_refresh(
+/// Fresh access and refresh cookies for a browser already signed in, still bound to its
+/// remember-me series when it has one.
+fn renew_session(
     state: &AppState,
+    jar: &mut Cookies,
     user: &AppUser,
-    persistent: bool,
+    persistent_device: bool,
     series: Option<Uuid>,
-    sso_at: Option<DateTime<Utc>>,
-) -> String {
-    state
-        .jwt
-        .refresh_token(user, if persistent { series } else { None }, sso_at)
-}
-
-fn requires_sso_revalidation(state: &AppState, sso_at: Option<DateTime<Utc>>) -> bool {
-    let after =
-        chrono::Duration::from_std(state.config.sso.session_revalidate_after).unwrap_or_default();
-    sso_at.is_some_and(|at| !state.config.sso.enabled() || at + after < state.clock.now())
-}
-
-fn sso_revalidation_required(mut jar: Cookies) -> Response {
-    jar.clear_all();
-    (
-        jar,
-        Problem::with_detail(StatusCode::UNAUTHORIZED, "SSO re-validation required")
-            .code("SSO_REVALIDATE"),
-    )
-        .into_response()
+) {
+    let series = series.filter(|_| persistent_device);
+    jar.access_and_refresh(
+        &state.jwt,
+        &state.jwt.access_token(user),
+        &state.jwt.refresh_token(user, series),
+        persistent_device,
+    );
 }
 
 /// The client address and headers of the request a session is issued for.
@@ -161,7 +102,6 @@ pub async fn issue_session(
     user: &AppUser,
     issue_persistent: bool,
     trusted_for_2fa: bool,
-    sso_at: Option<DateTime<Utc>>,
     request: RequestInfo<'_>,
 ) -> AppResult<()> {
     let RequestInfo { ip, headers } = request;
@@ -175,15 +115,14 @@ pub async fn issue_session(
             trusted_for_2fa,
             user_agent,
             &ip.as_java_string(),
-            sso_at,
         )
         .await?;
         jar.access_and_refresh(
             &state.jwt,
-            &state.jwt.access_token(user, sso_at),
+            &state.jwt.access_token(user),
             &state
                 .jwt
-                .refresh_token(user, Some(issued.session.series_id), sso_at),
+                .refresh_token(user, Some(issued.session.series_id)),
             true,
         );
         let remaining = (issued.session.expires_at - state.clock.now())
@@ -193,8 +132,8 @@ pub async fn issue_session(
     } else {
         jar.access_and_refresh(
             &state.jwt,
-            &state.jwt.access_token(user, sso_at),
-            &state.jwt.refresh_token(user, None, sso_at),
+            &state.jwt.access_token(user),
+            &state.jwt.refresh_token(user, None),
             false,
         );
         // Keep this user's trusted device, drop another identity's cookie.
@@ -309,7 +248,6 @@ pub async fn login(
         &user,
         req.remember_me,
         false,
-        None,
         RequestInfo {
             ip: &ip,
             headers: &headers,
@@ -409,7 +347,6 @@ pub async fn mfa_verify(
         &user,
         remember_me || trust_device,
         trust_device,
-        None,
         RequestInfo {
             ip: &ip,
             headers: &headers,
@@ -431,14 +368,10 @@ fn session_revoked(mut jar: Cookies) -> Response {
 
 pub async fn refresh(
     State(state): State<AppState>,
-    revalidate: Option<axum::Extension<SsoRevalidate>>,
     principal: Option<Auth>,
     headers: HeaderMap,
 ) -> AppResult<Response> {
-    let jar = cookie_jar(&state).await;
-    if revalidate.is_some() {
-        return Ok(sso_revalidation_required(jar));
-    }
+    let mut jar = cookie_jar(&state).await;
     if let Some(series) = current_series(&headers)
         && !persistent::is_series_active(&state, series).await?
     {
@@ -454,10 +387,6 @@ pub async fn refresh(
             None => None,
         };
         if let Some(user) = user.filter(|u| claims.tv == Some(u.token_version) && u.activated) {
-            let sso_at = claims.sso_authenticated_at();
-            if requires_sso_revalidation(&state, sso_at) {
-                return Ok(sso_revalidation_required(jar));
-            }
             let bound = claims.series_id();
             if let Some(series) = bound
                 && !persistent::is_series_active(&state, series).await?
@@ -467,37 +396,16 @@ pub async fn refresh(
             let verified_series = verified_series_for(&state, &headers, &user).await?;
             let persistent_device = verified_series.is_some();
             let series = bound.or(verified_series);
-            let mut jar = jar;
-            jar.access_and_refresh(
-                &state.jwt,
-                &state.jwt.access_token(&user, sso_at),
-                &rotated_refresh(&state, &user, persistent_device, series, sso_at),
-                persistent_device,
-            );
+            renew_session(&state, &mut jar, &user, persistent_device, series);
             return Ok((jar, user_payload(&user)).into_response());
         }
     }
-    let native_token = state.config.sso.enabled()
-        && request_access_claims(&state, &headers)
-            .is_some_and(|c| c.is_authorization_server_token());
-    if let Some(auth) = principal.filter(|_| !native_token) {
-        let user = auth.user;
-        let sso_at = current_sso_at(&state, &headers, Some(user.id)).await?;
-        if requires_sso_revalidation(&state, sso_at) {
-            return Ok(sso_revalidation_required(jar));
-        }
+    if let Some(Auth { user, .. }) = principal {
         let verified_series = verified_series_for(&state, &headers, &user).await?;
         let persistent_device = verified_series.is_some();
-        let mut jar = jar;
-        jar.access_and_refresh(
-            &state.jwt,
-            &state.jwt.access_token(&user, sso_at),
-            &rotated_refresh(&state, &user, persistent_device, verified_series, sso_at),
-            persistent_device,
-        );
+        renew_session(&state, &mut jar, &user, persistent_device, verified_series);
         return Ok((jar, user_payload(&user)).into_response());
     }
-    let mut jar = jar;
     jar.clear_all();
     Ok((
         jar,
@@ -506,44 +414,12 @@ pub async fn refresh(
         .into_response())
 }
 
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-struct LogoutResponse {
-    end_session_url: String,
-}
-
-pub async fn logout(
-    State(state): State<AppState>,
-    principal: Option<Auth>,
-    origin: RequestOrigin,
-    headers: HeaderMap,
-) -> AppResult<Response> {
-    let expected_user = principal.as_ref().map(|a| a.user.id);
-    let sso_session = current_sso_at(&state, &headers, expected_user)
-        .await?
-        .is_some();
+pub async fn logout(State(state): State<AppState>, headers: HeaderMap) -> AppResult<Response> {
     if let Some(cookie) = persistent_cookie(&headers) {
         persistent::revoke_by_cookie(&state, &cookie).await?;
     }
     let mut jar = cookie_jar(&state).await;
     jar.clear_all();
-    if state.config.sso.idp_logout
-        && sso_session
-        && let Some(endpoint) = crate::identity::sso_end_session_endpoint(&state).await
-    {
-        let redirect = format!("{}/login", origin.base_url());
-        let mut url = url::Url::parse(&endpoint).map_err(AppError::internal)?;
-        url.query_pairs_mut()
-            .append_pair("client_id", &state.config.sso.client_id)
-            .append_pair("post_logout_redirect_uri", &redirect);
-        return Ok((
-            jar,
-            axum::Json(LogoutResponse {
-                end_session_url: url.to_string(),
-            }),
-        )
-            .into_response());
-    }
     Ok((jar, StatusCode::NO_CONTENT).into_response())
 }
 
@@ -638,23 +514,8 @@ pub async fn change_username(
     .await?;
     tx.commit().await?;
     user.username = new_username.clone();
-    if state.config.sso.enabled()
-        && request_access_claims(&state, &headers)
-            .is_some_and(|c| c.is_authorization_server_token())
-    {
-        return Ok(axum::Json(UsernameResponse {
-            username: new_username,
-        })
-        .into_response());
-    }
-    let sso_at = current_sso_at(&state, &headers, Some(user.id)).await?;
     let mut jar = cookie_jar(&state).await;
-    jar.access_and_refresh(
-        &state.jwt,
-        &state.jwt.access_token(&user, sso_at),
-        &rotated_refresh(&state, &user, persistent_device, verified_series, sso_at),
-        persistent_device,
-    );
+    renew_session(&state, &mut jar, &user, persistent_device, verified_series);
     Ok((
         jar,
         axum::Json(UsernameResponse {
@@ -727,12 +588,7 @@ pub async fn change_password(
     .await?;
     tx.commit().await?;
     let mut jar = cookie_jar(&state).await;
-    jar.access_and_refresh(
-        &state.jwt,
-        &state.jwt.access_token(&user, None),
-        &state.jwt.refresh_token(&user, None, None),
-        false,
-    );
+    renew_session(&state, &mut jar, &user, false, None);
     jar.clear_persistent();
     Ok((
         jar,
@@ -814,33 +670,6 @@ pub enum Invitation {
     Expired,
 }
 
-/// Applies the invitation activation writes on an open transaction so callers that bundle
-/// additional mutations (such as SSO identity binding) commit or roll back atomically.
-pub async fn complete_invitation_on(
-    tx: &mut crate::db::DbHandle<'_>,
-    user_id: i64,
-    hash: &str,
-    now: DateTime<Utc>,
-) -> Result<(), sqlx::Error> {
-    crate::db::query(
-        crate::db::sql!("UPDATE app_user SET password_hash = ?1, activation_token = NULL, activation_token_expires = NULL, \
-         is_activated = true, acknowledged_warning = true, token_version = token_version + 1, updated_at = ?3 WHERE id = ?2"),
-    )
-    .bind(hash)
-    .bind(user_id)
-    .bind(now)
-    .execute(&mut *tx)
-    .await?;
-    crate::db::query(crate::db::sql!(
-        "UPDATE persistent_session SET revoked_at = ?1 WHERE user_id = ?2 AND revoked_at IS NULL"
-    ))
-    .bind(now)
-    .bind(user_id)
-    .execute(&mut *tx)
-    .await?;
-    Ok(())
-}
-
 /// ActivationService.completeInvitation: checks the token again inside the transaction.
 pub async fn complete_invitation(
     state: &AppState,
@@ -858,7 +687,22 @@ pub async fn complete_invitation(
     {
         return Ok(Invitation::Expired);
     }
-    complete_invitation_on(&mut tx.as_handle(), user.id, hash, state.clock.now()).await?;
+    crate::db::query(
+        crate::db::sql!("UPDATE app_user SET password_hash = ?1, activation_token = NULL, activation_token_expires = NULL, \
+         is_activated = true, acknowledged_warning = true, token_version = token_version + 1, updated_at = ?3 WHERE id = ?2"),
+    )
+    .bind(hash)
+    .bind(user.id)
+    .bind(state.clock.now())
+    .execute(&mut tx)
+    .await?;
+    crate::db::query(crate::db::sql!(
+        "UPDATE persistent_session SET revoked_at = ?1 WHERE user_id = ?2 AND revoked_at IS NULL"
+    ))
+    .bind(state.clock.now())
+    .bind(user.id)
+    .execute(&mut tx)
+    .await?;
     tx.commit().await?;
     if user.role == Role::Admin {
         audit::record(

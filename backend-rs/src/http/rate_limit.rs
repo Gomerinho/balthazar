@@ -53,8 +53,6 @@ pub mod policies {
 
     policies! {
         LOGIN = "loginBuckets": [5 / 15];
-        SSO_START = "ssoStartBuckets": [30 / 15];
-        REAUTH = "reauthBuckets": [5 / 15];
         SYNC = "syncBuckets": [10 / 1];
         TR_AUTH = "trAuthBuckets": [3 / 10];
         BOURSO_AUTH = "boursoAuthBuckets": [5 / 15];

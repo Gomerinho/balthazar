@@ -4,7 +4,6 @@
 
 use std::time::Duration;
 
-use chrono::{DateTime, Utc};
 use jsonwebtoken::{Algorithm, DecodingKey, EncodingKey, Header, Validation};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -20,7 +19,6 @@ pub enum TokenType {
     Access,
     Refresh,
     MfaChallenge,
-    Reauth,
 }
 
 impl TokenType {
@@ -29,7 +27,6 @@ impl TokenType {
             Self::Access => "access",
             Self::Refresh => "refresh",
             Self::MfaChallenge => "mfa_challenge",
-            Self::Reauth => "reauth",
         }
     }
 }
@@ -48,7 +45,6 @@ pub struct Claims {
     pub iat: Option<i64>,
     pub exp: Option<i64>,
     pub sid: Option<String>,
-    pub sso_at: Option<i64>,
     pub nbf: Option<i64>,
     pub aud: Option<Value>,
     pub iss: Option<String>,
@@ -82,10 +78,6 @@ impl Claims {
     /// The remember-me series a refresh token is bound to; None when absent or malformed.
     pub fn series_id(&self) -> Option<Uuid> {
         self.sid.as_deref().and_then(|s| Uuid::parse_str(s).ok())
-    }
-
-    pub fn sso_authenticated_at(&self) -> Option<DateTime<Utc>> {
-        self.sso_at.and_then(|s| DateTime::from_timestamp(s, 0))
     }
 
     /// A token minted by the OAuth2 authorization server (the native app), not by a web sign-in.
@@ -170,21 +162,13 @@ impl Jwt {
         }
     }
 
-    pub fn access_token(&self, user: &AppUser, sso_at: Option<DateTime<Utc>>) -> String {
-        let mut claims = self.base(user, TokenType::Access, self.config.access_expiry);
-        claims.sso_at = sso_at.map(|t| t.timestamp());
-        self.sign(&claims)
+    pub fn access_token(&self, user: &AppUser) -> String {
+        self.sign(&self.base(user, TokenType::Access, self.config.access_expiry))
     }
 
-    pub fn refresh_token(
-        &self,
-        user: &AppUser,
-        series: Option<Uuid>,
-        sso_at: Option<DateTime<Utc>>,
-    ) -> String {
+    pub fn refresh_token(&self, user: &AppUser, series: Option<Uuid>) -> String {
         let mut claims = self.base(user, TokenType::Refresh, self.config.refresh_expiry);
         claims.sid = series.map(|s| s.to_string());
-        claims.sso_at = sso_at.map(|t| t.timestamp());
         self.sign(&claims)
     }
 
@@ -195,12 +179,6 @@ impl Jwt {
             self.config.mfa_challenge_expiry,
         );
         claims.remember_me = Some(remember_me);
-        self.sign(&claims)
-    }
-
-    pub fn reauth_proof(&self, user: &AppUser) -> String {
-        let mut claims = self.base(user, TokenType::Reauth, self.config.reauth_proof_expiry);
-        claims.role = None;
         self.sign(&claims)
     }
 
@@ -242,9 +220,5 @@ impl Jwt {
 
     pub fn mfa_challenge_max_age(&self) -> u64 {
         self.config.mfa_challenge_expiry.as_secs()
-    }
-
-    pub fn reauth_proof_max_age(&self) -> u64 {
-        self.config.reauth_proof_expiry.as_secs()
     }
 }

@@ -165,7 +165,6 @@ pub struct JwtConfig {
     pub access_expiry: Duration,
     pub refresh_expiry: Duration,
     pub mfa_challenge_expiry: Duration,
-    pub reauth_proof_expiry: Duration,
 }
 
 #[derive(Debug, Clone)]
@@ -174,40 +173,6 @@ pub struct OAuthClientConfig {
     pub redirect_uri: String,
     pub access_token_ttl: Duration,
     pub refresh_token_ttl: Duration,
-}
-
-#[derive(Debug, Clone)]
-pub struct SsoConfig {
-    pub issuer_uri: String,
-    pub client_id: String,
-    pub client_secret: String,
-    pub provider_name: String,
-    pub scopes: Vec<String>,
-    pub groups_claim: String,
-    pub admin_group: String,
-    pub session_revalidate_after: Duration,
-    pub idp_logout: bool,
-}
-
-impl SsoConfig {
-    /// SsoProperties.evaluate: the issuer must be an absolute http(s) URI with a host, the client
-    /// id set and the revalidation window positive. Anything else leaves SSO off.
-    pub fn enabled(&self) -> bool {
-        let issuer = self.issuer_uri.trim();
-        if issuer.is_empty() || self.client_id.trim().is_empty() {
-            return false;
-        }
-        let absolute = url::Url::parse(issuer).is_ok_and(|u| {
-            matches!(u.scheme(), "http" | "https") && u.host_str().is_some_and(|h| !h.is_empty())
-        });
-        absolute && !self.session_revalidate_after.is_zero()
-    }
-
-    /// Independent of `enabled`, as in SsoProperties: SSO settings that do not hold together must
-    /// never reopen the password bootstrap of the first admin.
-    pub fn admin_group_configured(&self) -> bool {
-        !self.admin_group.trim().is_empty()
-    }
 }
 
 #[derive(Debug, Clone)]
@@ -314,7 +279,6 @@ pub struct Config {
     pub persistent_session_rotation_grace: Duration,
     pub access_key_touch_throttle: Duration,
     pub oauth: OAuthClientConfig,
-    pub sso: SsoConfig,
     pub enablebanking: EnableBankingConfig,
     pub sidecars: HashMap<&'static str, String>,
     /// APP_SIDECAR_API_KEY (app.sidecar.api-key), trimmed; None when blank.
@@ -531,36 +495,6 @@ fn u64_or(env: &Env, key: &str, default: u64) -> Result<u64, ConfigError> {
     }
 }
 
-/// Spring's Duration conversion: a bare number of the default unit, or a value with a unit
-/// suffix (ns, us, ms, s, m, h, d), or an ISO-8601 PT form.
-pub fn parse_duration(value: &str, default_unit: Duration) -> Option<Duration> {
-    let v = value.trim();
-    if let Some(iso) = v.strip_prefix("PT").or_else(|| v.strip_prefix("pt")) {
-        let (num, unit) = iso.split_at(iso.find(|c: char| c.is_ascii_alphabetic())?);
-        let n: u64 = num.parse().ok()?;
-        return match unit.to_ascii_uppercase().as_str() {
-            "S" => Some(Duration::from_secs(n)),
-            "M" => Some(Duration::from_secs(n * 60)),
-            "H" => Some(Duration::from_secs(n * 3600)),
-            _ => None,
-        };
-    }
-    let split = v.find(|c: char| !c.is_ascii_digit()).unwrap_or(v.len());
-    let (num, unit) = v.split_at(split);
-    let n: u64 = num.parse().ok()?;
-    match unit {
-        "" => Some(default_unit * u32::try_from(n).ok()?),
-        "ns" => Some(Duration::from_nanos(n)),
-        "us" => Some(Duration::from_micros(n)),
-        "ms" => Some(Duration::from_millis(n)),
-        "s" => Some(Duration::from_secs(n)),
-        "m" => Some(Duration::from_secs(n * 60)),
-        "h" => Some(Duration::from_secs(n * 3600)),
-        "d" => Some(Duration::from_secs(n * 86_400)),
-        _ => None,
-    }
-}
-
 /// PICSOU_PROXY_IP: one plain IPv4 address without leading zeros (TrustedProxyBootstrap).
 fn parse_proxy_ip(value: &str) -> Result<IpAddr, ConfigError> {
     let plain =
@@ -660,7 +594,6 @@ impl Config {
                 u64_or(env, "APP_JWT_REFRESH_TOKEN_EXPIRY_DAYS", 7)? * 86_400,
             ),
             mfa_challenge_expiry: minutes("APP_JWT_MFA_CHALLENGE_EXPIRY_MINUTES", 5)?,
-            reauth_proof_expiry: minutes("APP_JWT_REAUTH_PROOF_EXPIRY_MINUTES", 5)?,
         };
 
         let hsts_raw = env.get("HSTS_ENABLED").unwrap_or("false");
@@ -711,35 +644,6 @@ impl Config {
             .collect();
 
         let log_file = Self::log_file_of(env);
-
-        let sso = SsoConfig {
-            issuer_uri: env.or("SSO_ISSUER_URI", "").to_owned(),
-            client_id: env.or("SSO_CLIENT_ID", "").to_owned(),
-            client_secret: env.or("SSO_CLIENT_SECRET", "").to_owned(),
-            provider_name: env
-                .non_blank("SSO_PROVIDER_NAME")
-                .unwrap_or_else(|| "SSO".to_owned()),
-            scopes: env
-                .or("SSO_SCOPES", "openid,profile,email")
-                .split(',')
-                .map(str::trim)
-                .filter(|s| !s.is_empty())
-                .map(str::to_owned)
-                .collect(),
-            groups_claim: env
-                .non_blank("SSO_GROUPS_CLAIM")
-                .unwrap_or_else(|| "groups".to_owned()),
-            admin_group: env.or("SSO_ADMIN_GROUP", "").to_owned(),
-            session_revalidate_after: env
-                .non_blank("SSO_SESSION_REVALIDATE_AFTER")
-                .map(|v| {
-                    parse_duration(&v, Duration::from_millis(1))
-                        .ok_or_else(|| invalid("SSO_SESSION_REVALIDATE_AFTER must be a duration"))
-                })
-                .transpose()?
-                .unwrap_or(Duration::from_secs(24 * 3600)),
-            idp_logout: bool_or(env, "SSO_IDP_LOGOUT", false)?,
-        };
 
         let server_address = env
             .non_blank("SERVER_ADDRESS")
@@ -809,7 +713,6 @@ impl Config {
                     u64_or(env, "OAUTH_REFRESH_TTL_DAYS", 30)? * 86_400,
                 ),
             },
-            sso,
             enablebanking: EnableBankingConfig {
                 application_id: env.or("ENABLEBANKING_APPLICATION_ID", "").to_owned(),
                 key_id: env.or("ENABLEBANKING_KEY_ID", "").to_owned(),

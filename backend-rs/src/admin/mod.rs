@@ -255,10 +255,6 @@ pub fn register(routes: &mut Routes) {
         .delete(
             "/api/admin/members/{memberId}/mfa",
             members::force_disable_mfa,
-        )
-        .delete(
-            "/api/admin/members/{memberId}/identities",
-            members::unlink_identities,
         );
 }
 

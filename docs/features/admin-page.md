@@ -14,11 +14,11 @@ The page also surfaces a **Members** section. « Ajouter un membre » opens a di
 asks for a name and whether the member gets **their own access** (a managed profile *and*
 its login in one step, then a window with the activation link to pass on) or stays a
 **profile managed by the administrator** (no login, one can be created later). Each member
-row says who they are and how they reach Picsou (login, the sign-in methods with the
-provider's own name, two-factor, or why there is no access), and a menu per member
+row says who they are and how they reach Picsou (login,
+two-factor, or why there is no access), and a menu per member
 creates or renews the activation link, resets a password by sending the same
-`/activate/{token}` link with a fresh token, turns off two-factor, unlinks the provider
-account and deletes a managed profile. The actions reuse `FamilyService` writers behind the existing
+`/activate/{token}` link with a fresh token, turns off two-factor
+and deletes a managed profile. The actions reuse `FamilyService` writers behind the existing
 `/api/family/**` admin gate (`requireAdmin()`).
 
 The login **username is derived from the display name** ("Jean Dupont" →
@@ -110,7 +110,7 @@ Frontend:
 - `frontend/src/pages/admin/sections/MembersSection.tsx` — Astryx card whose header holds
   « Ajouter un membre »; the add dialog (`DialogForm`, a `RadioList` for own access vs
   managed profile); one row per member (`MemberSummary`: avatar, name, status badge, login,
-  sign-in methods, two-factor) with a `MoreMenu` of the actions the member allows (none on
+  two-factor) with a `MoreMenu` of the actions the member allows (none on
   oneself, removals after a divider in red); the link window (`CopyValue`, the full URL to
   pass on, valid 7 days); confirmations named after the member. No email is sent
   (self-hosted, the admin transmits the link).
@@ -288,11 +288,10 @@ so they stay at hand below a long list; the log is read only while the panel is 
   pins the connector's wiring against a local HTTP server, successful and failed answers alike.
   The writer was once dropped by a merge conflict resolution, and was missing again in the Rust
   port: the panel stayed empty without a failing test.
-- `frontend/src/pages/admin/sections/MembersSection.test.tsx` — the rows name the sign-in
-  methods with the provider (and fall back to "SSO"), no actions on oneself, adding with an
+- `frontend/src/pages/admin/sections/MembersSection.test.tsx` — no actions on oneself, adding with an
   access shows the full link while a managed profile mints none, creating access and
   resetting a password show their links, a managed profile deletes after a plain
-  confirmation while a member who signed in needs their name typed, and the unlink flows.
+  confirmation while a member who signed in needs their name typed.
 - `frontend/src/pages/admin/sections/EnableBankingDebugSection.test.tsx` — the log is read only
   once open and counted, the raw-data warning in the panel and at the top of the export, each call
   by its path and status, one call open at a time with its address and answer, refresh and clear,

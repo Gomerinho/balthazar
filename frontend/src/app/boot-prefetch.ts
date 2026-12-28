@@ -17,7 +17,7 @@ export interface BootLocation {
 /**
  * Routes where `RequireAuth` or `PublicOnly(probe=true)` will immediately need
  * the cookie-backed session probe. Excludes setup, MFA challenge (`/login/mfa` —
- * where a 401 refresh would clear `mfa_challenge_token`), SSO callback/complete,
+ * where a 401 refresh would clear `mfa_challenge_token`),
  * OAuth consent/authorize, activation, and error pages.
  */
 function shouldPrefetchSession({ pathname, search }: BootLocation): boolean {
@@ -26,8 +26,6 @@ function shouldPrefetchSession({ pathname, search }: BootLocation): boolean {
     pathname.startsWith('/setup/') ||
     pathname === '/login/mfa' ||
     pathname.startsWith('/login/mfa/') ||
-    pathname === '/login/sso-complete' ||
-    pathname.startsWith('/login/sso/') ||
     pathname === '/consent' ||
     pathname.startsWith('/consent/') ||
     pathname.startsWith('/activate/') ||

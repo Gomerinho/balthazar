@@ -1,20 +1,18 @@
 //! The security chain after CSRF and the setup gate: authenticate the request (access JWT,
-//! remember-me token, access key or MCP token, plug-in bearer checks), then authorize it against
+//! remember-me token, access key or MCP token), then authorize it against
 //! the anonymous routes modules declare, the admin role and the authenticated default.
 
 use std::sync::Arc;
 
 use axum::extract::{Request, State};
-use axum::http::{HeaderValue, Method, StatusCode, header};
+use axum::http::{HeaderMap, HeaderValue, Method, StatusCode, header};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 
 use crate::AppState;
 use crate::auth::cookies::{self, Cookies};
 use crate::auth::jwt::TokenType;
-use crate::auth::{
-    AuthMethod, MCP_AUDIENCE, Principal, Role, SsoRevalidate, access_key, persistent, users,
-};
+use crate::auth::{AuthMethod, MCP_AUDIENCE, Principal, Role, access_key, persistent, users};
 use crate::error::{Problem, raw};
 use crate::http::client_ip::RequestOrigin;
 use crate::http::rate_limit::policies;
@@ -54,12 +52,8 @@ pub struct SecurityState {
     pub permits: Arc<Vec<PermitRule>>,
 }
 
-fn bearer(request: &Request) -> Option<String> {
-    let value = request
-        .headers()
-        .get(header::AUTHORIZATION)?
-        .to_str()
-        .ok()?;
+fn bearer(headers: &HeaderMap) -> Option<String> {
+    let value = headers.get(header::AUTHORIZATION)?.to_str().ok()?;
     value.strip_prefix("Bearer ").map(|t| t.trim().to_owned())
 }
 
@@ -143,11 +137,10 @@ async fn authenticate_mcp_token(state: &AppState, token: &str) -> Option<Princip
 /// PersistentTokenAuthFilter: restores a session from a remember-me cookie, rotating it.
 async fn restore_from_persistent(
     state: &AppState,
-    request: &mut Request,
+    headers: &HeaderMap,
     cookies: &mut Cookies,
 ) -> Option<Principal> {
-    let cookie =
-        cookies::read(request.headers(), cookies::PERSISTENT).filter(|c| !c.trim().is_empty())?;
+    let cookie = cookies::read(headers, cookies::PERSISTENT).filter(|c| !c.trim().is_empty())?;
     let issued = match persistent::validate_and_rotate(state, &cookie).await {
         Ok(Some(issued)) => issued,
         Ok(None) => {
@@ -167,19 +160,7 @@ async fn restore_from_persistent(
             return None;
         }
     };
-    let sso_at = session.sso_authenticated_at;
-    if let Some(at) = sso_at {
-        let revalidate = chrono::Duration::from_std(state.config.sso.session_revalidate_after)
-            .unwrap_or_default();
-        if !state.config.sso.enabled() || at + revalidate < state.clock.now() {
-            let _ = persistent::revoke_by_series(state, session.series_id).await;
-            cookies.clear_persistent();
-            request.extensions_mut().insert(SsoRevalidate);
-            return None;
-        }
-    }
-    if sso_at.is_none()
-        && !session.trusted_for_2fa
+    if !session.trusted_for_2fa
         && crate::setup_auth::mfa::is_enabled(&state.db, user.id)
             .await
             .unwrap_or(true)
@@ -189,10 +170,8 @@ async fn restore_from_persistent(
     }
     cookies.access_and_refresh(
         &state.jwt,
-        &state.jwt.access_token(&user, sso_at),
-        &state
-            .jwt
-            .refresh_token(&user, Some(session.series_id), sso_at),
+        &state.jwt.access_token(&user),
+        &state.jwt.refresh_token(&user, Some(session.series_id)),
         true,
     );
     let remaining = (session.expires_at - state.clock.now())
@@ -207,11 +186,15 @@ enum Outcome {
     Respond(Response),
 }
 
-async fn authenticate(state: &AppState, request: &mut Request, cookies: &mut Cookies) -> Outcome {
-    let path = decoded_path(request.uri().path());
-    if pattern_matches("/mcp/**", &path) {
+async fn authenticate(
+    state: &AppState,
+    path: &str,
+    headers: &HeaderMap,
+    cookies: &mut Cookies,
+) -> Outcome {
+    if pattern_matches("/mcp/**", path) {
         let mut principal = None;
-        if let Some(token) = bearer(request).filter(|t| !t.is_empty()) {
+        if let Some(token) = bearer(headers).filter(|t| !t.is_empty()) {
             if token.starts_with(access_key::PREFIX) {
                 match access_key::validate(state, &token).await {
                     Ok(Some(key)) => {
@@ -251,25 +234,15 @@ async fn authenticate(state: &AppState, request: &mut Request, cookies: &mut Coo
         return Outcome::Continue(principal);
     }
     let mut principal = None;
-    if is_backend_path(&path) {
-        let token = cookies::read(request.headers(), cookies::ACCESS).or_else(|| {
-            bearer(request).filter(|t| !t.is_empty() && !t.starts_with(access_key::PREFIX))
+    if is_backend_path(path) {
+        let token = cookies::read(headers, cookies::ACCESS).or_else(|| {
+            bearer(headers).filter(|t| !t.is_empty() && !t.starts_with(access_key::PREFIX))
         });
         if let Some(token) = token {
             principal = authenticate_access_token(state, &token).await;
         }
         if principal.is_none() {
-            principal = restore_from_persistent(state, request, cookies).await;
-        }
-    }
-    if principal.is_none()
-        && let Some(token) = bearer(request).filter(|t| !t.is_empty())
-    {
-        for authenticator in &state.bearer_authenticators {
-            if let Some(found) = authenticator.authenticate(state, &path, &token).await {
-                principal = Some(found);
-                break;
-            }
+            principal = restore_from_persistent(state, headers, cookies).await;
         }
     }
     Outcome::Continue(principal)
@@ -298,11 +271,11 @@ pub async fn secure(
     let state = &security.app;
     let secure_cookies = crate::setup_auth::settings::secure_cookies(state).await;
     let mut cookies = Cookies::new(secure_cookies);
-    let principal = match authenticate(state, &mut request, &mut cookies).await {
+    let path = decoded_path(request.uri().path());
+    let principal = match authenticate(state, &path, request.headers(), &mut cookies).await {
         Outcome::Continue(p) => p,
         Outcome::Respond(response) => return with_cookies(response, &cookies),
     };
-    let path = decoded_path(request.uri().path());
     let method = request.method().clone();
     let spa_read = (method == Method::GET || method == Method::HEAD) && !is_backend_path(&path);
     let permitted = spa_read

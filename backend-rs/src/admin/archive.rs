@@ -3,7 +3,7 @@
 
 use axum::body::Body;
 use axum::extract::State;
-use axum::http::{HeaderMap, StatusCode, header};
+use axum::http::{StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use serde::Deserialize;
 use tokio::io::AsyncReadExt;
@@ -30,7 +30,6 @@ pub fn register(routes: &mut Routes) {
 #[serde(rename_all = "camelCase")]
 struct ExportRequest {
     passphrase: Option<String>,
-    /// Omitted when a `reauth_proof` cookie, authorizes the export.
     re_auth: Option<ReAuth>,
 }
 
@@ -74,7 +73,6 @@ async fn export(
     State(state): State<AppState>,
     auth: Auth,
     ip: ClientIp,
-    headers: HeaderMap,
     Json(req): Json<ExportRequest>,
 ) -> AppResult<Response> {
     let user = &auth.user;
@@ -85,7 +83,7 @@ async fn export(
         tracing::warn!(user_id = user.id, ip = %ip.as_java_string(), "archive.export.rate_limited");
         return Ok(StatusCode::TOO_MANY_REQUESTS.into_response());
     }
-    reauth::verify(&state, user, req.re_auth.as_ref(), &headers).await?;
+    reauth::verify(&state, user, req.re_auth.as_ref()).await?;
     let passphrase = req.passphrase.unwrap_or_default();
     archive::check_passphrase(&passphrase).map_err(failed)?;
     let Some(data_dir) = state.config.data_dir() else {

@@ -45,11 +45,9 @@ pub struct FamilyMemberResponse {
     pub activated: bool,
     pub login_name: Option<String>,
     pub mfa_enabled: bool,
-    pub has_password: bool,
-    pub sso_linked: bool,
 }
 
-/// A member with its login, MFA state and whether an SSO identity is linked.
+/// A member with its login and MFA state.
 #[derive(DbFromRow)]
 struct MemberRow {
     id: i64,
@@ -58,10 +56,8 @@ struct MemberRow {
     is_managed: bool,
     user_id: Option<i64>,
     username: Option<String>,
-    password_hash: Option<String>,
     is_activated: Option<bool>,
     mfa_enabled: bool,
-    sso_linked: bool,
 }
 
 impl From<MemberRow> for FamilyMemberResponse {
@@ -76,16 +72,13 @@ impl From<MemberRow> for FamilyMemberResponse {
             activated: r.is_activated.unwrap_or(false),
             login_name: r.username,
             mfa_enabled: r.mfa_enabled,
-            has_password: r.password_hash.is_some_and(|h| !java_is_blank(&h)),
-            sso_linked: r.sso_linked,
         }
     }
 }
 
 const MEMBER_SELECT: &str = "SELECT m.id, m.display_name, m.avatar_color, m.is_managed, \
-    u.id AS user_id, u.username, u.password_hash, u.is_activated, \
-    COALESCE(mfa.enabled, false) AS mfa_enabled, \
-    (u.id IS NOT NULL AND EXISTS (SELECT 1 FROM user_identity i WHERE i.user_id = u.id)) AS sso_linked \
+    u.id AS user_id, u.username, u.is_activated, \
+    COALESCE(mfa.enabled, false) AS mfa_enabled \
     FROM family_member m \
     LEFT JOIN app_user u ON u.member_id = m.id \
     LEFT JOIN user_mfa mfa ON mfa.user_id = u.id";
@@ -158,8 +151,6 @@ async fn create(
         activated: false,
         login_name: None,
         mfa_enabled: false,
-        has_password: false,
-        sso_linked: false,
     };
     Ok((StatusCode::CREATED, axum::Json(response)))
 }

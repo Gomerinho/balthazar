@@ -380,8 +380,8 @@ async fn cross_site_guard(State(state): State<AppState>, request: Request, next:
     };
     if cross {
         let allow_listed = match header_str(request.headers(), header::ORIGIN) {
-            // /oauth2 as well: a frontend served from an allow-listed origin posts its SSO
-            // start, its SSO callback and the consent form there.
+            // /oauth2 as well: a frontend served from an allow-listed origin posts the consent
+            // form there.
             Some(origin) if path.starts_with("/api/") || path.starts_with("/oauth2/") => {
                 cors_origins(&state)
                     .await
@@ -396,7 +396,7 @@ async fn cross_site_guard(State(state): State<AppState>, request: Request, next:
     next.run(request).await
 }
 
-/// The authorization-server and SSO filter chains answer before the API chain's SetupFilter.
+/// The authorization server's filter chain answers before the API chain's SetupFilter.
 const SECURITY_CHAIN_ENDPOINTS: &[&str] = &[
     "/oauth2/authorize",
     "/oauth2/token",
@@ -410,7 +410,6 @@ const SECURITY_CHAIN_ENDPOINTS: &[&str] = &[
 fn allowed_during_setup(path: &str) -> bool {
     path.starts_with("/api/setup/")
         || path == "/api/setup"
-        || path.starts_with("/oauth2/sso/")
         || SECURITY_CHAIN_ENDPOINTS.contains(&path)
         || matches!(
             path,

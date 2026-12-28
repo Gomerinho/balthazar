@@ -101,8 +101,7 @@ AppUser (id, username, password_hash, role, member_id, ...)
 | `access_token` | 15 min | API auth (existing) | login, refresh, mfa/verify, persistent-filter | logout; login (severs a pending/foreign session) |
 | `refresh_token` | 7 days | Rotate access token (existing) | login, refresh, mfa/verify, persistent-filter | logout, password change, mfa change; login (sever) |
 | `mfa_challenge` | 5 min | Single-purpose token to call `/api/auth/mfa/verify` | login (when 2FA on) | mfa/verify success, mfa/verify rate-limit lockout, stale/invalid challenge rejection |
-| `persistent_token` | 90 days | Remember Me / trusted-device | login, mfa/verify (if rememberMe), SSO callback (if rememberMe), persistent-filter rotation | logout, password change, mfa change, session revoke; login (foreign "Remember Me") |
-| `reauth_proof` | 5 min | Proof of a fresh re-authentication for credential changes and the export | `POST /api/auth/reauth`, SSO `reauth` callback | logout; expiry |
+| `persistent_token` | 90 days | Remember Me / trusted-device | login, mfa/verify (if rememberMe), persistent-filter rotation | logout, password change, mfa change, session revoke; login (foreign "Remember Me") |
 
 All cookies share the same attributes: `HttpOnly`, `SameSite=Lax`, `Path=/`, `Secure` controlled by `SECURE_COOKIES` env (existing).
 
@@ -176,7 +175,7 @@ These endpoints require the current user's password to be re-submitted in the re
 
 The reauth check is a `passwordEncoder.matches(request.currentPassword, user.passwordHash)` call inline in the controller (same pattern as `change-password`). No separate "step-up token". This is enough because all three endpoints are state-changing and the attacker would already need a valid session cookie to reach them.
 
-The SSO sign-in-method changes (turning password login off or on, unlinking an identity, linking one) and the data export use a step-up token instead, because an account may have no password: the 5-minute `reauth_proof` cookie, minted by `POST /api/auth/reauth` (password **and** TOTP when 2FA is on) or by an IdP round trip with a fresh `auth_time`. See [sso-login.md](./sso-login.md#password-less-accounts-and-re-authentication).
+The data export asks for the password, or for the TOTP code when 2FA is on, in its own request.
 
 ### Cascading invalidations
 
@@ -188,8 +187,7 @@ The SSO sign-in-method changes (turning password login off or on, unlinking an i
 | Disable 2FA | Revoke all persistent sessions (paranoid wipe — even non-trusted ones, in case the disable was a recovery action). |
 | Regenerate recovery codes | No session impact (only revokes the codes themselves). |
 | Admin force-disables target's 2FA | Same as user-initiated disable: wipe target's persistent sessions. |
-| Logout | Revoke only the current device's persistent session (verifying the `persistent_token` secret hash before revoking or deriving SSO logout state). |
-| Turn password login off / set a password (`/api/auth/password`) | Bump `tokenVersion`, revoke all persistent sessions, re-issue session-scoped cookies for the current browser. Turning it off also disables 2FA. |
+| Logout | Revoke only the current device's persistent session (verifying the `persistent_token` secret hash before revoking). |
 
 ### Cross-identity session bleed at login
 
@@ -198,26 +196,9 @@ On a **shared family browser**, login cookies from a *previous* user can outlive
 `AuthController.login` closes this at the instant the password is verified:
 
 1. **MFA-required branch** — before issuing the `mfa_challenge`, it calls `AuthCookieWriter.clearSessionCookies` (access + refresh + persistent). The caller has proven a password but is **not** authenticated yet; any session cookies present must not bleed through while the second factor is pending or abandoned. A genuinely **trusted device** is detected first (`persistent::is_trusted_device_for`, user-scoped, verifying the secret token's SHA-256 in constant time against `token_hash` or `previous_token_hash` within the rotation grace window — never `series_id` alone) and is exempt — it falls through to a normal session.
-2. **Session-completion without Remember Me** — `SessionIssuer.issue` (shared by password, MFA and SSO sign-ins) drops a leftover `persistent_token` whose `series_id` resolves to a **different** `AppUser` (`PersistentSessionService.ownerUserId`, a series-only lookup that never validates the token hash and never grants access). A cookie belonging to the *same* user (a trusted device logging in without re-ticking Remember Me) is left intact so the device stays trusted.
+2. **Session-completion without Remember Me** — `SessionIssuer.issue` (shared by password and MFA sign-ins) drops a leftover `persistent_token` whose `series_id` resolves to a **different** `AppUser` (`PersistentSessionService.ownerUserId`, a series-only lookup that never validates the token hash and never grants access). A cookie belonging to the *same* user (a trusted device logging in without re-ticking Remember Me) is left intact so the device stays trusted.
 
 This is the server-side half of the shared-browser fix; the client-side half — resetting the cache + impersonation target when the new identity is written — lives in [multi-account-family.md](./multi-account-family.md#client-state-isolation-across-the-login-boundary).
-
-### SSO sessions and local 2FA
-
-Picsou's TOTP protects the password only, so it is never asked on an SSO sign-in (MFA is the
-IdP's job) and it is removed when an account turns password login off or activates through SSO.
-The MFA card is hidden in Settings for an account without a password.
-
-An SSO sign-in with Remember Me creates a normal series whose `sso_authenticated_at` is set and
-whose `trusted_for_2fa` is always `false`:
-
-- `PersistentTokenAuthFilter` restores such a series without the local 2FA re-check, and revokes
-  it instead once it is older than `SSO_SESSION_REVALIDATE_AFTER` (or SSO is disabled); refresh
-  then answers 401 `SSO_REVALIDATE` and the SPA sends the user through the IdP again;
-- because it is never trusted, the series does not let a later **password** login on the same
-  browser skip TOTP.
-
-See [sso-login.md](./sso-login.md#session-marker-and-re-validation).
 
 ### Endpoints
 
@@ -325,7 +306,7 @@ CREATE INDEX idx_persistent_session_series ON persistent_session(series_id);
   « Déconnecter les autres appareils » behind a confirmation. The last use is written in the
   member's date format.
 
-**Login page:** the sign-in pages (login, 2FA, activation, SSO progress, the connection check)
+**Login page:** the sign-in pages (login, 2FA, activation, the connection check)
 share `components/shared/PublicPage.tsx`: the wordmark over one card, hung from the top so a
 message never makes the card jump. Their password and code fields come from
 `components/shared/AuthFields.tsx`, as in Settings.
@@ -484,5 +465,4 @@ All UIs are mobile-responsive (per repo convention).
 - Related ADR: `docs/decisions/2026-03-01-aes-gcm-crypto-secrets.md` (reused for `totp_secret_enc`)
 - Related feature: `docs/features/security-cors-cookies.md` (cookie semantics)
 - Related feature: `docs/features/multi-account-family.md` (admin force-disable on members)
-- Related feature: [sso-login.md](./sso-login.md) (SSO series, password-less accounts, `reauth_proof`)
 - ADR: `docs/decisions/2026-04-26-totp-2fa-and-persistent-sessions.md` (active).

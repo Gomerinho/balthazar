@@ -2,8 +2,6 @@ import { useEffect, useRef, useState } from 'react'
 import { Navigate, useLocation, useSearchParams } from 'react-router'
 import { useAuthStore } from '@/stores/auth-store'
 import { RouteSpinner } from '@/components/shared/RouteFallback'
-import { getErrorCode } from '@/lib/errors'
-import { markSsoRevalidate } from '@/lib/sso-revalidate'
 import { isOAuthAuthorizeRedirect, safeRedirect } from '@/lib/utils'
 import { authApi } from './api'
 import { useSessionProbe } from './hooks'
@@ -75,8 +73,7 @@ export function PublicOnly({
         // replace(): Back must not return to this spent spinner.
         window.location.replace(oauthTarget)
       },
-      (err: unknown) => {
-        if (getErrorCode(err) === 'SSO_REVALIDATE') markSsoRevalidate()
+      () => {
         useAuthStore.getState().logout()
         setOauthProbeFailed(true)
       },

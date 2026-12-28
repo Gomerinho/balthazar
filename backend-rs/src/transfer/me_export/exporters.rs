@@ -1,4 +1,4 @@
-//! The sixteen EntityExporters, in the order Spring injects them (class name order): each a
+//! The fifteen EntityExporters, in the order Spring injects them (class name order): each a
 //! JSON section of data.json and one CSV entry, read with the scope of the Java repository call.
 
 use rust_decimal::Decimal;
@@ -21,7 +21,6 @@ pub enum Kind {
 #[derive(Debug, Clone, Copy)]
 pub enum Scope {
     Member,
-    User,
     PerAccount,
 }
 
@@ -182,22 +181,6 @@ const HOLDINGS: Table = Table {
           FROM account_holding WHERE account_id = ?1 ORDER BY id",
 };
 
-const LINKED_IDENTITIES: Table = Table {
-    name: "linked_identities",
-    columns: &[
-        ("id", Int),
-        ("issuer", Text),
-        ("subject", Text),
-        ("email", Text),
-        ("display_name", Text),
-        ("created_at", Instant),
-        ("last_login_at", Instant),
-    ],
-    scope: Scope::User,
-    sql: "SELECT id, issuer, subject, email, display_name, created_at, last_login_at \
-          FROM user_identity WHERE user_id = ?1 ORDER BY created_at, id",
-};
-
 const PEER_COUNTERPARTIES: Table = Table {
     name: "peer_counterparties",
     columns: &[
@@ -349,7 +332,7 @@ const WALLET_ADDRESSES: Table = Table {
           FROM wallet_address WHERE member_id = ?1 ORDER BY id",
 };
 
-pub const EXPORTERS: [Exporter; 16] = [
+pub const EXPORTERS: [Exporter; 15] = [
     Exporter::Table(&ACCOUNT_OWNERSHIP),
     Exporter::Table(&ACCOUNTS),
     Exporter::Table(&BALANCE_SNAPSHOTS),
@@ -357,7 +340,6 @@ pub const EXPORTERS: [Exporter; 16] = [
     Exporter::Table(&DEBTS),
     Exporter::Goals,
     Exporter::Table(&HOLDINGS),
-    Exporter::Table(&LINKED_IDENTITIES),
     Exporter::Table(&PEER_COUNTERPARTIES),
     Exporter::Table(&PEER_LOAN_REPAYMENTS),
     Exporter::Table(&PEER_LOAN_TERMS),
@@ -429,7 +411,6 @@ pub async fn keys(
 ) -> Result<Vec<i64>, sqlx::Error> {
     Ok(match table.scope {
         Scope::Member => vec![who.member_id],
-        Scope::User => vec![who.user_id],
         Scope::PerAccount => account_ids(conn, who.member_id).await?,
     })
 }

@@ -73,26 +73,9 @@ fn single<'a>(params: &'a HashMap<String, Vec<String>>, name: &str) -> Option<&'
         .filter(|v| !v.is_empty())
 }
 
-/// The cookie bridge: only the access_token cookie authenticates the authorization endpoint,
-/// and a new authorization request with an SSO session past its revalidation window stays anonymous.
-async fn cookie_principal(
-    state: &AppState,
-    headers: &HeaderMap,
-    enforce_sso_window: bool,
-) -> Option<AppUser> {
+/// The cookie bridge: only the access_token cookie authenticates the authorization endpoint.
+async fn cookie_principal(state: &AppState, headers: &HeaderMap) -> Option<AppUser> {
     let token = cookies::read(headers, cookies::ACCESS)?;
-    if enforce_sso_window
-        && let Ok(claims) = state.jwt.parse(&token)
-        && let Some(sso_at) = claims.sso_authenticated_at()
-    {
-        let window = chrono::Duration::from_std(state.config.sso.session_revalidate_after)
-            .unwrap_or_default();
-        if !crate::identity::sso::Settings::new(state).enabled()
-            || sso_at + window < state.clock.now()
-        {
-            return None;
-        }
-    }
     layer::authenticate_access_token(state, &token)
         .await
         .map(|p| p.user)
@@ -375,7 +358,7 @@ pub async fn authorize(
             state_param,
         ));
     }
-    let Some(user) = cookie_principal(&state, &headers, true).await else {
+    let Some(user) = cookie_principal(&state, &headers).await else {
         return Ok(login_redirect(&origin, &uri));
     };
     let request = AuthorizationRequest {
@@ -445,7 +428,7 @@ async fn consent(
     params: &HashMap<String, Vec<String>>,
 ) -> AppResult<Response> {
     let unauthorized = || raw::response(StatusCode::UNAUTHORIZED, raw::UNAUTHORIZED);
-    let Some(user) = cookie_principal(state, headers, false).await else {
+    let Some(user) = cookie_principal(state, headers).await else {
         return Ok(unauthorized());
     };
     let (Some(client_id), Some(consent_state)) =
@@ -825,7 +808,7 @@ pub async fn device_verification(
     uri: Uri,
     headers: HeaderMap,
 ) -> Response {
-    match cookie_principal(&state, &headers, true).await {
+    match cookie_principal(&state, &headers).await {
         Some(_) => crate::http::not_found(uri.path()),
         None => login_redirect(&origin, &uri),
     }

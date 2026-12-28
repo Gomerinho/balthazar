@@ -1,13 +1,10 @@
-//! ReAuthService.verify: a valid reauth_proof cookie for this user and token version, else the
-//! inline TOTP when 2FA is on, else the password.
+//! ReAuthService.verify: the TOTP code when 2FA is on, else the password.
 
-use axum::http::HeaderMap;
 use http::StatusCode;
 use serde::Deserialize;
 
 use crate::AppState;
-use crate::auth::jwt::TokenType;
-use crate::auth::{AppUser, cookies, password};
+use crate::auth::{AppUser, password};
 use crate::error::{AppError, AppResult, Problem};
 use crate::ledger::sync_values::java_is_blank;
 use crate::setup_auth::mfa;
@@ -32,30 +29,11 @@ fn present(value: Option<&str>) -> Option<&str> {
     value.filter(|v| !java_is_blank(v))
 }
 
-pub(crate) fn has_valid_proof(state: &AppState, user: &AppUser, headers: &HeaderMap) -> bool {
-    let Some(token) = cookies::read(headers, cookies::REAUTH_PROOF) else {
-        return false;
-    };
-    if java_is_blank(&token) {
-        return false;
-    }
-    let Ok(claims) = state.jwt.parse(&token) else {
-        return false;
-    };
-    claims.is(TokenType::Reauth)
-        && claims.uid == Some(user.id)
-        && claims.tv == Some(user.token_version)
-}
-
 pub(crate) async fn verify(
     state: &AppState,
     user: &AppUser,
     re_auth: Option<&ReAuth>,
-    headers: &HeaderMap,
 ) -> AppResult<()> {
-    if has_valid_proof(state, user, headers) {
-        return Ok(());
-    }
     let Some(re_auth) = re_auth else {
         return Err(failed("re-auth payload missing"));
     };

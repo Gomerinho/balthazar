@@ -1,17 +1,16 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useNavigate, useSearchParams } from 'react-router'
+import { useNavigate } from 'react-router'
 import { Banner } from '@astryxdesign/core/Banner'
 import { Button } from '@astryxdesign/core/Button'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { cn } from '@/lib/utils'
-import { formatSsoApiError, ssoErrorMessage } from '@/features/sso/errors'
+import { formatApiError } from '@/lib/errors'
 import { setupAdminSchema } from '@/features/setup/schemas'
-import { useSetupStatus, useSubmitAdmin } from '@/features/setup/hooks'
+import { useSubmitAdmin } from '@/features/setup/hooks'
 import { useSetupFlowStore } from '@/stores/setup-flow-store'
 import { stashSetupCredentials } from '@/stores/setup-credentials'
 import { FieldToggle, PasswordField } from '@/components/shared/AuthFields'
-import { SetupAdminSso } from './SetupAdminSso'
 import { SetupHeader } from './components/SetupHeader'
 
 /**
@@ -45,19 +44,13 @@ const STRENGTH_KEY: Record<0 | 1 | 2 | 3 | 4, string> = {
   4: 'setup.admin.strength.strong',
 }
 
-/** With an SSO admin group configured, the server refuses the password form: only SSO is offered. */
 export function SetupStepAdmin() {
   const { t } = useTranslation()
-  const [searchParams] = useSearchParams()
-  const { data: status } = useSetupStatus()
-  const sso = status?.sso
-  const ssoError = searchParams.get('ssoError')
 
   return (
     <div className="mx-auto flex w-full max-w-md flex-col gap-8">
       <SetupHeader title={t('setup.admin.title')}>{t('setup.admin.subtitle')}</SetupHeader>
-      {ssoError && <Banner role="alert" status="error" title={ssoErrorMessage(t, ssoError)} />}
-      {sso?.adminBootstrap ? <SetupAdminSso sso={sso} /> : <AdminPasswordForm />}
+      <AdminPasswordForm />
     </div>
   )
 }
@@ -206,7 +199,7 @@ function AdminPasswordForm() {
         <Banner
           role="alert"
           status="error"
-          title={formatSsoApiError(submitAdmin.error, t, 'setup.admin.submitError')}
+          title={formatApiError(submitAdmin.error, t, 'setup.admin.submitError')}
         />
       )}
 

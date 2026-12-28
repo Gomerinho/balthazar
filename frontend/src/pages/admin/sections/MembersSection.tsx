@@ -10,14 +10,7 @@ import { RadioList, RadioListItem } from '@astryxdesign/core/RadioList'
 import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { Text } from '@astryxdesign/core/Text'
 import { TextInput } from '@astryxdesign/core/TextInput'
-import {
-  Key,
-  Link as LinkIcon,
-  LinkBreak,
-  ShieldSlash,
-  Trash,
-  UserPlus,
-} from '@phosphor-icons/react'
+import { Key, Link as LinkIcon, ShieldSlash, Trash, UserPlus } from '@phosphor-icons/react'
 import { CardHeader } from '@/components/shared/CardHeader'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { CopyValue } from '@/components/shared/CopyValue'
@@ -32,11 +25,9 @@ import {
   useResetMemberPassword,
 } from '@/features/family/hooks'
 import { useAdminForceDisableMfa } from '@/features/mfa/hooks'
-import { useSsoInfo } from '@/features/sso/hooks'
 import { formatApiError } from '@/lib/errors'
 import { useAuthStore } from '@/stores/auth-store'
 import { MemberSummary } from './MemberSummary'
-import { UnlinkSsoDialog } from './UnlinkSsoDialog'
 
 /** A link for a member to open: the one that activates their access, or a new password's. */
 interface MemberLink {
@@ -57,7 +48,7 @@ function useLastMember(member: FamilyMemberItem | null) {
 
 /**
  * The household's members for an administrator: who they are, how they sign in, and what can be
- * done for each (an access, a new password, turning off two-factor, unlinking a provider account,
+ * done for each (an access, a new password, turning off two-factor,
  * deletion). Adding a member asks whether they get their own access or stay a profile the
  * administrator keeps.
  */
@@ -65,9 +56,6 @@ export function MembersSection() {
   const { t } = useTranslation()
   const currentUser = useAuthStore((s) => s.user)
   const { data: members, isLoading } = useFamilyMembers()
-  // The provider's own name ("Google") rather than "SSO": the word members know it by.
-  const { data: sso } = useSsoInfo()
-  const provider = sso?.providerName || 'SSO'
   const deleteMember = useDeleteMember()
   const generateActivation = useGenerateActivationLink()
   const resetPassword = useResetMemberPassword()
@@ -77,7 +65,6 @@ export function MembersSection() {
   const [link, setLink] = useState<MemberLink | null>(null)
   const [deleting, setDeleting] = useState<FamilyMemberItem | null>(null)
   const [resettingMfa, setResettingMfa] = useState<FamilyMemberItem | null>(null)
-  const [unlinking, setUnlinking] = useState<FamilyMemberItem | null>(null)
   const shownDeleting = useLastMember(deleting)
   const shownResettingMfa = useLastMember(resettingMfa)
 
@@ -116,14 +103,6 @@ export function MembersSection() {
         icon: <Icon icon={ShieldSlash} />,
         variant: 'destructive',
         onClick: () => setResettingMfa(m),
-      })
-    }
-    if (m.ssoLinked && !isSelf) {
-      removal.push({
-        label: t('admin.members.unlinkSso', { provider }),
-        icon: <Icon icon={LinkBreak} />,
-        variant: 'destructive',
-        onClick: () => setUnlinking(m),
       })
     }
     if (m.managed && !isSelf) {
@@ -167,11 +146,7 @@ export function MembersSection() {
             const items = menuItems(m)
             return (
               <li key={m.id} className="flex items-start gap-3 py-4 first:pt-0 last:pb-0">
-                <MemberSummary
-                  member={m}
-                  isSelf={m.id === currentUser?.memberId}
-                  provider={provider}
-                />
+                <MemberSummary member={m} isSelf={m.id === currentUser?.memberId} />
                 {items.length > 0 && (
                   <MoreMenu
                     label={t('common.actionsFor', { name: m.displayName })}
@@ -291,8 +266,6 @@ export function MembersSection() {
         error={forceDisableMfa.isError ? formatApiError(forceDisableMfa.error, t) : undefined}
         variant="destructive"
       />
-
-      <UnlinkSsoDialog member={unlinking} provider={provider} onClose={() => setUnlinking(null)} />
     </Card>
   )
 }
