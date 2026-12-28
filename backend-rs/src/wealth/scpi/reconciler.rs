@@ -147,10 +147,10 @@ async fn fund_row(
         .filter(|l| !l.is_empty())
         .map(|l| truncate(l, LABEL_MAX));
     crate::db::query_as::<FundRow>(
-        "INSERT INTO scpi_provider_fund (member_id, provider, fund_code, label, created_at, updated_at) \
+        crate::db::sql!("INSERT INTO scpi_provider_fund (member_id, provider, fund_code, label, created_at, updated_at) \
          VALUES ($1, $2, $3, $4, $5, $5) ON CONFLICT (member_id, provider, fund_code) \
          DO UPDATE SET label = COALESCE(EXCLUDED.label, scpi_provider_fund.label), updated_at = $5 \
-         RETURNING id, ignored",
+         RETURNING id, ignored"),
     )
     .bind(member_id)
     .bind(provider.as_str())
@@ -169,8 +169,8 @@ async fn record(
     synced_at: DateTime<Utc>,
 ) -> sqlx::Result<()> {
     crate::db::query(
-        "UPDATE scpi_provider_fund SET last_outcome = $2, last_seen_at = COALESCE($3, last_seen_at), \
-         last_synced_at = $4, updated_at = $4 WHERE id = $1",
+        crate::db::sql!("UPDATE scpi_provider_fund SET last_outcome = $2, last_seen_at = COALESCE($3, last_seen_at), \
+         last_synced_at = $4, updated_at = $4 WHERE id = $1"),
     )
     .bind(row_id)
     .bind(outcome.as_str())
@@ -324,9 +324,9 @@ async fn apply_fund(
             )
         }
     };
-    let existing: Option<i64> = crate::db::query_scalar::<i64>(
-        "SELECT id FROM scpi_position WHERE account_id = $1 AND member_id = $2",
-    )
+    let existing: Option<i64> = crate::db::query_scalar::<i64>(crate::db::sql!(
+        "SELECT id FROM scpi_position WHERE account_id = $1 AND member_id = $2"
+    ))
     .bind(account_id)
     .bind(member_id)
     .fetch_optional(&mut *conn)
@@ -335,8 +335,8 @@ async fn apply_fund(
         Some(id) => id,
         None => {
             crate::db::query_scalar::<i64>(
-                "INSERT INTO scpi_position (account_id, member_id, management_company, share_count, created_at, updated_at) \
-                 VALUES ($1, $2, $3, $4, $5, $5) RETURNING id",
+                crate::db::sql!("INSERT INTO scpi_position (account_id, member_id, management_company, share_count, created_at, updated_at) \
+                 VALUES ($1, $2, $3, $4, $5, $5) RETURNING id"),
             )
             .bind(account_id)
             .bind(member_id)
@@ -387,11 +387,11 @@ async fn apply(
         .zip(fund.distribution_frequency.clone());
     let value = withdrawal_value(Some(fund.quantity), fund.withdrawal_price);
     crate::db::query(
-        "UPDATE scpi_position SET management_company = COALESCE($2, management_company), isin = COALESCE($3, isin), \
+        crate::db::sql!("UPDATE scpi_position SET management_company = COALESCE($2, management_company), isin = COALESCE($3, isin), \
          annual_distribution_per_share_eur = CASE WHEN $4 THEN $5 ELSE annual_distribution_per_share_eur END, \
          distribution_frequency = CASE WHEN $4 THEN $6 ELSE distribution_frequency END, share_count = $7, \
          subscription_price_eur = COALESCE($8, subscription_price_eur), withdrawal_price_eur = $9, \
-         valuation_status = $10, updated_at = $11 WHERE id = $1",
+         valuation_status = $10, updated_at = $11 WHERE id = $1"),
     )
     .bind(position_id)
     .bind(company)
@@ -447,8 +447,8 @@ async fn adoption_candidates(
             continue;
         }
         let linked: Option<bool> = crate::db::query_scalar::<bool>(
-            "SELECT corum_fund_code IS NOT NULL OR sofidy_fund_code IS NOT NULL OR louve_fund_code IS NOT NULL \
-             FROM scpi_position WHERE account_id = $1 AND member_id = $2",
+            crate::db::sql!("SELECT corum_fund_code IS NOT NULL OR sofidy_fund_code IS NOT NULL OR louve_fund_code IS NOT NULL \
+             FROM scpi_position WHERE account_id = $1 AND member_id = $2"),
         )
         .bind(account.id)
         .bind(member_id)
@@ -472,7 +472,7 @@ async fn report_missing(
     let mut known: BTreeMap<String, Option<String>> = BTreeMap::new();
     let mut order: Vec<String> = Vec::new();
     let rows: Vec<(String, Option<String>)> = crate::db::query_as::<(String, Option<String>)>(
-        "SELECT fund_code, label FROM scpi_provider_fund WHERE member_id = $1 AND provider = $2 AND NOT ignored ORDER BY id",
+        crate::db::sql!("SELECT fund_code, label FROM scpi_provider_fund WHERE member_id = $1 AND provider = $2 AND NOT ignored ORDER BY id"),
     )
     .bind(member_id)
     .bind(provider.as_str())

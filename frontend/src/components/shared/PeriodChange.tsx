@@ -35,7 +35,12 @@ export function PeriodChange({
       <Arrow aria-hidden className={cn('size-4 shrink-0', tone || 'text-muted-foreground')} />
       <Text>
         <span className={cn('font-medium tabular-nums', tone)}>
-          {sign}{money.amount(Math.abs(delta), undefined, wholeUnits ? { maximumFractionDigits: 0 } : undefined)}
+          {sign}
+          {money.amount(
+            Math.abs(delta),
+            undefined,
+            wholeUnits ? { maximumFractionDigits: 0 } : undefined,
+          )}
           {share != null && ` (${formatPercent(share * 100, { signed: true })})`}
         </span>
         <Text color="secondary"> {period}</Text>

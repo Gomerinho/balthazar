@@ -25,7 +25,15 @@ interface FileDropZoneProps {
  * The input is emptied after each pick, so picking the same file again (after fixing a password,
  * say) still reports it. A drop while `disabled` is ignored, as a click would be.
  */
-export function FileDropZone({ title, hint, chooseLabel, accept, inputLabel, disabled = false, onFile }: FileDropZoneProps) {
+export function FileDropZone({
+  title,
+  hint,
+  chooseLabel,
+  accept,
+  inputLabel,
+  disabled = false,
+  onFile,
+}: FileDropZoneProps) {
   const inputRef = useRef<HTMLInputElement>(null)
   const [dragOver, setDragOver] = useState(false)
 
@@ -47,10 +55,14 @@ export function FileDropZone({ title, hint, chooseLabel, accept, inputLabel, dis
         if (file && !disabled) onFile(file)
       }}
     >
-      <span aria-hidden className="flex text-muted-foreground"><Icon icon={UploadSimple} size="md" /></span>
+      <span aria-hidden className="flex text-muted-foreground">
+        <Icon icon={UploadSimple} size="md" />
+      </span>
       <div className="flex flex-col gap-1">
         <Text weight="medium">{title}</Text>
-        <Text type="supporting" color="secondary">{hint}</Text>
+        <Text type="supporting" color="secondary">
+          {hint}
+        </Text>
       </div>
       <Button
         label={chooseLabel}

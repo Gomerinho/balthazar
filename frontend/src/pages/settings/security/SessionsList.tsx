@@ -43,15 +43,19 @@ export function SessionsList() {
   if (isLoading) return <Skeleton height={64} />
 
   if (!Array.isArray(sessions) || sessions.length === 0) {
-    return <Text type="supporting" color="secondary">{t('settings.sessionsEmpty')}</Text>
+    return (
+      <Text type="supporting" color="secondary">
+        {t('settings.sessionsEmpty')}
+      </Text>
+    )
   }
 
-  const otherCount = sessions.filter(s => !s.current).length
+  const otherCount = sessions.filter((s) => !s.current).length
 
   return (
     <div className="flex flex-col gap-4">
       <div className="@container divide-y divide-border">
-        {sessions.map(s => (
+        {sessions.map((s) => (
           <SessionRow
             key={s.id}
             session={s}
@@ -107,7 +111,9 @@ function SessionRow({
   busy: boolean
 }) {
   const { t } = useTranslation()
-  const name = prettyUserAgent(session.userAgent, t('settings.sessionsBrowser')) || t('settings.sessionsUnknownDevice')
+  const name =
+    prettyUserAgent(session.userAgent, t('settings.sessionsBrowser')) ||
+    t('settings.sessionsUnknownDevice')
   // The member's date format, as the sign-in methods above write theirs.
   const lastUsed = `${t('common.labelColon', { label: t('settings.sessionsLastUsed') })} ${formatDateTime(session.lastUsedAt)}`
 
@@ -118,7 +124,9 @@ function SessionRow({
         <span className="flex flex-wrap items-center gap-2">
           <span className="break-words">{name}</span>
           {session.current && <Badge variant="neutral" label={t('settings.sessionsCurrent')} />}
-          {session.trustedFor2fa && <Badge variant="success" label={t('settings.sessionsTrusted')} />}
+          {session.trustedFor2fa && (
+            <Badge variant="success" label={t('settings.sessionsTrusted')} />
+          )}
         </span>
       }
       // When it was last used, then where from, one a line: joined by « · », they read as one run.
@@ -162,19 +170,26 @@ function isProbablyMobile(ua: string | null): boolean {
 function prettyUserAgent(ua: string | null, unknownBrowser: string): string {
   if (!ua) return ''
   // The browsers of iOS name themselves apart (CriOS, FxiOS, EdgiOS) and all claim Safari.
-  const browser =
-    /Edg(e|A|iOS)?\//.test(ua) ? 'Edge' :
-    /(Chrome|CriOS)\//.test(ua) && !/Chromium/.test(ua) ? 'Chrome' :
-    /(Firefox|FxiOS)\//.test(ua) ? 'Firefox' :
-    /Safari\//.test(ua) ? 'Safari' :
-    unknownBrowser
+  const browser = /Edg(e|A|iOS)?\//.test(ua)
+    ? 'Edge'
+    : /(Chrome|CriOS)\//.test(ua) && !/Chromium/.test(ua)
+      ? 'Chrome'
+      : /(Firefox|FxiOS)\//.test(ua)
+        ? 'Firefox'
+        : /Safari\//.test(ua)
+          ? 'Safari'
+          : unknownBrowser
   // Phones first: an iPhone says "like Mac OS X", and Android runs on Linux.
-  const os =
-    /iPhone|iPad|iPod/.test(ua) ? 'iOS' :
-    /Android/.test(ua) ? 'Android' :
-    /Windows/.test(ua) ? 'Windows' :
-    /Mac OS X|Macintosh/.test(ua) ? 'macOS' :
-    /Linux/.test(ua) ? 'Linux' :
-    ''
+  const os = /iPhone|iPad|iPod/.test(ua)
+    ? 'iOS'
+    : /Android/.test(ua)
+      ? 'Android'
+      : /Windows/.test(ua)
+        ? 'Windows'
+        : /Mac OS X|Macintosh/.test(ua)
+          ? 'macOS'
+          : /Linux/.test(ua)
+            ? 'Linux'
+            : ''
   return os ? `${browser} · ${os}` : browser
 }

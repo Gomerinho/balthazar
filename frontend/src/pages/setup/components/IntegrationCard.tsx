@@ -16,19 +16,35 @@ interface IntegrationCardProps {
  * is the checkbox (Astryx keeps a real one inside it); the mark on the right says ticked or not
  * without relying on the card's tint alone.
  */
-export function IntegrationCard({ icon: Logo, title, description, checked, onToggle }: IntegrationCardProps) {
+export function IntegrationCard({
+  icon: Logo,
+  title,
+  description,
+  checked,
+  onToggle,
+}: IntegrationCardProps) {
   const Mark = checked ? CheckCircle : Circle
   return (
-    <SelectableCard label={title} isSelected={checked} onChange={onToggle} padding={4} height="100%">
+    <SelectableCard
+      label={title}
+      isSelected={checked}
+      onChange={onToggle}
+      padding={4}
+      height="100%"
+    >
       <div className="flex items-start gap-3">
         <Logo className="mt-0.5 size-6 shrink-0 text-foreground" />
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <Text weight="medium">{title}</Text>
-          <Text type="supporting" color="secondary">{description}</Text>
+          <Text type="supporting" color="secondary">
+            {description}
+          </Text>
         </div>
         <Mark
           weight={checked ? 'fill' : 'regular'}
-          className={checked ? 'size-5 shrink-0 text-primary' : 'size-5 shrink-0 text-muted-foreground/50'}
+          className={
+            checked ? 'size-5 shrink-0 text-primary' : 'size-5 shrink-0 text-muted-foreground/50'
+          }
           aria-hidden="true"
         />
       </div>

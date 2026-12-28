@@ -16,13 +16,19 @@ import { restartSsoRevalidation } from '@/lib/sso-revalidate'
 import { CodeField, PasswordField } from '@/components/shared/AuthFields'
 
 /** The action a confirmation unlocks. It is also the `resume` value an IdP round trip returns with. */
-export type ReauthAction = 'export' | 'archive' | 'remove-password' | 'set-password' | 'link' | `unlink-${number}`
+type ReauthAction =
+  | 'export'
+  | 'archive'
+  | 'remove-password'
+  | 'set-password'
+  | 'link'
+  | `unlink-${number}`
 
 /** The actions on the member's sign-in methods, which Security resumes; the exports resume in Space and system. */
 export type CredentialAction = Exclude<ReauthAction, 'export' | 'archive'>
 
 /** The dialog step the confirmation is drawn in: its title and what it says above the fields. */
-export interface ReauthFrame {
+interface ReauthFrame {
   title: ReactNode
   subtitle?: ReactNode
   onClose: () => void
@@ -69,8 +75,16 @@ export function ReauthPanel({ action, onConfirmed, expired = false, ...frame }: 
       />
     )
   }
-  if (!methods.data.ssoEnabled) return <Refusal frame={frame} message={ssoErrorMessage(t, 'SSO_DISABLED')} />
-  return <ProviderConfirmation frame={frame} action={action} providerName={methods.data.providerName} notice={notice} />
+  if (!methods.data.ssoEnabled)
+    return <Refusal frame={frame} message={ssoErrorMessage(t, 'SSO_DISABLED')} />
+  return (
+    <ProviderConfirmation
+      frame={frame}
+      action={action}
+      providerName={methods.data.providerName}
+      notice={notice}
+    />
+  )
 }
 
 /** Nothing can confirm the member's identity: the reason, and a way out. */
@@ -84,7 +98,12 @@ function Refusal({ frame, message }: { frame: ReauthFrame; message: string | nul
       error={message}
       footer={
         <DialogActions>
-          <Button label={t('common.close')} variant="secondary" onClick={frame.onClose} className="picsou-touch-hit" />
+          <Button
+            label={t('common.close')}
+            variant="secondary"
+            onClick={frame.onClose}
+            className="picsou-touch-hit"
+          />
         </DialogActions>
       }
     >
@@ -139,7 +158,12 @@ function PasswordConfirmation({
         error={error ?? notice}
         footer={
           <DialogActions>
-            <Button label={t('common.cancel')} variant="secondary" onClick={frame.onClose} className="picsou-touch-hit" />
+            <Button
+              label={t('common.cancel')}
+              variant="secondary"
+              onClick={frame.onClose}
+              className="picsou-touch-hit"
+            />
             <Button
               type="submit"
               label={t('reauth.confirm')}
@@ -201,7 +225,8 @@ function ProviderConfirmation({
     try {
       // A fresh access token keeps the start guard and the IdP callback authenticated.
       await authApi.refresh()
-      if (mounted.current) submitSsoStart({ intent: 'reauth', redirect: `/settings?resume=${action}` })
+      if (mounted.current)
+        submitSsoStart({ intent: 'reauth', redirect: `/settings?resume=${action}` })
     } catch (err: unknown) {
       if (!mounted.current) return
       if (getErrorCode(err) === 'SSO_REVALIDATE') {
@@ -221,7 +246,12 @@ function ProviderConfirmation({
       error={error ?? notice}
       footer={
         <DialogActions>
-          <Button label={t('common.cancel')} variant="secondary" onClick={frame.onClose} className="picsou-touch-hit" />
+          <Button
+            label={t('common.cancel')}
+            variant="secondary"
+            onClick={frame.onClose}
+            className="picsou-touch-hit"
+          />
           <Button
             label={t('reauth.confirmWith', { provider: providerName })}
             icon={<Icon icon={Key} />}
@@ -234,7 +264,9 @@ function ProviderConfirmation({
       }
     >
       {frame.children}
-      <Text type="supporting" color="secondary">{t('reauth.ssoHint', { provider: providerName })}</Text>
+      <Text type="supporting" color="secondary">
+        {t('reauth.ssoHint', { provider: providerName })}
+      </Text>
     </DialogLayout>
   )
 }

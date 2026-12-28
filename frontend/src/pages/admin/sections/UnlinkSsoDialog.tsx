@@ -31,7 +31,7 @@ export function UnlinkSsoDialog({ member, provider, onClose }: UnlinkSsoDialogPr
       onSuccess: () => {
         if (openMemberId.current === target.id) onClose()
       },
-      onError: err => {
+      onError: (err) => {
         // The confirmation that would show the error has closed: report it where it stays visible.
         if (openMemberId.current === target.id) return
         toast.error(t('admin.members.unlinkSsoFailed', { name: target.displayName, provider }), {
@@ -60,7 +60,11 @@ export function UnlinkSsoDialog({ member, provider, onClose }: UnlinkSsoDialogPr
         if (member) confirm(member)
       }}
       loading={unlink.isPending}
-      error={unlink.isError && unlink.variables === member?.id ? formatSsoApiError(unlink.error, t) : undefined}
+      error={
+        unlink.isError && unlink.variables === member?.id
+          ? formatSsoApiError(unlink.error, t)
+          : undefined
+      }
       variant="destructive"
     />
   )

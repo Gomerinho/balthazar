@@ -26,10 +26,15 @@ export function EBStep1Explain({ onNext }: { onNext: () => void }) {
     <EBSubstepShell current={1} total={5}>
       <div className="flex flex-col items-center gap-4">
         <EnableBankingLogo className="size-9" />
-        <SetupHeader title={t('setup.enablebanking.explain.title')}>{t('admin.enableBanking.description')}</SetupHeader>
+        <SetupHeader title={t('setup.enablebanking.explain.title')}>
+          {t('admin.enableBanking.description')}
+        </SetupHeader>
       </div>
 
-      <Collapsible trigger={<Text weight="medium">{t('setup.enablebanking.explain.psd2Popover')}</Text>} defaultIsOpen={false}>
+      <Collapsible
+        trigger={<Text weight="medium">{t('setup.enablebanking.explain.psd2Popover')}</Text>}
+        defaultIsOpen={false}
+      >
         <div className="pt-2">
           <Text color="secondary">{t('setup.enablebanking.explain.psd2Body')}</Text>
         </div>
@@ -40,7 +45,9 @@ export function EBStep1Explain({ onNext }: { onNext: () => void }) {
         title={t('setup.enablebanking.explain.prodWarningTitle')}
         description={t('setup.enablebanking.explain.prodWarningBody')}
       />
-      <Text type="supporting" color="secondary">{t('setup.enablebanking.explain.psd2ScopeNote')}</Text>
+      <Text type="supporting" color="secondary">
+        {t('setup.enablebanking.explain.psd2ScopeNote')}
+      </Text>
 
       {signupOpened ? (
         <>
@@ -50,11 +57,21 @@ export function EBStep1Explain({ onNext }: { onNext: () => void }) {
             title={t('setup.enablebanking.explain.signupOpened')}
             description={t('setup.enablebanking.explain.magicLinkHint')}
           />
-          <Button label={t('setup.enablebanking.explain.continueAfterSignup')} variant="primary" onClick={onNext} className="w-full" />
+          <Button
+            label={t('setup.enablebanking.explain.continueAfterSignup')}
+            variant="primary"
+            onClick={onNext}
+            className="w-full"
+          />
         </>
       ) : (
         <div className="flex flex-col gap-3">
-          <Button label={t('setup.enablebanking.explain.haveAccount')} variant="primary" onClick={onNext} className="w-full" />
+          <Button
+            label={t('setup.enablebanking.explain.haveAccount')}
+            variant="primary"
+            onClick={onNext}
+            className="w-full"
+          />
           <Button
             label={t('setup.enablebanking.explain.needAccount')}
             variant="secondary"

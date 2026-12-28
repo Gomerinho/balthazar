@@ -99,7 +99,9 @@ export function ActivationPage() {
       <PublicPage>
         <PublicCard title={t('activation.successTitle')} subtitle={t('activation.successRedirect')}>
           <span className="self-center">
-            <Link href="/login" isStandalone>{t('activation.successLink')}</Link>
+            <Link href="/login" isStandalone>
+              {t('activation.successLink')}
+            </Link>
           </span>
         </PublicCard>
       </PublicPage>
@@ -110,7 +112,11 @@ export function ActivationPage() {
     <PublicPage width={440}>
       <PublicCard
         title={t('activation.title')}
-        subtitle={sso ? t('activation.subtitleSso', { provider: sso.providerName }) : t('activation.subtitle')}
+        subtitle={
+          sso
+            ? t('activation.subtitleSso', { provider: sso.providerName })
+            : t('activation.subtitle')
+        }
       >
         {ssoError && <Banner role="alert" status="error" title={ssoError} />}
 
@@ -126,7 +132,11 @@ export function ActivationPage() {
               setAcknowledged(checked)
               if (checked) setAckAsked(false)
             }}
-            status={ackAsked && !acknowledged ? { type: 'error', message: t('activation.errors.acknowledgeRequired') } : undefined}
+            status={
+              ackAsked && !acknowledged
+                ? { type: 'error', message: t('activation.errors.acknowledgeRequired') }
+                : undefined
+            }
           />
         </div>
 
@@ -136,7 +146,12 @@ export function ActivationPage() {
             status="error"
             title={t('auth.sso.infoError')}
             endContent={
-              <Button label={t('common.retry')} variant="secondary" size="sm" onClick={() => void ssoInfo.refetch()} />
+              <Button
+                label={t('common.retry')}
+                variant="secondary"
+                size="sm"
+                onClick={() => void ssoInfo.refetch()}
+              />
             }
           />
         )}
@@ -170,17 +185,27 @@ export function ActivationPage() {
               onChange={setConfirmPassword}
               autoComplete="new-password"
               revealed={showPasswords}
-              error={submitted && !tooShort && mismatch ? t('activation.errors.passwordMismatch') : undefined}
+              error={
+                submitted && !tooShort && mismatch
+                  ? t('activation.errors.passwordMismatch')
+                  : undefined
+              }
             />
             <FieldToggle
               label={showPasswords ? t('activation.hidePasswords') : t('activation.showPasswords')}
-              onClick={() => setShowPasswords(v => !v)}
+              onClick={() => setShowPasswords((v) => !v)}
             />
           </div>
 
           {error && <Banner role="alert" status="error" title={error} />}
 
-          <Button type="submit" label={t('activation.submit')} variant="primary" isLoading={loading} className="w-full" />
+          <Button
+            type="submit"
+            label={t('activation.submit')}
+            variant="primary"
+            isLoading={loading}
+            className="w-full"
+          />
         </form>
       </PublicCard>
     </PublicPage>

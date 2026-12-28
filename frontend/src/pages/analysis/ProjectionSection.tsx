@@ -9,7 +9,7 @@ import { Text } from '@astryxdesign/core/Text'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { CardHeader } from '@/components/shared/CardHeader'
 import { FactRow, FactTable } from '@/components/shared/FactTable'
-import { ChartContainer, ChartTooltip, type ChartConfig } from '@/components/ui/chart'
+import { ChartContainer, ChartTooltip, type ChartConfig } from '@/components/shared/chart'
 import { AllocationTrajectory } from './AllocationTrajectory'
 import { projectionMoneyAxis, projectionYearTicks } from './projection-axis'
 import { ProjectionTooltipFrame, ProjectionTooltipLine } from './ProjectionTooltipFrame'
@@ -101,16 +101,31 @@ function ProjectionTooltip({ active, payload, label }: TooltipProps) {
   const approx = (value: number) => whole(roundProjected(value))
   return (
     <ProjectionTooltipFrame label={dateLabel(String(label))}>
-      <ProjectionTooltipLine swatch={<LineSwatch color={CURVE_COLOR} />} name={t('analysis.projection.series.reference')} value={approx(row.reference)} />
+      <ProjectionTooltipLine
+        swatch={<LineSwatch color={CURVE_COLOR} />}
+        name={t('analysis.projection.series.reference')}
+        value={approx(row.reference)}
+      />
       <ProjectionTooltipLine
         swatch={<AreaSwatch color={RANGE_COLOR} />}
         name={t('analysis.projection.series.range')}
-        value={t('analysis.projection.rangeValue', { low: approx(row.range[0]), high: approx(row.range[1]) })}
+        value={t('analysis.projection.rangeValue', {
+          low: approx(row.range[0]),
+          high: approx(row.range[1]),
+        })}
       />
       {row.custom != null && (
-        <ProjectionTooltipLine swatch={<LineSwatch color={CUSTOM_COLOR} isDashed />} name={t('analysis.projection.series.custom')} value={approx(row.custom)} />
+        <ProjectionTooltipLine
+          swatch={<LineSwatch color={CUSTOM_COLOR} isDashed />}
+          name={t('analysis.projection.series.custom')}
+          value={approx(row.custom)}
+        />
       )}
-      <ProjectionTooltipLine swatch={<AreaSwatch color={CONTRIBUTED_COLOR} wash={CONTRIBUTED_WASH} />} name={t('analysis.projection.contributed')} value={whole(row.contributed)} />
+      <ProjectionTooltipLine
+        swatch={<AreaSwatch color={CONTRIBUTED_COLOR} wash={CONTRIBUTED_WASH} />}
+        name={t('analysis.projection.contributed')}
+        value={whole(row.contributed)}
+      />
     </ProjectionTooltipFrame>
   )
 }
@@ -118,7 +133,15 @@ function ProjectionTooltip({ active, payload, label }: TooltipProps) {
 function LineSwatch({ color, isDashed = false }: { color: string; isDashed?: boolean }) {
   return (
     <svg width="16" height="8" aria-hidden="true" className="shrink-0">
-      <line x1="0" y1="4" x2="16" y2="4" stroke={color} strokeWidth="2" strokeDasharray={isDashed ? '4 3' : undefined} />
+      <line
+        x1="0"
+        y1="4"
+        x2="16"
+        y2="4"
+        stroke={color}
+        strokeWidth="2"
+        strokeDasharray={isDashed ? '4 3' : undefined}
+      />
     </svg>
   )
 }
@@ -172,7 +195,8 @@ export function ProjectionSection() {
   const rates = (data?.scenarios ?? []).map((s) => s.annualPercent)
 
   const yAxis = useMemo(
-    () => projectionMoneyAxis(Math.max(0, ...rows.flatMap((row) => [row.range[1], row.custom ?? 0]))),
+    () =>
+      projectionMoneyAxis(Math.max(0, ...rows.flatMap((row) => [row.range[1], row.custom ?? 0]))),
     [rows],
   )
   // Its own gradient id: the range's wash takes the theme's opacity through a stop, which an
@@ -227,7 +251,9 @@ export function ProjectionSection() {
                 })
           }
         >
-          {idlePlan ? t('analysis.projection.editPlanLink') : t('analysis.projection.createRecurringLink')}
+          {idlePlan
+            ? t('analysis.projection.editPlanLink')
+            : t('analysis.projection.createRecurringLink')}
         </Link>
       }
     />
@@ -261,7 +287,11 @@ export function ProjectionSection() {
       size="sm"
     >
       {HORIZONS.map((h) => (
-        <SegmentedControlItem key={h} value={String(h)} label={t('analysis.projection.years', { count: h })} />
+        <SegmentedControlItem
+          key={h}
+          value={String(h)}
+          label={t('analysis.projection.years', { count: h })}
+        />
       ))}
     </SegmentedControl>
   )
@@ -296,8 +326,13 @@ export function ProjectionSection() {
               <FactRow
                 id="rate"
                 label={t('analysis.projection.facts.rate')}
-                help={{ label: t('analysis.projection.howTitle'), content: t('analysis.projection.howBody') }}
-                value={t('analysis.projection.facts.rateValue', { rate: rate(reference.annualPercent) })}
+                help={{
+                  label: t('analysis.projection.howTitle'),
+                  content: t('analysis.projection.howBody'),
+                }}
+                value={t('analysis.projection.facts.rateValue', {
+                  rate: rate(reference.annualPercent),
+                })}
               />
             )}
             {last && rates.length > 1 && (
@@ -310,21 +345,35 @@ export function ProjectionSection() {
             <FactRow
               id="base"
               label={t('analysis.projection.facts.base')}
-              help={{ label: t('analysis.projection.facts.base'), content: t('analysis.projection.scope') }}
+              help={{
+                label: t('analysis.projection.facts.base'),
+                content: t('analysis.projection.scope'),
+              }}
               value={whole(data.baseValueEur)}
             />
             <FactRow
               id="monthly"
               label={t('analysis.projection.facts.monthly')}
-              value={data.monthlyInflowEur > 0 ? whole(data.monthlyInflowEur) : t('analysis.projection.facts.noMonthly')}
+              value={
+                data.monthlyInflowEur > 0
+                  ? whole(data.monthlyInflowEur)
+                  : t('analysis.projection.facts.noMonthly')
+              }
             />
-            {last && <FactRow id="contributed" label={t('analysis.projection.contributed')} value={whole(last.contributed)} />}
+            {last && (
+              <FactRow
+                id="contributed"
+                label={t('analysis.projection.contributed')}
+                value={whole(last.contributed)}
+              />
+            )}
           </FactTable>
 
           {/* With nothing paid in each month, what to do about it, under the line that says so. */}
           {/* No link at all when a detected inflow is offered instead: an empty line would still
               take a gap. */}
-          {data.monthlyInflowEur <= 0 && (idlePlanNote ?? (createPlanLink && <Text>{createPlanLink}</Text>))}
+          {data.monthlyInflowEur <= 0 &&
+            (idlePlanNote ?? (createPlanLink && <Text>{createPlanLink}</Text>))}
 
           {detectedBanner}
         </div>
@@ -342,7 +391,10 @@ export function ProjectionSection() {
               size="sm"
             >
               <SegmentedControlItem value="wealth" label={t('analysis.projection.views.wealth')} />
-              <SegmentedControlItem value="allocation" label={t('analysis.projection.views.allocation')} />
+              <SegmentedControlItem
+                value="allocation"
+                label={t('analysis.projection.views.allocation')}
+              />
             </SegmentedControl>
           }
         />
@@ -381,11 +433,22 @@ export function ProjectionSection() {
             </ul>
 
             <ChartContainer config={config} className="aspect-auto h-[260px] w-full sm:h-[320px]">
-              <ComposedChart data={rows} margin={{ left: LEFT_MARGIN, right: 0, top: 8, bottom: 0 }}>
+              <ComposedChart
+                data={rows}
+                margin={{ left: LEFT_MARGIN, right: 0, top: 8, bottom: 0 }}
+              >
                 <defs>
                   <linearGradient id={washId} x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0" stopColor={RANGE_COLOR} className="[stop-opacity:var(--chart-area-opacity)]" />
-                    <stop offset="1" stopColor={RANGE_COLOR} className="[stop-opacity:var(--chart-area-opacity)]" />
+                    <stop
+                      offset="0"
+                      stopColor={RANGE_COLOR}
+                      className="[stop-opacity:var(--chart-area-opacity)]"
+                    />
+                    <stop
+                      offset="1"
+                      stopColor={RANGE_COLOR}
+                      className="[stop-opacity:var(--chart-area-opacity)]"
+                    />
                   </linearGradient>
                 </defs>
                 <CartesianGrid vertical={false} stroke="var(--border)" />
@@ -405,7 +468,10 @@ export function ProjectionSection() {
                   ticks={yAxis.ticks}
                   tickFormatter={money.tick}
                 />
-                <ChartTooltip cursor={{ stroke: 'var(--border)' }} content={<ProjectionTooltip />} />
+                <ChartTooltip
+                  cursor={{ stroke: 'var(--border)' }}
+                  content={<ProjectionTooltip />}
+                />
                 <Area
                   type="monotone"
                   dataKey="contributed"
@@ -428,7 +494,15 @@ export function ProjectionSection() {
                   activeDot={false}
                 />
                 {customRate != null && (
-                  <Line type="monotone" dataKey="custom" stroke={CUSTOM_COLOR} strokeWidth={2} strokeDasharray="6 4" dot={false} activeDot={{ r: 4 }} />
+                  <Line
+                    type="monotone"
+                    dataKey="custom"
+                    stroke={CUSTOM_COLOR}
+                    strokeWidth={2}
+                    strokeDasharray="6 4"
+                    dot={false}
+                    activeDot={{ r: 4 }}
+                  />
                 )}
                 <Line
                   type="monotone"

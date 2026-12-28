@@ -1,15 +1,13 @@
 # SQLite V2+ Migrations
 
-`../schema.sql` is the frozen **V1** baseline schema (matching PostgreSQL Flyway `V1..V155`).
+`../schema.sql` is the frozen **V1** baseline schema.
 Once released, **never edit `schema.sql`** — existing user databases have recorded its SHA-256
-checksum in `picsou_sqlite_migrations`, and `v1_baseline_checksum_is_frozen` will fail CI on any
-modification.
+checksum in `picsou_sqlite_migrations` and would refuse to start.
 
 ## Adding a new SQLite migration (V2+)
 
-Run `make new-migration NAME=<slug>` from the repository root to scaffold both the PostgreSQL and
-SQLite migration files with the next free versions on up-to-date `main`
-and register the SQLite entry in `../migrate.rs` (defaulting to `MigrationMode::Transactional`).
+Run `make new-migration NAME=<slug>` from the repository root to create the file with the next free version on up-to-date `main`
+and register it in `../migrate.rs` (defaulting to `MigrationMode::Transactional`).
 Or do the steps manually:
 
 1. Create an append-only SQL file in this directory named `V<n>__<slug>.sql` (for example,
@@ -31,5 +29,4 @@ Or do the steps manually:
         `PRAGMA foreign_keys = ON;`.
 3. Never use `REAL`, `FLOAT`, or `DOUBLE` for monetary/numeric columns — use `TEXT` with exact
    `dec_*` helpers, matching `schema.sql`.
-4. Keep the corresponding PostgreSQL Flyway migration and `backend-rs/src/db/schema.tsv` updated in
-   lockstep so `SqliteDb::verify_schema()` passes with zero drift.
+4. Update `backend-rs/src/db/schema.tsv`: `picsou verify` compares a database with it.

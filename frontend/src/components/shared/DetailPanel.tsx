@@ -37,7 +37,9 @@ export function DetailPanel({
   children: ReactNode
 }) {
   const isPhone = useIsMobile()
-  const onOpenChange = (open: boolean) => { if (!open) onClose() }
+  const onOpenChange = (open: boolean) => {
+    if (!open) onClose()
+  }
   const layout = (
     <Layout
       header={<DrawerHeader title={title} subtitle={subtitle} onOpenChange={onOpenChange} />}
@@ -46,7 +48,13 @@ export function DetailPanel({
     />
   )
   return isPhone ? (
-    <BottomSheet isOpen={isOpen} onOpenChange={onOpenChange} label={title} height={phoneHeight} padding={6}>
+    <BottomSheet
+      isOpen={isOpen}
+      onOpenChange={onOpenChange}
+      label={title}
+      height={phoneHeight}
+      padding={6}
+    >
       {layout}
     </BottomSheet>
   ) : (

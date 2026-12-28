@@ -38,9 +38,15 @@ export function operationLabel(tx: Transaction, t: TFunction): string {
  * Whether a row matches what was typed: the label it shows, the bank's raw wording and the
  * merchant name, so a row is found by what the member reads as well as by what the bank wrote.
  */
-export function matchesSearch(tx: Transaction, needle: string, t: TFunction, locale: string): boolean {
+export function matchesSearch(
+  tx: Transaction,
+  needle: string,
+  t: TFunction,
+  locale: string,
+): boolean {
   if (!needle) return true
-  const has = (text: string | null | undefined) => !!text && text.toLocaleLowerCase(locale).includes(needle)
+  const has = (text: string | null | undefined) =>
+    !!text && text.toLocaleLowerCase(locale).includes(needle)
   return has(operationLabel(tx, t)) || has(tx.description) || has(tx.merchantLabel)
 }
 
@@ -58,7 +64,10 @@ export function categoryIdOf(tx: Transaction): number | null {
  * `categoryName` with `categoryId`; `category` is the bank's own text from the import and never
  * names the Budget category, even when it reads like one.
  */
-export function categoryNameOf(tx: Transaction, categories: readonly Category[] | undefined): string | null {
+export function categoryNameOf(
+  tx: Transaction,
+  categories: readonly Category[] | undefined,
+): string | null {
   if (tx.categoryId == null) return null
   return tx.categoryName ?? categories?.find((c) => c.id === tx.categoryId)?.name ?? null
 }
@@ -77,9 +86,13 @@ export const KIND_TITLE: Record<CategoryKind, string> = {
  * as it is what most rows are, each parent followed by its sub-categories, which name their
  * parent under them so two "Autres" can be told apart. Archived categories are left out.
  */
-export function categoryOptions(categories: readonly Category[] | undefined, t: TFunction): SelectorOptionType[] {
+export function categoryOptions(
+  categories: readonly Category[] | undefined,
+  t: TFunction,
+): SelectorOptionType[] {
   const active = (categories ?? []).filter((c) => !c.archived)
-  const bySort = (a: Category, b: Category) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name)
+  const bySort = (a: Category, b: Category) =>
+    a.sortOrder - b.sortOrder || a.name.localeCompare(b.name)
   const names = new Map(active.map((c) => [c.id, c.name]))
   const sections: SelectorOptionType[] = []
   for (const kind of KIND_ORDER) {

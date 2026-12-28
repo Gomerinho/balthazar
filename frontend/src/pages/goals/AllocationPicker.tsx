@@ -6,12 +6,7 @@ import { Text } from '@astryxdesign/core/Text'
 import { useHoldingsWithLivePrices } from '@/features/accounts/hooks'
 import { PrivateAmountField } from '@/components/shared/PrivateAmountField'
 import { useMoney } from '@/hooks/use-money'
-import {
-  allocatedTotal,
-  draftAmount,
-  splitEqually,
-  type AllocationDraft,
-} from './plan-math'
+import { allocatedTotal, draftAmount, splitEqually, type AllocationDraft } from './plan-math'
 
 interface AllocationPickerProps {
   /** The funded account, or null while none is picked. */
@@ -47,7 +42,11 @@ export function AllocationPicker({
   const money = useMoney()
   // Whole euros stay whole: a split of 300 reads "150 €", while 100 / 3 keeps its cents.
   const amount = (value: number) =>
-    money.amount(value, undefined, Number.isInteger(Math.round(value * 100) / 100) ? { maximumFractionDigits: 0 } : undefined)
+    money.amount(
+      value,
+      undefined,
+      Number.isInteger(Math.round(value * 100) / 100) ? { maximumFractionDigits: 0 } : undefined,
+    )
   // `enabled: !!id` inside the hook covers the no-account-yet case; 0 is never a real id.
   const { data: holdings, isLoading } = useHoldingsWithLivePrices(accountId ?? 0)
 
@@ -71,8 +70,12 @@ export function AllocationPicker({
     <section className="flex flex-col gap-3" aria-labelledby="goal-allocation-title">
       <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
         <div className="flex min-w-0 flex-col gap-0.5">
-          <Text weight="medium" color="secondary" id="goal-allocation-title">{t('goals.allocation.title')}</Text>
-          <Text type="supporting" color="secondary">{t('goals.allocation.hint')}</Text>
+          <Text weight="medium" color="secondary" id="goal-allocation-title">
+            {t('goals.allocation.title')}
+          </Text>
+          <Text type="supporting" color="secondary">
+            {t('goals.allocation.hint')}
+          </Text>
         </div>
         {allocations.length > 0 && monthlyAmount > 0 && (
           <Button
@@ -98,7 +101,10 @@ export function AllocationPicker({
               const lineMissing = showMissing && line != null && draftAmount(line.amount) <= 0
               return (
                 // The amount sits beside its position from 640 px, under it below.
-                <li key={h.ticker} className="flex flex-col gap-2 py-2 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
+                <li
+                  key={h.ticker}
+                  className="flex flex-col gap-2 py-2 sm:flex-row sm:items-start sm:justify-between sm:gap-3"
+                >
                   <CheckboxInput
                     label={h.ticker}
                     description={h.name && h.name !== h.ticker ? h.name : undefined}
@@ -112,7 +118,11 @@ export function AllocationPicker({
                       isLabelHidden
                       value={line.amount}
                       onChange={(value) => setAmount(h.ticker, value)}
-                      status={lineMissing ? { type: 'error', message: t('goals.allocation.lineMissing') } : undefined}
+                      status={
+                        lineMissing
+                          ? { type: 'error', message: t('goals.allocation.lineMissing') }
+                          : undefined
+                      }
                       width="100%"
                       containerClassName="sm:w-40 sm:shrink-0"
                     />
@@ -124,11 +134,21 @@ export function AllocationPicker({
 
           {/* Nothing typed on either side yet: no total to report, and "all split" would be false. */}
           {allocations.length > 0 && (monthlyAmount > 0 || allocated > 0) && (
-            <Text role="status" color={over ? 'inherit' : 'secondary'} className={over ? 'text-destructive' : undefined}>
+            <Text
+              role="status"
+              color={over ? 'inherit' : 'secondary'}
+              className={over ? 'text-destructive' : undefined}
+            >
               {over
-                ? t('goals.allocation.summaryOver', { allocated: amount(allocated), over: amount(-remainder) })
+                ? t('goals.allocation.summaryOver', {
+                    allocated: amount(allocated),
+                    over: amount(-remainder),
+                  })
                 : remainder > 0.005
-                  ? t('goals.allocation.summaryLeft', { allocated: amount(allocated), left: amount(remainder) })
+                  ? t('goals.allocation.summaryLeft', {
+                      allocated: amount(allocated),
+                      left: amount(remainder),
+                    })
                   : t('goals.allocation.summaryExact')}
             </Text>
           )}

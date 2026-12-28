@@ -83,7 +83,10 @@ export function TransactionDetailSheet({
   // Reset the delete confirmation whenever another operation is shown or the panel closes,
   // adjusting state during render rather than in an effect.
   const txId = tx?.id ?? null
-  const [shownFor, setShownFor] = useState<{ txId: number | null; open: boolean }>({ txId: null, open: false })
+  const [shownFor, setShownFor] = useState<{ txId: number | null; open: boolean }>({
+    txId: null,
+    open: false,
+  })
   if (txId !== shownFor.txId || open !== shownFor.open) {
     setShownFor({ txId, open })
     setShowDeleteConfirm(false)
@@ -99,14 +102,22 @@ export function TransactionDetailSheet({
   // The category is editable on any transaction, manual or synced: the endpoint stamps
   // `category_manual`, so a re-sync or the categorizer never overwrites the choice.
   const canCategorize = !!onCategorize && !!categories
-  const canStartLoan = !!onCreatePeerLoan && (canCreatePeerLoan ? canCreatePeerLoan(tx) : tx.amount < 0)
-  const canAssign = !!onAssignRepayment && (canAssignRepayment ? canAssignRepayment(tx) : tx.amount > 0)
+  const canStartLoan =
+    !!onCreatePeerLoan && (canCreatePeerLoan ? canCreatePeerLoan(tx) : tx.amount < 0)
+  const canAssign =
+    !!onAssignRepayment && (canAssignRepayment ? canAssignRepayment(tx) : tx.amount > 0)
 
   const currentId = categoryIdOf(tx)
   const currentName = categoryNameOf(tx, categories)
   const facts = Number(!!tx.accountName) + Number(!canCategorize && !!currentName)
   const loanAction = (icon: typeof Coins, label: string, onClick: () => void) => (
-    <Button label={label} variant="secondary" icon={<Icon icon={icon} />} onClick={onClick} className="w-full" />
+    <Button
+      label={label}
+      variant="secondary"
+      icon={<Icon icon={icon} />}
+      onClick={onClick}
+      className="w-full"
+    />
   )
 
   const content = (
@@ -117,7 +128,12 @@ export function TransactionDetailSheet({
         <MerchantAvatar label={label} logoUrl={logoUrlFor?.(tx.merchantBrandId)} size="lg" />
         <div className="flex min-w-0 flex-col">
           <Text type="display-3" weight="semibold" hasTabularNumbers>
-            <CurrencyDisplay value={tx.amount} currency={tx.nativeCurrency} showSign colorBySign="inflow" />
+            <CurrencyDisplay
+              value={tx.amount}
+              currency={tx.nativeCurrency}
+              showSign
+              colorBySign="inflow"
+            />
           </Text>
           <Text color="secondary">{formatLocalDate(tx.date, locale, { weekday: 'long' })}</Text>
         </div>
@@ -134,7 +150,9 @@ export function TransactionDetailSheet({
 
       {canCategorize && (
         <div className="flex min-w-0 flex-col gap-2">
-          <Text type="label" color="secondary" aria-hidden>{t('common.category')}</Text>
+          <Text type="label" color="secondary" aria-hidden>
+            {t('common.category')}
+          </Text>
           <CategoryPicker
             appearance="field"
             label={t('budget.operations.categoryOf', { label })}
@@ -142,7 +160,10 @@ export function TransactionDetailSheet({
             shown={currentName ?? t('budget.categorize.selectCategory')}
             isEmpty={currentName == null}
             options={options}
-            onChange={(id) => { onCategorize!(tx, Number(id)); onClose() }}
+            onChange={(id) => {
+              onCategorize!(tx, Number(id))
+              onClose()
+            }}
           />
         </div>
       )}
@@ -150,42 +171,63 @@ export function TransactionDetailSheet({
       {/* A loan can start from the outflow itself: the transaction becomes the cash leg instead of
           being copied, so net worth stays neutral. A linked transaction already belongs to a loan:
           the link actions could only fail, so the panel points at the loan instead. */}
-      {!tx.peerLoanLink && canStartLoan &&
-        loanAction(Coins, t('peerLoan.fromTransaction.action'), () => { onCreatePeerLoan(tx); onClose() })}
-      {!tx.peerLoanLink && canAssign &&
-        loanAction(ArrowDownLeft, t('peerLoan.fromTransaction.assignAction'), () => { onAssignRepayment!(tx); onClose() })}
-      {tx.peerLoanLink &&
-        loanAction(Coins, t('peerLoan.linkedTransaction', { name: tx.peerLoanLink.accountName }), () => {
+      {!tx.peerLoanLink &&
+        canStartLoan &&
+        loanAction(Coins, t('peerLoan.fromTransaction.action'), () => {
+          onCreatePeerLoan(tx)
           onClose()
-          navigate(`/accounts/${tx.peerLoanLink!.accountId}`, { state: buildBackState(location) })
         })}
+      {!tx.peerLoanLink &&
+        canAssign &&
+        loanAction(ArrowDownLeft, t('peerLoan.fromTransaction.assignAction'), () => {
+          onAssignRepayment!(tx)
+          onClose()
+        })}
+      {tx.peerLoanLink &&
+        loanAction(
+          Coins,
+          t('peerLoan.linkedTransaction', { name: tx.peerLoanLink.accountName }),
+          () => {
+            onClose()
+            void navigate(`/accounts/${tx.peerLoanLink!.accountId}`, {
+              state: buildBackState(location),
+            })
+          },
+        )}
     </div>
   )
 
   // Crypto sent to another wallet has no amount the form could take.
   const editable = onEdit && tx.type !== 'CRYPTO_WITHDRAWAL' ? onEdit : undefined
-  const manualActions = tx.isManual && (editable || onDelete) ? (
-    <div className="grid auto-cols-fr grid-flow-col gap-3">
-      {editable && (
-        <Button
-          label={t('common.edit')}
-          variant="secondary"
-          icon={<Icon icon={PencilSimple} />}
-          onClick={() => { editable(tx); onClose() }}
-          className="picsou-touch-hit"
-        />
-      )}
-      {onDelete && (
-        <Button
-          label={t('common.delete')}
-          variant="destructive"
-          icon={<Icon icon={Trash} />}
-          onClick={() => { setDeleteError(null); setShowDeleteConfirm(true) }}
-          className="picsou-touch-hit"
-        />
-      )}
-    </div>
-  ) : undefined
+  const manualActions =
+    tx.isManual && (editable || onDelete) ? (
+      <div className="grid auto-cols-fr grid-flow-col gap-3">
+        {editable && (
+          <Button
+            label={t('common.edit')}
+            variant="secondary"
+            icon={<Icon icon={PencilSimple} />}
+            onClick={() => {
+              editable(tx)
+              onClose()
+            }}
+            className="picsou-touch-hit"
+          />
+        )}
+        {onDelete && (
+          <Button
+            label={t('common.delete')}
+            variant="destructive"
+            icon={<Icon icon={Trash} />}
+            onClick={() => {
+              setDeleteError(null)
+              setShowDeleteConfirm(true)
+            }}
+            className="picsou-touch-hit"
+          />
+        )}
+      </div>
+    ) : undefined
 
   return (
     <>
@@ -193,7 +235,9 @@ export function TransactionDetailSheet({
         isOpen={open}
         onClose={onClose}
         title={label}
-        subtitle={tx.merchantLabel && tx.description !== tx.merchantLabel ? tx.description : undefined}
+        subtitle={
+          tx.merchantLabel && tx.description !== tx.merchantLabel ? tx.description : undefined
+        }
         footer={manualActions}
       >
         {content}

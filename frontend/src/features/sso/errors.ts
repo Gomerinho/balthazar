@@ -1,6 +1,6 @@
 import { formatApiError, getErrorCode, getErrorStatus } from '@/lib/errors'
 
-export const SSO_ERROR_CODES = [
+const SSO_ERROR_CODES = [
   'NOT_LINKED',
   'NOT_IN_ADMIN_GROUP',
   'IDENTITY_IN_USE',
@@ -25,12 +25,12 @@ export const SSO_ERROR_CODES = [
   'SELF_UNLINK_FORBIDDEN',
 ] as const
 
-export type SsoErrorCode = (typeof SSO_ERROR_CODES)[number]
+type SsoErrorCode = (typeof SSO_ERROR_CODES)[number]
 
 type TFunc = (key: string) => string
 
 function isSsoErrorCode(code: string | null | undefined): code is SsoErrorCode {
-  return SSO_ERROR_CODES.some(known => known === code)
+  return SSO_ERROR_CODES.some((known) => known === code)
 }
 
 export function ssoErrorMessage(t: TFunc, code: string | null | undefined): string {

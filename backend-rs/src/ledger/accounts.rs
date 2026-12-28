@@ -35,9 +35,9 @@ pub async fn lock_or_throw<'e>(db: impl DbExec<'e>, id: i64, member_id: i64) -> 
 /// The lock of [`lock_or_throw`] on an account already checked, with its current type and
 /// currency; None once it is gone.
 pub async fn lock<'e>(db: impl DbExec<'e>, id: i64) -> sqlx::Result<Option<(AccountType, String)>> {
-    crate::db::query_as(
-        "SELECT type::text AS type, currency FROM account WHERE id = $1 FOR NO KEY UPDATE",
-    )
+    crate::db::query_as(crate::db::sql!(
+        "SELECT type::text AS type, currency FROM account WHERE id = $1 FOR NO KEY UPDATE"
+    ))
     .bind(id)
     .fetch_optional(db)
     .await
@@ -284,8 +284,8 @@ pub async fn exists_by_iban_currency_and_member_other_than<'e>(
     id: i64,
 ) -> sqlx::Result<bool> {
     crate::db::query_scalar(
-        "SELECT EXISTS(SELECT 1 FROM account WHERE deleted_at IS NULL AND iban = $1 AND currency = $2 \
-         AND member_id = $3 AND id <> $4)",
+        crate::db::sql!("SELECT EXISTS(SELECT 1 FROM account WHERE deleted_at IS NULL AND iban = $1 AND currency = $2 \
+         AND member_id = $3 AND id <> $4)"),
     )
     .bind(iban)
     .bind(currency)
@@ -320,10 +320,10 @@ pub async fn exists_soft_deleted_by_external_id<'e>(
     external_account_id: &str,
     member_id: i64,
 ) -> sqlx::Result<bool> {
-    crate::db::query_scalar(
+    crate::db::query_scalar(crate::db::sql!(
         "SELECT EXISTS(SELECT 1 FROM account WHERE external_account_id = $1 AND member_id = $2 \
-         AND deleted_at IS NOT NULL)",
-    )
+         AND deleted_at IS NOT NULL)"
+    ))
     .bind(external_account_id)
     .bind(member_id)
     .fetch_one(db)
@@ -337,8 +337,8 @@ pub async fn exists_soft_deleted_by_any_external_id<'e>(
     member_id: i64,
 ) -> sqlx::Result<bool> {
     crate::db::query_scalar(
-        "SELECT EXISTS(SELECT 1 FROM account WHERE external_account_id = ANY($1) AND member_id = $2 \
-         AND deleted_at IS NOT NULL)",
+        crate::db::sql!("SELECT EXISTS(SELECT 1 FROM account WHERE external_account_id = ANY($1) AND member_id = $2 \
+         AND deleted_at IS NOT NULL)"),
     )
     .bind(external_account_ids)
     .bind(member_id)
@@ -353,11 +353,11 @@ pub async fn soft_deleted_external_ids<'e>(
     member_id: i64,
     prefix: &str,
 ) -> sqlx::Result<Vec<(String, String)>> {
-    crate::db::query_as(
+    crate::db::query_as(crate::db::sql!(
         "SELECT external_account_id, name FROM account WHERE member_id = $1 \
          AND substr(external_account_id, 1, length($2)) = $2 \
-         AND deleted_at IS NOT NULL AND external_account_id IS NOT NULL",
-    )
+         AND deleted_at IS NOT NULL AND external_account_id IS NOT NULL"
+    ))
     .bind(member_id)
     .bind(prefix)
     .fetch_all(db)
@@ -373,11 +373,11 @@ pub async fn exists_soft_deleted_by_iban<'e>(
     currency: Option<&str>,
     providers: Option<&[&str]>,
 ) -> sqlx::Result<bool> {
-    crate::db::query_scalar(
+    crate::db::query_scalar(crate::db::sql!(
         "SELECT EXISTS(SELECT 1 FROM account WHERE iban = $1 AND member_id = $2 \
          AND ($3::text IS NULL OR currency = $3) AND ($4::text[] IS NULL OR provider = ANY($4)) \
-         AND deleted_at IS NOT NULL)",
-    )
+         AND deleted_at IS NOT NULL)"
+    ))
     .bind(iban)
     .bind(member_id)
     .bind(currency)
@@ -460,10 +460,10 @@ pub async fn exists_live_by_external_id_other_than<'e>(
     member_id: i64,
     id: i64,
 ) -> sqlx::Result<bool> {
-    crate::db::query_scalar(
+    crate::db::query_scalar(crate::db::sql!(
         "SELECT EXISTS(SELECT 1 FROM account WHERE deleted_at IS NULL AND external_account_id = $1 \
-         AND member_id = $2 AND id <> $3)",
-    )
+         AND member_id = $2 AND id <> $3)"
+    ))
     .bind(external_account_id)
     .bind(member_id)
     .bind(id)
@@ -478,10 +478,10 @@ pub async fn restore_soft_deleted_by_id<'e>(
     member_id: i64,
     now: DateTime<Utc>,
 ) -> sqlx::Result<u64> {
-    Ok(crate::db::query(
+    Ok(crate::db::query(crate::db::sql!(
         "UPDATE account SET deleted_at = NULL, updated_at = $3 \
-         WHERE id = $1 AND member_id = $2 AND deleted_at IS NOT NULL",
-    )
+         WHERE id = $1 AND member_id = $2 AND deleted_at IS NOT NULL"
+    ))
     .bind(id)
     .bind(member_id)
     .bind(now)
@@ -497,7 +497,7 @@ pub async fn restore_soft_deleted_by_provider<'e>(
     provider: &str,
 ) -> sqlx::Result<u64> {
     Ok(crate::db::query(
-        "UPDATE account SET deleted_at = NULL WHERE member_id = $1 AND provider = $2 AND deleted_at IS NOT NULL",
+        crate::db::sql!("UPDATE account SET deleted_at = NULL WHERE member_id = $1 AND provider = $2 AND deleted_at IS NOT NULL"),
     )
     .bind(member_id)
     .bind(provider)
@@ -517,10 +517,10 @@ pub async fn restore_soft_deleted_by_provider_excluding<F>(
 where
     F: FnMut(&str) -> bool,
 {
-    let candidates: Vec<(i64, Option<String>)> = crate::db::query_as(
+    let candidates: Vec<(i64, Option<String>)> = crate::db::query_as(crate::db::sql!(
         "SELECT id, external_account_id FROM account \
-         WHERE member_id = $1 AND provider = $2 AND deleted_at IS NOT NULL",
-    )
+         WHERE member_id = $1 AND provider = $2 AND deleted_at IS NOT NULL"
+    ))
     .bind(member_id)
     .bind(provider)
     .fetch_all(&mut *conn)
@@ -533,10 +533,10 @@ where
     if ids.is_empty() {
         return Ok(0);
     }
-    Ok(crate::db::query(
+    Ok(crate::db::query(crate::db::sql!(
         "UPDATE account SET deleted_at = NULL \
-         WHERE id = ANY($1) AND member_id = $2 AND deleted_at IS NOT NULL",
-    )
+         WHERE id = ANY($1) AND member_id = $2 AND deleted_at IS NOT NULL"
+    ))
     .bind(ids.as_slice())
     .bind(member_id)
     .execute(&mut *conn)
@@ -554,13 +554,13 @@ pub async fn restore_soft_deleted_revolut_account<'e>(
 ) -> sqlx::Result<u64> {
     // Source identity is the revolut_ id prefix, never the user-editable provider label (#1447):
     // a relabeled account must still restore. Accounts the member keeps by hand stay deleted.
-    Ok(crate::db::query(
+    Ok(crate::db::query(crate::db::sql!(
         "UPDATE account SET deleted_at = NULL WHERE member_id = $1 AND deleted_at IS NOT NULL \
          AND (provider = 'Revolut' OR substr(external_account_id, 1, length($5)) = $5) \
          AND NOT (is_manual AND type IN ('SCPI', 'PEER_LOAN')) \
          AND (external_account_id = ANY($2) OR ($3::text IS NOT NULL AND iban = $3 \
-         AND currency = $4))",
-    )
+         AND currency = $4))"
+    ))
     .bind(member_id)
     .bind(external_account_ids)
     .bind(iban)
@@ -740,8 +740,8 @@ pub async fn set_balance<'e>(
     now: DateTime<Utc>,
 ) -> sqlx::Result<()> {
     crate::db::query(
-        "UPDATE account SET current_balance = $2, last_synced_at = COALESCE($3, last_synced_at), updated_at = $4 \
-         WHERE id = $1",
+        crate::db::sql!("UPDATE account SET current_balance = $2, last_synced_at = COALESCE($3, last_synced_at), updated_at = $4 \
+         WHERE id = $1"),
     )
     .bind(account_id)
     .bind(balance)

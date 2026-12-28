@@ -27,7 +27,7 @@ export function SsoCallbackPage() {
     if (handled.current) return
     handled.current = true
     if (!hasResult) {
-      navigate('/login', { replace: true })
+      void navigate('/login', { replace: true })
       return
     }
     window.history.replaceState(null, '', '/login/sso/callback')
@@ -39,7 +39,7 @@ export function SsoCallbackPage() {
   // and `handled` blocks a second POST of the single-use code: start over from the login page.
   useEffect(() => {
     const onPageShow = (event: PageTransitionEvent) => {
-      if (event.persisted) navigate('/login', { replace: true })
+      if (event.persisted) void navigate('/login', { replace: true })
     }
     window.addEventListener('pageshow', onPageShow)
     return () => window.removeEventListener('pageshow', onPageShow)

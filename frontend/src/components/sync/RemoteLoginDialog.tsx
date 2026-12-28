@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Dialog as DialogPrimitive } from 'radix-ui'
+import * as DialogPrimitive from '@radix-ui/react-dialog'
 import { X } from '@phosphor-icons/react'
 import { Button } from '@astryxdesign/core/Button'
 import { Icon } from '@astryxdesign/core/Icon'
@@ -84,9 +84,17 @@ export function RemoteLoginDialog({ processId, wsPath, title, onCancel }: Remote
               style={{ height: HEADER_PX }}
             >
               {/* Two lines fit the bar: the instruction is read whole, and Cancel keeps its size. */}
-              <DialogPrimitive.Title className="line-clamp-2 min-w-0 font-heading text-sm font-medium">{title}</DialogPrimitive.Title>
+              <DialogPrimitive.Title className="line-clamp-2 min-w-0 font-heading text-sm font-medium">
+                {title}
+              </DialogPrimitive.Title>
               <span className="shrink-0">
-                <Button type="button" label={t('common.cancel')} variant="secondary" size="sm" onClick={onCancel} />
+                <Button
+                  type="button"
+                  label={t('common.cancel')}
+                  variant="secondary"
+                  size="sm"
+                  onClick={onCancel}
+                />
               </span>
             </div>
           )}

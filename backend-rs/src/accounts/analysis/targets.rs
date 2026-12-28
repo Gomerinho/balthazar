@@ -56,8 +56,8 @@ pub async fn profile_for<'e>(
     member_id: i64,
 ) -> sqlx::Result<AllocationProfile> {
     let row: Option<AllocationProfile> = db::query_as(
-        "SELECT monthly_essential_expenses, safety_net_months, real_estate_pct, equity_pct, crypto_pct, \
-         alternative_pct FROM member_allocation_profile WHERE member_id = $1",
+        db::sql!("SELECT monthly_essential_expenses, safety_net_months, real_estate_pct, equity_pct, crypto_pct, \
+         alternative_pct FROM member_allocation_profile WHERE member_id = $1"),
     )
     .bind(member_id)
     .fetch_optional(db)
@@ -214,13 +214,13 @@ pub async fn replace(
     };
     let now = state.clock.now();
     db::query(
-        "INSERT INTO member_allocation_profile (member_id, monthly_essential_expenses, safety_net_months, \
+        db::sql!("INSERT INTO member_allocation_profile (member_id, monthly_essential_expenses, safety_net_months, \
          real_estate_pct, equity_pct, crypto_pct, alternative_pct, created_at, updated_at) \
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $8) ON CONFLICT (member_id) DO UPDATE SET \
          monthly_essential_expenses = EXCLUDED.monthly_essential_expenses, \
          safety_net_months = EXCLUDED.safety_net_months, real_estate_pct = EXCLUDED.real_estate_pct, \
          equity_pct = EXCLUDED.equity_pct, crypto_pct = EXCLUDED.crypto_pct, \
-         alternative_pct = EXCLUDED.alternative_pct, updated_at = EXCLUDED.updated_at",
+         alternative_pct = EXCLUDED.alternative_pct, updated_at = EXCLUDED.updated_at"),
     )
     .bind(auth.member_id)
     .bind(saved.monthly_essential_expenses)

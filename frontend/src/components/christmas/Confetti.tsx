@@ -55,12 +55,14 @@ export function Confetti({ onDone }: { onDone: () => void }) {
         <span
           key={drift}
           className={TONES[tone]}
-          style={{
-            '--confetti-drift': `${drift}px`,
-            '--confetti-rise': `${-rise}px`,
-            '--confetti-fall': `${fall}px`,
-            '--confetti-spin': `${spin}deg`,
-          } as CSSProperties}
+          style={
+            {
+              '--confetti-drift': `${drift}px`,
+              '--confetti-rise': `${-rise}px`,
+              '--confetti-fall': `${fall}px`,
+              '--confetti-spin': `${spin}deg`,
+            } as CSSProperties
+          }
         />
       ))}
     </span>

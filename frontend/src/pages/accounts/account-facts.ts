@@ -1,6 +1,13 @@
 import type { TFunction } from 'i18next'
 import type { MoneyFormatter } from '@/lib/money'
-import { formatLocalDate, formatNumber, formatPercent, formatShare, getCachedDateTimeFormat, toDate } from '@/lib/utils'
+import {
+  formatLocalDate,
+  formatNumber,
+  formatPercent,
+  formatShare,
+  getCachedDateTimeFormat,
+  toDate,
+} from '@/lib/utils'
 import { euroFundLabelKey, hasSyncedEuroFund } from '@/features/accounts/euro-fund'
 import type { Account, LoanSummary, PeerLoanDetail, RealEstatePropertyLine } from '@/types/api'
 import type { SummaryFact } from './AccountsSummaryCard'
@@ -19,11 +26,13 @@ export function nativeBalanceFact(
 ): SummaryFact[] {
   if (account.currency === referenceCurrency) return []
   const amount = money.amount(account.currentBalance, account.currency)
-  return [{
-    id: 'native',
-    label: t('accounts.inCurrency', { currency: account.currency }),
-    value: account.ticker ? `${amount} (${account.ticker})` : amount,
-  }]
+  return [
+    {
+      id: 'native',
+      label: t('accounts.inCurrency', { currency: account.currency }),
+      value: account.ticker ? `${amount} (${account.ticker})` : amount,
+    },
+  ]
 }
 
 /**
@@ -45,8 +54,16 @@ export function monthFlowFacts(
   return flows.totals.flatMap(({ currency, incoming, outgoing }, index) => {
     const own = index === 0
     const facts: SummaryFact[] = [
-      { id: own ? 'incoming' : `incoming-${currency}`, label: t('accounts.monthIncoming', { month: monthName }), value: money.amount(incoming, currency) },
-      { id: own ? 'outgoing' : `outgoing-${currency}`, label: t('accounts.monthOutgoing', { month: monthName }), value: money.amount(outgoing, currency) },
+      {
+        id: own ? 'incoming' : `incoming-${currency}`,
+        label: t('accounts.monthIncoming', { month: monthName }),
+        value: money.amount(incoming, currency),
+      },
+      {
+        id: own ? 'outgoing' : `outgoing-${currency}`,
+        label: t('accounts.monthOutgoing', { month: monthName }),
+        value: money.amount(outgoing, currency),
+      },
     ]
     return own ? facts : facts.filter((_, way) => [incoming, outgoing][way] > 0)
   })
@@ -64,8 +81,18 @@ export function investmentFacts(
 ): SummaryFact[] {
   const facts: SummaryFact[] = []
   if (position) {
-    facts.push(gainFact({ amount: position.gain, percent: (position.gain / position.invested) * 100 }, t, money))
-    facts.push({ id: 'invested', label: t('holdings.capitalInvested'), value: money.amount(position.invested) })
+    facts.push(
+      gainFact(
+        { amount: position.gain, percent: (position.gain / position.invested) * 100 },
+        t,
+        money,
+      ),
+    )
+    facts.push({
+      id: 'invested',
+      label: t('holdings.capitalInvested'),
+      value: money.amount(position.invested),
+    })
   }
   if (account.cashBalance != null) {
     facts.push({
@@ -82,14 +109,20 @@ export function investmentFacts(
  * card whose debit date has passed, the last statement and the day it left the account.
  */
 export function cardFacts(
-  account: Pick<Account, 'currency' | 'cardNature' | 'paymentDueAmount' | 'paymentDueDate' | 'rewardPoints'>,
+  account: Pick<
+    Account,
+    'currency' | 'cardNature' | 'paymentDueAmount' | 'paymentDueDate' | 'rewardPoints'
+  >,
   today: string,
   locale: string,
   t: TFunction,
   money: MoneyFormatter,
 ): SummaryFact[] {
   // A due date already behind us is the last statement, already debited (deferred-debit cards).
-  const settled = account.cardNature === 'DEFERRED_DEBIT' && account.paymentDueDate != null && account.paymentDueDate <= today
+  const settled =
+    account.cardNature === 'DEFERRED_DEBIT' &&
+    account.paymentDueDate != null &&
+    account.paymentDueDate <= today
   const facts: SummaryFact[] = []
   if (account.paymentDueAmount != null) {
     facts.push({
@@ -104,15 +137,26 @@ export function cardFacts(
       label: t(settled ? 'accounts.amex.debitedOn' : 'accounts.amex.dueDate'),
       // The month abbreviated: in full, the date took a row of its own on a phone and left the
       // amount due alone on the row above.
-      value: getCachedDateTimeFormat(locale, 'fact-date', { day: 'numeric', month: 'short', year: 'numeric' })
-        .format(toDate(account.paymentDueDate)),
+      value: getCachedDateTimeFormat(locale, 'fact-date', {
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+      }).format(toDate(account.paymentDueDate)),
     })
   }
   if (account.cardNature) {
-    facts.push({ id: 'nature', label: t('accounts.cardNature.label'), value: t(`accounts.cardNature.${account.cardNature}`) })
+    facts.push({
+      id: 'nature',
+      label: t('accounts.cardNature.label'),
+      value: t(`accounts.cardNature.${account.cardNature}`),
+    })
   }
   if (account.rewardPoints != null) {
-    facts.push({ id: 'miles', label: t('accounts.amex.miles'), value: money.quantity(formatNumber(account.rewardPoints, locale)) })
+    facts.push({
+      id: 'miles',
+      label: t('accounts.amex.miles'),
+      value: money.quantity(formatNumber(account.rewardPoints, locale)),
+    })
   }
   return facts
 }
@@ -135,12 +179,23 @@ export function propertyFacts(
   const facts: SummaryFact[] = []
   const coOwned = line.sharePercent < 100
   if (coOwned) {
-    facts.push({ id: 'share', label: t('property.details.yourShare'), value: money.amount(line.grossValue) })
+    facts.push({
+      id: 'share',
+      label: t('property.details.yourShare'),
+      value: money.amount(line.grossValue),
+    })
   }
   // No purchase price, no gain: the server's gain would then be the whole value.
   if (line.costBasis > 0) {
     const amount = line.unrealizedGain
-    facts.push(gainFact({ amount, percent: (amount / line.costBasis) * 100 }, t, money, 'property.details.gainHelp'))
+    facts.push(
+      gainFact(
+        { amount, percent: (amount / line.costBasis) * 100 },
+        t,
+        money,
+        'property.details.gainHelp',
+      ),
+    )
   }
   if (line.outstandingDebt > 0) {
     facts.push({
@@ -149,7 +204,11 @@ export function propertyFacts(
       value: money.amount(line.outstandingDebt),
       detail:
         line.grossValue > 0
-          ? t('property.summary.debtShare', { pct: formatPercent((line.outstandingDebt / line.grossValue) * 100, { fractionDigits: 0 }) })
+          ? t('property.summary.debtShare', {
+              pct: formatPercent((line.outstandingDebt / line.grossValue) * 100, {
+                fractionDigits: 0,
+              }),
+            })
           : undefined,
     })
     facts.push({
@@ -160,11 +219,17 @@ export function propertyFacts(
     })
   }
   if (line.rentalIncome != null && line.rentalIncome > 0) {
-    facts.push({ id: 'rent', label: t('property.summary.monthlyRent'), value: money.amount(line.rentalIncome) })
+    facts.push({
+      id: 'rent',
+      label: t('property.summary.monthlyRent'),
+      value: money.amount(line.rentalIncome),
+    })
   }
   return {
     facts,
-    footnote: coOwned ? t('property.details.coOwnedNote', { percent: formatShare(line.sharePercent) }) : undefined,
+    footnote: coOwned
+      ? t('property.details.coOwnedNote', { percent: formatShare(line.sharePercent) })
+      : undefined,
   }
 }
 
@@ -184,46 +249,70 @@ export function loanFacts(
   if (!summary) return { facts: [] }
   const facts: SummaryFact[] = []
   // "dont 450,76 € d'intérêts": the capital part is what is left of the payment.
-  const interestDetail = summary.monthlyInterest > 0
-    ? summary.monthlyInsurance > 0
-      ? t('debt.facts.withInterestAndInsurance', {
-        interest: money.amount(summary.monthlyInterest),
-        insurance: money.amount(summary.monthlyInsurance),
-      })
-      : t('debt.facts.withInterest', { interest: money.amount(summary.monthlyInterest) })
-    : undefined
-  facts.push({ id: 'payment', label: t('debt.monthlyPayment'), value: money.amount(summary.monthlyPayment), detail: interestDetail })
+  const interestDetail =
+    summary.monthlyInterest > 0
+      ? summary.monthlyInsurance > 0
+        ? t('debt.facts.withInterestAndInsurance', {
+            interest: money.amount(summary.monthlyInterest),
+            insurance: money.amount(summary.monthlyInsurance),
+          })
+        : t('debt.facts.withInterest', { interest: money.amount(summary.monthlyInterest) })
+      : undefined
+  facts.push({
+    id: 'payment',
+    label: t('debt.monthlyPayment'),
+    value: money.amount(summary.monthlyPayment),
+    detail: interestDetail,
+  })
   if (summary.endDate) {
     facts.push({
       id: 'end',
       label: t('debt.facts.end'),
       // "août 2043": the day of the last payment says nothing a month does not.
-      value: getCachedDateTimeFormat(locale, 'month-year-long', { month: 'long', year: 'numeric' }).format(toDate(summary.endDate)),
+      value: getCachedDateTimeFormat(locale, 'month-year-long', {
+        month: 'long',
+        year: 'numeric',
+      }).format(toDate(summary.endDate)),
       detail: t('debt.facts.paymentsLeft', { count: summary.remainingInstallments }),
     })
   }
   const remainingCost = Math.max(
     0,
-    summary.totalInterestCost + summary.totalInsuranceCost - summary.interestRepaid - summary.insuranceRepaid,
+    summary.totalInterestCost +
+      summary.totalInsuranceCost -
+      summary.interestRepaid -
+      summary.insuranceRepaid,
   )
   facts.push({
     id: 'remainingCost',
     label: t('debt.facts.remainingCost'),
     value: money.amount(remainingCost),
-    help: { label: t('debt.facts.remainingCostHelpLabel'), content: t('debt.facts.remainingCostHelp') },
+    help: {
+      label: t('debt.facts.remainingCostHelpLabel'),
+      content: t('debt.facts.remainingCostHelp'),
+    },
   })
   facts.push({
     id: 'repaid',
     label: t('debt.facts.capitalRepaid'),
     value: money.amount(summary.capitalRepaid),
-    detail: summary.totalCapitalCost > 0
-      ? t('debt.facts.ofBorrowed', { pct: formatPercent((summary.capitalRepaid / summary.totalCapitalCost) * 100, { fractionDigits: 0 }, locale) })
-      : undefined,
+    detail:
+      summary.totalCapitalCost > 0
+        ? t('debt.facts.ofBorrowed', {
+            pct: formatPercent(
+              (summary.capitalRepaid / summary.totalCapitalCost) * 100,
+              { fractionDigits: 0 },
+              locale,
+            ),
+          })
+        : undefined,
   })
   const coOwned = sharePercent != null && sharePercent < 100
   return {
     facts,
-    footnote: coOwned ? t('debt.facts.coOwnedNote', { percent: formatShare(sharePercent, locale) }) : undefined,
+    footnote: coOwned
+      ? t('debt.facts.coOwnedNote', { percent: formatShare(sharePercent, locale) })
+      : undefined,
   }
 }
 
@@ -246,13 +335,17 @@ export function peerLoanFacts(
       id: 'lent',
       label: t('peerLoan.summary.lent'),
       value: money.amount(loan.principal),
-      detail: loan.lentAt ? t('peerLoan.facts.lentOn', { date: formatLocalDate(loan.lentAt, locale) }) : undefined,
+      detail: loan.lentAt
+        ? t('peerLoan.facts.lentOn', { date: formatLocalDate(loan.lentAt, locale) })
+        : undefined,
     },
     {
       id: 'repaid',
       label: t('peerLoan.summary.principalRepaid'),
       value: money.amount(loan.principalRepaid),
-      detail: t('peerLoan.facts.ofLoan', { pct: formatPercent(loan.repaidPct, { fractionDigits: 0 }, locale) }),
+      detail: t('peerLoan.facts.ofLoan', {
+        pct: formatPercent(loan.repaidPct, { fractionDigits: 0 }, locale),
+      }),
     },
   ]
   const interest = loan.interestReceived + loan.interestAccrued
@@ -262,9 +355,10 @@ export function peerLoanFacts(
       label: t('peerLoan.facts.interest'),
       value: money.amount(interest),
       // What has run but not been paid yet; a closed loan has nothing left to receive.
-      detail: !loan.closedAt && loan.interestAccrued > 0
-        ? t('peerLoan.facts.interestToReceive', { amount: money.amount(loan.interestAccrued) })
-        : undefined,
+      detail:
+        !loan.closedAt && loan.interestAccrued > 0
+          ? t('peerLoan.facts.interestToReceive', { amount: money.amount(loan.interestAccrued) })
+          : undefined,
     })
   }
   if (loan.expectedBack && !loan.closedAt) {
@@ -272,19 +366,27 @@ export function peerLoanFacts(
     facts.push({
       id: 'back',
       label: t('peerLoan.fields.expectedBack'),
-      value: getCachedDateTimeFormat(locale, 'month-year-long', { month: 'long', year: 'numeric' }).format(toDate(loan.expectedBack)),
+      value: getCachedDateTimeFormat(locale, 'month-year-long', {
+        month: 'long',
+        year: 'numeric',
+      }).format(toDate(loan.expectedBack)),
       // Only a plan says whether the repayments keep to it.
-      detail: behind == null
-        ? undefined
-        : behind > 0
-          ? t('peerLoan.forecast.behind', { count: behind })
-          : behind < 0
-            ? t('peerLoan.forecast.ahead', { count: -behind })
-            : t('peerLoan.forecast.onTrack'),
+      detail:
+        behind == null
+          ? undefined
+          : behind > 0
+            ? t('peerLoan.forecast.behind', { count: behind })
+            : behind < 0
+              ? t('peerLoan.forecast.ahead', { count: -behind })
+              : t('peerLoan.forecast.onTrack'),
     })
   }
   if (loan.writtenOff > 0) {
-    facts.push({ id: 'writtenOff', label: t('peerLoan.summary.writtenOff'), value: money.amount(loan.writtenOff) })
+    facts.push({
+      id: 'writtenOff',
+      label: t('peerLoan.summary.writtenOff'),
+      value: money.amount(loan.writtenOff),
+    })
   }
   const footnote = loan.closedAt
     ? t(loan.writtenOff > 0 ? 'peerLoan.closedHint' : 'peerLoan.facts.repaidInFull')

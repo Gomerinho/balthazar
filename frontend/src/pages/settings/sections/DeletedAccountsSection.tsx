@@ -53,11 +53,21 @@ export function DeletedAccountsSection() {
   if (isLoading) return <Skeleton height={56} />
 
   if (isError) {
-    return <ErrorState messageOnly message={t('settings.deletedAccounts.loadError')} onRetry={() => void refetch()} />
+    return (
+      <ErrorState
+        messageOnly
+        message={t('settings.deletedAccounts.loadError')}
+        onRetry={() => void refetch()}
+      />
+    )
   }
 
   if (!Array.isArray(accounts) || accounts.length === 0) {
-    return <Text type="supporting" color="secondary">{t('settings.deletedAccounts.empty')}</Text>
+    return (
+      <Text type="supporting" color="secondary">
+        {t('settings.deletedAccounts.empty')}
+      </Text>
+    )
   }
 
   const locale = getLocale()
@@ -85,7 +95,11 @@ export function DeletedAccountsSection() {
             description={
               <span className="flex flex-col">
                 <span>{sourceLabel(account, t('settings.deletedAccounts.manual'))}</span>
-                <span>{t('settings.deletedAccounts.deletedOn', { date: formatDate(account.deletedAt, locale) })}</span>
+                <span>
+                  {t('settings.deletedAccounts.deletedOn', {
+                    date: formatDate(account.deletedAt, locale),
+                  })}
+                </span>
               </span>
             }
             endContent={

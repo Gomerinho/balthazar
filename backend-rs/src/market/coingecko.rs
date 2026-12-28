@@ -98,9 +98,9 @@ impl CoinGecko {
 
     /// The registry's display name of a known coin (BTC to "Bitcoin").
     pub async fn display_name(&self, ticker: &str) -> Option<String> {
-        crate::db::query_scalar::<String>(
-            "SELECT name FROM crypto_asset WHERE upper(ticker) = upper($1)",
-        )
+        crate::db::query_scalar::<String>(crate::db::sql!(
+            "SELECT name FROM crypto_asset WHERE upper(ticker) = upper($1)"
+        ))
         .bind(ticker)
         .fetch_optional(&self.db)
         .await
@@ -114,12 +114,13 @@ impl CoinGecko {
             return HashMap::new();
         }
         let tickers: Vec<&str> = tickers.iter().map(String::as_str).collect();
-        let rows: Result<Vec<(String, String)>, _> = crate::db::query_as::<(String, String)>(
-            "SELECT upper(ticker), coingecko_id FROM crypto_asset WHERE upper(ticker) = ANY($1)",
-        )
-        .bind(tickers.as_slice())
-        .fetch_all(&self.db)
-        .await;
+        let rows: Result<Vec<(String, String)>, _> =
+            crate::db::query_as::<(String, String)>(crate::db::sql!(
+                "SELECT upper(ticker), coingecko_id FROM crypto_asset WHERE upper(ticker) = ANY($1)"
+            ))
+            .bind(tickers.as_slice())
+            .fetch_all(&self.db)
+            .await;
         match rows {
             Ok(rows) => rows.into_iter().collect(),
             Err(e) => {
@@ -130,9 +131,9 @@ impl CoinGecko {
     }
 
     async fn coin_id(&self, ticker: &str) -> Option<String> {
-        crate::db::query_scalar::<String>(
-            "SELECT coingecko_id FROM crypto_asset WHERE upper(ticker) = upper($1)",
-        )
+        crate::db::query_scalar::<String>(crate::db::sql!(
+            "SELECT coingecko_id FROM crypto_asset WHERE upper(ticker) = upper($1)"
+        ))
         .bind(ticker)
         .fetch_optional(&self.db)
         .await
@@ -145,10 +146,10 @@ impl CoinGecko {
     pub async fn learn(&self, ticker: &str, id: &str, name: &str) -> sqlx::Result<bool> {
         let key = ticker.trim().to_uppercase();
         let mut tx = self.db.begin().await?;
-        let inserted = crate::db::query(
+        let inserted = crate::db::query(crate::db::sql!(
             "INSERT INTO crypto_asset (ticker, coingecko_id, name, source) \
-             VALUES ($1, $2, $3, 'AUTO') ON CONFLICT (ticker) DO NOTHING",
-        )
+             VALUES ($1, $2, $3, 'AUTO') ON CONFLICT (ticker) DO NOTHING"
+        ))
         .bind(&key)
         .bind(id)
         .bind(name)
@@ -156,11 +157,13 @@ impl CoinGecko {
         .await?
         .rows_affected();
         if inserted > 0 {
-            let dropped = crate::db::query("DELETE FROM price_snapshot WHERE ticker = $1")
-                .bind(&key)
-                .execute(&mut tx)
-                .await?
-                .rows_affected();
+            let dropped = crate::db::query(crate::db::sql!(
+                "DELETE FROM price_snapshot WHERE ticker = $1"
+            ))
+            .bind(&key)
+            .execute(&mut tx)
+            .await?
+            .rows_affected();
             if dropped > 0 {
                 tracing::info!(
                     "Learned crypto ticker {}: dropped {dropped} price snapshots written while it was priced as a stock",

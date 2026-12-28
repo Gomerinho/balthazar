@@ -116,7 +116,10 @@ export function BudgetPreferencesCard() {
             />
             {/* No on/off switch: the provider an administrator configures is what makes AI
                 filing available, and it runs only from "Automate", on the rows to file. */}
-            <ListItem label={<span>{t('budget.settings.aiTitle')}</span>} description={<span>{aiHint}</span>} />
+            <ListItem
+              label={<span>{t('budget.settings.aiTitle')}</span>}
+              description={<span>{aiHint}</span>}
+            />
           </List>
 
           {data.aiAvailable && (
@@ -159,7 +162,11 @@ export function BudgetPreferencesCard() {
           {isAdmin && (
             <div className="pt-3">
               <Button
-                label={data.aiAvailable ? t('budget.categorize.aiSettings') : t('budget.categorize.configureAi')}
+                label={
+                  data.aiAvailable
+                    ? t('budget.categorize.aiSettings')
+                    : t('budget.categorize.configureAi')
+                }
                 icon={<Icon icon={GearSix} />}
                 variant="secondary"
                 size="sm"

@@ -12,7 +12,12 @@ import { Text } from '@astryxdesign/core/Text'
 import { PencilSimple, Plus, Trash, Wallet } from '@phosphor-icons/react'
 import { EmptyState } from '@/components/shared/EmptyState'
 import { ErrorState } from '@/components/shared/ErrorState'
-import { useBudgetSettings, useBudgets, useCreateBudget, useDeleteBudget } from '@/features/budget/hooks'
+import {
+  useBudgetSettings,
+  useBudgets,
+  useCreateBudget,
+  useDeleteBudget,
+} from '@/features/budget/hooks'
 import { useMoney } from '@/hooks/use-money'
 import { extractErrorMessage } from '@/lib/errors'
 import { NEGATIVE_AMOUNT_CLASS } from '@/lib/money'
@@ -39,13 +44,24 @@ function SplitLine({ start, end }: { start: ReactNode; end: ReactNode }) {
  * holds and red once overspent, then what was spent of the cap. The row opens the category's
  * spending; its menu edits or deletes the envelope.
  */
-function EnvelopeRow({ budget, onEdit, onDelete }: { budget: Budget; onEdit: () => void; onDelete: () => void }) {
+function EnvelopeRow({
+  budget,
+  onEdit,
+  onDelete,
+}: {
+  budget: Budget
+  onEdit: () => void
+  onDelete: () => void
+}) {
   const { t } = useTranslation()
   const money = useMoney()
   const status = budget.overBudget
     ? t('budget.envelope.over', { amount: money.amount(Math.abs(budget.remaining)) })
     : t('budget.envelope.left', { amount: money.amount(Math.max(budget.remaining, 0)) })
-  const spentOfLimit = t('budget.envelope.spentOfLimit', { spent: money.amount(budget.spent), limit: money.amount(budget.monthlyLimit) })
+  const spentOfLimit = t('budget.envelope.spentOfLimit', {
+    spent: money.amount(budget.spent),
+    limit: money.amount(budget.monthlyLimit),
+  })
 
   return (
     <ListItem
@@ -53,9 +69,17 @@ function EnvelopeRow({ budget, onEdit, onDelete }: { budget: Budget; onEdit: () 
       href={`/budget/spending/${budget.categoryId}`}
       label={
         <SplitLine
-          start={<Text weight="medium" maxLines={2}>{budget.categoryName}</Text>}
+          start={
+            <Text weight="medium" maxLines={2}>
+              {budget.categoryName}
+            </Text>
+          }
           end={
-            <Text weight="semibold" hasTabularNumbers className={budget.overBudget ? NEGATIVE_AMOUNT_CLASS : undefined}>
+            <Text
+              weight="semibold"
+              hasTabularNumbers
+              className={budget.overBudget ? NEGATIVE_AMOUNT_CLASS : undefined}
+            >
               {status}
             </Text>
           }
@@ -76,10 +100,14 @@ function EnvelopeRow({ budget, onEdit, onDelete }: { budget: Budget; onEdit: () 
           {/* What was spent of the cap, and what the cap counts, at either end of the line: joined
               by « · », the two read as one run. */}
           <span className="flex flex-wrap items-baseline justify-between gap-x-3">
-            <Text type="supporting" color="secondary" hasTabularNumbers>{spentOfLimit}</Text>
+            <Text type="supporting" color="secondary" hasTabularNumbers>
+              {spentOfLimit}
+            </Text>
             {budget.rollup && (
               // Whole: "Sous-" alone at a line's end reads as a word cut short.
-              <Text type="supporting" color="secondary" className="whitespace-nowrap">{t('budget.envelope.includesSubcategories')}</Text>
+              <Text type="supporting" color="secondary" className="whitespace-nowrap">
+                {t('budget.envelope.includesSubcategories')}
+              </Text>
             )}
           </span>
         </span>
@@ -90,7 +118,12 @@ function EnvelopeRow({ budget, onEdit, onDelete }: { budget: Budget; onEdit: () 
           items={[
             { label: t('common.edit'), icon: <Icon icon={PencilSimple} />, onClick: onEdit },
             { type: 'divider' as const },
-            { label: t('common.delete'), icon: <Icon icon={Trash} />, variant: 'destructive' as const, onClick: onDelete },
+            {
+              label: t('common.delete'),
+              icon: <Icon icon={Trash} />,
+              variant: 'destructive' as const,
+              onClick: onDelete,
+            },
           ]}
           size="sm"
           alignment="end"
@@ -113,7 +146,10 @@ export function EnvelopesTab() {
   const { data: settings } = useBudgetSettings()
   const createBudget = useCreateBudget()
   const deleteBudget = useDeleteBudget()
-  const [form, setForm] = useState<{ open: boolean; editing: Budget | null }>({ open: false, editing: null })
+  const [form, setForm] = useState<{ open: boolean; editing: Budget | null }>({
+    open: false,
+    editing: null,
+  })
   const today = toLocalIsoDate()
 
   // The server's cycle when an envelope carries it, else the same cut from the settings: the page
@@ -146,11 +182,16 @@ export function EnvelopesTab() {
 
   const hint = cycle
     ? [
-        t('budget.envelope.daysLeft', { count: daysLeft(today, cycle.to), date: formatLocalDate(cycle.to, locale) }),
+        t('budget.envelope.daysLeft', {
+          count: daysLeft(today, cycle.to),
+          date: formatLocalDate(cycle.to, locale),
+        }),
         budgets && budgets.length > 0
           ? t('budget.envelope.summary', { spent: money.amount(spent), limit: money.amount(limit) })
           : null,
-      ].filter(Boolean).join(' ')
+      ]
+        .filter(Boolean)
+        .join(' ')
     : undefined
 
   return (
@@ -169,7 +210,9 @@ export function EnvelopesTab() {
       />
 
       {isLoading && <Skeleton height={200} />}
-      {!isLoading && isError && <ErrorState message={t('budget.envelope.error')} onRetry={() => void refetch()} />}
+      {!isLoading && isError && (
+        <ErrorState message={t('budget.envelope.error')} onRetry={() => void refetch()} />
+      )}
       {budgets && budgets.length === 0 && (
         <EmptyState
           className="py-8"

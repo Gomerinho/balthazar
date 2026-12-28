@@ -9,7 +9,7 @@ export type WidthTier = 'narrow' | 'medium' | 'wide'
 const MEDIUM_FROM_PX = 36 * 16
 const WIDE_FROM_PX = 52 * 16
 
-export function widthTier(width: number): WidthTier {
+function widthTier(width: number): WidthTier {
   // Zero means "not measured": jsdom has no layout, and a detached element has no box. The full
   // table is the safe answer there, as it was the only one before tiers existed.
   if (width <= 0 || width >= WIDE_FROM_PX) return 'wide'

@@ -1,12 +1,23 @@
 import { CaretLeft, CaretRight } from '@phosphor-icons/react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@astryxdesign/core/Button'
-import { DropdownMenu, DropdownMenuRadioGroup, DropdownMenuRadioItem } from '@astryxdesign/core/DropdownMenu'
+import {
+  DropdownMenu,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+} from '@astryxdesign/core/DropdownMenu'
 import { Icon } from '@astryxdesign/core/Icon'
 import { useBudgetSettings } from '@/features/budget/hooks'
 import { getLocale } from '@/lib/utils'
 import type { CashflowPeriod } from '@/types/api'
-import { pad2, addDays, yearOf, yearAnchor, cycleAnchor, monthLabel } from './period-navigator-helpers'
+import {
+  pad2,
+  addDays,
+  yearOf,
+  yearAnchor,
+  cycleAnchor,
+  monthLabel,
+} from './period-navigator-helpers'
 
 /** Today as YYYY-MM-DD in local time. */
 function getTodayIso(): string {
@@ -73,9 +84,12 @@ export function PeriodNavigator({
           const totalMonths = todayYear * 12 + (todayMonth - 1) - i
           const y = Math.floor(totalMonths / 12)
           const m = (totalMonths % 12) + 1
-          return { key: `${y}-${pad2(m)}`, label: monthLabel(`${y}-${pad2(m)}-01`, locale), anchor: cycleAnchor(y, m, cycleStartDay) }
-        })
-        .filter(({ anchor }) => anchor <= todayIso)
+          return {
+            key: `${y}-${pad2(m)}`,
+            label: monthLabel(`${y}-${pad2(m)}-01`, locale),
+            anchor: cycleAnchor(y, m, cycleStartDay),
+          }
+        }).filter(({ anchor }) => anchor <= todayIso)
       : Array.from({ length: 6 }, (_, i) => {
           const y = currentYear - i
           return { key: String(y), label: String(y), anchor: yearAnchor(y, currentYear, todayIso) }

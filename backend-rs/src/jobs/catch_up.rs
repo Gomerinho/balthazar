@@ -218,19 +218,19 @@ pub struct SqlLastRunStore(pub Db);
 #[async_trait]
 impl LastRunStore for SqlLastRunStore {
     async fn load(&self, key: &str) -> AppResult<Option<String>> {
-        Ok(
-            crate::db::query_scalar("SELECT value FROM app_setting WHERE setting_key = $1")
-                .bind(key)
-                .fetch_optional(&self.0)
-                .await?,
-        )
+        Ok(crate::db::query_scalar(crate::db::sql!(
+            "SELECT value FROM app_setting WHERE setting_key = $1"
+        ))
+        .bind(key)
+        .fetch_optional(&self.0)
+        .await?)
     }
 
     async fn save(&self, key: &str, value: &str) -> AppResult<()> {
-        crate::db::query(
+        crate::db::query(crate::db::sql!(
             "INSERT INTO app_setting (setting_key, value) VALUES ($1, $2) \
-             ON CONFLICT (setting_key) DO UPDATE SET value = EXCLUDED.value",
-        )
+             ON CONFLICT (setting_key) DO UPDATE SET value = EXCLUDED.value"
+        ))
         .bind(key)
         .bind(value)
         .execute(&self.0)

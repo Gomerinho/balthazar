@@ -79,7 +79,7 @@ listPositionsSalarieDispositifsDto[]          one entry per plan (dispositif)
   with a mobile-app push)
 - `frontend/src/features/sync/{api,providers,hooks}.ts` — `amundiApi`, the
   `amundi` entry of `sidecarProviders` and the generic `useProvider*` hooks
-- i18n namespace `sync.amundi.*` in all four locales
+- i18n namespace `sync.amundi.*` in both locales
 
 Reuses: `CryptoEncryption`, `AccountService.upsertSnapshot`,
 `AccountHolding.providerValueEur` / `providerPnlEur` (added by Bourse Direct),
@@ -122,7 +122,7 @@ See [the ADR](../decisions/2026-08-09-amundi-epargne-salariale-sidecar.md).
 - **The sidecar requires `APP_SIDECAR_API_KEY`.** It refuses to start without
   it and answers every route except `/health` with a 401 `Picsou-Sidecar-Key`
   challenge unless the backend presents it. That 401 is not an Amundi
-  rejection; see [docker-deployment.md](./docker-deployment.md#sidecar-shared-secret--app_sidecar_api_key).
+  rejection; see [docker-deployment.md](../deployment.md).
 - **Fields must be typed, not filled.** `_type_into` sends real keystrokes.
   The inputs are masked and only register per keystroke: a bulk `fill()` lands
   as a *single* character, so the form stays invalid and the "Connexion" button

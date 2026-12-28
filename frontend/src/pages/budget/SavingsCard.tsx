@@ -34,7 +34,11 @@ export function SavingsCard() {
   } else if (isLoading || !data) {
     body = <Skeleton height={120} />
   } else if (data.contributions.length === 0) {
-    body = <Text color="secondary" className="py-6 text-center">{t('budget.savings.empty')}</Text>
+    body = (
+      <Text color="secondary" className="py-6 text-center">
+        {t('budget.savings.empty')}
+      </Text>
+    )
   } else {
     const rows = [...data.contributions].sort((a, b) => b.amount - a.amount)
     body = (

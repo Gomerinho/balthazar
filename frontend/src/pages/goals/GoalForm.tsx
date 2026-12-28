@@ -7,7 +7,11 @@ import { Text } from '@astryxdesign/core/Text'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import type { ISODateString } from '@astryxdesign/core/utils'
 import { DateField } from '@/components/shared/DateField'
-import { ASSET_GROUP_OF, ASSET_GROUP_ORDER, assetGroupLabelKey } from '@/features/accounts/asset-groups'
+import {
+  ASSET_GROUP_OF,
+  ASSET_GROUP_ORDER,
+  assetGroupLabelKey,
+} from '@/features/accounts/asset-groups'
 import { DialogForm } from '@/components/shared/DialogForm'
 import { NumericField } from '@/components/shared/NumericInput'
 import { PrivateAmountField } from '@/components/shared/PrivateAmountField'
@@ -83,14 +87,22 @@ export function GoalForm({
   const monthlyAmount = positiveAmount(form.monthlyAmount) ?? 0
   const overAllocated = recurring && allocatedTotal(form.allocations) - monthlyAmount > 0.005
   const incompleteAllocations = recurring && hasIncompleteAllocations(form.allocations)
-  const endDateHasPassed = recurring && form.endDate !== '' && form.endDate.slice(0, 7) < today.slice(0, 7)
+  const endDateHasPassed =
+    recurring && form.endDate !== '' && form.endDate.slice(0, 7) < today.slice(0, 7)
 
-  const returnValid = form.expectedReturn.trim() === '' || Number.isFinite(parseAmount(form.expectedReturn))
+  const returnValid =
+    form.expectedReturn.trim() === '' || Number.isFinite(parseAmount(form.expectedReturn))
   const errors = {
     name: form.name.trim() === '' ? t('goals.form.nameRequired') : null,
-    target: !recurring && positiveAmount(form.targetAmount) == null ? t('goals.form.amountInvalid') : null,
+    target:
+      !recurring && positiveAmount(form.targetAmount) == null
+        ? t('goals.form.amountInvalid')
+        : null,
     deadline: !recurring && form.deadline === '' ? t('goals.form.deadlineRequired') : null,
-    monthly: recurring && positiveAmount(form.monthlyAmount) == null ? t('goals.form.amountInvalid') : null,
+    monthly:
+      recurring && positiveAmount(form.monthlyAmount) == null
+        ? t('goals.form.amountInvalid')
+        : null,
     // Checked as typed, not on save: a stray letter is a mistake to show now.
     expectedReturn: recurring && !returnValid ? t('goals.form.returnInvalid') : null,
     // Ticked positions with no amount: shown under each line by the picker itself.
@@ -100,7 +112,8 @@ export function GoalForm({
         ? t(recurring ? 'goals.form.fundedAccountRequired' : 'goals.form.accountRequired')
         : null,
   }
-  const shown = (key: keyof typeof errors) => (key === 'expectedReturn' || attempted ? errors[key] : null)
+  const shown = (key: keyof typeof errors) =>
+    key === 'expectedReturn' || attempted ? errors[key] : null
   const status = (key: keyof typeof errors) => {
     const message = shown(key)
     return message ? { type: 'error' as const, message } : undefined
@@ -132,7 +145,14 @@ export function GoalForm({
         <RadioList
           label={t('goals.goalType')}
           value={form.type}
-          onChange={(value) => setForm((current) => ({ ...current, type: value as GoalType, accountIds: [], allocations: [] }))}
+          onChange={(value) =>
+            setForm((current) => ({
+              ...current,
+              type: value as GoalType,
+              accountIds: [],
+              allocations: [],
+            }))
+          }
         >
           {GOAL_TYPES.map((type) => (
             <RadioListItem
@@ -174,12 +194,21 @@ export function GoalForm({
             />
           </div>
           <section className="flex flex-col gap-1" aria-labelledby="goal-accounts-title">
-            <Text weight="medium" color="secondary" id="goal-accounts-title">{t('goals.includedAccounts')}</Text>
-            <Text type="supporting" color="secondary">{t('goals.form.accountsHint')}</Text>
+            <Text weight="medium" color="secondary" id="goal-accounts-title">
+              {t('goals.includedAccounts')}
+            </Text>
+            <Text type="supporting" color="secondary">
+              {t('goals.form.accountsHint')}
+            </Text>
             {accountGroups.map(({ group, accounts: groupAccounts }, groupIndex) => (
               <div key={group} className="mt-2 flex flex-col">
-                <Text type="label" color="secondary" id={`goal-accounts-${group}`}>{t(assetGroupLabelKey(group))}</Text>
-                <ul className="flex flex-col divide-y divide-border" aria-labelledby={`goal-accounts-${group}`}>
+                <Text type="label" color="secondary" id={`goal-accounts-${group}`}>
+                  {t(assetGroupLabelKey(group))}
+                </Text>
+                <ul
+                  className="flex flex-col divide-y divide-border"
+                  aria-labelledby={`goal-accounts-${group}`}
+                >
                   {groupAccounts.map((account, index) => (
                     <li key={account.id} className="flex items-center justify-between gap-3 py-2">
                       <CheckboxInput
@@ -187,18 +216,24 @@ export function GoalForm({
                         value={selectedAccountIds.includes(account.id)}
                         onChange={() => onToggleAccount(account.id)}
                         // The first box carries the error, as a single field in error would.
-                        aria-invalid={groupIndex === 0 && index === 0 && shown('accounts') ? true : undefined}
+                        aria-invalid={
+                          groupIndex === 0 && index === 0 && shown('accounts') ? true : undefined
+                        }
                         className="min-w-0"
                       />
                       {/* A balance, not a variation: never coloured, a debt included. */}
-                      <Text color="secondary" hasTabularNumbers className="shrink-0">{money.amount(account.currentBalanceEur)}</Text>
+                      <Text color="secondary" hasTabularNumbers className="shrink-0">
+                        {money.amount(account.currentBalanceEur)}
+                      </Text>
                     </li>
                   ))}
                 </ul>
               </div>
             ))}
             {shown('accounts') && (
-              <Text role="alert" color="inherit" className="text-destructive">{shown('accounts')}</Text>
+              <Text role="alert" color="inherit" className="text-destructive">
+                {shown('accounts')}
+              </Text>
             )}
           </section>
         </>
@@ -250,7 +285,9 @@ export function GoalForm({
             value={(form.endDate || undefined) as ISODateString | undefined}
             onChange={(value) => set('endDate', value ?? '')}
             // Allowed, but worth knowing: an ended plan stops counting everywhere.
-            status={endDateHasPassed ? { type: 'warning', message: t('goals.endDatePast') } : undefined}
+            status={
+              endDateHasPassed ? { type: 'warning', message: t('goals.endDatePast') } : undefined
+            }
             width={FIELD_WIDTH}
           />
           <NumericField

@@ -14,11 +14,12 @@ export const useProfileStore = create<ProfileState>()(
     (set) => ({
       activeMemberId: null,
       viewMode: 'own',
-      setActiveMember: (memberId) => set({ activeMemberId: memberId, viewMode: memberId ? 'managed' : 'own' }),
+      setActiveMember: (memberId) =>
+        set({ activeMemberId: memberId, viewMode: memberId ? 'managed' : 'own' }),
       setViewMode: (mode) =>
         set(mode === 'family' ? { viewMode: mode, activeMemberId: null } : { viewMode: mode }),
       reset: () => set({ activeMemberId: null, viewMode: 'own' }),
     }),
-    { name: 'picsou-profile' }
-  )
+    { name: 'picsou-profile' },
+  ),
 )

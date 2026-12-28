@@ -11,7 +11,6 @@
     "confirm": "Confirm",
     "confirmTypePrompt": "Type {{phrase}} to confirm.",
     "errorTitle": "Error",
-    "optional": "optional",
     "error": "Something went wrong. Please try again.",
     "errors": {
       "unauthorized": "Your session has expired. Please sign in again.",
@@ -125,20 +124,10 @@
     "grossWorth": "Gross worth",
     "financialWorth": "Financial assets",
     "syncAccounts": "Sync accounts",
-    "invested": "Capital invested",
     "portfolioPerformance": "portfolio performance",
     "favouriteAccounts": "Favourite accounts",
     "marketsClosed": "Markets are closed: no price over the last 24 hours",
     "noHistoryForRange": "No history for this period",
-    "ranges": {
-      "24H": "24H",
-      "7D": "7D",
-      "1M": "1M",
-      "3M": "3M",
-      "YTD": "YTD",
-      "1Y": "1Y",
-      "ALL": "All"
-    },
     "allocation": {
       "title": "Allocation",
       "helpLabel": "What the allocation counts",
@@ -146,26 +135,12 @@
       "empty": "No holdings in this view."
     },
     "goals": "Goals",
-    "goalsDescription": "Active savings targets",
     "noGoals": "No goals defined",
-    "achieved": "achieved",
     "otherGoals_one": "{{count}} other goal",
     "otherGoals_other": "{{count}} other goals",
-    "holdingsDescription": "Your portfolio at a glance",
     "shares": "shares",
-    "totalLiabilities": "Total liabilities",
     "liabilities": "Liabilities",
     "loanParamsUnconfigured": "Parameters not configured",
-    "viewAllHistory": "View all-time",
-    "rangeTitles": {
-      "24H": "Last 24 hours",
-      "7D": "Last 7 days",
-      "1M": "Last month",
-      "3M": "Last 3 months",
-      "YTD": "Year to date",
-      "1Y": "Last 12 months",
-      "ALL": "All history"
-    },
     "period": "Period",
     "periods": {
       "1M": "1M",
@@ -244,7 +219,6 @@
     "allCategories": "All categories",
     "empty": "No transactions for this period.",
     "error": "Could not load transactions.",
-    "viewAll": "View all transactions",
     "deleteTitle": "Delete transaction",
     "deleteConfirm": "Delete this transaction? This action cannot be undone."
   },
@@ -817,9 +791,6 @@
     "crowdfunding": "Crowdfunding"
   },
   "peerLoan": {
-    "termsDescription": "The amount lent, the date, and optionally a rate and a forecast.",
-    "borrowerHint": "The borrower is the account's own name. One account, one loan.",
-    "linkedAccountHint": "Required: the account that receives the repayments, so net worth stays correct.",
     "termsHint": {
       "noCashLeg": "The outflow is already reflected in the cash account balance: no entry will be created.",
       "syncedAccount": "Synced account: Balthazar writes no bank movement.",
@@ -867,8 +838,7 @@
       "selectLinkedAccount": "Pick an account",
       "note": "Note",
       "paidOn": "Date",
-      "amount": "Amount",
-      "kind": "Kind"
+      "amount": "Amount"
     },
     "ratePeriod": {
       "ANNUAL": "Annual",
@@ -893,7 +863,6 @@
       "ahead_one": "{{count}} installment ahead",
       "ahead_other": "{{count}} installments ahead",
       "onTrack": "On schedule",
-      "disclaimer": "Indicative forecast, never contractual.",
       "simulationResult": "{{months}} months · {{monthlyPayment}}/month · {{interest}} of interest",
       "planHint": "A duration gives the monthly payment, a monthly payment gives the duration. It is an estimate, never a commitment."
     },
@@ -1064,7 +1033,6 @@
     "insurance": "Insurance",
     "insuranceMonthly": "Monthly insurance",
     "fileFees": "File fees",
-    "capital": "Principal",
     "interest": "Interest",
     "remainingBalance": "Remaining principal",
     "today": "Today",
@@ -1122,12 +1090,10 @@
     "quantity": "Quantity",
     "account": "Account",
     "lastUpdated": "Last updated",
-    "type": "Type",
     "assetPrice": "Asset price",
     "myPosition": "My position",
     "followedPrice": "Price of {{target}}",
     "kindFollowed": "{{kind}} (from {{target}})",
-    "evolution": "Evolution",
     "capitalInvested": "Capital invested",
     "avgBuyIn": "Avg buy-in",
     "totalInvested": "Total invested",
@@ -1382,7 +1348,6 @@
     }
   },
   "budget": {
-    "surtitle": "FINANCES",
     "title": "Budget",
     "tab": {
       "envelopes": "Envelopes",
@@ -1391,10 +1356,6 @@
       "thisMonth": "This month"
     },
     "a11y": {
-      "edit": "Edit {{name}}",
-      "delete": "Delete {{name}}",
-      "archive": "Archive {{name}}",
-      "unarchive": "Restore {{name}}",
       "confirm": "Confirm {{name}}",
       "ignore": "Ignore {{name}}"
     },
@@ -1460,7 +1421,6 @@
       "net": "Net"
     },
     "flow": {
-      "subtitle": "How your money moves.",
       "diagram": "This cycle's flow",
       "breakdown": "Where your money goes",
       "inflows": "In",
@@ -1608,13 +1568,11 @@
       "recategorized_other": "{{count}} transactions categorized automatically.",
       "recategorizedNone": "No pending transaction could be categorized automatically.",
       "categorizeAi": "Categorize with AI",
-      "aiSuggested": "AI: {{name}} · {{confidence}}",
       "selectCategory": "Pick a category",
       "empty": "Everything is categorized",
       "emptyHint": "New transactions to classify will appear here.",
       "error": "Couldn't load transactions to categorize.",
       "aiProgress": "AI categorizing… {{processed}}/{{total}}",
-      "aiDone": "AI done: {{applied}} applied, {{suggested}} suggested",
       "createRule": "Create rule",
       "manageRules": "Manage rules",
       "configureAi": "Configure AI",
@@ -3119,7 +3077,6 @@
       ]
     },
     "title": "Settings",
-    "appearance": "Appearance",
     "language": "Language",
     "theme": "Theme",
     "themeLight": "Light",
@@ -3128,7 +3085,6 @@
     "currentPassword": "Current password",
     "newPassword": "New password",
     "confirmPassword": "Confirm password",
-    "appearanceDescription": "Customize the application appearance",
     "dateFormat": "Date format",
     "dateFormatLocale": "Localized",
     "dateFormatIso": "DD-MM-YYYY",
@@ -3158,7 +3114,6 @@
       }
     },
     "version": "Version",
-    "adminButton": "Open administration",
     "family": "Sharing with the household",
     "familyDescription": "What the other members see of your accounts and goals.",
     "mfaStatus": "Two-factor authentication",
@@ -3190,7 +3145,6 @@
     "mfaDownload": "Download",
     "mfaNext": "Next",
     "mfaPrevious": "Back",
-    "mfaCancel": "Cancel",
     "mfaConfirm": "Confirm",
     "mfaContinue": "Continue",
     "mfaDone": "Done",
@@ -3537,33 +3491,6 @@
     "revokeDescription": "This app immediately loses access to your data. You can reconnect it later from the app.",
     "revokeNamed": "Revoke access for {{name}}"
   },
-  "telemetry": {
-    "consent": {
-      "title": "Help improve Picsou?",
-      "intro": "Share anonymous crash reports and usage counts with the Picsou developers. This is optional, applies to the whole installation, and you can change it at any time in Settings, Diagnostics.",
-      "collectedTitle": "What is shared",
-      "collected1": "Technical error reports (error type and code location, never error messages)",
-      "collected2": "Which screens are opened (page template only, e.g. /accounts/:id)",
-      "collected3": "Which features are used (e.g. a sync was triggered), with no details",
-      "neverTitle": "What is never shared",
-      "never1": "Accounts, balances, transactions, amounts or IBANs",
-      "never2": "Names, emails, usernames or IP addresses",
-      "never3": "Any identifier of a user, device or session",
-      "tunnel": "Reports go through your own Balthazar server, which scrubs them again before forwarding.",
-      "enable": "Enable",
-      "decline": "No thanks",
-      "error": "Could not save your choice. Please try again."
-    },
-    "section": {
-      "title": "Help improve Picsou",
-      "description": "Anonymous crash reports and usage counts, sent to the Picsou developers if you agree. It starts off.",
-      "toggle": "Share anonymous reports",
-      "toggleHint": "Applies to the whole installation. You can stop it at any time.",
-      "unavailable": "Unavailable: this installation has no report server configured.",
-      "privacy": "Only technical error reports, page address patterns (such as /accounts/:id) and feature names are sent. No financial or personal data, no identifier: reports are cleaned in your browser, then again on your server.",
-      "error": "The setting could not be changed."
-    }
-  },
   "admin": {
     "title": "Administration",
     "ai": {
@@ -3858,12 +3785,7 @@
       "integrations": "Integrations",
       "done": "All set"
     },
-    "greetings": [
-      "Hello",
-      "Bonjour",
-      "Hallo",
-      "Hola"
-    ],
+    "greetings": ["Hello", "Bonjour", "Hallo", "Hola"],
     "intro": {
       "title": "Welcome to Balthazar",
       "subtitle": "Your accounts, investments and net worth on one dashboard, hosted on your own machine.",
@@ -4206,10 +4128,6 @@
       "fileRequired": "Choose the .picsou-archive file exported from the other install."
     }
   },
-  "pockets": {
-    "subAccountsCount_one": "{{count}} pocket",
-    "subAccountsCount_other": "{{count}} pockets"
-  },
   "savings": {
     "configSection": "Savings rate",
     "rateTab": "Rate and interest",
@@ -4339,7 +4257,6 @@
       "overMonths_other": "over {{count}} months",
       "ofWhich": "of which",
       "interestUnit": "interest",
-      "capitalUnit": "capital",
       "period": "Period",
       "months_one": "{{count}} month",
       "months_other": "{{count}} months",
@@ -4774,19 +4691,8 @@
     "generic": "Single sign-on failed. Please try again."
   },
   "whatsNew": {
-    "title": "What's new",
-    "subtitle": "Highlights from the latest Balthazar releases.",
-    "starShort": "Star on GitHub",
-    "viewReleaseNotes": "View release notes",
-    "fullChangelog": "All releases",
     "updateAvailable": "Update available: {{version}}",
     "upToDate": "Up to date",
-    "checkUpdates": "Check for updates",
-    "howToUpdate": "How to update",
-    "updateInstructions": "To update your Docker instance, run:",
-    "seeMore": "See everything on GitHub",
-    "cardLabel": "What’s new · {{version}}",
-    "readMore": "Read more",
-    "dismiss": "Hide until the next version"
+    "checkUpdates": "Check for updates"
   }
 }

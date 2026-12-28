@@ -41,7 +41,11 @@ export function LoanDetailSection({ account, now }: LoanDetailSectionProps) {
 function LoanScheduleCard({ schedule, now }: { schedule: LoanInstallment[]; now: Date }) {
   const { t } = useTranslation()
   const points = useMemo(
-    () => schedule.map((installment) => ({ t: toDate(installment.date).getTime(), total: installment.remainingBalance })),
+    () =>
+      schedule.map((installment) => ({
+        t: toDate(installment.date).getTime(),
+        total: installment.remainingBalance,
+      })),
     [schedule],
   )
   const first = points[0]?.t
@@ -50,7 +54,10 @@ function LoanScheduleCard({ schedule, now }: { schedule: LoanInstallment[]; now:
   // the line would sit on the axis and say nothing the curve does not.
   const today = now.getTime()
   const marker = useMemo(
-    () => (first != null && last != null && today >= first && today <= last ? { t: today, label: t('debt.today') } : undefined),
+    () =>
+      first != null && last != null && today >= first && today <= last
+        ? { t: today, label: t('debt.today') }
+        : undefined,
     [first, last, today, t],
   )
 
@@ -89,10 +96,13 @@ function LoanTermsCard({ summary, debt }: { summary: LoanSummary; debt: DebtInfo
   // account its payments leave when a bank sync set it (Caisse d'Epargne): named for which it is,
   // and only once the list says so, which also keeps out a link to an account no longer shown.
   const { data: accounts } = useAccounts()
-  const linked = debt?.linkedAccountId != null ? accounts?.find((a) => a.id === debt.linkedAccountId) : undefined
+  const linked =
+    debt?.linkedAccountId != null ? accounts?.find((a) => a.id === debt.linkedAccountId) : undefined
   const locale = localeFromLanguage(i18n.resolvedLanguage ?? i18n.language)
 
-  const costs = [summary.totalInterestCost, summary.totalInsuranceCost, summary.fileFees].filter((cost) => cost > 0)
+  const costs = [summary.totalInterestCost, summary.totalInsuranceCost, summary.fileFees].filter(
+    (cost) => cost > 0,
+  )
   const months = summary.totalInstallments
 
   return (
@@ -115,12 +125,22 @@ function LoanTermsCard({ summary, debt }: { summary: LoanSummary; debt: DebtInfo
           <FactRow label={t('debt.fileFees')} value={money.amount(summary.fileFees)} />
         )}
         {costs.length > 1 && (
-          <FactRow label={t('debt.creditCost')} value={money.amount(costs.reduce((sum, cost) => sum + cost, 0))} />
+          <FactRow
+            label={t('debt.creditCost')}
+            value={money.amount(costs.reduce((sum, cost) => sum + cost, 0))}
+          />
         )}
         <FactRow label={t('debt.paidSoFar')} value={money.amount(summary.totalRepaid)} />
         {/* A name, often long: on a row of its own rather than wrapped into a narrow column. */}
         {linked && (
-          <FactRow label={t(linked.type === 'REAL_ESTATE' ? 'debt.financedProperty' : 'debt.paidFrom')} value={<><Link href={`/accounts/${linked.id}`}>{linked.name}</Link></>} />
+          <FactRow
+            label={t(linked.type === 'REAL_ESTATE' ? 'debt.financedProperty' : 'debt.paidFrom')}
+            value={
+              <>
+                <Link href={`/accounts/${linked.id}`}>{linked.name}</Link>
+              </>
+            }
+          />
         )}
       </FactTable>
     </Card>

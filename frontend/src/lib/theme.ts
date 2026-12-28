@@ -6,7 +6,9 @@ export function getStoredTheme(): Theme {
 
 export function applyTheme(theme: Theme) {
   const root = document.documentElement
-  const dark = theme === 'dark' || (theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches)
+  const dark =
+    theme === 'dark' ||
+    (theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches)
   root.classList.toggle('dark', dark)
   // Astryx reads the mode from `data-theme` on <html>: its reset gives a root without one
   // `color-scheme: light dark`, which draws native controls dark on a light page under a dark

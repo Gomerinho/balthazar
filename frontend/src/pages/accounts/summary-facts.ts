@@ -5,7 +5,8 @@ import type { PeerLoansOverview, RealEstateSummary } from '@/types/api'
 import type { SummaryFact } from './AccountsSummaryCard'
 
 /** A gain carries its sign; a loss already has one. */
-const signedAmount = (money: MoneyFormatter, value: number) => `${value > 0 ? '+' : ''}${money.amount(value)}`
+const signedAmount = (money: MoneyFormatter, value: number) =>
+  `${value > 0 ? '+' : ''}${money.amount(value)}`
 
 /**
  * What the selection is worth above what went into it, since it went in.
@@ -52,7 +53,9 @@ export function realEstateFacts(
       value: money.amount(debt),
       detail:
         gross > 0
-          ? t('property.summary.debtShare', { pct: formatPercent((debt / gross) * 100, { fractionDigits: 0 }) })
+          ? t('property.summary.debtShare', {
+              pct: formatPercent((debt / gross) * 100, { fractionDigits: 0 }),
+            })
           : undefined,
     })
     facts.push({
@@ -66,7 +69,9 @@ export function realEstateFacts(
   const basis = measured.reduce((sum, line) => sum + line.costBasis, 0)
   if (basis > 0) {
     const amount = measured.reduce((sum, line) => sum + line.unrealizedGain, 0)
-    facts.push(gainFact({ amount, percent: (amount / basis) * 100 }, t, money, 'property.summary.gainHelp'))
+    facts.push(
+      gainFact({ amount, percent: (amount / basis) * 100 }, t, money, 'property.summary.gainHelp'),
+    )
   }
   if (summary.monthlyRentalIncome > 0) {
     facts.push({
@@ -83,7 +88,11 @@ export function realEstateFacts(
  * Under the loans to relatives: the interest they have earned and not yet paid, which the capital
  * above leaves out. The count of loans is not given: the list below has one row each.
  */
-export function receivableFacts(overview: PeerLoansOverview, t: TFunction, money: MoneyFormatter): SummaryFact[] {
+export function receivableFacts(
+  overview: PeerLoansOverview,
+  t: TFunction,
+  money: MoneyFormatter,
+): SummaryFact[] {
   if (overview.interestAccrued <= 0) return []
   return [
     {

@@ -28,7 +28,8 @@ export function CustomScenarioForm({
 }) {
   const { t } = useTranslation()
   const money = useMoney()
-  const error = (invalid: boolean, message: string) => (invalid ? { type: 'error' as const, message } : undefined)
+  const error = (invalid: boolean, message: string) =>
+    invalid ? { type: 'error' as const, message } : undefined
   // What an empty field stands for, in words. No placeholder: Astryx draws one nearly as dark as
   // a typed value, so "300" in an empty field read as an amount already entered.
   const keepHint = (amount: number) =>
@@ -41,7 +42,9 @@ export function CustomScenarioForm({
       <fieldset className="flex flex-col gap-3">
         <legend className="mb-3 flex flex-col gap-0.5">
           <Text weight="medium">{t('analysis.simulation.custom.shocksTitle')}</Text>
-          <Text type="supporting" color="secondary">{t('analysis.simulation.custom.shocksHint')}</Text>
+          <Text type="supporting" color="secondary">
+            {t('analysis.simulation.custom.shocksHint')}
+          </Text>
         </legend>
         {/* Columns only as wide as keeps every label on one line, in every language: fields
             then line up by their tops, and an error under one pushes nothing beside it. */}
@@ -49,13 +52,20 @@ export function CustomScenarioForm({
           {SHOCK_CLASSES.map((cls) => (
             <NumericField
               key={cls}
-              label={t('analysis.simulation.custom.shock', { label: t(`analysis.simulation.shortClasses.${cls}`) })}
+              label={t('analysis.simulation.custom.shock', {
+                label: t(`analysis.simulation.shortClasses.${cls}`),
+              })}
               value={draft.shocks[cls]}
               // Signed: iOS's decimal keypad has no minus key.
               inputMode="text"
               width="100%"
-              status={error(parseShock(draft.shocks[cls]) == null, t('analysis.simulation.custom.shockInvalid'))}
-              onChange={(value) => onChange({ ...draft, shocks: { ...draft.shocks, [cls]: value } })}
+              status={error(
+                parseShock(draft.shocks[cls]) == null,
+                t('analysis.simulation.custom.shockInvalid'),
+              )}
+              onChange={(value) =>
+                onChange({ ...draft, shocks: { ...draft.shocks, [cls]: value } })
+              }
             />
           ))}
         </div>
@@ -80,7 +90,10 @@ export function CustomScenarioForm({
           description={keepHint(defaults.monthlySavingsEur)}
           value={draft.monthlySavings}
           width="100%"
-          status={error(parseEuros(draft.monthlySavings, 0) == null, t('analysis.simulation.custom.amountInvalid'))}
+          status={error(
+            parseEuros(draft.monthlySavings, 0) == null,
+            t('analysis.simulation.custom.amountInvalid'),
+          )}
           onChange={(monthlySavings) => onChange({ ...draft, monthlySavings })}
         />
         <NumericField
@@ -88,7 +101,10 @@ export function CustomScenarioForm({
           description={keepHint(defaults.monthlyExpensesEur)}
           value={draft.monthlyExpenses}
           width="100%"
-          status={error(parseEuros(draft.monthlyExpenses, 0) == null, t('analysis.simulation.custom.amountInvalid'))}
+          status={error(
+            parseEuros(draft.monthlyExpenses, 0) == null,
+            t('analysis.simulation.custom.amountInvalid'),
+          )}
           onChange={(monthlyExpenses) => onChange({ ...draft, monthlyExpenses })}
         />
       </div>

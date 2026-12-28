@@ -20,7 +20,8 @@ export const SETUP_STATUS_STALE_TIME = 5_000
 
 export async function fetchSetupStatus() {
   const status = await setupApi.getStatus()
-  if (status.referenceCurrency) useAppStore.getState().setReferenceCurrency(status.referenceCurrency)
+  if (status.referenceCurrency)
+    useAppStore.getState().setReferenceCurrency(status.referenceCurrency)
   return status
 }
 
@@ -80,14 +81,14 @@ export function useImportEnableBankingPrivateKey() {
 export function useTestEnableBanking() {
   return useInvalidatingMutation({
     mutationFn: () => setupApi.testEnableBanking(),
-    invalidates: result => (result.ok ? [SETUP_STATUS_KEY] : []),
+    invalidates: (result) => (result.ok ? [SETUP_STATUS_KEY] : []),
   })
 }
 
 export function useBoursoBankHealth() {
   return useInvalidatingMutation({
     mutationFn: () => setupApi.checkBoursoBankSidecar(),
-    invalidates: result => (result.ok ? [SETUP_STATUS_KEY] : []),
+    invalidates: (result) => (result.ok ? [SETUP_STATUS_KEY] : []),
   })
 }
 
@@ -150,7 +151,7 @@ export function useArchiveImport() {
         getStatus: () => setupApi.getStatus(),
         accepted,
         signal: controller.signal,
-        onReachable: reachable => {
+        onReachable: (reachable) => {
           if (!controller.signal.aborted) setPhase({ name: 'restarting', reachable })
         },
       })
@@ -170,7 +171,7 @@ export function useArchiveImport() {
         const accepted = await setupApi.importArchive(
           file,
           passphrase,
-          progress => {
+          (progress) => {
             if (!controller.signal.aborted) setPhase({ name: 'uploading', progress })
           },
           controller.signal,

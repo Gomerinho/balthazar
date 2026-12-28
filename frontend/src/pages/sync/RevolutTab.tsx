@@ -5,17 +5,16 @@ import { Icon } from '@astryxdesign/core/Icon'
 import { Text } from '@astryxdesign/core/Text'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { Bank } from '@phosphor-icons/react'
-import {
-  useRevolutStatus,
-  useForgetRevolut,
-  useConfirmRevolutSync,
-} from '@/features/sync/hooks'
+import { useRevolutStatus, useForgetRevolut, useConfirmRevolutSync } from '@/features/sync/hooks'
 import { revolutPhaseLabel } from '@/features/sync/revolut-phase'
 import { useRevolutDiscovery, useRevolutWebview } from '@/features/sync/use-revolut-discovery'
 import { RemoteLoginDialog } from '@/components/sync/RemoteLoginDialog'
 import { ConnectorErrorCard } from '@/components/sync/ConnectorDiagnostic'
 import {
-  ConnectorNote, ConnectorSection, ConnectorStatus, ConnectorWaiting,
+  ConnectorNote,
+  ConnectorSection,
+  ConnectorStatus,
+  ConnectorWaiting,
 } from '@/components/sync/ConnectorControls'
 import { extractTypedErrorCode } from '@/lib/connector-report'
 import { formatApiError } from '@/lib/errors'
@@ -69,20 +68,22 @@ export function RevolutTab() {
     webviewRemoteView,
     startWebview,
     cancelWebview,
-  } =
-    useRevolutWebview({
-      onStart: () => {
-        setErrorMsg(null)
-        setJustSynced(false)
-      },
-      onSyncing: () => attachDiscovery(),
-      onError: (msg, code) => setErrorMsg(msg, code),
-    })
+  } = useRevolutWebview({
+    onStart: () => {
+      setErrorMsg(null)
+      setJustSynced(false)
+    },
+    onSyncing: () => attachDiscovery(),
+    onError: (msg, code) => setErrorMsg(msg, code),
+  })
 
   // Once signed in (FETCHING) the accounts are read in the background: the member has nothing
   // left to do in the browser, so the fetching state replaces the remote view.
   const showRemoteView =
-    webviewInProgress && webviewState !== 'FETCHING' && webviewRemoteView && webviewProcessId !== null
+    webviewInProgress &&
+    webviewState !== 'FETCHING' &&
+    webviewRemoteView &&
+    webviewProcessId !== null
 
   // Covers the brief round-trip before the 202 response flips isSyncing to true, plus
   // the auto-confirm that follows discovery.
@@ -101,7 +102,11 @@ export function RevolutTab() {
   }
 
   if (statusLoading) {
-    return <Text type="supporting" color="secondary">{t('common.loading')}</Text>
+    return (
+      <Text type="supporting" color="secondary">
+        {t('common.loading')}
+      </Text>
+    )
   }
 
   return (
@@ -109,14 +114,22 @@ export function RevolutTab() {
       <ConnectorStatus connected={false} activeLabel={t('sync.revolut.connected')}>
         {status?.lastSyncedAt && (
           <ConnectorNote>
-            {t('common.labelColon', { label: t('sync.revolut.lastSync') })} {formatDateTime(status.lastSyncedAt)}
+            {t('common.labelColon', { label: t('sync.revolut.lastSync') })}{' '}
+            {formatDateTime(status.lastSyncedAt)}
           </ConnectorNote>
         )}
-        {justSynced && !busy && !errorMsg && <ConnectorNote tone="success">{t('sync.revolut.syncSuccess')}</ConnectorNote>}
+        {justSynced && !busy && !errorMsg && (
+          <ConnectorNote tone="success">{t('sync.revolut.syncSuccess')}</ConnectorNote>
+        )}
       </ConnectorStatus>
 
       {errorMsg && (
-        <ConnectorErrorCard message={errorMsg} code={errorCode} connectorId="revolut" onRetry={() => setErrorMsg(null)} />
+        <ConnectorErrorCard
+          message={errorMsg}
+          code={errorCode}
+          connectorId="revolut"
+          onRetry={() => setErrorMsg(null)}
+        />
       )}
 
       {showRemoteView && (
@@ -131,11 +144,22 @@ export function RevolutTab() {
       {/* Signing in without the remote view: Revolut waits on the member, Picsou on Revolut. */}
       {webviewInProgress && !showRemoteView && (
         <ConnectorWaiting
-          title={webviewState === 'FETCHING' ? t('sync.revolut.webview.fetching') : t('sync.revolut.webview.waiting')}
+          title={
+            webviewState === 'FETCHING'
+              ? t('sync.revolut.webview.fetching')
+              : t('sync.revolut.webview.waiting')
+          }
           hint={webviewState === 'WAITING' ? t('sync.revolut.webview.waitingHint') : undefined}
-          action={webviewState === 'WAITING' && (
-            <Button label={t('common.cancel')} variant="secondary" size="sm" onClick={cancelWebview} />
-          )}
+          action={
+            webviewState === 'WAITING' && (
+              <Button
+                label={t('common.cancel')}
+                variant="secondary"
+                size="sm"
+                onClick={cancelWebview}
+              />
+            )
+          }
         />
       )}
 
@@ -147,12 +171,13 @@ export function RevolutTab() {
       {confirmSync.isPending && <ConnectorWaiting title={t('sync.revolut.selection.importing')} />}
 
       {webviewSupported && !webviewInProgress ? (
-
         <ConnectorSection>
           <Text color="secondary">{t('sync.revolut.webview.hint')}</Text>
           <div className="flex flex-wrap gap-2">
             <Button
-              label={webviewStarting ? t('sync.revolut.syncing') : t('sync.revolut.webview.connect')}
+              label={
+                webviewStarting ? t('sync.revolut.syncing') : t('sync.revolut.webview.connect')
+              }
               icon={<Icon icon={Bank} />}
               variant="primary"
               isLoading={webviewStarting}

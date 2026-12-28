@@ -276,9 +276,9 @@ pub(crate) async fn transfer_category_ids<'e>(
     db: impl DbExec<'e>,
     ids: &[i64],
 ) -> sqlx::Result<HashSet<i64>> {
-    let found: Vec<i64> = crate::db::query_scalar(
-        "SELECT id FROM category WHERE id = ANY($1) AND kind::text = 'TRANSFER'",
-    )
+    let found: Vec<i64> = crate::db::query_scalar(crate::db::sql!(
+        "SELECT id FROM category WHERE id = ANY($1) AND kind::text = 'TRANSFER'"
+    ))
     .bind(ids)
     .fetch_all(db)
     .await?;

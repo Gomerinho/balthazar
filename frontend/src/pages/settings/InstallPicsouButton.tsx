@@ -12,7 +12,8 @@ import { requestWebInstall, useWebInstallStore } from '@/stores/web-install-stor
 function installationGuide() {
   const { userAgent, maxTouchPoints } = navigator
   // iPadOS can request desktop sites with a Macintosh user agent.
-  if (/iPhone|iPad|iPod/.test(userAgent) || (/Macintosh/.test(userAgent) && maxTouchPoints > 1)) return 'ios'
+  if (/iPhone|iPad|iPod/.test(userAgent) || (/Macintosh/.test(userAgent) && maxTouchPoints > 1))
+    return 'ios'
   if (/Android/.test(userAgent)) return 'android'
   if (/Edg\//.test(userAgent)) return 'edge'
   if (/Chrome\//.test(userAgent)) return 'chrome'
@@ -70,7 +71,7 @@ export function InstallPicsouButton() {
 
   // The browser's own prompt comes first when it offers one; the steps only when it does not.
   async function install() {
-    if (await requestWebInstall() === 'manual') setOpen(true)
+    if ((await requestWebInstall()) === 'manual') setOpen(true)
   }
 
   return (

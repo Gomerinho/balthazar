@@ -14,12 +14,27 @@ import { useCrowdfundingLoan } from '@/features/accounts/hooks'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { useMoney } from '@/hooks/use-money'
 import { signedAmountClass } from '@/lib/money'
-import { cn, formatDate, formatPercent, localeFromLanguage, toDate, toLocalIsoDate } from '@/lib/utils'
+import {
+  cn,
+  formatDate,
+  formatPercent,
+  localeFromLanguage,
+  toDate,
+  toLocalIsoDate,
+} from '@/lib/utils'
 import type { CrowdfundingInstalment } from '@/types/api'
 import { capitalCurve, curveForRange, type LoanRange } from './loan-capital'
 import { RepaymentsChart } from './RepaymentsChart'
 import { lastPaidMonth, loanRepaymentMonths, repaymentSeries } from './repayment-series'
-import { LOAN_STATE_KEY, isCapitalizedInterest, knownAmount, loanLogoUrl, loanRate, loanState, platformName } from './loan-display'
+import {
+  LOAN_STATE_KEY,
+  isCapitalizedInterest,
+  knownAmount,
+  loanLogoUrl,
+  loanRate,
+  loanState,
+  platformName,
+} from './loan-display'
 
 /** The account's periods but the day; a loan's sheet opens on its whole life (most last under two years). */
 const RANGES: readonly LoanRange[] = ['7D', '1M', '3M', 'YTD', '1Y', 'ALL']
@@ -56,10 +71,10 @@ export function LoanSheet({ accountId, loanId, open, onClose }: LoanSheetProps) 
   const current = loan && loan.id === loanId && Array.isArray(loan.instalments) ? loan : undefined
   // The capital the loan has owed so far, ending today: the schedule below lists what is to come.
   const history = current
-    ? capitalCurve(current, current.instalments, todayMs).map(point => ({
-      date: toLocalIsoDate(new Date(point.time)),
-      total: point.owed,
-    }))
+    ? capitalCurve(current, current.instalments, todayMs).map((point) => ({
+        date: toLocalIsoDate(new Date(point.time)),
+        total: point.owed,
+      }))
     : []
   const [range, setRange] = useState<LoanRange>('ALL')
   // Unchosen, a loan that has paid something opens on its repayments, one that has not on what it owes.
@@ -74,18 +89,25 @@ export function LoanSheet({ accountId, loanId, open, onClose }: LoanSheetProps) 
   // What the loan paid back each month, from its paid instalments, over its whole life.
   const repaidMonths = current ? loanRepaymentMonths(current.instalments, today) : []
   const chartView = chosenView ?? (lastPaidMonth(repaidMonths) ? 'repayments' : 'owed')
-  const points = curveForRange(history, range, toDate(today)).map(point => ({ t: toDate(point.date).getTime(), total: point.total }))
+  const points = curveForRange(history, range, toDate(today)).map((point) => ({
+    t: toDate(point.date).getTime(),
+    total: point.total,
+  }))
   // A repaid loan made its realized amount (a loss after a default), as the finished loans say;
   // a running one, so far, its interest. A repaid loan without a realized amount is unknown, not
   // its interest.
-  const result = current ? (current.repaid ? current.realizedEur ?? null : current.gainEur) : null
+  const result = current ? (current.repaid ? (current.realizedEur ?? null) : current.gainEur) : null
   const resultPercent = current
-    ? (current.repaid
-      ? (current.realizedEur != null && current.investedEur > 0 ? current.realizedEur / current.investedEur * 100 : null)
-      : current.gainPercent ?? null)
+    ? current.repaid
+      ? current.realizedEur != null && current.investedEur > 0
+        ? (current.realizedEur / current.investedEur) * 100
+        : null
+      : (current.gainPercent ?? null)
     : null
   const rangeLabel = (r: LoanRange) =>
-    r === 'YTD' ? String(toDate(today).getFullYear()) : t(isPhone ? `holdings.rangesShort.${r}` : `holdings.ranges.${r}`)
+    r === 'YTD'
+      ? String(toDate(today).getFullYear())
+      : t(isPhone ? `holdings.rangesShort.${r}` : `holdings.ranges.${r}`)
   const productKey = current ? PRODUCT_LABEL_KEY[current.product] : undefined
 
   return (
@@ -93,9 +115,11 @@ export function LoanSheet({ accountId, loanId, open, onClose }: LoanSheetProps) 
       isOpen={open && loanId != null}
       onClose={onClose}
       title={current?.name ?? t('crowdfunding.sheet.title')}
-      subtitle={current
-        ? [productKey ? t(productKey) : null, platformName(current)].filter(Boolean).join(' · ')
-        : undefined}
+      subtitle={
+        current
+          ? [productKey ? t(productKey) : null, platformName(current)].filter(Boolean).join(' · ')
+          : undefined
+      }
       width={560}
       phoneHeight="tall"
     >
@@ -111,13 +135,24 @@ export function LoanSheet({ accountId, loanId, open, onClose }: LoanSheetProps) 
                 className="size-11 [&_[data-slot=avatar-fallback]]:text-sm"
               />
               <div className="flex min-w-0 flex-col gap-1">
-                <Text type="label" color="secondary">{t('crowdfunding.remaining')}</Text>
-                <Text type="display-3" weight="semibold" hasTabularNumbers>{money.amount(current.remainingEur)}</Text>
+                <Text type="label" color="secondary">
+                  {t('crowdfunding.remaining')}
+                </Text>
+                <Text type="display-3" weight="semibold" hasTabularNumbers>
+                  {money.amount(current.remainingEur)}
+                </Text>
               </div>
             </div>
             <div className="flex flex-col items-end gap-1">
-              <Text type="label" color="secondary">{t(current.repaid ? 'crowdfunding.finished.realized' : 'crowdfunding.gain')}</Text>
-              <span className={cn('flex flex-col items-end font-medium tabular-nums', result != null && signedAmountClass(result))}>
+              <Text type="label" color="secondary">
+                {t(current.repaid ? 'crowdfunding.finished.realized' : 'crowdfunding.gain')}
+              </Text>
+              <span
+                className={cn(
+                  'flex flex-col items-end font-medium tabular-nums',
+                  result != null && signedAmountClass(result),
+                )}
+              >
                 {result != null ? <CurrencyDisplay value={result} showSign /> : '\u2014'}
                 {resultPercent != null && (
                   <span className="text-sm">{formatPercent(resultPercent, { signed: true })}</span>
@@ -126,7 +161,11 @@ export function LoanSheet({ accountId, loanId, open, onClose }: LoanSheetProps) 
             </div>
           </div>
 
-          {current.late && <div><Badge variant="error" label={t('crowdfunding.late')} /></div>}
+          {current.late && (
+            <div>
+              <Badge variant="error" label={t('crowdfunding.late')} />
+            </div>
+          )}
 
           {(history.length >= 2 || repaidMonths.length > 0) && (
             <div className="flex flex-col gap-4">
@@ -137,7 +176,10 @@ export function LoanSheet({ accountId, loanId, open, onClose }: LoanSheetProps) 
                 onChange={(v) => setChartView(v as 'repayments' | 'owed')}
                 layout="fill"
               >
-                <SegmentedControlItem value="repayments" label={t('crowdfunding.history.repayments')} />
+                <SegmentedControlItem
+                  value="repayments"
+                  label={t('crowdfunding.history.repayments')}
+                />
                 <SegmentedControlItem value="owed" label={t('crowdfunding.sheet.capitalCurve')} />
               </SegmentedControl>
               <SegmentedControl
@@ -148,7 +190,12 @@ export function LoanSheet({ accountId, loanId, open, onClose }: LoanSheetProps) 
                 layout="fill"
               >
                 {RANGES.map((r) => (
-                  <SegmentedControlItem key={r} value={r} label={rangeLabel(r)} className={isPhone ? 'flex-auto' : undefined} />
+                  <SegmentedControlItem
+                    key={r}
+                    value={r}
+                    label={rangeLabel(r)}
+                    className={isPhone ? 'flex-auto' : undefined}
+                  />
                 ))}
               </SegmentedControl>
               {chartView === 'repayments' ? (
@@ -170,7 +217,9 @@ export function LoanSheet({ accountId, loanId, open, onClose }: LoanSheetProps) 
             <MetadataListItem label={t('crowdfunding.rate')}>
               <span className="tabular-nums">{loanRate(current)}</span>
             </MetadataListItem>
-            <MetadataListItem label={t('crowdfunding.status')}>{t(LOAN_STATE_KEY[loanState(current)])}</MetadataListItem>
+            <MetadataListItem label={t('crowdfunding.status')}>
+              {t(LOAN_STATE_KEY[loanState(current)])}
+            </MetadataListItem>
             <MetadataListItem label={t('crowdfunding.sheet.collectedOn')}>
               <span className="tabular-nums">{formatDate(current.collectedOn, locale)}</span>
             </MetadataListItem>
@@ -189,20 +238,34 @@ export function LoanSheet({ accountId, loanId, open, onClose }: LoanSheetProps) 
                 {/* interestEur already counts the bonus and the penalty: shown apart, never added again. */}
                 {(current.bonusEur !== 0 || current.penaltyEur !== 0) && (
                   <Text type="supporting" color="secondary" hasTabularNumbers>
-                    {current.bonusEur !== 0 && <>{t('crowdfunding.sheet.ofWhichBonus')} {money.amount(current.bonusEur)}</>}
+                    {current.bonusEur !== 0 && (
+                      <>
+                        {t('crowdfunding.sheet.ofWhichBonus')} {money.amount(current.bonusEur)}
+                      </>
+                    )}
                     {current.bonusEur !== 0 && current.penaltyEur !== 0 && ' · '}
-                    {current.penaltyEur !== 0 && <>{t('crowdfunding.sheet.ofWhichPenalty')} {money.amount(current.penaltyEur)}</>}
+                    {current.penaltyEur !== 0 && (
+                      <>
+                        {t('crowdfunding.sheet.ofWhichPenalty')} {money.amount(current.penaltyEur)}
+                      </>
+                    )}
                   </Text>
                 )}
               </span>
             </MetadataListItem>
           </MetadataList>
-          <Text type="supporting" color="secondary">{t('crowdfunding.grossNote')}</Text>
+          <Text type="supporting" color="secondary">
+            {t('crowdfunding.grossNote')}
+          </Text>
 
           <section aria-labelledby="loan-schedule-heading">
-            <Text id="loan-schedule-heading" weight="semibold" className="block">{t('crowdfunding.sheet.schedule')}</Text>
+            <Text id="loan-schedule-heading" weight="semibold" className="block">
+              {t('crowdfunding.sheet.schedule')}
+            </Text>
             {current.instalments.length === 0 ? (
-              <Text type="supporting" color="secondary" className="mt-2 block">{t('crowdfunding.sheet.noSchedule')}</Text>
+              <Text type="supporting" color="secondary" className="mt-2 block">
+                {t('crowdfunding.sheet.noSchedule')}
+              </Text>
             ) : (
               <List density="compact" edge="outset" hasDividers className="mt-1">
                 {current.instalments.map((line, i) => (
@@ -229,7 +292,15 @@ export function LoanSheet({ accountId, loanId, open, onClose }: LoanSheetProps) 
   )
 }
 
-function ScheduleRow({ line, locale, capitalized }: { line: CrowdfundingInstalment; locale: string; capitalized: boolean }) {
+function ScheduleRow({
+  line,
+  locale,
+  capitalized,
+}: {
+  line: CrowdfundingInstalment
+  locale: string
+  capitalized: boolean
+}) {
   const { t } = useTranslation()
   const money = useMoney()
   // Our word for the instalment, not the platform's: late is the badge itself, and a past 0 € one
@@ -238,33 +309,51 @@ function ScheduleRow({ line, locale, capitalized }: { line: CrowdfundingInstalme
   // capitalised interest, as the API reads it; a line with no status reads "Upcoming".
   const status = line.status.trim()
   const scheduled = status.toLowerCase() === 'programmée'
-  const word = line.paid ? t('crowdfunding.instalment.paid')
-    : scheduled && capitalized ? t('crowdfunding.sheet.capitalized')
-      : scheduled || status === '' ? t('crowdfunding.instalment.scheduled') : status
+  const word = line.paid
+    ? t('crowdfunding.instalment.paid')
+    : scheduled && capitalized
+      ? t('crowdfunding.sheet.capitalized')
+      : scheduled || status === ''
+        ? t('crowdfunding.instalment.scheduled')
+        : status
   return (
     <ListItem
       label={
         <span className={cn('tabular-nums', !line.paid && 'text-muted-foreground')}>
-          {line.number != null && <span className="mr-2 text-muted-foreground">{t('crowdfunding.sheet.number', { number: line.number })}</span>}
+          {line.number != null && (
+            <span className="mr-2 text-muted-foreground">
+              {t('crowdfunding.sheet.number', { number: line.number })}
+            </span>
+          )}
           {formatDate(line.paidOn ?? line.dueOn, locale)}
         </span>
       }
       description={
         <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          {line.overdue ? <Badge variant="error" label={t('crowdfunding.late')} /> : <span>{word}</span>}
+          {line.overdue ? (
+            <Badge variant="error" label={t('crowdfunding.late')} />
+          ) : (
+            <span>{word}</span>
+          )}
           {line.extended && <Badge variant="neutral" label={t('crowdfunding.sheet.extended')} />}
         </span>
       }
       endContent={
-        <span className={cn('flex flex-col items-end gap-0.5', !line.paid && 'text-muted-foreground')}>
+        <span
+          className={cn('flex flex-col items-end gap-0.5', !line.paid && 'text-muted-foreground')}
+        >
           {/* No amount given: due, its sum unknown, never a 0 € payment. */}
-          <Text weight={line.paid ? 'medium' : undefined} hasTabularNumbers>{knownAmount(line) != null ? money.amount(knownAmount(line)!) : '\u2014'}</Text>
+          <Text weight={line.paid ? 'medium' : undefined} hasTabularNumbers>
+            {knownAmount(line) != null ? money.amount(knownAmount(line)!) : '\u2014'}
+          </Text>
           {/* Each part as given: one the platform left out is unknown, never 0. */}
           {(line.capitalEur != null || line.interestEur != null) && (
             <Text type="supporting" color="secondary" hasTabularNumbers>
-              {line.capitalEur != null ? money.amount(line.capitalEur) : '\u2014'} {t('crowdfunding.upcoming.capital')}
+              {line.capitalEur != null ? money.amount(line.capitalEur) : '\u2014'}{' '}
+              {t('crowdfunding.upcoming.capital')}
               {' · '}
-              {line.interestEur != null ? money.amount(line.interestEur) : '\u2014'} {t('crowdfunding.upcoming.interest')}
+              {line.interestEur != null ? money.amount(line.interestEur) : '\u2014'}{' '}
+              {t('crowdfunding.upcoming.interest')}
             </Text>
           )}
         </span>

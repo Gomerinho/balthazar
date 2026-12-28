@@ -1,1 +1,1 @@
-export { BoursoPanel as BoursoTab } from "@/components/sync/BoursoPanel"
+export { BoursoPanel as BoursoTab } from '@/components/sync/BoursoPanel'

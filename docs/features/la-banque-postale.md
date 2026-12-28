@@ -407,7 +407,7 @@ layer is `httpx` cookie replay.
   and recovery when the completion answer is lost.
 - `pages/sync/LbpTab.tsx`, the `lbp` entry in `features/sync/providers.ts`,
   `features/sync/api.ts`, `features/sync/keys.ts`, `types/api.ts`, and the
-  `sync.lbp.*` keys in all four locales.
+  `sync.lbp.*` keys in both locales.
 - `components/shared/AddAccountModal.tsx` and the setup integration
   (`SetupStepLbp`, catalog, route, admin toggle) expose the connector from
   Comptes → Ajouter un compte and from the first-run wizard.
@@ -463,7 +463,7 @@ The 108 sidecar tests pass in the published image.
   each; this includes disconnect requests from other devices. A restart, rollout
   or redeploy of either service mid-sync drops the pending state and fails the
   active sync, so the user starts again. See
-  [docker-deployment](docker-deployment.md#gotchas--pitfalls).
+  [docker-deployment](../deployment.md).
 
 ## Links
 

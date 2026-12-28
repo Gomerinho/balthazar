@@ -86,7 +86,9 @@ function LiveFreshnessDot({ priceUpdatedAt }: { priceUpdatedAt: string }) {
     return <Dot live label={t('accounts.priceLive')} />
   }
 
-  return <Dot live={false} label={t('accounts.priceStale', { time: formatSince(priceUpdatedAt, t) })} />
+  return (
+    <Dot live={false} label={t('accounts.priceStale', { time: formatSince(priceUpdatedAt, t) })} />
+  )
 }
 
 export function PriceFreshnessDot({ priceUpdatedAt, staleAsOf = null }: PriceFreshnessDotProps) {

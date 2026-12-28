@@ -138,7 +138,7 @@ categorization queue leave hidden accounts out).
   way `DashboardService`/`AllocationService`/`SavingsService`/`FamilyViewService` do, or it will
   silently start including hidden accounts — exactly the gap the final whole-branch review caught
   in `FamilyViewService` before it shipped (see lesson
-  [final-whole-branch-review-catches-what-task-scoped-review-cannot.md](../lessons/final-whole-branch-review-catches-what-task-scoped-review-cannot.md)).
+  final-whole-branch-review-catches-what-task-scoped-review-cannot.md).
 - **Sync/export/scheduler paths must NOT filter `hidden`.** `SchedulerService`,
   `TradeRepublicSyncService`, `FinaryApiSyncService`, `FinaryImportService`, and every `*Exporter`
   intentionally call the unfiltered finder — a hidden account is still a fully live account from

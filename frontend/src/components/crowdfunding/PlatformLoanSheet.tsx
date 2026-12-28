@@ -22,5 +22,12 @@ export function PlatformLoanSheet({ line, onClose, fallback }: PlatformLoanSheet
   const loans = Array.isArray(loansQuery.data) ? loansQuery.data : []
   const loan = line ? loanForLine(loans, line) : undefined
   if (line && !loansQuery.isLoading && !loan) return fallback
-  return <LoanSheet accountId={line?.accountId ?? 0} loanId={loan?.id ?? null} open={line != null} onClose={onClose} />
+  return (
+    <LoanSheet
+      accountId={line?.accountId ?? 0}
+      loanId={loan?.id ?? null}
+      open={line != null}
+      onClose={onClose}
+    />
+  )
 }

@@ -15,12 +15,7 @@ import { NumericField } from '@/components/shared/NumericInput'
 import { PrivateAmountField } from '@/components/shared/PrivateAmountField'
 import { extractErrorMessage } from '@/lib/errors'
 import { getLocale, parseAmount } from '@/lib/utils'
-import type {
-  HouseholdStatus,
-  MemberProfile,
-  MemberProfileRequest,
-  RiskProfile,
-} from '@/types/api'
+import type { HouseholdStatus, MemberProfile, MemberProfileRequest, RiskProfile } from '@/types/api'
 
 const HOUSEHOLD_STATUSES: HouseholdStatus[] = ['SINGLE', 'COUPLE']
 const RISK_PROFILES: RiskProfile[] = ['PRUDENT', 'BALANCED', 'DYNAMIC', 'AGGRESSIVE']
@@ -35,7 +30,9 @@ function numberOrNull(raw: string): number | null {
 function text(value: number | null): string {
   return value == null
     ? ''
-    : new Intl.NumberFormat(getLocale(), { useGrouping: false, maximumFractionDigits: 20 }).format(value)
+    : new Intl.NumberFormat(getLocale(), { useGrouping: false, maximumFractionDigits: 20 }).format(
+        value,
+      )
 }
 
 /** What the profile holds, in the shape the form saves: the yardstick for "anything changed?". */
@@ -97,9 +94,7 @@ function ProfileForm({
   const [annualGrossIncome, setAnnualGrossIncome] = useState(() => text(profile.annualGrossIncome))
   const [netBeforeTax, setNetBeforeTax] = useState(() => text(profile.monthlyNetBeforeTax))
   const [withholding, setWithholding] = useState(() => text(profile.withholdingTaxRate))
-  const [savingsCapacity, setSavingsCapacity] = useState(
-    () => text(profile.monthlySavingsCapacity),
-  )
+  const [savingsCapacity, setSavingsCapacity] = useState(() => text(profile.monthlySavingsCapacity))
   const [retirementAge, setRetirementAge] = useState(() => text(profile.targetRetirementAge))
   const [riskProfile, setRiskProfile] = useState<RiskProfile | null>(() => profile.riskProfile)
 
@@ -224,7 +219,10 @@ function ProfileForm({
             <Text type="supporting" color="secondary">
               {t('settings.profile.netIncomeDerived')}
             </Text>
-            <CurrencyDisplay value={profile.monthlyNetIncome} className="font-semibold tabular-nums text-foreground" />
+            <CurrencyDisplay
+              value={profile.monthlyNetIncome}
+              className="font-semibold text-foreground tabular-nums"
+            />
           </div>
         )}
       </ProfileGroup>
@@ -249,7 +247,10 @@ function ProfileForm({
             placeholder={unset}
             width="100%"
             presentation="adaptive"
-            options={RISK_PROFILES.map((risk) => ({ value: risk, label: t(`settings.profile.risk.${risk}`) }))}
+            options={RISK_PROFILES.map((risk) => ({
+              value: risk,
+              label: t(`settings.profile.risk.${risk}`),
+            }))}
             value={riskProfile}
             onChange={(value) => setRiskProfile(value as RiskProfile | null)}
             hasClear
@@ -257,10 +258,18 @@ function ProfileForm({
         </div>
       </ProfileGroup>
 
-      {saveError && <Banner status="error" title={t('common.error')} description={saveError} role="alert" />}
+      {saveError && (
+        <Banner status="error" title={t('common.error')} description={saveError} role="alert" />
+      )}
 
       <div className="flex justify-end border-t border-border pt-4">
-        <Button type="submit" variant="primary" label={t('common.save')} isLoading={saving} isDisabled={!changed} />
+        <Button
+          type="submit"
+          variant="primary"
+          label={t('common.save')}
+          isLoading={saving}
+          isDisabled={!changed}
+        />
       </div>
     </form>
   )
@@ -288,7 +297,9 @@ export function ProfileSection() {
       profile={profile}
       saving={save.isPending}
       saveError={save.error ? extractErrorMessage(save.error) : null}
-      onSubmit={(body) => save.mutate(body, { onSuccess: () => toast.success(t('settings.profile.saved')) })}
+      onSubmit={(body) =>
+        save.mutate(body, { onSuccess: () => toast.success(t('settings.profile.saved')) })
+      }
     />
   )
 }

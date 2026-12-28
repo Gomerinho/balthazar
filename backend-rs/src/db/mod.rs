@@ -9,7 +9,7 @@ pub mod row;
 pub mod schema;
 pub mod sqlite;
 
-pub use picsou_db_macros::{DbEnum, DbFromRow};
+pub use picsou_db_macros::{DbEnum, DbFromRow, sql};
 
 pub use self::args::{DbArgs, DbBind};
 pub use self::query::{DbExec, DbQuery, DbQueryAs, DbQueryResult, DbQueryScalar};

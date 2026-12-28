@@ -1,11 +1,11 @@
-import { useMemo } from "react"
+import { useMemo } from 'react'
 import { CreditCard } from '@phosphor-icons/react'
-import { useTranslation } from "react-i18next"
-import { AmexAutoReconnect } from "@/components/sync/AmexAutoReconnect"
-import { SidecarSessionPanel } from "@/components/sync/SidecarSessionPanel"
-import { amexApi } from "@/features/sync/api"
-import { useRecoverAmexHistory } from "@/features/sync/hooks"
-import { remoteViewport } from "@/components/sync/remote-browser-viewport"
+import { useTranslation } from 'react-i18next'
+import { AmexAutoReconnect } from '@/components/sync/AmexAutoReconnect'
+import { SidecarSessionPanel } from '@/components/sync/SidecarSessionPanel'
+import { amexApi } from '@/features/sync/api'
+import { useRecoverAmexHistory } from '@/features/sync/hooks'
+import { remoteViewport } from '@/components/sync/remote-browser-viewport'
 
 interface AmexPanelProps {
   onConnected?: () => void
@@ -33,9 +33,9 @@ export function AmexPanel({ onConnected }: AmexPanelProps = {}) {
         remoteViewPath="/api/amex/webview/view"
         onConnected={onConnected}
         recoveryAction={{
-          label: t("sync.amex.recoverHistory"),
-          busyLabel: t("sync.amex.recoveringHistory"),
-          description: t("sync.amex.historyLimit"),
+          label: t('sync.amex.recoverHistory'),
+          busyLabel: t('sync.amex.recoveringHistory'),
+          description: t('sync.amex.historyLimit'),
           busy: recovery.isPending,
           onRun: () => recovery.mutate(),
         }}

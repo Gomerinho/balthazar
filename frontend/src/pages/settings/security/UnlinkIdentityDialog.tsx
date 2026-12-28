@@ -23,7 +23,12 @@ interface UnlinkIdentityDialogProps {
 }
 
 /** Unlinks one provider account from the member's, after the member confirmed who they are. */
-export function UnlinkIdentityDialog({ identity, onOpenChange, resumed, providerName }: UnlinkIdentityDialogProps) {
+export function UnlinkIdentityDialog({
+  identity,
+  onOpenChange,
+  resumed,
+  providerName,
+}: UnlinkIdentityDialogProps) {
   return (
     <SecurityDialog open={identity !== null} onOpenChange={onOpenChange}>
       {identity && (
@@ -69,7 +74,12 @@ function UnlinkSteps({
 
   if (!confirmed) {
     return (
-      <ReauthPanel {...frame} action={`unlink-${identity.id}`} expired={expired} onConfirmed={() => setConfirmed(true)}>
+      <ReauthPanel
+        {...frame}
+        action={`unlink-${identity.id}`}
+        expired={expired}
+        onConfirmed={() => setConfirmed(true)}
+      >
         {account}
       </ReauthPanel>
     )
@@ -96,7 +106,12 @@ function UnlinkSteps({
       error={error}
       footer={
         <DialogActions>
-          <Button label={t('common.cancel')} variant="secondary" onClick={onDone} className="picsou-touch-hit" />
+          <Button
+            label={t('common.cancel')}
+            variant="secondary"
+            onClick={onDone}
+            className="picsou-touch-hit"
+          />
           <Button
             label={t('settings.signInMethods.unlink')}
             icon={<Icon icon={LinkBreak} />}

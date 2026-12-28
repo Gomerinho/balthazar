@@ -9,7 +9,7 @@ new instance without any Picsou password, and manage who is an administrator fro
 SSO is optional and additive: without `SSO_ISSUER_URI` and `SSO_CLIENT_ID`, nothing changes. The
 decision and its limits are recorded in the
 [ADR](../decisions/2026-11-04-sso-login-alongside-passwords.md); the design is in the
-[brief](../briefs/2026-10-31-sso-login-design.md).
+brief.
 
 ## How it works
 
@@ -368,7 +368,7 @@ only be verified manually against the operator's instance.
 ## Links
 
 - ADR: [SSO login alongside passwords](../decisions/2026-11-04-sso-login-alongside-passwords.md)
-- Design brief: [2026-10-31-sso-login-design.md](../briefs/2026-10-31-sso-login-design.md)
+- Design brief: 2026-10-31-sso-login-design.md
 - API: [backend-rs/docs/API.md](../../backend-rs/docs/API.md#1b-single-sign-on-oidc--oauth2sso)
 - Related: [mfa-and-remember-me.md](./mfa-and-remember-me.md),
   [multi-account-family.md](./multi-account-family.md), [setup-wizard.md](./setup-wizard.md),

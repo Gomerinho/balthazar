@@ -5,9 +5,20 @@ import { Text } from '@astryxdesign/core/Text'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { IbkrFlexGuide } from '@/components/sync/IbkrFlexGuide'
 import { Hash, Key } from '@phosphor-icons/react'
-import { ConnectorField, ConnectorNote, ConnectorSessionActions, ConnectorStatus, ConnectorSubmit } from './ConnectorControls'
+import {
+  ConnectorField,
+  ConnectorNote,
+  ConnectorSessionActions,
+  ConnectorStatus,
+  ConnectorSubmit,
+} from './ConnectorControls'
 import { ConnectorErrorCard } from './ConnectorDiagnostic'
-import { useIbkrStatus, useConnectIbkr, useSyncIbkr, useDisconnectIbkr } from '@/features/sync/hooks'
+import {
+  useIbkrStatus,
+  useConnectIbkr,
+  useSyncIbkr,
+  useDisconnectIbkr,
+} from '@/features/sync/hooks'
 import { extractErrorMessage, getErrorCode } from '@/lib/errors'
 import { formatDateTime } from '@/lib/utils'
 
@@ -63,7 +74,11 @@ export function IbkrPanel({ onConnected }: IbkrPanelProps = {}) {
   }
 
   if (statusLoading) {
-    return <Text type="supporting" color="secondary">{t('common.loading')}</Text>
+    return (
+      <Text type="supporting" color="secondary">
+        {t('common.loading')}
+      </Text>
+    )
   }
 
   return (
@@ -72,8 +87,13 @@ export function IbkrPanel({ onConnected }: IbkrPanelProps = {}) {
         <ConnectorStatus
           connected
           activeLabel={t('sync.ibkr.connected')}
-          attention={tokenRefused ? { label: t('sync.ibkr.statusTokenRefused'), severity: 'error' }
-            : isError ? { label: t('sync.ibkr.statusError'), severity: 'error' } : undefined}
+          attention={
+            tokenRefused
+              ? { label: t('sync.ibkr.statusTokenRefused'), severity: 'error' }
+              : isError
+                ? { label: t('sync.ibkr.statusError'), severity: 'error' }
+                : undefined
+          }
         >
           {status.maskedToken && <ConnectorNote>{status.maskedToken}</ConnectorNote>}
           <ConnectorNote>
@@ -88,14 +108,26 @@ export function IbkrPanel({ onConnected }: IbkrPanelProps = {}) {
 
       {(!isConnected || tokenRefused) && (
         <form onSubmit={handleConnect} className="flex flex-col gap-4">
-          <Text type="supporting" color="secondary">{t(tokenRefused ? 'sync.ibkr.replaceTokenHint' : 'sync.ibkr.setupHint')}</Text>
+          <Text type="supporting" color="secondary">
+            {t(tokenRefused ? 'sync.ibkr.replaceTokenHint' : 'sync.ibkr.setupHint')}
+          </Text>
           <ConnectorField
-            id="ibkr-token" kind="text" icon={Key} label={t('sync.ibkr.token')}
-            placeholder={t('sync.ibkr.tokenPlaceholder')} value={token} onChange={setToken}
+            id="ibkr-token"
+            kind="text"
+            icon={Key}
+            label={t('sync.ibkr.token')}
+            placeholder={t('sync.ibkr.tokenPlaceholder')}
+            value={token}
+            onChange={setToken}
           />
           <ConnectorField
-            id="ibkr-query" kind="text" icon={Hash} label={t('sync.ibkr.queryId')}
-            placeholder={t('sync.ibkr.queryIdPlaceholder')} value={queryId} onChange={setQueryId}
+            id="ibkr-query"
+            kind="text"
+            icon={Hash}
+            label={t('sync.ibkr.queryId')}
+            placeholder={t('sync.ibkr.queryIdPlaceholder')}
+            value={queryId}
+            onChange={setQueryId}
           />
           <ConnectorSubmit
             busy={changingConnection}
@@ -112,14 +144,22 @@ export function IbkrPanel({ onConnected }: IbkrPanelProps = {}) {
           // A replacement still in flight would store the connection again after its removal.
           disconnecting={changingConnection}
           disconnectLabel={t('sync.ibkr.disconnect')}
-          onSync={tokenRefused ? undefined : () => syncMutation.mutate(undefined, {
-            onSuccess: (accounts) => {
-              setError(null)
-              toast.success(t('sync.ibkr.syncedToast', { count: accounts.length }))
-            },
-            onError: (err: unknown) => setError(errorMessage(err, 'sync.ibkr.errors.syncFailed')),
-          })}
-          onDisconnect={() => { if (!connectMutation.isPending) setShowDisconnectConfirm(true) }}
+          onSync={
+            tokenRefused
+              ? undefined
+              : () =>
+                  syncMutation.mutate(undefined, {
+                    onSuccess: (accounts) => {
+                      setError(null)
+                      toast.success(t('sync.ibkr.syncedToast', { count: accounts.length }))
+                    },
+                    onError: (err: unknown) =>
+                      setError(errorMessage(err, 'sync.ibkr.errors.syncFailed')),
+                  })
+          }
+          onDisconnect={() => {
+            if (!connectMutation.isPending) setShowDisconnectConfirm(true)
+          }}
         />
       )}
 
@@ -130,16 +170,19 @@ export function IbkrPanel({ onConnected }: IbkrPanelProps = {}) {
         onOpenChange={setShowDisconnectConfirm}
         title={t('sync.ibkr.disconnect')}
         description={t('sync.ibkr.disconnectConfirm')}
-        onConfirm={() => !connectMutation.isPending && disconnectMutation.mutate(undefined, {
-          onSuccess: () => {
-            setShowDisconnectConfirm(false)
-            setError(null)
-          },
-          onError: (err: unknown) => {
-            setShowDisconnectConfirm(false)
-            setError(extractErrorMessage(err, t('sync.ibkr.errors.disconnectFailed')))
-          },
-        })}
+        onConfirm={() =>
+          !connectMutation.isPending &&
+          disconnectMutation.mutate(undefined, {
+            onSuccess: () => {
+              setShowDisconnectConfirm(false)
+              setError(null)
+            },
+            onError: (err: unknown) => {
+              setShowDisconnectConfirm(false)
+              setError(extractErrorMessage(err, t('sync.ibkr.errors.disconnectFailed')))
+            },
+          })
+        }
         loading={disconnectMutation.isPending}
       />
     </div>

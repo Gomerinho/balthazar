@@ -3,7 +3,10 @@
  * "Europe/Paris". A zone with no city (UTC, Etc/GMT+2) keeps its short name. An id the browser
  * does not know is shown as it came.
  */
-export function readableTimeZone(timeZone: string, locale: string): { city: string | null; zone: string } {
+export function readableTimeZone(
+  timeZone: string,
+  locale: string,
+): { city: string | null; zone: string } {
   const named = (style: 'longGeneric' | 'short') => {
     try {
       return new Intl.DateTimeFormat(locale, { timeZone, timeZoneName: style })
@@ -16,5 +19,8 @@ export function readableTimeZone(timeZone: string, locale: string): { city: stri
   const slash = timeZone.lastIndexOf('/')
   const hasCity = slash > 0 && !timeZone.startsWith('Etc/')
   if (!hasCity) return { city: null, zone: named('short') ?? timeZone }
-  return { city: timeZone.slice(slash + 1).replaceAll('_', ' '), zone: named('longGeneric') ?? timeZone }
+  return {
+    city: timeZone.slice(slash + 1).replaceAll('_', ' '),
+    zone: named('longGeneric') ?? timeZone,
+  }
 }

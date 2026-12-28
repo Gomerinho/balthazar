@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState } from 'react'
 import { Cell, Pie, PieChart, Tooltip } from 'recharts'
-import { ChartContainer, type ChartConfig } from '@/components/ui/chart'
+import { ChartContainer, type ChartConfig } from '@/components/shared/chart'
 import { sliceInk } from '@/lib/chart-palette'
 import { squarify } from '@/lib/treemap'
 import { cn, formatPercent } from '@/lib/utils'
@@ -69,9 +69,14 @@ export function BreakdownDonut({
             return (
               // Framed as every chart's tooltip (`ValueChart`).
               <div className="flex items-center gap-2 rounded-xl bg-popover px-3 py-2.5 text-xs text-popover-foreground shadow-lg ring-1 ring-foreground/5 dark:ring-foreground/10">
-                <span className="size-2.5 shrink-0 rounded-[2px]" style={{ backgroundColor: entry.color }} />
+                <span
+                  className="size-2.5 shrink-0 rounded-[2px]"
+                  style={{ backgroundColor: entry.color }}
+                />
                 <span className="text-muted-foreground">{entry.label}</span>
-                <span className="ml-auto font-medium tabular-nums">{formatPercent(entry.percent)}</span>
+                <span className="ml-auto font-medium tabular-nums">
+                  {formatPercent(entry.percent)}
+                </span>
               </div>
             )
           }}
@@ -148,11 +153,18 @@ export function BreakdownTreemap({
   const rects = squarify(items, (i) => i.percent, aspect)
 
   return (
-    <div ref={ref} className="relative w-full overflow-hidden rounded-xl" style={{ height: TREEMAP_HEIGHT }}>
+    <div
+      ref={ref}
+      className="relative w-full overflow-hidden rounded-xl"
+      style={{ height: TREEMAP_HEIGHT }}
+    >
       {rects.map(({ x, y, w, h, item }) => {
         const px = { w: (w / 100) * width, h: (h / 100) * TREEMAP_HEIGHT }
         const lines = labelLines(item.label, px.w)
-        const nameFits = lines != null && lines <= LABEL_MAX_LINES && px.h >= LABEL_PADDING_PX + lines * LABEL_LINE_PX
+        const nameFits =
+          lines != null &&
+          lines <= LABEL_MAX_LINES &&
+          px.h >= LABEL_PADDING_PX + lines * LABEL_LINE_PX
         const shareFits = nameFits && px.h >= LABEL_PADDING_PX + (lines + 1) * LABEL_LINE_PX
         return (
           <button
@@ -184,7 +196,12 @@ export function BreakdownTreemap({
               <span
                 aria-hidden="true"
                 className="pointer-events-none absolute inset-x-2 top-1.5 text-xs/4 font-medium"
-                style={{ color: item.key === null || item.key === 'other' ? 'var(--color-foreground)' : sliceInk(item.index) }}
+                style={{
+                  color:
+                    item.key === null || item.key === 'other'
+                      ? 'var(--color-foreground)'
+                      : sliceInk(item.index),
+                }}
               >
                 {item.label}
                 {shareFits && (

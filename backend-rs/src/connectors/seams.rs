@@ -96,10 +96,10 @@ impl RecordedSecurityIdentities {
         now: DateTime<Utc>,
     ) {
         let outcome = crate::db::query(
-            "INSERT INTO security_profile (ticker, asset_type, isin, status, created_at, updated_at) \
+            crate::db::sql!("INSERT INTO security_profile (ticker, asset_type, isin, status, created_at, updated_at) \
              VALUES ($1, 'UNKNOWN', $2, 'NEVER_FETCHED', $3, $3) \
              ON CONFLICT (ticker) DO UPDATE SET isin = EXCLUDED.isin, updated_at = EXCLUDED.updated_at \
-             WHERE security_profile.isin IS NULL",
+             WHERE security_profile.isin IS NULL"),
         )
         .bind(ticker.to_uppercase())
         .bind(isin)
@@ -410,9 +410,9 @@ impl SavingsAutoConfig for RegulatedSavingsDefaults {
         let decimal = |v: &str| v.parse::<Decimal>().expect("regulated rate literal");
         // ON CONFLICT, not insert-and-catch: a violation would abort the sync's transaction.
         let inserted = crate::db::query(
-            "INSERT INTO savings_interest_config (account_id, product, annual_rate, rate_basis, ceiling) \
+            crate::db::sql!("INSERT INTO savings_interest_config (account_id, product, annual_rate, rate_basis, ceiling) \
              VALUES ($1, $2::savings_product, $3, 'NET'::rate_basis, $4) \
-             ON CONFLICT (account_id) DO NOTHING",
+             ON CONFLICT (account_id) DO NOTHING"),
         )
         .bind(account_id)
         .bind(product)

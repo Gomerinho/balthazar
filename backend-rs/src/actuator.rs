@@ -31,7 +31,7 @@ fn actuator_json(headers: &HeaderMap, status: StatusCode, body: Value) -> Respon
 async fn health(State(state): State<AppState>, headers: HeaderMap) -> Response {
     // Use `fetch_one` rather than `execute` so SQLite health probes read lock-free via
     // `SqliteReadPool` under WAL instead of queueing behind `writer_gate` during background writes.
-    let up = crate::db::query("SELECT 1")
+    let up = crate::db::query(crate::db::sql!("SELECT 1"))
         .fetch_one(&state.db)
         .await
         .is_ok();

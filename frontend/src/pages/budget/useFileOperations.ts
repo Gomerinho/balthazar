@@ -12,43 +12,56 @@ import { categoryIdOf, operationLabel, UNDO_TOAST_MS } from './operations'
  * an account's page alike. The previous category of each row is read before the change, so the
  * undo restores a mixed selection exactly. `onFiled` runs once the change went through.
  */
-export function useFileOperations(categories: readonly Category[] | undefined, onFiled?: () => void) {
+export function useFileOperations(
+  categories: readonly Category[] | undefined,
+  onFiled?: () => void,
+) {
   const { t } = useTranslation()
   const { mutateAsync: categorizeMany } = useCategorizeMany()
 
-  const file = useCallback(async (items: readonly Transaction[], target: Category) => {
-    const changed = items.filter((tx) => categoryIdOf(tx) !== target.id)
-    if (changed.length === 0) return
-    const previous = changed.map((tx) => ({ id: tx.id, categoryId: categoryIdOf(tx) }))
-    try {
-      await categorizeMany(changed.map((tx) => ({ id: tx.id, categoryId: target.id })))
-    } catch (err) {
-      toast.error(extractErrorMessage(err, t('common.error')))
-      return
-    }
-    onFiled?.()
-    const message = changed.length === 1
-      ? t('budget.operations.filed', { label: operationLabel(changed[0], t), category: target.name })
-      : t('budget.operations.filedMany', { count: changed.length, category: target.name })
-    toast.success(message, {
-      duration: UNDO_TOAST_MS,
-      action: {
-        label: t('common.undo'),
-        onClick: () => {
-          categorizeMany(previous).then(
-            () => toast.success(t('budget.operations.undone')),
-            (err: unknown) => toast.error(extractErrorMessage(err, t('common.error'))),
-          )
+  const file = useCallback(
+    async (items: readonly Transaction[], target: Category) => {
+      const changed = items.filter((tx) => categoryIdOf(tx) !== target.id)
+      if (changed.length === 0) return
+      const previous = changed.map((tx) => ({ id: tx.id, categoryId: categoryIdOf(tx) }))
+      try {
+        await categorizeMany(changed.map((tx) => ({ id: tx.id, categoryId: target.id })))
+      } catch (err) {
+        toast.error(extractErrorMessage(err, t('common.error')))
+        return
+      }
+      onFiled?.()
+      const message =
+        changed.length === 1
+          ? t('budget.operations.filed', {
+              label: operationLabel(changed[0], t),
+              category: target.name,
+            })
+          : t('budget.operations.filedMany', { count: changed.length, category: target.name })
+      toast.success(message, {
+        duration: UNDO_TOAST_MS,
+        action: {
+          label: t('common.undo'),
+          onClick: () => {
+            categorizeMany(previous).then(
+              () => toast.success(t('budget.operations.undone')),
+              (err: unknown) => toast.error(extractErrorMessage(err, t('common.error'))),
+            )
+          },
         },
-      },
-    })
-  }, [categorizeMany, onFiled, t])
+      })
+    },
+    [categorizeMany, onFiled, t],
+  )
 
   /** As `file`, by the category's id as a Selector gives it; an unknown id files nothing. */
-  const fileById = useCallback((items: readonly Transaction[], id: string | null) => {
-    const target = categories?.find((c) => String(c.id) === id)
-    if (target) void file(items, target)
-  }, [categories, file])
+  const fileById = useCallback(
+    (items: readonly Transaction[], id: string | null) => {
+      const target = categories?.find((c) => String(c.id) === id)
+      if (target) void file(items, target)
+    },
+    [categories, file],
+  )
 
   return { file, fileById }
 }

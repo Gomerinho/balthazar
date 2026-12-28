@@ -216,11 +216,11 @@ async fn plans_for(conn: &mut DbHandle<'_>, member_id: i64) -> sqlx::Result<Vec<
         Option<NaiveDate>,
         Option<NaiveDate>,
     );
-    let goals: Vec<GoalRow> = db::query_as(
+    let goals: Vec<GoalRow> = db::query_as(db::sql!(
         "SELECT id, monthly_amount, expected_return, start_date, end_date FROM goal \
          WHERE member_id = $1 AND type = 'RECURRING_INVESTMENT' AND monthly_amount IS NOT NULL \
-         ORDER BY created_at, id",
-    )
+         ORDER BY created_at, id"
+    ))
     .bind(member_id)
     .fetch_all(&mut *conn)
     .await?;
@@ -230,10 +230,10 @@ async fn plans_for(conn: &mut DbHandle<'_>, member_id: i64) -> sqlx::Result<Vec<
     let readable = access::readable_accounts(&mut *conn, member_id).await?;
     let shares = access::shares_for(&mut *conn, &readable, member_id).await?;
     let goal_ids: Vec<i64> = goals.iter().map(|(id, ..)| *id).collect();
-    let goal_account_rows: Vec<(i64, i64)> = db::query_as(
+    let goal_account_rows: Vec<(i64, i64)> = db::query_as(db::sql!(
         "SELECT ga.goal_id, a.id FROM goal_account ga JOIN account a ON a.id = ga.account_id \
-         WHERE ga.goal_id = ANY($1) AND a.deleted_at IS NULL ORDER BY a.id",
-    )
+         WHERE ga.goal_id = ANY($1) AND a.deleted_at IS NULL ORDER BY a.id"
+    ))
     .bind(&goal_ids)
     .fetch_all(&mut *conn)
     .await?;

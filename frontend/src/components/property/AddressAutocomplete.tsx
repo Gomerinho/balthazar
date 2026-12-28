@@ -34,7 +34,14 @@ interface AddressAutocompleteProps {
  * dialog that scrolls, a floating list would be cut off by its edge on a phone.
  */
 export function AddressAutocomplete({
-  label, description, value, onChange, onSelect, placeholder, status, isOptional,
+  label,
+  description,
+  value,
+  onChange,
+  onSelect,
+  placeholder,
+  status,
+  isOptional,
 }: AddressAutocompleteProps) {
   const { t } = useTranslation()
   const listId = useId()
@@ -136,7 +143,9 @@ export function AddressAutocomplete({
       )}
 
       {open && searching && !isFetching && suggestions.length === 0 && (
-        <Text type="supporting" color="secondary" role="status">{t('property.address.noMatch')}</Text>
+        <Text type="supporting" color="secondary" role="status">
+          {t('property.address.noMatch')}
+        </Text>
       )}
     </div>
   )

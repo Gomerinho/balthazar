@@ -28,7 +28,9 @@ export function SetupStepSecurity() {
   const originsId = useId()
   const secureHintId = useId()
 
-  const [origins, setOrigins] = useState(() => [typeof window !== 'undefined' ? window.location.origin : ''])
+  const [origins, setOrigins] = useState(() => [
+    typeof window !== 'undefined' ? window.location.origin : '',
+  ])
   const [secureCookies, setSecureCookies] = useState(
     () => typeof window !== 'undefined' && window.location.protocol === 'https:',
   )
@@ -39,7 +41,9 @@ export function SetupStepSecurity() {
   const normalized = filled.map(toOrigin)
   const valid = filled.length > 0 && normalized.every((o) => o !== null)
   const originError = (value: string) =>
-    submitted && value.trim().length > 0 && toOrigin(value) === null ? t('setup.security.originFormat') : undefined
+    submitted && value.trim().length > 0 && toOrigin(value) === null
+      ? t('setup.security.originFormat')
+      : undefined
 
   function onSubmit(event: React.FormEvent) {
     event.preventDefault()
@@ -64,8 +68,12 @@ export function SetupStepSecurity() {
       <form onSubmit={onSubmit} className="flex flex-col gap-6" noValidate>
         <div role="group" aria-labelledby={originsId} className="flex flex-col gap-3">
           <div className="flex flex-col gap-1">
-            <Text id={originsId} weight="medium">{t('setup.security.originsLabel')}</Text>
-            <Text type="supporting" color="secondary">{t('setup.security.originsHint')}</Text>
+            <Text id={originsId} weight="medium">
+              {t('setup.security.originsLabel')}
+            </Text>
+            <Text type="supporting" color="secondary">
+              {t('setup.security.originsHint')}
+            </Text>
           </div>
           {origins.map((origin, index) => {
             const error = originError(origin)
@@ -77,7 +85,9 @@ export function SetupStepSecurity() {
                     isLabelHidden
                     placeholder="https://picsou.example.com"
                     value={origin}
-                    onChange={(value) => setOrigins((prev) => prev.map((item, i) => (i === index ? value : item)))}
+                    onChange={(value) =>
+                      setOrigins((prev) => prev.map((item, i) => (i === index ? value : item)))
+                    }
                     status={error ? { type: 'error', message: error } : undefined}
                     width="100%"
                     inputMode="url"
@@ -119,7 +129,9 @@ export function SetupStepSecurity() {
         <div className="flex items-start justify-between gap-4 border-t border-border pt-5">
           <div className="flex min-w-0 flex-col gap-1">
             <Text weight="medium">{t('setup.security.secureCookiesLabel')}</Text>
-            <Text id={secureHintId} type="supporting" color="secondary">{t('setup.security.secureCookiesHint')}</Text>
+            <Text id={secureHintId} type="supporting" color="secondary">
+              {t('setup.security.secureCookiesHint')}
+            </Text>
           </div>
           <Switch
             label={t('setup.security.secureCookiesLabel')}
@@ -138,10 +150,20 @@ export function SetupStepSecurity() {
         )}
 
         {submit.error && (
-          <Banner role="alert" status="error" title={formatApiError(submit.error, t, 'setup.security.submitError')} />
+          <Banner
+            role="alert"
+            status="error"
+            title={formatApiError(submit.error, t, 'setup.security.submitError')}
+          />
         )}
 
-        <Button type="submit" label={t('setup.security.cta')} variant="primary" isLoading={submit.isPending} className="w-full" />
+        <Button
+          type="submit"
+          label={t('setup.security.cta')}
+          variant="primary"
+          isLoading={submit.isPending}
+          className="w-full"
+        />
       </form>
     </div>
   )

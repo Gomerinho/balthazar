@@ -138,14 +138,16 @@ pub async fn exists_by_username<'e>(
     db: impl DbExec<'e>,
     username: &str,
 ) -> Result<bool, sqlx::Error> {
-    crate::db::query_scalar("SELECT EXISTS (SELECT 1 FROM app_user WHERE username = $1)")
-        .bind(username)
-        .fetch_one(db)
-        .await
+    crate::db::query_scalar(crate::db::sql!(
+        "SELECT EXISTS (SELECT 1 FROM app_user WHERE username = $1)"
+    ))
+    .bind(username)
+    .fetch_one(db)
+    .await
 }
 
 pub async fn count<'e>(db: impl DbExec<'e>) -> Result<i64, sqlx::Error> {
-    crate::db::query_scalar("SELECT count(*) FROM app_user")
+    crate::db::query_scalar(crate::db::sql!("SELECT count(*) FROM app_user"))
         .fetch_one(db)
         .await
 }

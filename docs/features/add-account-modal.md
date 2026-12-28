@@ -232,7 +232,7 @@ without one. The modal does not redirect there: all wizards are inline.
 `ASSURANCE_VIE` and `SCPI` joined the picker on 2026-08-13 for the investment pyramid
 (see [wealth-pyramid.md](./wealth-pyramid.md)). Both need an entry in `ACCOUNT_TYPES`,
 in `AccountForm`'s zod enum, in `AccountsPage`'s `ASSET_FILTER_MAP`/`TYPE_TO_GROUP`, and
-an `accountTypes.*` label in all four locales — `src/lib/constants.test.ts` fails if
+an `accountTypes.*` label in both locales — `src/lib/constants.test.ts` fails if
 `ACCOUNT_TYPES` misses one, and the locale parity test fails if a label does.
 
 `PER` (individual retirement plan, V112) followed the same path. It is neither

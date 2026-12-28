@@ -65,10 +65,12 @@ impl From<sqlx::Error> for Failure {
 }
 
 async fn member_exists(state: &AppState, member_id: i64) -> sqlx::Result<bool> {
-    crate::db::query_scalar("SELECT EXISTS(SELECT 1 FROM family_member WHERE id = $1)")
-        .bind(member_id)
-        .fetch_one(&state.db)
-        .await
+    crate::db::query_scalar(crate::db::sql!(
+        "SELECT EXISTS(SELECT 1 FROM family_member WHERE id = $1)"
+    ))
+    .bind(member_id)
+    .fetch_one(&state.db)
+    .await
 }
 
 fn member_not_found() -> AppError {

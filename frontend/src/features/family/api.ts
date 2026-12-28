@@ -38,7 +38,7 @@ export interface SharedGoalInfo {
   contributions: ContributionInfo[]
 }
 
-export interface ContributionInfo {
+interface ContributionInfo {
   memberName: string
   amount: number
 }
@@ -50,27 +50,27 @@ export interface SharingSettings {
 }
 
 export const familyApi = {
-  listMembers: () =>
-    api.get<FamilyMemberItem[]>('/family/members').then(r => r.data),
+  listMembers: () => api.get<FamilyMemberItem[]>('/family/members').then((r) => r.data),
 
   createMember: (data: { displayName: string; avatarColor?: string }) =>
-    api.post<FamilyMemberItem>('/family/members', data).then(r => r.data),
+    api.post<FamilyMemberItem>('/family/members', data).then((r) => r.data),
 
-  deleteMember: (id: number) =>
-    api.delete(`/family/members/${id}`),
+  deleteMember: (id: number) => api.delete(`/family/members/${id}`),
 
   generateActivationLink: (id: number) =>
-    api.post<{ activationLink: string }>(`/family/members/${id}/activate`).then(r => r.data),
+    api.post<{ activationLink: string }>(`/family/members/${id}/activate`).then((r) => r.data),
 
   resetMemberPassword: (id: number) =>
-    api.post<{ resetLink: string }>(`/family/members/${id}/reset-password`).then(r => r.data),
+    api.post<{ resetLink: string }>(`/family/members/${id}/reset-password`).then((r) => r.data),
 
-  getDashboard: () =>
-    api.get<FamilyDashboard>('/family/dashboard').then(r => r.data),
+  getDashboard: () => api.get<FamilyDashboard>('/family/dashboard').then((r) => r.data),
 
   getSharingSettings: (resourceType: string) =>
-    api.get<SharingSettings>('/family/sharing', { params: { resourceType } }).then(r => r.data),
+    api.get<SharingSettings>('/family/sharing', { params: { resourceType } }).then((r) => r.data),
 
-  updateSharingSettings: (data: { resourceType: string; sharingLevel: string; sharedResourceIds?: number[] }) =>
-    api.put('/family/sharing', data),
+  updateSharingSettings: (data: {
+    resourceType: string
+    sharingLevel: string
+    sharedResourceIds?: number[]
+  }) => api.put('/family/sharing', data),
 }

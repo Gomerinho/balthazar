@@ -3,10 +3,26 @@ import { toast } from 'sonner'
 import { useParams, useNavigate, useLocation, useSearchParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import {
-  useAccount, useAccounts, useAccountDeletionImpact, useCrowdfundingLoans, useAccountHistory, useHoldingsWithLivePrices, useAccountPositions,
-  useAccountTransactions, useAddTransaction, useDeleteTransaction,
-  useUpdateTransaction, useUpdateHolding, useDeleteHolding, useImportTRTransactions,
-  useUpdateAccount, useDeleteAccount, useUpdateDebtMetadata, useRealEstateSummary, useLoanSummary, holdingToPortfolioLine,
+  useAccount,
+  useAccounts,
+  useAccountDeletionImpact,
+  useCrowdfundingLoans,
+  useAccountHistory,
+  useHoldingsWithLivePrices,
+  useAccountPositions,
+  useAccountTransactions,
+  useAddTransaction,
+  useDeleteTransaction,
+  useUpdateTransaction,
+  useUpdateHolding,
+  useDeleteHolding,
+  useImportTRTransactions,
+  useUpdateAccount,
+  useDeleteAccount,
+  useUpdateDebtMetadata,
+  useRealEstateSummary,
+  useLoanSummary,
+  holdingToPortfolioLine,
 } from '@/features/accounts/hooks'
 import { useCategories, useMerchantLogoUrl } from '@/features/budget/hooks'
 import { useFileOperations } from '@/pages/budget/useFileOperations'
@@ -63,11 +79,25 @@ import type { DropdownMenuOption } from '@astryxdesign/core/DropdownMenu'
 import { CalendarBlank, FileArrowUp, PencilSimple, Plus, Trash } from '@phosphor-icons/react'
 import { useMoney } from '@/hooks/use-money'
 import { getCachedDateTimeFormat, localeFromLanguage, toDate, toLocalIsoDate } from '@/lib/utils'
-import { accountTypeLabelKey, CASH_ACCOUNT_TYPES, HOLDING_ACCOUNT_TYPES, INVESTMENT_ACCOUNT_TYPES, isEuroTransaction } from '@/lib/constants'
+import {
+  accountTypeLabelKey,
+  CASH_ACCOUNT_TYPES,
+  HOLDING_ACCOUNT_TYPES,
+  INVESTMENT_ACCOUNT_TYPES,
+  isEuroTransaction,
+} from '@/lib/constants'
 import type { AccountRequest, HoldingResponse, Transaction } from '@/types/api'
 import { AccountsSummaryCard, type SummaryFact } from './AccountsSummaryCard'
 import { accountTemplate, drawsBalanceCurve, monthFlows } from './account-template'
-import { cardFacts, investmentFacts, loanFacts, monthFlowFacts, nativeBalanceFact, peerLoanFacts, propertyFacts } from './account-facts'
+import {
+  cardFacts,
+  investmentFacts,
+  loanFacts,
+  monthFlowFacts,
+  nativeBalanceFact,
+  peerLoanFacts,
+  propertyFacts,
+} from './account-facts'
 
 /**
  * One account's page, laid out by what the account is (`accountTemplate`). A current account or
@@ -80,7 +110,7 @@ import { cardFacts, investmentFacts, loanFacts, monthFlowFacts, nativeBalanceFac
 const SAVINGS_PANEL_ID = 'savings-panel'
 
 export function AccountDetailPage() {
-  const referenceCurrency = useAppStore(state => state.referenceCurrency)
+  const referenceCurrency = useAppStore((state) => state.referenceCurrency)
   const money = useMoney()
   // Today, fixed for the page's life: the period the curve starts from and the month the flows
   // count read the same day.
@@ -115,13 +145,17 @@ export function AccountDetailPage() {
   // Lines no running loan stands for still count in the account's value: a subscription still in
   // collection joins the positions, any other line stays under "Other lines", a repaid loan's
   // leftover line (a default whose capital LPB still lists) included.
-  const runningLoans = loans.filter(loan => !loan.repaid)
-  const unmatched = showLoans && loans.length > 0 && holdings ? holdings.filter(h => !loanForLine(runningLoans, h)) : []
-  const collecting = unmatched.filter(isCollectingLine)
-    .map(h => ({ ticker: h.ticker, name: h.name ?? h.ticker, valueEur: h.currentValueEur ?? 0 }))
-  const otherHoldings = unmatched.filter(h => !isCollectingLine(h))
+  const runningLoans = loans.filter((loan) => !loan.repaid)
+  const unmatched =
+    showLoans && loans.length > 0 && holdings
+      ? holdings.filter((h) => !loanForLine(runningLoans, h))
+      : []
+  const collecting = unmatched
+    .filter(isCollectingLine)
+    .map((h) => ({ ticker: h.ticker, name: h.name ?? h.ticker, valueEur: h.currentValueEur ?? 0 }))
+  const otherHoldings = unmatched.filter((h) => !isCollectingLine(h))
   const lineTickers = useMemo(
-    () => (holdings ? new Set(holdings.map(h => h.ticker.trim().toUpperCase())) : undefined),
+    () => (holdings ? new Set(holdings.map((h) => h.ticker.trim().toUpperCase())) : undefined),
     [holdings],
   )
   const { data: transactions } = useAccountTransactions(accountId)
@@ -135,12 +169,18 @@ export function AccountDetailPage() {
   const assignRepayment = useAssignPeerLoanRepayment()
   const openLoans = useOpenPeerLoans()
   // The whole history, as on the Accounts page: the card's period then filters what is loaded.
-  const { data: pnlData, isLoading: isPnlLoading } = useHistory(hasValidAccountId ? [accountId] : [], 1200)
-  const pinItem = usePinToDashboardItem({ id: accountId, dashboardPinned: account?.dashboardPinned })
+  const { data: pnlData, isLoading: isPnlLoading } = useHistory(
+    hasValidAccountId ? [accountId] : [],
+    1200,
+  )
+  const pinItem = usePinToDashboardItem({
+    id: accountId,
+    dashboardPinned: account?.dashboardPinned,
+  })
   // A property's figures under its value are its line of the real-estate summary: the share and
   // the loans weighed the same way as on the Accounts page. Its section reads the same query.
   const { data: realEstate } = useRealEstateSummary(account?.type === 'REAL_ESTATE')
-  const propertyLine = realEstate?.properties.find(p => p.accountId === account?.id)
+  const propertyLine = realEstate?.properties.find((p) => p.accountId === account?.id)
   // A loan's figures come from its schedule, which counts the member's share: the summary reads
   // them, the section under it the curve and the terms, from the same query.
   const { data: loan, isLoading: isLoanLoading } = useLoanSummary(
@@ -151,7 +191,10 @@ export function AccountDetailPage() {
   const peerLoanTemplate = account ? accountTemplate(account.type) === 'peerLoan' : false
   const { data: peerLoan, isLoading: isPeerLoanLoading } = usePeerLoan(accountId, peerLoanTemplate)
   // Closing one belongs to its owner, in the page's menu.
-  const closePeerLoan = useClosePeerLoanItem(accountId, peerLoanTemplate && account?.isOwner !== false)
+  const closePeerLoan = useClosePeerLoanItem(
+    accountId,
+    peerLoanTemplate && account?.isOwner !== false,
+  )
   const { data: savingsSuggestions } = useSavingsSuggestions()
   const { data: categories } = useCategories()
   const logoUrlFor = useMerchantLogoUrl()
@@ -171,9 +214,8 @@ export function AccountDetailPage() {
       type: account.type,
       provider: (account.type === 'LOAN' ? debt?.lenderName : account.provider) ?? '',
       currency: account.currency,
-      currentBalance: account.type === 'CREDIT_CARD'
-        ? Math.abs(account.currentBalance)
-        : account.currentBalance,
+      currentBalance:
+        account.type === 'CREDIT_CARD' ? Math.abs(account.currentBalance) : account.currentBalance,
       isManual: account.isManual,
       color: account.color,
       ticker: account.ticker ?? '',
@@ -253,7 +295,7 @@ export function AccountDetailPage() {
       await deleteAccount.mutateAsync(targetAccountId)
       if (!Object.is(activeAccountIdRef.current, targetAccountId)) return
       setShowDeleteConfirm(false)
-      navigate('/accounts')
+      void navigate('/accounts')
     } catch (err) {
       if (!Object.is(activeAccountIdRef.current, targetAccountId)) return
       setDeleteAccountError(formatApiError(err, t))
@@ -281,7 +323,9 @@ export function AccountDetailPage() {
     setDeletingHolding(null)
     setDeleteHoldingError(null)
   }
-  const selectedHolding = selectedTicker ? (holdings?.find((h) => h.ticker === selectedTicker) ?? null) : null
+  const selectedHolding = selectedTicker
+    ? (holdings?.find((h) => h.ticker === selectedTicker) ?? null)
+    : null
   const canManageHoldings = account?.isOwner !== false
   const [peerLoanTx, setPeerLoanTx] = useState<Transaction | null>(null)
   const [repaymentTx, setRepaymentTx] = useState<Transaction | null>(null)
@@ -295,7 +339,10 @@ export function AccountDetailPage() {
           if (result && result.inserted > 0) {
             toast.success(
               result.skipped > 0
-                ? t('accounts.importSuccessWithSkipped', { count: result.inserted, skipped: result.skipped })
+                ? t('accounts.importSuccessWithSkipped', {
+                    count: result.inserted,
+                    skipped: result.skipped,
+                  })
                 : t('accounts.importSuccess', { count: result.inserted }),
             )
           } else {
@@ -314,12 +361,16 @@ export function AccountDetailPage() {
 
   // As on the Budget's operations: filed at once, with Undo in the notice.
   const { fileById } = useFileOperations(categories)
-  const handleCategorize = useCallback((tx: Transaction, categoryId: number) => fileById([tx], String(categoryId)), [fileById])
+  const handleCategorize = useCallback(
+    (tx: Transaction, categoryId: number) => fileById([tx], String(categoryId)),
+    [fileById],
+  )
 
   // The figure's curve: the account's own line of the history the Accounts page draws. Loading,
   // it is null; once loaded, an account without readings has an empty one.
   const valueHistory = useMemo(
-    () => (pnlData ? pnlData.map((p) => ({ date: p.date, total: p.total })) : isPnlLoading ? null : []),
+    () =>
+      pnlData ? pnlData.map((p) => ({ date: p.date, total: p.total })) : isPnlLoading ? null : [],
     [pnlData, isPnlLoading],
   )
 
@@ -350,16 +401,21 @@ export function AccountDetailPage() {
   // A freshly bank-synced livret is typed CHECKING until configured, so also surface the
   // section when it already has a config or the detector flagged it as a savings candidate.
   const savingsSuggestion = Array.isArray(savingsSuggestions)
-    ? savingsSuggestions.find(s => s.accountId === account?.id)
+    ? savingsSuggestions.find((s) => s.accountId === account?.id)
     : undefined
   const isSavings = account
-    ? (account.type === 'SAVINGS' || account.type === 'LEP' || !!account.savingsConfig || !!savingsSuggestion)
+    ? account.type === 'SAVINGS' ||
+      account.type === 'LEP' ||
+      !!account.savingsConfig ||
+      !!savingsSuggestion
     : false
   const isScpi = template === 'scpi'
   // Mirrors the backend: trades rebuild positions, so a synced investment account keeps its
   // provider's; cash lines never touch a synced balance, so every other non-loan account takes them.
   const canImportCsv = account
-    ? !isLoan && !isPeerLoan && (account.isManual || !INVESTMENT_ACCOUNT_TYPES.includes(account.type))
+    ? !isLoan &&
+      !isPeerLoan &&
+      (account.isManual || !INVESTMENT_ACCOUNT_TYPES.includes(account.type))
     : false
 
   // The backend owns EUR valuation and falls back atomically to the broker snapshot.
@@ -371,9 +427,14 @@ export function AccountDetailPage() {
   // zero would be a figure that says nothing.
   const pnlLatest = pnlData && pnlData.length > 0 ? pnlData[pnlData.length - 1] : null
   // A loan's cost equals its value, so its gain reads zero: the loans' own gain is in their card.
-  const position = showGenericHoldings && pnlLatest && pnlLatest.invested != null && pnlLatest.invested > 0 && pnlLatest.pnl != null
-    ? { invested: pnlLatest.invested, gain: pnlLatest.pnl }
-    : null
+  const position =
+    showGenericHoldings &&
+    pnlLatest &&
+    pnlLatest.invested != null &&
+    pnlLatest.invested > 0 &&
+    pnlLatest.pnl != null
+      ? { invested: pnlLatest.invested, gain: pnlLatest.pnl }
+      : null
 
   const summary = (() => {
     if (!account || !template) return null
@@ -382,7 +443,13 @@ export function AccountDetailPage() {
       // The estimate leads, under its own name: "balance" called a house's value what a bank
       // account holds. Its curve is the only one on the page.
       const { facts, footnote } = propertyFacts(propertyLine, t, money)
-      return { label: t('property.estimatedValue'), value: displayBalance, facts: [...facts, ...native], footnote, showsCurve: true }
+      return {
+        label: t('property.estimatedValue'),
+        value: displayBalance,
+        facts: [...facts, ...native],
+        footnote,
+        showsCurve: true,
+      }
     }
     if (template === 'loan') {
       // What is owed reads as a positive amount in plain ink, as the Accounts page's debts do: a
@@ -432,72 +499,83 @@ export function AccountDetailPage() {
     // Without a curve, the month's movements say how the balance got here. Counted only once the
     // ledger is loaded and holds something: zero before then, or on an account whose bank sends
     // no transactions, would be a claim.
-    const flows: SummaryFact[] = !showsCurve && transactions && transactions.length > 0
-      ? monthFlowFacts(
-          monthFlows(transactions, today, account.currency),
-          getCachedDateTimeFormat(locale, 'month-name', { month: 'long' }).format(toDate(today)),
-          t,
-          money,
-        )
-      : []
-    return { label: t('accounts.balance'), value: displayBalance, facts: [...flows, ...native], showsCurve }
+    const flows: SummaryFact[] =
+      !showsCurve && transactions && transactions.length > 0
+        ? monthFlowFacts(
+            monthFlows(transactions, today, account.currency),
+            getCachedDateTimeFormat(locale, 'month-name', { month: 'long' }).format(toDate(today)),
+            t,
+            money,
+          )
+        : []
+    return {
+      label: t('accounts.balance'),
+      value: displayBalance,
+      facts: [...flows, ...native],
+      showsCurve,
+    }
   })()
 
   // An account's own ledger: the property's, the loans' are left out (see `hasLedger`).
   // Keyed on the account: this route reuses the page across :id, and the months shown and the
   // search must not carry from one account to the next.
-  const transactionsCard = (inTab: boolean) => account && hasLedger && transactions && (
-    <>
-      <input
-        type="file"
-        accept=".csv"
-        className="hidden"
-        ref={fileInputRef}
-        onChange={handleFileChange}
-      />
-      <TransactionsList
-        key={`transactions-${account.id}`}
-        singleAccount
-        hidesTitle={inTab}
-        actions={<>
-          {account.provider === 'Trade Republic' && account.type === 'CHECKING' && (
-            <Button
-              label={t('accounts.importCsvTR')}
-              variant="secondary"
-              icon={<Icon icon={FileArrowUp} />}
-              onClick={() => fileInputRef.current?.click()}
-              isLoading={importTRMutation.isPending}
-            />
-          )}
-          {canImportCsv && (
-            <Button
-              label={t('import.importCsv')}
-              variant="secondary"
-              icon={<Icon icon={FileArrowUp} />}
-              onClick={() => setShowImport(true)}
-            />
-          )}
-          <Button
-            label={t('common.add')}
-            variant="secondary"
-            icon={<Icon icon={Plus} />}
-            onClick={() => setShowAddTx(true)}
-          />
-        </>}
-        transactions={transactions}
-        logoUrlFor={logoUrlFor}
-        accountProvider={account.provider}
-        onDelete={(txId) => deleteTxMutation.mutateAsync(txId)}
-        onEdit={(tx) => setEditingTx(tx)}
-        categories={categories}
-        onCategorize={handleCategorize}
-        onCreatePeerLoan={setPeerLoanTx}
-        onAssignRepayment={setRepaymentTx}
-        canAssignRepayment={(tx) => tx.amount > 0 && canStartPeerLoan && isEuroTransaction(tx)}
-        canCreatePeerLoan={(tx) => tx.amount < 0 && canStartPeerLoan && isEuroTransaction(tx)}
-      />
-    </>
-  )
+  const transactionsCard = (inTab: boolean) =>
+    account &&
+    hasLedger &&
+    transactions && (
+      <>
+        <input
+          type="file"
+          accept=".csv"
+          className="hidden"
+          ref={fileInputRef}
+          onChange={handleFileChange}
+        />
+        <TransactionsList
+          key={`transactions-${account.id}`}
+          singleAccount
+          hidesTitle={inTab}
+          actions={
+            <>
+              {account.provider === 'Trade Republic' && account.type === 'CHECKING' && (
+                <Button
+                  label={t('accounts.importCsvTR')}
+                  variant="secondary"
+                  icon={<Icon icon={FileArrowUp} />}
+                  onClick={() => fileInputRef.current?.click()}
+                  isLoading={importTRMutation.isPending}
+                />
+              )}
+              {canImportCsv && (
+                <Button
+                  label={t('import.importCsv')}
+                  variant="secondary"
+                  icon={<Icon icon={FileArrowUp} />}
+                  onClick={() => setShowImport(true)}
+                />
+              )}
+              <Button
+                label={t('common.add')}
+                variant="secondary"
+                icon={<Icon icon={Plus} />}
+                onClick={() => setShowAddTx(true)}
+              />
+            </>
+          }
+          transactions={transactions}
+          logoUrlFor={logoUrlFor}
+          accountProvider={account.provider}
+          onDelete={(txId) => deleteTxMutation.mutateAsync(txId)}
+          onEdit={(tx) => setEditingTx(tx)}
+          categories={categories}
+          onCategorize={handleCategorize}
+          onCreatePeerLoan={setPeerLoanTx}
+          onAssignRepayment={setRepaymentTx}
+          canAssignRepayment={(tx) => tx.amount > 0 && canStartPeerLoan && isEuroTransaction(tx)}
+          canCreatePeerLoan={(tx) => tx.amount < 0 && canStartPeerLoan && isEuroTransaction(tx)}
+        />
+      </>
+    )
 
   const isOwner = account?.isOwner !== false
   // The page's actions: Edit beside the title for owners, the rest in one menu. Pinning is the
@@ -506,7 +584,13 @@ export function AccountDetailPage() {
     ? [
         pinItem,
         ...(isOwner && !isPeerLoan
-          ? [{ label: t('accounts.snapshots'), icon: <Icon icon={CalendarBlank} />, onClick: () => setShowHistory(true) }]
+          ? [
+              {
+                label: t('accounts.snapshots'),
+                icon: <Icon icon={CalendarBlank} />,
+                onClick: () => setShowHistory(true),
+              },
+            ]
           : []),
         ...(isOwner
           ? [
@@ -536,19 +620,27 @@ export function AccountDetailPage() {
         }
         title={account?.name ?? ''}
         back={{ to: '/accounts' }}
-        actions={account && (
-          <>
-            {isOwner && (
-              <Button
-                label={t('common.edit')}
+        actions={
+          account && (
+            <>
+              {isOwner && (
+                <Button
+                  label={t('common.edit')}
+                  variant="secondary"
+                  icon={<Icon icon={PencilSimple} />}
+                  onClick={() => setShowEditForm(true)}
+                />
+              )}
+              <MoreMenu
+                label={t('accounts.moreActions')}
                 variant="secondary"
-                icon={<Icon icon={PencilSimple} />}
-                onClick={() => setShowEditForm(true)}
+                items={menuItems}
+                alignment="end"
+                presentation="adaptive"
               />
-            )}
-            <MoreMenu label={t('accounts.moreActions')} variant="secondary" items={menuItems} alignment="end" presentation="adaptive" />
-          </>
-        )}
+            </>
+          )
+        }
       />
 
       {/* A loan waits for its schedule: its balance alone is the whole loan's, and would jump to
@@ -576,23 +668,39 @@ export function AccountDetailPage() {
           now={now}
           // Its value moves with the money lent, not with a gain: what its loans earned instead, and
           // nothing while they load or when they cannot be read, decided on the type.
-          renderChange={isCrowdfunding
-            ? (loans.length > 0 ? (period) => <LoanInterestChange accountId={accountId} period={period} now={now} /> : () => null)
-            : undefined}
+          renderChange={
+            isCrowdfunding
+              ? loans.length > 0
+                ? (period) => <LoanInterestChange accountId={accountId} period={period} now={now} />
+                : () => null
+              : undefined
+          }
           // A loan account's value barely moves (a loan is worth the capital it still owes): beside
           // its curve, what its loans paid back each month, over the same period.
-          secondView={showLoans && loans.length > 0 ? {
-            label: t('crowdfunding.history.repayments'),
-            curveLabel: t('portfolio.value'),
-            render: (period) => <LoanRepaymentsView accountId={accountId} period={period} now={now} />,
-          } : undefined}
+          secondView={
+            showLoans && loans.length > 0
+              ? {
+                  label: t('crowdfunding.history.repayments'),
+                  curveLabel: t('portfolio.value'),
+                  render: (period) => (
+                    <LoanRepaymentsView accountId={accountId} period={period} now={now} />
+                  ),
+                }
+              : undefined
+          }
         />
       ) : null}
 
       {/* Why the curve of a synced PEA or securities account starts late: the lines without a price. */}
-      {account && !account.isManual && (account.type === 'PEA' || account.type === 'COMPTE_TITRES') && (
-        <HistoryGapsNotice key={`history-gaps-${account.id}`} accountId={account.id} canFollow={account.isOwner !== false} />
-      )}
+      {account &&
+        !account.isManual &&
+        (account.type === 'PEA' || account.type === 'COMPTE_TITRES') && (
+          <HistoryGapsNotice
+            key={`history-gaps-${account.id}`}
+            accountId={account.id}
+            canFollow={account.isOwner !== false}
+          />
+        )}
 
       {/* Loan detail */}
       {isLoan && account && <LoanDetailSection account={account} now={now} />}
@@ -605,16 +713,22 @@ export function AccountDetailPage() {
       )}
 
       {/* A loan to a relative: its curve against the plan, its terms and its repayments. */}
-      {isPeerLoan && account && <PeerLoanDetailSection key={`peer-loan-${account.id}`} accountId={account.id} now={now} />}
+      {isPeerLoan && account && (
+        <PeerLoanDetailSection key={`peer-loan-${account.id}`} accountId={account.id} now={now} />
+      )}
       {closePeerLoan.dialog}
 
       {/* Property detail: description, valuation, financing and ownership split */}
-      {isRealEstate && account && <PropertyDetailSection key={`property-${account.id}`} account={account} />}
+      {isRealEstate && account && (
+        <PropertyDetailSection key={`property-${account.id}`} account={account} />
+      )}
 
       {isScpi && account && <ScpiDetailSection key={`scpi-${account.id}`} account={account} />}
 
       {/* Contract figures the insurer reports (a synced assurance-vie). */}
-      {account?.type === 'ASSURANCE_VIE' && account.contract && <LifeContractSection account={account} />}
+      {account?.type === 'ASSURANCE_VIE' && account.contract && (
+        <LifeContractSection account={account} />
+      )}
 
       {/* Holdings — grouped by product when the connector reports one (crypto exchanges),
           otherwise the flat table. They follow the value and its curve: what the account holds
@@ -624,13 +738,20 @@ export function AccountDetailPage() {
           another account. This route keeps the same component across a change of :id, so without
           the key a sort chosen on one portfolio would silently carry over to the next. The prefix
           keeps it distinct from the realized P&L section's key: both are siblings here. */}
-      {showLoans && (loans.length > 0 ? (
-        <CrowdfundingLoansSection key={`loans-${accountId}`} accountId={accountId} loans={loans} collecting={collecting} lineTickers={lineTickers} />
-      ) : (
-        <Card padding={5}>
-          <Skeleton height={128} />
-        </Card>
-      ))}
+      {showLoans &&
+        (loans.length > 0 ? (
+          <CrowdfundingLoansSection
+            key={`loans-${accountId}`}
+            accountId={accountId}
+            loans={loans}
+            collecting={collecting}
+            lineTickers={lineTickers}
+          />
+        ) : (
+          <Card padding={5}>
+            <Skeleton height={128} />
+          </Card>
+        ))}
 
       {showLoans && otherHoldings.length > 0 && (
         <HoldingsTable
@@ -642,15 +763,19 @@ export function AccountDetailPage() {
           onSelect={(h) => setSelectedTicker(h.ticker)}
           onEdit={canManageHoldings ? setEditingHolding : undefined}
           onClassify={canManageHoldings ? setClassifyingHolding : undefined}
-          onDelete={canManageHoldings ? (h) => {
-            setDeleteHoldingError(null)
-            setDeletingHolding(h)
-          } : undefined}
+          onDelete={
+            canManageHoldings
+              ? (h) => {
+                  setDeleteHoldingError(null)
+                  setDeletingHolding(h)
+                }
+              : undefined
+          }
         />
       )}
 
-      {showGenericHoldings && (
-        holdings ? (
+      {showGenericHoldings &&
+        (holdings ? (
           positions && positions.length > 0 ? (
             <PositionsByProduct key={`holdings-${accountId}`} positions={positions} />
           ) : (
@@ -662,33 +787,45 @@ export function AccountDetailPage() {
               onSelect={(h) => setSelectedTicker(h.ticker)}
               onEdit={canManageHoldings ? setEditingHolding : undefined}
               onClassify={canManageHoldings ? setClassifyingHolding : undefined}
-              onDelete={canManageHoldings ? (h) => {
-                setDeleteHoldingError(null)
-                setDeletingHolding(h)
-              } : undefined}
+              onDelete={
+                canManageHoldings
+                  ? (h) => {
+                      setDeleteHoldingError(null)
+                      setDeletingHolding(h)
+                    }
+                  : undefined
+              }
             />
           )
         ) : (
           <Card padding={5}>
             <Skeleton height={128} />
           </Card>
-        )
-      )}
+        ))}
 
       {/* Upcoming dividends for a libre securities account, a brokerage account or a PEA only.
           Other wrappers (assurance vie, PER, employee savings) and a checking account stay off
           this view. Keyed on the account id: this route reuses the page across :id, and the
           carousel scroll must not carry from one compte to the next. */}
-      {account && (account.type === 'COMPTE_TITRES' || account.type === 'BROKERAGE' || account.type === 'PEA') && (
-        <AccountDividendsSection
-          key={`dividends-${account.id}`}
-          accountId={account.id}
-          holdings={holdings}
-        />
-      )}
+      {account &&
+        (account.type === 'COMPTE_TITRES' ||
+          account.type === 'BROKERAGE' ||
+          account.type === 'PEA') && (
+          <AccountDividendsSection
+            key={`dividends-${account.id}`}
+            accountId={account.id}
+            holdings={holdings}
+          />
+        )}
 
       {/* Realized P&L on closed positions (investment accounts only) */}
-      {showGenericHoldings && <RealizedPnlSection key={`realized-${accountId}`} accountId={accountId} enabled={showGenericHoldings} />}
+      {showGenericHoldings && (
+        <RealizedPnlSection
+          key={`realized-${accountId}`}
+          accountId={accountId}
+          enabled={showGenericHoldings}
+        />
+      )}
 
       {/* A livret's rate and interest are set once: they wait in a tab of their own, beside the
           ledger, instead of a form in the middle of the page. */}
@@ -698,7 +835,9 @@ export function AccountDetailPage() {
               the gutter, which the page's plain div gives here. */}
           <TabList
             value={activeSavingsTab}
-            onChange={(next) => setSearchParams(next === 'config' ? { tab: 'config' } : {}, { replace: true })}
+            onChange={(next) =>
+              setSearchParams(next === 'config' ? { tab: 'config' } : {}, { replace: true })
+            }
             role="tablist"
             edge="outsetStart"
             hasDivider
@@ -707,7 +846,13 @@ export function AccountDetailPage() {
             <Tab value="overview" label={t('accounts.transactions')} panelId={SAVINGS_PANEL_ID} />
             <Tab value="config" label={t('savings.rateTab')} panelId={SAVINGS_PANEL_ID} />
           </TabList>
-          <div id={SAVINGS_PANEL_ID} role="tabpanel" aria-label={t(activeSavingsTab === 'config' ? 'savings.rateTab' : 'accounts.transactions')}>
+          <div
+            id={SAVINGS_PANEL_ID}
+            role="tabpanel"
+            aria-label={t(
+              activeSavingsTab === 'config' ? 'savings.rateTab' : 'accounts.transactions',
+            )}
+          >
             {activeSavingsTab === 'config' ? (
               <SavingsConfigSection
                 key={`savings-${account.id}`}
@@ -732,7 +877,9 @@ export function AccountDetailPage() {
           onOpenChange={setShowAddTx}
           accountId={account.id}
           accountType={account.type}
-          onSubmit={async (data) => { await addTxMutation.mutateAsync(data) }}
+          onSubmit={async (data) => {
+            await addTxMutation.mutateAsync(data)
+          }}
           isLoading={addTxMutation.isPending}
         />
       )}
@@ -750,7 +897,9 @@ export function AccountDetailPage() {
       {account && editingTx && (
         <AddTransactionModal
           open={!!editingTx}
-          onOpenChange={(open) => { if (!open) setEditingTx(null) }}
+          onOpenChange={(open) => {
+            if (!open) setEditingTx(null)
+          }}
           accountId={account.id}
           accountType={account.type}
           initialValues={{
@@ -824,7 +973,9 @@ export function AccountDetailPage() {
       {/* Edit Holding modal */}
       <EditHoldingModal
         open={!!editingHolding}
-        onOpenChange={(open) => { if (!open) setEditingHolding(null) }}
+        onOpenChange={(open) => {
+          if (!open) setEditingHolding(null)
+        }}
         holding={editingHolding}
         // Synced accounts (on-chain wallets, exchanges) own the quantity from
         // the chain/exchange, so only the cost basis is editable there.
@@ -840,7 +991,9 @@ export function AccountDetailPage() {
           cash leg, so the outflow is not counted twice). */}
       <CreatePeerLoanDialog
         open={!!peerLoanTx}
-        onOpenChange={(open) => { if (!open) setPeerLoanTx(null) }}
+        onOpenChange={(open) => {
+          if (!open) setPeerLoanTx(null)
+        }}
         transaction={peerLoanTx}
         loading={createPeerLoan.isPending}
         // A refusal rejects into the dialog, which says it and stays open.
@@ -848,13 +1001,15 @@ export function AccountDetailPage() {
           const created = await createPeerLoan.mutateAsync(data)
           toast.success(t('peerLoan.fromTransaction.created'))
           setPeerLoanTx(null)
-          navigate(`/accounts/${created.accountId}`, { state: buildBackState(location) })
+          void navigate(`/accounts/${created.accountId}`, { state: buildBackState(location) })
         }}
       />
 
       <AssignRepaymentDialog
         open={!!repaymentTx}
-        onOpenChange={(open) => { if (!open) setRepaymentTx(null) }}
+        onOpenChange={(open) => {
+          if (!open) setRepaymentTx(null)
+        }}
         transaction={repaymentTx}
         loans={openLoans.data ?? []}
         loading={assignRepayment.isPending}
@@ -862,7 +1017,7 @@ export function AccountDetailPage() {
           await assignRepayment.mutateAsync({ accountId: loanAccountId, data })
           toast.success(t('peerLoan.assignRepayment.created'))
           setRepaymentTx(null)
-          navigate(`/accounts/${loanAccountId}`, { state: buildBackState(location) })
+          void navigate(`/accounts/${loanAccountId}`, { state: buildBackState(location) })
         }}
       />
 
@@ -886,7 +1041,7 @@ export function AccountDetailPage() {
         onSubmit={handleEditSubmit}
         error={editError}
         defaultValues={editDefaultValues}
-        fixedProvider={account?.providerLocked ? account.provider ?? undefined : undefined}
+        fixedProvider={account?.providerLocked ? (account.provider ?? undefined) : undefined}
         canTakeOver={account?.canTakeOver}
         accounts={accounts}
         title={t('accounts.editAccount')}

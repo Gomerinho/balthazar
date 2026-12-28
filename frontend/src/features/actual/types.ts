@@ -12,7 +12,7 @@ export interface ActualAccountPreview {
   importedAccountId: number | null
 }
 
-export interface ActualCategoryPreview {
+interface ActualCategoryPreview {
   sourceId: string
   name: string
   groupName: string | null
@@ -20,9 +20,9 @@ export interface ActualCategoryPreview {
   transactionCount: number
 }
 
-export type ActualTransactionKind = 'REGULAR' | 'TRANSFER' | 'STARTING_BALANCE'
+type ActualTransactionKind = 'REGULAR' | 'TRANSFER' | 'STARTING_BALANCE'
 
-export interface ActualSampleTransaction {
+interface ActualSampleTransaction {
   sourceId: string
   accountSourceId: string
   date: string
@@ -48,7 +48,7 @@ export interface ActualPreviewResponse {
   transferTransactions: number
 }
 
-export type ActualAccountMappingAction = 'CREATE_NEW' | 'MAP_EXISTING' | 'SKIP'
+type ActualAccountMappingAction = 'CREATE_NEW' | 'MAP_EXISTING' | 'SKIP'
 export interface ActualAccountMapping {
   sourceId: string
   action: ActualAccountMappingAction
@@ -56,7 +56,7 @@ export interface ActualAccountMapping {
   newAccount?: { name: string; type: AccountType; currency: string; color?: string }
 }
 
-export type ActualCategoryMappingAction = 'CREATE_NEW' | 'MAP_EXISTING' | 'UNCATEGORIZED'
+type ActualCategoryMappingAction = 'CREATE_NEW' | 'MAP_EXISTING' | 'UNCATEGORIZED'
 export interface ActualCategoryMapping {
   sourceId: string
   action: ActualCategoryMappingAction
@@ -79,7 +79,7 @@ export interface ActualImportRequest {
  * KEPT_MOVED rows now belong to another Actual account or were imported into an account this
  * request does not target.
  */
-export type ActualWarningReason = 'KEPT_MISSING' | 'KEPT_MOVED'
+type ActualWarningReason = 'KEPT_MISSING' | 'KEPT_MOVED'
 export interface ActualImportWarning {
   reason: ActualWarningReason
   count: number

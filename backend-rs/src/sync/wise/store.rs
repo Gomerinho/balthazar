@@ -39,10 +39,10 @@ pub(super) async fn save_token<'e>(
     now: DateTime<Utc>,
 ) -> sqlx::Result<()> {
     db::query(
-        "INSERT INTO wise_connection (member_id, api_token, status, last_synced_at, created_at, updated_at) \
+        db::sql!("INSERT INTO wise_connection (member_id, api_token, status, last_synced_at, created_at, updated_at) \
          VALUES ($1, $2, 'CONNECTED', $3, $3, $3) \
          ON CONFLICT (member_id) DO UPDATE SET api_token = EXCLUDED.api_token, status = 'CONNECTED', \
-         last_synced_at = EXCLUDED.last_synced_at, updated_at = EXCLUDED.updated_at",
+         last_synced_at = EXCLUDED.last_synced_at, updated_at = EXCLUDED.updated_at"),
     )
     .bind(member_id)
     .bind(encrypted_token)
@@ -54,11 +54,12 @@ pub(super) async fn save_token<'e>(
 
 /// Locks the connection a sync writes for; false when it was removed meanwhile.
 pub(super) async fn lock<'e>(db: impl DbExec<'e>, connection_id: i64) -> sqlx::Result<bool> {
-    let locked: Option<i64> =
-        db::query_scalar("SELECT id FROM wise_connection WHERE id = $1 FOR UPDATE")
-            .bind(connection_id)
-            .fetch_optional(db)
-            .await?;
+    let locked: Option<i64> = db::query_scalar(db::sql!(
+        "SELECT id FROM wise_connection WHERE id = $1 FOR UPDATE"
+    ))
+    .bind(connection_id)
+    .fetch_optional(db)
+    .await?;
     Ok(locked.is_some())
 }
 
@@ -68,7 +69,7 @@ pub(super) async fn mark_synced<'e>(
     now: DateTime<Utc>,
 ) -> sqlx::Result<()> {
     db::query(
-        "UPDATE wise_connection SET status = 'CONNECTED', last_synced_at = $2, updated_at = $2 WHERE id = $1",
+        db::sql!("UPDATE wise_connection SET status = 'CONNECTED', last_synced_at = $2, updated_at = $2 WHERE id = $1"),
     )
     .bind(connection_id)
     .bind(now)
@@ -84,13 +85,14 @@ pub(super) async fn mark<'e>(
     status: &str,
     now: DateTime<Utc>,
 ) {
-    let updated =
-        db::query("UPDATE wise_connection SET status = $2, updated_at = $3 WHERE id = $1")
-            .bind(connection_id)
-            .bind(status)
-            .bind(now)
-            .execute(db)
-            .await;
+    let updated = db::query(db::sql!(
+        "UPDATE wise_connection SET status = $2, updated_at = $3 WHERE id = $1"
+    ))
+    .bind(connection_id)
+    .bind(status)
+    .bind(now)
+    .execute(db)
+    .await;
     match updated {
         Ok(done) if done.rows_affected() == 0 => {
             tracing::error!(
@@ -108,7 +110,7 @@ pub(super) async fn delete_by_member<'e>(
     db: impl DbExec<'e>,
     member_id: i64,
 ) -> sqlx::Result<bool> {
-    let deleted = db::query("DELETE FROM wise_connection WHERE member_id = $1")
+    let deleted = db::query(db::sql!("DELETE FROM wise_connection WHERE member_id = $1"))
         .bind(member_id)
         .execute(db)
         .await?;

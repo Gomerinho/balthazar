@@ -71,7 +71,9 @@ export function SetupStepComplete() {
     const creds = consumeSetupCredentials()
     setAutoLogin('attempting')
     try {
-      const user = creds ? await authApi.login(creds.username, creds.password) : await authApi.refresh()
+      const user = creds
+        ? await authApi.login(creds.username, creds.password)
+        : await authApi.refresh()
       loginIntoStore(user)
       // Make sure RequireSetup sees fresh status on dashboard nav.
       await refetchStatus()
@@ -94,12 +96,12 @@ export function SetupStepComplete() {
    */
   const goToDashboard = () => {
     resetFlow()
-    navigate('/', { replace: true })
+    void navigate('/', { replace: true })
   }
 
   const goToLogin = () => {
     resetFlow()
-    navigate('/login', { replace: true })
+    void navigate('/login', { replace: true })
   }
 
   const integrationList: IntegrationKey[] = completed
@@ -108,8 +110,15 @@ export function SetupStepComplete() {
   if (completeError != null) {
     return (
       <div className="mx-auto flex w-full max-w-md flex-col gap-6">
-        <SetupHeader title={t('setup.complete.failed')}>{formatApiError(completeError, t)}</SetupHeader>
-        <Button label={t('common.retry')} variant="primary" onClick={() => void run()} className="w-full" />
+        <SetupHeader title={t('setup.complete.failed')}>
+          {formatApiError(completeError, t)}
+        </SetupHeader>
+        <Button
+          label={t('common.retry')}
+          variant="primary"
+          onClick={() => void run()}
+          className="w-full"
+        />
       </div>
     )
   }
@@ -136,7 +145,9 @@ export function SetupStepComplete() {
                   return (
                     <li key={key} className="flex items-center gap-3">
                       {BrandLogo && <BrandLogo className="size-5 shrink-0 text-foreground" />}
-                      <Text className="min-w-0 flex-1 truncate">{t(`setup.integrations.cards.${key}.title`)}</Text>
+                      <Text className="min-w-0 flex-1 truncate">
+                        {t(`setup.integrations.cards.${key}.title`)}
+                      </Text>
                     </li>
                   )
                 })}
@@ -159,9 +170,19 @@ export function SetupStepComplete() {
         )}
 
         {autoLogin === 'success' ? (
-          <Button label={t('setup.complete.cta')} variant="primary" onClick={goToDashboard} className="w-full" />
+          <Button
+            label={t('setup.complete.cta')}
+            variant="primary"
+            onClick={goToDashboard}
+            className="w-full"
+          />
         ) : autoLogin === 'failed' ? (
-          <Button label={t('setup.complete.loginFallback')} variant="primary" onClick={goToLogin} className="w-full" />
+          <Button
+            label={t('setup.complete.loginFallback')}
+            variant="primary"
+            onClick={goToLogin}
+            className="w-full"
+          />
         ) : null}
       </div>
     </div>

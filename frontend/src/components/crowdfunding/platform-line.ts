@@ -9,7 +9,7 @@ const PLATFORM_LINE_PREFIXES = Object.keys(PLATFORM_BY_LINE_PREFIX)
 /** The platform a line's ticker names, for its mark's accessible name: the ticker is an internal key. */
 export function linePlatformName(ticker: string | null | undefined): string | undefined {
   const upper = ticker?.trim().toUpperCase() ?? ''
-  const prefix = PLATFORM_LINE_PREFIXES.find(candidate => upper.startsWith(candidate))
+  const prefix = PLATFORM_LINE_PREFIXES.find((candidate) => upper.startsWith(candidate))
   return prefix ? PLATFORM_BY_LINE_PREFIX[prefix] : undefined
 }
 
@@ -21,14 +21,20 @@ const COLLECTING_LINE_PREFIXES = ['LPB-SUB-']
  * market-priced, worth the capital it still owes. A line entered by hand on a crowdfunding account
  * is an ordinary holding.
  */
-export function isPlatformLoanLine(line: { accountType?: string; isCash?: boolean; ticker: string | null }): boolean {
-  return line.accountType === 'CROWDFUNDING' && !line.isCash && linePlatformName(line.ticker) != null
+export function isPlatformLoanLine(line: {
+  accountType?: string
+  isCash?: boolean
+  ticker: string | null
+}): boolean {
+  return (
+    line.accountType === 'CROWDFUNDING' && !line.isCash && linePlatformName(line.ticker) != null
+  )
 }
 
 /** Whether a line is a subscription still in collection (`premiere_brique/portfolio.rs`). */
 export function isCollectingLine(line: { ticker: string | null }): boolean {
   const ticker = line.ticker?.toUpperCase() ?? ''
-  return COLLECTING_LINE_PREFIXES.some(prefix => ticker.startsWith(prefix))
+  return COLLECTING_LINE_PREFIXES.some((prefix) => ticker.startsWith(prefix))
 }
 
 /**
@@ -41,5 +47,5 @@ export function loanForLine(
 ): CrowdfundingLoan | undefined {
   const ticker = line.ticker?.trim().toUpperCase()
   if (!ticker || !loans) return undefined
-  return loans.find(loan => loan.ticker?.trim().toUpperCase() === ticker)
+  return loans.find((loan) => loan.ticker?.trim().toUpperCase() === ticker)
 }

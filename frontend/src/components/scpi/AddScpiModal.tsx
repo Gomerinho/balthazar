@@ -25,7 +25,11 @@ interface AddScpiModalProps {
 
 const NAME_MAX = 100
 
-const PROVIDER_LABEL: Record<ScpiProvider, string> = { CORUM: 'CORUM', SOFIDY: 'Sofidy', LOUVE: 'Louve Invest' }
+const PROVIDER_LABEL: Record<ScpiProvider, string> = {
+  CORUM: 'CORUM',
+  SOFIDY: 'Sofidy',
+  LOUVE: 'Louve Invest',
+}
 
 /**
  * One SCPI vehicle, in full ownership. There is no address and no floor area:
@@ -50,7 +54,9 @@ function AddScpiForm({ onClose }: { onClose: () => void }) {
   const funds = useScpiFunds(true)
   // An ignored fund is listed too: picking it is how a member takes it back, since
   // setting its code lifts the tombstone.
-  const pickable = (funds.data ?? []).filter((fund) => fund.accountId == null && fund.lastOutcome !== 'MISSING_AT_PROVIDER')
+  const pickable = (funds.data ?? []).filter(
+    (fund) => fund.accountId == null && fund.lastOutcome !== 'MISSING_AT_PROVIDER',
+  )
 
   const [seenFund, setSeenFund] = useState('')
   const [name, setName] = useState('')
@@ -84,8 +90,10 @@ function AddScpiForm({ onClose }: { onClose: () => void }) {
       setErrors((prev) => ({ ...prev, name: undefined }))
     }
     const patch: Partial<ScpiPositionDraft> =
-      fund.provider === 'CORUM' ? { corumFundCode: fund.fundCode }
-        : fund.provider === 'LOUVE' ? { louveFundCode: fund.fundCode }
+      fund.provider === 'CORUM'
+        ? { corumFundCode: fund.fundCode }
+        : fund.provider === 'LOUVE'
+          ? { louveFundCode: fund.fundCode }
           : { sofidyFundCode: fund.fundCode }
     // Louve Invest distributes funds of other management companies: the next sync fills it in.
     if (draft.managementCompany.trim() === '' && fund.provider !== 'LOUVE') {
@@ -121,7 +129,7 @@ function AddScpiForm({ onClose }: { onClose: () => void }) {
       }
       await updatePosition.mutateAsync({ id: accountId, data: scpiPositionRequest(draft, null) })
       onClose()
-      navigate(`/accounts/${accountId}`)
+      void navigate(`/accounts/${accountId}`)
     } catch (err) {
       setError(formatApiError(err, t, 'common.error'))
     }
@@ -145,8 +153,9 @@ function AddScpiForm({ onClose }: { onClose: () => void }) {
           options={pickable.map((fund) => ({
             value: `${fund.provider}:${fund.fundCode}`,
             label: fund.label ?? fund.fundCode,
-            description: `${PROVIDER_LABEL[fund.provider]} ${fund.fundCode}`
-              + (fund.ignored ? ` · ${t('scpi.seenFundIgnored')}` : ''),
+            description:
+              `${PROVIDER_LABEL[fund.provider]} ${fund.fundCode}` +
+              (fund.ignored ? ` · ${t('scpi.seenFundIgnored')}` : ''),
           }))}
           value={seenFund || undefined}
           onChange={pickFund}
@@ -158,7 +167,10 @@ function AddScpiForm({ onClose }: { onClose: () => void }) {
       <TextInput
         label={t('scpi.name')}
         value={name}
-        onChange={(value) => { setName(value); setErrors((prev) => ({ ...prev, name: undefined })) }}
+        onChange={(value) => {
+          setName(value)
+          setErrors((prev) => ({ ...prev, name: undefined }))
+        }}
         status={errors.name ? { type: 'error', message: errors.name } : undefined}
         autoComplete="off"
       />

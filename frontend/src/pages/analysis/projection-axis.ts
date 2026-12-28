@@ -15,7 +15,9 @@ const HEADROOM = 0.06
 export function projectionMoneyAxis(top: number): { ticks: number[]; max: number } {
   if (!(top > 0)) return { ticks: [0], max: 1 }
   const magnitude = 10 ** Math.floor(Math.log10(top / 5))
-  const step = [1, 2, 2.5, 5, 10].map((m) => m * magnitude).find((candidate) => top / candidate <= 5) ?? 10 * magnitude
+  const step =
+    [1, 2, 2.5, 5, 10].map((m) => m * magnitude).find((candidate) => top / candidate <= 5) ??
+    10 * magnitude
   const count = Math.floor(top / step)
   return {
     ticks: Array.from({ length: count + 1 }, (_, i) => i * step),

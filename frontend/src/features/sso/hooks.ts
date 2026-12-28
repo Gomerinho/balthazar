@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { QUERY_STALE_TIMES } from '@/lib/constants'
 import { ssoApi } from './api'
 
-export const ssoKeys = {
+const ssoKeys = {
   info: ['sso', 'info'],
   methods: ['sso', 'sign-in-methods'],
 } as const

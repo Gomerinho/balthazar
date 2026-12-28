@@ -15,13 +15,7 @@ import { ConnectorErrorCard } from '@/components/sync/ConnectorDiagnostic'
 import { ConnectorWaiting } from '@/components/sync/ConnectorControls'
 import { InstitutionSearch } from '@/components/sync/InstitutionSearch'
 import { ReportConnectorIssueButton } from '@/components/sync/ReportConnectorIssueButton'
-import {
-  ArrowsClockwise,
-  Trash,
-  Bank,
-  ArrowSquareOut,
-  PiggyBank,
-} from '@phosphor-icons/react'
+import { ArrowsClockwise, Trash, Bank, ArrowSquareOut, PiggyBank } from '@phosphor-icons/react'
 import { extractTypedErrorCode } from '@/lib/connector-report'
 import { extractErrorMessage, formatApiError } from '@/lib/errors'
 import { isHttpUrl } from '@/lib/utils'
@@ -49,11 +43,15 @@ function redirectToAuthLink(authLink: string) {
 /** The dot beside a connection's state: red only for what failed, as everywhere in Picsou. */
 function statusDotVariant(status: string): 'success' | 'warning' | 'error' | 'neutral' {
   switch (status) {
-    case 'LINKED': return 'success'
-    case 'EXPIRED': return 'warning'
+    case 'LINKED':
+      return 'success'
+    case 'EXPIRED':
+      return 'warning'
     case 'FAILED':
-    case 'NO_ACCOUNTS': return 'error'
-    default: return 'neutral'
+    case 'NO_ACCOUNTS':
+      return 'error'
+    default:
+      return 'neutral'
   }
 }
 
@@ -73,10 +71,18 @@ function WiseJarsHint({ onOpenWiseJars }: { onOpenWiseJars?: () => void }) {
   const failed = !connected && (wiseStatus?.connected ?? false)
   return (
     <div className="flex items-start gap-2">
-      <span aria-hidden className="mt-0.5 flex shrink-0 text-muted-foreground"><Icon icon={PiggyBank} size="sm" /></span>
+      <span aria-hidden className="mt-0.5 flex shrink-0 text-muted-foreground">
+        <Icon icon={PiggyBank} size="sm" />
+      </span>
       <div className="flex min-w-0 flex-col items-start gap-2">
         <Text type="supporting" color="secondary">
-          {t(connected ? 'sync.banks.wiseJarsConnected' : failed ? 'sync.banks.wiseJarsFailed' : 'sync.banks.wiseJarsMissing')}
+          {t(
+            connected
+              ? 'sync.banks.wiseJarsConnected'
+              : failed
+                ? 'sync.banks.wiseJarsFailed'
+                : 'sync.banks.wiseJarsMissing',
+          )}
         </Text>
         {!connected && onOpenWiseJars && (
           <Button
@@ -128,32 +134,38 @@ export function BankSyncTab({ onOpenWiseJars }: BankSyncTabProps = {}) {
 
   const cleanBankCallbackUrl = useCallback(() => {
     if (location.pathname.endsWith('/sync/callback')) {
-      navigate('/sync?tab=banks', { replace: true })
+      void navigate('/sync?tab=banks', { replace: true })
     } else if (window.location.pathname.endsWith('/sync/callback')) {
       window.history.replaceState(window.history.state, '', '/sync?tab=banks')
     }
   }, [location.pathname, navigate])
 
-  const completeCallback = useCallback((code: string, state: string | null) => {
-    completeSync({ code, state }, {
-      onSuccess: (accounts) => {
-        setSharedIds(new Set(accounts.map((account) => account.id)))
-        setCallbackStatus('done')
-        setCallbackError(null)
-        cleanBankCallbackUrl()
-      },
-      onError: (err: unknown) => {
-        const errorCode = extractTypedErrorCode(err)
-        setCallbackStatus('error')
-        if (errorCode === NO_ACCOUNTS_CODE) {
-          setCallbackError(t(noAccountsKey), errorCode)
-          cleanBankCallbackUrl()
-        } else {
-          setCallbackError(extractErrorMessage(err), errorCode)
-        }
-      },
-    })
-  }, [completeSync, setCallbackError, cleanBankCallbackUrl, t, noAccountsKey])
+  const completeCallback = useCallback(
+    (code: string, state: string | null) => {
+      completeSync(
+        { code, state },
+        {
+          onSuccess: (accounts) => {
+            setSharedIds(new Set(accounts.map((account) => account.id)))
+            setCallbackStatus('done')
+            setCallbackError(null)
+            cleanBankCallbackUrl()
+          },
+          onError: (err: unknown) => {
+            const errorCode = extractTypedErrorCode(err)
+            setCallbackStatus('error')
+            if (errorCode === NO_ACCOUNTS_CODE) {
+              setCallbackError(t(noAccountsKey), errorCode)
+              cleanBankCallbackUrl()
+            } else {
+              setCallbackError(extractErrorMessage(err), errorCode)
+            }
+          },
+        },
+      )
+    },
+    [completeSync, setCallbackError, cleanBankCallbackUrl, t, noAccountsKey],
+  )
 
   useEffect(() => {
     const code = searchParams.get('code')
@@ -196,17 +208,26 @@ export function BankSyncTab({ onOpenWiseJars }: BankSyncTabProps = {}) {
   }
 
   function handleInitiate(institutionId: string, institutionName: string) {
-    initiateMutation.mutate({ institutionId, institutionName }, {
-      onSuccess: (data) => {
-        initiateErr.setError(null)
-        openAuthLink(data.authLink, (err) => {
-          initiateErr.setError(extractErrorMessage(err, t('sync.banks.initiateError')), extractTypedErrorCode(err))
-        })
+    initiateMutation.mutate(
+      { institutionId, institutionName },
+      {
+        onSuccess: (data) => {
+          initiateErr.setError(null)
+          openAuthLink(data.authLink, (err) => {
+            initiateErr.setError(
+              extractErrorMessage(err, t('sync.banks.initiateError')),
+              extractTypedErrorCode(err),
+            )
+          })
+        },
+        onError: (err: unknown) => {
+          initiateErr.setError(
+            extractErrorMessage(err, t('sync.banks.initiateError')),
+            extractTypedErrorCode(err),
+          )
+        },
       },
-      onError: (err: unknown) => {
-        initiateErr.setError(extractErrorMessage(err, t('sync.banks.initiateError')), extractTypedErrorCode(err))
-      },
-    })
+    )
   }
 
   async function handleRetry(id: number) {
@@ -216,9 +237,10 @@ export function BankSyncTab({ onOpenWiseJars }: BankSyncTabProps = {}) {
         onSuccess: () => retryErr.setError(null),
         onError: (err: unknown) => {
           const errorCode = extractTypedErrorCode(err)
-          const message = errorCode === NO_ACCOUNTS_CODE
-            ? t(noAccountsKey)
-            : formatApiError(err, t, 'sync.banks.callbackError')
+          const message =
+            errorCode === NO_ACCOUNTS_CODE
+              ? t(noAccountsKey)
+              : formatApiError(err, t, 'sync.banks.callbackError')
           retryErr.setError(message, errorCode)
         },
       })
@@ -243,12 +265,18 @@ export function BankSyncTab({ onOpenWiseJars }: BankSyncTabProps = {}) {
         retryErr.setError(null)
         if (data.authLink) {
           openAuthLink(data.authLink, (err) => {
-            retryErr.setError(formatApiError(err, t, 'sync.banks.initiateError'), extractTypedErrorCode(err))
+            retryErr.setError(
+              formatApiError(err, t, 'sync.banks.initiateError'),
+              extractTypedErrorCode(err),
+            )
           })
         }
       },
       onError: (err: unknown) => {
-        retryErr.setError(formatApiError(err, t, 'sync.banks.initiateError'), extractTypedErrorCode(err))
+        retryErr.setError(
+          formatApiError(err, t, 'sync.banks.initiateError'),
+          extractTypedErrorCode(err),
+        )
       },
     })
   }
@@ -261,7 +289,7 @@ export function BankSyncTab({ onOpenWiseJars }: BankSyncTabProps = {}) {
     }
   }
 
-  const connectionToBeDeleted = connections?.find(c => c.id === deleteId)
+  const connectionToBeDeleted = connections?.find((c) => c.id === deleteId)
 
   const hasConnections = !!connections && connections.length > 0
 
@@ -276,7 +304,7 @@ export function BankSyncTab({ onOpenWiseJars }: BankSyncTabProps = {}) {
               ids={sharedIds}
               onDone={() => {
                 setCallbackStatus(null)
-                navigate('/accounts')
+                void navigate('/accounts')
               }}
             />
           </div>
@@ -292,9 +320,11 @@ export function BankSyncTab({ onOpenWiseJars }: BankSyncTabProps = {}) {
 
       {callbackStatus === 'error' && (
         <ConnectorErrorCard
-          message={callbackErr.error
-            ? `${t('common.labelColon', { label: t('sync.banks.callbackError') })} ${callbackErr.error}`
-            : t('sync.banks.callbackError')}
+          message={
+            callbackErr.error
+              ? `${t('common.labelColon', { label: t('sync.banks.callbackError') })} ${callbackErr.error}`
+              : t('sync.banks.callbackError')
+          }
           code={callbackErr.errorCode}
           connectorId="enable-banking"
           // Trying again starts from the search below: the bank's answer cannot be replayed.
@@ -329,17 +359,24 @@ export function BankSyncTab({ onOpenWiseJars }: BankSyncTabProps = {}) {
         // The title inside its card, as the account groups and the Sync page's categories.
         <Card padding={5} role="region" aria-labelledby="bank-connections-title">
           <div className="flex flex-col gap-4">
-            <Heading level={2} id="bank-connections-title">{t('sync.banks.connected')}</Heading>
+            <Heading level={2} id="bank-connections-title">
+              {t('sync.banks.connected')}
+            </Heading>
             {connectionsLoading ? (
-              <Text type="supporting" color="secondary">{t('common.loading')}</Text>
+              <Text type="supporting" color="secondary">
+                {t('common.loading')}
+              </Text>
             ) : (
               <ul className="flex flex-col divide-y divide-border">
                 {connections?.map((conn) => {
                   const isNoAccounts = conn.errorCode === NO_ACCOUNTS_CODE
                   const displayStatus = isNoAccounts ? 'NO_ACCOUNTS' : conn.status
-                  const statusLabel = t(`sync.connectionStatus.${displayStatus}`, { defaultValue: displayStatus })
+                  const statusLabel = t(`sync.connectionStatus.${displayStatus}`, {
+                    defaultValue: displayStatus,
+                  })
                   const isRetrying = retryingIds.has(conn.id)
-                  const isReconnecting = reconnectMutation.isPending && reconnectMutation.variables === conn.id
+                  const isReconnecting =
+                    reconnectMutation.isPending && reconnectMutation.variables === conn.id
                   const failed = conn.status === 'FAILED' && !isNoAccounts
                   // An expired consent (PSD2 lasts 180 days) only comes back by signing in again.
                   const expired = conn.status === 'EXPIRED'
@@ -349,13 +386,24 @@ export function BankSyncTab({ onOpenWiseJars }: BankSyncTabProps = {}) {
                       {/* What follows the head starts under the name, past the disc (2.5rem)
                           and its gap (0.75rem), so a row reads as one block. */}
                       <div className="flex items-center gap-3">
-                        <SourceDisc><Bank className="size-5" /></SourceDisc>
+                        <SourceDisc>
+                          <Bank className="size-5" />
+                        </SourceDisc>
                         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                          <Text weight="medium" display="block" maxLines={2}>{conn.institutionName}</Text>
+                          <Text weight="medium" display="block" maxLines={2}>
+                            {conn.institutionName}
+                          </Text>
                           {/* The state in words; the dot only repeats it. */}
                           <span className="flex items-center gap-1.5">
-                            <span aria-hidden className="flex"><StatusDot variant={statusDotVariant(displayStatus)} label={statusLabel} /></span>
-                            <Text type="supporting" color="secondary">{statusLabel}</Text>
+                            <span aria-hidden className="flex">
+                              <StatusDot
+                                variant={statusDotVariant(displayStatus)}
+                                label={statusLabel}
+                              />
+                            </span>
+                            <Text type="supporting" color="secondary">
+                              {statusLabel}
+                            </Text>
                           </span>
                         </div>
                         {/* Removing is not a failure: a quiet button, the dialog asks before. */}
@@ -372,7 +420,9 @@ export function BankSyncTab({ onOpenWiseJars }: BankSyncTabProps = {}) {
 
                       {isNoAccounts && (
                         <div role="alert" className="ps-13">
-                          <Text type="supporting" color="secondary">{t(noAccountsKey)}</Text>
+                          <Text type="supporting" color="secondary">
+                            {t(noAccountsKey)}
+                          </Text>
                         </div>
                       )}
 
@@ -412,7 +462,9 @@ export function BankSyncTab({ onOpenWiseJars }: BankSyncTabProps = {}) {
                       )}
 
                       {WISE_INSTITUTION.test(conn.institutionName) && (
-                        <div className="ps-13"><WiseJarsHint onOpenWiseJars={onOpenWiseJars} /></div>
+                        <div className="ps-13">
+                          <WiseJarsHint onOpenWiseJars={onOpenWiseJars} />
+                        </div>
                       )}
                     </li>
                   )
@@ -426,9 +478,13 @@ export function BankSyncTab({ onOpenWiseJars }: BankSyncTabProps = {}) {
       <Card padding={5} role="region" aria-labelledby="bank-add-title">
         <div className="flex flex-col gap-4">
           <div className="flex flex-col gap-1">
-            <Heading level={2} id="bank-add-title">{t('sync.banks.add')}</Heading>
+            <Heading level={2} id="bank-add-title">
+              {t('sync.banks.add')}
+            </Heading>
             {/* What the connection brings, read before choosing a bank rather than after. */}
-            <Text type="supporting" color="secondary">{t('sync.banks.psd2ScopeNote')}</Text>
+            <Text type="supporting" color="secondary">
+              {t('sync.banks.psd2ScopeNote')}
+            </Text>
           </div>
           <InstitutionSearch
             layout="page"

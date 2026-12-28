@@ -17,7 +17,7 @@ const MFA_KEYS = {
  * /login/mfa and call `useVerifyMfa` to finish.
  */
 export function useLoginWithRememberMe() {
-  const login = useAuthStore(s => s.login)
+  const login = useAuthStore((s) => s.login)
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: ({
@@ -29,7 +29,7 @@ export function useLoginWithRememberMe() {
       password: string
       rememberMe: boolean
     }) => mfaApi.loginWithRememberMe(username, password, rememberMe),
-    onSuccess: data => {
+    onSuccess: (data) => {
       if (!data.mfaRequired) {
         // A real session now exists. Wipe any previous user's cached data and
         // impersonation target BEFORE writing the new identity, so a shared
@@ -47,7 +47,7 @@ export function useLoginWithRememberMe() {
 }
 
 export function useVerifyMfa() {
-  const login = useAuthStore(s => s.login)
+  const login = useAuthStore((s) => s.login)
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: ({
@@ -59,7 +59,7 @@ export function useVerifyMfa() {
       isRecoveryCode: boolean
       trustDevice: boolean
     }) => mfaApi.verifyMfa(code, isRecoveryCode, trustDevice),
-    onSuccess: data => {
+    onSuccess: (data) => {
       // After /verify the server always returns the full user payload — there
       // is no second factor beyond this one, so mfaRequired:true here would be
       // a server bug. Discriminate to keep the type narrowing honest.

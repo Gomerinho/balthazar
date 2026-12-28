@@ -57,7 +57,11 @@ function goalPoints(
   if (forecast && goal.avgMonthlyContribution != null) {
     const now = points[points.length - 1]
     now.forecast = now.total
-    points.push({ t: deadlineMs, total: null, forecast: (now.total ?? 0) + goal.avgMonthlyContribution * Math.max(goal.monthsLeft, 0) })
+    points.push({
+      t: deadlineMs,
+      total: null,
+      forecast: (now.total ?? 0) + goal.avgMonthlyContribution * Math.max(goal.monthsLeft, 0),
+    })
   } else {
     points.push({ t: deadlineMs, total: null })
   }
@@ -135,9 +139,13 @@ export function GoalDetailPage({ initialSection = 'overview' }: { initialSection
     }
   }, [goalId, hasValidGoalId])
 
-  const { data: goal, isLoading: goalLoading, isError, error: goalError, refetch } = useGoal(
-    hasValidGoalId ? goalId : 0,
-  )
+  const {
+    data: goal,
+    isLoading: goalLoading,
+    isError,
+    error: goalError,
+    refetch,
+  } = useGoal(hasValidGoalId ? goalId : 0)
   const accountIds = useMemo(() => goal?.accounts.map((a) => a.id) ?? [], [goal])
   const { data: history, isLoading: historyLoading } = useHistory(accountIds, 1200)
   const deleteGoal = useDeleteGoal()
@@ -208,15 +216,24 @@ export function GoalDetailPage({ initialSection = 'overview' }: { initialSection
   const createdMonth = goal.createdAt.slice(0, 7)
   const startMonth = isRecurring
     ? (goal.startDate ?? goal.createdAt).slice(0, 7)
-    : goal.historyStartMonth && goal.historyStartMonth < createdMonth ? goal.historyStartMonth : createdMonth
+    : goal.historyStartMonth && goal.historyStartMonth < createdMonth
+      ? goal.historyStartMonth
+      : createdMonth
   const points = goalPoints(goal, history ?? [], startMonth, todayMs, outlook != null)
   const hasFuture = points.some((point) => point.t > todayMs)
 
   const outlookText =
     outlook?.kind === 'reaches'
-      ? t('goals.detail.outlookReaches', { target: whole(goal.targetAmount ?? 0), month: month(outlook.month) })
+      ? t('goals.detail.outlookReaches', {
+          target: whole(goal.targetAmount ?? 0),
+          month: month(outlook.month),
+        })
       : outlook?.kind === 'short'
-        ? t('goals.detail.outlookShort', { amount: whole(outlook.projected), month: month(outlook.month), gap: whole(outlook.gap) })
+        ? t('goals.detail.outlookShort', {
+            amount: whole(outlook.projected),
+            month: month(outlook.month),
+            gap: whole(outlook.gap),
+          })
         : null
 
   const menuItems: DropdownMenuOption[] = [
@@ -236,11 +253,20 @@ export function GoalDetailPage({ initialSection = 'overview' }: { initialSection
   ) : points.length > 1 ? (
     <ValueChart
       points={points}
-      label={isRecurring ? t('goals.detail.planChartLabel', { account: goal.accounts[0]?.name ?? '' }) : t('goals.detail.chartTotal')}
+      label={
+        isRecurring
+          ? t('goals.detail.planChartLabel', { account: goal.accounts[0]?.name ?? '' })
+          : t('goals.detail.chartTotal')
+      }
       forecastLabel={outlook ? t('goals.atCurrentPace') : undefined}
-      level={!isRecurring && goal.targetAmount != null
-        ? { value: goal.targetAmount, label: t('goals.detail.chartTarget', { amount: whole(goal.targetAmount) }) }
-        : undefined}
+      level={
+        !isRecurring && goal.targetAmount != null
+          ? {
+              value: goal.targetAmount,
+              label: t('goals.detail.chartTarget', { amount: whole(goal.targetAmount) }),
+            }
+          : undefined
+      }
       marker={hasFuture ? { t: todayMs, label: t('common.today') } : undefined}
     />
   ) : (
@@ -260,7 +286,10 @@ export function GoalDetailPage({ initialSection = 'overview' }: { initialSection
               // Replaces this entry: saving returns here, and Back from here still goes to the list.
               navigate(`/goals?edit=${goal.id}`, {
                 replace: true,
-                state: { returnTo: `${location.pathname}${location.search}`, returnState: location.state },
+                state: {
+                  returnTo: `${location.pathname}${location.search}`,
+                  returnState: location.state,
+                },
               })
             }
           />
@@ -279,14 +308,30 @@ export function GoalDetailPage({ initialSection = 'overview' }: { initialSection
             narrow one: the sentence answers "am I keeping up", the curve shows how. */}
         <div className="grid gap-6 @3xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] @3xl:gap-8">
           <div className="flex min-w-0 flex-col">
-            {state && <div className="mb-3 flex"><GoalStateLabel state={state} /></div>}
-            {status && status !== 'active' && <div className="mb-3 flex"><Badge label={t(`goals.planStatus.${status}`)} /></div>}
+            {state && (
+              <div className="mb-3 flex">
+                <GoalStateLabel state={state} />
+              </div>
+            )}
+            {status && status !== 'active' && (
+              <div className="mb-3 flex">
+                <Badge label={t(`goals.planStatus.${status}`)} />
+              </div>
+            )}
             {isRecurring && status ? (
-              <RecurringPlanSummary goal={goal} status={status} schedule={planSchedule(goal, today)} />
+              <RecurringPlanSummary
+                goal={goal}
+                status={status}
+                schedule={planSchedule(goal, today)}
+              />
             ) : (
               <SavingsGoalSummary goal={goal} today={today} />
             )}
-            {outlookText && <Text color="secondary" className="mt-0.5">{outlookText}</Text>}
+            {outlookText && (
+              <Text color="secondary" className="mt-0.5">
+                {outlookText}
+              </Text>
+            )}
             {!isRecurring && <IncludedAccounts goal={goal} />}
           </div>
           <div className="min-w-0">{chart}</div>
@@ -315,7 +360,7 @@ export function GoalDetailPage({ initialSection = 'overview' }: { initialSection
             await deleteGoal.mutateAsync(deletedId)
             if (activeGoalIdRef.current === deletedId) {
               setShowDeleteConfirm(false)
-              navigate('/goals', { replace: true })
+              void navigate('/goals', { replace: true })
             }
           } catch (err) {
             if (activeGoalIdRef.current === deletedId) {

@@ -16,7 +16,7 @@ export type ArchiveImportOutcome =
 
 export function passphraseLength(value: string): number {
   // The server counts characters, not UTF-16 units.
-  return [...value].length
+  return Array.from(value).length
 }
 
 export function canImportArchive(status: SetupStatus | undefined): boolean {
@@ -77,7 +77,7 @@ interface WaitOptions {
   now?: () => number
 }
 
-const defaultSleep = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms))
+const defaultSleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
 
 /**
  * Polls `GET /api/setup/status` until the restarted server reports the outcome of the import.

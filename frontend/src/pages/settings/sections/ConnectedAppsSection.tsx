@@ -29,11 +29,16 @@ export function ConnectedAppsSection() {
 
   return (
     <Card padding={5}>
-      <CardHeader title={t('connectedApps.sectionTitle')} help={t('connectedApps.sectionDescription')} />
+      <CardHeader
+        title={t('connectedApps.sectionTitle')}
+        help={t('connectedApps.sectionDescription')}
+      />
       {isLoading ? (
         <Skeleton height={64} />
       ) : !Array.isArray(apps) || apps.length === 0 ? (
-        <Text type="supporting" color="secondary">{t('connectedApps.empty')}</Text>
+        <Text type="supporting" color="secondary">
+          {t('connectedApps.empty')}
+        </Text>
       ) : (
         <div className="@container divide-y divide-border">
           {apps.map((app) => (
@@ -44,11 +49,15 @@ export function ConnectedAppsSection() {
               description={
                 <>
                   {scopeSummary(app.scopes, t).map((line) => (
-                    <span key={line} className="block">{line}</span>
+                    <span key={line} className="block">
+                      {line}
+                    </span>
                   ))}
                   {/* When it was connected and when it was last used, one a line: joined by « · »,
                       the two read as one run. */}
-                  <span className="block">{t('connectedApps.issued', { value: formatDate(app.issuedAt) })}</span>
+                  <span className="block">
+                    {t('connectedApps.issued', { value: formatDate(app.issuedAt) })}
+                  </span>
                   <span className="block">
                     {app.lastUsedAt
                       ? t('connectedApps.lastUsed', { value: formatSince(app.lastUsedAt, t) })
@@ -74,7 +83,12 @@ export function ConnectedAppsSection() {
 
       <ConfirmDialog
         open={revokingId !== null}
-        onOpenChange={(o) => { if (!o) { setRevokingId(null); revokeApp.reset() } }}
+        onOpenChange={(o) => {
+          if (!o) {
+            setRevokingId(null)
+            revokeApp.reset()
+          }
+        }}
         title={t('connectedApps.revokeTitle')}
         description={t('connectedApps.revokeDescription')}
         confirmLabel={t('connectedApps.revoke')}

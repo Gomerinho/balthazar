@@ -850,9 +850,9 @@ pub async fn reconcile_remote_profiles(state: &AppState) -> Option<u64> {
     if !remote_browser_available(state) {
         return None;
     }
-    let members: Vec<i64> = match crate::db::query_scalar(
-        "SELECT member_id FROM sidecar_session WHERE bank = $1",
-    )
+    let members: Vec<i64> = match crate::db::query_scalar(crate::db::sql!(
+        "SELECT member_id FROM sidecar_session WHERE bank = $1"
+    ))
     .bind(BANK.as_str())
     .fetch_all(&state.db)
     .await

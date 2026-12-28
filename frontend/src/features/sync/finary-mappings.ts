@@ -12,7 +12,7 @@ const SAVINGS_TYPES = new Set<AccountType>([
   'CEL',
 ])
 
-export function typesCompatible(category: string, type: AccountType): boolean {
+function typesCompatible(category: string, type: AccountType): boolean {
   const cat = category.toLowerCase().replace(/ /g, '_')
   switch (cat) {
     case 'checkings':
@@ -52,9 +52,7 @@ function finaryKey(row: { finaryCategory: string; finaryId: string }): string {
  */
 export function initialFinaryMappings(preview: FinaryPreviewResponse): FinaryAccountMapping[] {
   const suggestedByKey = new Map(
-    (preview.suggestedMappings ?? [])
-      .filter((m) => m.finaryId)
-      .map((m) => [finaryKey(m), m]),
+    (preview.suggestedMappings ?? []).filter((m) => m.finaryId).map((m) => [finaryKey(m), m]),
   )
   const suggestions = preview.accounts.map((account) => suggestedByKey.get(finaryKey(account)))
 
@@ -62,7 +60,11 @@ export function initialFinaryMappings(preview: FinaryPreviewResponse): FinaryAcc
   // the account a later row's suggestion maps onto.
   const claimed = new Set<number>()
   const backendTargets = suggestions.map((s) => {
-    if (s?.action !== 'MAP_EXISTING' || s.targetAccountId == null || claimed.has(s.targetAccountId)) {
+    if (
+      s?.action !== 'MAP_EXISTING' ||
+      s.targetAccountId == null ||
+      claimed.has(s.targetAccountId)
+    ) {
       return undefined
     }
     claimed.add(s.targetAccountId)

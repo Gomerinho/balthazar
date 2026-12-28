@@ -22,7 +22,10 @@ function daysBetween(from: string, to: string): number {
 }
 
 /** `today` is the local calendar day, `yyyy-MM-dd`, the frame of the API's due dates. */
-export function dueState(s: Pick<RecurringSeries, 'runtimeStatus' | 'nextDueDate' | 'status'>, today: string): DueState {
+export function dueState(
+  s: Pick<RecurringSeries, 'runtimeStatus' | 'nextDueDate' | 'status'>,
+  today: string,
+): DueState {
   if (s.status === 'CONFIRMED' && s.runtimeStatus === 'LATE') return { kind: 'late' }
   if (s.status === 'CONFIRMED' && s.runtimeStatus === 'STALE') return { kind: 'stale' }
   if (!s.nextDueDate) return { kind: 'none' }
@@ -35,7 +38,9 @@ export function dueState(s: Pick<RecurringSeries, 'runtimeStatus' | 'nextDueDate
 }
 
 /** The last price step of a series, while the member has not dismissed it. */
-export function priceStep(s: Pick<RecurringSeries, 'previousAmount' | 'priceChangedAt' | 'expectedAmount'>) {
+export function priceStep(
+  s: Pick<RecurringSeries, 'previousAmount' | 'priceChangedAt' | 'expectedAmount'>,
+) {
   if (s.previousAmount == null || s.priceChangedAt == null) return null
   return {
     from: Math.abs(s.previousAmount),

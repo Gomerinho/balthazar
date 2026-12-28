@@ -7,7 +7,14 @@ import { InfoTip } from '@astryxdesign/core/InfoTip'
 /** The "see more" link of a card: ghost and small, with a full touch target. */
 export function CardLink({ label, href }: { label: string; href: string }) {
   return (
-    <Button label={label} variant="ghost" size="sm" endContent={<Icon icon="chevronRight" />} href={href} className="picsou-touch-hit" />
+    <Button
+      label={label}
+      variant="ghost"
+      size="sm"
+      endContent={<Icon icon="chevronRight" />}
+      href={href}
+      className="picsou-touch-hit"
+    />
   )
 }
 
@@ -16,7 +23,12 @@ export function CardLink({ label, href }: { label: string; href: string }) {
  * link. When the two do not fit on one line (a phone, a long title beside a period choice), the
  * action drops under the title, still at the end, rather than break the title over two lines.
  */
-export function CardTitleRow({ title, info, action, isActionGhost = true }: {
+export function CardTitleRow({
+  title,
+  info,
+  action,
+  isActionGhost = true,
+}: {
   title: string
   /** Accessible name and content of the explanation beside the title. */
   info?: { label: string; content: string }
@@ -35,7 +47,11 @@ export function CardTitleRow({ title, info, action, isActionGhost = true }: {
       </div>
       {/* A ghost button keeps 12 px of padding around its label; pulling it out by as much
           lands its caret on the content edge, where the amounts and chevrons below end. */}
-      {action && <span className={isActionGhost ? 'ms-auto -me-3 shrink-0' : 'ms-auto flex shrink-0'}>{action}</span>}
+      {action && (
+        <span className={isActionGhost ? 'ms-auto -me-3 shrink-0' : 'ms-auto flex shrink-0'}>
+          {action}
+        </span>
+      )}
     </div>
   )
 }

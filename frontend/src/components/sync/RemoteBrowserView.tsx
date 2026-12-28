@@ -1,7 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import RFB from '@novnc/novnc'
-import { ArrowElbowDownLeft, ArrowLineRight, Backspace, Keyboard, X, type Icon } from '@phosphor-icons/react'
+import {
+  ArrowElbowDownLeft,
+  ArrowLineRight,
+  Backspace,
+  Keyboard,
+  X,
+  type Icon,
+} from '@phosphor-icons/react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@astryxdesign/core/Button'
 import { Icon as AstryxIcon } from '@astryxdesign/core/Icon'
@@ -95,7 +102,11 @@ const COARSE_OVERLAY_RIGHT = 'calc(max(0.5rem, env(safe-area-inset-right, 0px)) 
 const MODIFIER_KEYS = new Set(['Control', 'Meta', 'Shift', 'Alt', 'AltGraph'])
 
 /** Keys without a character that a typist sends while the paste is awaited. */
-const NAMED_KEYS: Record<string, number> = { Backspace: KEY_BACKSPACE, Tab: KEY_TAB, Enter: KEY_ENTER }
+const NAMED_KEYS: Record<string, number> = {
+  Backspace: KEY_BACKSPACE,
+  Tab: KEY_TAB,
+  Enter: KEY_ENTER,
+}
 
 /** Ctrl+V, ⌘V on a Mac, with or without Shift. */
 function isPasteShortcut(event: KeyboardEvent): boolean {
@@ -195,7 +206,10 @@ export function RemoteBrowserView({ processId, wsPath }: RemoteBrowserViewProps)
   useEffect(() => {
     const visual = window.visualViewport
     if (!coarse || !visual) return
-    const update = () => setKeyboardInset(Math.max(0, Math.round(window.innerHeight - visual.height - visual.offsetTop)))
+    const update = () =>
+      setKeyboardInset(
+        Math.max(0, Math.round(window.innerHeight - visual.height - visual.offsetTop)),
+      )
     update()
     visual.addEventListener('resize', update)
     visual.addEventListener('scroll', update)
@@ -276,7 +290,8 @@ export function RemoteBrowserView({ processId, wsPath }: RemoteBrowserViewProps)
       } else if (rfbRef.current === null && retryTimer === null) {
         const now = Date.now()
         if (now - lastAttemptAt >= RECONNECT_MAX_MS) flaps = 0
-        const spacing = flaps === 0 ? 0 : Math.min(RECONNECT_MAX_MS, RECONNECT_BASE_MS * 2 ** (flaps - 1))
+        const spacing =
+          flaps === 0 ? 0 : Math.min(RECONNECT_MAX_MS, RECONNECT_BASE_MS * 2 ** (flaps - 1))
         flaps += 1
         const wait = Math.max(0, lastAttemptAt + spacing - now)
         if (wait === 0) {
@@ -382,11 +397,13 @@ export function RemoteBrowserView({ processId, wsPath }: RemoteBrowserViewProps)
     const input = inputRef.current
     if (!input) return
     const onBeforeInput = (event: InputEvent) => {
-      if (!event.cancelable || event.isComposing || event.inputType === 'insertCompositionText') return
+      if (!event.cancelable || event.isComposing || event.inputType === 'insertCompositionText')
+        return
       const rfb = rfbRef.current
       // Cancel only what a branch handles; anything else lands in the input and `onInput` forwards it.
       if (event.inputType === 'deleteContentBackward') rfb?.sendKey(KEY_BACKSPACE)
-      else if (event.inputType === 'insertLineBreak' || event.inputType === 'insertParagraph') rfb?.sendKey(KEY_ENTER)
+      else if (event.inputType === 'insertLineBreak' || event.inputType === 'insertParagraph')
+        rfb?.sendKey(KEY_ENTER)
       else if (event.data) typeText(rfb, event.data)
       else return
       event.preventDefault()
@@ -443,7 +460,7 @@ export function RemoteBrowserView({ processId, wsPath }: RemoteBrowserViewProps)
       event.preventDefault()
       const rfb = rfbRef.current
       const shortcut = (event.ctrlKey || event.metaKey) && !event.altKey
-      if (!shortcut && [...event.key].length === 1) typeText(rfb, event.key)
+      if (!shortcut && Array.from(event.key).length === 1) typeText(rfb, event.key)
       else if (!shortcut && event.key in NAMED_KEYS) rfb?.sendKey(NAMED_KEYS[event.key])
       giveBack()
     }
@@ -501,23 +518,41 @@ export function RemoteBrowserView({ processId, wsPath }: RemoteBrowserViewProps)
         className="touch-none overflow-hidden bg-black"
         style={{ width: viewport.width, height: viewport.height }}
       />
-      <textarea ref={pasteRef} aria-hidden tabIndex={-1} autoComplete="off" spellCheck={false} className="sr-only" />
+      <textarea
+        ref={pasteRef}
+        aria-hidden
+        tabIndex={-1}
+        autoComplete="off"
+        spellCheck={false}
+        className="sr-only"
+      />
       {/* On a phone the dialog's floating Cancel sits top right: the status and the hint stay clear of it. */}
       <div
         className="pointer-events-none absolute inset-x-3 top-3 z-10 flex flex-col items-start gap-2"
-        style={coarse ? { top: COARSE_OVERLAY_TOP, left: COARSE_OVERLAY_LEFT, right: COARSE_OVERLAY_RIGHT } : undefined}
+        style={
+          coarse
+            ? { top: COARSE_OVERLAY_TOP, left: COARSE_OVERLAY_LEFT, right: COARSE_OVERLAY_RIGHT }
+            : undefined
+        }
       >
         {phase !== 'live' && (
-          <span role="status" className="flex items-center gap-2 rounded-full bg-background px-3 py-1.5">
+          <span
+            role="status"
+            className="flex items-center gap-2 rounded-full bg-background px-3 py-1.5"
+          >
             <Spinner size="sm" />
             <Text type="supporting" color="secondary">
-              {phase === 'retrying' ? t('sync.remoteView.reconnecting') : t('sync.remoteView.connecting')}
+              {phase === 'retrying'
+                ? t('sync.remoteView.reconnecting')
+                : t('sync.remoteView.connecting')}
             </Text>
           </span>
         )}
         {showHint && (
-          <div className="pointer-events-auto flex items-center gap-1 rounded-lg border border-border/60 bg-background/95 py-1 pl-3 pr-1">
-            <Text type="supporting" color="secondary">{t('sync.remoteView.hint')}</Text>
+          <div className="pointer-events-auto flex items-center gap-1 rounded-lg border border-border/60 bg-background/95 py-1 pr-1 pl-3">
+            <Text type="supporting" color="secondary">
+              {t('sync.remoteView.hint')}
+            </Text>
             <Button
               label={t('sync.remoteView.hintDismiss')}
               icon={<AstryxIcon icon={X} />}

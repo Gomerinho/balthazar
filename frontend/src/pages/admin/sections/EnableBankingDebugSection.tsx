@@ -36,18 +36,40 @@ function CallDetails({ entry }: { entry: EbCallEntry }) {
   return (
     <div className="flex flex-col gap-4 pb-4">
       <div className="flex flex-col gap-1.5">
-        <Text type="supporting" weight="medium">{t('admin.ebDebug.address')}</Text>
-        <Text type="supporting" className="[overflow-wrap:anywhere]">{entry.url}</Text>
+        <Text type="supporting" weight="medium">
+          {t('admin.ebDebug.address')}
+        </Text>
+        <Text type="supporting" className="[overflow-wrap:anywhere]">
+          {entry.url}
+        </Text>
       </div>
       {entry.requestBody && (
         <div className="flex flex-col gap-1.5">
-          <Text type="supporting" weight="medium">{t('admin.ebDebug.requestBody')}</Text>
-          <CodeBlock code={tryPretty(entry.requestBody)} hasLanguageLabel={false} isWrapped size="sm" width="100%" maxHeight={240} />
+          <Text type="supporting" weight="medium">
+            {t('admin.ebDebug.requestBody')}
+          </Text>
+          <CodeBlock
+            code={tryPretty(entry.requestBody)}
+            hasLanguageLabel={false}
+            isWrapped
+            size="sm"
+            width="100%"
+            maxHeight={240}
+          />
         </div>
       )}
       <div className="flex flex-col gap-1.5">
-        <Text type="supporting" weight="medium">{t('admin.ebDebug.responseBody')}</Text>
-        <CodeBlock code={tryPretty(entry.responseBody)} hasLanguageLabel={false} isWrapped size="sm" width="100%" maxHeight={384} />
+        <Text type="supporting" weight="medium">
+          {t('admin.ebDebug.responseBody')}
+        </Text>
+        <CodeBlock
+          code={tryPretty(entry.responseBody)}
+          hasLanguageLabel={false}
+          isWrapped
+          size="sm"
+          width="100%"
+          maxHeight={384}
+        />
       </div>
     </div>
   )
@@ -86,9 +108,15 @@ function CallRow({
               <Text weight="medium" className="min-w-0 [overflow-wrap:anywhere]">
                 {`${entry.method} ${entry.url.replace(EB_ORIGIN, '')}`}
               </Text>
-              <Badge variant={ok ? 'success' : 'error'} label={String(entry.responseStatus)} className="mt-0.5 shrink-0" />
+              <Badge
+                variant={ok ? 'success' : 'error'}
+                label={String(entry.responseStatus)}
+                className="mt-0.5 shrink-0"
+              />
             </span>
-            <Text type="supporting" color="secondary">{when}</Text>
+            <Text type="supporting" color="secondary">
+              {when}
+            </Text>
           </span>
         }
       >
@@ -153,10 +181,17 @@ function CallLogPanel({ isOpen, onClose }: { isOpen: boolean; onClose: () => voi
     >
       <div className="flex flex-col gap-4">
         {/* Before any call: what follows, and the export, hold the bank's data as it was sent. */}
-        <Banner status="warning" title={t('admin.ebDebug.rawDataTitle')} description={t('admin.ebDebug.rawDataWarning')} role="note" />
+        <Banner
+          status="warning"
+          title={t('admin.ebDebug.rawDataTitle')}
+          description={t('admin.ebDebug.rawDataWarning')}
+          role="note"
+        />
         {isLoading ? (
           <div className="flex flex-col gap-3" aria-busy="true">
-            {[0, 1, 2, 3].map((i) => <Skeleton key={i} height={48} index={i} />)}
+            {[0, 1, 2, 3].map((i) => (
+              <Skeleton key={i} height={48} index={i} />
+            ))}
           </div>
         ) : isError ? (
           <Banner status="error" title={t('admin.ebDebug.loadError')} role="alert" />

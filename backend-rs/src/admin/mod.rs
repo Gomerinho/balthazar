@@ -1,6 +1,6 @@
-//! Admin settings, member MFA and identity resets, the Enable Banking call log, telemetry and the
+//! Admin settings, member MFA and identity resets, the Enable Banking call log and the
 //! instance status (track T1). The typed app_setting accessors other modules read live in
-//! settings (AI provider and concurrency, integration flags) and telemetry (consent).
+//! settings (AI provider and concurrency, integration flags).
 
 pub mod ai;
 pub mod archive;
@@ -8,7 +8,6 @@ pub mod members;
 pub mod recovery;
 pub mod settings;
 pub mod status;
-pub mod telemetry;
 
 use std::collections::VecDeque;
 use std::sync::Mutex;
@@ -30,7 +29,6 @@ const MAX_CALL_LOG_TOTAL_BODY_CHARS: usize = 8 * 1024 * 1024;
 pub struct Runtime {
     pub eb_calls: EnableBankingCallLog,
     pub status: status::Cache,
-    pub telemetry: telemetry::Sends,
     pub ai_http: reqwest::Client,
     pub ai_config_write: tokio::sync::Mutex<()>,
 }
@@ -40,7 +38,6 @@ impl Default for Runtime {
         Self {
             eb_calls: EnableBankingCallLog::default(),
             status: status::Cache::default(),
-            telemetry: telemetry::Sends::default(),
             ai_http: crate::ai::provider::build_http_client(),
             ai_config_write: tokio::sync::Mutex::new(()),
         }
@@ -200,7 +197,7 @@ async fn eb_call_log(
     auth: crate::auth::Auth,
 ) -> crate::error::AppResult<axum::Json<Vec<CallEntry>>> {
     let allowed: std::collections::HashSet<i64> = crate::db::query_scalar::<i64>(
-        "SELECT m.id FROM family_member m \
+        crate::db::sql!("SELECT m.id FROM family_member m \
          WHERE m.id = $1 \
             OR ( \
                 m.is_managed = true \
@@ -209,7 +206,7 @@ async fn eb_call_log(
                     WHERE u.member_id = m.id \
                       AND (u.is_activated = true OR u.role = 'ADMIN' OR trim(u.password_hash) <> '') \
                 ) \
-            )",
+            )"),
     )
     .bind(auth.user.member_id)
     .fetch_all(&state.db)
@@ -233,7 +230,6 @@ pub fn register(routes: &mut Routes) {
             "/api/admin/settings/sync-schedule",
             settings::update_sync_schedule,
         )
-        .put("/api/admin/settings/telemetry", settings::update_telemetry)
         .post(
             "/api/admin/settings/cors/reload-from-env",
             settings::reload_cors_from_env,
@@ -268,9 +264,7 @@ pub fn register(routes: &mut Routes) {
         .delete(
             "/api/admin/members/{memberId}/identities",
             members::unlink_identities,
-        )
-        .get("/api/telemetry/config", telemetry::config)
-        .post("/api/telemetry/tunnel", telemetry::tunnel);
+        );
 }
 
 /// Startup work of the admin module: the break-glass admin recovery.

@@ -1,6 +1,6 @@
 import axios from 'axios'
 
-export type SetupState = 'PENDING_ADMIN' | 'IN_PROGRESS' | 'COMPLETE'
+type SetupState = 'PENDING_ADMIN' | 'IN_PROGRESS' | 'COMPLETE'
 
 export interface SetupSsoInfo {
   enabled: boolean
@@ -97,44 +97,56 @@ const setupClient = axios.create({
 })
 
 /** The connectors set up from Accounts after the wizard: their step only turns them on. */
-export type AcknowledgedIntegration = 'bnp' | 'traderepublic' | 'revolut' | 'finary' | 'boursedirect' | 'fortuneo' | 'lbp'
+export type AcknowledgedIntegration =
+  | 'bnp'
+  | 'traderepublic'
+  | 'revolut'
+  | 'finary'
+  | 'boursedirect'
+  | 'fortuneo'
+  | 'lbp'
 
 export const setupApi = {
-  getStatus: () => setupClient.get<SetupStatus>('/status').then(r => r.data),
+  getStatus: () => setupClient.get<SetupStatus>('/status').then((r) => r.data),
 
   submitAdmin: (body: SetupAdminRequest) =>
-    setupClient.post<SetupAdminResponse>('/admin', body).then(r => r.data),
+    setupClient.post<SetupAdminResponse>('/admin', body).then((r) => r.data),
 
   submitSecurity: (body: SetupSecurityRequest) =>
-    setupClient.post<void>('/security', body).then(r => r.data),
+    setupClient.post<void>('/security', body).then((r) => r.data),
 
   writeEnableBankingConfig: (body: EnableBankingConfigRequest) =>
-    setupClient.post<void>('/integrations/enablebanking/config', body).then(r => r.data),
+    setupClient.post<void>('/integrations/enablebanking/config', body).then((r) => r.data),
 
   generateEnableBankingKeyPair: () =>
-    setupClient.post<EnableBankingKeypairResponse>('/integrations/enablebanking/keypair')
-      .then(r => r.data),
+    setupClient
+      .post<EnableBankingKeypairResponse>('/integrations/enablebanking/keypair')
+      .then((r) => r.data),
 
   importEnableBankingPrivateKey: (body: EnableBankingImportRequest) =>
-    setupClient.post<EnableBankingKeypairResponse>('/integrations/enablebanking/keypair/import', body)
-      .then(r => r.data),
+    setupClient
+      .post<EnableBankingKeypairResponse>('/integrations/enablebanking/keypair/import', body)
+      .then((r) => r.data),
 
   testEnableBanking: () =>
-    setupClient.post<EnableBankingTestResponse>('/integrations/enablebanking/test')
-      .then(r => r.data),
+    setupClient
+      .post<EnableBankingTestResponse>('/integrations/enablebanking/test')
+      .then((r) => r.data),
 
   checkBoursoBankSidecar: () =>
-    setupClient.get<BoursoBankHealthResponse>('/integrations/boursobank/health')
-      .then(r => r.data),
+    setupClient
+      .get<BoursoBankHealthResponse>('/integrations/boursobank/health')
+      .then((r) => r.data),
 
   generateCryptoKey: () =>
-    setupClient.post<CryptoKeyGenerateResponse>('/integrations/crypto/generate-key')
-      .then(r => r.data),
+    setupClient
+      .post<CryptoKeyGenerateResponse>('/integrations/crypto/generate-key')
+      .then((r) => r.data),
 
   acknowledgeIntegration: (key: AcknowledgedIntegration) =>
-    setupClient.post<void>(`/integrations/${key}/acknowledge`).then(r => r.data),
+    setupClient.post<void>(`/integrations/${key}/acknowledge`).then((r) => r.data),
 
-  complete: () => setupClient.post<void>('/complete').then(r => r.data),
+  complete: () => setupClient.post<void>('/complete').then((r) => r.data),
 
   /**
    * Stages an encrypted archive; the server then restarts to apply it (202). The passphrase
@@ -154,9 +166,8 @@ export const setupApi = {
         signal,
         // Let the browser write the multipart boundary.
         headers: { 'Content-Type': undefined },
-        onUploadProgress: event => onUploadProgress?.(event.progress ?? 0),
+        onUploadProgress: (event) => onUploadProgress?.(event.progress ?? 0),
       })
-      .then(r => r.data)
+      .then((r) => r.data)
   },
-
 }

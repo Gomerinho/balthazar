@@ -1,4 +1,4 @@
-import { ChartTooltipContent, type ChartConfig } from '@/components/ui/chart'
+import { ChartTooltipContent, type ChartConfig } from '@/components/shared/chart'
 import { useMoney } from '@/hooks/use-money'
 import { cn } from '@/lib/utils'
 
@@ -46,11 +46,11 @@ export function MoneyChartTooltip({
               style={{ '--color-bg': color, '--color-border': color } as React.CSSProperties}
             />
             <div className="flex flex-1 items-center justify-between gap-2 leading-none">
-              <span className="text-muted-foreground">
-                {config[name as string]?.label ?? name}
-              </span>
+              <span className="text-muted-foreground">{config[name as string]?.label ?? name}</span>
               <span className="font-mono font-medium text-foreground tabular-nums">
-                {isUnknown?.(String(name), item?.payload) ? '\u2014' : money.amount(Number(value), currency)}
+                {isUnknown?.(String(name), item?.payload)
+                  ? '\u2014'
+                  : money.amount(Number(value), currency)}
               </span>
             </div>
           </>

@@ -46,9 +46,10 @@ export function LifeContractSection({ account }: { account: Account }) {
   const openedAt = account.openedAt ?? null
   const taxDate = openedAt ? anniversary(openedAt, TAX_ADVANTAGE_YEARS) : null
   const net = contract.netInvestedEur
-  const schedule = contract.scheduledPaymentEur != null && contract.scheduledPaymentCadence != null
-    ? { amount: contract.scheduledPaymentEur, cadence: contract.scheduledPaymentCadence }
-    : null
+  const schedule =
+    contract.scheduledPaymentEur != null && contract.scheduledPaymentCadence != null
+      ? { amount: contract.scheduledPaymentEur, cadence: contract.scheduledPaymentCadence }
+      : null
 
   return (
     // Laid out as the other facts of an account page (a loan, an SCPI): one fact a line.
@@ -56,20 +57,39 @@ export function LifeContractSection({ account }: { account: Account }) {
       <Heading level={2}>{t('accounts.lifeContract.title')}</Heading>
       <FactTable className="mt-4">
         {openedAt && (
-          <FactRow label={t('accounts.lifeContract.openedAt')} value={formatLocalDate(openedAt, locale)} />
+          <FactRow
+            label={t('accounts.lifeContract.openedAt')}
+            value={formatLocalDate(openedAt, locale)}
+          />
         )}
         {taxDate && (
-          <FactRow label={t('accounts.lifeContract.taxAdvantageFrom')} value={formatLocalDate(taxDate, locale)} />
+          <FactRow
+            label={t('accounts.lifeContract.taxAdvantageFrom')}
+            value={formatLocalDate(taxDate, locale)}
+          />
         )}
         {contract.paidInEur != null && (
-          <FactRow label={t('accounts.lifeContract.paidIn')} value={<CurrencyDisplay value={contract.paidInEur} />} />
+          <FactRow
+            label={t('accounts.lifeContract.paidIn')}
+            value={<CurrencyDisplay value={contract.paidInEur} />}
+          />
         )}
         {net != null && (
-          <FactRow label={t('accounts.lifeContract.netInvested')} value={<CurrencyDisplay value={net} />} />
+          <FactRow
+            label={t('accounts.lifeContract.netInvested')}
+            value={<CurrencyDisplay value={net} />}
+          />
         )}
         {schedule && (
-          <FactRow label={t('accounts.lifeContract.scheduledPayment')} value={<><CurrencyDisplay value={schedule.amount} />
-            {t(CADENCE_SUFFIX_KEY[schedule.cadence])}</>} />
+          <FactRow
+            label={t('accounts.lifeContract.scheduledPayment')}
+            value={
+              <>
+                <CurrencyDisplay value={schedule.amount} />
+                {t(CADENCE_SUFFIX_KEY[schedule.cadence])}
+              </>
+            }
+          />
         )}
       </FactTable>
     </Card>

@@ -113,7 +113,7 @@ pub async fn write(
 ) -> sqlx::Result<()> {
     let mut written: Vec<i64> = Vec::with_capacity(loans.len());
     for loan in loans {
-        let loan_id: i64 = db::query_scalar(
+        let loan_id: i64 = db::query_scalar(db::sql!(
             "INSERT INTO crowdfunding_loan (account_id, provider, product, project_key, name, \
              status, rate_percent, collected_on, maturity_on, invested_eur, capital_repaid_eur, \
              repaid, late, last_synced_at, created_at, updated_at) \
@@ -130,8 +130,8 @@ pub async fn write(
              last_synced_at = CASE WHEN $15 THEN crowdfunding_loan.last_synced_at \
              ELSE EXCLUDED.last_synced_at END, \
              updated_at = EXCLUDED.updated_at \
-             RETURNING id",
-        )
+             RETURNING id"
+        ))
         .bind(account_id)
         .bind(provider.as_str())
         .bind(loan.product.as_str())
@@ -157,17 +157,19 @@ pub async fn write(
         if loan.instalments.is_empty() {
             continue;
         }
-        db::query("DELETE FROM crowdfunding_instalment WHERE loan_id = $1")
-            .bind(loan_id)
-            .execute(&mut *conn)
-            .await?;
+        db::query(db::sql!(
+            "DELETE FROM crowdfunding_instalment WHERE loan_id = $1"
+        ))
+        .bind(loan_id)
+        .execute(&mut *conn)
+        .await?;
         for line in &loan.instalments {
-            db::query(
+            db::query(db::sql!(
                 "INSERT INTO crowdfunding_instalment (loan_id, number, status, paid, due_on, \
                  paid_on, amount_eur, capital_owed_before_eur, capital_eur, interest_eur, \
                  bonus_eur, penalty_eur, extended) \
-                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)",
-            )
+                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)"
+            ))
             .bind(loan_id)
             .bind(line.number)
             .bind(&line.status)
@@ -192,23 +194,28 @@ pub async fn write(
     if loans.iter().all(|loan| loan.instalments.is_empty()) {
         return Ok(());
     }
-    let stored: Vec<i64> =
-        db::query_scalar("SELECT id FROM crowdfunding_loan WHERE account_id = $1")
-            .bind(account_id)
-            .fetch_all(&mut *conn)
-            .await?;
+    let stored: Vec<i64> = db::query_scalar(db::sql!(
+        "SELECT id FROM crowdfunding_loan WHERE account_id = $1"
+    ))
+    .bind(account_id)
+    .fetch_all(&mut *conn)
+    .await?;
     for loan_id in stored.into_iter().filter(|id| !written.contains(id)) {
-        db::query("DELETE FROM crowdfunding_instalment WHERE loan_id = $1 AND paid = $2")
-            .bind(loan_id)
-            .bind(false)
-            .execute(&mut *conn)
-            .await?;
-        db::query("UPDATE crowdfunding_loan SET late = $1, updated_at = $2 WHERE id = $3")
-            .bind(false)
-            .bind(synced_at)
-            .bind(loan_id)
-            .execute(&mut *conn)
-            .await?;
+        db::query(db::sql!(
+            "DELETE FROM crowdfunding_instalment WHERE loan_id = $1 AND paid = $2"
+        ))
+        .bind(loan_id)
+        .bind(false)
+        .execute(&mut *conn)
+        .await?;
+        db::query(db::sql!(
+            "UPDATE crowdfunding_loan SET late = $1, updated_at = $2 WHERE id = $3"
+        ))
+        .bind(false)
+        .bind(synced_at)
+        .bind(loan_id)
+        .execute(&mut *conn)
+        .await?;
     }
     Ok(())
 }

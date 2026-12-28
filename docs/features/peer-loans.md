@@ -368,7 +368,7 @@ not a side effect of a payment.
   reachable. See [accounts-overview.md](./accounts-overview.md#receivables-tab) for why the
   former overview card, which repeated the total, the curve and every row's amount, was
   folded into the page.
-- i18n keys in all four locales (`fr`, `en`, `de`, `es`).
+- i18n keys in both locales (`fr`, `en`, `de`, `es`).
 
 ### Key files
 

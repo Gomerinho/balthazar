@@ -5,7 +5,16 @@ import type { AccountType } from '@/types/api'
  * allocation use the same ones, so a member reads the same words in both places.
  */
 export type AssetGroup =
-  | 'STOCKS' | 'METALS' | 'SAVINGS' | 'CHECKING' | 'CRYPTO' | 'REAL_ESTATE' | 'CROWDFUNDING' | 'RECEIVABLES' | 'DEBTS' | 'OTHER'
+  | 'STOCKS'
+  | 'METALS'
+  | 'SAVINGS'
+  | 'CHECKING'
+  | 'CRYPTO'
+  | 'REAL_ESTATE'
+  | 'CROWDFUNDING'
+  | 'RECEIVABLES'
+  | 'DEBTS'
+  | 'OTHER'
 
 /** Every account type in exactly one group: a `Record` makes a new type fail to compile until filed. */
 export const ASSET_GROUP_OF: Record<AccountType, AssetGroup> = {
@@ -41,7 +50,16 @@ export const ASSET_GROUP_OF: Record<AccountType, AssetGroup> = {
  * order would follow the type list instead, so it is spelled out.
  */
 export const ASSET_GROUP_ORDER: readonly AssetGroup[] = [
-  'CHECKING', 'SAVINGS', 'STOCKS', 'CRYPTO', 'METALS', 'REAL_ESTATE', 'CROWDFUNDING', 'RECEIVABLES', 'OTHER', 'DEBTS',
+  'CHECKING',
+  'SAVINGS',
+  'STOCKS',
+  'CRYPTO',
+  'METALS',
+  'REAL_ESTATE',
+  'CROWDFUNDING',
+  'RECEIVABLES',
+  'OTHER',
+  'DEBTS',
 ]
 
 /** The group's name, as the Accounts page's filter shows it. */

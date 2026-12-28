@@ -15,11 +15,22 @@ import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { CurrencyDisplay } from '@/components/shared/CurrencyDisplay'
 import { EmptyState } from '@/components/shared/EmptyState'
 import { ErrorState } from '@/components/shared/ErrorState'
-import { useDeleteRecurring, useDetectRecurring, useRecurring, useRecurringCalendar } from '@/features/budget/hooks'
+import {
+  useDeleteRecurring,
+  useDetectRecurring,
+  useRecurring,
+  useRecurringCalendar,
+} from '@/features/budget/hooks'
 import { useMoney } from '@/hooks/use-money'
 import { formatBankLabel } from '@/lib/bank-label'
 import { extractErrorMessage, formatApiError } from '@/lib/errors'
-import { formatLocalDate, formatNumber, getLocale, toLocalIsoDate } from '@/lib/utils'
+import {
+  formatLocalDate,
+  formatNumber,
+  getLocale,
+  isoDateInDays,
+  toLocalIsoDate,
+} from '@/lib/utils'
 import type { RecurringOccurrence, RecurringSeries } from '@/types/api'
 import { CardHeader } from '@/components/shared/CardHeader'
 import { FactRow, FactTable } from '@/components/shared/FactTable'
@@ -46,7 +57,11 @@ function RowAlignedAmount({ value }: { value: number }) {
 
 /** A group's name over its rows. Its monthly total is a line of the table above the lists. */
 function GroupHeader({ label }: { label: string }) {
-  return <Text type="label" color="secondary">{label}</Text>
+  return (
+    <Text type="label" color="secondary">
+      {label}
+    </Text>
+  )
 }
 
 /**
@@ -66,7 +81,7 @@ export function RecurringTab() {
 
   const groups = useMemo(() => groupSeries(series ?? []), [series])
   const summary = useMemo(
-    () => recurringSummary(series ?? [], calendar.data ?? [], new Date()),
+    () => recurringSummary(series ?? [], calendar.data ?? []),
     [series, calendar.data],
   )
   const followed = groups.expenses.length + groups.income.length
@@ -88,7 +103,9 @@ export function RecurringTab() {
         <Card padding={5}>
           <CardHeader title={t('budget.recurring.toConfirm')} />
           <List edge="outset" hasDividers>
-            {groups.toConfirm.map((s) => <SuggestionRow key={s.id} series={s} today={today} />)}
+            {groups.toConfirm.map((s) => (
+              <SuggestionRow key={s.id} series={s} today={today} />
+            ))}
           </List>
         </Card>
       )}
@@ -100,21 +117,30 @@ export function RecurringTab() {
             <>
               <MoreMenu
                 label={t('common.moreActions')}
-                items={[{
-                  label: t('budget.recurring.detect'),
-                  icon: <Icon icon={MagnifyingGlass} />,
-                  isDisabled: detect.isPending,
-                  onClick: () => void runDetect(),
-                }]}
+                items={[
+                  {
+                    label: t('budget.recurring.detect'),
+                    icon: <Icon icon={MagnifyingGlass} />,
+                    isDisabled: detect.isPending,
+                    onClick: () => void runDetect(),
+                  },
+                ]}
                 alignment="end"
                 presentation="adaptive"
               />
-              <Button label={t('budget.recurring.add')} icon={<Icon icon={Plus} />} variant="primary" onClick={() => setAdding(true)} />
+              <Button
+                label={t('budget.recurring.add')}
+                icon={<Icon icon={Plus} />}
+                variant="primary"
+                onClick={() => setAdding(true)}
+              />
             </>
           }
         />
         {isLoading && <Skeleton height={160} />}
-        {!isLoading && isError && <ErrorState message={t('budget.recurring.error')} onRetry={() => void refetch()} />}
+        {!isLoading && isError && (
+          <ErrorState message={t('budget.recurring.error')} onRetry={() => void refetch()} />
+        )}
         {ready && followed === 0 && (
           <EmptyState
             className="py-8"
@@ -149,7 +175,9 @@ export function RecurringTab() {
                 hasDividers
                 header={<GroupHeader label={t('budget.recurring.expenses')} />}
               >
-                {groups.expenses.map((s) => <RecurringRow key={s.id} series={s} {...rowProps} />)}
+                {groups.expenses.map((s) => (
+                  <RecurringRow key={s.id} series={s} {...rowProps} />
+                ))}
               </List>
             )}
             {groups.income.length > 0 && (
@@ -158,7 +186,9 @@ export function RecurringTab() {
                 hasDividers
                 header={<GroupHeader label={t('budget.recurring.income')} />}
               >
-                {groups.income.map((s) => <RecurringRow key={s.id} series={s} {...rowProps} />)}
+                {groups.income.map((s) => (
+                  <RecurringRow key={s.id} series={s} {...rowProps} />
+                ))}
               </List>
             )}
           </div>
@@ -170,10 +200,16 @@ export function RecurringTab() {
               <div className="min-w-0 flex-1">
                 <Collapsible
                   defaultIsOpen={false}
-                  trigger={<Text color="secondary">{t('budget.recurring.ignoredCount', { count: groups.ignored.length })}</Text>}
+                  trigger={
+                    <Text color="secondary">
+                      {t('budget.recurring.ignoredCount', { count: groups.ignored.length })}
+                    </Text>
+                  }
                 >
                   <List edge="outset" hasDividers className="pt-1">
-                    {groups.ignored.map((s) => <RecurringRow key={s.id} series={s} {...rowProps} />)}
+                    {groups.ignored.map((s) => (
+                      <RecurringRow key={s.id} series={s} {...rowProps} />
+                    ))}
                   </List>
                 </Collapsible>
               </div>
@@ -197,14 +233,26 @@ export function RecurringTab() {
       />
 
       <RecurringForm open={adding} onOpenChange={setAdding} />
-      <RecurringForm open={editing != null} editing={editing} onOpenChange={(open) => { if (!open) setEditing(null) }} />
+      <RecurringForm
+        open={editing != null}
+        editing={editing}
+        onOpenChange={(open) => {
+          if (!open) setEditing(null)
+        }}
+      />
       <DeleteSeriesDialog series={deleting} onClose={() => setDeleting(null)} />
     </div>
   )
 }
 
 /** The payments and income due in the coming month, by date. */
-function UpcomingCard({ occurrences, isLoading, isError, onRetry, net }: {
+function UpcomingCard({
+  occurrences,
+  isLoading,
+  isError,
+  onRetry,
+  net,
+}: {
   occurrences: readonly RecurringOccurrence[]
   isLoading: boolean
   isError: boolean
@@ -214,9 +262,7 @@ function UpcomingCard({ occurrences, isLoading, isError, onRetry, net }: {
   const { t, i18n } = useTranslation()
   const money = useMoney()
   const language = i18n?.resolvedLanguage ?? i18n?.language ?? getLocale()
-  const end = new Date()
-  end.setDate(end.getDate() + UPCOMING_DAYS)
-  const until = formatLocalDate(toLocalIsoDate(end))
+  const until = formatLocalDate(isoDateInDays(UPCOMING_DAYS))
   // Money in leads with "+", as on the rows; hidden amounts keep their sign hidden too.
   const total = money.hidden || net <= 0 ? money.amount(net) : `+${money.amount(net)}`
 
@@ -224,7 +270,9 @@ function UpcomingCard({ occurrences, isLoading, isError, onRetry, net }: {
     <Card padding={5}>
       <CardHeader title={t('budget.recurring.upcoming')} />
       {isLoading && <Skeleton height={120} />}
-      {!isLoading && isError && <ErrorState message={t('budget.recurring.error')} onRetry={onRetry} />}
+      {!isLoading && isError && (
+        <ErrorState message={t('budget.recurring.error')} onRetry={onRetry} />
+      )}
       {!isLoading && !isError && occurrences.length === 0 && (
         <EmptyState
           className="py-8"
@@ -237,9 +285,10 @@ function UpcomingCard({ occurrences, isLoading, isError, onRetry, net }: {
           {occurrences.map((occ) => {
             const { title } = formatBankLabel(occ.label, language, (key, opts) => t(key, opts))
             // A card statement carries the points it earned, masked with the amounts in privacy mode.
-            const reward = occ.creditCardPayment && occ.rewardPoints != null
-              ? ` · ${money.quantity(formatNumber(occ.rewardPoints))} ${t('accounts.amex.miles')}`
-              : ''
+            const reward =
+              occ.creditCardPayment && occ.rewardPoints != null
+                ? ` · ${money.quantity(formatNumber(occ.rewardPoints))} ${t('accounts.amex.miles')}`
+                : ''
             const full = `${occ.label}${reward}`
             return (
               <ListItem
@@ -253,7 +302,12 @@ function UpcomingCard({ occurrences, isLoading, isError, onRetry, net }: {
                 description={formatLocalDate(occ.dueDate)}
                 endContent={
                   <Text weight="medium" hasTabularNumbers>
-                    <CurrencyDisplay value={occ.expectedAmount} showSign colorBySign="inflow" className="whitespace-nowrap" />
+                    <CurrencyDisplay
+                      value={occ.expectedAmount}
+                      showSign
+                      colorBySign="inflow"
+                      className="whitespace-nowrap"
+                    />
                   </Text>
                 }
               />
@@ -265,7 +319,11 @@ function UpcomingCard({ occurrences, isLoading, isError, onRetry, net }: {
           to open it, in a sentence that also counted the rows and named the end date. */}
       {!isLoading && !isError && occurrences.length > 0 && (
         <FactTable className="mt-3 border-t border-border pt-3">
-          <FactRow id="upcomingTotal" label={t('budget.recurring.upcomingTotal', { date: until })} value={total} />
+          <FactRow
+            id="upcomingTotal"
+            label={t('budget.recurring.upcomingTotal', { date: until })}
+            value={total}
+          />
         </FactTable>
       )}
     </Card>
@@ -273,12 +331,20 @@ function UpcomingCard({ occurrences, isLoading, isError, onRetry, net }: {
 }
 
 /** Deleting cannot be taken back, so it asks first; the dialog stays open on a failure. */
-function DeleteSeriesDialog({ series, onClose }: { series: RecurringSeries | null; onClose: () => void }) {
+function DeleteSeriesDialog({
+  series,
+  onClose,
+}: {
+  series: RecurringSeries | null
+  onClose: () => void
+}) {
   const { t, i18n } = useTranslation()
   const remove = useDeleteRecurring()
   const [error, setError] = useState<string | null>(null)
   const language = i18n?.resolvedLanguage ?? i18n?.language ?? getLocale()
-  const name = series ? formatBankLabel(series.label, language, (key, opts) => t(key, opts)).title : ''
+  const name = series
+    ? formatBankLabel(series.label, language, (key, opts) => t(key, opts)).title
+    : ''
 
   async function handleConfirm() {
     if (!series) return
@@ -303,9 +369,13 @@ function DeleteSeriesDialog({ series, onClose }: { series: RecurringSeries | nul
       description={t('budget.recurring.deleteDescription', { name })}
       // A detected series comes back as a suggestion at the next sync while its payments go on;
       // ignoring it is what keeps it away.
-      details={series?.confidence != null
-        ? <Text type="supporting" color="secondary">{t('budget.recurring.deleteDetectedHint')}</Text>
-        : undefined}
+      details={
+        series?.confidence != null ? (
+          <Text type="supporting" color="secondary">
+            {t('budget.recurring.deleteDetectedHint')}
+          </Text>
+        ) : undefined
+      }
       confirmLabel={t('common.delete')}
       variant="destructive"
       loading={remove.isPending}

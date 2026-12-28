@@ -28,7 +28,9 @@ export function EBStep4Redirect({ onNext, onBack }: Props) {
 
   return (
     <EBSubstepShell current={2} total={5}>
-      <SetupHeader title={t('setup.enablebanking.redirect.title')}>{t('setup.enablebanking.redirect.body')}</SetupHeader>
+      <SetupHeader title={t('setup.enablebanking.redirect.title')}>
+        {t('setup.enablebanking.redirect.body')}
+      </SetupHeader>
 
       <div className="flex flex-col gap-2">
         <Text weight="medium">{t('setup.enablebanking.redirect.uriLabel')}</Text>
@@ -37,7 +39,9 @@ export function EBStep4Redirect({ onNext, onBack }: Props) {
 
       <Card padding={4}>
         <div className="flex flex-col gap-3">
-          <h2 className="text-base font-semibold">{t('setup.enablebanking.redirect.checklistTitle')}</h2>
+          <h2 className="text-base font-semibold">
+            {t('setup.enablebanking.redirect.checklistTitle')}
+          </h2>
           <ul className="flex list-disc flex-col gap-2 pl-5 text-sm text-muted-foreground">
             <li>{t('setup.enablebanking.redirect.environment')}</li>
             <li>{t('setup.enablebanking.redirect.name')}</li>
@@ -46,8 +50,12 @@ export function EBStep4Redirect({ onNext, onBack }: Props) {
             <li>
               {t('setup.enablebanking.redirect.policyUrls')}
               <span className="mt-1 flex flex-wrap gap-x-4 gap-y-1">
-                <Link href={`${REPOSITORY}/SECURITY.md`} isExternalLink type="supporting">SECURITY.md</Link>
-                <Link href={`${REPOSITORY}/LICENSE`} isExternalLink type="supporting">LICENSE</Link>
+                <Link href={`${REPOSITORY}/SECURITY.md`} isExternalLink type="supporting">
+                  SECURITY.md
+                </Link>
+                <Link href={`${REPOSITORY}/LICENSE`} isExternalLink type="supporting">
+                  LICENSE
+                </Link>
               </span>
             </li>
             <li>{t('setup.enablebanking.redirect.keyMethod')}</li>
@@ -68,7 +76,11 @@ export function EBStep4Redirect({ onNext, onBack }: Props) {
 
       <EBStepActions>
         <Button label={t('setup.enablebanking.back')} variant="secondary" onClick={onBack} />
-        <Button label={t('setup.enablebanking.redirect.addedCta')} variant="primary" onClick={onNext} />
+        <Button
+          label={t('setup.enablebanking.redirect.addedCta')}
+          variant="primary"
+          onClick={onNext}
+        />
       </EBStepActions>
     </EBSubstepShell>
   )

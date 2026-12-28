@@ -317,16 +317,11 @@ pub struct Config {
     pub sso: SsoConfig,
     pub enablebanking: EnableBankingConfig,
     pub sidecars: HashMap<&'static str, String>,
-    /// APP_NATIVE_SIDECARS, true by default: the 5 pure-HTTP bank connectors run in-process
-    /// (`native://<service>`). `false` sends them back to their Python sidecars for one release.
-    pub native_sidecars: bool,
     /// APP_SIDECAR_API_KEY (app.sidecar.api-key), trimmed; None when blank.
     pub sidecar_api_key: Option<String>,
     pub mcp_enabled: bool,
     pub mcp_protocol: crate::mcp::ProtocolMode,
     pub mcp_keep_alive_interval: String,
-    pub telemetry_dsn: String,
-    pub telemetry_environment: String,
     pub valuation_enabled: bool,
     pub cerema_api_url: String,
     pub insee_api_url: String,
@@ -494,22 +489,12 @@ pub const NATIVE_SIDECAR_URLS: &[(&str, &str, &str)] = &[
     ),
 ];
 
-/// Sidecars with built-in native Rust implementations, used unless `APP_NATIVE_SIDECARS=false`
-/// or an explicit `<BANK>_AUTH_URL` says otherwise.
-pub const NATIVE_SIDECAR_SERVICES: &[&str] = &[
-    "bourso-auth",
-    "cic-auth",
-    "cmes-auth",
-    "degiro-auth",
-    "natixis-auth",
-];
-
 /// Sidecars that exist only in-process (no container, no row in sidecars.tsv), with the URL
 /// variable that may still point them elsewhere (tests point it at a wiremock sidecar).
 pub const NATIVE_ONLY_SIDECAR_SERVICES: &[(&str, &str)] = &[("linxea-auth", "LINXEA_AUTH_URL")];
 
 /// Sidecar compose service name, its URL variable, the production default and the dev default:
-/// the rows of sidecars.tsv, which the Helm chart check and the workflow tests read too.
+/// the rows of sidecars.tsv.
 pub fn sidecars() -> impl Iterator<Item = [&'static str; 4]> {
     include_str!("sidecars.tsv")
         .lines()
@@ -709,14 +694,10 @@ impl Config {
             None => proxy_ip.map_or(TrustedProxies::None, TrustedProxies::Exact),
         };
 
-        let native_sidecars = bool_or(env, "APP_NATIVE_SIDECARS", true)?;
         let sidecars = sidecars()
             .map(|[name, var, prod, dev_url]| {
                 let value = match env.get(var) {
                     Some(v) => v.to_owned(),
-                    None if native_sidecars && NATIVE_SIDECAR_SERVICES.contains(&name) => {
-                        format!("native://{name}")
-                    }
                     None => (if dev { dev_url } else { prod }).to_owned(),
                 };
                 (name, value)
@@ -845,14 +826,11 @@ impl Config {
                     .to_owned(),
             },
             sidecars,
-            native_sidecars,
             sidecar_api_key: env.non_blank("APP_SIDECAR_API_KEY"),
             mcp_enabled: bool_or(env, "MCP_ENABLED", true)?,
             mcp_protocol: crate::mcp::ProtocolMode::parse(env.or("MCP_PROTOCOL", "AUTO"))
                 .map_err(invalid)?,
             mcp_keep_alive_interval: env.or("MCP_KEEP_ALIVE_INTERVAL", "60s").to_owned(),
-            telemetry_dsn: env.or("APP_TELEMETRY_DSN", "").to_owned(),
-            telemetry_environment: env.or("APP_TELEMETRY_ENVIRONMENT", "production").to_owned(),
             valuation_enabled: bool_or(env, "VALUATION_ENABLED", true)?,
             cerema_api_url: env
                 .or("CEREMA_API_URL", "https://apidf-preprod.cerema.fr")

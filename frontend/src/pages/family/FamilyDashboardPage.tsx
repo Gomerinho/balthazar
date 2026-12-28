@@ -79,7 +79,9 @@ function NetWorthCard({ total, accounts }: { total: number; accounts: number }) 
         {/* What the figure adds up sits behind the info icon, as on the home page's net worth;
             an empty household keeps its line in view, since it says what to do. */}
         <div className="flex items-center gap-1.5">
-          <Text type="label" color="secondary">{t('family.dashboard.sharedNetWorth')}</Text>
+          <Text type="label" color="secondary">
+            {t('family.dashboard.sharedNetWorth')}
+          </Text>
           {accounts > 0 && (
             <InfoTip
               label={t('family.dashboard.sharedNetWorth')}
@@ -87,7 +89,9 @@ function NetWorthCard({ total, accounts }: { total: number; accounts: number }) 
             />
           )}
         </div>
-        <Text type="display-1" weight="semibold" hasTabularNumbers>{money.amount(total)}</Text>
+        <Text type="display-1" weight="semibold" hasTabularNumbers>
+          {money.amount(total)}
+        </Text>
         {accounts === 0 && <Text color="secondary">{t('family.dashboard.netWorthEmpty')}</Text>}
       </div>
     </Card>
@@ -108,7 +112,11 @@ function SharedAccountsCard({ accounts }: { accounts: SharedAccountInfo[] }) {
           {accounts.map((account) => (
             <ListItem
               key={account.id}
-              label={<Text weight="medium" className="break-words">{account.name}</Text>}
+              label={
+                <Text weight="medium" className="break-words">
+                  {account.name}
+                </Text>
+              }
               description={`${t(accountTypeLabelKey(account.type))} · ${account.ownerName}`}
               endContent={
                 <span className="flex flex-col items-end">
@@ -117,7 +125,12 @@ function SharedAccountsCard({ accounts }: { accounts: SharedAccountInfo[] }) {
                   </Text>
                   {/* An account kept in another currency also says what it holds in it. */}
                   {account.currency !== money.currency && (
-                    <Text type="supporting" color="secondary" hasTabularNumbers className="whitespace-nowrap">
+                    <Text
+                      type="supporting"
+                      color="secondary"
+                      hasTabularNumbers
+                      className="whitespace-nowrap"
+                    >
                       {money.amount(account.balance, account.currency)}
                     </Text>
                   )}
@@ -143,9 +156,13 @@ function SharedGoalsSection({ goals }: { goals: SharedGoalInfo[] }) {
   }
   return (
     <section className="flex flex-col gap-3" aria-labelledby="family-goals">
-      <Heading level={2} id="family-goals">{t('family.dashboard.sharedGoals')}</Heading>
+      <Heading level={2} id="family-goals">
+        {t('family.dashboard.sharedGoals')}
+      </Heading>
       <div className="grid gap-4 md:grid-cols-2">
-        {goals.map((goal) => <SharedGoalCard key={goal.id} goal={goal} />)}
+        {goals.map((goal) => (
+          <SharedGoalCard key={goal.id} goal={goal} />
+        ))}
       </div>
     </section>
   )
@@ -169,19 +186,27 @@ function SharedGoalCard({ goal }: { goal: SharedGoalInfo }) {
     <Card padding={5} height="100%">
       <div className="flex flex-col gap-3">
         <div className="flex flex-col gap-0.5">
-          <Heading level={3} className="break-words">{goal.name}</Heading>
-          <Text type="supporting" color="secondary">{t('family.dashboard.goalOwner', { name: goal.ownerName })}</Text>
+          <Heading level={3} className="break-words">
+            {goal.name}
+          </Heading>
+          <Text type="supporting" color="secondary">
+            {t('family.dashboard.goalOwner', { name: goal.ownerName })}
+          </Text>
         </div>
         <div>
           <div className="flex items-baseline justify-between gap-3">
             <span className="flex min-w-0 flex-wrap items-baseline gap-x-2">
-              <Text type="display-3" weight="semibold" hasTabularNumbers>{whole(goal.currentTotal)}</Text>
+              <Text type="display-3" weight="semibold" hasTabularNumbers>
+                {whole(goal.currentTotal)}
+              </Text>
               <Text color="secondary" hasTabularNumbers>
                 {t('family.dashboard.goalOf', { target: whole(goal.targetAmount) })}
               </Text>
             </span>
             {/* A share, so it survives privacy mode when the amounts beside it do not. */}
-            <Text color="secondary" hasTabularNumbers>{formatPercent(percent, { fractionDigits: 0 })}</Text>
+            <Text color="secondary" hasTabularNumbers>
+              {formatPercent(percent, { fractionDigits: 0 })}
+            </Text>
           </div>
           <div className="mt-3">
             <ProgressBar
@@ -193,12 +218,20 @@ function SharedGoalCard({ goal }: { goal: SharedGoalInfo }) {
         </div>
         {showsContributions && (
           <div className="flex flex-col gap-1.5 border-t border-border pt-3">
-            <Text type="label" color="secondary">{t('family.dashboard.contributions')}</Text>
+            <Text type="label" color="secondary">
+              {t('family.dashboard.contributions')}
+            </Text>
             <dl className="flex flex-col gap-1">
               {goal.contributions.map((c) => (
                 <div key={c.memberName} className="flex items-baseline justify-between gap-3">
-                  <dt className="min-w-0 break-words"><Text>{c.memberName}</Text></dt>
-                  <dd><Text weight="medium" hasTabularNumbers className="whitespace-nowrap">{whole(c.amount)}</Text></dd>
+                  <dt className="min-w-0 break-words">
+                    <Text>{c.memberName}</Text>
+                  </dt>
+                  <dd>
+                    <Text weight="medium" hasTabularNumbers className="whitespace-nowrap">
+                      {whole(c.amount)}
+                    </Text>
+                  </dd>
                 </div>
               ))}
             </dl>

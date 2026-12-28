@@ -48,17 +48,34 @@ const UNLISTED_COUNTRY = 'XU'
 
 /** The countries the breakdown already knows how to name, ISO 3166-1 alpha-2. */
 const COUNTRY_KEYS = [
-  'US', 'FR', 'DE', 'GB', 'NL', 'CH', 'IE', 'LU', 'BE', 'ES', 'IT', 'SE', 'DK', 'FI', 'NO',
-  'CA', 'JP', 'CN', 'HK', 'KR', 'TW', 'IN', 'SG', 'AU', 'BR',
+  'US',
+  'FR',
+  'DE',
+  'GB',
+  'NL',
+  'CH',
+  'IE',
+  'LU',
+  'BE',
+  'ES',
+  'IT',
+  'SE',
+  'DK',
+  'FI',
+  'NO',
+  'CA',
+  'JP',
+  'CN',
+  'HK',
+  'KR',
+  'TW',
+  'IN',
+  'SG',
+  'AU',
+  'BR',
 ] as const
 
-const TIER_KEYS: WealthTier[] = [
-  'SAFETY_NET',
-  'REAL_ESTATE',
-  'EQUITY',
-  'CRYPTO',
-  'ALTERNATIVE',
-]
+const TIER_KEYS: WealthTier[] = ['SAFETY_NET', 'REAL_ESTATE', 'EQUITY', 'CRYPTO', 'ALTERNATIVE']
 
 /**
  * "Let Picsou decide": the field keeps no override and follows the data sources. A Selector's
@@ -69,7 +86,8 @@ const INHERIT = 'inherit'
 const fromChoice = (value: string) => (value === INHERIT ? null : value)
 
 /** Cancel and Save side by side from 640 px; stacked at full width below, Save on top. */
-const FOOTER_ROW = 'flex flex-col-reverse gap-3 sm:flex-row sm:justify-end [&>*]:w-full sm:[&>*]:w-auto'
+const FOOTER_ROW =
+  'flex flex-col-reverse gap-3 sm:flex-row sm:justify-end [&>*]:w-full sm:[&>*]:w-auto'
 
 /** A field, then what the sources found or why to change it, in small grey text under it. */
 function ClassificationField({
@@ -99,7 +117,11 @@ function ClassificationField({
         value={value}
         onChange={onChange}
       />
-      {hint && <Text type="supporting" color="secondary">{hint}</Text>}
+      {hint && (
+        <Text type="supporting" color="secondary">
+          {hint}
+        </Text>
+      )}
     </div>
   )
 }
@@ -147,7 +169,10 @@ function ClassificationForm({
   // The unlisted choice sits apart from the real sectors and regions, as a different kind of answer.
   const sectorOptions: SelectorOptionType[] = [
     inherit,
-    ...SECTOR_KEYS.map((key) => ({ value: key, label: t(`holdings.insight.sectorNames.${key}`, key) })),
+    ...SECTOR_KEYS.map((key) => ({
+      value: key,
+      label: t(`holdings.insight.sectorNames.${key}`, key),
+    })),
     { type: 'divider' },
     { value: UNLISTED_SECTOR, label: t(`holdings.insight.sectorNames.${UNLISTED_SECTOR}`) },
   ]
@@ -185,18 +210,28 @@ function ClassificationForm({
               value={sector}
               options={sectorOptions}
               onChange={setSector}
-              hint={inferredSector
-                ? inferredHint(t(`holdings.insight.sectorNames.${inferredSector}`, inferredSector), current.inferredSectorFrom)
-                : undefined}
+              hint={
+                inferredSector
+                  ? inferredHint(
+                      t(`holdings.insight.sectorNames.${inferredSector}`, inferredSector),
+                      current.inferredSectorFrom,
+                    )
+                  : undefined
+              }
             />
             <ClassificationField
               label={t('analysis.classification.country')}
               value={country}
               options={countryOptions}
               onChange={setCountry}
-              hint={inferredCountry
-                ? inferredHint(translateCountryName(t, inferredCountry, language), current.inferredCountryFrom)
-                : undefined}
+              hint={
+                inferredCountry
+                  ? inferredHint(
+                      translateCountryName(t, inferredCountry, language),
+                      current.inferredCountryFrom,
+                    )
+                  : undefined
+              }
             />
             <ClassificationField
               label={t('analysis.classification.tier')}
@@ -211,8 +246,19 @@ function ClassificationForm({
       footer={
         <LayoutFooter>
           <div className={FOOTER_ROW}>
-            <Button label={t('common.cancel')} variant="secondary" onClick={onClose} className="picsou-touch-hit" />
-            <Button label={t('common.save')} variant="primary" onClick={submit} isLoading={saving} className="picsou-touch-hit" />
+            <Button
+              label={t('common.cancel')}
+              variant="secondary"
+              onClick={onClose}
+              className="picsou-touch-hit"
+            />
+            <Button
+              label={t('common.save')}
+              variant="primary"
+              onClick={submit}
+              isLoading={saving}
+              className="picsou-touch-hit"
+            />
           </div>
         </LayoutFooter>
       }
@@ -261,14 +307,18 @@ export function HoldingClassificationModal({
     <DialogHeader
       title={t('analysis.classification.title')}
       subtitle={name && name !== ticker ? `${name} · ${ticker}` : (ticker ?? undefined)}
-      onOpenChange={(next) => { if (!next) handleClose() }}
+      onOpenChange={(next) => {
+        if (!next) handleClose()
+      }}
     />
   )
 
   return (
     <Dialog
       isOpen={open}
-      onOpenChange={(next) => { if (!next) handleClose() }}
+      onOpenChange={(next) => {
+        if (!next) handleClose()
+      }}
       width={480}
       padding={6}
       purpose="form"
@@ -278,14 +328,28 @@ export function HoldingClassificationModal({
           header={header}
           content={
             <LayoutContent>
-              <Banner status="error" title={extractErrorMessage(current.error, t('common.error'))} role="alert" />
+              <Banner
+                status="error"
+                title={extractErrorMessage(current.error, t('common.error'))}
+                role="alert"
+              />
             </LayoutContent>
           }
           footer={
             <LayoutFooter>
               <div className={FOOTER_ROW}>
-                <Button label={t('common.close')} variant="secondary" onClick={handleClose} className="picsou-touch-hit" />
-                <Button label={t('common.retry')} variant="primary" onClick={() => void current.refetch()} className="picsou-touch-hit" />
+                <Button
+                  label={t('common.close')}
+                  variant="secondary"
+                  onClick={handleClose}
+                  className="picsou-touch-hit"
+                />
+                <Button
+                  label={t('common.retry')}
+                  variant="primary"
+                  onClick={() => void current.refetch()}
+                  className="picsou-touch-hit"
+                />
               </div>
             </LayoutFooter>
           }

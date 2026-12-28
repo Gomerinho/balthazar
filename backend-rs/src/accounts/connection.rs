@@ -67,8 +67,8 @@ struct ScpiLinks {
 
 async fn scpi_links(db: impl DbExec<'_>, member_id: i64) -> sqlx::Result<ScpiLinks> {
     let rows: Vec<(i64, bool, bool)> = db::query_as(
-        "SELECT p.account_id, p.corum_fund_code IS NOT NULL, p.louve_fund_code IS NOT NULL FROM scpi_position p \
-         JOIN account a ON a.id = p.account_id AND a.deleted_at IS NULL WHERE a.member_id = $1",
+        db::sql!("SELECT p.account_id, p.corum_fund_code IS NOT NULL, p.louve_fund_code IS NOT NULL FROM scpi_position p \
+         JOIN account a ON a.id = p.account_id AND a.deleted_at IS NULL WHERE a.member_id = $1"),
     )
     .bind(member_id)
     .fetch_all(db)
@@ -195,9 +195,9 @@ async fn label(
         K::Wallet => {
             let wallet: Option<(Option<String>, String)> =
                 match connection.discriminator.parse::<i64>() {
-                    Ok(id) => db::query_as(
-                        "SELECT label, chain FROM wallet_address WHERE id = $1 AND member_id = $2",
-                    )
+                    Ok(id) => db::query_as(db::sql!(
+                        "SELECT label, chain FROM wallet_address WHERE id = $1 AND member_id = $2"
+                    ))
                     .bind(id)
                     .bind(member_id)
                     .fetch_optional(db)
@@ -238,9 +238,9 @@ async fn label(
         K::EnableBanking => {
             let name: Option<Option<String>> =
                 match connection.discriminator.parse::<i64>() {
-                    Ok(id) => db::query_scalar(
-                        "SELECT institution_name FROM requisition WHERE id = $1 AND member_id = $2",
-                    )
+                    Ok(id) => db::query_scalar(db::sql!(
+                        "SELECT institution_name FROM requisition WHERE id = $1 AND member_id = $2"
+                    ))
                     .bind(id)
                     .bind(member_id)
                     .fetch_optional(db)
@@ -378,12 +378,14 @@ pub async fn delete_account_with_impact(
         let connection_label = label(&mut tx, &connection, &account, member_id).await?;
         let removed = if connection.kind == ConnectionKind::EnableBanking {
             if let Ok(requisition) = connection.discriminator.parse::<i64>() {
-                db::query("DELETE FROM requisition WHERE id = $1 AND member_id = $2")
-                    .bind(requisition)
-                    .bind(member_id)
-                    .execute(&mut tx)
-                    .await?
-                    .rows_affected()
+                db::query(db::sql!(
+                    "DELETE FROM requisition WHERE id = $1 AND member_id = $2"
+                ))
+                .bind(requisition)
+                .bind(member_id)
+                .execute(&mut tx)
+                .await?
+                .rows_affected()
                     > 0
             } else {
                 false
@@ -425,22 +427,28 @@ pub(crate) async fn soft_delete(
     // the account of a fund it has not seen: detach and tombstone the funds.
     detach_scpi_funds(&mut *conn, account.id, member_id, now).await?;
     // ON DELETE SET NULL never fires on a soft delete.
-    db::query("UPDATE debt SET linked_account_id = NULL WHERE linked_account_id = $1")
-        .bind(account.id)
-        .execute(&mut *conn)
-        .await?;
-    db::query("UPDATE peer_loan_terms SET linked_account_id = NULL WHERE linked_account_id = $1")
-        .bind(account.id)
-        .execute(&mut *conn)
-        .await?;
+    db::query(db::sql!(
+        "UPDATE debt SET linked_account_id = NULL WHERE linked_account_id = $1"
+    ))
+    .bind(account.id)
+    .execute(&mut *conn)
+    .await?;
+    db::query(db::sql!(
+        "UPDATE peer_loan_terms SET linked_account_id = NULL WHERE linked_account_id = $1"
+    ))
+    .bind(account.id)
+    .execute(&mut *conn)
+    .await?;
     // deleted_at is a TIMESTAMP without zone, written as Hibernate writes an Instant there: the
     // wall-clock time of the JVM zone, which TimeZoneConfig pins to app.timezone.
-    db::query("UPDATE account SET deleted_at = $2, updated_at = $3 WHERE id = $1")
-        .bind(account.id)
-        .bind(now.with_timezone(&zone).naive_local())
-        .bind(now)
-        .execute(&mut *conn)
-        .await?;
+    db::query(db::sql!(
+        "UPDATE account SET deleted_at = $2, updated_at = $3 WHERE id = $1"
+    ))
+    .bind(account.id)
+    .bind(now.with_timezone(&zone).naive_local())
+    .bind(now)
+    .execute(&mut *conn)
+    .await?;
     Ok(())
 }
 
@@ -464,9 +472,9 @@ async fn wallet_address_exists<'e>(
     id: i64,
     member_id: i64,
 ) -> AppResult<bool> {
-    Ok(crate::db::query_scalar(
-        "SELECT EXISTS(SELECT 1 FROM wallet_address WHERE id = $1 AND member_id = $2)",
-    )
+    Ok(crate::db::query_scalar(db::sql!(
+        "SELECT EXISTS(SELECT 1 FROM wallet_address WHERE id = $1 AND member_id = $2)"
+    ))
     .bind(id)
     .bind(member_id)
     .fetch_one(db)

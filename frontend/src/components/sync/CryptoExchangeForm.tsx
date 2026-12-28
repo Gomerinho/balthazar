@@ -6,12 +6,20 @@ import { Icon } from '@astryxdesign/core/Icon'
 import { Selector } from '@astryxdesign/core/Selector'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import type { ExchangeType } from '@/types/api'
-import { SUPPORTED_EXCHANGES, exchangeRequiresApiPassphrase, exchangeRequiresApiSecret } from '@/types/api'
+import {
+  SUPPORTED_EXCHANGES,
+  exchangeRequiresApiPassphrase,
+  exchangeRequiresApiSecret,
+} from '@/types/api'
 import { useAddCryptoExchange } from '@/features/sync/hooks'
 import { useNativeFieldError } from '@/hooks/use-native-field-error'
 import { EXCHANGE_NAMES } from '@/features/sync/crypto-names'
 import { extractErrorMessage, formatApiError, getErrorCode, okxErrorKey } from '@/lib/errors'
-import { EXCHANGE_API_KEY_MAX_LENGTH, EXCHANGE_API_PASSPHRASE_MAX_LENGTH, EXCHANGE_API_SECRET_MAX_LENGTH } from '@/lib/constants'
+import {
+  EXCHANGE_API_KEY_MAX_LENGTH,
+  EXCHANGE_API_PASSPHRASE_MAX_LENGTH,
+  EXCHANGE_API_SECRET_MAX_LENGTH,
+} from '@/lib/constants'
 import { ConnectorErrorCard } from './ConnectorDiagnostic'
 
 interface CryptoExchangeFormProps {
@@ -31,7 +39,11 @@ function required(maxLength: number): Record<string, unknown> {
 }
 
 /** An API credential: never offered for saving, never corrected, kept as typed. */
-const CREDENTIAL_TRAITS = { autoComplete: 'off', autoCapitalize: 'none', hasSpellCheck: false } as const
+const CREDENTIAL_TRAITS = {
+  autoComplete: 'off',
+  autoCapitalize: 'none',
+  hasSpellCheck: false,
+} as const
 
 export function CryptoExchangeForm({ onSuccess, onCancel, variant }: CryptoExchangeFormProps) {
   const { t } = useTranslation()
@@ -54,7 +66,8 @@ export function CryptoExchangeForm({ onSuccess, onCancel, variant }: CryptoExcha
   const addMutation = useAddCryptoExchange()
   const requiresSecret = exchangeRequiresApiSecret(exchangeType)
   const requiresPassphrase = exchangeRequiresApiPassphrase(exchangeType)
-  const regions = SUPPORTED_EXCHANGES.find(exchange => exchange.type === exchangeType)?.regions ?? []
+  const regions =
+    SUPPORTED_EXCHANGES.find((exchange) => exchange.type === exchangeType)?.regions ?? []
   const requiresRegion = regions.length > 0
   const needsRegion = requiresRegion && !regions.includes(region)
 
@@ -100,8 +113,14 @@ export function CryptoExchangeForm({ onSuccess, onCancel, variant }: CryptoExcha
           }
           const fallbackKey = requiresPassphrase
             ? 'common.error'
-            : requiresSecret ? 'sync.exchanges.connectError' : 'sync.exchanges.connectErrorKeyOnly'
-          setError(modal ? formatApiError(err, t, fallbackKey) : extractErrorMessage(err) || t(fallbackKey))
+            : requiresSecret
+              ? 'sync.exchanges.connectError'
+              : 'sync.exchanges.connectErrorKeyOnly'
+          setError(
+            modal
+              ? formatApiError(err, t, fallbackKey)
+              : extractErrorMessage(err) || t(fallbackKey),
+          )
         },
       },
     )
@@ -127,7 +146,10 @@ export function CryptoExchangeForm({ onSuccess, onCancel, variant }: CryptoExcha
       <Selector
         id="exchange-type"
         label={t('sync.exchanges.type')}
-        options={SUPPORTED_EXCHANGES.map(({ type }) => ({ value: type, label: EXCHANGE_NAMES[type] }))}
+        options={SUPPORTED_EXCHANGES.map(({ type }) => ({
+          value: type,
+          label: EXCHANGE_NAMES[type],
+        }))}
         value={exchangeType}
         onChange={(value) => selectExchange(value as ExchangeType)}
         presentation="adaptive"
@@ -138,9 +160,11 @@ export function CryptoExchangeForm({ onSuccess, onCancel, variant }: CryptoExcha
         <Selector
           id="exchange-region"
           label={t('sync.exchanges.region')}
-          description={t(exchangeType === 'OKX' ? 'sync.exchanges.okxRegionHelp' : 'sync.exchanges.regionHelp')}
+          description={t(
+            exchangeType === 'OKX' ? 'sync.exchanges.okxRegionHelp' : 'sync.exchanges.regionHelp',
+          )}
           placeholder={t('sync.exchanges.regionPlaceholder')}
-          options={regions.map(code => ({
+          options={regions.map((code) => ({
             value: code,
             label: t(`sync.exchanges.regions.${code}`, { defaultValue: code }),
           }))}
@@ -148,7 +172,11 @@ export function CryptoExchangeForm({ onSuccess, onCancel, variant }: CryptoExcha
           onChange={setRegion}
           // No "required" marker, as on every other field here: a press of Connect without a
           // region says it under the list.
-          status={regionAttempted && needsRegion ? { type: 'error', message: t('sync.field.chooseOne') } : undefined}
+          status={
+            regionAttempted && needsRegion
+              ? { type: 'error', message: t('sync.field.chooseOne') }
+              : undefined
+          }
           presentation="adaptive"
           width="100%"
         />
@@ -160,7 +188,9 @@ export function CryptoExchangeForm({ onSuccess, onCancel, variant }: CryptoExcha
         {...apiKeyCheck.fieldProps}
         id="exchange-api-key"
         label={t('sync.exchanges.apiKey')}
-        description={!requiresSecret && !requiresPassphrase ? t('sync.exchanges.apiKeyOnly') : undefined}
+        description={
+          !requiresSecret && !requiresPassphrase ? t('sync.exchanges.apiKeyOnly') : undefined
+        }
         status={apiKeyCheck.message ? { type: 'error', message: apiKeyCheck.message } : undefined}
         value={apiKey}
         onChange={(value) => {
@@ -183,7 +213,9 @@ export function CryptoExchangeForm({ onSuccess, onCancel, variant }: CryptoExcha
               id="exchange-api-secret"
               type={showSecret ? 'text' : 'password'}
               label={t('sync.exchanges.apiSecret')}
-              status={secretCheck.message ? { type: 'error', message: secretCheck.message } : undefined}
+              status={
+                secretCheck.message ? { type: 'error', message: secretCheck.message } : undefined
+              }
               value={apiSecret}
               onChange={(value) => {
                 secretCheck.clear()
@@ -211,7 +243,11 @@ export function CryptoExchangeForm({ onSuccess, onCancel, variant }: CryptoExcha
           id="exchange-api-passphrase"
           type="password"
           label={t('sync.exchanges.apiPassphrase')}
-          status={passphraseCheck.message ? { type: 'error', message: passphraseCheck.message } : undefined}
+          status={
+            passphraseCheck.message
+              ? { type: 'error', message: passphraseCheck.message }
+              : undefined
+          }
           value={apiPassphrase}
           onChange={(value) => {
             passphraseCheck.clear()
@@ -220,7 +256,9 @@ export function CryptoExchangeForm({ onSuccess, onCancel, variant }: CryptoExcha
         />
       )}
 
-      {modal ? connect : (
+      {modal ? (
+        connect
+      ) : (
         <div className="flex flex-wrap gap-2">
           {connect}
           <Button type="button" label={t('common.cancel')} variant="secondary" onClick={onCancel} />

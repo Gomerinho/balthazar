@@ -6,7 +6,11 @@ import { Dialog } from '@astryxdesign/core/Dialog'
 import { Step, Stepper } from '@astryxdesign/core/Stepper'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { DialogActions, DialogLayout } from '@/components/shared/DialogForm'
-import { useCreateAccount, useRefreshValuation, useUpdateRealEstateMetadata } from '@/features/accounts/hooks'
+import {
+  useCreateAccount,
+  useRefreshValuation,
+  useUpdateRealEstateMetadata,
+} from '@/features/accounts/hooks'
 import { formatApiError } from '@/lib/errors'
 import {
   PropertyCategoryField,
@@ -37,7 +41,17 @@ const NAME_MAX = 100
 /** The fields each step checks before moving on; the others wait for their own step. */
 const STEP_FIELDS: readonly (readonly (keyof PropertyDraft)[])[] = [
   [],
-  ['address', 'postalCode', 'city', 'surfaceArea', 'landArea', 'rooms', 'bedrooms', 'bathrooms', 'floorNumber'],
+  [
+    'address',
+    'postalCode',
+    'city',
+    'surfaceArea',
+    'landArea',
+    'rooms',
+    'bedrooms',
+    'bathrooms',
+    'floorNumber',
+  ],
   ['purchasePrice', 'notaryFees', 'agencyFees', 'worksCost'],
 ]
 
@@ -132,7 +146,7 @@ function AddPropertyForm({ onClose }: { onClose: () => void }) {
       // not hold the dialog open.
       if (isEstimable(draft.propertyType)) refreshValuation.mutate(accountId)
       onClose()
-      navigate(`/accounts/${accountId}`)
+      void navigate(`/accounts/${accountId}`)
     } catch (err) {
       setError(formatApiError(err, t, 'property.add.error'))
     }
@@ -148,7 +162,9 @@ function AddPropertyForm({ onClose }: { onClose: () => void }) {
       // cards, whose first radio stands for it.
       const form = event.currentTarget
       requestAnimationFrame(() =>
-        form.querySelector<HTMLElement>('[aria-invalid="true"], [data-invalid="true"] input')?.focus(),
+        form
+          .querySelector<HTMLElement>('[aria-invalid="true"], [data-invalid="true"] input')
+          ?.focus(),
       )
       return
     }
@@ -187,7 +203,12 @@ function AddPropertyForm({ onClose }: { onClose: () => void }) {
       >
         {/* gap-2: on a phone the steps fold into bars over the current step's name, which Astryx
             sets flush against them; the gap only exists in that folded layout. */}
-        <Stepper activeStep={step} label={t('property.add.progress')} density="compact" className="gap-2">
+        <Stepper
+          activeStep={step}
+          label={t('property.add.progress')}
+          density="compact"
+          className="gap-2"
+        >
           <Step step={0} label={t('property.add.steps.kind')} />
           <Step step={1} label={t('property.add.steps.place')} />
           <Step step={2} label={t('property.add.steps.cost')} />
@@ -195,7 +216,12 @@ function AddPropertyForm({ onClose }: { onClose: () => void }) {
 
         {step === 0 && (
           <>
-            <PropertyKindField draft={draft} onChange={change} errors={errors} idPrefix={idPrefix} />
+            <PropertyKindField
+              draft={draft}
+              onChange={change}
+              errors={errors}
+              idPrefix={idPrefix}
+            />
             <PropertyCategoryField draft={draft} onChange={change} errors={errors} />
             <TextInput
               label={t('property.add.name')}

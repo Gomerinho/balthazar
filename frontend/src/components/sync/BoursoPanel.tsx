@@ -1,13 +1,18 @@
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useRef, useState } from 'react'
 import { Bank, DeviceMobile, QrCode } from '@phosphor-icons/react'
-import { useTranslation } from "react-i18next"
-import { Text } from "@astryxdesign/core/Text"
+import { useTranslation } from 'react-i18next'
+import { Text } from '@astryxdesign/core/Text'
 import {
-  ConnectorField, ConnectorNote, ConnectorSection, ConnectorSessionActions, ConnectorStatus, ConnectorSubmit,
+  ConnectorField,
+  ConnectorNote,
+  ConnectorSection,
+  ConnectorSessionActions,
+  ConnectorStatus,
+  ConnectorSubmit,
   ConnectorWaiting,
-} from "./ConnectorControls"
-import { ConfirmDialog } from "@/components/shared/ConfirmDialog"
-import { ConnectorErrorCard } from "./ConnectorDiagnostic"
+} from './ConnectorControls'
+import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
+import { ConnectorErrorCard } from './ConnectorDiagnostic'
 import {
   useBoursoQrCode,
   useProviderClear,
@@ -15,10 +20,10 @@ import {
   useProviderInitiate,
   useProviderStatus,
   useProviderSync,
-} from "@/features/sync/hooks"
-import { extractTypedErrorCode } from "@/lib/connector-report"
-import { useSidecarErrors } from "@/features/sync/sidecar-errors"
-import { formatDate } from "@/lib/utils"
+} from '@/features/sync/hooks'
+import { extractTypedErrorCode } from '@/lib/connector-report'
+import { useSidecarErrors } from '@/features/sync/sidecar-errors'
+import { formatDate } from '@/lib/utils'
 
 /**
  * There is no OTP state: BoursoBank's app validation is the only second factor
@@ -26,35 +31,42 @@ import { formatDate } from "@/lib/utils"
  * user approves the push on their phone. An SMS or e-mail prompt comes back as
  * `MFA_TYPE_UNSUPPORTED` instead of a form we cannot honour.
  */
-type AuthState = "IDLE" | "AWAITING_APP" | "ERROR"
+type AuthState = 'IDLE' | 'AWAITING_APP' | 'ERROR'
 
 interface BoursoPanelProps {
   onConnected?: () => void
 }
 export function BoursoPanel({ onConnected }: BoursoPanelProps = {}) {
   const { t } = useTranslation()
-  const [authState, setAuthState] = useState<AuthState>("IDLE")
+  const [authState, setAuthState] = useState<AuthState>('IDLE')
   const [processId, setProcessId] = useState<string | null>(null)
-  const [customerId, setCustomerId] = useState("")
-  const [password, setPassword] = useState("")
+  const [customerId, setCustomerId] = useState('')
+  const [password, setPassword] = useState('')
   const [confirmingDisconnect, setConfirmingDisconnect] = useState(false)
   const notifyConnectedOnSuccess = useRef(false)
 
-  const status = useProviderStatus("bourso")
-  const initiate = useProviderInitiate("bourso")
-  const complete = useProviderComplete("bourso")
-  const sync = useProviderSync("bourso")
-  const logout = useProviderClear("bourso")
+  const status = useProviderStatus('bourso')
+  const initiate = useProviderInitiate('bourso')
+  const complete = useProviderComplete('bourso')
+  const sync = useProviderSync('bourso')
+  const logout = useProviderClear('bourso')
   const { mutate: completeMutate } = complete
-  const qrCode = useBoursoQrCode(authState === "AWAITING_APP" ? processId : null).data?.qrCodeDataUri
+  const qrCode = useBoursoQrCode(authState === 'AWAITING_APP' ? processId : null).data
+    ?.qrCodeDataUri
 
   const {
-    error, setError, formatSyncError, formatError,
-    statusError, visibleError, visibleErrorCode, canReportError,
-  } = useSidecarErrors("sync.bourso", status)
+    error,
+    setError,
+    formatSyncError,
+    formatError,
+    statusError,
+    visibleError,
+    visibleErrorCode,
+    canReportError,
+  } = useSidecarErrors('sync.bourso', status)
 
   const resetAuth = () => {
-    setAuthState("IDLE")
+    setAuthState('IDLE')
     setProcessId(null)
   }
 
@@ -67,9 +79,9 @@ export function BoursoPanel({ onConnected }: BoursoPanelProps = {}) {
         onSuccess: (result) => {
           notifyConnectedOnSuccess.current = true
           resetAuth()
-          setCustomerId("")
-          setPassword("")
-          if (result.syncStatus === "SUCCESS") {
+          setCustomerId('')
+          setPassword('')
+          if (result.syncStatus === 'SUCCESS') {
             notifyConnectedOnSuccess.current = false
             onConnected?.()
           } else {
@@ -78,9 +90,9 @@ export function BoursoPanel({ onConnected }: BoursoPanelProps = {}) {
         },
         onError: (value) => {
           setError(formatError(value), extractTypedErrorCode(value))
-          setAuthState("ERROR")
+          setAuthState('ERROR')
         },
-      }
+      },
     )
   }
 
@@ -88,35 +100,46 @@ export function BoursoPanel({ onConnected }: BoursoPanelProps = {}) {
   if (confirmingDisconnect && !connected && !logout.isPending) {
     setConfirmingDisconnect(false)
   }
-  const syncStatus = status.data?.syncStatus ?? "IDLE"
+  const syncStatus = status.data?.syncStatus ?? 'IDLE'
   // What the last sync left out, shown while the session is active and that sync succeeded.
-  const skipped = connected && syncStatus === "SUCCESS" ? (status.data?.skipped ?? []) : []
-  const unreadable = skipped.filter((entry) => entry.kind !== "THIRD_PARTY")
+  const skipped = connected && syncStatus === 'SUCCESS' ? (status.data?.skipped ?? []) : []
+  const unreadable = skipped.filter((entry) => entry.kind !== 'THIRD_PARTY')
   const thirdPartyCount = skipped.length - unreadable.length
-  const isSyncing = syncStatus === "QUEUED" || syncStatus === "RUNNING"
+  const isSyncing = syncStatus === 'QUEUED' || syncStatus === 'RUNNING'
   const requestingSync = sync.isPending || isSyncing
 
   useEffect(() => {
-    if (syncStatus !== "SUCCESS" || !notifyConnectedOnSuccess.current) return
+    if (syncStatus !== 'SUCCESS' || !notifyConnectedOnSuccess.current) return
     notifyConnectedOnSuccess.current = false
     onConnected?.()
   }, [onConnected, syncStatus])
 
-  if (status.isLoading) return <Text type="supporting" color="secondary">{t("common.loading")}</Text>
+  if (status.isLoading)
+    return (
+      <Text type="supporting" color="secondary">
+        {t('common.loading')}
+      </Text>
+    )
 
   return (
     <div className="flex flex-col gap-6">
-      <ConnectorStatus connected={connected} activeLabel={t("sync.bourso.sessionActive")} scope={t("sync.bourso.scope")}>
+      <ConnectorStatus
+        connected={connected}
+        activeLabel={t('sync.bourso.sessionActive')}
+        scope={t('sync.bourso.scope')}
+      >
         {isSyncing && (
-          <ConnectorNote>{syncStatus === "QUEUED" ? t("sync.bourso.queued") : t("sync.bourso.syncing")}</ConnectorNote>
+          <ConnectorNote>
+            {syncStatus === 'QUEUED' ? t('sync.bourso.queued') : t('sync.bourso.syncing')}
+          </ConnectorNote>
         )}
-        {syncStatus === "SUCCESS" && status.data?.lastSyncCompletedAt && (
+        {syncStatus === 'SUCCESS' && status.data?.lastSyncCompletedAt && (
           <ConnectorNote tone="success">
-            {t("sync.bourso.syncSuccess")}
+            {t('sync.bourso.syncSuccess')}
             {skipped.length > 0 && (
               <span className="text-muted-foreground">
-                {" "}
-                {t("sync.bourso.skipped.count", { count: skipped.length })}
+                {' '}
+                {t('sync.bourso.skipped.count', { count: skipped.length })}
               </span>
             )}
           </ConnectorNote>
@@ -127,37 +150,43 @@ export function BoursoPanel({ onConnected }: BoursoPanelProps = {}) {
         <ConnectorErrorCard
           message={visibleError}
           code={visibleErrorCode}
-          connectorId={canReportError ? "bourso" : undefined}
-          onRetry={error || statusError ? () => {
-            setError(null)
-            resetAuth()
-            if (statusError) void status.refetch()
-          } : undefined}
+          connectorId={canReportError ? 'bourso' : undefined}
+          onRetry={
+            error || statusError
+              ? () => {
+                  setError(null)
+                  resetAuth()
+                  if (statusError) void status.refetch()
+                }
+              : undefined
+          }
         />
       )}
 
       {skipped.length > 0 && (
         <ConnectorSection className="gap-2">
-          <Text weight="medium">{t("sync.bourso.skipped.title")}</Text>
+          <Text weight="medium">{t('sync.bourso.skipped.title')}</Text>
           <ul className="flex flex-col gap-1">
             {unreadable.map((entry, index) => (
               <li key={index}>
                 <Text type="supporting" color="secondary">
                   {entry.accountName && entry.lastSyncedAt
-                    ? t("sync.bourso.skipped.account", {
+                    ? t('sync.bourso.skipped.account', {
                         name: entry.accountName,
                         date: formatDate(entry.lastSyncedAt),
                       })
-                    : t(entry.kind === "PER_UNREADABLE"
-                        ? "sync.bourso.skipped.perNew"
-                        : "sync.bourso.skipped.accountNew")}
+                    : t(
+                        entry.kind === 'PER_UNREADABLE'
+                          ? 'sync.bourso.skipped.perNew'
+                          : 'sync.bourso.skipped.accountNew',
+                      )}
                 </Text>
               </li>
             ))}
             {thirdPartyCount > 0 && (
               <li>
                 <Text type="supporting" color="secondary">
-                  {t("sync.bourso.skipped.thirdParty", { count: thirdPartyCount })}
+                  {t('sync.bourso.skipped.thirdParty', { count: thirdPartyCount })}
                 </Text>
               </li>
             )}
@@ -185,9 +214,9 @@ export function BoursoPanel({ onConnected }: BoursoPanelProps = {}) {
         onOpenChange={(open) => {
           if (!open && !logout.isPending) setConfirmingDisconnect(false)
         }}
-        title={t("sync.bourso.clearSession")}
-        description={t("sync.disconnectSessionConfirm")}
-        confirmLabel={t("sync.bourso.clearSession")}
+        title={t('sync.bourso.clearSession')}
+        description={t('sync.disconnectSessionConfirm')}
+        confirmLabel={t('sync.bourso.clearSession')}
         variant="destructive"
         loading={logout.isPending}
         onConfirm={() => {
@@ -206,7 +235,7 @@ export function BoursoPanel({ onConnected }: BoursoPanelProps = {}) {
         }}
       />
 
-      {!connected && authState === "IDLE" && (
+      {!connected && authState === 'IDLE' && (
         <form
           className="flex flex-col gap-4"
           onSubmit={(event) => {
@@ -216,59 +245,70 @@ export function BoursoPanel({ onConnected }: BoursoPanelProps = {}) {
               { customerId, password },
               {
                 onSuccess: (result) => {
-                  setPassword("")
+                  setPassword('')
                   if (result.mfaRequired) {
                     if (!result.processId) {
-                      setError(t("sync.bourso.errors.formatChanged"), "UPSTREAM_FORMAT_CHANGED")
-                      setAuthState("ERROR")
+                      setError(t('sync.bourso.errors.formatChanged'), 'UPSTREAM_FORMAT_CHANGED')
+                      setAuthState('ERROR')
                       return
                     }
                     // Nothing to type: hold the completion request open while
                     // the user approves the push in the BoursoBank app.
-                    setAuthState("AWAITING_APP")
+                    setAuthState('AWAITING_APP')
                     awaitAppValidation(result.processId)
                     return
                   }
                   notifyConnectedOnSuccess.current = true
-                  setCustomerId("")
-                  setAuthState("IDLE")
+                  setCustomerId('')
+                  setAuthState('IDLE')
                   void status.refetch()
                 },
                 onError: (value) => {
-                  setPassword("")
+                  setPassword('')
                   setError(formatError(value), extractTypedErrorCode(value))
-                  setAuthState("ERROR")
+                  setAuthState('ERROR')
                 },
-              }
+              },
             )
           }}
         >
           <ConnectorField
-            id="bourso-customer-id" kind="login" format="digits" icon={Bank} label={t("sync.bourso.customerId")}
-            value={customerId} onChange={setCustomerId}
+            id="bourso-customer-id"
+            kind="login"
+            format="digits"
+            icon={Bank}
+            label={t('sync.bourso.customerId')}
+            value={customerId}
+            onChange={setCustomerId}
           />
           {/* The bank's virtual keyboard can only encode digits. */}
           <ConnectorField
-            id="bourso-password" kind="password" format="digits" label={t("sync.bourso.password")}
-            value={password} onChange={setPassword}
+            id="bourso-password"
+            kind="password"
+            format="digits"
+            label={t('sync.bourso.password')}
+            value={password}
+            onChange={setPassword}
           />
           <ConnectorSubmit
-            busy={initiate.isPending} label={t("sync.bourso.connect")} busyLabel={t("sync.bourso.connecting")}
+            busy={initiate.isPending}
+            label={t('sync.bourso.connect')}
+            busyLabel={t('sync.bourso.connecting')}
           />
         </form>
       )}
 
-      {!connected && authState === "AWAITING_APP" && (
+      {!connected && authState === 'AWAITING_APP' && (
         <ConnectorWaiting
           icon={qrCode ? QrCode : DeviceMobile}
-          title={qrCode ? t("sync.bourso.qrCodePrompt") : t("sync.bourso.appValidationPrompt")}
-          hint={qrCode ? t("sync.bourso.qrCodeHint") : t("sync.bourso.appValidationHint")}
+          title={qrCode ? t('sync.bourso.qrCodePrompt') : t('sync.bourso.appValidationPrompt')}
+          hint={qrCode ? t('sync.bourso.qrCodeHint') : t('sync.bourso.appValidationHint')}
         >
           {/* White under the code in both themes: the app reads dark on light. */}
           {qrCode && (
             <img
               src={qrCode}
-              alt={t("sync.bourso.qrCodeAlt")}
+              alt={t('sync.bourso.qrCodeAlt')}
               className="mt-3 size-48 rounded-lg border border-border bg-white p-2 sm:size-56"
             />
           )}

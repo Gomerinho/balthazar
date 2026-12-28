@@ -51,10 +51,19 @@ function YearSummary({ flow }: { flow: CashflowFlowResponse }) {
     <dl className="flex flex-wrap gap-x-6 gap-y-1">
       {parts.map((part) => (
         <div key={part.key} className="flex items-baseline gap-1.5">
-          <dt><Text type="supporting" color="secondary">{part.label}</Text></dt>
+          <dt>
+            <Text type="supporting" color="secondary">
+              {part.label}
+            </Text>
+          </dt>
           <dd>
             <Text weight="medium" hasTabularNumbers>
-              <CurrencyDisplay value={part.value} showSign={part.signed} colorBySign={part.signed ? 'inflow' : undefined} className="whitespace-nowrap" />
+              <CurrencyDisplay
+                value={part.value}
+                showSign={part.signed}
+                colorBySign={part.signed ? 'inflow' : undefined}
+                className="whitespace-nowrap"
+              />
             </Text>
           </dd>
         </div>
@@ -112,7 +121,14 @@ function buildDisplay(categories: CategorySpend[]): DisplayItem[] {
     }
     let g = groups.get(row.parentId)
     if (!g) {
-      g = { parentId: row.parentId, parentName: row.parentName, parentColor: row.parentColor, children: [], amount: 0, count: 0 }
+      g = {
+        parentId: row.parentId,
+        parentName: row.parentName,
+        parentColor: row.parentColor,
+        children: [],
+        amount: 0,
+        count: 0,
+      }
       groups.set(row.parentId, g)
     }
     g.children.push(row)
@@ -121,7 +137,11 @@ function buildDisplay(categories: CategorySpend[]): DisplayItem[] {
   }
   return [
     ...standalone.map((row): DisplayItem => ({ kind: 'leaf', amount: row.amount, row })),
-    ...[...groups.values()].map((group): DisplayItem => ({ kind: 'group', amount: group.amount, group })),
+    ...[...groups.values()].map((group): DisplayItem => ({
+      kind: 'group',
+      amount: group.amount,
+      group,
+    })),
   ].sort((a, b) => b.amount - a.amount)
 }
 
@@ -183,8 +203,8 @@ export function SpendingSection() {
         <ErrorState
           message={t('budget.flow.error')}
           onRetry={() => {
-            flow.refetch()
-            breakdown.refetch()
+            void flow.refetch()
+            void breakdown.refetch()
           }}
         />
       )}
@@ -205,7 +225,9 @@ export function SpendingSection() {
           />
           <div className="-mx-3 flex flex-col gap-0.5">
             {breakdown.data.categories.length === 0 ? (
-              <Text color="secondary" className="px-3 py-6 text-center">{t('budget.flow.breakdownEmpty')}</Text>
+              <Text color="secondary" className="px-3 py-6 text-center">
+                {t('budget.flow.breakdownEmpty')}
+              </Text>
             ) : (
               buildDisplay(breakdown.data.categories).map((item) =>
                 item.kind === 'leaf' ? (
@@ -265,7 +287,9 @@ export function SpendingSection() {
                 </div>
               )}
               {!hasFlow || !displayedFlow ? (
-                <Text color="secondary" className="py-6 text-center">{t('budget.flow.empty')}</Text>
+                <Text color="secondary" className="py-6 text-center">
+                  {t('budget.flow.empty')}
+                </Text>
               ) : (
                 <CashflowSankey flow={displayedFlow} />
               )}

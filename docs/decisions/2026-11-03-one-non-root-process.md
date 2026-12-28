@@ -6,7 +6,7 @@
 ## Context
 
 The app image ran nginx and the JVM under supervisord, started by a shell entrypoint, all as root.
-After [Spring serves the SPA](./2026-11-03-spring-serves-the-spa.md) and
+After Spring serves the SPA and
 `SecretBootstrap`, nginx only forwarded requests and the entrypoint only wrote its trusted-proxy
 snippet. Issue #342 aims at one process with no root.
 

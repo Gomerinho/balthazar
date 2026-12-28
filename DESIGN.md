@@ -176,9 +176,9 @@ In dark mode the same logic holds, on navy rather than black: the page is `#0B19
 ## 5. Components
 
 ### Buttons, Badges, Cards, Inputs
-Shape, sizing and variants are defined in `frontend/src/components/ui/{button,badge,card,input}.tsx`. The design intent:
+Shape, sizing and variants come from Astryx and its theme (`frontend/src/astryx/theme.ts`). The design intent:
 - **Radius ladder:** controls (buttons, inputs) are `rounded-lg`, badges `rounded-md`, cards one step rounder at `rounded-xl`. Cards sit rounder than the controls they hold.
-- **Primary** (the main action) is gold with navy ink, `--cta`, and settles to `--cta-hover`. The shadcn button and Astryx's primary button share both tokens. Secondary, outline and ghost share the same height, radius and motion as Primary.
+- **Primary** (the main action) is gold with navy ink, `--cta`, and settles to `--cta-hover`. Secondary, outline and ghost share the same height, radius and motion as Primary.
 - **Press feedback** is a subtle 4% scale, the "posé et vivant" gesture. Buttons that open a popover do not scale, since the click opens rather than commits.
 - **Destructive** is a tinted red (`bg-destructive/10`), not a solid red: the danger is legible without shouting.
 - **Cards** are flat: a hairline `border border-border/60` defines the edge, no shadow at rest. Titles use `cn-card-title` per the Small-Bold Rule.

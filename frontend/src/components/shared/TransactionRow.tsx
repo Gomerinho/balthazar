@@ -23,7 +23,14 @@ interface TransactionRowProps {
  * a budget-neutral row carries a badge to say it stays out of the budget: "in contract" for a
  * CORUM Life operation, "not in budget" for any other.
  */
-export const TransactionRow = memo(function TransactionRow({ transaction: tx, logoUrlFor, onClick, index = 0, accountProvider, hideAccount = false }: TransactionRowProps) {
+export const TransactionRow = memo(function TransactionRow({
+  transaction: tx,
+  logoUrlFor,
+  onClick,
+  index = 0,
+  accountProvider,
+  hideAccount = false,
+}: TransactionRowProps) {
   const { t } = useTranslation()
   const corum = isCorumLifeOperation(tx, accountProvider)
   const label = corum
@@ -47,35 +54,29 @@ export const TransactionRow = memo(function TransactionRow({ transaction: tx, lo
         index % 2 === 0 ? 'bg-muted/20' : 'bg-transparent',
       )}
     >
-      <div className="min-w-0 flex-1 flex items-center gap-3">
-        <MerchantAvatar
-          label={label}
-          logoUrl={logoUrlFor?.(tx.merchantBrandId)}
-          size="sm"
-        />
+      <div className="flex min-w-0 flex-1 items-center gap-3">
+        <MerchantAvatar label={label} logoUrl={logoUrlFor?.(tx.merchantBrandId)} size="sm" />
         <div className="min-w-0">
           <div className="flex items-center gap-2">
             {/* Two lines before it is cut: on a phone, one cut "Prélèvement American Express"
                 to "Prélèvement Ame…", and a merchant must be read whole to be recognised. */}
-            <p className="line-clamp-2 break-words text-sm font-medium">
-              {label}
-            </p>
+            <p className="line-clamp-2 text-sm font-medium break-words">{label}</p>
             {tx.budgetNeutral && (
               <span
                 title={t(`accounts.${badge}Hint`)}
-                className="rounded-md bg-muted px-2 py-0.5 text-xs text-muted-foreground shrink-0"
+                className="shrink-0 rounded-md bg-muted px-2 py-0.5 text-xs text-muted-foreground"
               >
                 {t(`accounts.${badge}`)}
               </span>
             )}
             {tx.isManual && (
-              <span className="rounded-md bg-muted px-2 py-0.5 text-xs text-muted-foreground shrink-0">
+              <span className="shrink-0 rounded-md bg-muted px-2 py-0.5 text-xs text-muted-foreground">
                 {t('accounts.manual')}
               </span>
             )}
           </div>
           {((!hideAccount && tx.accountName) || tx.category) && (
-            <p className="text-xs text-muted-foreground py-0.5">
+            <p className="py-0.5 text-xs text-muted-foreground">
               {[hideAccount ? null : tx.accountName, tx.category].filter(Boolean).join(', ')}
             </p>
           )}
@@ -86,7 +87,7 @@ export const TransactionRow = memo(function TransactionRow({ transaction: tx, lo
         currency={tx.nativeCurrency}
         showSign
         colorBySign="inflow"
-        className="ml-4 shrink-0 text-base font-semibold tabular-nums text-foreground"
+        className="ml-4 shrink-0 text-base font-semibold text-foreground tabular-nums"
       />
     </div>
   )

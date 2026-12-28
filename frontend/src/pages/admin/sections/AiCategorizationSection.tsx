@@ -33,14 +33,63 @@ interface ProviderSpec {
 }
 
 const PROVIDERS: readonly ProviderSpec[] = [
-  { value: 'anthropic', label: 'Anthropic', baseUrl: 'https://api.anthropic.com', model: 'claude-haiku-5-5', maxConcurrency: 8, apiKey: 'required' },
-  { value: 'openai', label: 'OpenAI', baseUrl: 'https://api.openai.com', model: 'gpt-4o-mini', maxConcurrency: 8, apiKey: 'required' },
-  { value: 'gemini', label: 'Google Gemini', baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai', model: 'gemini-flash-latest', maxConcurrency: 4, apiKey: 'required' },
-  { value: 'mistral', label: 'Mistral', baseUrl: 'https://api.mistral.ai', model: 'mistral-small-latest', maxConcurrency: 4, apiKey: 'required' },
-  { value: 'openrouter', label: 'OpenRouter', baseUrl: 'https://openrouter.ai/api', model: 'anthropic/claude-3.5-haiku', maxConcurrency: 8, apiKey: 'required' },
+  {
+    value: 'anthropic',
+    label: 'Anthropic',
+    baseUrl: 'https://api.anthropic.com',
+    model: 'claude-haiku-5-5',
+    maxConcurrency: 8,
+    apiKey: 'required',
+  },
+  {
+    value: 'openai',
+    label: 'OpenAI',
+    baseUrl: 'https://api.openai.com',
+    model: 'gpt-4o-mini',
+    maxConcurrency: 8,
+    apiKey: 'required',
+  },
+  {
+    value: 'gemini',
+    label: 'Google Gemini',
+    baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai',
+    model: 'gemini-flash-latest',
+    maxConcurrency: 4,
+    apiKey: 'required',
+  },
+  {
+    value: 'mistral',
+    label: 'Mistral',
+    baseUrl: 'https://api.mistral.ai',
+    model: 'mistral-small-latest',
+    maxConcurrency: 4,
+    apiKey: 'required',
+  },
+  {
+    value: 'openrouter',
+    label: 'OpenRouter',
+    baseUrl: 'https://openrouter.ai/api',
+    model: 'anthropic/claude-3.5-haiku',
+    maxConcurrency: 8,
+    apiKey: 'required',
+  },
   // In Docker the model server is the `ollama` service.
-  { value: 'ollama', label: 'Ollama', baseUrl: 'http://ollama:11434', model: 'qwen3:0.6b', maxConcurrency: 4, apiKey: 'none' },
-  { value: 'custom', labelKey: 'admin.ai.providerCustom', baseUrl: '', model: '', maxConcurrency: 4, apiKey: 'optional' },
+  {
+    value: 'ollama',
+    label: 'Ollama',
+    baseUrl: 'http://ollama:11434',
+    model: 'qwen3:0.6b',
+    maxConcurrency: 4,
+    apiKey: 'none',
+  },
+  {
+    value: 'custom',
+    labelKey: 'admin.ai.providerCustom',
+    baseUrl: '',
+    model: '',
+    maxConcurrency: 4,
+    apiKey: 'optional',
+  },
 ]
 
 const getProviderSpec = (value: string) => PROVIDERS.find((p) => p.value === value)
@@ -136,7 +185,13 @@ export function AiCategorizationSection({ settings }: { settings: AdminAiSetting
 
   async function removeProvider() {
     try {
-      await update.mutateAsync({ provider: 'none', model: '', baseUrl: '', apiKey: '', maxConcurrency: 4 })
+      await update.mutateAsync({
+        provider: 'none',
+        model: '',
+        baseUrl: '',
+        apiKey: '',
+        maxConcurrency: 4,
+      })
     } catch {
       // The confirmation stays open on the error it shows.
       return
@@ -166,7 +221,9 @@ export function AiCategorizationSection({ settings }: { settings: AdminAiSetting
       />
 
       {!isConfigured ? (
-        <Text type="supporting" color="secondary">{t('admin.ai.empty')}</Text>
+        <Text type="supporting" color="secondary">
+          {t('admin.ai.empty')}
+        </Text>
       ) : (
         <div className="flex flex-col gap-4">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
@@ -194,7 +251,12 @@ export function AiCategorizationSection({ settings }: { settings: AdminAiSetting
                 label={t('admin.ai.test')}
                 isLoading={testAi.isPending}
                 onClick={() =>
-                  testAi.mutate({ provider: settings.provider, model: settings.model, baseUrl: settings.baseUrl, apiKey: '' })
+                  testAi.mutate({
+                    provider: settings.provider,
+                    model: settings.model,
+                    baseUrl: settings.baseUrl,
+                    apiKey: '',
+                  })
                 }
               />
               {/* Kept together so the bin never wraps onto a line of its own on a phone. */}
@@ -290,9 +352,18 @@ function ProviderForm({ settings, onClose }: { settings: AdminAiSettings; onClos
 
   function requestModelList(provider: string, baseUrl: string, apiKey: string, force = false) {
     if (!canFetchModelsFor(provider, baseUrl, apiKey)) return
-    const payload = { provider, baseUrl: baseUrl.trim(), apiKey: provider === 'ollama' ? '' : apiKey }
+    const payload = {
+      provider,
+      baseUrl: baseUrl.trim(),
+      apiKey: provider === 'ollama' ? '' : apiKey,
+    }
     const requestKey = `${payload.provider}\0${payload.baseUrl}\0${payload.apiKey}`
-    if (!force && lastModelsKey.current === requestKey && (listModels.isPending || listModels.data?.ok)) return
+    if (
+      !force &&
+      lastModelsKey.current === requestKey &&
+      (listModels.isPending || listModels.data?.ok)
+    )
+      return
     lastModelsKey.current = requestKey
     listModels.mutate(payload)
   }
@@ -337,7 +408,8 @@ function ProviderForm({ settings, onClose }: { settings: AdminAiSettings; onClos
     const custom = values.provider === 'custom'
     if (custom && !values.baseUrl.trim()) found.baseUrl = t('admin.ai.baseUrlRequired')
     if (custom && !values.model.trim()) found.model = t('admin.ai.modelRequired')
-    if (spec?.apiKey === 'required' && !keyKept && !values.apiKey.trim()) found.apiKey = t('admin.ai.apiKeyRequired')
+    if (spec?.apiKey === 'required' && !keyKept && !values.apiKey.trim())
+      found.apiKey = t('admin.ai.apiKeyRequired')
     // The number of requests at once needs no check: its field keeps a whole number from 1 to 16.
     return found
   }
@@ -365,7 +437,11 @@ function ProviderForm({ settings, onClose }: { settings: AdminAiSettings; onClos
   }
 
   // Addresses and model names: no capitals, corrections or spell-check underlines.
-  const plainEntry = { autoCapitalize: 'none', hasAutoCorrect: false, hasSpellCheck: false } as const
+  const plainEntry = {
+    autoCapitalize: 'none',
+    hasAutoCorrect: false,
+    hasSpellCheck: false,
+  } as const
   const baseUrlField = (
     <TextInput
       label={t('admin.ai.baseUrl')}
@@ -412,15 +488,21 @@ function ProviderForm({ settings, onClose }: { settings: AdminAiSettings; onClos
           {...plainEntry}
           aria-describedby={modelsFailed ? 'admin-ai-models-error' : undefined}
           // The service's models as the browser's own suggestions; any other name stays allowed.
-          {...({ list: modelSuggestions.length > 0 ? 'admin-ai-model-suggestions' : undefined } as Record<string, unknown>)}
+          {...({
+            list: modelSuggestions.length > 0 ? 'admin-ai-model-suggestions' : undefined,
+          } as Record<string, unknown>)}
         />
         {modelSuggestions.length > 0 && (
           <datalist id="admin-ai-model-suggestions">
-            {modelSuggestions.map((modelId) => <option key={modelId} value={modelId} />)}
+            {modelSuggestions.map((modelId) => (
+              <option key={modelId} value={modelId} />
+            ))}
           </datalist>
         )}
         {listModels.isPending && (
-          <Text role="status" type="supporting" color="secondary">{t('admin.ai.modelsLoading')}</Text>
+          <Text role="status" type="supporting" color="secondary">
+            {t('admin.ai.modelsLoading')}
+          </Text>
         )}
         {modelsFailed && (
           <Text id="admin-ai-models-error" aria-live="polite" type="supporting" color="secondary">
@@ -443,7 +525,10 @@ function ProviderForm({ settings, onClose }: { settings: AdminAiSettings; onClos
         />
       )}
 
-      <Collapsible trigger={<Text weight="medium">{t('admin.ai.advanced')}</Text>} defaultIsOpen={false}>
+      <Collapsible
+        trigger={<Text weight="medium">{t('admin.ai.advanced')}</Text>}
+        defaultIsOpen={false}
+      >
         <div className="flex flex-col gap-4 pt-2">
           {values.provider !== 'custom' && baseUrlField}
           <NumberInput

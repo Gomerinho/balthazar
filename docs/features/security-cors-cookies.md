@@ -97,7 +97,7 @@ and export logs. A syntactically valid IP header alone establishes no trust.
 The optional Caddy bridge has overridable subnet and proxy address settings; keep them in
 step if the default subnet conflicts with an existing Docker network. Only the exact proxy
 address is trusted, not its whole subnet or the shared sidecar network. See
-[Docker deployment](./docker-deployment.md) for configuration and custom proxies.
+[Docker deployment](../deployment.md) for configuration and custom proxies.
 
 `RateLimitConfig`'s bucket-store beans remain Caffeine-backed
 (`expireAfterAccess(1h)` + `maximumSize(50_000)`). The five-attempt login quota and other

@@ -59,7 +59,7 @@ addresses, audit consistency, public origin ports, nginx forwarding and entrypoi
 Fresh Compose startup tests cover default and custom TLS bridge addresses, Caddy health and
 upstream reachability with the app starting first, plus one-off app containers while it is up.
 See [CORS & cookie security](../features/security-cors-cookies.md) and
-[Docker deployment](../features/docker-deployment.md).
+[Docker deployment](../deployment.md).
 
 The trust behavior follows nginx's [real-IP module](https://nginx.org/en/docs/http/ngx_http_realip_module.html)
 and Tomcat's [Remote IP valve](https://tomcat.apache.org/tomcat-10.1-doc/config/valve.html#Remote_IP_Valve).

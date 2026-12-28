@@ -926,8 +926,8 @@ async fn validate_existing_transaction_ownership(
     let mut existing_rows = HashSet::new();
     for batch in external_ids.chunks(LOOKUP_BATCH) {
         let existing: Vec<(String, i64)> = crate::db::query_as(
-            "SELECT t.external_id, t.account_id FROM \"transaction\" t JOIN account a ON a.id = t.account_id \
-             WHERE a.member_id = $1 AND a.deleted_at IS NULL AND t.external_id = ANY($2)",
+            crate::db::sql!("SELECT t.external_id, t.account_id FROM \"transaction\" t JOIN account a ON a.id = t.account_id \
+             WHERE a.member_id = $1 AND a.deleted_at IS NULL AND t.external_id = ANY($2)"),
         )
         .bind(member_id)
         .bind(batch)
@@ -991,9 +991,9 @@ async fn insert_category(
         parent_id,
     } = category;
     Ok(crate::db::query_as(
-        "INSERT INTO category (member_id, parent_id, slug, name, kind, color, is_default, archived, \
+        crate::db::sql!("INSERT INTO category (member_id, parent_id, slug, name, kind, color, is_default, archived, \
          sort_order, created_at, updated_at) VALUES ($1, $2, $3, $4, $5::category_kind, $6, false, false, 0, $7, $7) \
-         RETURNING id, member_id, parent_id, name, slug, kind::text AS kind, color, icon, is_default, archived, sort_order",
+         RETURNING id, member_id, parent_id, name, slug, kind::text AS kind, color, icon, is_default, archived, sort_order"),
     )
     .bind(member_id)
     .bind(parent_id)

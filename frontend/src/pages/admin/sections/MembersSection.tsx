@@ -10,7 +10,14 @@ import { RadioList, RadioListItem } from '@astryxdesign/core/RadioList'
 import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { Text } from '@astryxdesign/core/Text'
 import { TextInput } from '@astryxdesign/core/TextInput'
-import { Key, Link as LinkIcon, LinkBreak, ShieldSlash, Trash, UserPlus } from '@phosphor-icons/react'
+import {
+  Key,
+  Link as LinkIcon,
+  LinkBreak,
+  ShieldSlash,
+  Trash,
+  UserPlus,
+} from '@phosphor-icons/react'
 import { CardHeader } from '@/components/shared/CardHeader'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { CopyValue } from '@/components/shared/CopyValue'
@@ -86,7 +93,10 @@ export function MembersSection() {
         label: m.hasLogin ? t('admin.members.regenerateLink') : t('admin.members.createLogin'),
         icon: <Icon icon={LinkIcon} />,
         isDisabled: generateActivation.isPending,
-        onClick: () => generateActivation.mutate(m.id, { onSuccess: (d) => showLink(m, 'activation', d.activationLink) }),
+        onClick: () =>
+          generateActivation.mutate(m.id, {
+            onSuccess: (d) => showLink(m, 'activation', d.activationLink),
+          }),
       })
     }
     if (m.activated && !isSelf) {
@@ -94,21 +104,39 @@ export function MembersSection() {
         label: t('admin.members.resetPassword'),
         icon: <Icon icon={Key} />,
         isDisabled: resetPassword.isPending,
-        onClick: () => resetPassword.mutate(m.id, { onSuccess: (d) => showLink(m, 'reset', d.resetLink) }),
+        onClick: () =>
+          resetPassword.mutate(m.id, { onSuccess: (d) => showLink(m, 'reset', d.resetLink) }),
       })
     }
     // What takes something away from the member comes after a divider, in red.
     const removal: DropdownMenuOption[] = []
     if (m.mfaEnabled && !isSelf) {
-      removal.push({ label: t('admin.members.resetMfa'), icon: <Icon icon={ShieldSlash} />, variant: 'destructive', onClick: () => setResettingMfa(m) })
+      removal.push({
+        label: t('admin.members.resetMfa'),
+        icon: <Icon icon={ShieldSlash} />,
+        variant: 'destructive',
+        onClick: () => setResettingMfa(m),
+      })
     }
     if (m.ssoLinked && !isSelf) {
-      removal.push({ label: t('admin.members.unlinkSso', { provider }), icon: <Icon icon={LinkBreak} />, variant: 'destructive', onClick: () => setUnlinking(m) })
+      removal.push({
+        label: t('admin.members.unlinkSso', { provider }),
+        icon: <Icon icon={LinkBreak} />,
+        variant: 'destructive',
+        onClick: () => setUnlinking(m),
+      })
     }
     if (m.managed && !isSelf) {
-      removal.push({ label: t('admin.members.delete'), icon: <Icon icon={Trash} />, variant: 'destructive', onClick: () => setDeleting(m) })
+      removal.push({
+        label: t('admin.members.delete'),
+        icon: <Icon icon={Trash} />,
+        variant: 'destructive',
+        onClick: () => setDeleting(m),
+      })
     }
-    return access.length > 0 && removal.length > 0 ? [...access, { type: 'divider' }, ...removal] : [...access, ...removal]
+    return access.length > 0 && removal.length > 0
+      ? [...access, { type: 'divider' }, ...removal]
+      : [...access, ...removal]
   }
 
   return (
@@ -130,14 +158,20 @@ export function MembersSection() {
       {isLoading ? (
         <Skeleton height={64} />
       ) : !members || members.length === 0 ? (
-        <Text type="supporting" color="secondary">{t('admin.members.noMembers')}</Text>
+        <Text type="supporting" color="secondary">
+          {t('admin.members.noMembers')}
+        </Text>
       ) : (
         <ul className="divide-y divide-border">
           {members.map((m) => {
             const items = menuItems(m)
             return (
               <li key={m.id} className="flex items-start gap-3 py-4 first:pt-0 last:pb-0">
-                <MemberSummary member={m} isSelf={m.id === currentUser?.memberId} provider={provider} />
+                <MemberSummary
+                  member={m}
+                  isSelf={m.id === currentUser?.memberId}
+                  provider={provider}
+                />
                 {items.length > 0 && (
                   <MoreMenu
                     label={t('common.actionsFor', { name: m.displayName })}
@@ -154,7 +188,15 @@ export function MembersSection() {
         </ul>
       )}
 
-      <Dialog isOpen={adding} onOpenChange={(open) => { if (!open) setAdding(false) }} width={520} padding={6} purpose="form">
+      <Dialog
+        isOpen={adding}
+        onOpenChange={(open) => {
+          if (!open) setAdding(false)
+        }}
+        width={520}
+        padding={6}
+        purpose="form"
+      >
         {/* Mounted only while open: each opening starts from an empty form. */}
         {adding && (
           <AddMemberForm
@@ -167,15 +209,38 @@ export function MembersSection() {
         )}
       </Dialog>
 
-      <Dialog isOpen={link !== null} onOpenChange={(open) => { if (!open) setLink(null) }} width={520} padding={6} purpose="info">
+      <Dialog
+        isOpen={link !== null}
+        onOpenChange={(open) => {
+          if (!open) setLink(null)
+        }}
+        width={520}
+        padding={6}
+        purpose="info"
+      >
         {link && (
           <DialogLayout
-            title={t(link.kind === 'activation' ? 'admin.members.activationTitle' : 'admin.members.resetTitle', { name: link.name })}
-            subtitle={t(link.kind === 'activation' ? 'admin.members.activationHint' : 'admin.members.resetHint', { name: link.name })}
+            title={t(
+              link.kind === 'activation'
+                ? 'admin.members.activationTitle'
+                : 'admin.members.resetTitle',
+              { name: link.name },
+            )}
+            subtitle={t(
+              link.kind === 'activation'
+                ? 'admin.members.activationHint'
+                : 'admin.members.resetHint',
+              { name: link.name },
+            )}
             onClose={() => setLink(null)}
             footer={
               <DialogActions>
-                <Button label={t('common.done')} variant="primary" onClick={() => setLink(null)} className="picsou-touch-hit" />
+                <Button
+                  label={t('common.done')}
+                  variant="primary"
+                  onClick={() => setLink(null)}
+                  className="picsou-touch-hit"
+                />
               </DialogActions>
             }
           >
@@ -213,11 +278,14 @@ export function MembersSection() {
             forceDisableMfa.reset()
           }
         }}
-        title={t('admin.members.resetMfaConfirmTitle', { name: shownResettingMfa?.displayName ?? '' })}
+        title={t('admin.members.resetMfaConfirmTitle', {
+          name: shownResettingMfa?.displayName ?? '',
+        })}
         description={t('admin.members.resetMfaConfirmDesc')}
         confirmLabel={t('admin.members.resetMfa')}
         onConfirm={() => {
-          if (resettingMfa) forceDisableMfa.mutate(resettingMfa.id, { onSuccess: () => setResettingMfa(null) })
+          if (resettingMfa)
+            forceDisableMfa.mutate(resettingMfa.id, { onSuccess: () => setResettingMfa(null) })
         }}
         loading={forceDisableMfa.isPending}
         error={forceDisableMfa.isError ? formatApiError(forceDisableMfa.error, t) : undefined}
@@ -257,7 +325,10 @@ function AddMemberForm({
       return
     }
     if (access === 'login') {
-      createWithLogin.mutate({ displayName }, { onSuccess: ({ member, activationLink }) => onCreatedWithLink(member, activationLink) })
+      createWithLogin.mutate(
+        { displayName },
+        { onSuccess: ({ member, activationLink }) => onCreatedWithLink(member, activationLink) },
+      )
     } else {
       createManaged.mutate({ displayName }, { onSuccess: onClose })
     }
@@ -279,7 +350,11 @@ function AddMemberForm({
         onChange={setName}
         width="100%"
         hasAutoFocus={!coarsePointer}
-        status={attempted && nameMissing ? { type: 'error', message: t('admin.members.nameRequired') } : undefined}
+        status={
+          attempted && nameMissing
+            ? { type: 'error', message: t('admin.members.nameRequired') }
+            : undefined
+        }
         {...({ maxLength: 100 } as Record<string, unknown>)}
       />
       {/* Each choice's radio on its label: Astryx centres it on the label and the two-line hint. */}
@@ -289,8 +364,16 @@ function AddMemberForm({
         onChange={(value) => setAccess(value as Access)}
         containerClassName="[&_.astryx-item]:items-start"
       >
-        <RadioListItem value="login" label={t('admin.members.accessLogin')} description={t('admin.members.accessLoginHint')} />
-        <RadioListItem value="managed" label={t('admin.members.accessManaged')} description={t('admin.members.accessManagedHint')} />
+        <RadioListItem
+          value="login"
+          label={t('admin.members.accessLogin')}
+          description={t('admin.members.accessLoginHint')}
+        />
+        <RadioListItem
+          value="managed"
+          label={t('admin.members.accessManaged')}
+          description={t('admin.members.accessManagedHint')}
+        />
       </RadioList>
     </DialogForm>
   )

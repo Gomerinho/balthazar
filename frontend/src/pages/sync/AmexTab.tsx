@@ -1,1 +1,1 @@
-export { AmexPanel as AmexTab } from "@/components/sync/AmexPanel"
+export { AmexPanel as AmexTab } from '@/components/sync/AmexPanel'

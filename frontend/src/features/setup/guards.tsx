@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { Navigate, useMatch } from 'react-router'
 import { useSetupStatus } from './hooks'
 import { RouteSpinner } from '@/components/shared/RouteFallback'
-import { useAppStore } from '@/stores/app-store'
 
 /**
  * Wraps every post-setup route (including `/login` and `/login/mfa`). Before Picsou is
@@ -14,10 +13,8 @@ import { useAppStore } from '@/stores/app-store'
  * this tab on the next status refetch without a full page reload.
  */
 export function RequireSetup({ children }: { children: React.ReactNode }) {
-  const demoMode = useAppStore(s => s.demoMode)
-  const { data, isLoading, error } = useSetupStatus(!demoMode)
+  const { data, isLoading, error } = useSetupStatus()
 
-  if (demoMode) return <>{children}</>
   if (isLoading) return <RouteSpinner />
 
   // If the status endpoint itself fails (e.g. backend down), let the error
@@ -43,9 +40,8 @@ export function RequireSetup({ children }: { children: React.ReactNode }) {
  * {@code /}.
  */
 export function SetupOnly({ children }: { children: React.ReactNode }) {
-  const demoMode = useAppStore(s => s.demoMode)
   const onDone = useMatch('/setup/done') !== null
-  const { data, isLoading } = useSetupStatus(!demoMode)
+  const { data, isLoading } = useSetupStatus()
   const [holdingDone, setHoldingDone] = useState(false)
 
   if (onDone && data?.needsSetup && !holdingDone) {
@@ -54,7 +50,6 @@ export function SetupOnly({ children }: { children: React.ReactNode }) {
     setHoldingDone(false)
   }
 
-  if (demoMode) return <Navigate to="/" replace />
   if (isLoading) return <RouteSpinner />
   if (data && !data.needsSetup && !(onDone && holdingDone)) {
     return <Navigate to="/" replace />

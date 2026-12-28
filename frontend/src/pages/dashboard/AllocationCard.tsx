@@ -19,17 +19,20 @@ export function AllocationCard({ items }: { items: readonly DashboardDistributio
   const { t } = useTranslation()
   const money = useMoney()
   const rows = allocationRows(items)
-  const shares = rows.map(row => formatPercent(row.share))
+  const shares = rows.map((row) => formatPercent(row.share))
   // The share ends each bar, in a column as wide as the longest one, so the bars end on a
   // shared line. One `ch` per character is an upper bound: tabular digits are 1ch, and the
   // comma, the space and % are narrower.
-  const shareWidth = `${Math.max(0, ...shares.map(share => share.length))}ch`
+  const shareWidth = `${Math.max(0, ...shares.map((share) => share.length))}ch`
 
   return (
     <Card padding={5} height="100%">
       <CardTitleRow
         title={t('dashboard.allocation.title')}
-        info={{ label: t('dashboard.allocation.helpLabel'), content: t('dashboard.allocation.help') }}
+        info={{
+          label: t('dashboard.allocation.helpLabel'),
+          content: t('dashboard.allocation.help'),
+        }}
         action={<CardLink label={t('nav.analysis')} href="/analysis" />}
       />
       {rows.length === 0 ? (
@@ -48,10 +51,18 @@ export function AllocationCard({ items }: { items: readonly DashboardDistributio
                 {/* The figures beside the bar say everything it shows, so assistive technology
                     skips it. A nonzero share keeps 2 px, or a 0.1 % group would vanish. */}
                 <div aria-hidden className="h-2 flex-1 overflow-hidden rounded-full bg-muted">
-                  <div className="h-full rounded-full" style={{ width: `max(2px, ${row.share}%)`, backgroundColor: ASSET_GROUP_COLOR[row.group] }} />
+                  <div
+                    className="h-full rounded-full"
+                    style={{
+                      width: `max(2px, ${row.share}%)`,
+                      backgroundColor: ASSET_GROUP_COLOR[row.group],
+                    }}
+                  />
                 </div>
                 <div className="shrink-0 text-end" style={{ minWidth: shareWidth }}>
-                  <Text color="secondary" hasTabularNumbers>{shares[i]}</Text>
+                  <Text color="secondary" hasTabularNumbers>
+                    {shares[i]}
+                  </Text>
                 </div>
               </div>
             </li>

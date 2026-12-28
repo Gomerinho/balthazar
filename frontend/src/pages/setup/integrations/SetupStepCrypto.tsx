@@ -101,12 +101,23 @@ export function SetupStepCrypto() {
       )}
 
       {phase === 'error' && (
-        <Banner status="error" role="alert" title={t('setup.crypto.errorTitle')} description={t('setup.crypto.error')} />
+        <Banner
+          status="error"
+          role="alert"
+          title={t('setup.crypto.errorTitle')}
+          description={t('setup.crypto.error')}
+        />
       )}
 
       <div className="flex flex-col gap-3">
         {phase === 'error' ? (
-          <Button label={t('setup.crypto.generateCta')} variant="primary" isLoading={gen.isPending} onClick={run} className="w-full" />
+          <Button
+            label={t('setup.crypto.generateCta')}
+            variant="primary"
+            isLoading={gen.isPending}
+            onClick={run}
+            className="w-full"
+          />
         ) : (
           <Button
             label={t('setup.crypto.continue')}
@@ -116,7 +127,12 @@ export function SetupStepCrypto() {
             className="w-full"
           />
         )}
-        <Button label={t('setup.crypto.skip')} variant="secondary" onClick={skip} className="w-full" />
+        <Button
+          label={t('setup.crypto.skip')}
+          variant="secondary"
+          onClick={skip}
+          className="w-full"
+        />
       </div>
     </div>
   )

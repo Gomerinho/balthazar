@@ -62,9 +62,9 @@ impl DynamicCategorizer {
             AI_API_KEY,
             AI_MAX_CONCURRENCY,
         ];
-        let rows: Vec<(String, String)> = crate::db::query_as(
-            "SELECT setting_key, value FROM app_setting WHERE setting_key = ANY($1)",
-        )
+        let rows: Vec<(String, String)> = crate::db::query_as(crate::db::sql!(
+            "SELECT setting_key, value FROM app_setting WHERE setting_key = ANY($1)"
+        ))
         .bind(keys)
         .fetch_all(&self.db)
         .await?;

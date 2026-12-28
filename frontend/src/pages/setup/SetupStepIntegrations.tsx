@@ -142,7 +142,7 @@ export function SetupStepIntegrations() {
       if (category !== 'all' && item.category !== category) return false
       if (!q) return true
       const haystack = normalize(
-        `${t(`setup.integrations.cards.${item.key}.title`)} ${t(`setup.integrations.cards.${item.key}.description`)} ${item.keywords}`
+        `${t(`setup.integrations.cards.${item.key}.title`)} ${t(`setup.integrations.cards.${item.key}.description`)} ${item.keywords}`,
       )
       return haystack.includes(q)
     })
@@ -156,14 +156,16 @@ export function SetupStepIntegrations() {
    */
   const handleContinue = () => {
     const firstSelected = CATALOG.find((c) => selected.includes(c.key))
-    navigate(firstSelected ? firstSelected.route : '/setup/done')
+    void navigate(firstSelected ? firstSelected.route : '/setup/done')
   }
 
   const hintKey = count === 0 ? 'setup.integrations.hint.none' : 'setup.integrations.hint.some'
 
   return (
     <div className="flex flex-col gap-6">
-      <SetupHeader title={t('setup.integrations.title')}>{t('setup.integrations.subtitle')}</SetupHeader>
+      <SetupHeader title={t('setup.integrations.title')}>
+        {t('setup.integrations.subtitle')}
+      </SetupHeader>
 
       <div className="flex flex-col gap-3">
         <TextInput
@@ -187,12 +189,21 @@ export function SetupStepIntegrations() {
           hasDivider
         >
           {CATEGORIES.map((cat) => (
-            <Tab key={cat} value={cat} label={t(`setup.integrations.categories.${cat}`)} panelId={PANEL_ID} />
+            <Tab
+              key={cat}
+              value={cat}
+              label={t(`setup.integrations.categories.${cat}`)}
+              panelId={PANEL_ID}
+            />
           ))}
         </TabList>
       </div>
 
-      <div id={PANEL_ID} role="tabpanel" aria-label={t(`setup.integrations.categories.${category}`)}>
+      <div
+        id={PANEL_ID}
+        role="tabpanel"
+        aria-label={t(`setup.integrations.categories.${category}`)}
+      >
         {filteredCatalog.length > 0 ? (
           <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             {filteredCatalog.map(({ key, icon }) => (

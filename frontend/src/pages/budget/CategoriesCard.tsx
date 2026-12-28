@@ -26,7 +26,15 @@ interface RowActions {
   onRestore: (category: Category) => void
 }
 
-function CategoryRow({ category, nested, actions }: { category: Category; nested: boolean; actions: RowActions }) {
+function CategoryRow({
+  category,
+  nested,
+  actions,
+}: {
+  category: Category
+  nested: boolean
+  actions: RowActions
+}) {
   const { t } = useTranslation()
   return (
     <ListItem
@@ -43,10 +51,22 @@ function CategoryRow({ category, nested, actions }: { category: Category; nested
         <MoreMenu
           label={t('common.actionsFor', { name: category.name })}
           items={[
-            { label: t('common.edit'), icon: <Icon icon={PencilSimple} />, onClick: () => actions.onEdit(category) },
+            {
+              label: t('common.edit'),
+              icon: <Icon icon={PencilSimple} />,
+              onClick: () => actions.onEdit(category),
+            },
             category.archived
-              ? { label: t('budget.category.unarchive'), icon: <Icon icon={ArrowCounterClockwise} />, onClick: () => actions.onRestore(category) }
-              : { label: t('budget.category.archive'), icon: <Icon icon={Archive} />, onClick: () => actions.onArchive(category) },
+              ? {
+                  label: t('budget.category.unarchive'),
+                  icon: <Icon icon={ArrowCounterClockwise} />,
+                  onClick: () => actions.onRestore(category),
+                }
+              : {
+                  label: t('budget.category.archive'),
+                  icon: <Icon icon={Archive} />,
+                  onClick: () => actions.onArchive(category),
+                },
           ]}
           size="sm"
           alignment="end"
@@ -60,7 +80,9 @@ function CategoryRow({ category, nested, actions }: { category: Category; nested
 function branchRows(branches: CategoryBranch[], actions: RowActions) {
   return branches.flatMap(({ category, children }) => [
     <CategoryRow key={category.id} category={category} nested={false} actions={actions} />,
-    ...children.map((child) => <CategoryRow key={child.id} category={child} nested actions={actions} />),
+    ...children.map((child) => (
+      <CategoryRow key={child.id} category={child} nested actions={actions} />
+    )),
   ])
 }
 
@@ -74,17 +96,24 @@ export function CategoriesCard() {
   const { data: categories, isLoading, isError, refetch } = useCategories()
   const archive = useArchiveCategory()
   const unarchive = useUnarchiveCategory()
-  const [form, setForm] = useState<{ open: boolean; editing: Category | null }>({ open: false, editing: null })
+  const [form, setForm] = useState<{ open: boolean; editing: Category | null }>({
+    open: false,
+    editing: null,
+  })
 
   const failed = (err: unknown) => toast.error(extractErrorMessage(err, t('common.error')))
   const restore = (category: Category) =>
-    unarchive.mutateAsync(category.id).then(() => toast.success(t('budget.category.restored', { name: category.name })), failed)
+    unarchive
+      .mutateAsync(category.id)
+      .then(() => toast.success(t('budget.category.restored', { name: category.name })), failed)
 
   const actions: RowActions = {
     onEdit: (category) => setForm({ open: true, editing: category }),
     // Archiving takes the direct sub-categories along, on the server: the notice says how many.
     onArchive: (category) => {
-      const children = (categories ?? []).filter((c) => c.parentId === category.id && !c.archived).length
+      const children = (categories ?? []).filter(
+        (c) => c.parentId === category.id && !c.archived,
+      ).length
       void archive.mutateAsync(category.id).then(
         () =>
           toast.success(
@@ -93,7 +122,10 @@ export function CategoriesCard() {
               : t('budget.category.archived', { name: category.name }),
             {
               duration: UNDO_TOAST_MS,
-              action: { label: t('common.undo'), onClick: () => void unarchive.mutateAsync(category.id).catch(failed) },
+              action: {
+                label: t('common.undo'),
+                onClick: () => void unarchive.mutateAsync(category.id).catch(failed),
+              },
             },
           ),
         failed,
@@ -135,7 +167,11 @@ export function CategoriesCard() {
                 density="compact"
                 edge="outset"
                 hasDividers
-                header={<Text type="label" color="secondary">{t(KIND_TITLE[kind])}</Text>}
+                header={
+                  <Text type="label" color="secondary">
+                    {t(KIND_TITLE[kind])}
+                  </Text>
+                }
               >
                 {branchRows(branches, actions)}
               </List>
@@ -147,10 +183,16 @@ export function CategoriesCard() {
         <div className="mt-4 border-t border-border pt-3">
           <Collapsible
             defaultIsOpen={false}
-            trigger={<Text color="secondary">{t('budget.category.archivedCount', { count: archived.length })}</Text>}
+            trigger={
+              <Text color="secondary">
+                {t('budget.category.archivedCount', { count: archived.length })}
+              </Text>
+            }
           >
             <div className="flex flex-col gap-2 pt-1">
-              <Text type="supporting" color="secondary">{t('budget.category.archivedHint')}</Text>
+              <Text type="supporting" color="secondary">
+                {t('budget.category.archivedHint')}
+              </Text>
               <List density="compact" edge="outset" hasDividers>
                 {KIND_ORDER.flatMap((kind) => branchRows(categoryTree(archived, kind), actions))}
               </List>
@@ -161,7 +203,11 @@ export function CategoriesCard() {
 
       {/* The card owns the dialog: an Astryx dialog draws where it is mounted, and a row's menu
           closes as the dialog opens. */}
-      <CategoryForm open={form.open} onOpenChange={(open) => setForm((f) => ({ ...f, open }))} editing={form.editing} />
+      <CategoryForm
+        open={form.open}
+        onOpenChange={(open) => setForm((f) => ({ ...f, open }))}
+        editing={form.editing}
+      />
     </Card>
   )
 }

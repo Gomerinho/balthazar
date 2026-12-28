@@ -24,7 +24,14 @@ interface EditHoldingModalProps {
   quantityReadOnly?: boolean
 }
 
-export function EditHoldingModal({ open, onOpenChange, holding, onSubmit, isLoading, quantityReadOnly }: EditHoldingModalProps) {
+export function EditHoldingModal({
+  open,
+  onOpenChange,
+  holding,
+  onSubmit,
+  isLoading,
+  quantityReadOnly,
+}: EditHoldingModalProps) {
   return (
     <Dialog isOpen={open} onOpenChange={onOpenChange} width={480} padding={6} purpose="form">
       {/* Mounted per opening and per holding, so the fields start from the saved values. */}
@@ -56,14 +63,22 @@ function parseFinite(value: string): number | null {
   return Number.isFinite(n) ? n : null
 }
 
-function HoldingForm({ holding, onOpenChange, onSubmit, isLoading, quantityReadOnly }: HoldingFormProps) {
+function HoldingForm({
+  holding,
+  onOpenChange,
+  onSubmit,
+  isLoading,
+  quantityReadOnly,
+}: HoldingFormProps) {
   const { t, i18n } = useTranslation()
   const locale = localeFromLanguage(i18n.resolvedLanguage ?? i18n.language)
   // Derived values carry up to 8 decimals, the backend's `average_buy_in` scale, so a small
   // per-unit price for a micro-cap token is not rounded to "0" (which would zero the cost basis).
   const fmt = (n: number | null) => editableAmount(n, locale)
   const [quantity, setQuantity] = useState(() => editableAmount(holding.quantity, locale))
-  const [averageBuyIn, setAverageBuyIn] = useState(() => editableAmount(holding.averageBuyIn, locale))
+  const [averageBuyIn, setAverageBuyIn] = useState(() =>
+    editableAmount(holding.averageBuyIn, locale),
+  )
   const [totalInvested, setTotalInvested] = useState(() =>
     fmt(totalFromAvg(holding.averageBuyIn, holding.quantity)),
   )
@@ -155,7 +170,9 @@ function HoldingForm({ holding, onOpenChange, onSubmit, isLoading, quantityReadO
             isOptional
           />
         </div>
-        <Text type="supporting" color="secondary">{t('holdings.costBasisHint')}</Text>
+        <Text type="supporting" color="secondary">
+          {t('holdings.costBasisHint')}
+        </Text>
       </div>
     </DialogForm>
   )

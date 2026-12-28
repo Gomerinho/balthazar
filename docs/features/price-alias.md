@@ -104,7 +104,7 @@ sync day.
   to correct that choice.
   Every blocking line of a day is named, so following one price never leaves the curve empty for
   another blocking line without a word. The account page shows them under the summary with why the curve starts
-  late, in the four locales, and for the owner a "Follows the price of" field per line: saving it
+  late, in both locales, and for the owner a "Follows the price of" field per line: saving it
   rebuilds the history (above) and refreshes the list. A line settled that way keeps its field for
   the rest of the visit, since a sold line has no holding panel to correct it from. Nothing is
   estimated. Not reflected: the days left out for contradicting orders, which only the server log
@@ -147,7 +147,7 @@ sync day.
   then Yahoo) and its mark stored under the ISIN.
 - **UI.** On the holding detail panel of a PEA or securities line, behind its folded "Advanced"
   section (few lines need it), a "Follows the price of" field (Astryx `TextInput`, ISIN or ticker,
-  one-to-one hint), in the four locales; read-only for a co-owner (`editable: false`), locked while
+  one-to-one hint), in both locales; read-only for a co-owner (`editable: false`), locked while
   a save runs, with a retry when the alias cannot be loaded and a save error on the field itself
   (marked invalid and described by the message, which Astryx announces). Demo mode keeps aliases
   in memory.

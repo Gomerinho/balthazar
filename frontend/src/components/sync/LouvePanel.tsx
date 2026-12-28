@@ -21,7 +21,7 @@ import { extractErrorMessage, getErrorCode } from '@/lib/errors'
 import { formatDateTime, isHttpUrl } from '@/lib/utils'
 
 /** Where Louve sends the browser back; also the redirect URI the backend registers. */
-export const LOUVE_CALLBACK_PATH = '/sync/louve/callback'
+const LOUVE_CALLBACK_PATH = '/sync/louve/callback'
 
 /** Codes the Louve endpoints attach to a failure, and their wording. */
 const ERROR_KEYS: Record<string, string> = {
@@ -99,12 +99,16 @@ export function LouvePanel({ onConnected }: LouvePanelProps = {}) {
     // across the URL change or mounts a new one, it is shown once.
     const leave = (louveError?: string) => {
       if (louveError) setError(louveError)
-      navigate('/sync?tab=louve', { replace: true, state: louveError ? { louveError } : null })
+      void navigate('/sync?tab=louve', { replace: true, state: louveError ? { louveError } : null })
     }
     if (searchParams.get('error')) {
-      leave(t(searchParams.get('error') === 'access_denied'
-        ? 'sync.louve.errors.consentDenied'
-        : 'sync.louve.errors.callbackInvalid'))
+      leave(
+        t(
+          searchParams.get('error') === 'access_denied'
+            ? 'sync.louve.errors.consentDenied'
+            : 'sync.louve.errors.callbackInvalid',
+        ),
+      )
       return
     }
     if (!code || !state || !iss) {
@@ -123,14 +127,17 @@ export function LouvePanel({ onConnected }: LouvePanelProps = {}) {
       })
       .catch((err: unknown) => {
         const message = messageOf(err, 'sync.louve.errors.connectFailed')
-        if (mounted.current && here.current.pathname !== LOUVE_CALLBACK_PATH
-            && here.current.search.includes('tab=louve')) {
+        if (
+          mounted.current &&
+          here.current.pathname !== LOUVE_CALLBACK_PATH &&
+          here.current.search.includes('tab=louve')
+        ) {
           setError(message)
         } else {
           toast.error(message)
         }
       })
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once per callback visit; the ref guards StrictMode's double effect
+    // oxlint-disable-next-line react/exhaustive-deps -- runs once per callback visit; the ref guards StrictMode's double effect
   }, [onCallback])
 
   function handleConnect() {
@@ -148,7 +155,11 @@ export function LouvePanel({ onConnected }: LouvePanelProps = {}) {
   }
 
   if (status.isLoading) {
-    return <Text type="supporting" color="secondary">{t('common.loading')}</Text>
+    return (
+      <Text type="supporting" color="secondary">
+        {t('common.loading')}
+      </Text>
+    )
   }
 
   const current = status.data
@@ -168,7 +179,11 @@ export function LouvePanel({ onConnected }: LouvePanelProps = {}) {
       <ConnectorStatus
         connected={isActive}
         activeLabel={t('sync.louve.connected')}
-        attention={needsReconnect ? { label: t('sync.louve.needsReconnect'), severity: 'warning' } : undefined}
+        attention={
+          needsReconnect
+            ? { label: t('sync.louve.needsReconnect'), severity: 'warning' }
+            : undefined
+        }
         scope={t('sync.louve.intro')}
       >
         {isActive && (
@@ -186,7 +201,14 @@ export function LouvePanel({ onConnected }: LouvePanelProps = {}) {
 
       {(error || needsReconnect || lastFailed) && (
         <ConnectorErrorCard
-          message={error ?? t(needsReconnect ? 'sync.louve.errors.sessionExpired' : 'sync.louve.errors.lastSyncFailed')}
+          message={
+            error ??
+            t(
+              needsReconnect
+                ? 'sync.louve.errors.sessionExpired'
+                : 'sync.louve.errors.lastSyncFailed',
+            )
+          }
         />
       )}
 
@@ -196,10 +218,12 @@ export function LouvePanel({ onConnected }: LouvePanelProps = {}) {
           syncing={running}
           disconnecting={clear.isPending}
           disconnectLabel={t('sync.louve.disconnect')}
-          onSync={() => sync.mutate(undefined, {
-            onSuccess: () => setError(null),
-            onError: (err: unknown) => setError(messageOf(err, 'sync.louve.errors.syncFailed')),
-          })}
+          onSync={() =>
+            sync.mutate(undefined, {
+              onSuccess: () => setError(null),
+              onError: (err: unknown) => setError(messageOf(err, 'sync.louve.errors.syncFailed')),
+            })
+          }
           onDisconnect={disconnect}
         />
       ) : (
@@ -207,9 +231,13 @@ export function LouvePanel({ onConnected }: LouvePanelProps = {}) {
         <div className="flex flex-wrap gap-2">
           <Button
             type="button"
-            label={completing
-              ? t('sync.louve.completing')
-              : needsReconnect ? t('sync.louve.reconnect') : t('sync.louve.connect')}
+            label={
+              completing
+                ? t('sync.louve.completing')
+                : needsReconnect
+                  ? t('sync.louve.reconnect')
+                  : t('sync.louve.connect')
+            }
             variant="primary"
             isLoading={start.isPending || completing}
             onClick={handleConnect}
@@ -227,23 +255,27 @@ export function LouvePanel({ onConnected }: LouvePanelProps = {}) {
         </div>
       )}
 
-      <Text type="supporting" color="secondary">{t('sync.louve.scope')}</Text>
+      <Text type="supporting" color="secondary">
+        {t('sync.louve.scope')}
+      </Text>
 
       <ConfirmDialog
         open={confirmDisconnect}
         onOpenChange={setConfirmDisconnect}
         title={t('sync.louve.disconnect')}
         description={t('sync.louve.disconnectConfirm')}
-        onConfirm={() => clear.mutate(undefined, {
-          onSuccess: () => {
-            setConfirmDisconnect(false)
-            setError(null)
-          },
-          onError: (err: unknown) => {
-            setConfirmDisconnect(false)
-            setError(extractErrorMessage(err, t('sync.louve.errors.disconnectFailed')))
-          },
-        })}
+        onConfirm={() =>
+          clear.mutate(undefined, {
+            onSuccess: () => {
+              setConfirmDisconnect(false)
+              setError(null)
+            },
+            onError: (err: unknown) => {
+              setConfirmDisconnect(false)
+              setError(extractErrorMessage(err, t('sync.louve.errors.disconnectFailed')))
+            },
+          })
+        }
         loading={clear.isPending}
       />
     </div>

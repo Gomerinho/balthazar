@@ -10,7 +10,7 @@ export type Period = '1M' | '3M' | '1Y' | 'ALL'
 export const PERIODS: readonly Period[] = ['1M', '3M', '1Y', 'ALL']
 
 /** First day the period covers, counted back from `now` in local time; `null` for everything. */
-export function rangeStart(range: Period, now: Date): Date | null {
+function rangeStart(range: Period, now: Date): Date | null {
   const y = now.getFullYear()
   const m = now.getMonth()
   const d = now.getDate()

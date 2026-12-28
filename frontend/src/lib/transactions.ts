@@ -36,14 +36,22 @@ const CORUM_PROVIDER = 'CORUM'
  * `accountProvider` is passed where the account is known (its own page), and elsewhere the row
  * keeps the description the sync wrote.
  */
-export function isCorumLifeOperation(transaction: Transaction, accountProvider?: string | null): boolean {
+export function isCorumLifeOperation(
+  transaction: Transaction,
+  accountProvider?: string | null,
+): boolean {
   const onCorumAccount = accountProvider === CORUM_PROVIDER
-  return (transaction.budgetNeutral === true && (onCorumAccount
-      || (transaction.type != null && CORUM_LIFE_OPERATION_TYPES.includes(transaction.type))))
+  return (
+    (transaction.budgetNeutral === true &&
+      (onCorumAccount ||
+        (transaction.type != null && CORUM_LIFE_OPERATION_TYPES.includes(transaction.type)))) ||
     // A manual BUY/SELL typed on a CORUM Life line keeps its own trade label.
-    || (!transaction.isManual && (transaction.ticker?.startsWith('CORUM-LIFE-') ?? false))
-    || (onCorumAccount && !transaction.isManual
-      && transaction.type != null && CORUM_LIFE_PAYMENT_TYPES.includes(transaction.type))
+    (!transaction.isManual && (transaction.ticker?.startsWith('CORUM-LIFE-') ?? false)) ||
+    (onCorumAccount &&
+      !transaction.isManual &&
+      transaction.type != null &&
+      CORUM_LIFE_PAYMENT_TYPES.includes(transaction.type))
+  )
 }
 
 /**
@@ -51,7 +59,10 @@ export function isCorumLifeOperation(transaction: Transaction, accountProvider?:
  * app has no wording for yet, and for a coupon the fund it detached from, so two coupons of one
  * date can be told apart.
  */
-function corumLifeOperationLabel(transaction: Transaction, translate: (key: string) => string): string {
+function corumLifeOperationLabel(
+  transaction: Transaction,
+  translate: (key: string) => string,
+): string {
   const known = transaction.type != null && CORUM_LIFE_OPERATION_TYPES.includes(transaction.type)
   const label = translate(`accounts.corumLifeOperation.${known ? transaction.type : 'unknown'}`)
   const fund = transaction.type === 'couponDetachment' ? transaction.name?.trim() : null
@@ -64,10 +75,16 @@ export function transactionDescription(
   translate: (key: string) => string,
   accountProvider?: string | null,
 ): string {
-  if (isCorumLifeOperation(transaction, accountProvider)) return corumLifeOperationLabel(transaction, translate)
+  if (isCorumLifeOperation(transaction, accountProvider))
+    return corumLifeOperationLabel(transaction, translate)
   // Its value counts as a purchase price, but nothing was bought.
   if (transaction.type === 'STAKING_REWARD') return transaction.description
-  if (!transaction.isManual || !transaction.ticker?.trim() || transaction.name?.trim() || transaction.txType == null) {
+  if (
+    !transaction.isManual ||
+    !transaction.ticker?.trim() ||
+    transaction.name?.trim() ||
+    transaction.txType == null
+  ) {
     return transaction.description
   }
 

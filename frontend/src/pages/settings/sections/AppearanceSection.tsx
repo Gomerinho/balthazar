@@ -6,7 +6,7 @@ import { Switch } from '@astryxdesign/core/Switch'
 import { Text } from '@astryxdesign/core/Text'
 import { SUPPORTED_LOCALES, resolveLocale } from '@/i18n/locales'
 import { type Theme, applyTheme, getStoredTheme } from '@/lib/theme'
-import { formatDate, getLocale } from '@/lib/utils'
+import { formatDate, getLocale, toLocalIsoDate } from '@/lib/utils'
 import { useAppStore, type DateFormat } from '@/stores/app-store'
 
 /**
@@ -14,13 +14,27 @@ import { useAppStore, type DateFormat } from '@/stores/app-store'
  * wide card reads as a list of settings rather than controls stretched across it; stacked on a
  * phone.
  */
-function Choice({ label, hint, children }: { label: string; hint?: ReactNode; children: ReactNode }) {
+function Choice({
+  label,
+  hint,
+  children,
+}: {
+  label: string
+  hint?: ReactNode
+  children: ReactNode
+}) {
   return (
     <div className="flex flex-col gap-2 py-4 first:pt-0 last:pb-0 @[34rem]:flex-row @[34rem]:items-center @[34rem]:justify-between @[34rem]:gap-6">
       <div className="flex min-w-0 flex-col gap-0.5">
         {/* Shown for sight; the control carries the same words as its name. */}
-        <Text weight="medium" aria-hidden>{label}</Text>
-        {hint && <Text type="supporting" color="secondary" hasTabularNumbers>{hint}</Text>}
+        <Text weight="medium" aria-hidden>
+          {label}
+        </Text>
+        {hint && (
+          <Text type="supporting" color="secondary" hasTabularNumbers>
+            {hint}
+          </Text>
+        )}
       </div>
       <div className="w-full shrink-0 @[34rem]:w-80">{children}</div>
     </div>
@@ -53,28 +67,43 @@ export function AppearanceSection() {
   }
 
   // Today's date in the format chosen, which says more than the format's name.
-  const sampleDate = formatDate(new Date().toLocaleDateString('en-CA'), getLocale())
+  const sampleDate = formatDate(toLocalIsoDate(), getLocale())
 
   return (
     <div className="flex flex-col gap-6">
       <Card padding={5}>
         <div className="@container divide-y divide-border">
           <Choice label={t('settings.theme')}>
-            <SegmentedControl label={t('settings.theme')} value={theme} onChange={(v) => setTheme(v as Theme)} layout="fill">
+            <SegmentedControl
+              label={t('settings.theme')}
+              value={theme}
+              onChange={(v) => setTheme(v as Theme)}
+              layout="fill"
+            >
               <SegmentedControlItem value="light" label={t('settings.themeLight')} />
               <SegmentedControlItem value="dark" label={t('settings.themeDark')} />
               <SegmentedControlItem value="system" label={t('settings.themeSystem')} />
             </SegmentedControl>
           </Choice>
           <Choice label={t('settings.language')}>
-            <SegmentedControl label={t('settings.language')} value={resolveLocale(locale).code} onChange={changeLocale} layout="fill">
+            <SegmentedControl
+              label={t('settings.language')}
+              value={resolveLocale(locale).code}
+              onChange={changeLocale}
+              layout="fill"
+            >
               {SUPPORTED_LOCALES.map((l) => (
                 <SegmentedControlItem key={l.code} value={l.code} label={l.label} />
               ))}
             </SegmentedControl>
           </Choice>
           <Choice label={t('settings.dateFormat')} hint={sampleDate}>
-            <SegmentedControl label={t('settings.dateFormat')} value={dateFormat} onChange={(v) => setDateFormat(v as DateFormat)} layout="fill">
+            <SegmentedControl
+              label={t('settings.dateFormat')}
+              value={dateFormat}
+              onChange={(v) => setDateFormat(v as DateFormat)}
+              layout="fill"
+            >
               <SegmentedControlItem value="locale" label={t('settings.dateFormatLocale')} />
               <SegmentedControlItem value="iso" label={t('settings.dateFormatIso')} />
             </SegmentedControl>
@@ -86,7 +115,9 @@ export function AppearanceSection() {
         <div className="flex items-start justify-between gap-4">
           <div className="flex min-w-0 flex-col gap-1">
             <Text weight="medium">{t('christmas.mode')}</Text>
-            <Text id={christmasHintId} type="supporting" color="secondary">{t('christmas.modeHint')}</Text>
+            <Text id={christmasHintId} type="supporting" color="secondary">
+              {t('christmas.modeHint')}
+            </Text>
           </div>
           <Switch
             label={t('christmas.mode')}
@@ -97,7 +128,6 @@ export function AppearanceSection() {
           />
         </div>
       </Card>
-
     </div>
   )
 }

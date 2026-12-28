@@ -1,6 +1,12 @@
 import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ArrowsClockwise, CaretRight, ChartPieSlice, List, SquaresFour } from '@phosphor-icons/react'
+import {
+  ArrowsClockwise,
+  CaretRight,
+  ChartPieSlice,
+  List,
+  SquaresFour,
+} from '@phosphor-icons/react'
 import { toast } from 'sonner'
 import { Button } from '@astryxdesign/core/Button'
 import { Card } from '@astryxdesign/core/Card'
@@ -27,7 +33,12 @@ import {
   type DiversificationAxis,
 } from './unclassified'
 import { SliceContributors } from './SliceContributors'
-import { BreakdownDonut, BreakdownTreemap, type BreakdownView, type ChartItem } from './BreakdownChart'
+import {
+  BreakdownDonut,
+  BreakdownTreemap,
+  type BreakdownView,
+  type ChartItem,
+} from './BreakdownChart'
 import type {
   Diversification,
   DiversificationBreakdown,
@@ -134,7 +145,9 @@ function UnclassifiedButton({
       endContent={<Icon icon={CaretRight} />}
       onClick={onClick}
     >
-      {t('analysis.diversification.unclassifiedAmount', { amount: money.amount(amountEur, undefined, WHOLE) })}
+      {t('analysis.diversification.unclassifiedAmount', {
+        amount: money.amount(amountEur, undefined, WHOLE),
+      })}
     </Button>
   )
 }
@@ -160,7 +173,8 @@ function BreakdownAxis({
   const [selected, setSelected] = useState<string | null>(null)
   const headingId = useId()
   const language = i18n?.resolvedLanguage ?? i18n?.language
-  const labelNs = axis === 'sectors' ? 'holdings.insight.sectorNames' : 'holdings.insight.countryNames'
+  const labelNs =
+    axis === 'sectors' ? 'holdings.insight.sectorNames' : 'holdings.insight.countryNames'
 
   const visible = breakdown.slices.filter((s) => s.percent >= MIN_VISIBLE_PERCENT)
   const hairlines = breakdown.slices.filter((s) => s.percent < MIN_VISIBLE_PERCENT)
@@ -207,17 +221,24 @@ function BreakdownAxis({
     <section aria-labelledby={headingId} className="flex min-w-0 flex-col gap-3">
       <div className="flex flex-col gap-1.5">
         <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-          <Text as="h3" id={headingId} weight="semibold">{title}</Text>
+          <Text as="h3" id={headingId} weight="semibold">
+            {title}
+          </Text>
           <span className="flex items-center gap-1.5">
             <Text weight="semibold" hasTabularNumbers>
               {t('analysis.balance.outOf100', { value: breakdown.score })}
             </Text>
             <InfoTip
               label={t('analysis.diversification.scoreHelp', { dimension: title })}
-              content={t(axis === 'sectors' ? 'analysis.diversification.effectiveSectors' : 'analysis.diversification.effectiveCountries', {
-                value: formatDecimal(breakdown.effectiveCount, 1),
-                target: breakdown.targetCount,
-              })}
+              content={t(
+                axis === 'sectors'
+                  ? 'analysis.diversification.effectiveSectors'
+                  : 'analysis.diversification.effectiveCountries',
+                {
+                  value: formatDecimal(breakdown.effectiveCount, 1),
+                  target: breakdown.targetCount,
+                },
+              )}
             />
           </span>
         </div>
@@ -250,9 +271,7 @@ function BreakdownAxis({
               <li key={`${item.label}-${i}`} className="flex flex-col">
                 {item.key === null ? (
                   // The folded remainder has nothing behind it to open.
-                  <div className="flex flex-col gap-1.5 py-2">
-                    {row}
-                  </div>
+                  <div className="flex flex-col gap-1.5 py-2">{row}</div>
                 ) : (
                   <button
                     type="button"
@@ -266,7 +285,9 @@ function BreakdownAxis({
                     {row}
                   </button>
                 )}
-                {isOpen && openSlice != null && <div className="pt-1 pb-2">{contributors(openSlice)}</div>}
+                {isOpen && openSlice != null && (
+                  <div className="pt-1 pb-2">{contributors(openSlice)}</div>
+                )}
               </li>
             )
           })}
@@ -292,9 +313,15 @@ function BreakdownAxis({
                     selected === item.key && 'bg-muted font-medium',
                   )}
                 >
-                  <span className="size-2 shrink-0 rounded-[2px]" style={{ backgroundColor: item.color }} aria-hidden="true" />
+                  <span
+                    className="size-2 shrink-0 rounded-[2px]"
+                    style={{ backgroundColor: item.color }}
+                    aria-hidden="true"
+                  />
                   <span className="text-foreground">{item.label}</span>
-                  <span className="tabular-nums text-muted-foreground">{formatPercent(item.percent)}</span>
+                  <span className="text-muted-foreground tabular-nums">
+                    {formatPercent(item.percent)}
+                  </span>
                 </button>
               </li>
             ))}
@@ -373,8 +400,14 @@ function UnclassifiedList({
               onClick={canEdit ? () => onEdit(line) : undefined}
               label={
                 <span className="flex flex-wrap items-baseline gap-x-2">
-                  <Text weight="medium" className="[overflow-wrap:anywhere]">{line.name ?? line.ticker}</Text>
-                  {line.name && <Text type="supporting" color="secondary">{line.ticker}</Text>}
+                  <Text weight="medium" className="[overflow-wrap:anywhere]">
+                    {line.name ?? line.ticker}
+                  </Text>
+                  {line.name && (
+                    <Text type="supporting" color="secondary">
+                      {line.ticker}
+                    </Text>
+                  )}
                 </span>
               }
               description={
@@ -385,7 +418,9 @@ function UnclassifiedList({
               }
               endContent={
                 <span className="flex items-center gap-2">
-                  <Text weight="medium" hasTabularNumbers>{money.amount(line.valueEur, undefined, WHOLE)}</Text>
+                  <Text weight="medium" hasTabularNumbers>
+                    {money.amount(line.valueEur, undefined, WHOLE)}
+                  </Text>
                   <span className="flex size-5 items-center justify-center">
                     {canEdit && <Icon icon="chevronRight" color="secondary" />}
                   </span>
@@ -421,13 +456,15 @@ function conclusionOf(
   t: ReturnType<typeof useTranslation>['t'],
   language: string | undefined,
 ): string {
-  const weakest: DiversificationAxis = data.countries.score < data.sectors.score ? 'countries' : 'sectors'
+  const weakest: DiversificationAxis =
+    data.countries.score < data.sectors.score ? 'countries' : 'sectors'
   const breakdown = data[weakest]
   const top = breakdown.slices.find((s) => s.label !== 'other')
   if (breakdown.score >= WELL_SPREAD_SCORE || top == null) {
     return t('analysis.diversification.conclusion.balanced')
   }
-  const labelNs = weakest === 'sectors' ? 'holdings.insight.sectorNames' : 'holdings.insight.countryNames'
+  const labelNs =
+    weakest === 'sectors' ? 'holdings.insight.sectorNames' : 'holdings.insight.countryNames'
   return t('analysis.diversification.conclusion.dependence', {
     label: translateInsightLabel(t, labelNs, top.label, language),
     percent: formatPercent(top.percent, { fractionDigits: 0 }),
@@ -471,7 +508,9 @@ export function DiversificationSection({ data }: { data: Diversification }) {
         <div className="flex flex-col gap-4">
           <div className="flex flex-col gap-2">
             <Text type="large" weight="semibold">
-              {hasBreakdowns ? conclusionOf(data, t, language) : t('analysis.diversification.pendingProfiles')}
+              {hasBreakdowns
+                ? conclusionOf(data, t, language)
+                : t('analysis.diversification.pendingProfiles')}
             </Text>
             {/* How much of the stocks the sentence rests on, as a figure; what it means is behind
                 the icon. The unplaced amount opens from each axis below, not a third time here. */}
@@ -494,7 +533,11 @@ export function DiversificationSection({ data }: { data: Diversification }) {
             <UnclassifiedList
               data={data}
               onEdit={(line) =>
-                setEditing({ accountId: line.accountId ?? null, ticker: line.ticker, name: line.name })
+                setEditing({
+                  accountId: line.accountId ?? null,
+                  ticker: line.ticker,
+                  name: line.name,
+                })
               }
             />
           )}

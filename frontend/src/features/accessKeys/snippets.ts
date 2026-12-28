@@ -1,9 +1,4 @@
-export type McpClientId =
-  | 'claude-code'
-  | 'codex'
-  | 'antigravity'
-  | 'gemini-cli'
-  | 'claude-desktop'
+export type McpClientId = 'claude-code' | 'codex' | 'antigravity' | 'gemini-cli' | 'claude-desktop'
 
 export interface McpClientDefinition {
   id: McpClientId
@@ -28,7 +23,7 @@ export const MCP_CLIENTS: readonly McpClientDefinition[] = [
  * while backslash-escaping POSIX double-quote metacharacters and stripping
  * newlines as defense-in-depth.
  */
-export function quoteDoubleShellArg(value: string): string {
+function quoteDoubleShellArg(value: string): string {
   const singleLine = value.replace(/[\r\n]+/g, '')
   const escaped = singleLine.replace(/[\\"`$]/g, '\\$&')
   return `"${escaped}"`

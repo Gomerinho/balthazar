@@ -229,11 +229,11 @@ impl<'g> MonthActuals<'g> {
         // first real value is no month's saving.
         let mut balances: HashMap<i64, Vec<(NaiveDate, Decimal)>> = HashMap::new();
         if !ids.is_empty() {
-            let rows: Vec<(i64, NaiveDate, Decimal)> = crate::db::query_as(
+            let rows: Vec<(i64, NaiveDate, Decimal)> = crate::db::query_as(crate::db::sql!(
                 "SELECT account_id, date, balance FROM balance_snapshot \
                  WHERE account_id = ANY($1) AND date <= $2 AND carried_back = FALSE \
-                 ORDER BY account_id, date",
-            )
+                 ORDER BY account_id, date"
+            ))
             .bind(&ids)
             .bind(current.at_end_of_month())
             .fetch_all(&mut *conn)
@@ -549,11 +549,11 @@ pub async fn to_responses_batch(
             g.goal_type == GoalType::SavingsTarget && ctx.created_month(g) < current_month
         });
         let rows: Vec<(i64, NaiveDate, Decimal)> = if needs_full_history {
-            crate::db::query_as(
+            crate::db::query_as(crate::db::sql!(
                 "SELECT account_id, date, balance FROM balance_snapshot \
                  WHERE account_id = ANY($1) AND carried_back = FALSE \
-                 ORDER BY account_id, date",
-            )
+                 ORDER BY account_id, date"
+            ))
             .bind(&savings_account_ids)
             .fetch_all(&mut *conn)
             .await?
@@ -563,11 +563,11 @@ pub async fn to_responses_batch(
                 .checked_sub_months(Months::new(3))
                 .and_then(|d| d.with_day0(0))
                 .expect("a representable date");
-            crate::db::query_as(
+            crate::db::query_as(crate::db::sql!(
                 "SELECT account_id, date, balance FROM balance_snapshot \
                  WHERE account_id = ANY($1) AND date >= $2 AND carried_back = FALSE \
-                 ORDER BY account_id, date",
-            )
+                 ORDER BY account_id, date"
+            ))
             .bind(&savings_account_ids)
             .bind(since)
             .fetch_all(&mut *conn)

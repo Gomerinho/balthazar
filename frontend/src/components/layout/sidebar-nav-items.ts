@@ -1,4 +1,12 @@
-import { Bank, ChartPieSlice, GearSix, House, Target, UsersThree, Wallet } from '@phosphor-icons/react'
+import {
+  Bank,
+  ChartPieSlice,
+  GearSix,
+  House,
+  Target,
+  UsersThree,
+  Wallet,
+} from '@phosphor-icons/react'
 import type { Icon } from '@phosphor-icons/react'
 
 export interface NavEntry {
@@ -46,5 +54,7 @@ export const MORE_MENU_ITEMS: readonly Pick<NavEntry, 'path'>[] = [
 /** Whether `pathname` is inside `entry`, nested pages included. The home page matches itself only. */
 export function isNavActive(entry: Pick<NavEntry, 'path' | 'nested'>, pathname: string): boolean {
   if (entry.path === '/') return pathname === '/'
-  return [entry.path, ...(entry.nested ?? [])].some((path) => pathname === path || pathname.startsWith(`${path}/`))
+  return [entry.path, ...(entry.nested ?? [])].some(
+    (path) => pathname === path || pathname.startsWith(`${path}/`),
+  )
 }

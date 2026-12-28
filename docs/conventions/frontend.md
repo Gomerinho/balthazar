@@ -2,7 +2,7 @@
 
 ## Stack and layout
 
-Versions and dependencies: `frontend/package.json`. Source layout: browse `frontend/src/`. Components in `components/ui/` are shadcn-generated: avoid one-off product styling in them. App-wide primitive standards are allowed; see the shadcn/ui note in the styling section.
+Versions and dependencies: `frontend/package.json`. Source layout: browse `frontend/src/`. Components come from Astryx (`@astryxdesign/core`); what several screens share is in `components/shared/`.
 
 ## State management
 
@@ -29,7 +29,7 @@ needs `onMutate` keeps plain `useMutation`.
 
 ### Client state — Zustand
 
-Only for auth and app-wide UI state (e.g., demo mode toggle).
+Only for auth and app-wide UI state (e.g. the theme).
 
 ```typescript
 // stores/auth-store.ts
@@ -48,18 +48,18 @@ cached session probe cannot bring back a session the UI shows as logged out.
 
 ## Hooks and React Compiler rules
 
-`eslint-plugin-react-hooks` v7 ships the **React Compiler** lint rules (`purity`,
+Oxlint (`frontend/.oxlintrc.json`) runs the **React Compiler** rules (`purity`,
 `set-state-in-effect`, `set-state-in-render`, `immutability`, `refs`,
-`incompatible-library`) on top of the classic `exhaustive-deps`. `bun run lint` is
+`incompatible-library`) on top of the classic `exhaustive-deps`. `make check-frontend` is
 expected to be **zero-warning** — these are errors, not suggestions. The canonical
 fixes below are already applied across the codebase; match them when you hit a rule.
 
 | Rule | What trips it | Canonical fix |
 |------|---------------|---------------|
-| `purity` | `Math.random()` / `Date.now()` / `new Date()` read during render | Lazy `useState(() => …)` initializer — runs once at mount, value stays stable. Never `useMemo` for impure once-at-mount values (`useMemo` may re-run). |
+| `purity` | `Math.random()` / `Date.now()` / `new Date()` read during render | For today's date, `toLocalIsoDate()` or `isoDateInDays(n)`. Otherwise a Lazy `useState(() => …)` initializer — runs once at mount, value stays stable. Never `useMemo` for impure once-at-mount values (`useMemo` may re-run). |
 | `set-state-in-render` | `setState()` inside a `useMemo`/render body | Compute the value and return it: `const x = useMemo(() => ({…}), deps)`. Drop the paired `useState`/`setState`. |
 | `immutability` | Mutating a binding during render (`let total = 0; total += …` in JSX) | `reduce` / `useMemo` that *returns* the derived value. |
-| `set-state-in-effect` | Synchronous `setState()` in an effect body — populate/reset-on-open effects | **Key-remount pattern** (below). For a genuine fetch-on-mount that syncs an external system, a *documented* `// eslint-disable-next-line react-hooks/set-state-in-effect` is acceptable (see `ConnectionGuard.tsx`). |
+| `set-state-in-effect` | Synchronous `setState()` in an effect body — populate/reset-on-open effects | **Key-remount pattern** (below). For a genuine fetch-on-mount that syncs an external system, a *documented* `// oxlint-disable-next-line react/set-state-in-effect` is acceptable (see `ConnectionGuard.tsx`). |
 | `incompatible-library` | react-hook-form `watch('x')` | `useWatch({ control, name: 'x' })`. |
 | `exhaustive-deps` | TanStack mutation in a dep array — `[health.mutate]` makes the rule demand the whole (unstable) mutation object | Destructure the stable fn into a local: `const { mutate: probeHealth } = useXHealth()`, depend on `probeHealth`. Keep the object binding if you also read `.isPending` in render. |
 
@@ -84,12 +84,6 @@ Applied in `AddTransactionModal`, `EditHoldingModal`, `MonthEndBalanceModal`. Au
 that previously lived in an effect (e.g. ticker → holding name) moves into the change
 handler so it stays out of render.
 
-### shadcn `ui/` and `react-refresh/only-export-components`
-
-shadcn components dual-export a component plus its `*Variants` cva object, which trips
-`react-refresh/only-export-components`. These files are **vendor-generated** (a future
-`shadcn add` overwrites them), so the rule is scoped **off** for `src/components/ui/**`
-in `eslint.config.js` rather than hand-edited. Do not add disables inside those files.
 
 ## Adding a browser-sidecar provider
 
@@ -110,11 +104,11 @@ copying hooks. For a standard provider:
 5. Mount `SidecarSessionPanel` with `translationPrefix="sync.<id>"`. Set the
    `panelFields` entry in `providers.ts` from the backend validators. For example,
    Fortuneo uses `otp: [6, 6]` and Natixis uses `otp: [4, 12]`. Provide the translations
-   in all four locales. For a custom challenge, reuse `ConnectorField`, `ConnectorSubmit`
+   in both locales. For a custom challenge, reuse `ConnectorField`, `ConnectorSubmit`
    and `ConnectorSessionActions` from `components/sync/ConnectorControls.tsx` around it.
    Keep the bank's keypad positions and pending challenge in the component.
    Pass `unverified` while nobody has run the connector on a real account
-   ([rule 9](../../CONTRIBUTING.md#before-you-open-a-pull-request)): the panel then says so.
+   (rule 9): the panel then says so.
 6. In `components/sync/SyncAllModal.tsx`, add the icon and one unconditional
    `useSidecarRow('<id>', 'Display name')` call. Supply a third argument if the
    account provider differs from the display name. The connector slug is the tab id.
@@ -136,8 +130,6 @@ and the 401 branch of the interceptor also skips any response whose error code i
 Unauthenticated `/auth/*` endpoints and `POST /auth/change-password` must never trigger a silent
 refresh: a 401 there means refused credentials (or a failed refresh itself), and replaying it would
 loop or resend bad credentials.
-
-Demo mode (`VITE_DEMO_MODE=true`): see `frontend/src/demo/index.ts`.
 
 ## Routing and code splitting
 
@@ -173,9 +165,8 @@ Routes are declared in `frontend/src/app/routes.tsx`, lazy page components in `f
 
 ### Astryx
 
-The interface moves from shadcn/ui to [Astryx](https://astryx.atmeta.com/) (`@astryxdesign/core`)
-area by area ([ADR](../decisions/2026-12-16-astryx-redesign.md)); the two coexist until the last
-shadcn screen goes.
+Components come from [Astryx](https://astryx.atmeta.com/) (`@astryxdesign/core`,
+[why](../decisions/2026-12-16-astryx-redesign.md)); Tailwind lays them out.
 
 - **Packages** at exact versions: `@astryxdesign/core` and `@astryxdesign/theme-neutral`, with
   the `@astryxdesign/cli` for docs and the theme build (`bunx astryx docs <topic>` from
@@ -183,13 +174,12 @@ shadcn screen goes.
 - **Theme.** `src/astryx/theme.ts` extends the neutral theme: the emerald accent, Picsou Text,
   Libre Franklin, and Phosphor for every icon slot (`src/astryx/icons.ts`). The app loads the
   compiled `src/astryx/picsou.{js,css}`: after changing the source, run `bun run theme` and
-  commit the outputs; `make lint-frontend` fails while they are stale. The theme also pins the
+  commit the outputs; `make check-frontend` fails while they are stale. The theme also pins the
   status colours DESIGN.md allows: `info` and `warning` take neutral greys (no blue, no amber),
   `success` the emerald, `error` the red. A `warning` banner or badge is therefore grey with its
   icon; a delay, an overrun or a failure that must read as red is an `error`.
 - **Cascade layers.** `index.css` names them first (`reset, theme, base, astryx-base,
-  astryx-theme, components, utilities`) and `main.tsx` imports it first; `astryx-setup.test.ts`
-  checks both. A stylesheet imported without a layer beats every layer: never add one.
+  astryx-theme, components, utilities`) and `main.tsx` imports it first. A stylesheet imported without a layer beats every layer: never add one.
 - **Providers.** The root `Theme` and `InternationalizationProvider` (`app/providers.tsx`) follow
   the app's state: the mode from the `.dark` class, the locale from i18next. Astryx's strings
   for German and Spanish load with Picsou's bundle for that language (`i18n/astryx.ts`).
@@ -232,9 +222,7 @@ shadcn screen goes.
   `code` and `pre` inherit instead of taking Astryx's prose type, and makes the root `Theme`
   wrapper inherit the page's type. Migrated screens set text with Astryx's `Text` and `Heading`.
 
-### shadcn/ui
-
-Components in `components/ui/` are **generated** — avoid one-off product styling inside them. App-wide primitive standards such as button or tab sizing may live there when the change deliberately applies across the whole application; document those standards in this file.
+### Sizes and layout
 
 #### Controls — input, button, menu, and segment sizing
 
@@ -243,11 +231,11 @@ Text inputs, text buttons, tabs, dropdown menus, segmented controls, and pill fi
 - Height: `h-10`
 - Horizontal padding: `px-4` for buttons, `px-3.5` for inputs/selects (tab triggers are `h-8` inside their `min-h-10` list)
 - Font size: `text-sm`
-- Shape: **follow the shadcn theme radius, all derived from `--radius` in `index.css`.** Buttons and inputs are `rounded-lg`; tab triggers and menu items are `rounded-md`; tab lists are `rounded-lg`; dropdown and select popovers are `rounded-xl`. A pill button next to `rounded-lg` cards reads as a foreign design system, so `design-guardrails.test.ts` refuses a radius override on a control primitive. The code-copy and settings rows below are display containers, not controls, and use `rounded-xl`. `rounded-full` is reserved for avatars, switches, badges, and status dots; larger radii (`rounded-xl`/`rounded-2xl`/`rounded-4xl`) belong to cards and large surfaces only.
+- Shape: **follow the theme radius, all derived from `--radius` in `index.css`.** Buttons and inputs are `rounded-lg`; tab triggers and menu items are `rounded-md`; tab lists are `rounded-lg`; dropdown and select popovers are `rounded-xl`. A pill button next to `rounded-lg` cards reads as a foreign design system; do not write a radius override on a control primitive. The code-copy and settings rows below are display containers, not controls, and use `rounded-xl`. `rounded-full` is reserved for avatars, switches, badges, and status dots; larger radii (`rounded-xl`/`rounded-2xl`/`rounded-4xl`) belong to cards and large surfaces only.
 
 Avoid local `h-6`, `h-7`, `h-8`, `h-9`, `text-xs`, or narrow `px-2` overrides for text controls. OTP slots should follow the same readable `h-10` control rhythm unless a dense, space-constrained surface has a documented reason to shrink them. Reserve smaller sizing for pure icon buttons, badges, dense table data, chart labels, and non-interactive metadata.
 
-On phones (below `sm`), nothing may be wider than the card that holds it; `e2e/mobile-layout.spec.ts` checks the main pages at 360px. A segmented control stretches to the full width with equal items (`flex-1 basis-0 px-4`), with its label above it, until its card is wide enough for the desktop row. Key that switch to the card's width with a container query (`@container` + `@xl:flex-none @xl:px-8`, as on the Settings page), not to the viewport: from 1024px the side menu takes 260px of the screen. The same goes for a grid of cards or figures in the content column: put `@container` on the page, tab or list root and set the columns with `@[36rem]:grid-cols-3`, not `sm:grid-cols-3`. A cell that spans the row takes the same query, because a viewport `sm:col-span-2` in a one-column grid opens an implicit second column. Viewport breakpoints stay right for dialogs and sheets, which take the screen's width. A card header with toggles or buttons uses `flex-wrap` so they drop under the title. A tab or filter strip that does not fit stays on one row inside `ScrollStrip` (`components/shared/ScrollStrip.tsx`), which fades the edge that hides more items and scrolls the active one (`aria-selected`, `aria-current` or `aria-pressed`) into view. Pass it the live selection as `activeKey` (control the `Tabs` value; a `defaultValue` never changes), and do not strip its built-in `-m-1 p-1`: that is the room the 4px focus ring needs inside the overflow. The strip re-reveals the active item when it changes width, but not after a swipe when only its content grows. Titles wrap (`line-clamp-2`) rather than `truncate` when the name is what the user came to read.
+On phones (below `sm`), nothing may be wider than the card that holds it; look at the main pages at 360px. A segmented control stretches to the full width with equal items (`flex-1 basis-0 px-4`), with its label above it, until its card is wide enough for the desktop row. Key that switch to the card's width with a container query (`@container` + `@xl:flex-none @xl:px-8`, as on the Settings page), not to the viewport: from 1024px the side menu takes 260px of the screen. The same goes for a grid of cards or figures in the content column: put `@container` on the page, tab or list root and set the columns with `@[36rem]:grid-cols-3`, not `sm:grid-cols-3`. A cell that spans the row takes the same query, because a viewport `sm:col-span-2` in a one-column grid opens an implicit second column. Viewport breakpoints stay right for dialogs and sheets, which take the screen's width. A card header with toggles or buttons uses `flex-wrap` so they drop under the title. A tab or filter strip that does not fit stays on one row inside `ScrollStrip` (`components/shared/ScrollStrip.tsx`), which fades the edge that hides more items and scrolls the active one (`aria-selected`, `aria-current` or `aria-pressed`) into view. Pass it the live selection as `activeKey` (control the `Tabs` value; a `defaultValue` never changes), and do not strip its built-in `-m-1 p-1`: that is the room the 4px focus ring needs inside the overflow. The strip re-reveals the active item when it changes width, but not after a swipe when only its content grows. Titles wrap (`line-clamp-2`) rather than `truncate` when the name is what the user came to read.
 
 `Label` and `CardDescription` are app-wide readable primitives (`text-sm`). Do not shrink form labels or section descriptions locally unless the element is truly dense metadata rather than an input label.
 
@@ -261,31 +249,30 @@ and `px-4`, and the associated action button should be full-width on mobile
 then at least `min-w-36` on desktop. Avoid local `p-2`, `px-2 py-1.5`, and
 `text-xs` on these rows.
 
-Transitions name the animated properties (`layer-guardrails.test.ts` refuses `transition-all`).
+Transitions name the animated properties (do not write `transition-all`).
 
 #### Focus styling
 
-Keyboard focus is the central `:focus-visible` ring of `index.css`; `layout-guardrails.test.ts`
-refuses one-off focus classes outside skip links. Inside Astryx components the ring is Astryx's:
+Keyboard focus is the central `:focus-visible` ring of `index.css`; do not write one-off focus classes outside skip links. Inside Astryx components the ring is Astryx's:
 `index.css` drops the global halo on their text fields and on the controls an Astryx wrapper
 rings (`[data-astryx-focus-owner=""]`: a Selector's button, a list row, a clickable card), which
-would otherwise draw a second box inside the first (`design-guardrails.test.ts`).
+would otherwise draw a second box inside the first.
 
 #### Page layout
 
-Top-level app pages should start flush with the main content column, not centered inside `mx-auto` wrappers. Use `PageHeader` so every page title has the same place, size and action alignment as the dashboard; it prints no date, and a `surtitle` only when the page passes one. Sub-pages pass `back={{ to: '<logical-parent>' }}` to `PageHeader` (or render `<BackLink to="..." />` directly when mounted inside a parent section layout or standalone auth card) in every state (loading, error, not found) so the Back link stays top-left above the title and separate from right-hand actions. Cross-section callers can pass `{ state: buildBackState(location) }` from `@/lib/back-navigation`; `BackLink` validates `location.state.from` as an internal relative path before overriding the logical parent. An empty primary page state wraps its `EmptyState` in a `Card` (`design-guardrails.test.ts` refuses viewport-tall floating empty states).
+Top-level app pages should start flush with the main content column, not centered inside `mx-auto` wrappers. Use `PageHeader` so every page title has the same place, size and action alignment as the dashboard; it prints no date, and a `surtitle` only when the page passes one. Sub-pages pass `back={{ to: '<logical-parent>' }}` to `PageHeader` (or render `<BackLink to="..." />` directly when mounted inside a parent section layout or standalone auth card) in every state (loading, error, not found) so the Back link stays top-left above the title and separate from right-hand actions. Cross-section callers can pass `{ state: buildBackState(location) }` from `@/lib/back-navigation`; `BackLink` validates `location.state.from` as an internal relative path before overriding the logical parent. An empty primary page state wraps its `EmptyState` in a `Card` (do not write viewport-tall floating empty states).
 
-No scrollbar is ever drawn: `index.css` hides them all, and `layout-guardrails.test.ts` refuses scrollbar styling, `scrollbar-gutter` and the shadcn `ScrollArea` elsewhere. Scroll with `overflow-*-auto` only. The page scrolls in AppShell's main region (`AppLayout`), never the document: content that must sit outside the flow (`absolute`, `sr-only`) stays inside the page column, and a hidden `<table>` goes in a `div.sr-only` wrapper because a table ignores the 1px size ([sidebar-navigation.md](../features/sidebar-navigation.md#scrolling)).
+No scrollbar is ever drawn: `index.css` hides them all; do not write scrollbar styling, `scrollbar-gutter` elsewhere. Scroll with `overflow-*-auto` only. The page scrolls in AppShell's main region (`AppLayout`), never the document: content that must sit outside the flow (`absolute`, `sr-only`) stays inside the page column, and a hidden `<table>` goes in a `div.sr-only` wrapper because a table ignores the 1px size ([sidebar-navigation.md](../features/sidebar-navigation.md#scrolling)).
 
 #### Color tokens — always semantic, never raw palette
 
-All theme color tokens are defined in the `@theme` block of `frontend/src/index.css`. `design-guardrails.test.ts` refuses raw neutral palette classes (`text-gray-*`, `bg-slate-*`, etc.): they bypass the theme tokens and do not adapt to dark mode.
+All theme color tokens are defined in the `@theme` block of `frontend/src/index.css`. do not write raw neutral palette classes (`text-gray-*`, `bg-slate-*`, etc.): they bypass the theme tokens and do not adapt to dark mode.
 
-**Exception:** intentional green/red status colors are fine as semantic signals (sync status, gain/loss). Always include dark-mode variants. Amber, yellow, orange, violet and purple are refused by `design-guardrails.test.ts` outside its allowlist.
+**Exception:** intentional green/red status colors are fine as semantic signals (sync status, gain/loss). Always include dark-mode variants. Amber, yellow, orange, violet and purple are not used.
 
 ### Icons
 
-Use icons from `@phosphor-icons/react` as direct JSX components (e.g., `<PencilSimple className="size-4" />`). No other icon libraries; `design-guardrails.test.ts` refuses `lucide-react`. `ICON_DEFAULTS` (`lib/icon-defaults.ts`, applied in `app/providers.tsx`) sets the regular weight, `aria-hidden` and Phosphor's own `1em` size (a context value replaces Phosphor's defaults, so without it a glyph with no size filled its box): an icon that carries meaning on its own passes `aria-hidden={false}` and `alt`, and an icon-only button keeps its `aria-label`.
+Use icons from `@phosphor-icons/react` as direct JSX components (e.g., `<PencilSimple className="size-4" />`). No other icon libraries; do not write `lucide-react`. `ICON_DEFAULTS` (`lib/icon-defaults.ts`, applied in `app/providers.tsx`) sets the regular weight, `aria-hidden` and Phosphor's own `1em` size (a context value replaces Phosphor's defaults, so without it a glyph with no size filled its box): an icon that carries meaning on its own passes `aria-hidden={false}` and `alt`, and an icon-only button keeps its `aria-label`.
 
 ## Internationalization
 
@@ -321,17 +308,14 @@ A choice from a list is an Astryx `Selector`, with `presentation="adaptive"` so 
 
 ## Scripts
 
-The `shadcn` CLI has no make target: run it with `bunx shadcn` from `frontend/`.
-
-Develop and format through `make dev` and `make format` (Prettier).
+`make dev` runs the app, `make fix` formats (oxfmt), `make check-frontend` checks.
 
 ## Don'ts
 
 - **Never create API functions in components** — all API calls go in `features/*/api.ts`.
 - **Never create hooks outside `features/`** — domain hooks live in `features/*/hooks.ts`. Only generic UI hooks (like `use-mobile`) go in `hooks/`.
 - **Never use Redux, Context, or global state for server data** — TanStack Query only.
-- **Never edit files in `components/ui/`** — these are shadcn/ui generated. Customize via theme tokens or the shadcn CLI.
 - **Never use icon libraries other than `@phosphor-icons/react`.**
 - **Never hardcode user-visible strings** — always use `useTranslation()`.
-- Tailwind only: `style-guardrails.test.ts` refuses CSS modules, CSS-in-JS and constant style objects; `style` is for values computed at render.
-- **Never silence a React Compiler rule with an undocumented `eslint-disable`** — only `ConnectionGuard`'s fetch-on-mount carries a commented one. `bun run lint` must stay at zero.
+- Tailwind only: no CSS modules, CSS-in-JS or constant style objects; `style` is for values computed at render.
+- **Never silence a React Compiler rule with an undocumented `oxlint-disable`** — only `ConnectionGuard`'s fetch-on-mount carries a commented one. Oxlint must stay at zero.

@@ -109,16 +109,18 @@ pub async fn set_last_synced<'e>(
     id: i64,
     now: DateTime<Utc>,
 ) -> AppResult<()> {
-    db::query("UPDATE wallet_address SET last_synced_at = $2, updated_at = $2 WHERE id = $1")
-        .bind(id)
-        .bind(now)
-        .execute(db)
-        .await?;
+    db::query(db::sql!(
+        "UPDATE wallet_address SET last_synced_at = $2, updated_at = $2 WHERE id = $1"
+    ))
+    .bind(id)
+    .bind(now)
+    .execute(db)
+    .await?;
     Ok(())
 }
 
 pub async fn delete<'e>(db: impl DbExec<'e>, id: i64) -> AppResult<()> {
-    db::query("DELETE FROM wallet_address WHERE id = $1")
+    db::query(db::sql!("DELETE FROM wallet_address WHERE id = $1"))
         .bind(id)
         .execute(db)
         .await?;

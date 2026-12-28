@@ -1,1 +1,1 @@
-export { LbpPanel as LbpTab } from "@/components/sync/LbpPanel"
+export { LbpPanel as LbpTab } from '@/components/sync/LbpPanel'

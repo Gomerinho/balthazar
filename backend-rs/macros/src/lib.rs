@@ -5,6 +5,9 @@
 //! - `#[derive(DbEnum)]`: generates `DbBind` (owned & borrowed) and `DbDecode` for unit enums
 //!   honoring `#[db(rename_all = "...")]`
 //!   and per-variant `rename = "..."`.
+//! - `sql!("...")`: the same literal, refused at compile time when SQLite cannot prepare it.
+
+mod sql;
 
 use proc_macro::TokenStream;
 use proc_macro2::{Span, TokenStream as TokenStream2};
@@ -479,4 +482,17 @@ fn expand_db_enum(input: DeriveInput) -> syn::Result<TokenStream2> {
             }
         }
     })
+}
+
+/// Returns its literal unchanged, after preparing it against the schema and every migration: an
+/// unknown table or column, or a syntax error, stops the build at the query.
+#[proc_macro]
+pub fn sql(input: TokenStream) -> TokenStream {
+    let literal = parse_macro_input!(input as LitStr);
+    match sql::check(&literal.value()) {
+        Ok(()) => quote!(#literal).into(),
+        Err(message) => syn::Error::new(literal.span(), format!("SQL: {message}"))
+            .to_compile_error()
+            .into(),
+    }
 }

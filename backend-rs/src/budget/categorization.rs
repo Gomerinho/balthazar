@@ -51,17 +51,17 @@ async fn peer_loan_links(state: &AppState, ids: &[i64]) -> AppResult<HashMap<i64
         return Ok(links);
     }
     let lending: Vec<LinkRow> = crate::db::query_as::<LinkRow>(
-        "SELECT t.lending_transaction_id AS transaction_id, a.id AS account_id, a.name AS account_name \
+        crate::db::sql!("SELECT t.lending_transaction_id AS transaction_id, a.id AS account_id, a.name AS account_name \
          FROM peer_loan_terms t JOIN account a ON a.id = t.account_id AND a.deleted_at IS NULL \
-         WHERE t.lending_transaction_id = ANY($1) ORDER BY t.id",
+         WHERE t.lending_transaction_id = ANY($1) ORDER BY t.id"),
     )
     .bind(ids)
     .fetch_all(&state.db)
     .await?;
     let repayments: Vec<LinkRow> = crate::db::query_as::<LinkRow>(
-        "SELECT r.cash_transaction_id AS transaction_id, a.id AS account_id, a.name AS account_name \
+        crate::db::sql!("SELECT r.cash_transaction_id AS transaction_id, a.id AS account_id, a.name AS account_name \
          FROM peer_loan_repayment r JOIN account a ON a.id = r.account_id AND a.deleted_at IS NULL \
-         WHERE r.cash_transaction_id = ANY($1) ORDER BY r.id",
+         WHERE r.cash_transaction_id = ANY($1) ORDER BY r.id"),
     )
     .bind(ids)
     .fetch_all(&state.db)
@@ -162,10 +162,10 @@ async fn learn_rule(
     // Compared in Rust: SQLite's upper() folds ASCII only, and PostgreSQL's follows the locale
     // of the cluster, so "Épicerie" and "épicerie" would each get their own rule.
     let wanted = pattern.to_lowercase();
-    let existing = crate::db::query_as::<CategorizationRule>(
+    let existing = crate::db::query_as::<CategorizationRule>(crate::db::sql!(
         "SELECT id, member_id, match_type, pattern, category_id, priority, source, created_at \
-         FROM categorization_rule WHERE member_id = $1 AND match_type = $2 ORDER BY id",
-    )
+         FROM categorization_rule WHERE member_id = $1 AND match_type = $2 ORDER BY id"
+    ))
     .bind(member_id)
     .bind(match_type)
     .fetch_all(&mut *conn)

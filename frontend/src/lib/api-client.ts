@@ -1,5 +1,4 @@
-import axios, { type AxiosAdapter } from 'axios'
-import { useAppStore } from '@/stores/app-store'
+import axios, { type InternalAxiosRequestConfig } from 'axios'
 import { useAuthStore } from '@/stores/auth-store'
 import { useConnectivityStore } from '@/stores/connectivity-store'
 import { useProfileStore } from '@/stores/profile-store'
@@ -18,22 +17,6 @@ export const api = axios.create({
   withCredentials: true,
   headers: { 'Content-Type': 'application/json' },
 })
-
-// The flag is a build-time constant: a production build drops this branch and never emits the
-// demo chunk. The chunk starts loading now, and requests sent before it arrives wait for it
-// instead of reaching the network. A failed load is forgotten, so the next request retries it.
-if (import.meta.env.VITE_DEMO_MODE === 'true') {
-  let demoAdapter: Promise<AxiosAdapter> | undefined
-  const loadDemoAdapter = () =>
-    (demoAdapter ??= import('@/demo')
-      .then((m) => m.createDemoAdapter())
-      .catch((error: unknown) => {
-        demoAdapter = undefined
-        throw error
-      }))
-  loadDemoAdapter().catch(() => {})
-  api.defaults.adapter = async (config) => (await loadDemoAdapter())(config)
-}
 
 let onImpersonationReset: (() => void) | undefined
 
@@ -79,13 +62,13 @@ function subscribeToRefresh(subscriber: RefreshSubscriber) {
 function notifyRefreshSubscribers() {
   const subscribers = refreshSubscribers
   refreshSubscribers = []
-  subscribers.forEach(s => s.resolve())
+  subscribers.forEach((s) => s.resolve())
 }
 
 function rejectRefreshSubscribers(error: unknown) {
   const subscribers = refreshSubscribers
   refreshSubscribers = []
-  subscribers.forEach(s => s.reject(error))
+  subscribers.forEach((s) => s.reject(error))
 }
 
 // Unauthenticated /auth/* endpoints (matching backend permit_all rules): a 401 here means
@@ -109,7 +92,7 @@ function refreshesOn401(url: string | undefined): boolean {
   return !UNAUTHENTICATED_AUTH_PATH.test(url) && !CREDENTIAL_CHECK_AUTH_PATH.test(url)
 }
 
-export function isSetupRequiredResponse(status: number | undefined, data: unknown): boolean {
+function isSetupRequiredResponse(status: number | undefined, data: unknown): boolean {
   if (status !== 503) return false
   if (typeof data === 'string') return data.includes('setup_required')
   if (data && typeof data === 'object') {
@@ -120,24 +103,25 @@ export function isSetupRequiredResponse(status: number | undefined, data: unknow
 }
 
 api.interceptors.response.use(
-  res => {
-    // Mark as connected on any successful response (skip demo mode)
-    if (!useAppStore.getState().demoMode) {
-      useConnectivityStore.getState().setConnected(true)
-    }
+  (res) => {
+    useConnectivityStore.getState().setConnected(true)
     return res
   },
-  async error => {
-    const originalRequest = error.config as (typeof error.config & { _retry?: boolean }) | undefined
+  async (error) => {
+    const originalRequest = error.config as
+      | (InternalAxiosRequestConfig & { _retry?: boolean })
+      | undefined
 
     // Network error detection (no response at all, or CORS-blocked)
-    if (!axios.isCancel(error) && !error.response && !isUnauthenticatedAuthPath(originalRequest?.url)) {
-      if (!useAppStore.getState().demoMode) {
-        useConnectivityStore.getState().setConnected(false)
-      }
+    if (
+      !axios.isCancel(error) &&
+      !error.response &&
+      !isUnauthenticatedAuthPath(originalRequest?.url)
+    ) {
+      useConnectivityStore.getState().setConnected(false)
     }
 
-    // Error pages render the app shell, whose own queries (members, telemetry,
+    // Error pages render the app shell, whose own queries (members,
     // instance status) can fail too. Redirecting from there would reload the
     // error page and refire those queries forever.
     const onErrorPage = window.location.pathname.startsWith('/error/')
@@ -171,10 +155,7 @@ api.interceptors.response.use(
     //
     // The backend sets code: "setup_required"; the detail fallback keeps
     // compatibility with older or stringified responses.
-    const setupRequiredBody = isSetupRequiredResponse(
-      error.response?.status,
-      error.response?.data,
-    )
+    const setupRequiredBody = isSetupRequiredResponse(error.response?.status, error.response?.data)
     if (
       setupRequiredBody &&
       window.location.pathname !== '/setup' &&
@@ -247,5 +228,5 @@ api.interceptors.response.use(
     }
 
     return Promise.reject(error)
-  }
+  },
 )

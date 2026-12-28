@@ -10,9 +10,20 @@ import type {
 } from '@/types/api'
 
 /** Ordered for the picker; the glyphs are shared with the account card. */
-export const PROPERTY_KINDS: readonly PropertyKind[] = ['HOUSE', 'APARTMENT', 'BUILDING', 'LAND', 'PARKING', 'COMMERCIAL']
+export const PROPERTY_KINDS: readonly PropertyKind[] = [
+  'HOUSE',
+  'APARTMENT',
+  'BUILDING',
+  'LAND',
+  'PARKING',
+  'COMMERCIAL',
+]
 export const PROPERTY_CATEGORIES: readonly PropertyCategory[] = [
-  'PRIMARY_RESIDENCE', 'SECONDARY_RESIDENCE', 'RENTAL', 'LAND', 'OTHER',
+  'PRIMARY_RESIDENCE',
+  'SECONDARY_RESIDENCE',
+  'RENTAL',
+  'LAND',
+  'OTHER',
 ]
 export const ENERGY_CLASSES = ['A', 'B', 'C', 'D', 'E', 'F', 'G'] as const
 
@@ -90,12 +101,15 @@ export const EMPTY_PROPERTY_DRAFT: PropertyDraft = {
 
 const whole = (value: number | null | undefined) => (value == null ? '' : String(value))
 
-export function draftFromMetadata(metadata: RealEstateMetadata | null | undefined, locale: string): PropertyDraft {
+export function draftFromMetadata(
+  metadata: RealEstateMetadata | null | undefined,
+  locale: string,
+): PropertyDraft {
   if (!metadata) return EMPTY_PROPERTY_DRAFT
   return {
     // The kind the server read from the stored text, never the raw text itself.
     propertyType: metadata.propertyKind ?? '',
-    unreadPropertyType: metadata.propertyKind == null ? metadata.propertyType ?? '' : '',
+    unreadPropertyType: metadata.propertyKind == null ? (metadata.propertyType ?? '') : '',
     category: metadata.category ?? '',
     description: metadata.description ?? '',
     address: metadata.address ?? '',
@@ -127,10 +141,12 @@ export function draftFromMetadata(metadata: RealEstateMetadata | null | undefine
   }
 }
 
-const amountOf = (value: string): number | undefined => (value.trim() === '' ? undefined : parseAmount(value))
+const amountOf = (value: string): number | undefined =>
+  value.trim() === '' ? undefined : parseAmount(value)
 
 /** Only a house and a flat have a price per m² the estimate can use. */
-export const isEstimable = (kind: PropertyDraft['propertyType']) => kind === 'HOUSE' || kind === 'APARTMENT'
+export const isEstimable = (kind: PropertyDraft['propertyType']) =>
+  kind === 'HOUSE' || kind === 'APARTMENT'
 
 /**
  * The estimate cannot run without the address and the living area: they are asked for whenever it
@@ -149,7 +165,8 @@ export function errorsAfterChange<E extends Partial<Record<keyof PropertyDraft, 
 ): E {
   const next = { ...errors }
   const touched = Object.keys(patch) as (keyof PropertyDraft)[]
-  if (touched.includes('propertyType') || touched.includes('valuationMode')) touched.push('address', 'surfaceArea')
+  if (touched.includes('propertyType') || touched.includes('valuationMode'))
+    touched.push('address', 'surfaceArea')
   for (const key of touched) delete next[key]
   return next
 }
@@ -157,23 +174,33 @@ export function errorsAfterChange<E extends Partial<Record<keyof PropertyDraft, 
 type FieldCheck = (draft: PropertyDraft, t: TFunction) => string | undefined
 
 // The amounts the server takes as decimals of zero or more.
-const amount = (field: keyof PropertyDraft): FieldCheck => (draft, t) => {
-  const value = amountOf(draft[field] as string)
-  return value == null || (Number.isFinite(value) && value >= 0) ? undefined : t('accounts.form.amountInvalid')
-}
+const amount =
+  (field: keyof PropertyDraft): FieldCheck =>
+  (draft, t) => {
+    const value = amountOf(draft[field] as string)
+    return value == null || (Number.isFinite(value) && value >= 0)
+      ? undefined
+      : t('accounts.form.amountInvalid')
+  }
 
 // The server keeps counts, floors and years as 16-bit whole numbers: "2,5" pieces was refused by
 // the save with a message about deserialising, so the field says it first.
-const wholeNumber = (field: keyof PropertyDraft, min: number, max: number): FieldCheck => (draft, t) => {
-  const value = amountOf(draft[field] as string)
-  if (value == null) return undefined
-  return Number.isInteger(value) && value >= min && value <= max
-    ? undefined
-    : t('property.validation.wholeNumber', { min, max })
-}
+const wholeNumber =
+  (field: keyof PropertyDraft, min: number, max: number): FieldCheck =>
+  (draft, t) => {
+    const value = amountOf(draft[field] as string)
+    if (value == null) return undefined
+    return Number.isInteger(value) && value >= min && value <= max
+      ? undefined
+      : t('property.validation.wholeNumber', { min, max })
+  }
 
-const length = (field: keyof PropertyDraft, max: number): FieldCheck => (draft, t) =>
-  (draft[field] as string).trim().length > max ? t('property.validation.tooLong', { max }) : undefined
+const length =
+  (field: keyof PropertyDraft, max: number): FieldCheck =>
+  (draft, t) =>
+    (draft[field] as string).trim().length > max
+      ? t('property.validation.tooLong', { max })
+      : undefined
 
 const CHECKS: Partial<Record<keyof PropertyDraft, FieldCheck>> = {
   description: length('description', 5000),
@@ -197,7 +224,9 @@ const CHECKS: Partial<Record<keyof PropertyDraft, FieldCheck>> = {
   garageCount: wholeNumber('garageCount', 0, 999),
   parkingCount: wholeNumber('parkingCount', 0, 999),
   purchasePrice: (draft, t) =>
-    draft.purchasePrice.trim() === '' ? t('property.validation.purchasePrice') : amount('purchasePrice')(draft, t),
+    draft.purchasePrice.trim() === ''
+      ? t('property.validation.purchasePrice')
+      : amount('purchasePrice')(draft, t),
   agencyFees: amount('agencyFees'),
   notaryFees: amount('notaryFees'),
   worksCost: amount('worksCost'),
@@ -262,8 +291,10 @@ export function propertyRequest(draft: PropertyDraft): RealEstateMetadataRequest
 
 /** What the property cost in all, the balance a new account starts from before its estimate. */
 export function costBasis(draft: PropertyDraft): number {
-  return [draft.purchasePrice, draft.notaryFees, draft.agencyFees, draft.worksCost]
-    .reduce((sum, value) => sum + (amountOf(value) ?? 0), 0)
+  return [draft.purchasePrice, draft.notaryFees, draft.agencyFees, draft.worksCost].reduce(
+    (sum, value) => sum + (amountOf(value) ?? 0),
+    0,
+  )
 }
 
 /**

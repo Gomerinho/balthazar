@@ -17,7 +17,9 @@ export function useInlineFormFocus(open: boolean) {
       // The checked segment of a choice, a list's trigger or a field: never a segment the
       // member did not pick, which a plain `button` would find first.
       formRef.current
-        ?.querySelector<HTMLElement>('[role="radio"][aria-checked="true"], [role="combobox"], input:not([type="hidden"])')
+        ?.querySelector<HTMLElement>(
+          '[role="radio"][aria-checked="true"], [role="combobox"], input:not([type="hidden"])',
+        )
         ?.focus()
     } else {
       openerRef.current?.focus()

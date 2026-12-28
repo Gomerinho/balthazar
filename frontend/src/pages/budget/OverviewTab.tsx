@@ -56,10 +56,18 @@ function OutlookCard({ outlook }: { outlook: MonthOutlook }) {
     { id: 'expense', label: t('budget.outlook.expense'), value: -outlook.expense },
   ]
   if (outlook.saved !== 0) {
-    facts.push({ id: 'saved', label: t(outlook.saved > 0 ? 'budget.outlook.saved' : 'budget.outlook.withdrawn'), value: -outlook.saved })
+    facts.push({
+      id: 'saved',
+      label: t(outlook.saved > 0 ? 'budget.outlook.saved' : 'budget.outlook.withdrawn'),
+      value: -outlook.saved,
+    })
   }
   if (outlook.sentOut !== 0) {
-    facts.push({ id: 'sentOut', label: t(outlook.sentOut > 0 ? 'budget.outlook.sentOut' : 'budget.outlook.receivedIn'), value: -outlook.sentOut })
+    facts.push({
+      id: 'sentOut',
+      label: t(outlook.sentOut > 0 ? 'budget.outlook.sentOut' : 'budget.outlook.receivedIn'),
+      value: -outlook.sentOut,
+    })
   }
   if (outlook.current) {
     facts.push({
@@ -75,27 +83,41 @@ function OutlookCard({ outlook }: { outlook: MonthOutlook }) {
         <div className="grid grid-cols-1 items-start gap-5 @[48rem]:grid-cols-2 @[48rem]:gap-10">
           <div className="flex min-w-0 flex-col gap-1.5">
             <div className="flex items-center gap-1.5">
-              <Text type="label" color="secondary">{t(outlook.current ? 'budget.outlook.title' : 'budget.outlook.titlePast')}</Text>
+              <Text type="label" color="secondary">
+                {t(outlook.current ? 'budget.outlook.title' : 'budget.outlook.titlePast')}
+              </Text>
               <InfoTip label={t('budget.outlook.helpLabel')} content={t('budget.outlook.help')} />
             </div>
             {/* Red only when the cycle ends short: spending past what came in is an overrun. */}
             <Text type="display-1" weight="semibold" hasTabularNumbers>
               <span className={cn(short && NEGATIVE_AMOUNT_CLASS)}>
-                {short ? '-' : ''}{money.amount(Math.abs(outlook.leftAtEnd))}
+                {short ? '-' : ''}
+                {money.amount(Math.abs(outlook.leftAtEnd))}
               </span>
             </Text>
             {/* The date alone: the help says how the amount is reached, the sign whether it is
                 left or missing. */}
-            <Text color="secondary">{t(outlook.current ? 'budget.outlook.atDate' : 'budget.outlook.cycleEnd', { date })}</Text>
+            <Text color="secondary">
+              {t(outlook.current ? 'budget.outlook.atDate' : 'budget.outlook.cycleEnd', { date })}
+            </Text>
           </div>
-          <FactTable label={t(outlook.current ? 'budget.outlook.title' : 'budget.outlook.titlePast')}>
+          <FactTable
+            label={t(outlook.current ? 'budget.outlook.title' : 'budget.outlook.titlePast')}
+          >
             {facts.map((fact) => (
               <FactRow
                 key={fact.id}
                 id={fact.id}
                 label={fact.label}
                 // Money in is green; money out stays ink: spending is not an error.
-                value={<CurrencyDisplay value={fact.value} showSign colorBySign="inflow" className="whitespace-nowrap" />}
+                value={
+                  <CurrencyDisplay
+                    value={fact.value}
+                    showSign
+                    colorBySign="inflow"
+                    className="whitespace-nowrap"
+                  />
+                }
               />
             ))}
           </FactTable>
@@ -122,7 +144,12 @@ function EnvelopesCard() {
 
   let body: ReactNode
   if (budgetsQ.isError && !budgets) {
-    body = <ErrorState message={t('budget.overview.envelopesError')} onRetry={() => void budgetsQ.refetch()} />
+    body = (
+      <ErrorState
+        message={t('budget.overview.envelopesError')}
+        onRetry={() => void budgetsQ.refetch()}
+      />
+    )
   } else if (!budgets) {
     body = <Skeleton height={160} />
   } else if (budgets.length === 0) {
@@ -158,7 +185,9 @@ function EnvelopesCard() {
     <Card padding={5} height="100%">
       <CardTitleRow
         title={t('budget.overview.envelopes')}
-        action={<CardLink label={t('budget.overview.allEnvelopes')} href={budgetPath('envelopes')} />}
+        action={
+          <CardLink label={t('budget.overview.allEnvelopes')} href={budgetPath('envelopes')} />
+        }
       />
       {body}
     </Card>
@@ -196,7 +225,9 @@ function UpcomingCard({ outlook }: { outlook: MonthOutlook }) {
         <Text color="secondary">{t('budget.overview.noDues', { date })}</Text>
       ) : (
         <>
-          <Text type="supporting" color="secondary">{t('budget.overview.duesUntil', { date })}</Text>
+          <Text type="supporting" color="secondary">
+            {t('budget.overview.duesUntil', { date })}
+          </Text>
           <List density="compact" edge="outset" hasDividers className="mt-1">
             {listed.map((due: RecurringOccurrence) => (
               <ListItem
@@ -205,14 +236,21 @@ function UpcomingCard({ outlook }: { outlook: MonthOutlook }) {
                 description={formatLocalDate(due.dueDate)}
                 endContent={
                   <Text weight="medium" hasTabularNumbers>
-                    <CurrencyDisplay value={due.expectedAmount} showSign colorBySign="inflow" className="whitespace-nowrap" />
+                    <CurrencyDisplay
+                      value={due.expectedAmount}
+                      showSign
+                      colorBySign="inflow"
+                      className="whitespace-nowrap"
+                    />
                   </Text>
                 }
               />
             ))}
           </List>
           {more > 0 && (
-            <Text type="supporting" color="secondary">{t('budget.overview.moreDues', { count: more })}</Text>
+            <Text type="supporting" color="secondary">
+              {t('budget.overview.moreDues', { count: more })}
+            </Text>
           )}
         </>
       )}
@@ -222,7 +260,10 @@ function UpcomingCard({ outlook }: { outlook: MonthOutlook }) {
           <FactRow
             id="dividends"
             label={t('budget.overview.dividendsLabel')}
-            help={{ label: t('budget.overview.dividendsHelpLabel'), content: t('budget.overview.dividendsHelp') }}
+            help={{
+              label: t('budget.overview.dividendsHelpLabel'),
+              content: t('budget.overview.dividendsHelp'),
+            }}
             value={money.amount(dividends)}
           />
         </FactTable>
@@ -265,7 +306,12 @@ export function OverviewTab() {
   return (
     <div className="@container flex flex-col gap-4">
       <div className="flex justify-end">
-        <PeriodNavigator period="CYCLE" from={outlook?.from} to={outlook?.to} onAnchorChange={setAnchor} />
+        <PeriodNavigator
+          period="CYCLE"
+          from={outlook?.from}
+          to={outlook?.to}
+          onAnchorChange={setAnchor}
+        />
       </div>
       {outlookQ.isError && !outlook ? (
         <ErrorState message={t('budget.overview.error')} onRetry={outlookQ.refetch} />

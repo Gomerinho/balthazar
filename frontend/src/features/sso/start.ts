@@ -9,7 +9,7 @@ export type SsoStartParams = {
 /** Registration id of the OIDC client (backend SsoProperties). */
 const SSO_START_ACTION = '/oauth2/sso/authorization/oidc'
 
-export function ssoStartFields(params: SsoStartParams): Array<[string, string]> {
+function ssoStartFields(params: SsoStartParams): Array<[string, string]> {
   const fields: Array<[string, string]> = [['intent', params.intent]]
   if (params.redirect) fields.push(['redirect', params.redirect])
   if (params.rememberMe) fields.push(['rememberMe', '1'])

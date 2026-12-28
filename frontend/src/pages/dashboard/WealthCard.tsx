@@ -12,7 +12,13 @@ import { useHistory } from '@/features/history/hooks'
 import { useMoney } from '@/hooks/use-money'
 import { historyMonths, pointsInRange, type Period } from '@/lib/periods'
 import type { DashboardData } from '@/types/api'
-import { accountIdsForMode, MODE_LABEL_KEY, valueForMode, WEALTH_MODES, type WealthMode } from './wealth-mode'
+import {
+  accountIdsForMode,
+  MODE_LABEL_KEY,
+  valueForMode,
+  WEALTH_MODES,
+  type WealthMode,
+} from './wealth-mode'
 
 interface WealthCardProps {
   data: DashboardData
@@ -63,12 +69,21 @@ export function WealthCard({ data, mode, onModeChange, range, now }: WealthCardP
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="flex min-w-0 flex-col gap-1.5">
             <div className="flex items-center gap-1.5">
-              <Text type="label" color="secondary">{label}</Text>
+              <Text type="label" color="secondary">
+                {label}
+              </Text>
               <InfoTip label={t('dashboard.modeHelpLabel')} content={t('dashboard.modeHelp')} />
             </div>
-            <Text type="display-1" weight="semibold" hasTabularNumbers>{money.amount(value)}</Text>
+            <Text type="display-1" weight="semibold" hasTabularNumbers>
+              {money.amount(value)}
+            </Text>
             {delta != null && (
-              <PeriodChange delta={delta} share={deltaShare} period={t(`dashboard.periodChange.${range}`)} wholeUnits />
+              <PeriodChange
+                delta={delta}
+                share={deltaShare}
+                period={t(`dashboard.periodChange.${range}`)}
+                wholeUnits
+              />
             )}
           </div>
           <SegmentedControl
@@ -105,15 +120,23 @@ export function WealthCard({ data, mode, onModeChange, range, now }: WealthCardP
             <FactRow
               id="owned"
               label={t('dashboard.owned')}
-              value={money.amount(data.totalNetWorth + totalLiabilities, undefined, { maximumFractionDigits: 0 })}
+              value={money.amount(data.totalNetWorth + totalLiabilities, undefined, {
+                maximumFractionDigits: 0,
+              })}
             />
-            <FactRow id="owed" label={t('dashboard.owed')} value={money.amount(totalLiabilities, undefined, { maximumFractionDigits: 0 })} />
+            <FactRow
+              id="owed"
+              label={t('dashboard.owed')}
+              value={money.amount(totalLiabilities, undefined, { maximumFractionDigits: 0 })}
+            />
             {data.totalMonthlyPayment != null && data.totalMonthlyPayment > 0 && (
               <FactRow
                 id="repayments"
                 label={t('dashboard.repayments')}
                 value={t('dashboard.perMonth', {
-                  amount: money.amount(data.totalMonthlyPayment, undefined, { maximumFractionDigits: 0 }),
+                  amount: money.amount(data.totalMonthlyPayment, undefined, {
+                    maximumFractionDigits: 0,
+                  }),
                 })}
               />
             )}

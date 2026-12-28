@@ -409,13 +409,14 @@ pub async fn reconstruct_snapshots_from_db(
 ) -> AppResult<usize> {
     let today = now.with_timezone(&zone).date_naive();
     accounts::lock(&mut *conn, account.id).await?;
-    let ledger = crate::db::query_as::<(NaiveDate, Decimal, String, DateTime<Utc>, bool)>(
-        "SELECT date, amount, native_currency, created_at, is_manual FROM \"transaction\" \
-         WHERE account_id = $1 ORDER BY date DESC, id DESC",
-    )
-    .bind(account.id)
-    .fetch_all(&mut *conn)
-    .await?;
+    let ledger =
+        crate::db::query_as::<(NaiveDate, Decimal, String, DateTime<Utc>, bool)>(crate::db::sql!(
+            "SELECT date, amount, native_currency, created_at, is_manual FROM \"transaction\" \
+         WHERE account_id = $1 ORDER BY date DESC, id DESC"
+        ))
+        .bind(account.id)
+        .fetch_all(&mut *conn)
+        .await?;
     let current = to_eur_or_fail(prices, account.current_balance, &account.currency).await?;
     let stored = snapshots::find_by_account(&mut *conn, account.id).await?;
     let mut rows = Vec::with_capacity(ledger.len());
@@ -441,7 +442,7 @@ pub async fn reconstruct_snapshots_from_db(
 
     let plan = plan_reconstruction(current, &ledger_eur, &stored, &kept, &known, today);
     if !plan.delete_ids.is_empty() {
-        crate::db::query("DELETE FROM balance_snapshot WHERE account_id = $1 AND id = ANY($2) AND source = 'DERIVED'")
+        crate::db::query(crate::db::sql!("DELETE FROM balance_snapshot WHERE account_id = $1 AND id = ANY($2) AND source = 'DERIVED'"))
             .bind(account.id)
             .bind(&plan.delete_ids)
             .execute(&mut *conn)

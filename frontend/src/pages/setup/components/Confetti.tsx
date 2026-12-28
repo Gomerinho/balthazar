@@ -26,10 +26,7 @@ export function Confetti({ count = 40 }: ConfettiProps) {
   })
 
   return (
-    <div
-      aria-hidden="true"
-      className="pointer-events-none absolute inset-0 overflow-visible"
-    >
+    <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-visible">
       {pieces.map((p) => (
         <span
           key={p.key}

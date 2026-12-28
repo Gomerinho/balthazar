@@ -28,11 +28,17 @@ export function LogoPicker({ value, onChange }: LogoPickerProps) {
           title={t(labelKey)}
           className={cn(
             'size-10 overflow-hidden rounded-full border-2 bg-white transition-[border-color,box-shadow]',
-            value === key ? 'border-background ring-2 ring-foreground' : 'border-transparent'
+            value === key ? 'border-background ring-2 ring-foreground' : 'border-transparent',
           )}
           onClick={() => onChange(key)}
         >
-          <img src={LOGO_KEYS[key]} alt="" loading="lazy" decoding="async" className={cn('size-full', logoFitClass(LOGO_KEYS[key]!))} />
+          <img
+            src={LOGO_KEYS[key]}
+            alt=""
+            loading="lazy"
+            decoding="async"
+            className={cn('size-full', logoFitClass(LOGO_KEYS[key]!))}
+          />
         </button>
       ))}
     </div>

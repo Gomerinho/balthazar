@@ -22,11 +22,7 @@ export function buildBackState(
  * path (starts with `/`, never `//`, `/\`, or control characters) that differs
  * from the current path; otherwise falls back to the explicit logical parent.
  */
-export function resolveBackTarget(
-  fallback: string,
-  state: unknown,
-  currentPath?: string,
-): string {
+export function resolveBackTarget(fallback: string, state: unknown, currentPath?: string): string {
   const rawFrom =
     state && typeof state === 'object' && 'from' in state
       ? (state as { from?: unknown }).from

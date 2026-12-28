@@ -34,9 +34,15 @@ function Conclusion({ pyramid }: { pyramid: WealthPyramid }) {
             percent: formatPercent(safetyNet.coverage * 100, { fractionDigits: 0 }),
           })
         : score.allocation != null && score.misplacedPercent >= NOTABLE_GAP
-          ? t('analysis.balance.conclusion.misplaced', { percent: formatPercent(score.misplacedPercent) })
+          ? t('analysis.balance.conclusion.misplaced', {
+              percent: formatPercent(score.misplacedPercent),
+            })
           : t('analysis.balance.conclusion.onTarget')
-  return <Text type="large" weight="semibold">{sentence}</Text>
+  return (
+    <Text type="large" weight="semibold">
+      {sentence}
+    </Text>
+  )
 }
 
 /** The score, what it measures and what moves it, folded under the conclusion. */
@@ -58,13 +64,23 @@ function ScoreDetails({ pyramid }: { pyramid: WealthPyramid }) {
           value={t('analysis.balance.outOf100', { value: score.global })}
         />
       )}
-      <FactRow id="safetyNet" label={t('analysis.balance.safetyNetPart')} value={outOf100(safetyNet.known ? safetyNet.score : null)} />
-      <FactRow id="allocation" label={t('analysis.balance.allocationPart')} value={outOf100(score.allocation)} />
+      <FactRow
+        id="safetyNet"
+        label={t('analysis.balance.safetyNetPart')}
+        value={outOf100(safetyNet.known ? safetyNet.score : null)}
+      />
+      <FactRow
+        id="allocation"
+        label={t('analysis.balance.allocationPart')}
+        value={outOf100(score.allocation)}
+      />
       {score.cryptoPenalty > 0 && (
         <FactRow
           id="cryptoPenalty"
           label={t('analysis.score.cryptoPenalty')}
-          value={t('analysis.balance.minusPoints', { value: formatDecimal(score.cryptoPenalty, 1) })}
+          value={t('analysis.balance.minusPoints', {
+            value: formatDecimal(score.cryptoPenalty, 1),
+          })}
         />
       )}
       {score.leverageBonus > 0 && (
@@ -138,14 +154,30 @@ function TierRow({ line }: { line: WealthTierLine }) {
       style={tierBarColors(line.tier)}
     >
       <div className="flex items-baseline justify-between gap-3">
-        <Text weight="medium" className="min-w-0">{name}</Text>
-        <Text weight="semibold" hasTabularNumbers>{formatPercent(line.actualPercent)}</Text>
+        <Text weight="medium" className="min-w-0">
+          {name}
+        </Text>
+        <Text weight="semibold" hasTabularNumbers>
+          {formatPercent(line.actualPercent)}
+        </Text>
       </div>
       <ProgressBar
-        label={t('analysis.balance.tierBar', { tier: name, percent: formatPercent(line.actualPercent) })}
+        label={t('analysis.balance.tierBar', {
+          tier: name,
+          percent: formatPercent(line.actualPercent),
+        })}
         isLabelHidden
         value={Math.min(100, Math.max(0, line.actualPercent))}
-        marks={line.targetPercent > 0 ? [{ value: Math.min(100, line.targetPercent), label: t('analysis.balance.targetMark', { percent: targetPercent }) }] : undefined}
+        marks={
+          line.targetPercent > 0
+            ? [
+                {
+                  value: Math.min(100, line.targetPercent),
+                  label: t('analysis.balance.targetMark', { percent: targetPercent }),
+                },
+              ]
+            : undefined
+        }
       />
       {/* One line under the bar: how far from its target when that matters, else the target.
           The amount and the target's amount at either end of a second line read as a pair of
@@ -194,7 +226,9 @@ function SafetyNetCard({
       />
       <div className="flex flex-col gap-3">
         {/* The figure alone on its line: its target is a line of the table below. */}
-        <Text type="display-3" weight="semibold" hasTabularNumbers>{whole(safetyNet.valueEur)}</Text>
+        <Text type="display-3" weight="semibold" hasTabularNumbers>
+          {whole(safetyNet.valueEur)}
+        </Text>
         {safetyNet.known && coverage != null && (
           <>
             <ProgressBar
@@ -208,10 +242,14 @@ function SafetyNetCard({
               {short && (
                 <Badge
                   variant="warning"
-                  label={t('analysis.safetyNet.short', { value: formatPercent(coverage * 100, { fractionDigits: 0 }) })}
+                  label={t('analysis.safetyNet.short', {
+                    value: formatPercent(coverage * 100, { fractionDigits: 0 }),
+                  })}
                 />
               )}
-              {!short && safetyNet.excessEur === 0 && <Badge variant="success" label={t('analysis.safetyNet.covered')} />}
+              {!short && safetyNet.excessEur === 0 && (
+                <Badge variant="success" label={t('analysis.safetyNet.covered')} />
+              )}
             </div>
           </>
         )}
@@ -219,13 +257,20 @@ function SafetyNetCard({
         {(safetyNet.known || safetyNet.dailyCashEur > 0) && (
           <FactTable className="mt-1">
             {safetyNet.known && (
-              <FactRow id="target" label={t('analysis.balance.targetLabel')} value={whole(safetyNet.targetEur ?? 0)} />
+              <FactRow
+                id="target"
+                label={t('analysis.balance.targetLabel')}
+                value={whole(safetyNet.targetEur ?? 0)}
+              />
             )}
             {safetyNet.excessEur > 0 && (
               <FactRow
                 id="excess"
                 label={t('analysis.safetyNet.excess')}
-                help={{ label: t('analysis.safetyNet.excess'), content: t('analysis.balance.excessHint', { amount: whole(safetyNet.excessEur) }) }}
+                help={{
+                  label: t('analysis.safetyNet.excess'),
+                  content: t('analysis.balance.excessHint', { amount: whole(safetyNet.excessEur) }),
+                }}
                 value={whole(safetyNet.excessEur)}
               />
             )}
@@ -233,7 +278,12 @@ function SafetyNetCard({
               <FactRow
                 id="dailyCash"
                 label={t('analysis.balance.dailyCashLabel')}
-                help={{ label: t('analysis.balance.dailyCashLabel'), content: t('analysis.balance.dailyCash', { amount: whole(safetyNet.dailyCashEur) }) }}
+                help={{
+                  label: t('analysis.balance.dailyCashLabel'),
+                  content: t('analysis.balance.dailyCash', {
+                    amount: whole(safetyNet.dailyCashEur),
+                  }),
+                }}
                 value={whole(safetyNet.dailyCashEur)}
               />
             )}
@@ -270,7 +320,10 @@ export function PyramidSection({
       <div className="grid items-start gap-4 lg:grid-cols-2">
         <SafetyNetCard pyramid={pyramid} onConfigureExpenses={onConfigureExpenses} />
         <Card padding={5}>
-          <CardHeader title={t('analysis.allocationCardTitle')} help={t('analysis.balance.allocationHint')} />
+          <CardHeader
+            title={t('analysis.allocationCardTitle')}
+            help={t('analysis.balance.allocationHint')}
+          />
           <ul className="flex flex-col">
             {pyramid.tiers.map((line) => (
               <TierRow key={line.tier} line={line} />

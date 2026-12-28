@@ -16,7 +16,7 @@ export interface SortState<K extends string> {
  * nullable, and one whose visible rows happen to be all null would otherwise pick its comparator
  * from nothing.
  */
-export interface SortColumn<T> {
+interface SortColumn<T> {
   kind: 'text' | 'number'
   value: (row: T) => string | number | null
 }
@@ -84,7 +84,7 @@ export function useTableSort<T, K extends string>(
 
   /** The same column flips direction; a different one starts at its natural direction. */
   const toggle = (key: K) =>
-    setSort(current =>
+    setSort((current) =>
       current.key === key
         ? { key, direction: current.direction === 'asc' ? 'desc' : 'asc' }
         : { key, direction: naturalDirection(columns[key].kind) },
@@ -101,13 +101,15 @@ export function useAriaSort<T extends Record<string, unknown>, K extends string>
   sort: SortState<K>,
   keys: readonly K[],
 ): TablePlugin<T> {
-  return useMemo(() => ({
-    transformHeaderCell: (props, column) => {
-      if (!(keys as readonly string[]).includes(column.key)) return props
-      const value: HTMLAttributes<HTMLTableCellElement>['aria-sort'] = column.key !== sort.key
-        ? 'none'
-        : sort.direction === 'asc' ? 'ascending' : 'descending'
-      return { ...props, htmlProps: { ...props.htmlProps, 'aria-sort': value } }
-    },
-  }), [sort, keys])
+  return useMemo(
+    () => ({
+      transformHeaderCell: (props, column) => {
+        if (!(keys as readonly string[]).includes(column.key)) return props
+        const value: HTMLAttributes<HTMLTableCellElement>['aria-sort'] =
+          column.key !== sort.key ? 'none' : sort.direction === 'asc' ? 'ascending' : 'descending'
+        return { ...props, htmlProps: { ...props.htmlProps, 'aria-sort': value } }
+      },
+    }),
+    [sort, keys],
+  )
 }

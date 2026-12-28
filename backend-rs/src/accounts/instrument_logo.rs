@@ -61,10 +61,10 @@ async fn stored_urls<'e>(
         return Ok(HashMap::new());
     }
     let keys: Vec<&str> = tickers.iter().map(String::as_str).collect();
-    let rows: Vec<(String, DateTime<Utc>, Option<String>)> = db::query_as(
+    let rows: Vec<(String, DateTime<Utc>, Option<String>)> = db::query_as(db::sql!(
         "SELECT ticker, fetched_at, content_type_dark FROM instrument_logo \
-         WHERE status = 'STORED' AND ticker = ANY($1) AND fetched_at IS NOT NULL",
-    )
+         WHERE status = 'STORED' AND ticker = ANY($1) AND fetched_at IS NOT NULL"
+    ))
     .bind(keys.as_slice())
     .fetch_all(db)
     .await?;
@@ -136,8 +136,8 @@ async fn logo(
     let dark = query.variant.as_deref() == Some("dark");
     let row: Option<LogoRow> =
         db::query_as(
-            "SELECT image, content_type, image_dark, content_type_dark, fetched_at FROM instrument_logo \
-             WHERE ticker = $1 AND status = 'STORED' AND image IS NOT NULL",
+            db::sql!("SELECT image, content_type, image_dark, content_type_dark, fetched_at FROM instrument_logo \
+             WHERE ticker = $1 AND status = 'STORED' AND image IS NOT NULL"),
         )
         .bind(ticker.to_uppercase())
         .fetch_optional(&state.db)

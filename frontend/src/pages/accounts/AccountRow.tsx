@@ -4,25 +4,19 @@ import { Badge } from '@astryxdesign/core/Badge'
 import { ListItem } from '@astryxdesign/core/List'
 import { Text } from '@astryxdesign/core/Text'
 import {
-  Bank,
   ArrowsClockwise,
-  ChartLineUp,
-  Coins,
   CreditCard,
-  CurrencyBtc,
-  Buildings,
-  HandCoins,
-  PiggyBank,
-  Receipt,
-  UsersThree,
-  Wallet,
   Warning,
   type Icon as PhosphorIcon,
 } from '@phosphor-icons/react'
 import { useMoney } from '@/hooks/use-money'
 import { useInstitutionLogoUrl } from '@/features/accounts/hooks'
-import { ASSET_GROUP_OF, type AssetGroup } from '@/features/accounts/asset-groups'
-import { SYNC_FRESHNESS_BOUNDS_MS, VALUATION_FRESHNESS_BOUNDS_MS, accountTypeLabelKey } from '@/lib/constants'
+import { ASSET_GROUP_OF } from '@/features/accounts/asset-groups'
+import {
+  SYNC_FRESHNESS_BOUNDS_MS,
+  VALUATION_FRESHNESS_BOUNDS_MS,
+  accountTypeLabelKey,
+} from '@/lib/constants'
 import { accountLogoUrl, logoFitClass } from '@/lib/provider-logos'
 import { PROPERTY_KIND_ICONS } from '@/lib/property-icons'
 import {
@@ -35,23 +29,8 @@ import {
 } from '@/lib/utils'
 import type { Account, AccountType, PeerLoanOverviewEntry } from '@/types/api'
 import { listedAmount } from './account-list'
+import { GROUP_ICON } from './group-icon'
 
-/**
- * The mark of an account with no logo: what kind of money it holds, never a colour of its own.
- * The positions card draws a holding without a mark the same way.
- */
-export const GROUP_ICON: Record<AssetGroup, PhosphorIcon> = {
-  CHECKING: Bank,
-  SAVINGS: PiggyBank,
-  STOCKS: ChartLineUp,
-  CRYPTO: CurrencyBtc,
-  METALS: Coins,
-  REAL_ESTATE: Buildings,
-  CROWDFUNDING: UsersThree,
-  RECEIVABLES: HandCoins,
-  OTHER: Wallet,
-  DEBTS: Receipt,
-}
 const TYPE_ICON: Partial<Record<AccountType, PhosphorIcon>> = {
   CREDIT_CARD: CreditCard,
 }
@@ -72,11 +51,18 @@ function AccountMark({ account }: { account: Account }) {
   if (src && src !== failedSrc) {
     return (
       <span className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-full border border-border bg-white">
-        <img src={src} alt="" className={cn('size-full', logoFitClass(src))} onError={() => setFailedSrc(src)} />
+        <img
+          src={src}
+          alt=""
+          className={cn('size-full', logoFitClass(src))}
+          onError={() => setFailedSrc(src)}
+        />
       </span>
     )
   }
-  const Glyph = kind ? PROPERTY_KIND_ICONS[kind] : (TYPE_ICON[account.type] ?? GROUP_ICON[ASSET_GROUP_OF[account.type]])
+  const Glyph = kind
+    ? PROPERTY_KIND_ICONS[kind]
+    : (TYPE_ICON[account.type] ?? GROUP_ICON[ASSET_GROUP_OF[account.type]])
   return (
     <span
       aria-hidden
@@ -127,7 +113,10 @@ function FigureAge({ account }: { account: Account }) {
   // control. The account's page, one click away, has the reconnect button.
   return (
     <span
-      className={cn('flex items-center gap-1 text-xs', stale ? FRESHNESS_TEXT_CLASS[level] : 'text-muted-foreground')}
+      className={cn(
+        'flex items-center gap-1 text-xs',
+        stale ? FRESHNESS_TEXT_CLASS[level] : 'text-muted-foreground',
+      )}
       data-sync-stale={stale || undefined}
     >
       <Glyph className="size-3.5 shrink-0" aria-hidden />
@@ -172,9 +161,13 @@ function PeerLoanProgress({ loan }: { loan: PeerLoanOverviewEntry }) {
   return (
     <span className="flex flex-col">
       {behind > 0 && (
-        <span className="font-medium text-destructive">{t('peerLoan.overview.status.behind', { count: behind })}</span>
+        <span className="font-medium text-destructive">
+          {t('peerLoan.overview.status.behind', { count: behind })}
+        </span>
       )}
-      <span>{t('peerLoan.row.repaid', { pct: formatPercent(loan.repaidPct, { fractionDigits: 0 }) })}</span>
+      <span>
+        {t('peerLoan.row.repaid', { pct: formatPercent(loan.repaidPct, { fractionDigits: 0 }) })}
+      </span>
     </span>
   )
 }
@@ -195,7 +188,13 @@ interface AccountRowProps {
   showType?: boolean
 }
 
-export function AccountRow({ account, peerLoan, controls, faded = false, showType = true }: AccountRowProps) {
+export function AccountRow({
+  account,
+  peerLoan,
+  controls,
+  faded = false,
+  showType = true,
+}: AccountRowProps) {
   const { t } = useTranslation()
   const money = useMoney()
   const subtitle = useAccountSubtitle(account, showType)

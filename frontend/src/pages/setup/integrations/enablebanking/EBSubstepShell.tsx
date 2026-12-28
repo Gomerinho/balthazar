@@ -29,7 +29,9 @@ export function EBSubstepShell({ current, total, children }: EBSubstepShellProps
         {/* The skip button names the service, so the step count can stay short and the button
             keeps its whole label on a phone. */}
         <div className="flex items-center justify-between gap-4">
-          <Text color="secondary" weight="medium">{t('setup.enablebanking.substepShort', { current, total })}</Text>
+          <Text color="secondary" weight="medium">
+            {t('setup.enablebanking.substepShort', { current, total })}
+          </Text>
           <Button
             label={t('setup.enablebanking.skip')}
             variant="ghost"
@@ -47,5 +49,7 @@ export function EBSubstepShell({ current, total, children }: EBSubstepShellProps
 
 /** Back on the left, the step's one primary action on the right; stacked, primary first, on a phone. */
 export function EBStepActions({ children }: { children: ReactNode }) {
-  return <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-between">{children}</div>
+  return (
+    <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-between">{children}</div>
+  )
 }

@@ -54,11 +54,11 @@ pub async fn upsert_credentials<'e>(
     now: DateTime<Utc>,
 ) -> sqlx::Result<()> {
     db::query(
-        "INSERT INTO ibkr_connection (member_id, token, query_id, status, created_at, updated_at) \
+        db::sql!("INSERT INTO ibkr_connection (member_id, token, query_id, status, created_at, updated_at) \
          VALUES ($1, $2, $3, 'CONNECTED', $4, $4) \
          ON CONFLICT (member_id) DO UPDATE SET token = EXCLUDED.token, query_id = EXCLUDED.query_id, \
          status = 'CONNECTED', credentials_generation = ibkr_connection.credentials_generation + 1, \
-         updated_at = EXCLUDED.updated_at",
+         updated_at = EXCLUDED.updated_at"),
     )
     .bind(member_id)
     .bind(token)
@@ -71,10 +71,10 @@ pub async fn upsert_credentials<'e>(
 
 /// Records a successful sync.
 pub async fn mark_synced<'e>(db: impl DbExec<'e>, id: i64, now: DateTime<Utc>) -> sqlx::Result<()> {
-    db::query(
+    db::query(db::sql!(
         "UPDATE ibkr_connection SET status = 'CONNECTED', last_synced_at = $2, updated_at = $2 \
-         WHERE id = $1",
-    )
+         WHERE id = $1"
+    ))
     .bind(id)
     .bind(now)
     .execute(db)
@@ -86,10 +86,10 @@ pub async fn mark_synced<'e>(db: impl DbExec<'e>, id: i64, now: DateTime<Utc>) -
 /// PostgreSQL the row stays locked until the caller's transaction ends, so a reconnection waits
 /// for the import's commit or rollback.
 pub async fn still_owned<'e>(db: impl DbExec<'e>, id: i64, generation: i32) -> sqlx::Result<bool> {
-    let result = db::query(
+    let result = db::query(db::sql!(
         "UPDATE ibkr_connection SET updated_at = updated_at WHERE id = $1 \
-         AND credentials_generation = $2",
-    )
+         AND credentials_generation = $2"
+    ))
     .bind(id)
     .bind(generation)
     .execute(db)
@@ -116,10 +116,10 @@ pub async fn trade_progress<'e>(
     db: impl DbExec<'e>,
     account_id: i64,
 ) -> sqlx::Result<Option<TradeProgress>> {
-    let row: Option<(NaiveDate, bool, bool, Option<NaiveDate>)> = db::query_as(
+    let row: Option<(NaiveDate, bool, bool, Option<NaiveDate>)> = db::query_as(db::sql!(
         "SELECT fetched_through, cash_from_opening, cash_drawn, cash_asked_through \
-         FROM ibkr_trade_history WHERE account_id = $1",
-    )
+         FROM ibkr_trade_history WHERE account_id = $1"
+    ))
     .bind(account_id)
     .fetch_optional(db)
     .await?;
@@ -139,13 +139,13 @@ pub async fn mark_trades_fetched<'e>(
     account_id: i64,
     progress: TradeProgress,
 ) -> sqlx::Result<()> {
-    db::query(
+    db::query(db::sql!(
         "INSERT INTO ibkr_trade_history (account_id, fetched_through, cash_from_opening, \
          cash_drawn, cash_asked_through) VALUES ($1, $2, $3, $4, $5) ON CONFLICT (account_id) \
          DO UPDATE SET fetched_through = EXCLUDED.fetched_through, \
          cash_from_opening = EXCLUDED.cash_from_opening, cash_drawn = EXCLUDED.cash_drawn, \
-         cash_asked_through = EXCLUDED.cash_asked_through",
-    )
+         cash_asked_through = EXCLUDED.cash_asked_through"
+    ))
     .bind(account_id)
     .bind(progress.fetched_through)
     .bind(progress.cash_from_opening)
@@ -158,21 +158,23 @@ pub async fn mark_trades_fetched<'e>(
 
 /// Records that the account's days were drawn again with the cash fetched from its opening.
 pub async fn mark_cash_drawn<'e>(db: impl DbExec<'e>, account_id: i64) -> sqlx::Result<()> {
-    db::query("UPDATE ibkr_trade_history SET cash_drawn = $1 WHERE account_id = $2")
-        .bind(true)
-        .bind(account_id)
-        .execute(db)
-        .await?;
+    db::query(db::sql!(
+        "UPDATE ibkr_trade_history SET cash_drawn = $1 WHERE account_id = $2"
+    ))
+    .bind(true)
+    .bind(account_id)
+    .execute(db)
+    .await?;
     Ok(())
 }
 
 /// Forgets the trade-history progress of the member's IBKR accounts: after a reconnection, each
 /// is asked again from its opening (another login or query may cover other dates).
 pub async fn clear_trades_fetched<'e>(db: impl DbExec<'e>, member_id: i64) -> sqlx::Result<()> {
-    db::query(
+    db::query(db::sql!(
         "DELETE FROM ibkr_trade_history WHERE account_id IN (SELECT id FROM account \
-         WHERE member_id = $1 AND substr(external_account_id, 1, 5) = 'ibkr_')",
-    )
+         WHERE member_id = $1 AND substr(external_account_id, 1, 5) = 'ibkr_')"
+    ))
     .bind(member_id)
     .execute(db)
     .await?;
@@ -190,12 +192,12 @@ pub async fn mark_error<'e>(
     status: &str,
     now: DateTime<Utc>,
 ) -> sqlx::Result<bool> {
-    let result = db::query(
+    let result = db::query(db::sql!(
         "UPDATE ibkr_connection SET status = $3, updated_at = $4, \
          credentials_generation = credentials_generation + $5 \
          WHERE id = $1 AND credentials_generation = $2 \
-         AND (status <> 'REAUTH_REQUIRED' OR $3 = 'REAUTH_REQUIRED')",
-    )
+         AND (status <> 'REAUTH_REQUIRED' OR $3 = 'REAUTH_REQUIRED')"
+    ))
     .bind(id)
     .bind(generation)
     .bind(status)
@@ -208,7 +210,7 @@ pub async fn mark_error<'e>(
 
 /// Whether a stored connection was there to delete.
 pub async fn delete_by_member<'e>(db: impl DbExec<'e>, member_id: i64) -> sqlx::Result<bool> {
-    let result = db::query("DELETE FROM ibkr_connection WHERE member_id = $1")
+    let result = db::query(db::sql!("DELETE FROM ibkr_connection WHERE member_id = $1"))
         .bind(member_id)
         .execute(db)
         .await?;
@@ -251,9 +253,9 @@ pub async fn last_cash_days<'e>(
     account_id: i64,
     limit: i64,
 ) -> sqlx::Result<Vec<NaiveDate>> {
-    db::query_scalar(
-        "SELECT date FROM ibkr_cash_history WHERE account_id = $1 ORDER BY date DESC LIMIT $2",
-    )
+    db::query_scalar(db::sql!(
+        "SELECT date FROM ibkr_cash_history WHERE account_id = $1 ORDER BY date DESC LIMIT $2"
+    ))
     .bind(account_id)
     .bind(limit)
     .fetch_all(db)
@@ -265,9 +267,9 @@ pub async fn cash_history<'e>(
     db: impl DbExec<'e>,
     account_id: i64,
 ) -> sqlx::Result<BTreeMap<NaiveDate, Decimal>> {
-    let rows: Vec<(NaiveDate, Decimal)> = db::query_as(
-        "SELECT date, cash_eur FROM ibkr_cash_history WHERE account_id = $1 ORDER BY date",
-    )
+    let rows: Vec<(NaiveDate, Decimal)> = db::query_as(db::sql!(
+        "SELECT date, cash_eur FROM ibkr_cash_history WHERE account_id = $1 ORDER BY date"
+    ))
     .bind(account_id)
     .fetch_all(db)
     .await?;

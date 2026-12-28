@@ -4,15 +4,21 @@ import { useQuery, useQueries, useMutation, useQueryClient } from '@tanstack/rea
 import type { QueryKey } from '@tanstack/react-query'
 import { useInvalidatingMutation } from '@/hooks/use-invalidating-mutation'
 import { accountsApi, realEstateApi, type PriceLine } from './api'
-import type { AccountRequest, Account, CrowdfundingLoan, DebtRequest, HoldingResponse, OwnershipRequest, RealEstateMetadataRequest, ScpiPositionRequest, ScpiProvider, TransactionImportRequest, TransactionRequest } from '@/types/api'
+import type {
+  AccountRequest,
+  Account,
+  CrowdfundingLoan,
+  DebtRequest,
+  HoldingResponse,
+  OwnershipRequest,
+  RealEstateMetadataRequest,
+  ScpiPositionRequest,
+  ScpiProvider,
+  TransactionImportRequest,
+  TransactionRequest,
+} from '@/types/api'
 import { euroFundLabelKey, hasSyncedEuroFund } from './euro-fund'
 import { HOLDING_ACCOUNT_TYPES, QUERY_STALE_TIMES } from '@/lib/constants'
-
-export interface HoldingWithAccount extends HoldingResponse {
-  accountName: string
-  accountId: number
-  accountType: Account['type']
-}
 
 export interface PortfolioLine {
   id: string
@@ -50,11 +56,11 @@ export function holdingToPortfolioLine(
   account: Pick<Account, 'id' | 'name' | 'type' | 'color'>,
 ): PortfolioLine {
   // Never multiply an unqualified non-EUR native quote as EUR (see docs/features/live-prices-holdings.md).
-  const valueEur = holding.currentValueEur ?? (
-    holding.currentPrice != null && holding.quoteCurrency === 'EUR'
+  const valueEur =
+    holding.currentValueEur ??
+    (holding.currentPrice != null && holding.quoteCurrency === 'EUR'
       ? holding.currentPrice * holding.quantity
-      : 0
-  )
+      : 0)
   return {
     id: `${account.id}-${holding.ticker}`,
     name: holding.name ?? holding.ticker,
@@ -79,7 +85,6 @@ export function holdingToPortfolioLine(
   }
 }
 
-
 // Single source of truth: recompute the (value, cost, pnl, pct) trio from a live price.
 // Keeps all four derived numbers consistent with the same price snapshot.
 function recomputeWithLivePrice(
@@ -91,9 +96,8 @@ function recomputeWithLivePrice(
   const pnlEur = costBasisEur != null ? currentValueEur - costBasisEur : null
   // Math.abs: a short position has a negative cost basis — dividing by it would flip
   // the sign and show a winning short as a loss. Mirrors the backend formula.
-  const pnlPercent = costBasisEur != null && costBasisEur !== 0
-    ? (pnlEur! / Math.abs(costBasisEur)) * 100
-    : null
+  const pnlPercent =
+    costBasisEur != null && costBasisEur !== 0 ? (pnlEur! / Math.abs(costBasisEur)) * 100 : null
   return { currentValueEur, costBasisEur, pnlEur, pnlPercent }
 }
 
@@ -107,33 +111,50 @@ function takesGenericQuotes(accountType: Account['type']): boolean {
 // Whether a line is repriced through its ticker's generic quote. A non-crypto line with an ISIN
 // never is (#706): its ticker may be another listing of the same fund (#683), so the backend's
 // ISIN or bank value stands. Mirrors the backend rule in ledger::valuation.
-function isPricedByTicker(line: { accountType: Account['type']; ticker?: string | null; isin?: string | null }): boolean {
-  return takesGenericQuotes(line.accountType)
-    && !line.isin
-    && line.ticker != null
-    && line.ticker !== 'EUR'
+function isPricedByTicker(line: {
+  accountType: Account['type']
+  ticker?: string | null
+  isin?: string | null
+}): boolean {
+  return (
+    takesGenericQuotes(line.accountType) &&
+    !line.isin &&
+    line.ticker != null &&
+    line.ticker !== 'EUR'
+  )
 }
 
 const HOLDING_VALUE_FIELDS: readonly (keyof HoldingResponse)[] = [
-  'quantity', 'currentPrice', 'quoteCurrency', 'currentValueEur', 'costBasisEur',
-  'pnlEur', 'pnlPercent', 'priceAsOf', 'priceStale',
+  'quantity',
+  'currentPrice',
+  'quoteCurrency',
+  'currentValueEur',
+  'costBasisEur',
+  'pnlEur',
+  'pnlPercent',
+  'priceAsOf',
+  'priceStale',
 ]
 
 function holdingsValueChanged(previous: HoldingResponse[], current: HoldingResponse[]): boolean {
   if (previous.length !== current.length) return true
 
-  const previousByTicker = new Map(previous.map(holding => [holding.ticker, holding]))
-  return current.some(holding => {
+  const previousByTicker = new Map(previous.map((holding) => [holding.ticker, holding]))
+  return current.some((holding) => {
     const previousHolding = previousByTicker.get(holding.ticker)
-    return !previousHolding || HOLDING_VALUE_FIELDS.some(field =>
-      !Object.is(previousHolding[field], holding[field]),
+    return (
+      !previousHolding ||
+      HOLDING_VALUE_FIELDS.some((field) => !Object.is(previousHolding[field], holding[field]))
     )
   })
 }
 
-function portfolioValueChangedAccountIds(previous: PortfolioLine[], current: PortfolioLine[]): number[] {
-  const previousById = new Map(previous.map(line => [line.id, line]))
-  const currentById = new Map(current.map(line => [line.id, line]))
+function portfolioValueChangedAccountIds(
+  previous: PortfolioLine[],
+  current: PortfolioLine[],
+): number[] {
+  const previousById = new Map(previous.map((line) => [line.id, line]))
+  const currentById = new Map(current.map((line) => [line.id, line]))
   const lineIds = new Set([...previousById.keys(), ...currentById.keys()])
   const affectedAccountIds = new Set<number>()
 
@@ -141,11 +162,12 @@ function portfolioValueChangedAccountIds(previous: PortfolioLine[], current: Por
     const previousLine = previousById.get(lineId)
     const currentLine = currentById.get(lineId)
     if (
-      previousLine
-      && currentLine
-      && Object.is(previousLine.valueEur, currentLine.valueEur)
-      && previousLine.accountId === currentLine.accountId
-    ) continue
+      previousLine &&
+      currentLine &&
+      Object.is(previousLine.valueEur, currentLine.valueEur) &&
+      previousLine.accountId === currentLine.accountId
+    )
+      continue
 
     for (const line of [previousLine, currentLine]) {
       if (line) affectedAccountIds.add(line.accountId)
@@ -167,8 +189,11 @@ function invalidatePortfolioDependentQueries(
     if (key === 'accounts' && resource === 'history') {
       return typeof accountFilter === 'number' && affectedAccountIds.has(accountFilter)
     }
-    return Array.isArray(accountFilter) && accountFilter.some(
-      accountId => typeof accountId === 'number' && affectedAccountIds.has(accountId),
+    return (
+      Array.isArray(accountFilter) &&
+      accountFilter.some(
+        (accountId) => typeof accountId === 'number' && affectedAccountIds.has(accountId),
+      )
     )
   }
 
@@ -176,10 +201,15 @@ function invalidatePortfolioDependentQueries(
     queryClient.invalidateQueries({ queryKey: ['dashboard'] }),
     queryClient.invalidateQueries({ queryKey: ['history'], predicate: queryHasAffectedAccount }),
     queryClient.invalidateQueries({ queryKey: ['pnl'], predicate: queryHasAffectedAccount }),
-    queryClient.invalidateQueries({ queryKey: ['net-worth-intraday'], predicate: queryHasAffectedAccount }),
-    ...accountIds.map(accountId => queryClient.invalidateQueries({
-      queryKey: ['accounts', accountId, 'history'],
-    })),
+    queryClient.invalidateQueries({
+      queryKey: ['net-worth-intraday'],
+      predicate: queryHasAffectedAccount,
+    }),
+    ...accountIds.map((accountId) =>
+      queryClient.invalidateQueries({
+        queryKey: ['accounts', accountId, 'history'],
+      }),
+    ),
   ])
 }
 
@@ -204,13 +234,13 @@ export function usePortfolio() {
       const lines: PortfolioLine[] = []
 
       // Accounts with holdings — expand each holding as a line in one batched request.
-      const holdingAccounts = accounts.filter(a => HOLDING_ACCOUNT_TYPES.includes(a.type))
+      const holdingAccounts = accounts.filter((a) => HOLDING_ACCOUNT_TYPES.includes(a.type))
       // No partial fallback: dropping a failed account's holdings silently understated
       // every total built from these lines (portfolio value, allocation, P&L) with nothing
       // on screen saying so. A failure rejects the query and the surfaces render their
       // error state instead of a plausible-looking wrong number.
       if (holdingAccounts.length > 0) {
-        const holdingsByAccount = await accountsApi.holdingsBatch(holdingAccounts.map(a => a.id))
+        const holdingsByAccount = await accountsApi.holdingsBatch(holdingAccounts.map((a) => a.id))
         for (const account of holdingAccounts) {
           const holdings = holdingsByAccount[String(account.id)] ?? []
           for (const h of holdings) {
@@ -244,7 +274,8 @@ export function usePortfolio() {
       // balance separately from their account total. Do not use currentBalanceEur here: it
       // already includes unit-linked holdings in the same contract.
       for (const account of accounts) {
-        if (!hasSyncedEuroFund(account) || account.cashBalance == null || account.cashBalance <= 0) continue
+        if (!hasSyncedEuroFund(account) || account.cashBalance == null || account.cashBalance <= 0)
+          continue
         lines.push({
           id: `per-euro-fund-${account.id}`,
           name: account.name,
@@ -267,19 +298,25 @@ export function usePortfolio() {
       }
 
       // Fetch live prices for all tickers
-      const allTickers = [...new Set(lines
-        .filter(isPricedByTicker)
-        .map(l => l.ticker)
-        .filter((t): t is string => t != null))]
+      const allTickers = [
+        ...new Set(
+          lines
+            .filter(isPricedByTicker)
+            .map((l) => l.ticker)
+            .filter((t): t is string => t != null),
+        ),
+      ]
       let livePrices: Record<string, number> = {}
       if (allTickers.length > 0) {
         try {
           livePrices = await accountsApi.prices(allTickers)
-        } catch { /* keep backend prices */ }
+        } catch {
+          /* keep backend prices */
+        }
       }
 
       const now = new Date().toISOString()
-      const enriched = lines.map(l => {
+      const enriched = lines.map((l) => {
         if (!l.ticker || !isPricedByTicker(l)) return l
         const livePrice = livePrices[l.ticker]
         if (livePrice == null) return l // keep backend priceUpdatedAt
@@ -350,7 +387,7 @@ export function useAccountTree(accounts: Account[] | undefined): AccountTree {
     const accountIds = new Set((accounts ?? []).map((a) => a.id))
 
     const pocketsByParent = new Map<number, Account[]>()
-    for (const a of (accounts ?? [])) {
+    for (const a of accounts ?? []) {
       if (a.parentAccountId != null && accountIds.has(a.parentAccountId)) {
         if (!pocketsByParent.has(a.parentAccountId)) pocketsByParent.set(a.parentAccountId, [])
         pocketsByParent.get(a.parentAccountId)!.push(a)
@@ -373,7 +410,7 @@ export function useAccountTree(accounts: Account[] | undefined): AccountTree {
 
 const isValidAccountId = (id: number): boolean => Number.isFinite(id) && id > 0
 
-export const scpiFundsKey = ['scpi-funds'] as const
+const scpiFundsKey = ['scpi-funds'] as const
 
 const ACCOUNT_VALUE_VIEWS = [
   ['accounts'],
@@ -385,15 +422,9 @@ const ACCOUNT_VALUE_VIEWS = [
   ['goals'],
 ] as const satisfies readonly QueryKey[]
 
-const HOLDING_VIEWS = [
-  ...ACCOUNT_VALUE_VIEWS,
-  ['dividends'],
-] as const satisfies readonly QueryKey[]
+const HOLDING_VIEWS = [...ACCOUNT_VALUE_VIEWS, ['dividends']] as const satisfies readonly QueryKey[]
 
-const TRANSACTION_VIEWS = [
-  ...HOLDING_VIEWS,
-  ['budget'],
-] as const satisfies readonly QueryKey[]
+const TRANSACTION_VIEWS = [...HOLDING_VIEWS, ['budget']] as const satisfies readonly QueryKey[]
 
 const ACCOUNT_LIFECYCLE_VIEWS = [
   ...TRANSACTION_VIEWS,
@@ -423,11 +454,16 @@ export function useAccount(id: number) {
  * has not enabled logos (the same switch as merchant logos) or the account has no logo to ask for.
  * Returning `null` up front spares a 404 per card; the URL is same-origin, so the auth cookie rides along.
  */
-export function useInstitutionLogoUrl(): (account: Pick<Account, 'id' | 'institution'>) => string | null {
+export function useInstitutionLogoUrl(): (
+  account: Pick<Account, 'id' | 'institution'>,
+) => string | null {
   const { data: settings } = useBudgetSettings()
   const enabled = settings?.logoFetchEnabled ?? false
   return useCallback(
-    (account) => (enabled && account.institution?.hasLogo ? `/api/accounts/${account.id}/institution-logo` : null),
+    (account) =>
+      enabled && account.institution?.hasLogo
+        ? `/api/accounts/${account.id}/institution-logo`
+        : null,
     [enabled],
   )
 }
@@ -454,22 +490,28 @@ export function useAccountPositions(id: number, enabled = true) {
 
 export function useHoldingsWithLivePrices(id: number, enabled = true) {
   const queryClient = useQueryClient()
-  const previousHoldings = useRef<{ accountId: number; holdings: HoldingResponse[] } | undefined>(undefined)
+  const previousHoldings = useRef<{ accountId: number; holdings: HoldingResponse[] } | undefined>(
+    undefined,
+  )
   const query = useQuery({
     queryKey: ['accounts', id, 'holdings'],
     queryFn: async (): Promise<HoldingResponse[]> => {
       const [holdings, account] = await Promise.all([
         accountsApi.holdings(id),
-        queryClient.ensureQueryData({ queryKey: ['accounts', id], queryFn: () => accountsApi.get(id) }),
+        queryClient.ensureQueryData({
+          queryKey: ['accounts', id],
+          queryFn: () => accountsApi.get(id),
+        }),
       ])
-      const pricedByTicker = (h: HoldingResponse) => isPricedByTicker({ accountType: account.type, ...h })
-      const tickers = [...new Set(holdings.filter(pricedByTicker).map(h => h.ticker))]
+      const pricedByTicker = (h: HoldingResponse) =>
+        isPricedByTicker({ accountType: account.type, ...h })
+      const tickers = [...new Set(holdings.filter(pricedByTicker).map((h) => h.ticker))]
       if (tickers.length === 0) return holdings
 
       try {
         const livePrices = await accountsApi.prices(tickers)
         const now = new Date().toISOString()
-        return holdings.map(h => {
+        return holdings.map((h) => {
           const livePrice = pricedByTicker(h) ? livePrices[h.ticker] : undefined
           if (livePrice == null) return h // keep backend priceUpdatedAt
           const recomputed = recomputeWithLivePrice(
@@ -503,11 +545,8 @@ export function useHoldingsWithLivePrices(id: number, enabled = true) {
 
     const previous = previousHoldings.current
     previousHoldings.current = { accountId: id, holdings: current }
-    if (
-      !previous
-      || previous.accountId !== id
-      || !holdingsValueChanged(previous.holdings, current)
-    ) return
+    if (!previous || previous.accountId !== id || !holdingsValueChanged(previous.holdings, current))
+      return
 
     void Promise.all([
       queryClient.invalidateQueries({ queryKey: ['accounts', id], exact: true }),
@@ -552,7 +591,8 @@ export function useCreateAccount() {
 
 export function useUpdateAccount() {
   return useInvalidatingMutation({
-    mutationFn: ({ id, data }: { id: number; data: AccountRequest }) => accountsApi.update(id, data),
+    mutationFn: ({ id, data }: { id: number; data: AccountRequest }) =>
+      accountsApi.update(id, data),
     invalidates: (_data, variables) => [
       ...ACCOUNT_VALUE_VIEWS,
       ['real-estate'],
@@ -578,7 +618,7 @@ export function useAccountDeletionImpact(accountId: number | null) {
   })
 }
 
-export const deletedAccountsKey = ['accounts', 'deleted'] as const
+const deletedAccountsKey = ['accounts', 'deleted'] as const
 
 export function useDeletedAccounts() {
   return useQuery({
@@ -666,15 +706,15 @@ export function useUpdateScpiPosition() {
     mutationFn: ({ id, data }: { id: number; data: ScpiPositionRequest }) =>
       accountsApi.updateScpiPosition(id, data),
     onSuccess: (_data, variables) => {
-      queryClient.invalidateQueries({ queryKey: ['accounts'] })
-      queryClient.invalidateQueries({ queryKey: ['accounts', variables.id] })
-      queryClient.invalidateQueries({ queryKey: scpiFundsKey })
-      queryClient.invalidateQueries({ queryKey: ['real-estate'] })
+      void queryClient.invalidateQueries({ queryKey: ['accounts'] })
+      void queryClient.invalidateQueries({ queryKey: ['accounts', variables.id] })
+      void queryClient.invalidateQueries({ queryKey: scpiFundsKey })
+      void queryClient.invalidateQueries({ queryKey: ['real-estate'] })
       void invalidatePortfolioDependentQueries(queryClient, [variables.id])
-      queryClient.invalidateQueries({ queryKey: ['analysis'] })
-      queryClient.invalidateQueries({ queryKey: ['goals'] })
+      void queryClient.invalidateQueries({ queryKey: ['analysis'] })
+      void queryClient.invalidateQueries({ queryKey: ['goals'] })
       // The declared distribution and its frequency drive the SCPI dividend forecast.
-      queryClient.invalidateQueries({ queryKey: ['dividends'] })
+      void queryClient.invalidateQueries({ queryKey: ['dividends'] })
     },
   })
 }
@@ -778,8 +818,13 @@ export function useUpdateTransaction(accountId: number) {
 
 export function useUpdateHolding(accountId: number) {
   return useInvalidatingMutation({
-    mutationFn: ({ ticker, data }: { ticker: string; data: { quantity: number; averageBuyIn?: number } }) =>
-      accountsApi.updateHolding(accountId, ticker, data),
+    mutationFn: ({
+      ticker,
+      data,
+    }: {
+      ticker: string
+      data: { quantity: number; averageBuyIn?: number }
+    }) => accountsApi.updateHolding(accountId, ticker, data),
     invalidates: HOLDING_VIEWS,
   })
 }
@@ -857,9 +902,11 @@ export function useLoanRepayments(accountId: number, enabled = true) {
  * The loans of several crowdfunding accounts, one request per account on the same cache as
  * `useCrowdfundingLoans`, by account id. An account still loading or that failed is absent.
  */
-export function useCrowdfundingLoansByAccount(accountIds: number[]): Map<number, CrowdfundingLoan[]> {
+export function useCrowdfundingLoansByAccount(
+  accountIds: number[],
+): Map<number, CrowdfundingLoan[]> {
   const data = useQueries({
-    queries: accountIds.map(id => ({
+    queries: accountIds.map((id) => ({
       queryKey: ['accounts', id, 'loans'],
       queryFn: () => accountsApi.crowdfundingLoans(id),
       staleTime: QUERY_STALE_TIMES.accountDetail,
@@ -868,13 +915,18 @@ export function useCrowdfundingLoansByAccount(accountIds: number[]): Map<number,
     combine: loansData,
   })
   // A stable map while nothing changed, so the rows that read it keep their memo.
-  return useMemo(() => new Map(data.flatMap((loans, i) =>
-    Array.isArray(loans) ? [[accountIds[i], loans] as const] : [])), [data, accountIds])
+  return useMemo(
+    () =>
+      new Map(
+        data.flatMap((loans, i) => (Array.isArray(loans) ? [[accountIds[i], loans] as const] : [])),
+      ),
+    [data, accountIds],
+  )
 }
 
 /** Module scope: a stable `combine` keeps its result's identity while the data stays the same. */
 function loansData(results: { data?: CrowdfundingLoan[] }[]): (CrowdfundingLoan[] | undefined)[] {
-  return results.map(result => result.data)
+  return results.map((result) => result.data)
 }
 
 /** Read apart from the page: the replay behind it never delays the account's own figures. */
@@ -922,14 +974,29 @@ export function useSecurityInsight(
 }
 
 /** A line's prices; with the line, the price it follows fills the days it has none of its own. */
-export function usePriceHistory(ticker: string | null, months: number, range: string, line: PriceLine | null = null) {
+export function usePriceHistory(
+  ticker: string | null,
+  months: number,
+  range: string,
+  line: PriceLine | null = null,
+) {
   const is24H = range === '24H'
   return useQuery({
-    queryKey: ['price-history', ticker, line?.accountId ?? null, line?.ticker ?? null, is24H ? 'intraday' : months],
+    queryKey: [
+      'price-history',
+      ticker,
+      line?.accountId ?? null,
+      line?.ticker ?? null,
+      is24H ? 'intraday' : months,
+    ],
     queryFn: async (): Promise<PricePoint[]> => {
       if (is24H) {
         const data = await accountsApi.priceIntraday(ticker!, line)
-        return data.map(p => ({ date: p.timestamp, priceEur: p.priceEur, ...(p.followed ? { followed: p.followed } : {}) }))
+        return data.map((p) => ({
+          date: p.timestamp,
+          priceEur: p.priceEur,
+          ...(p.followed ? { followed: p.followed } : {}),
+        }))
       }
       return accountsApi.priceHistory(ticker!, months, line)
     },
@@ -955,7 +1022,8 @@ export function useAllAccounts({ refetchInterval }: { refetchInterval?: number |
 
 export function useToggleAccountVisibility() {
   return useInvalidatingMutation({
-    mutationFn: ({ id, hidden }: { id: number; hidden: boolean }) => accountsApi.setVisibility(id, hidden),
+    mutationFn: ({ id, hidden }: { id: number; hidden: boolean }) =>
+      accountsApi.setVisibility(id, hidden),
     // Hiding or showing an account affects budget, portfolio, real-estate, SCPI, peer-loan, and sync views.
     invalidates: ACCOUNT_LIFECYCLE_VIEWS,
   })

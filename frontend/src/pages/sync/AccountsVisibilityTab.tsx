@@ -7,7 +7,11 @@ import { List, ListItem } from '@astryxdesign/core/List'
 import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { Switch } from '@astryxdesign/core/Switch'
 import { Text } from '@astryxdesign/core/Text'
-import { useAllAccounts, useToggleAccountVisibility, useAccountTree } from '@/features/accounts/hooks'
+import {
+  useAllAccounts,
+  useToggleAccountVisibility,
+  useAccountTree,
+} from '@/features/accounts/hooks'
 import { useMoney } from '@/hooks/use-money'
 import { extractErrorMessage } from '@/lib/errors'
 import type { Account } from '@/types/api'
@@ -105,7 +109,11 @@ export function AccountsVisibilityTab() {
             density="compact"
             edge="outset"
             hasDividers
-            header={<div className="mb-1"><Heading level={2}>{provider}</Heading></div>}
+            header={
+              <div className="mb-1">
+                <Heading level={2}>{provider}</Heading>
+              </div>
+            }
           >
             {(walletsByProvider.get(provider) ?? []).flatMap(({ wallet, pockets }) => [
               row(wallet),

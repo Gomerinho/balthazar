@@ -74,7 +74,11 @@ export function SyncScheduleSection({ settings }: { settings: AdminSyncScheduleS
                 onChange={(value) =>
                   setTimes((prev) => prev.map((item, i) => (i === index ? (value ?? '') : item)))
                 }
-                status={invalid && (!TIME_RE.test(time) || times.indexOf(time) !== index) ? { type: 'error' } : undefined}
+                status={
+                  invalid && (!TIME_RE.test(time) || times.indexOf(time) !== index)
+                    ? { type: 'error' }
+                    : undefined
+                }
                 width={112}
               />
               {times.length > 1 && (
@@ -111,12 +115,21 @@ export function SyncScheduleSection({ settings }: { settings: AdminSyncScheduleS
         )}
 
         <div className="flex flex-col gap-1">
-          <Text type="supporting" color="secondary">{t('admin.syncSchedule.snapshotsNote')}</Text>
-          <Text type="supporting" color="secondary">{t('admin.syncSchedule.quotaNote')}</Text>
+          <Text type="supporting" color="secondary">
+            {t('admin.syncSchedule.snapshotsNote')}
+          </Text>
+          <Text type="supporting" color="secondary">
+            {t('admin.syncSchedule.quotaNote')}
+          </Text>
         </div>
 
         {update.error && (
-          <Banner status="error" title={t('common.error')} description={extractErrorMessage(update.error)} role="alert" />
+          <Banner
+            status="error"
+            title={t('common.error')}
+            description={extractErrorMessage(update.error)}
+            role="alert"
+          />
         )}
 
         <div className="flex justify-end">

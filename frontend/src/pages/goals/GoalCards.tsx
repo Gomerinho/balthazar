@@ -33,7 +33,10 @@ export function GoalStateLabel({ state }: { state: SavingsGoalState }) {
   return (
     <span className="flex items-center gap-1.5">
       <span aria-hidden className="flex">
-        <StatusDot variant={state === 'late' ? 'error' : 'success'} label={t(`goals.card.state.${state}`)} />
+        <StatusDot
+          variant={state === 'late' ? 'error' : 'success'}
+          label={t(`goals.card.state.${state}`)}
+        />
       </span>
       <Text type="supporting">{t(`goals.card.state.${state}`)}</Text>
     </span>
@@ -58,7 +61,8 @@ export function SavingsGoalSummary({ goal, today }: { goal: GoalProgress; today:
   const percent = goal.percentComplete ?? 0
   const remaining = Math.max(0, target - goal.currentTotal)
   const state = savingsGoalState(goal, today)
-  const overdue = state === 'late' && goal.deadline != null && goal.deadline.slice(0, 7) < today.slice(0, 7)
+  const overdue =
+    state === 'late' && goal.deadline != null && goal.deadline.slice(0, 7) < today.slice(0, 7)
 
   const sentence =
     state === 'reached'
@@ -74,22 +78,33 @@ export function SavingsGoalSummary({ goal, today }: { goal: GoalProgress; today:
   const asked = sentence
     ? null
     : goal.deadline && goal.monthlyNeeded != null
-      ? { id: 'monthly', label: t('goals.card.monthlyUntil', { month: month(goal.deadline) }), value: whole(goal.monthlyNeeded) }
+      ? {
+          id: 'monthly',
+          label: t('goals.card.monthlyUntil', { month: month(goal.deadline) }),
+          value: whole(goal.monthlyNeeded),
+        }
       : { id: 'remaining', label: t('goals.card.remainingNoDeadline'), value: whole(remaining) }
   // What actually goes in, beside what is asked: the two figures the member compares. Left out
   // once the target is reached, and while there is no history to average.
   const avg = goal.avgMonthlyContribution
-  const pace = state === 'reached' || avg == null ? null : avg >= 1 ? whole(avg) : t('goals.card.paceNone')
+  const pace =
+    state === 'reached' || avg == null ? null : avg >= 1 ? whole(avg) : t('goals.card.paceNone')
 
   return (
     <>
       <div className="flex items-baseline justify-between gap-3">
         <span className="flex min-w-0 flex-wrap items-baseline gap-x-2">
-          <Text type="display-3" weight="semibold" hasTabularNumbers>{whole(goal.currentTotal)}</Text>
-          <Text color="secondary" hasTabularNumbers>{t('goals.card.of', { target: whole(target) })}</Text>
+          <Text type="display-3" weight="semibold" hasTabularNumbers>
+            {whole(goal.currentTotal)}
+          </Text>
+          <Text color="secondary" hasTabularNumbers>
+            {t('goals.card.of', { target: whole(target) })}
+          </Text>
         </span>
         {/* A share, so it survives privacy mode when the amounts beside it do not. */}
-        <Text color="secondary" hasTabularNumbers>{formatPercent(percent, { fractionDigits: 0 })}</Text>
+        <Text color="secondary" hasTabularNumbers>
+          {formatPercent(percent, { fractionDigits: 0 })}
+        </Text>
       </div>
       <div className="mt-3">
         <ProgressBar
@@ -129,7 +144,11 @@ export function SavingsGoalCard({
       <CardTop
         title={
           // Stretched over the card: the whole card opens the goal, with no button nested in a link.
-          <Link to={detailTo} state={detailState} className="break-words after:absolute after:inset-0 after:rounded-[inherit]">
+          <Link
+            to={detailTo}
+            state={detailState}
+            className="break-words after:absolute after:inset-0 after:rounded-[inherit]"
+          >
             {goal.name}
           </Link>
         }
@@ -177,7 +196,11 @@ export function RecurringPlanSummary({
 
   const scheduleText =
     status === 'active' && schedule && goal.endDate
-      ? t('goals.card.scheduleUntil', { current: schedule.current, total: schedule.total, month: month(goal.endDate) })
+      ? t('goals.card.scheduleUntil', {
+          current: schedule.current,
+          total: schedule.total,
+          month: month(goal.endDate),
+        })
       : null
   const dateText =
     status === 'ended' && goal.endDate
@@ -191,7 +214,9 @@ export function RecurringPlanSummary({
   return (
     <>
       <div className="flex flex-wrap items-baseline gap-x-2">
-        <Text type="display-3" weight="semibold" hasTabularNumbers>{whole(monthlyAmount)}</Text>
+        <Text type="display-3" weight="semibold" hasTabularNumbers>
+          {whole(monthlyAmount)}
+        </Text>
         <Text color="secondary">{t('goals.card.perMonth')}</Text>
       </div>
       {account && (
@@ -210,21 +235,28 @@ export function RecurringPlanSummary({
 
       {goal.allocations.length > 0 && (
         <div className="mt-3 border-t border-[var(--color-border)] pt-2">
-          <Collapsible defaultIsOpen={false} trigger={<Text weight="medium">{t('goals.allocation.title')}</Text>}>
+          <Collapsible
+            defaultIsOpen={false}
+            trigger={<Text weight="medium">{t('goals.allocation.title')}</Text>}
+          >
             <ul className="flex flex-col gap-2 pb-1">
               {goal.allocations.map((line) => (
                 <li key={line.ticker} className="flex items-baseline justify-between gap-3">
                   <span className="flex min-w-0 items-baseline gap-2">
                     <Text weight="medium">{line.ticker}</Text>
                     {line.name && line.name !== line.ticker && (
-                      <Text color="secondary" maxLines={1}>{line.name}</Text>
+                      <Text color="secondary" maxLines={1}>
+                        {line.name}
+                      </Text>
                     )}
                   </span>
                   <span className="flex shrink-0 items-baseline gap-3">
                     {/* A share, so it survives privacy mode; the amount beside it does not. */}
                     {monthlyAmount > 0 && (
                       <Text color="secondary" hasTabularNumbers>
-                        {formatPercent((line.monthlyAmount / monthlyAmount) * 100, { fractionDigits: 0 })}
+                        {formatPercent((line.monthlyAmount / monthlyAmount) * 100, {
+                          fractionDigits: 0,
+                        })}
                       </Text>
                     )}
                     <Text hasTabularNumbers>{whole(line.monthlyAmount)}</Text>

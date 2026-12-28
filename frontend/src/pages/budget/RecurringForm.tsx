@@ -23,7 +23,8 @@ const NO_CATEGORY = 'none'
 
 type FieldErrors = Partial<Record<'label' | 'amount' | 'date', string>>
 
-const errorStatus = (message: string | undefined) => (message ? { type: 'error' as const, message } : undefined)
+const errorStatus = (message: string | undefined) =>
+  message ? { type: 'error' as const, message } : undefined
 
 interface RecurringFormProps {
   open: boolean
@@ -40,12 +41,20 @@ export function RecurringForm({ open, onOpenChange, editing = null }: RecurringF
     <Dialog isOpen={open} onOpenChange={onOpenChange} width={520} padding={6} purpose="form">
       {/* Mounted per opening, so the fields start from the series as it is now and not from the
           last attempt. */}
-      {open && <SeriesFields key={editing?.id ?? 'new'} editing={editing} onOpenChange={onOpenChange} />}
+      {open && (
+        <SeriesFields key={editing?.id ?? 'new'} editing={editing} onOpenChange={onOpenChange} />
+      )}
     </Dialog>
   )
 }
 
-function SeriesFields({ editing, onOpenChange }: { editing: RecurringSeries | null; onOpenChange: (open: boolean) => void }) {
+function SeriesFields({
+  editing,
+  onOpenChange,
+}: {
+  editing: RecurringSeries | null
+  onOpenChange: (open: boolean) => void
+}) {
   const { t, i18n } = useTranslation()
   const locale = localeFromLanguage(i18n?.resolvedLanguage ?? i18n?.language)
   const { data: categories } = useCategories()
@@ -60,7 +69,9 @@ function SeriesFields({ editing, onOpenChange }: { editing: RecurringSeries | nu
   )
   const [label, setLabel] = useState(editing?.label ?? '')
   const [counterparty, setCounterparty] = useState(editing?.counterparty ?? '')
-  const [amount, setAmount] = useState(editing ? editableAmount(Math.abs(editing.expectedAmount), locale) : '')
+  const [amount, setAmount] = useState(
+    editing ? editableAmount(Math.abs(editing.expectedAmount), locale) : '',
+  )
   const [cadence, setCadence] = useState<RecurringCadence>(editing?.cadence ?? 'MONTHLY')
   const [nextDueDate, setNextDueDate] = useState(editing?.nextDueDate ?? '')
   // Text in the date field that is not a date (31/02/2027): `nextDueDate` still holds the last
@@ -68,23 +79,37 @@ function SeriesFields({ editing, onOpenChange }: { editing: RecurringSeries | nu
   const [dateEntryError, setDateEntryError] = useState<DateInputEntryError | null>(null)
   const [categoryId, setCategoryId] = useState<number | ''>(editing?.categoryId ?? '')
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
-  const clearError = (field: keyof FieldErrors) => setFieldErrors((errors) => ({ ...errors, [field]: undefined }))
+  const clearError = (field: keyof FieldErrors) =>
+    setFieldErrors((errors) => ({ ...errors, [field]: undefined }))
 
   const categoryChoices = useMemo<SelectorOptionType[]>(() => {
     const listed = categoryOptions(categories, t)
     // An archived category is out of new choices, but the series may still point at one: it
     // stays offered, or the field would show "no category" while saving the old id.
-    const archived = editing?.categoryId != null && (categories ?? []).some((c) => c.id === editing.categoryId && c.archived)
-      ? [{ value: String(editing.categoryId), label: editing.categoryName ?? String(editing.categoryId) }]
-      : []
-    return [{ value: NO_CATEGORY, label: t('budget.recurring.noCategory') }, ...archived, { type: 'divider' }, ...listed]
+    const archived =
+      editing?.categoryId != null &&
+      (categories ?? []).some((c) => c.id === editing.categoryId && c.archived)
+        ? [
+            {
+              value: String(editing.categoryId),
+              label: editing.categoryName ?? String(editing.categoryId),
+            },
+          ]
+        : []
+    return [
+      { value: NO_CATEGORY, label: t('budget.recurring.noCategory') },
+      ...archived,
+      { type: 'divider' },
+      ...listed,
+    ]
   }, [categories, editing, t])
 
   function validate(): FieldErrors {
     const errors: FieldErrors = {}
     if (label.trim() === '') errors.label = t('budget.recurring.labelRequired')
     const parsed = parseAmount(amount)
-    if (!Number.isFinite(parsed) || parsed === 0) errors.amount = t('budget.recurring.amountInvalid')
+    if (!Number.isFinite(parsed) || parsed === 0)
+      errors.amount = t('budget.recurring.amountInvalid')
     if (dateEntryError) errors.date = t('budget.recurring.dateInvalid')
     return errors
   }
@@ -131,7 +156,10 @@ function SeriesFields({ editing, onOpenChange }: { editing: RecurringSeries | nu
       <TextInput
         label={t('budget.recurring.label')}
         value={label}
-        onChange={(value) => { setLabel(value); clearError('label') }}
+        onChange={(value) => {
+          setLabel(value)
+          clearError('label')
+        }}
         autoComplete="off"
         status={errorStatus(fieldErrors.label)}
       />
@@ -139,7 +167,10 @@ function SeriesFields({ editing, onOpenChange }: { editing: RecurringSeries | nu
       <PrivateAmountField
         label={t('budget.recurring.amount')}
         value={amount}
-        onChange={(value) => { setAmount(value); clearError('amount') }}
+        onChange={(value) => {
+          setAmount(value)
+          clearError('amount')
+        }}
         status={errorStatus(fieldErrors.amount)}
       />
 
@@ -157,8 +188,14 @@ function SeriesFields({ editing, onOpenChange }: { editing: RecurringSeries | nu
           isOptional
           // The state holds the local calendar day, already in the YYYY-MM-DD shape Astryx reads.
           value={(nextDueDate || undefined) as ISODateString | undefined}
-          onChange={(value) => { setNextDueDate(value ?? ''); clearError('date') }}
-          onEntryErrorChange={(error) => { setDateEntryError(error); clearError('date') }}
+          onChange={(value) => {
+            setNextDueDate(value ?? '')
+            clearError('date')
+          }}
+          onEntryErrorChange={(error) => {
+            setDateEntryError(error)
+            clearError('date')
+          }}
           status={errorStatus(fieldErrors.date)}
           width="100%"
           hasClear

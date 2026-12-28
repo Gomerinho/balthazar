@@ -3,7 +3,13 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { Text } from '@astryxdesign/core/Text'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
-import { ConnectorField, ConnectorNote, ConnectorSessionActions, ConnectorStatus, ConnectorSubmit } from './ConnectorControls'
+import {
+  ConnectorField,
+  ConnectorNote,
+  ConnectorSessionActions,
+  ConnectorStatus,
+  ConnectorSubmit,
+} from './ConnectorControls'
 import { ConnectorErrorCard } from './ConnectorDiagnostic'
 import {
   useYomoniStatus,
@@ -43,18 +49,25 @@ export function YomoniPanel({ onConnected }: YomoniPanelProps = {}) {
     e.preventDefault()
     if (!email.trim() || !password) return
     setError(null)
-    connectMutation.mutate({ username: email.trim(), password }, {
-      onSuccess: (result) => {
-        setPassword('')
-        toast.success(t('sync.yomoni.syncedToast', { count: result.contracts }))
-        onConnected?.()
+    connectMutation.mutate(
+      { username: email.trim(), password },
+      {
+        onSuccess: (result) => {
+          setPassword('')
+          toast.success(t('sync.yomoni.syncedToast', { count: result.contracts }))
+          onConnected?.()
+        },
+        onError: (err) => setError(formatYomoniError(err, t, 'sync.yomoni.errors.connectFailed')),
       },
-      onError: (err) => setError(formatYomoniError(err, t, 'sync.yomoni.errors.connectFailed')),
-    })
+    )
   }
 
   if (statusLoading) {
-    return <Text type="supporting" color="secondary">{t('common.loading')}</Text>
+    return (
+      <Text type="supporting" color="secondary">
+        {t('common.loading')}
+      </Text>
+    )
   }
   if (!status && statusError) {
     return (
@@ -71,12 +84,19 @@ export function YomoniPanel({ onConnected }: YomoniPanelProps = {}) {
         {t(needsReauth ? 'sync.yomoni.reauthHint' : 'sync.yomoni.setupHint')}
       </Text>
       <ConnectorField
-        id="yomoni-email" kind="email" label={t('sync.yomoni.email')}
-        placeholder={t('sync.yomoni.emailPlaceholder')} value={email} onChange={setEmail}
+        id="yomoni-email"
+        kind="email"
+        label={t('sync.yomoni.email')}
+        placeholder={t('sync.yomoni.emailPlaceholder')}
+        value={email}
+        onChange={setEmail}
       />
       <ConnectorField
-        id="yomoni-password" kind="password" label={t('sync.yomoni.password')}
-        value={password} onChange={setPassword}
+        id="yomoni-password"
+        kind="password"
+        label={t('sync.yomoni.password')}
+        value={password}
+        onChange={setPassword}
       />
       <ConnectorSubmit
         busy={connectMutation.isPending}
@@ -90,9 +110,15 @@ export function YomoniPanel({ onConnected }: YomoniPanelProps = {}) {
       <ConnectorStatus
         connected={isConnected}
         activeLabel={t('sync.yomoni.connected')}
-        attention={!isConnected ? undefined
-          : needsReauth ? { label: t('sync.yomoni.statusReauth'), severity: 'warning' }
-            : lastSyncFailed ? { label: t('sync.yomoni.statusError'), severity: 'error' } : undefined}
+        attention={
+          !isConnected
+            ? undefined
+            : needsReauth
+              ? { label: t('sync.yomoni.statusReauth'), severity: 'warning' }
+              : lastSyncFailed
+                ? { label: t('sync.yomoni.statusError'), severity: 'error' }
+                : undefined
+        }
         scope={t('sync.yomoni.intro')}
       >
         {isConnected && status && (
@@ -115,34 +141,44 @@ export function YomoniPanel({ onConnected }: YomoniPanelProps = {}) {
           syncing={syncMutation.isPending}
           disconnecting={disconnectMutation.isPending}
           disconnectLabel={t('sync.yomoni.disconnect')}
-          onSync={needsReauth ? undefined : () => syncMutation.mutate(undefined, {
-            onSuccess: (result) => {
-              setError(null)
-              toast.success(t('sync.yomoni.syncedToast', { count: result.contracts }))
-            },
-            onError: (err: unknown) => setError(formatYomoniError(err, t, 'sync.yomoni.errors.syncFailed')),
-          })}
+          onSync={
+            needsReauth
+              ? undefined
+              : () =>
+                  syncMutation.mutate(undefined, {
+                    onSuccess: (result) => {
+                      setError(null)
+                      toast.success(t('sync.yomoni.syncedToast', { count: result.contracts }))
+                    },
+                    onError: (err: unknown) =>
+                      setError(formatYomoniError(err, t, 'sync.yomoni.errors.syncFailed')),
+                  })
+          }
           onDisconnect={() => setShowDisconnectConfirm(true)}
         />
       )}
 
-      <Text type="supporting" color="secondary">{t('sync.yomoni.scopeNote')}</Text>
+      <Text type="supporting" color="secondary">
+        {t('sync.yomoni.scopeNote')}
+      </Text>
 
       <ConfirmDialog
         open={showDisconnectConfirm}
         onOpenChange={setShowDisconnectConfirm}
         title={t('sync.yomoni.disconnect')}
         description={t('sync.yomoni.disconnectConfirm')}
-        onConfirm={() => disconnectMutation.mutate(undefined, {
-          onSuccess: () => {
-            setShowDisconnectConfirm(false)
-            setError(null)
-          },
-          onError: (err: unknown) => {
-            setShowDisconnectConfirm(false)
-            setError(formatYomoniError(err, t, 'sync.yomoni.errors.disconnectFailed'))
-          },
-        })}
+        onConfirm={() =>
+          disconnectMutation.mutate(undefined, {
+            onSuccess: () => {
+              setShowDisconnectConfirm(false)
+              setError(null)
+            },
+            onError: (err: unknown) => {
+              setShowDisconnectConfirm(false)
+              setError(formatYomoniError(err, t, 'sync.yomoni.errors.disconnectFailed'))
+            },
+          })
+        }
         loading={disconnectMutation.isPending}
       />
     </div>

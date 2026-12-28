@@ -18,7 +18,14 @@ import {
   PropertySizeFields,
   PropertyValuationField,
 } from './PropertyFields'
-import { draftFromMetadata, errorsAfterChange, propertyRequest, validatePropertyDraft, type PropertyDraft, type PropertyDraftErrors } from './property-draft'
+import {
+  draftFromMetadata,
+  errorsAfterChange,
+  propertyRequest,
+  validatePropertyDraft,
+  type PropertyDraft,
+  type PropertyDraftErrors,
+} from './property-draft'
 
 interface EditPropertyDialogProps {
   accountId: number
@@ -32,14 +39,27 @@ interface EditPropertyDialogProps {
 /** The whole description of a property, in the fields the add dialog asked part of. */
 export function EditPropertyDialog({ open, onClose, ...props }: EditPropertyDialogProps) {
   return (
-    <Dialog isOpen={open} onOpenChange={(next) => { if (!next) onClose() }} width={640} padding={6} purpose="form">
+    <Dialog
+      isOpen={open}
+      onOpenChange={(next) => {
+        if (!next) onClose()
+      }}
+      width={640}
+      padding={6}
+      purpose="form"
+    >
       {/* Mounted while open, so each opening starts from the saved description. */}
       {open && <EditPropertyForm {...props} onClose={onClose} />}
     </Dialog>
   )
 }
 
-function EditPropertyForm({ accountId, accountName, metadata, onClose }: Omit<EditPropertyDialogProps, 'open'>) {
+function EditPropertyForm({
+  accountId,
+  accountName,
+  metadata,
+  onClose,
+}: Omit<EditPropertyDialogProps, 'open'>) {
   const { t, i18n } = useTranslation()
   const idPrefix = useId()
   const update = useUpdateRealEstateMetadata()

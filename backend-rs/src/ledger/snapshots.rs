@@ -183,21 +183,21 @@ pub async fn latest_before<'e>(
     }
     if let [id] = ids {
         // One account needs only a direct lookup in the (account_id, date) index.
-        return crate::db::query_as(
+        return crate::db::query_as(crate::db::sql!(
             "SELECT account_id, date, balance, invested_amount FROM balance_snapshot \
-             WHERE account_id = $1 AND date < $2 ORDER BY date DESC LIMIT 1",
-        )
+             WHERE account_id = $1 AND date < $2 ORDER BY date DESC LIMIT 1"
+        ))
         .bind(*id)
         .bind(from)
         .fetch_all(db)
         .await;
     }
-    crate::db::query_as(
+    crate::db::query_as(crate::db::sql!(
         "SELECT s.account_id, s.date, s.balance, s.invested_amount FROM account a \
          JOIN balance_snapshot s ON s.id = (SELECT b.id FROM balance_snapshot b \
          WHERE b.account_id = a.id AND b.date < $2 ORDER BY b.date DESC LIMIT 1) \
-         WHERE a.id = ANY($1)",
-    )
+         WHERE a.id = ANY($1)"
+    ))
     .bind(ids)
     .bind(from)
     .fetch_all(db)
@@ -215,20 +215,20 @@ pub async fn forward_fill_data<'e>(
     match account_ids {
         Some([]) => Ok(Vec::new()),
         Some(ids) => {
-            crate::db::query_as(
+            crate::db::query_as(crate::db::sql!(
                 "SELECT account_id, date, balance, invested_amount FROM balance_snapshot \
-                 WHERE account_id = ANY($1) AND date >= $2 ORDER BY account_id, date",
-            )
+                 WHERE account_id = ANY($1) AND date >= $2 ORDER BY account_id, date"
+            ))
             .bind(ids)
             .bind(from)
             .fetch_all(db)
             .await
         }
         None => {
-            crate::db::query_as(
+            crate::db::query_as(crate::db::sql!(
                 "SELECT account_id, date, balance, invested_amount FROM balance_snapshot \
-                 WHERE date >= $1 ORDER BY account_id, date",
-            )
+                 WHERE date >= $1 ORDER BY account_id, date"
+            ))
             .bind(from)
             .fetch_all(db)
             .await
@@ -243,9 +243,9 @@ pub async fn update_derived_balance<'e>(
     id: i64,
     balance: Decimal,
 ) -> sqlx::Result<bool> {
-    let done = crate::db::query(
-        "UPDATE balance_snapshot SET balance = $2 WHERE id = $1 AND source = 'DERIVED'",
-    )
+    let done = crate::db::query(crate::db::sql!(
+        "UPDATE balance_snapshot SET balance = $2 WHERE id = $1 AND source = 'DERIVED'"
+    ))
     .bind(id)
     .bind(balance)
     .execute(db)
@@ -262,10 +262,10 @@ pub async fn update_derived_amounts<'e>(
     balance: Decimal,
     invested_amount: Decimal,
 ) -> sqlx::Result<()> {
-    crate::db::query(
+    crate::db::query(crate::db::sql!(
         "UPDATE balance_snapshot SET balance = $3, invested_amount = $4 \
-         WHERE account_id = $1 AND date = $2 AND source = 'DERIVED'",
-    )
+         WHERE account_id = $1 AND date = $2 AND source = 'DERIVED'"
+    ))
     .bind(account_id)
     .bind(date)
     .bind(balance)
@@ -350,9 +350,9 @@ pub async fn insert_if_absent<'e>(
     now: DateTime<Utc>,
 ) -> sqlx::Result<u64> {
     Ok(crate::db::query(
-        "INSERT INTO balance_snapshot (account_id, date, balance, invested_amount, created_at, source, \
+        crate::db::sql!("INSERT INTO balance_snapshot (account_id, date, balance, invested_amount, created_at, source, \
          native_balance, statement_entered_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8) \
-         ON CONFLICT (account_id, date) DO NOTHING",
+         ON CONFLICT (account_id, date) DO NOTHING"),
     )
     .bind(snapshot.account_id)
     .bind(snapshot.date)
@@ -434,10 +434,10 @@ pub async fn record_anew<'e>(
     date: NaiveDate,
     now: DateTime<Utc>,
 ) -> sqlx::Result<()> {
-    crate::db::query(
+    crate::db::query(crate::db::sql!(
         "UPDATE balance_snapshot SET created_at = $3 \
-         WHERE account_id = $1 AND date = $2 AND source = 'DERIVED'",
-    )
+         WHERE account_id = $1 AND date = $2 AND source = 'DERIVED'"
+    ))
     .bind(account_id)
     .bind(date)
     .bind(now)
@@ -466,18 +466,20 @@ pub async fn set_native_balance<'e>(
 
 /// Marks a statement as the balance its account was added with.
 pub async fn mark_opening<'e>(db: impl DbExec<'e>, id: i64) -> sqlx::Result<()> {
-    crate::db::query("UPDATE balance_snapshot SET opening = 'GIVEN' WHERE id = $1")
-        .bind(id)
-        .execute(db)
-        .await?;
+    crate::db::query(crate::db::sql!(
+        "UPDATE balance_snapshot SET opening = 'GIVEN' WHERE id = $1"
+    ))
+    .bind(id)
+    .execute(db)
+    .await?;
     Ok(())
 }
 
 /// The member typed another figure over the statement. Any but the opening stays as it is.
 pub async fn mark_corrected<'e>(db: impl DbExec<'e>, id: i64) -> sqlx::Result<()> {
-    crate::db::query(
-        "UPDATE balance_snapshot SET opening = 'CORRECTED' WHERE id = $1 AND opening IS NOT NULL",
-    )
+    crate::db::query(crate::db::sql!(
+        "UPDATE balance_snapshot SET opening = 'CORRECTED' WHERE id = $1 AND opening IS NOT NULL"
+    ))
     .bind(id)
     .execute(db)
     .await?;
@@ -495,13 +497,13 @@ pub async fn open<'e>(
     now: DateTime<Utc>,
 ) -> sqlx::Result<()> {
     crate::db::query(
-        "INSERT INTO balance_snapshot (account_id, date, balance, invested_amount, created_at, source, \
+        crate::db::sql!("INSERT INTO balance_snapshot (account_id, date, balance, invested_amount, created_at, source, \
          native_balance, statement_entered_at, opening) VALUES ($1, $2, $3, $4, $5, 'MANUAL', $6, $7, 'GIVEN') \
          ON CONFLICT (account_id, date) DO UPDATE SET balance = EXCLUDED.balance, \
          invested_amount = EXCLUDED.invested_amount, source = EXCLUDED.source, \
          native_balance = EXCLUDED.native_balance, \
          statement_entered_at = EXCLUDED.statement_entered_at, opening = EXCLUDED.opening, \
-         carried_back = FALSE WHERE balance_snapshot.source = 'DERIVED'",
+         carried_back = FALSE WHERE balance_snapshot.source = 'DERIVED'"),
     )
     .bind(account_id)
     .bind(date)
@@ -541,11 +543,11 @@ pub async fn forget_opening(
     today: NaiveDate,
     keep: bool,
 ) -> sqlx::Result<()> {
-    let forgotten: Vec<NaiveDate> = crate::db::query_scalar(
+    let forgotten: Vec<NaiveDate> = crate::db::query_scalar(crate::db::sql!(
         "UPDATE balance_snapshot SET source = 'DERIVED', native_balance = NULL, \
          statement_entered_at = CASE WHEN $2 THEN statement_entered_at END, opening = NULL \
-         WHERE account_id = $1 AND opening = 'GIVEN' RETURNING date",
-    )
+         WHERE account_id = $1 AND opening = 'GIVEN' RETURNING date"
+    ))
     .bind(account_id)
     .bind(keep)
     .fetch_all(&mut *conn)
@@ -556,11 +558,11 @@ pub async fn forget_opening(
     if !find_openings(&mut *conn, account_id).await?.is_empty() {
         return Ok(());
     }
-    crate::db::query(
+    crate::db::query(crate::db::sql!(
         "UPDATE balance_snapshot SET opening = 'CORRECTED' WHERE id = (\
          SELECT id FROM balance_snapshot WHERE account_id = $1 AND source = 'MANUAL' \
-         AND date > $2 AND date <= $3 ORDER BY date LIMIT 1)",
-    )
+         AND date > $2 AND date <= $3 ORDER BY date LIMIT 1)"
+    ))
     .bind(account_id)
     .bind(day)
     .bind(today)
@@ -573,11 +575,11 @@ pub async fn forget_opening(
 /// a point, and one the member typed since a statement like any other.
 pub async fn close_opening<'e>(db: impl DbExec<'e>, account_id: i64) -> sqlx::Result<()> {
     crate::db::query(
-        "UPDATE balance_snapshot SET \
+        crate::db::sql!("UPDATE balance_snapshot SET \
          source = CASE WHEN opening = 'GIVEN' THEN 'DERIVED' ELSE source END, \
          native_balance = CASE WHEN opening = 'GIVEN' THEN NULL ELSE native_balance END, \
          statement_entered_at = CASE WHEN opening = 'GIVEN' THEN NULL ELSE statement_entered_at END, \
-         opening = NULL WHERE account_id = $1 AND opening IS NOT NULL",
+         opening = NULL WHERE account_id = $1 AND opening IS NOT NULL"),
     )
     .bind(account_id)
     .execute(db)
@@ -586,21 +588,24 @@ pub async fn close_opening<'e>(db: impl DbExec<'e>, account_id: i64) -> sqlx::Re
 }
 
 pub async fn delete<'e>(db: impl DbExec<'e>, id: i64) -> sqlx::Result<()> {
-    crate::db::query("DELETE FROM balance_snapshot WHERE id = $1")
-        .bind(id)
-        .execute(db)
-        .await?;
+    crate::db::query(crate::db::sql!(
+        "DELETE FROM balance_snapshot WHERE id = $1"
+    ))
+    .bind(id)
+    .execute(db)
+    .await?;
     Ok(())
 }
 
 /// Deletes a point only while it is DERIVED: one a statement the member typed meanwhile turned
 /// MANUAL in place (`accounts::service`) stays. Whether it was deleted.
 pub async fn delete_derived<'e>(db: impl DbExec<'e>, id: i64) -> sqlx::Result<bool> {
-    let done =
-        crate::db::query("DELETE FROM balance_snapshot WHERE id = $1 AND source = 'DERIVED'")
-            .bind(id)
-            .execute(db)
-            .await?;
+    let done = crate::db::query(crate::db::sql!(
+        "DELETE FROM balance_snapshot WHERE id = $1 AND source = 'DERIVED'"
+    ))
+    .bind(id)
+    .execute(db)
+    .await?;
     Ok(done.rows_affected() == 1)
 }
 

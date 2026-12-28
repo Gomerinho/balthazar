@@ -143,9 +143,9 @@ pub async fn find_all(
     auth: Auth,
 ) -> AppResult<axum::Json<Vec<BudgetResponse>>> {
     let cycle = current_cycle(&state, auth.member_id).await?;
-    let rows: Vec<BudgetRow> = crate::db::query_as::<BudgetRow>(
-        "SELECT id, category_id, monthly_limit FROM budget WHERE member_id = $1 ORDER BY id",
-    )
+    let rows: Vec<BudgetRow> = crate::db::query_as::<BudgetRow>(crate::db::sql!(
+        "SELECT id, category_id, monthly_limit FROM budget WHERE member_id = $1 ORDER BY id"
+    ))
     .bind(auth.member_id)
     .fetch_all(&state.db)
     .await?;
@@ -154,9 +154,9 @@ pub async fn find_all(
     }
     let category_ids: Vec<i64> = rows.iter().map(|r| r.category_id).collect();
     let categories = repo::categories_by_ids(&state.db, &category_ids).await?;
-    let child_rows: Vec<(i64, i64)> = crate::db::query_as(
-        "SELECT parent_id, id FROM category WHERE member_id = $1 AND parent_id = ANY($2)",
-    )
+    let child_rows: Vec<(i64, i64)> = crate::db::query_as(crate::db::sql!(
+        "SELECT parent_id, id FROM category WHERE member_id = $1 AND parent_id = ANY($2)"
+    ))
     .bind(auth.member_id)
     .bind(&category_ids)
     .fetch_all(&state.db)
@@ -224,11 +224,11 @@ pub async fn covering(
     let ids: Vec<i64> = std::iter::once(category.id)
         .chain(category.parent_id)
         .collect();
-    let Some(row) = crate::db::query_as::<BudgetRow>(
+    let Some(row) = crate::db::query_as::<BudgetRow>(crate::db::sql!(
         "SELECT id, category_id, monthly_limit FROM budget \
          WHERE member_id = $1 AND category_id = ANY($2) \
-         ORDER BY CASE WHEN category_id = $3 THEN 0 ELSE 1 END LIMIT 1",
-    )
+         ORDER BY CASE WHEN category_id = $3 THEN 0 ELSE 1 END LIMIT 1"
+    ))
     .bind(member_id)
     .bind(&ids)
     .bind(category.id)
@@ -254,9 +254,9 @@ async fn exists_for_category(
     member_id: i64,
     category_id: i64,
 ) -> AppResult<bool> {
-    Ok(crate::db::query_scalar::<bool>(
-        "SELECT EXISTS(SELECT 1 FROM budget WHERE member_id = $1 AND category_id = $2)",
-    )
+    Ok(crate::db::query_scalar::<bool>(crate::db::sql!(
+        "SELECT EXISTS(SELECT 1 FROM budget WHERE member_id = $1 AND category_id = $2)"
+    ))
     .bind(member_id)
     .bind(category_id)
     .fetch_one(&state.db)
@@ -299,10 +299,10 @@ pub async fn create(
     assert_assignable(&state, &category, member_id).await?;
     let limit = req.monthly_limit.unwrap_or_default();
     let now = state.clock.now();
-    let id: i64 = crate::db::query_scalar::<i64>(
+    let id: i64 = crate::db::query_scalar::<i64>(crate::db::sql!(
         "INSERT INTO budget (member_id, category_id, monthly_limit, created_at, updated_at) \
-         VALUES ($1, $2, $3, $4, $4) RETURNING id",
-    )
+         VALUES ($1, $2, $3, $4, $4) RETURNING id"
+    ))
     .bind(member_id)
     .bind(category.id)
     .bind(limit)
@@ -319,9 +319,9 @@ fn budget_not_found() -> AppError {
 }
 
 async fn get_or_throw(state: &AppState, id: i64, member_id: i64) -> AppResult<BudgetRow> {
-    crate::db::query_as::<BudgetRow>(
-        "SELECT id, category_id, monthly_limit FROM budget WHERE id = $1 AND member_id = $2",
-    )
+    crate::db::query_as::<BudgetRow>(crate::db::sql!(
+        "SELECT id, category_id, monthly_limit FROM budget WHERE id = $1 AND member_id = $2"
+    ))
     .bind(id)
     .bind(member_id)
     .fetch_optional(&state.db)
@@ -349,9 +349,9 @@ pub async fn update(
         category
     };
     let limit = req.monthly_limit.unwrap_or_default();
-    crate::db::query(
-        "UPDATE budget SET category_id = $2, monthly_limit = $3, updated_at = $4 WHERE id = $1",
-    )
+    crate::db::query(crate::db::sql!(
+        "UPDATE budget SET category_id = $2, monthly_limit = $3, updated_at = $4 WHERE id = $1"
+    ))
     .bind(id)
     .bind(category.id)
     .bind(limit)
@@ -370,7 +370,7 @@ pub async fn delete(
     Path(id): Path<i64>,
 ) -> AppResult<StatusCode> {
     get_or_throw(&state, id, auth.member_id).await?;
-    crate::db::query("DELETE FROM budget WHERE id = $1")
+    crate::db::query(crate::db::sql!("DELETE FROM budget WHERE id = $1"))
         .bind(id)
         .execute(&state.db)
         .await?;

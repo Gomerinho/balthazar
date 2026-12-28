@@ -5,7 +5,13 @@ import { Heading } from '@astryxdesign/core/Heading'
 import { Icon } from '@astryxdesign/core/Icon'
 import { MoreMenu } from '@astryxdesign/core/MoreMenu'
 import type { DropdownMenuOption } from '@astryxdesign/core/DropdownMenu'
-import { Table, pixel, proportional, type TableColumn, type TablePlugin } from '@astryxdesign/core/Table'
+import {
+  Table,
+  pixel,
+  proportional,
+  type TableColumn,
+  type TablePlugin,
+} from '@astryxdesign/core/Table'
 import { Text } from '@astryxdesign/core/Text'
 import { PencilSimple, Tag, Trash } from '@phosphor-icons/react'
 import { useMoney } from '@/hooks/use-money'
@@ -19,8 +25,7 @@ import { useAriaSort, useTableSort, type SortColumns } from '@/hooks/use-table-s
 import { signedAmountClass } from '@/lib/money'
 import { cn, formatPercent, formatQuantity } from '@/lib/utils'
 
-type HoldingSortKey =
-  | 'name' | 'quantity' | 'avgBuyIn' | 'price' | 'value' | 'pnl' | 'pnlPercent'
+type HoldingSortKey = 'name' | 'quantity' | 'avgBuyIn' | 'price' | 'value' | 'pnl' | 'pnlPercent'
 
 /**
  * Declared at module scope so the map is one stable object: the sort memo depends on it, and a
@@ -28,13 +33,13 @@ type HoldingSortKey =
  */
 const HOLDING_COLUMNS: SortColumns<HoldingResponse, HoldingSortKey> = {
   // Falls back to the ticker exactly as the cell does, so the column sorts on what is on screen.
-  name: { kind: 'text', value: h => h.name ?? h.ticker },
-  quantity: { kind: 'number', value: h => h.quantity },
-  avgBuyIn: { kind: 'number', value: h => h.averageBuyIn },
-  price: { kind: 'number', value: h => h.currentPrice },
-  value: { kind: 'number', value: h => h.currentValueEur },
-  pnl: { kind: 'number', value: h => h.pnlEur },
-  pnlPercent: { kind: 'number', value: h => h.pnlPercent },
+  name: { kind: 'text', value: (h) => h.name ?? h.ticker },
+  quantity: { kind: 'number', value: (h) => h.quantity },
+  avgBuyIn: { kind: 'number', value: (h) => h.averageBuyIn },
+  price: { kind: 'number', value: (h) => h.currentPrice },
+  value: { kind: 'number', value: (h) => h.currentValueEur },
+  pnl: { kind: 'number', value: (h) => h.pnlEur },
+  pnlPercent: { kind: 'number', value: (h) => h.pnlPercent },
 }
 
 /**
@@ -99,29 +104,34 @@ export function HoldingsTable({
 
   const data = useMemo(() => rows.map((h) => ({ key: h.ticker, h })), [rows])
   const ariaSort = useAriaSort<Row, HoldingSortKey>(sort, HOLDING_SORT_KEYS)
-  const plugins = useMemo(() => ({
-    ariaSort,
-    row: {
-      transformBodyRow: (props, { h }) => ({
-        ...props,
-        htmlProps: {
-          ...props.htmlProps,
-          ...({ 'data-ticker': h.ticker } as HTMLAttributes<HTMLTableRowElement>),
-          ...(onSelect ? {
-            className: 'cursor-pointer',
-            // A press anywhere on the row opens the position, except on a button of its own (the
-            // name, the actions menu). The menu and its phone sheet sit in a portal: their presses
-            // reach the row through React without being inside it on the page.
-            onClick: (event) => {
-              const target = event.target as HTMLElement
-              if (!event.currentTarget.contains(target) || target.closest('button')) return
-              onSelect(h)
-            },
-          } satisfies HTMLAttributes<HTMLTableRowElement> : {}),
-        },
-      }),
-    } satisfies TablePlugin<Row>,
-  }), [ariaSort, onSelect])
+  const plugins = useMemo(
+    () => ({
+      ariaSort,
+      row: {
+        transformBodyRow: (props, { h }) => ({
+          ...props,
+          htmlProps: {
+            ...props.htmlProps,
+            ...({ 'data-ticker': h.ticker } as HTMLAttributes<HTMLTableRowElement>),
+            ...(onSelect
+              ? ({
+                  className: 'cursor-pointer',
+                  // A press anywhere on the row opens the position, except on a button of its own (the
+                  // name, the actions menu). The menu and its phone sheet sit in a portal: their presses
+                  // reach the row through React without being inside it on the page.
+                  onClick: (event) => {
+                    const target = event.target as HTMLElement
+                    if (!event.currentTarget.contains(target) || target.closest('button')) return
+                    onSelect(h)
+                  },
+                } satisfies HTMLAttributes<HTMLTableRowElement>)
+              : {}),
+          },
+        }),
+      } satisfies TablePlugin<Row>,
+    }),
+    [ariaSort, onSelect],
+  )
 
   const hasActions = Boolean(onEdit || onClassify || onDelete)
   const wide = tier === 'wide'
@@ -130,23 +140,44 @@ export function HoldingsTable({
   // `money.quantity` masks; the number itself is formatted first, or a French reader gets "0.5".
   const quantity = (value: number) => money.quantity(formatQuantity(value))
   const quantityOf = (h: HoldingResponse) =>
-    countsInCoins ? `${quantity(h.quantity)} ${h.ticker}` : `${quantity(h.quantity)} ${t('dashboard.shares')}`
+    countsInCoins
+      ? `${quantity(h.quantity)} ${h.ticker}`
+      : `${quantity(h.quantity)} ${t('dashboard.shares')}`
 
   const actionsFor = (h: HoldingResponse): DropdownMenuOption[] => [
-    ...(onEdit ? [{ label: t('common.edit'), icon: <Icon icon={PencilSimple} />, onClick: () => onEdit(h) }] : []),
+    ...(onEdit
+      ? [{ label: t('common.edit'), icon: <Icon icon={PencilSimple} />, onClick: () => onEdit(h) }]
+      : []),
     ...(onClassify
-      ? [{ label: t('analysis.classification.action'), icon: <Icon icon={Tag} />, onClick: () => onClassify(h) }]
+      ? [
+          {
+            label: t('analysis.classification.action'),
+            icon: <Icon icon={Tag} />,
+            onClick: () => onClassify(h),
+          },
+        ]
       : []),
     ...(onDelete && (onEdit || onClassify) ? [{ type: 'divider' as const }] : []),
     ...(onDelete
-      ? [{ label: t('common.delete'), icon: <Icon icon={Trash} />, variant: 'destructive' as const, onClick: () => onDelete(h) }]
+      ? [
+          {
+            label: t('common.delete'),
+            icon: <Icon icon={Trash} />,
+            variant: 'destructive' as const,
+            onClick: () => onDelete(h),
+          },
+        ]
       : []),
   ]
 
   const columns: TableColumn<Row>[] = [
     {
       key: 'name',
-      header: <SortHeader sortKey="name" sort={sort} onSort={toggle}>{t('holdings.position')}</SortHeader>,
+      header: (
+        <SortHeader sortKey="name" sort={sort} onSort={toggle}>
+          {t('holdings.position')}
+        </SortHeader>
+      ),
       // Twice a figure column: a name like "Amazon.com Inc." keeps one line beside its mark.
       width: proportional(2, { minWidth: NAME_MIN }),
       renderCell: ({ h }) => {
@@ -159,7 +190,12 @@ export function HoldingsTable({
         ].filter(Boolean)
         return (
           <div className="flex min-w-0 items-center gap-3">
-            <HoldingLogo logoUrl={h.logoUrl} logoUrlDark={h.logoUrlDark} ticker={h.ticker} name={h.name} />
+            <HoldingLogo
+              logoUrl={h.logoUrl}
+              logoUrlDark={h.logoUrlDark}
+              ticker={h.ticker}
+              name={h.name}
+            />
             <div className="min-w-0">
               {/* The name opens the position for a keyboard and a screen reader; the row around it
                   is the wider target for a pointer. */}
@@ -167,58 +203,102 @@ export function HoldingsTable({
                 <button
                   type="button"
                   onClick={() => onSelect(h)}
-                  className="cursor-pointer break-words rounded-sm text-start font-medium hover:underline"
+                  className="cursor-pointer rounded-sm text-start font-medium break-words hover:underline"
                 >
                   {name}
                 </button>
               ) : (
-                <Text weight="medium" className="block break-words">{name}</Text>
+                <Text weight="medium" className="block break-words">
+                  {name}
+                </Text>
               )}
               {sub.length > 0 && (
-                <Text type="supporting" color="secondary" className="block break-words">{sub.join(' · ')}</Text>
+                <Text type="supporting" color="secondary" className="block break-words">
+                  {sub.join(' · ')}
+                </Text>
               )}
             </div>
           </div>
         )
       },
     },
-    ...(wide ? [{
-      key: 'quantity',
-      header: <SortHeader sortKey="quantity" sort={sort} onSort={toggle}>{t('holdings.quantity')}</SortHeader>,
-      align: 'end' as const,
-      renderCell: ({ h }: Row) => <Text hasTabularNumbers>{quantity(h.quantity)}</Text>,
-    }, {
-      key: 'avgBuyIn',
-      header: <SortHeader sortKey="avgBuyIn" sort={sort} onSort={toggle}>{t('holdings.avgBuyIn')}</SortHeader>,
-      width: proportional(1.1, { minWidth: FIGURE_MIN }),
-      align: 'end' as const,
-      renderCell: ({ h }: Row) => (
-        <span className="whitespace-nowrap">{h.averageBuyIn != null ? <CurrencyDisplay value={h.averageBuyIn} publicQuote={!privatePrices} /> : '—'}</span>
-      ),
-    }] : []),
-    ...(!narrow ? [{
-      key: 'price',
-      header: <SortHeader sortKey="price" sort={sort} onSort={toggle}>{t('holdings.assetPrice')}</SortHeader>,
-      // A little wider than its neighbours for the freshness dot before the price.
-      width: proportional(1.2, { minWidth: FIGURE_MIN }),
-      align: 'end' as const,
-      renderCell: ({ h }: Row) => (
-        <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-          <PriceFreshnessDot priceUpdatedAt={h.priceUpdatedAt} staleAsOf={h.priceStale ? h.priceAsOf : null} />
-          {h.currentPrice != null
-            ? <CurrencyDisplay value={h.currentPrice} currency={h.quoteCurrency ?? undefined} publicQuote={!privatePrices} />
-            : '—'}
-        </span>
-      ),
-    }] : []),
+    ...(wide
+      ? [
+          {
+            key: 'quantity',
+            header: (
+              <SortHeader sortKey="quantity" sort={sort} onSort={toggle}>
+                {t('holdings.quantity')}
+              </SortHeader>
+            ),
+            align: 'end' as const,
+            renderCell: ({ h }: Row) => <Text hasTabularNumbers>{quantity(h.quantity)}</Text>,
+          },
+          {
+            key: 'avgBuyIn',
+            header: (
+              <SortHeader sortKey="avgBuyIn" sort={sort} onSort={toggle}>
+                {t('holdings.avgBuyIn')}
+              </SortHeader>
+            ),
+            width: proportional(1.1, { minWidth: FIGURE_MIN }),
+            align: 'end' as const,
+            renderCell: ({ h }: Row) => (
+              <span className="whitespace-nowrap">
+                {h.averageBuyIn != null ? (
+                  <CurrencyDisplay value={h.averageBuyIn} publicQuote={!privatePrices} />
+                ) : (
+                  '—'
+                )}
+              </span>
+            ),
+          },
+        ]
+      : []),
+    ...(!narrow
+      ? [
+          {
+            key: 'price',
+            header: (
+              <SortHeader sortKey="price" sort={sort} onSort={toggle}>
+                {t('holdings.assetPrice')}
+              </SortHeader>
+            ),
+            // A little wider than its neighbours for the freshness dot before the price.
+            width: proportional(1.2, { minWidth: FIGURE_MIN }),
+            align: 'end' as const,
+            renderCell: ({ h }: Row) => (
+              <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                <PriceFreshnessDot
+                  priceUpdatedAt={h.priceUpdatedAt}
+                  staleAsOf={h.priceStale ? h.priceAsOf : null}
+                />
+                {h.currentPrice != null ? (
+                  <CurrencyDisplay
+                    value={h.currentPrice}
+                    currency={h.quoteCurrency ?? undefined}
+                    publicQuote={!privatePrices}
+                  />
+                ) : (
+                  '—'
+                )}
+              </span>
+            ),
+          },
+        ]
+      : []),
     {
       key: 'value',
-      header: <SortHeader sortKey="value" sort={sort} onSort={toggle}>{t('portfolio.value')}</SortHeader>,
+      header: (
+        <SortHeader sortKey="value" sort={sort} onSort={toggle}>
+          {t('portfolio.value')}
+        </SortHeader>
+      ),
       width: narrow ? PHONE_VALUE : proportional(1, { minWidth: FIGURE_MIN }),
       align: 'end',
       renderCell: ({ h }) => (
         <>
-          <span className="block whitespace-nowrap font-medium">
+          <span className="block font-medium whitespace-nowrap">
             {h.currentValueEur != null ? <CurrencyDisplay value={h.currentValueEur} /> : '—'}
           </span>
           {/* On a phone the gain sits under the value, as on the Accounts page's positions: its
@@ -232,34 +312,59 @@ export function HoldingsTable({
         </>
       ),
     },
-    ...(!narrow ? [{
-      key: 'pnl',
-      header: <SortHeader sortKey="pnl" sort={sort} onSort={toggle}>{t('holdings.pnl')}</SortHeader>,
-      align: 'end' as const,
-      renderCell: ({ h }: Row) => (
-        <span className={cn('whitespace-nowrap', signedAmountClass(h.pnlEur))}>
-          {h.pnlEur != null ? <CurrencyDisplay value={h.pnlEur} showSign /> : '—'}
-        </span>
-      ),
-    }, {
-      key: 'pnlPercent',
-      header: <SortHeader sortKey="pnlPercent" sort={sort} onSort={toggle}>{t('holdings.pnlPercent')}</SortHeader>,
-      align: 'end' as const,
-      renderCell: ({ h }: Row) => (
-        <span className={cn('whitespace-nowrap tabular-nums', signedAmountClass(h.pnlPercent))}>
-          {h.pnlPercent != null ? formatPercent(h.pnlPercent, { signed: true }) : '—'}
-        </span>
-      ),
-    }] : []),
-    ...(hasActions ? [{
-      key: 'actions',
-      header: <span className="sr-only">{t('common.actions')}</span>,
-      width: pixel(56),
-      align: 'end' as const,
-      renderCell: ({ h }: Row) => (
-        <MoreMenu label={t('common.actions')} size="sm" items={actionsFor(h)} alignment="end" presentation="adaptive" />
-      ),
-    }] : []),
+    ...(!narrow
+      ? [
+          {
+            key: 'pnl',
+            header: (
+              <SortHeader sortKey="pnl" sort={sort} onSort={toggle}>
+                {t('holdings.pnl')}
+              </SortHeader>
+            ),
+            align: 'end' as const,
+            renderCell: ({ h }: Row) => (
+              <span className={cn('whitespace-nowrap', signedAmountClass(h.pnlEur))}>
+                {h.pnlEur != null ? <CurrencyDisplay value={h.pnlEur} showSign /> : '—'}
+              </span>
+            ),
+          },
+          {
+            key: 'pnlPercent',
+            header: (
+              <SortHeader sortKey="pnlPercent" sort={sort} onSort={toggle}>
+                {t('holdings.pnlPercent')}
+              </SortHeader>
+            ),
+            align: 'end' as const,
+            renderCell: ({ h }: Row) => (
+              <span
+                className={cn('whitespace-nowrap tabular-nums', signedAmountClass(h.pnlPercent))}
+              >
+                {h.pnlPercent != null ? formatPercent(h.pnlPercent, { signed: true }) : '—'}
+              </span>
+            ),
+          },
+        ]
+      : []),
+    ...(hasActions
+      ? [
+          {
+            key: 'actions',
+            header: <span className="sr-only">{t('common.actions')}</span>,
+            width: pixel(56),
+            align: 'end' as const,
+            renderCell: ({ h }: Row) => (
+              <MoreMenu
+                label={t('common.actions')}
+                size="sm"
+                items={actionsFor(h)}
+                alignment="end"
+                presentation="adaptive"
+              />
+            ),
+          },
+        ]
+      : []),
   ]
 
   if (holdings.length === 0) return null

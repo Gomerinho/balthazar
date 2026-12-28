@@ -16,7 +16,10 @@ import {
 } from '@/components/sync/FinaryImportSteps'
 import { ConnectorErrorCard } from '@/components/sync/ConnectorDiagnostic'
 import {
-  ConnectorNote, ConnectorSection, ConnectorSessionActions, ConnectorStatus,
+  ConnectorNote,
+  ConnectorSection,
+  ConnectorSessionActions,
+  ConnectorStatus,
 } from '@/components/sync/ConnectorControls'
 import {
   useFinaryConnectionStatus,
@@ -42,11 +45,12 @@ export function FinaryTab() {
   const wizard = useFinaryImport({
     errorMessage: getFinaryError,
     onImported: () => {
-      queryClient.invalidateQueries({ queryKey: ['accounts'] })
-      queryClient.invalidateQueries({ queryKey: ['dashboard'] })
+      void queryClient.invalidateQueries({ queryKey: ['accounts'] })
+      void queryClient.invalidateQueries({ queryKey: ['dashboard'] })
     },
   })
-  const { step, previewData, mappings, importResult, loading, error, totpRequired, totpCode } = wizard
+  const { step, previewData, mappings, importResult, loading, error, totpRequired, totpCode } =
+    wizard
 
   // Delete confirmation
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
@@ -112,7 +116,11 @@ export function FinaryTab() {
   // ----- Render -----
 
   if (statusLoading) {
-    return <Text type="supporting" color="secondary">{t('common.loading')}</Text>
+    return (
+      <Text type="supporting" color="secondary">
+        {t('common.loading')}
+      </Text>
+    )
   }
 
   return (
@@ -121,12 +129,20 @@ export function FinaryTab() {
         <ConnectorStatus
           connected
           activeLabel={t('sync.finary.connected')}
-          attention={isTotpRequired ? { label: t('sync.finary.totpRequired'), severity: 'warning' } : undefined}
+          attention={
+            isTotpRequired
+              ? { label: t('sync.finary.totpRequired'), severity: 'warning' }
+              : undefined
+          }
         >
-          {connectionStatus.maskedEmail && <ConnectorNote>{connectionStatus.maskedEmail}</ConnectorNote>}
+          {connectionStatus.maskedEmail && (
+            <ConnectorNote>{connectionStatus.maskedEmail}</ConnectorNote>
+          )}
           <ConnectorNote>
             {t('common.labelColon', { label: t('sync.finary.lastSync') })}{' '}
-            {connectionStatus.lastSyncedAt ? formatDate(connectionStatus.lastSyncedAt) : t('sync.finary.neverSynced')}
+            {connectionStatus.lastSyncedAt
+              ? formatDate(connectionStatus.lastSyncedAt)
+              : t('sync.finary.neverSynced')}
           </ConnectorNote>
         </ConnectorStatus>
       )}

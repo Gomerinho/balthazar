@@ -9,7 +9,10 @@ type CollapseKey = Pick<Account, 'listCollapsed'>
  * after them. Display-only: every total, budget and chart keeps using the
  * unfiltered lists.
  */
-export function orderAccountsForList<T>(items: T[], select: (item: T) => OrderKey = defaultSelect): T[] {
+export function orderAccountsForList<T>(
+  items: T[],
+  select: (item: T) => OrderKey = defaultSelect,
+): T[] {
   const keyed = items.map((item) => ({ item, key: select(item) }))
   const positioned = keyed
     .filter(({ key }) => key.listPosition != null)
@@ -21,13 +24,11 @@ export function orderAccountsForList<T>(items: T[], select: (item: T) => OrderKe
   return [...positioned, ...natural].map(({ item }) => item)
 }
 
-/** Id order the backend expects: the visible top-level entries, collapsed included. */
-export function displayOrderIds<T extends Pick<Account, 'id'>>(ordered: T[]): number[] {
-  return ordered.map((a) => a.id)
-}
-
 /** Split a Tout list into shown cards and collapsed ones hiding behind the recap row. */
-export function splitCollapsed<T>(items: T[], select: (item: T) => CollapseKey = defaultSelect): {
+export function splitCollapsed<T>(
+  items: T[],
+  select: (item: T) => CollapseKey = defaultSelect,
+): {
   shown: T[]
   collapsed: T[]
 } {

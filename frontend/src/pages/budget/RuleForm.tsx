@@ -15,7 +15,8 @@ const MATCH_TYPES: RuleMatchType[] = ['COUNTERPARTY', 'KEYWORD']
 
 type FieldErrors = Partial<Record<'pattern' | 'category', string>>
 
-const errorStatus = (message: string | undefined) => (message ? { type: 'error' as const, message } : undefined)
+const errorStatus = (message: string | undefined) =>
+  message ? { type: 'error' as const, message } : undefined
 
 interface RuleFormProps {
   open: boolean
@@ -29,12 +30,20 @@ export function RuleForm({ open, onOpenChange, editing }: RuleFormProps) {
     <Dialog isOpen={open} onOpenChange={onOpenChange} width={520} padding={6} purpose="form">
       {/* Mounted per opening, so the fields start from the rule as it is now and not from the
           last attempt. */}
-      {open && <RuleFields key={editing?.id ?? 'new'} editing={editing} onOpenChange={onOpenChange} />}
+      {open && (
+        <RuleFields key={editing?.id ?? 'new'} editing={editing} onOpenChange={onOpenChange} />
+      )}
     </Dialog>
   )
 }
 
-function RuleFields({ editing, onOpenChange }: { editing: CategorizationRule | null; onOpenChange: (open: boolean) => void }) {
+function RuleFields({
+  editing,
+  onOpenChange,
+}: {
+  editing: CategorizationRule | null
+  onOpenChange: (open: boolean) => void
+}) {
   const { t } = useTranslation()
   const { data: categories } = useCategories()
   const createRule = useCreateRule()
@@ -45,11 +54,18 @@ function RuleFields({ editing, onOpenChange }: { editing: CategorizationRule | n
   const [pattern, setPattern] = useState(editing?.pattern ?? '')
   const [categoryId, setCategoryId] = useState<number | null>(editing?.categoryId ?? null)
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
-  const clearError = (field: keyof FieldErrors) => setFieldErrors((errors) => ({ ...errors, [field]: undefined }))
+  const clearError = (field: keyof FieldErrors) =>
+    setFieldErrors((errors) => ({ ...errors, [field]: undefined }))
 
   // A multi-word rule keeps its own criterion on offer, or editing it would quietly change it.
-  const matchTypes = editing && !MATCH_TYPES.includes(editing.matchType) ? [...MATCH_TYPES, editing.matchType] : MATCH_TYPES
-  const categoryChoices = useMemo(() => ruleCategoryChoices(categories, editing, t), [categories, editing, t])
+  const matchTypes =
+    editing && !MATCH_TYPES.includes(editing.matchType)
+      ? [...MATCH_TYPES, editing.matchType]
+      : MATCH_TYPES
+  const categoryChoices = useMemo(
+    () => ruleCategoryChoices(categories, editing, t),
+    [categories, editing, t],
+  )
 
   function submit() {
     const errors: FieldErrors = {}
@@ -77,13 +93,20 @@ function RuleFields({ editing, onOpenChange }: { editing: CategorizationRule | n
         // A merchant's name, written as the member would: matching ignores case.
         placeholder={t('budget.rule.patternPlaceholder')}
         value={pattern}
-        onChange={(value) => { setPattern(value); clearError('pattern') }}
+        onChange={(value) => {
+          setPattern(value)
+          clearError('pattern')
+        }}
         autoComplete="off"
         hasSpellCheck={false}
         status={errorStatus(fieldErrors.pattern)}
       />
 
-      <RadioList label={t('budget.rule.matchType')} value={matchType} onChange={(value) => setMatchType(value as RuleMatchType)}>
+      <RadioList
+        label={t('budget.rule.matchType')}
+        value={matchType}
+        onChange={(value) => setMatchType(value as RuleMatchType)}
+      >
         {matchTypes.map((type) => (
           <RadioListItem
             key={type}
@@ -104,7 +127,10 @@ function RuleFields({ editing, onOpenChange }: { editing: CategorizationRule | n
         emptySearchText={t('common.noResults')}
         options={categoryChoices}
         value={categoryId == null ? undefined : String(categoryId)}
-        onChange={(value) => { setCategoryId(Number(value)); clearError('category') }}
+        onChange={(value) => {
+          setCategoryId(Number(value))
+          clearError('category')
+        }}
         status={errorStatus(fieldErrors.category)}
       />
     </DialogForm>

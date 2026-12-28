@@ -8,19 +8,10 @@ import { getCachedNumberFormat, getLocale, withDrawableSpaces } from '@/lib/util
  * what the mode exists to hide. Same reason a CSS blur is not enough: it cannot change how wide
  * the element is, and leaves the real digits in the DOM and in a copy-paste.
  */
-export const AMOUNT_MASK = '*****'
+const AMOUNT_MASK = '*****'
 
 /** Shorter, because every masked axis has to fit a gutter as narrow as `width={45}`. */
-export const AXIS_MASK = '***'
-
-/**
- * The YAxis gutter for {@link MoneyFormatter.tick}. German does not compact thousands, so its
- * "-250.000 €" is the widest label (~66px at 12px in the bundled sans font). Recharts anchors
- * the label at `width − tickMargin (8) − tickSize (6)`, the tick size being reserved even with
- * `tickLine={false}`, so 80px leaves no slack and 76px cut the minus sign off. 84 keeps 4px.
- * Fixed rather than Recharts' `width="auto"`, which dropped the net-worth axis entirely in 3.8.
- */
-export const MONEY_AXIS_WIDTH = 84
+const AXIS_MASK = '***'
 
 /**
  * Text colour for a positive signed flow or variation (Growth Green 4 in light,
@@ -102,7 +93,7 @@ export interface MoneyFormatter {
    * Takes the value alone so it can be handed to Recharts as `tickFormatter` directly, which
    * passes the tick index as a second argument.
    */
-  tick(value: number): string
+  tick: (value: number) => string
 }
 
 /**
@@ -117,18 +108,25 @@ function formatCurrencyIntl(
   locale = getLocale(),
   maximumFractionDigits?: number,
 ): string {
-  const precision = maximumFractionDigits == null
-    ? {}
-    : { minimumFractionDigits: 0, maximumFractionDigits }
+  const precision =
+    maximumFractionDigits == null ? {} : { minimumFractionDigits: 0, maximumFractionDigits }
   const digitsKey = maximumFractionDigits == null ? 'd' : String(maximumFractionDigits)
   try {
     return withDrawableSpaces(
-      getCachedNumberFormat(locale, `cur:${currency}:${digitsKey}`, { style: 'currency', currency, ...precision }).format(value),
+      getCachedNumberFormat(locale, `cur:${currency}:${digitsKey}`, {
+        style: 'currency',
+        currency,
+        ...precision,
+      }).format(value),
     )
   } catch {
     // An unknown/invalid ISO 4217 code makes Intl.NumberFormat throw a RangeError.
     // Degrade to a plain decimal + the raw code instead of crashing the whole app (issue #9).
-    const num = getCachedNumberFormat(locale, `curfb:${digitsKey}`, { minimumFractionDigits: 2, maximumFractionDigits: 2, ...precision }).format(value)
+    const num = getCachedNumberFormat(locale, `curfb:${digitsKey}`, {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+      ...precision,
+    }).format(value)
     return withDrawableSpaces(`${num} ${currency}`)
   }
 }
@@ -144,7 +142,10 @@ function formatCurrencyIntl(
 function maskAmount(value: number, currency: string, locale: string): string {
   let parts: Intl.NumberFormatPart[]
   try {
-    parts = getCachedNumberFormat(locale, `cur:${currency}:d`, { style: 'currency', currency }).formatToParts(value)
+    parts = getCachedNumberFormat(locale, `cur:${currency}:d`, {
+      style: 'currency',
+      currency,
+    }).formatToParts(value)
   } catch {
     return `${AMOUNT_MASK} ${currency}`
   }
@@ -174,22 +175,36 @@ function maskAmount(value: number, currency: string, locale: string): string {
   return masked
 }
 
-export function makeMoneyFormatter({ hidden, locale, currency: reference = 'EUR' }: {
+export function makeMoneyFormatter({
+  hidden,
+  locale,
+  currency: reference = 'EUR',
+}: {
   hidden: boolean
   locale: string
   currency?: string
 }): MoneyFormatter {
-  const compact = (value: number, opts: { currency?: string; maximumFractionDigits?: number } = {}) => {
+  const compact = (
+    value: number,
+    opts: { currency?: string; maximumFractionDigits?: number } = {},
+  ) => {
     const currency = opts.currency ?? reference
     if (hidden) return maskAmount(value, currency, locale)
     const abs = Math.abs(value)
-    const digits = opts.maximumFractionDigits
-      ?? (abs >= 1_000_000 ? 2 : abs >= 10_000 ? 0 : abs >= 1_000 ? 1 : null)
+    const digits =
+      opts.maximumFractionDigits ??
+      (abs >= 1_000_000 ? 2 : abs >= 10_000 ? 0 : abs >= 1_000 ? 1 : null)
     if (digits == null) return formatCurrencyIntl(value, currency, locale)
     try {
-      return withDrawableSpaces(getCachedNumberFormat(locale, `cmp:${currency}:${digits}`, {
-        style: 'currency', currency, notation: 'compact', minimumFractionDigits: 0, maximumFractionDigits: digits,
-      }).format(value))
+      return withDrawableSpaces(
+        getCachedNumberFormat(locale, `cmp:${currency}:${digits}`, {
+          style: 'currency',
+          currency,
+          notation: 'compact',
+          minimumFractionDigits: 0,
+          maximumFractionDigits: digits,
+        }).format(value),
+      )
     } catch {
       // An invalid currency or locale throws a RangeError; the full format degrades gracefully.
       return formatCurrencyIntl(value, currency, locale)

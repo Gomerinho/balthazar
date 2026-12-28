@@ -5,7 +5,7 @@ import type { IntegrationKey } from '@/stores/setup-flow-store'
  * `SetupStepIntegrations.tsx` — both lists must match or users could
  * land on a substep they didn't pick, or skip one they did.
  */
-export const INTEGRATION_SUBSTEP_ORDER: Array<{
+const INTEGRATION_SUBSTEP_ORDER: Array<{
   key: IntegrationKey
   route: string
 }> = [
@@ -27,10 +27,7 @@ export const INTEGRATION_SUBSTEP_ORDER: Array<{
  * position AFTER the current one and returns the first route whose
  * key is still in `selected`. If none remain, returns the Done screen.
  */
-export function nextIntegrationRoute(
-  current: IntegrationKey,
-  selected: IntegrationKey[]
-): string {
+export function nextIntegrationRoute(current: IntegrationKey, selected: IntegrationKey[]): string {
   const currentIdx = INTEGRATION_SUBSTEP_ORDER.findIndex((s) => s.key === current)
   for (let i = currentIdx + 1; i < INTEGRATION_SUBSTEP_ORDER.length; i++) {
     const candidate = INTEGRATION_SUBSTEP_ORDER[i]

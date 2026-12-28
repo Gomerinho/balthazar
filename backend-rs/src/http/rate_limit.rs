@@ -56,7 +56,6 @@ pub mod policies {
         SSO_START = "ssoStartBuckets": [30 / 15];
         REAUTH = "reauthBuckets": [5 / 15];
         SYNC = "syncBuckets": [10 / 1];
-        TELEMETRY = "telemetryBuckets": [30 / 1];
         TR_AUTH = "trAuthBuckets": [3 / 10];
         BOURSO_AUTH = "boursoAuthBuckets": [5 / 15];
         // Polled every 2 s while the app validation is awaited; no call to the bank.

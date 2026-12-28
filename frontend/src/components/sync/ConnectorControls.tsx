@@ -1,6 +1,13 @@
 import { Children, useEffect, useRef, type ReactNode } from 'react'
 import {
-  ArrowsClockwise, DeviceMobile, EnvelopeSimple, Key, Lock, ShieldCheck, SignOut, type Icon as PhosphorIcon,
+  ArrowsClockwise,
+  DeviceMobile,
+  EnvelopeSimple,
+  Key,
+  Lock,
+  ShieldCheck,
+  SignOut,
+  type Icon as PhosphorIcon,
 } from '@phosphor-icons/react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@astryxdesign/core/Button'
@@ -47,8 +54,22 @@ interface ConnectorFieldProps {
 
 /** Numeric identifiers, PINs and OTPs are strings. A leading zero is significant. */
 export function ConnectorField({
-  id, label, kind, icon, format, minLength, maxLength, value, onChange, required = true, disabled, hint,
-  placeholder, autoFocus, revealed = false, error,
+  id,
+  label,
+  kind,
+  icon,
+  format,
+  minLength,
+  maxLength,
+  value,
+  onChange,
+  required = true,
+  disabled,
+  hint,
+  placeholder,
+  autoFocus,
+  revealed = false,
+  error,
 }: ConnectorFieldProps) {
   const { t } = useTranslation()
   const digits = kind === 'otp' || format === 'digits'
@@ -72,8 +93,15 @@ export function ConnectorField({
   const { autoComplete, icon: defaultIcon } = FIELD_DEFAULTS[kind]
   const FieldIcon = icon ?? defaultIcon
   const secret = kind === 'password' || kind === 'token'
-  const type = secret ? (revealed ? 'text' : 'password')
-    : kind === 'phone' ? 'tel' : kind === 'email' ? 'email' : 'text'
+  const type = secret
+    ? revealed
+      ? 'text'
+      : 'password'
+    : kind === 'phone'
+      ? 'tel'
+      : kind === 'email'
+        ? 'email'
+        : 'text'
   // Astryx's field names no native constraint, but hands its other props to the <input>: the
   // browser still checks a form that does not opt out with noValidate, as it did before.
   const constraints: Record<string, unknown> = {
@@ -97,15 +125,20 @@ export function ConnectorField({
       placeholder={placeholder}
       hasAutoFocus={autoFocus}
       autoComplete={autoComplete}
-      inputMode={digits ? 'numeric' : kind === 'phone' ? 'tel' : kind === 'email' ? 'email' : 'text'}
+      inputMode={
+        digits ? 'numeric' : kind === 'phone' ? 'tel' : kind === 'email' ? 'email' : 'text'
+      }
       autoCapitalize={format === 'alphanumeric' ? 'characters' : 'none'}
       hasSpellCheck={false}
       isDisabled={disabled}
       value={value}
       status={message ? { type: 'error', message } : undefined}
       onChange={(raw) => {
-        const filtered = digits ? raw.replace(/\D/g, '')
-          : format === 'alphanumeric' ? raw.replace(/[^A-Za-z0-9]/g, '') : raw
+        const filtered = digits
+          ? raw.replace(/\D/g, '')
+          : format === 'alphanumeric'
+            ? raw.replace(/[^A-Za-z0-9]/g, '')
+            : raw
         invalid.clear()
         onChange(maxLength == null ? filtered : filtered.slice(0, maxLength))
       }}
@@ -160,7 +193,13 @@ interface SessionActionsProps {
  * quiet one, confirmed in its own dialog.
  */
 export function ConnectorSessionActions({
-  translationPrefix, syncing, disconnecting, onSync, onDisconnect, disconnectLabel, children,
+  translationPrefix,
+  syncing,
+  disconnecting,
+  onSync,
+  onDisconnect,
+  disconnectLabel,
+  children,
 }: SessionActionsProps) {
   const { t } = useTranslation()
   return (
@@ -194,10 +233,10 @@ interface ConnectorStatusProps {
   connected: boolean
   activeLabel: string
   /** What outranks the open session: a sign-in the bank wants renewed, or a failed sync. */
-  attention?: { label: string, severity: 'warning' | 'error' }
+  attention?: { label: string; severity: 'warning' | 'error' }
   /** What the connector imports, and what it leaves out. */
   scope?: ReactNode
-  /** Nobody has run this connector on a real account yet (CONTRIBUTING.md, rule 9). */
+  /** Nobody has run this connector on a real account yet. */
   unverified?: boolean
   /** The state of the latest sync, and any note about the session. */
   children?: ReactNode
@@ -208,12 +247,19 @@ interface ConnectorStatusProps {
  * there is none, and an open session is the one state worth naming.
  */
 export function ConnectorStatus({
-  connected, activeLabel, attention, scope, unverified = false, children,
+  connected,
+  activeLabel,
+  attention,
+  scope,
+  unverified = false,
+  children,
 }: ConnectorStatusProps) {
   const { t } = useTranslation()
   const state = attention
     ? { variant: attention.severity, label: attention.label }
-    : connected ? { variant: 'success' as const, label: activeLabel } : null
+    : connected
+      ? { variant: 'success' as const, label: activeLabel }
+      : null
   // Nothing to say (no session, no scope, no sync line): no empty block, whose gap in the
   // panel would open a blank band above the sign-in form.
   if (!state && !scope && !unverified && Children.toArray(children).length === 0) return null
@@ -224,10 +270,16 @@ export function ConnectorStatus({
           <span aria-hidden className="flex">
             <StatusDot variant={state.variant} label={state.label} />
           </span>
-          <Text type="supporting" weight="medium">{state.label}</Text>
+          <Text type="supporting" weight="medium">
+            {state.label}
+          </Text>
         </span>
       )}
-      {scope && <Text type="supporting" color="secondary">{scope}</Text>}
+      {scope && (
+        <Text type="supporting" color="secondary">
+          {scope}
+        </Text>
+      )}
       {unverified && <ConnectorNote>{t('sync.unverifiedConnector')}</ConnectorNote>}
       {children}
     </div>
@@ -235,10 +287,20 @@ export function ConnectorStatus({
 }
 
 /** A line under the panel's head: a sync queued or running, done, or a session note. */
-export function ConnectorNote({ children, tone = 'secondary' }: { children: ReactNode, tone?: 'secondary' | 'success' }) {
+export function ConnectorNote({
+  children,
+  tone = 'secondary',
+}: {
+  children: ReactNode
+  tone?: 'secondary' | 'success'
+}) {
   return (
     // Astryx's text has no success ink: a finished sync takes the green of money coming in.
-    <Text type="supporting" color={tone === 'success' ? 'inherit' : 'secondary'} className={tone === 'success' ? POSITIVE_AMOUNT_CLASS : undefined}>
+    <Text
+      type="supporting"
+      color={tone === 'success' ? 'inherit' : 'secondary'}
+      className={tone === 'success' ? POSITIVE_AMOUNT_CLASS : undefined}
+    >
       {children}
     </Text>
   )
@@ -262,17 +324,34 @@ export function ConnectorWaiting({ icon, title, hint, children, action }: Connec
       </span>
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <Text>{title}</Text>
-        {hint && <Text type="supporting" color="secondary">{hint}</Text>}
+        {hint && (
+          <Text type="supporting" color="secondary">
+            {hint}
+          </Text>
+        )}
         {children}
       </div>
       {/* Waiting on the bank's app: the phone says what to do, a spinner that something runs. */}
-      {action ? <div className="shrink-0">{action}</div>
-        : icon && <span className="mt-0.5 flex shrink-0 text-muted-foreground"><Spinner size="sm" aria-hidden="true" /></span>}
+      {action ? (
+        <div className="shrink-0">{action}</div>
+      ) : (
+        icon && (
+          <span className="mt-0.5 flex shrink-0 text-muted-foreground">
+            <Spinner size="sm" aria-hidden="true" />
+          </span>
+        )
+      )}
     </div>
   )
 }
 
 /** A block of the panel. No box: the panel sits in one already, a dialog or a card. */
-export function ConnectorSection({ children, className }: { children: ReactNode, className?: string }) {
+export function ConnectorSection({
+  children,
+  className,
+}: {
+  children: ReactNode
+  className?: string
+}) {
   return <div className={cn('flex flex-col gap-4', className)}>{children}</div>
 }

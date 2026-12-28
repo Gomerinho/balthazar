@@ -55,7 +55,8 @@ export function ImportArchiveDialog({ open, onOpenChange, reported }: ImportArch
   const outcome = phase.name === 'finished' ? phase.outcome : null
   // Closing mid-upload or mid-restart would leave the user without the outcome; a finished
   // import only leaves through its own button, since the first screen is stale once imported.
-  const locked = phase.name === 'uploading' || phase.name === 'restarting' || outcome?.state === 'done'
+  const locked =
+    phase.name === 'uploading' || phase.name === 'restarting' || outcome?.state === 'done'
 
   // Primitives, so a refetch of the status that says the same thing does not adopt it again.
   const reportedState = reported?.state
@@ -109,7 +110,7 @@ export function ImportArchiveDialog({ open, onOpenChange, reported }: ImportArch
   }
 
   const goToLogin = () => {
-    navigate('/login', { replace: true })
+    void navigate('/login', { replace: true })
     // The restarted server holds the imported instance: what the wizard cached is stale.
     void queryClient.invalidateQueries({ queryKey: SETUP_STATUS_KEY })
   }
@@ -119,7 +120,13 @@ export function ImportArchiveDialog({ open, onOpenChange, reported }: ImportArch
 
   return (
     // `required` while locked: neither Escape nor a click beside the dialog closes it then.
-    <Dialog isOpen={open} onOpenChange={handleOpenChange} width={480} padding={6} purpose={locked ? 'required' : 'form'}>
+    <Dialog
+      isOpen={open}
+      onOpenChange={handleOpenChange}
+      width={480}
+      padding={6}
+      purpose={locked ? 'required' : 'form'}
+    >
       {open && phase.name === 'idle' && (
         // `contents`: the form draws no box, so the layout keeps its header and footer in place.
         <form className="contents" noValidate onSubmit={handleSubmit}>
@@ -173,7 +180,11 @@ export function ImportArchiveDialog({ open, onOpenChange, reported }: ImportArch
                 error={passphraseError}
               />
               <FieldToggle
-                label={revealed ? t('settings.archive.hidePassphrase') : t('settings.archive.showPassphrase')}
+                label={
+                  revealed
+                    ? t('settings.archive.hidePassphrase')
+                    : t('settings.archive.showPassphrase')
+                }
                 onClick={() => setRevealed((shown) => !shown)}
               />
             </div>
@@ -209,7 +220,9 @@ export function ImportArchiveDialog({ open, onOpenChange, reported }: ImportArch
           <div role="status" className="flex items-center gap-3">
             <Spinner size="sm" />
             <Text color="secondary">
-              {phase.reachable ? t('setup.archive.restarting.applying') : t('setup.archive.restarting.waiting')}
+              {phase.reachable
+                ? t('setup.archive.restarting.applying')
+                : t('setup.archive.restarting.waiting')}
             </Text>
           </div>
         </DialogLayout>
@@ -259,7 +272,11 @@ export function ImportArchiveDialog({ open, onOpenChange, reported }: ImportArch
           step={step}
           footer={
             <DialogActions>
-              <Button label={t('setup.archive.timeout.cta')} variant="primary" onClick={() => void resume()} />
+              <Button
+                label={t('setup.archive.timeout.cta')}
+                variant="primary"
+                onClick={() => void resume()}
+              />
             </DialogActions>
           }
         />

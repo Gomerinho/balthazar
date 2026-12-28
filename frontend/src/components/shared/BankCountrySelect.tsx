@@ -18,7 +18,12 @@ interface BankCountrySelectProps {
  * actually covers) rather than a hardcoded list, so coverage never drifts from reality; the
  * default market is pinned first.
  */
-export function BankCountrySelect({ value, onChange, silentFallback = false, isLabelHidden = false }: BankCountrySelectProps) {
+export function BankCountrySelect({
+  value,
+  onChange,
+  silentFallback = false,
+  isLabelHidden = false,
+}: BankCountrySelectProps) {
   const { t } = useTranslation()
   const { options, hasCountries, isError, isSuccess } = useBankCountryOptions(value, onChange)
 
@@ -35,12 +40,16 @@ export function BankCountrySelect({ value, onChange, silentFallback = false, isL
       isLabelHidden={isLabelHidden}
       options={options.map((o) => ({ value: o.code, label: o.label }))}
       value={value}
-      onChange={(next) => { if (next) onChange(next) }}
+      onChange={(next) => {
+        if (next) onChange(next)
+      }}
       hasSearch={options.length > 8}
       searchPlaceholder={t('common.search')}
       presentation="adaptive"
       width="100%"
-      status={showLoadError ? { type: 'warning', message: t('sync.banks.countriesLoadError') } : undefined}
+      status={
+        showLoadError ? { type: 'warning', message: t('sync.banks.countriesLoadError') } : undefined
+      }
     />
   )
 }

@@ -496,9 +496,9 @@ pub async fn delete_transaction(
     .await?;
     // Deleting the outflow of a peer loan clears its link in the loan's terms, and the loan's
     // repayments lock those terms before this account: same order here.
-    crate::db::query(
-        "SELECT id FROM peer_loan_terms WHERE lending_transaction_id = $1 FOR NO KEY UPDATE",
-    )
+    crate::db::query(crate::db::sql!(
+        "SELECT id FROM peer_loan_terms WHERE lending_transaction_id = $1 FOR NO KEY UPDATE"
+    ))
     .bind(tx.id)
     .execute(&mut *conn)
     .await?;

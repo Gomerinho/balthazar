@@ -7,11 +7,7 @@ import { Icon } from '@astryxdesign/core/Icon'
 import { Text } from '@astryxdesign/core/Text'
 import { DialogActions, DialogLayout } from '@/components/shared/DialogForm'
 import { APP_VERSION } from '@/lib/app-version'
-import {
-  buildConnectorReport,
-  type BankConnectorId,
-} from '@/lib/connector-report'
-import { selectQuietDemo, useAppStore } from '@/stores/app-store'
+import { buildConnectorReport, type BankConnectorId } from '@/lib/connector-report'
 
 export interface ReportConnectorIssueButtonProps {
   connectorId: BankConnectorId
@@ -32,7 +28,6 @@ export function ReportConnectorIssueButton({
 }: ReportConnectorIssueButtonProps) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
-  const quietDemo = useAppStore(selectQuietDemo)
 
   const report = useMemo(
     () =>
@@ -43,8 +38,6 @@ export function ReportConnectorIssueButton({
       }),
     [connectorId, errorCode],
   )
-
-  if (quietDemo) return null
 
   return (
     <>
@@ -67,7 +60,12 @@ export function ReportConnectorIssueButton({
             onClose={() => setOpen(false)}
             footer={
               <DialogActions>
-                <Button label={t('common.cancel')} variant="secondary" onClick={() => setOpen(false)} className="picsou-touch-hit" />
+                <Button
+                  label={t('common.cancel')}
+                  variant="secondary"
+                  onClick={() => setOpen(false)}
+                  className="picsou-touch-hit"
+                />
                 {/* The dialog stays open on this click: closing it would unmount the anchor
                     before the browser has followed it. */}
                 <Button
@@ -85,17 +83,28 @@ export function ReportConnectorIssueButton({
             {/* The exact text GitHub will be given, so nothing leaves Picsou unseen. */}
             <div className="flex flex-col gap-3 rounded-[var(--radius-container)] border border-[var(--color-border)] bg-[var(--color-background-muted)] p-4">
               <div className="flex flex-col gap-1">
-                <Text type="label" color="secondary">{t('sync.reportProblem.titleLabel')}</Text>
-                <Text data-testid="connector-report-title" className="break-words">{report.title}</Text>
+                <Text type="label" color="secondary">
+                  {t('sync.reportProblem.titleLabel')}
+                </Text>
+                <Text data-testid="connector-report-title" className="break-words">
+                  {report.title}
+                </Text>
               </div>
               <div className="flex flex-col gap-1">
-                <Text type="label" color="secondary">{t('sync.reportProblem.bodyLabel')}</Text>
-                <pre data-testid="connector-report-body" className="whitespace-pre-wrap break-words font-sans text-sm text-[var(--color-text-primary)]">
+                <Text type="label" color="secondary">
+                  {t('sync.reportProblem.bodyLabel')}
+                </Text>
+                <pre
+                  data-testid="connector-report-body"
+                  className="font-sans text-sm break-words whitespace-pre-wrap text-[var(--color-text-primary)]"
+                >
                   {report.body}
                 </pre>
               </div>
             </div>
-            <Text type="supporting" color="secondary">{t('sync.reportProblem.privacyNote')}</Text>
+            <Text type="supporting" color="secondary">
+              {t('sync.reportProblem.privacyNote')}
+            </Text>
           </DialogLayout>
         )}
       </Dialog>

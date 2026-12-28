@@ -25,12 +25,16 @@ interface AccountNode {
  * initializer keyed on the `discovered` prop, no populate-on-mount effect (see
  * docs/conventions/frontend.md's key-remount rule).
  */
-export function RevolutSelectionCard({ discovered, onConfirm, confirming = false }: RevolutSelectionCardProps) {
+export function RevolutSelectionCard({
+  discovered,
+  onConfirm,
+  confirming = false,
+}: RevolutSelectionCardProps) {
   const { t } = useTranslation()
 
   const [attempted, setAttempted] = useState(false)
   const [checked, setChecked] = useState<Record<string, boolean>>(() =>
-    Object.fromEntries(discovered.map((d) => [d.externalId, d.alreadyImported]))
+    Object.fromEntries(discovered.map((d) => [d.externalId, d.alreadyImported])),
   )
 
   // Children whose parent isn't in this batch (e.g. a vault with no wallet returned)
@@ -48,7 +52,10 @@ export function RevolutSelectionCard({ discovered, onConfirm, confirming = false
         roots.push(account)
       }
     }
-    return roots.map((account) => ({ account, children: childrenByParent.get(account.externalId) ?? [] }))
+    return roots.map((account) => ({
+      account,
+      children: childrenByParent.get(account.externalId) ?? [],
+    }))
   }, [discovered])
 
   const allSelected = discovered.length > 0 && discovered.every((d) => checked[d.externalId])
@@ -116,7 +123,9 @@ export function RevolutSelectionCard({ discovered, onConfirm, confirming = false
                     <AccountRow
                       account={child}
                       checked={checked[child.externalId] ?? false}
-                      onCheckedChange={(v) => toggleChild(node.account.externalId, child.externalId, v)}
+                      onCheckedChange={(v) =>
+                        toggleChild(node.account.externalId, child.externalId, v)
+                      }
                     />
                   </li>
                 ))}
@@ -127,10 +136,16 @@ export function RevolutSelectionCard({ discovered, onConfirm, confirming = false
       </ul>
 
       {attempted && !someSelected && (
-        <FieldStatus type="error" variant="detached" message={t('sync.revolut.selection.noneSelected')} />
+        <FieldStatus
+          type="error"
+          variant="detached"
+          message={t('sync.revolut.selection.noneSelected')}
+        />
       )}
       <Button
-        label={confirming ? t('sync.revolut.selection.importing') : t('sync.revolut.selection.confirm')}
+        label={
+          confirming ? t('sync.revolut.selection.importing') : t('sync.revolut.selection.confirm')
+        }
         variant="primary"
         width="100%"
         isLoading={confirming}
@@ -159,7 +174,12 @@ function AccountRow({
     <div className="flex items-start justify-between gap-3">
       {/* The whole label ticks the box: the name and what it holds are one target. */}
       <div className="min-w-0">
-        <CheckboxInput label={account.name} description={details} value={checked} onChange={onCheckedChange} />
+        <CheckboxInput
+          label={account.name}
+          description={details}
+          value={checked}
+          onChange={onCheckedChange}
+        />
       </div>
       <Text weight="semibold" hasTabularNumbers className="shrink-0">
         <CurrencyDisplay value={account.balance} currency={account.currency} />

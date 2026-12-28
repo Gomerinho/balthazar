@@ -21,11 +21,9 @@ ENV PICSOU_SIDECAR_BASE=sidecar-python
 COPY requirements.txt /opt/sidecar-base/requirements.txt
 RUN pip install --no-cache-dir -r /opt/sidecar-base/requirements.txt
 
-# The shared sidecar packages: picsou_sidecar for every bank, euro_information
-# for CIC and Credit Mutuel, bpce for Caisse d'Epargne and Banque Populaire. A .pth file rather than PYTHONPATH: a
+# The shared sidecar packages: picsou_sidecar for every bank, bpce for Caisse d'Epargne and Banque Populaire. A .pth file rather than PYTHONPATH: a
 # container that sets PYTHONPATH would hide them.
 COPY picsou_sidecar /opt/sidecar-base/lib/picsou_sidecar
-COPY euro_information/__init__.py euro_information/client.py euro_information/forms.py /opt/sidecar-base/lib/euro_information/
 COPY bpce/__init__.py bpce/site.py bpce/keypad_table.py bpce/replay.py bpce/login.py bpce/shape.py \
      bpce/accounts.py bpce/accounts_parser.py bpce/per_parser.py bpce/per_client.py bpce/fetcher.py \
      /opt/sidecar-base/lib/bpce/

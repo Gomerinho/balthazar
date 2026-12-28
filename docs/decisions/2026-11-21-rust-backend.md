@@ -5,7 +5,7 @@
 
 ## Context
 
-The Spring Boot backend (837 files, ~98k lines, 336 HTTP endpoints) takes about 6.5 s to start cold and ships a ~150 MB JRE plus a ~132 MB jar. The desktop app (`desktop/src-tauri`, see [desktop-app-tauri](2026-11-15-desktop-app-tauri.md)) spawns that JRE next to a bundled PostgreSQL and shows a waiting page until `/actuator/health/readiness` answers. One native backend should serve both the Docker image and the desktop app, start in well under a second, and stay fully compatible with the existing React frontend and with existing databases.
+The Spring Boot backend (837 files, ~98k lines, 336 HTTP endpoints) takes about 6.5 s to start cold and ships a ~150 MB JRE plus a ~132 MB jar. The desktop app (`desktop/src-tauri`, see desktop-app-tauri) spawns that JRE next to a bundled PostgreSQL and shows a waiting page until `/actuator/health/readiness` answers. One native backend should serve both the Docker image and the desktop app, start in well under a second, and stay fully compatible with the existing React frontend and with existing databases.
 
 ## Decision
 
@@ -57,5 +57,5 @@ Data compatibility decides the database question: the switch must be invisible t
 - The contract harness no longer starts a Java backend: it checks the Rust backend against the
   goldens recorded from Java, which stay as the HTTP contract.
 - The desktop app no longer starts PostgreSQL: it runs on embedded SQLite
-  ([dual-engine ADR](./2026-11-22-sqlite-dual-engine.md)).
+  (dual-engine ADR).
 - The experimental Powens adapter was not ported.

@@ -525,7 +525,7 @@ origin only and never requests the logout page: a redirect there, from any page,
 - `frontend/src/features/sync/{api,hooks}.ts` — `boursoApi`, the `bourso` entry of `providers.ts` (`useProvider*('bourso')`)
 - `frontend/public/institutions/boursobank.png` + `lib/provider-logos.ts` — every
   BoursoBank account carries the brand mark rather than a color circle
-- i18n namespace `sync.bourso.*` in all four locales
+- i18n namespace `sync.bourso.*` in both locales
 
 Reuses: `CryptoEncryption`, `AccountService.upsertSnapshot`,
 `AccountHolding.providerValueEur` / `providerPnlEur`, `OpenFigiIsinConverter`,
@@ -550,7 +550,7 @@ See [the ADR](../decisions/2026-08-11-boursobank-httpx-sidecar.md).
 - **The sidecar requires `APP_SIDECAR_API_KEY`.** It refuses to start without
   it and answers every route except `/health` with a 401 `Picsou-Sidecar-Key`
   challenge unless the backend presents it. That 401 is not a bank rejection;
-  see [docker-deployment.md](./docker-deployment.md#sidecar-shared-secret--app_sidecar_api_key).
+  see [docker-deployment.md](../deployment.md).
 - **The pad digit is an image, not text.** `<button data-matrix-key="XYZ">` wraps
   an `<img src="data:image/svg+xml;base64,…">`. Do not "simplify" the digest
   lookup back into reading the button's text — there is no text.

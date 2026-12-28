@@ -65,7 +65,12 @@ export function CryptoWalletForm({ onSuccess, onCancel, variant }: CryptoWalletF
       {error && <ConnectorErrorCard message={error} />}
 
       <div className="flex flex-col gap-1.5">
-        <Field label={t('sync.wallets.chain')} inputID="wallet-chain" labelID="wallet-chain-label" isGroupLabel>
+        <Field
+          label={t('sync.wallets.chain')}
+          inputID="wallet-chain"
+          labelID="wallet-chain-label"
+          isGroupLabel
+        >
           <SegmentedControl
             id="wallet-chain"
             label={t('sync.wallets.chain')}
@@ -81,7 +86,9 @@ export function CryptoWalletForm({ onSuccess, onCancel, variant }: CryptoWalletF
         {/* Under the choice rather than in the field's description: above it, the hint coming and
             going would move the segments under the pointer. */}
         {chain === 'EVM' && (
-          <Text type="supporting" color="secondary">{t('sync.wallets.evmHint')}</Text>
+          <Text type="supporting" color="secondary">
+            {t('sync.wallets.evmHint')}
+          </Text>
         )}
       </div>
 
@@ -110,7 +117,9 @@ export function CryptoWalletForm({ onSuccess, onCancel, variant }: CryptoWalletF
         autoComplete="off"
       />
 
-      {modal ? track : (
+      {modal ? (
+        track
+      ) : (
         <div className="flex flex-wrap gap-2">
           {track}
           <Button type="button" label={t('common.cancel')} variant="secondary" onClick={onCancel} />

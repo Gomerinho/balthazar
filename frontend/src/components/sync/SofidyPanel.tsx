@@ -1,7 +1,7 @@
 import { Bank } from '@phosphor-icons/react'
-import { SidecarSessionPanel } from "@/components/sync/SidecarSessionPanel"
-import { ScpiSyncSummary } from "@/components/scpi/ScpiSyncSummary"
-import { useProviderStatus } from "@/features/sync/hooks"
+import { SidecarSessionPanel } from '@/components/sync/SidecarSessionPanel'
+import { ScpiSyncSummary } from '@/components/scpi/ScpiSyncSummary'
+import { useProviderStatus } from '@/features/sync/hooks'
 
 interface SofidyPanelProps {
   onConnected?: () => void
@@ -18,7 +18,7 @@ interface SofidyPanelProps {
  */
 export function SofidyPanel({ onConnected }: SofidyPanelProps = {}) {
   // Same query as the panel's own status: the shared cache makes this free.
-  const status = useProviderStatus("sofidy")
+  const status = useProviderStatus('sofidy')
   return (
     <SidecarSessionPanel
       provider="sofidy"
@@ -26,7 +26,9 @@ export function SofidyPanel({ onConnected }: SofidyPanelProps = {}) {
       fieldIdPrefix="sofidy"
       loginIcon={Bank}
       onConnected={onConnected}
-      successSummary={<ScpiSyncSummary provider="SOFIDY" completedAt={status.data?.lastSyncCompletedAt} />}
+      successSummary={
+        <ScpiSyncSummary provider="SOFIDY" completedAt={status.data?.lastSyncCompletedAt} />
+      }
     />
   )
 }

@@ -49,7 +49,7 @@ export function OwnershipEditor({ accountId, canEdit }: OwnershipEditorProps) {
   // `/family/members` is admin-only and answers 403 otherwise, which the global interceptor
   // turns into an /error/403 redirect. So the roster is only fetched for admins; a non-admin
   // owner still adjusts the members already in the split, they just cannot add a new one.
-  const isAdmin = useAuthStore(s => s.user?.role) === 'ADMIN'
+  const isAdmin = useAuthStore((s) => s.user?.role) === 'ADMIN'
   const { data: roster = [] } = useFamilyMembers({ enabled: isAdmin && canEdit })
 
   if (isLoading) {
@@ -62,13 +62,18 @@ export function OwnershipEditor({ accountId, canEdit }: OwnershipEditorProps) {
   if (!data) return null
 
   // Admins pick from the whole family; everyone else edits the holders already recorded.
-  const rows: Row[] = isAdmin && roster.length > 0
-    ? roster.map(m => ({ id: m.id, displayName: m.displayName, avatarColor: m.avatarColor }))
-    : data.shares.map(s => ({ id: s.memberId, displayName: s.displayName, avatarColor: s.avatarColor }))
+  const rows: Row[] =
+    isAdmin && roster.length > 0
+      ? roster.map((m) => ({ id: m.id, displayName: m.displayName, avatarColor: m.avatarColor }))
+      : data.shares.map((s) => ({
+          id: s.memberId,
+          displayName: s.displayName,
+          avatarColor: s.avatarColor,
+        }))
 
   // Remounting on the loaded split seeds the inputs from it, instead of syncing server data
   // into local state through an effect (docs/conventions/frontend.md).
-  const seed = data.shares.map(s => `${s.memberId}:${s.sharePercent}`).join(',')
+  const seed = data.shares.map((s) => `${s.memberId}:${s.sharePercent}`).join(',')
 
   return (
     <Card padding={5}>
@@ -94,12 +99,16 @@ export function OwnershipEditor({ accountId, canEdit }: OwnershipEditorProps) {
           </div>
         }
       >
-        {data.shares.map(share => (
+        {data.shares.map((share) => (
           <ListItem
             key={share.memberId}
             startContent={<MemberDot color={share.avatarColor} />}
             label={<span>{share.displayName}</span>}
-            endContent={<Text weight="medium" hasTabularNumbers>{formatShare(share.sharePercent)}</Text>}
+            endContent={
+              <Text weight="medium" hasTabularNumbers>
+                {formatShare(share.sharePercent)}
+              </Text>
+            }
           />
         ))}
       </List>
@@ -127,10 +136,21 @@ export function OwnershipEditor({ accountId, canEdit }: OwnershipEditorProps) {
 }
 
 function MemberDot({ color }: { color: string }) {
-  return <span className="block size-3 shrink-0 rounded-full" style={{ backgroundColor: color }} aria-hidden />
+  return (
+    <span
+      className="block size-3 shrink-0 rounded-full"
+      style={{ backgroundColor: color }}
+      aria-hidden
+    />
+  )
 }
 
-function OwnershipForm({ accountId, ownership, rows, onClose }: {
+function OwnershipForm({
+  accountId,
+  ownership,
+  rows,
+  onClose,
+}: {
   accountId: number
   ownership: Ownership
   rows: Row[]
@@ -142,10 +162,13 @@ function OwnershipForm({ accountId, ownership, rows, onClose }: {
 
   // Shown as typed: "33,33" in French, not "33.33".
   const [shares, setShares] = useState<Record<number, string>>(() =>
-    Object.fromEntries(ownership.shares.map(s => [s.memberId, editableAmount(s.sharePercent, locale)])))
+    Object.fromEntries(
+      ownership.shares.map((s) => [s.memberId, editableAmount(s.sharePercent, locale)]),
+    ),
+  )
 
   const total = Object.values(shares)
-    .map(v => (v === '' ? 0 : parseAmount(v) || 0))
+    .map((v) => (v === '' ? 0 : parseAmount(v) || 0))
     .reduce((a, b) => a + b, 0)
   const unassigned = 100 - total
   const overAllocated = total > 100
@@ -164,7 +187,7 @@ function OwnershipForm({ accountId, ownership, rows, onClose }: {
               sharePercent: value === '' ? 0 : parseAmount(value) || 0,
             }))
             // A zero share means "not a holder", which is expressed by absence, not by a row.
-            .filter(s => s.sharePercent > 0),
+            .filter((s) => s.sharePercent > 0),
         },
       },
       { onSuccess: onClose },
@@ -179,23 +202,29 @@ function OwnershipForm({ accountId, ownership, rows, onClose }: {
       onSubmit={save}
       submitLabel={t('common.save')}
       submitting={update.isPending}
-      error={update.isError ? formatApiError(update.error, t, 'property.ownership.saveError') : null}
+      error={
+        update.isError ? formatApiError(update.error, t, 'property.ownership.saveError') : null
+      }
     >
       <div className="flex flex-col gap-4">
         <ul className="flex flex-col gap-2">
-          {rows.map(member => (
+          {rows.map((member) => (
             <li key={member.id} className="flex items-center gap-3">
               <MemberDot color={member.avatarColor} />
               {/* The name is the field's label, drawn beside it as in the list on the page. */}
-              <Text className="min-w-0 flex-1" aria-hidden>{member.displayName}</Text>
+              <Text className="min-w-0 flex-1" aria-hidden>
+                {member.displayName}
+              </Text>
               <NumericField
                 label={member.displayName}
                 isLabelHidden
                 value={shares[member.id] ?? ''}
-                onChange={value => setShares(prev => ({ ...prev, [member.id]: value }))}
+                onChange={(value) => setShares((prev) => ({ ...prev, [member.id]: value }))}
                 width="6rem"
               />
-              <Text color="secondary" aria-hidden>%</Text>
+              <Text color="secondary" aria-hidden>
+                %
+              </Text>
             </li>
           ))}
         </ul>
@@ -203,7 +232,12 @@ function OwnershipForm({ accountId, ownership, rows, onClose }: {
         <div className="flex items-center justify-between gap-3 border-t border-border pt-3">
           <Text color="secondary">{t('property.ownership.total')}</Text>
           {/* An overrun is the one red here: the split cannot be saved until it is fixed. */}
-          <Text weight="medium" hasTabularNumbers color={overAllocated ? 'inherit' : undefined} className={cn(overAllocated && 'text-destructive')}>
+          <Text
+            weight="medium"
+            hasTabularNumbers
+            color={overAllocated ? 'inherit' : undefined}
+            className={cn(overAllocated && 'text-destructive')}
+          >
             {formatShare(total)}
           </Text>
         </div>

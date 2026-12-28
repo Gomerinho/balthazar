@@ -22,15 +22,32 @@ interface SetPasswordDialogProps {
 }
 
 /** Gives a password-less account a password, after the IdP confirmed who is asking. */
-export function SetPasswordDialog({ open, onOpenChange, resumed, providerName }: SetPasswordDialogProps) {
+export function SetPasswordDialog({
+  open,
+  onOpenChange,
+  resumed,
+  providerName,
+}: SetPasswordDialogProps) {
   return (
     <SecurityDialog open={open} onOpenChange={onOpenChange}>
-      <SetPasswordSteps resumed={resumed} providerName={providerName} onDone={() => onOpenChange(false)} />
+      <SetPasswordSteps
+        resumed={resumed}
+        providerName={providerName}
+        onDone={() => onOpenChange(false)}
+      />
     </SecurityDialog>
   )
 }
 
-function SetPasswordSteps({ resumed, providerName, onDone }: { resumed: boolean; providerName: string; onDone: () => void }) {
+function SetPasswordSteps({
+  resumed,
+  providerName,
+  onDone,
+}: {
+  resumed: boolean
+  providerName: string
+  onDone: () => void
+}) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const save = useSetPassword()
@@ -38,7 +55,10 @@ function SetPasswordSteps({ resumed, providerName, onDone }: { resumed: boolean;
   const [expired, setExpired] = useState(false)
   const [password, setPassword] = useState('')
   const [confirmation, setConfirmation] = useState('')
-  const [fieldError, setFieldError] = useState<{ field: 'password' | 'confirmation'; message: string } | null>(null)
+  const [fieldError, setFieldError] = useState<{
+    field: 'password' | 'confirmation'
+    message: string
+  } | null>(null)
   const [error, setError] = useState<string | null>(null)
   const frame = {
     title: t('settings.signInMethods.setPassword'),
@@ -47,7 +67,14 @@ function SetPasswordSteps({ resumed, providerName, onDone }: { resumed: boolean;
   }
 
   if (!confirmed) {
-    return <ReauthPanel {...frame} action="set-password" expired={expired} onConfirmed={() => setConfirmed(true)} />
+    return (
+      <ReauthPanel
+        {...frame}
+        action="set-password"
+        expired={expired}
+        onConfirmed={() => setConfirmed(true)}
+      />
+    )
   }
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -60,7 +87,10 @@ function SetPasswordSteps({ resumed, providerName, onDone }: { resumed: boolean;
       return
     }
     if (password !== confirmation) {
-      setFieldError({ field: 'confirmation', message: t('settings.signInMethods.passwordMismatch') })
+      setFieldError({
+        field: 'confirmation',
+        message: t('settings.signInMethods.passwordMismatch'),
+      })
       return
     }
     setFieldError(null)
@@ -87,7 +117,12 @@ function SetPasswordSteps({ resumed, providerName, onDone }: { resumed: boolean;
         error={error}
         footer={
           <DialogActions>
-            <Button label={t('common.cancel')} variant="secondary" onClick={onDone} className="picsou-touch-hit" />
+            <Button
+              label={t('common.cancel')}
+              variant="secondary"
+              onClick={onDone}
+              className="picsou-touch-hit"
+            />
             <Button
               type="submit"
               label={t('settings.signInMethods.setPassword')}

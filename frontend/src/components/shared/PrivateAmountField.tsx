@@ -86,7 +86,8 @@ export function PrivateAmountField({
           // auto-placed box would find the eye's cell taken and drop to the next line.
           row: 'col-span-full grid grid-cols-subgrid items-start [&_.astryx-field>:last-child]:col-start-2 [&_.astryx-field>:last-child]:row-start-1 [&_.astryx-field>:last-child]:mr-10 max-[480px]:flex max-[480px]:gap-2 max-[480px]:[&_.astryx-field>:last-child]:mr-0',
           // Stacked, the form keeps its own gap between a label and its box: --spacing-4.
-          field: 'contents max-[480px]:flex max-[480px]:min-w-0 max-[480px]:flex-1 max-[480px]:flex-col max-[480px]:gap-4',
+          field:
+            'contents max-[480px]:flex max-[480px]:min-w-0 max-[480px]:flex-1 max-[480px]:flex-col max-[480px]:gap-4',
           eye: 'col-start-2 row-start-1 justify-self-end',
         }
       : { row: 'flex items-start gap-2', field: cn('min-w-0', fills && 'flex-1'), eye: '' }

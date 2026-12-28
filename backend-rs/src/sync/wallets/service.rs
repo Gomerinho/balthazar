@@ -288,7 +288,7 @@ pub async fn remove_wallet(
         // Not accounts::update: the row it returns carries deleted_at, a TIMESTAMP column the
         // ledger model decodes as TIMESTAMPTZ. Written as the UTC instant, as Hibernate does.
         crate::db::query(
-            "UPDATE account SET deleted_at = ($2::timestamptz AT TIME ZONE 'UTC'), updated_at = $2 WHERE id = $1",
+            crate::db::sql!("UPDATE account SET deleted_at = ($2::timestamptz AT TIME ZONE 'UTC'), updated_at = $2 WHERE id = $1"),
         )
         .bind(account.id)
         .bind(now)

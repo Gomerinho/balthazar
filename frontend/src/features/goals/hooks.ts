@@ -3,7 +3,6 @@ import { useInvalidatingMutation } from '@/hooks/use-invalidating-mutation'
 import { goalsApi } from './api'
 import type { GoalRequest } from '@/types/api'
 import { QUERY_STALE_TIMES } from '@/lib/constants'
-import { trackFeature } from '@/lib/telemetry'
 
 export function useGoals() {
   return useQuery({
@@ -33,9 +32,6 @@ export function useGoalMonths(id: number) {
 export function useCreateGoal() {
   return useInvalidatingMutation({
     mutationFn: (data: GoalRequest) => goalsApi.create(data),
-    onSuccess: () => {
-      trackFeature('goal_created')
-    },
     invalidates: [['goals'], ['dashboard'], ['analysis']],
   })
 }
@@ -57,14 +53,20 @@ export function useDeleteGoal() {
 export function useExtendGoalHistory() {
   return useInvalidatingMutation({
     mutationFn: (id: number) => goalsApi.extendHistory(id),
-    invalidates: (_, id) => [['goals', id, 'months'], ['goals', id]],
+    invalidates: (_, id) => [
+      ['goals', id, 'months'],
+      ['goals', id],
+    ],
   })
 }
 
 export function useExtendGoalHistoryByMonth() {
   return useInvalidatingMutation({
     mutationFn: (id: number) => goalsApi.extendHistoryByMonth(id),
-    invalidates: (_, id) => [['goals', id, 'months'], ['goals', id]],
+    invalidates: (_, id) => [
+      ['goals', id, 'months'],
+      ['goals', id],
+    ],
   })
 }
 
@@ -78,8 +80,7 @@ export function useSetMonthOverride() {
 
 export function useDeleteMonthOverride() {
   return useInvalidatingMutation({
-    mutationFn: ({ id, ym }: { id: number; ym: string }) =>
-      goalsApi.deleteMonthOverride(id, ym),
+    mutationFn: ({ id, ym }: { id: number; ym: string }) => goalsApi.deleteMonthOverride(id, ym),
     invalidates: [['goals'], ['dashboard']],
   })
 }

@@ -36,7 +36,7 @@ const ROUTE_LOADERS: Record<string, readonly RouteLoader[]> = {
   '/admin': [loadAdmin],
 }
 
-export function normalizeRoutePath(path: string): string {
+function normalizeRoutePath(path: string): string {
   const withoutHash = path.split('#', 1)[0] ?? ''
   const withoutQuery = withoutHash.split('?', 1)[0] ?? ''
   if (withoutQuery.length > 1 && withoutQuery.endsWith('/')) {
@@ -45,13 +45,13 @@ export function normalizeRoutePath(path: string): string {
   return withoutQuery
 }
 
-export function isSaveDataEnabled(): boolean {
+function isSaveDataEnabled(): boolean {
   if (typeof navigator === 'undefined') return false
   const connection = (navigator as { connection?: { saveData?: boolean } }).connection
   return connection?.saveData === true
 }
 
-export function createRoutePrefetcher(
+function createRoutePrefetcher(
   loaders: Record<string, readonly RouteLoader[]>,
   shouldSkip: () => boolean = isSaveDataEnabled,
 ) {

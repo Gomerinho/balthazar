@@ -36,7 +36,12 @@ interface AccountGroupListProps {
  * account one row: its mark, its name, its type and bank, its amount. The old grid gave each
  * account a card of five lines, cut long names and repeated a green sync date on every card.
  */
-export function AccountGroupList({ groups, showHeadings, peerLoans, arrange }: AccountGroupListProps) {
+export function AccountGroupList({
+  groups,
+  showHeadings,
+  peerLoans,
+  arrange,
+}: AccountGroupListProps) {
   const { t } = useTranslation()
   const money = useMoney()
 
@@ -84,7 +89,8 @@ export function AccountGroupList({ groups, showHeadings, peerLoans, arrange }: A
                       arrange={arrange}
                     />
                     {/* A wallet's pockets follow it; while arranging they stay out of the way. */}
-                    {!arrange && pockets.map((pocket) => <PocketRow key={pocket.id} pocket={pocket} />)}
+                    {!arrange &&
+                      pockets.map((pocket) => <PocketRow key={pocket.id} pocket={pocket} />)}
                   </Fragment>
                 ))}
               </List>

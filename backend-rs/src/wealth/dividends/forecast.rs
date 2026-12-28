@@ -337,11 +337,11 @@ async fn scpi_lines(
         return Ok(Vec::new());
     }
     let ids: Vec<i64> = scpi.keys().copied().collect();
-    let rows: Vec<ScpiRow> = crate::db::query_as::<ScpiRow>(
+    let rows: Vec<ScpiRow> = crate::db::query_as::<ScpiRow>(crate::db::sql!(
         "SELECT account_id, isin, share_count, dividend_policy, jouissance_date, \
          annual_distribution_per_share_eur, distribution_frequency FROM scpi_position \
-         WHERE account_id = ANY($1) ORDER BY id",
-    )
+         WHERE account_id = ANY($1) ORDER BY id"
+    ))
     .bind(&ids)
     .fetch_all(&mut *conn)
     .await?;
@@ -503,10 +503,10 @@ async fn dividend_cash_dates(
     let since = today
         .checked_sub_months(Months::new(CASH_LAG_LOOKBACK_MONTHS))
         .unwrap_or(today);
-    Ok(crate::db::query_as::<CashDate>(
+    Ok(crate::db::query_as::<CashDate>(crate::db::sql!(
         "SELECT account_id, ticker, date FROM \"transaction\" WHERE account_id = ANY($1) \
-         AND tx_type = 'DIVIDEND' AND ticker IS NOT NULL AND date >= $2",
-    )
+         AND tx_type = 'DIVIDEND' AND ticker IS NOT NULL AND date >= $2"
+    ))
     .bind(&ids)
     .bind(since)
     .fetch_all(conn)

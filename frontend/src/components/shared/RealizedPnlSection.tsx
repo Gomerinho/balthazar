@@ -15,18 +15,17 @@ import { TrendDown, TrendUp } from '@phosphor-icons/react'
 import { useRealizedPnl } from '@/features/accounts/hooks'
 import type { RealizedLot } from '@/types/api'
 
-type RealizedSortKey =
-  | 'name' | 'date' | 'quantity' | 'avgCost' | 'proceeds' | 'realized'
+type RealizedSortKey = 'name' | 'date' | 'quantity' | 'avgCost' | 'proceeds' | 'realized'
 
 /** Module scope keeps the map identity-stable for the sort memo. */
 const REALIZED_COLUMNS: SortColumns<RealizedLot, RealizedSortKey> = {
-  name: { kind: 'text', value: l => l.name ?? l.ticker },
+  name: { kind: 'text', value: (l) => l.name ?? l.ticker },
   // ISO-8601 dates sort correctly as text; parsing them to compare would buy nothing.
-  date: { kind: 'text', value: l => l.date },
-  quantity: { kind: 'number', value: l => l.quantity },
-  avgCost: { kind: 'number', value: l => l.avgCost },
-  proceeds: { kind: 'number', value: l => l.proceeds },
-  realized: { kind: 'number', value: l => l.realized },
+  date: { kind: 'text', value: (l) => l.date },
+  quantity: { kind: 'number', value: (l) => l.quantity },
+  avgCost: { kind: 'number', value: (l) => l.avgCost },
+  proceeds: { kind: 'number', value: (l) => l.proceeds },
+  realized: { kind: 'number', value: (l) => l.realized },
 }
 
 const REALIZED_SORT_KEYS = Object.keys(REALIZED_COLUMNS) as RealizedSortKey[]
@@ -66,7 +65,10 @@ export function RealizedPnlSection({ accountId, enabled = true }: RealizedPnlSec
     key: 'realized',
     direction: 'desc',
   })
-  const tableRows = useMemo(() => rows.map((lot, i) => ({ key: `${lot.ticker}-${lot.date}-${i}`, lot })), [rows])
+  const tableRows = useMemo(
+    () => rows.map((lot, i) => ({ key: `${lot.ticker}-${lot.date}-${i}`, lot })),
+    [rows],
+  )
   const ariaSort = useAriaSort<Row, RealizedSortKey>(sort, REALIZED_SORT_KEYS)
   const plugins = useMemo(() => ({ ariaSort }), [ariaSort])
 
@@ -81,7 +83,9 @@ export function RealizedPnlSection({ accountId, enabled = true }: RealizedPnlSec
   }
 
   const header = (key: RealizedSortKey, label: string) => (
-    <SortHeader sortKey={key} sort={sort} onSort={toggle}>{label}</SortHeader>
+    <SortHeader sortKey={key} sort={sort} onSort={toggle}>
+      {label}
+    </SortHeader>
   )
   const columns: TableColumn<Row>[] = [
     {
@@ -90,41 +94,73 @@ export function RealizedPnlSection({ accountId, enabled = true }: RealizedPnlSec
       width: proportional(2, { minWidth: 140 }),
       renderCell: ({ lot }) => {
         // The ticker under the name, unless the name is the ticker; the date joins it on a phone.
-        const sub = [lot.name != null ? lot.ticker : null, narrow ? formatDate(lot.date) : null].filter(Boolean)
+        const sub = [
+          lot.name != null ? lot.ticker : null,
+          narrow ? formatDate(lot.date) : null,
+        ].filter(Boolean)
         return (
           <>
-            <Text weight="medium" className="block break-words">{lot.name ?? lot.ticker}</Text>
-            {sub.length > 0 && <Text type="supporting" color="secondary" className="block">{sub.join(' · ')}</Text>}
+            <Text weight="medium" className="block break-words">
+              {lot.name ?? lot.ticker}
+            </Text>
+            {sub.length > 0 && (
+              <Text type="supporting" color="secondary" className="block">
+                {sub.join(' · ')}
+              </Text>
+            )}
           </>
         )
       },
     },
-    ...(!narrow ? [{
-      key: 'date',
-      header: header('date', t('accounts.transactionDate')),
-      renderCell: ({ lot }: Row) => <Text hasTabularNumbers className="whitespace-nowrap">{formatDate(lot.date)}</Text>,
-    }] : []),
-    ...(wide ? [{
-      key: 'quantity',
-      header: header('quantity', t('realized.qtySold')),
-      align: 'end' as const,
-      renderCell: ({ lot }: Row) => <Text hasTabularNumbers>{money.quantity(formatQuantity(lot.quantity, locale))}</Text>,
-    }, {
-      key: 'avgCost',
-      header: header('avgCost', t('realized.avgCost')),
-      align: 'end' as const,
-      renderCell: ({ lot }: Row) => (
-        <span className="whitespace-nowrap"><CurrencyDisplay value={lot.avgCost} currency={currency} publicQuote /></span>
-      ),
-    }] : []),
-    ...(!narrow ? [{
-      key: 'proceeds',
-      header: header('proceeds', t('realized.proceeds')),
-      align: 'end' as const,
-      renderCell: ({ lot }: Row) => (
-        <span className="whitespace-nowrap"><CurrencyDisplay value={lot.proceeds} currency={currency} /></span>
-      ),
-    }] : []),
+    ...(!narrow
+      ? [
+          {
+            key: 'date',
+            header: header('date', t('accounts.transactionDate')),
+            renderCell: ({ lot }: Row) => (
+              <Text hasTabularNumbers className="whitespace-nowrap">
+                {formatDate(lot.date)}
+              </Text>
+            ),
+          },
+        ]
+      : []),
+    ...(wide
+      ? [
+          {
+            key: 'quantity',
+            header: header('quantity', t('realized.qtySold')),
+            align: 'end' as const,
+            renderCell: ({ lot }: Row) => (
+              <Text hasTabularNumbers>{money.quantity(formatQuantity(lot.quantity, locale))}</Text>
+            ),
+          },
+          {
+            key: 'avgCost',
+            header: header('avgCost', t('realized.avgCost')),
+            align: 'end' as const,
+            renderCell: ({ lot }: Row) => (
+              <span className="whitespace-nowrap">
+                <CurrencyDisplay value={lot.avgCost} currency={currency} publicQuote />
+              </span>
+            ),
+          },
+        ]
+      : []),
+    ...(!narrow
+      ? [
+          {
+            key: 'proceeds',
+            header: header('proceeds', t('realized.proceeds')),
+            align: 'end' as const,
+            renderCell: ({ lot }: Row) => (
+              <span className="whitespace-nowrap">
+                <CurrencyDisplay value={lot.proceeds} currency={currency} />
+              </span>
+            ),
+          },
+        ]
+      : []),
     {
       key: 'realized',
       header: header('realized', t('realized.realizedGains')),
@@ -144,8 +180,17 @@ export function RealizedPnlSection({ accountId, enabled = true }: RealizedPnlSec
     <Card padding={5}>
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
         <Heading level={2}>{t('realized.title')}</Heading>
-        <div className={cn('flex items-center gap-1.5 font-medium tabular-nums', signedAmountClass(realizedTotal))}>
-          {realizedTotal >= 0 ? <TrendUp className="size-4" aria-hidden /> : <TrendDown className="size-4" aria-hidden />}
+        <div
+          className={cn(
+            'flex items-center gap-1.5 font-medium tabular-nums',
+            signedAmountClass(realizedTotal),
+          )}
+        >
+          {realizedTotal >= 0 ? (
+            <TrendUp className="size-4" aria-hidden />
+          ) : (
+            <TrendDown className="size-4" aria-hidden />
+          )}
           <CurrencyDisplay value={realizedTotal} currency={currency} showSign />
         </div>
       </div>

@@ -11,7 +11,6 @@
     "confirm": "Confirmer",
     "confirmTypePrompt": "Tapez {{phrase}} pour confirmer.",
     "errorTitle": "Erreur",
-    "optional": "optionnel",
     "error": "Une erreur est survenue. Veuillez réessayer.",
     "errors": {
       "unauthorized": "Votre session a expiré. Veuillez vous reconnecter.",
@@ -125,20 +124,10 @@
     "grossWorth": "Patrimoine brut",
     "financialWorth": "Patrimoine financier",
     "syncAccounts": "Synchroniser",
-    "invested": "Capital investi",
     "portfolioPerformance": "performance portefeuille",
     "favouriteAccounts": "Comptes favoris",
     "marketsClosed": "Marchés fermés : aucun cours sur les dernières 24 heures",
     "noHistoryForRange": "Aucun historique sur cette période",
-    "ranges": {
-      "24H": "24H",
-      "7D": "7J",
-      "1M": "1M",
-      "3M": "3M",
-      "YTD": "YTD",
-      "1Y": "1A",
-      "ALL": "Tout"
-    },
     "allocation": {
       "title": "Répartition",
       "helpLabel": "Ce que compte la répartition",
@@ -146,26 +135,12 @@
       "empty": "Aucun avoir dans ce périmètre."
     },
     "goals": "Objectifs",
-    "goalsDescription": "Objectifs d'épargne actifs",
     "noGoals": "Aucun objectif défini",
-    "achieved": "atteint",
     "otherGoals_one": "{{count}} autre objectif",
     "otherGoals_other": "{{count}} autres objectifs",
-    "holdingsDescription": "Votre portefeuille en un coup d'oeil",
     "shares": "parts",
-    "totalLiabilities": "Total des dettes",
     "liabilities": "Dettes",
     "loanParamsUnconfigured": "Paramètres non renseignés",
-    "viewAllHistory": "Voir tout l'historique",
-    "rangeTitles": {
-      "24H": "Dernières 24 heures",
-      "7D": "7 derniers jours",
-      "1M": "Dernier mois",
-      "3M": "3 derniers mois",
-      "YTD": "Depuis le 1er janvier",
-      "1Y": "12 derniers mois",
-      "ALL": "Tout l'historique"
-    },
     "period": "Période",
     "periods": {
       "1M": "1 mois",
@@ -244,7 +219,6 @@
     "allCategories": "Toutes les catégories",
     "empty": "Aucune opération sur cette période.",
     "error": "Impossible de charger les transactions.",
-    "viewAll": "Voir toutes les transactions",
     "deleteTitle": "Supprimer la transaction",
     "deleteConfirm": "Supprimer cette transaction ? Cette action est irréversible."
   },
@@ -817,9 +791,6 @@
     "crowdfunding": "Crowdfunding"
   },
   "peerLoan": {
-    "termsDescription": "Le montant prêté, la date, et si besoin un taux et une prévision.",
-    "borrowerHint": "Chaque prêt correspond à un compte au nom du bénéficiaire.",
-    "linkedAccountHint": "Sélectionnez le compte qui reçoit les remboursements.",
     "termsHint": {
       "noCashLeg": "La sortie d'argent est déjà reflétée dans le solde du compte de trésorerie : aucune écriture ne sera créée.",
       "syncedAccount": "Ce compte étant synchronisé, Balthazar n'y ajoute aucun mouvement.",
@@ -867,8 +838,7 @@
       "selectLinkedAccount": "Choisir un compte",
       "note": "Note",
       "paidOn": "Date",
-      "amount": "Montant",
-      "kind": "Nature"
+      "amount": "Montant"
     },
     "ratePeriod": {
       "ANNUAL": "Annuel",
@@ -893,7 +863,6 @@
       "ahead_one": "{{count}} échéance d'avance",
       "ahead_other": "{{count}} échéances d'avance",
       "onTrack": "Dans les temps",
-      "disclaimer": "Prévision indicative, jamais contractuelle.",
       "simulationResult": "{{months}} mois à {{monthlyPayment}} par mois, dont {{interest}} d'intérêts",
       "planHint": "Une durée donne la mensualité, une mensualité donne la durée. C'est une estimation, jamais un engagement."
     },
@@ -1064,7 +1033,6 @@
     "insurance": "Assurance",
     "insuranceMonthly": "Assurance mensuelle",
     "fileFees": "Frais de dossier",
-    "capital": "Capital",
     "interest": "Intérêts",
     "remainingBalance": "Capital restant dû",
     "today": "Aujourd'hui",
@@ -1122,12 +1090,10 @@
     "quantity": "Quantité",
     "account": "Compte",
     "lastUpdated": "Dernière mise à jour",
-    "type": "Type",
     "assetPrice": "Prix du titre",
     "myPosition": "Ma position",
     "followedPrice": "Cours de {{target}}",
     "kindFollowed": "{{kind}} (d’après {{target}})",
-    "evolution": "Évolution",
     "capitalInvested": "Capital investi",
     "avgBuyIn": "Prix moyen d'achat",
     "totalInvested": "Montant total investi",
@@ -1382,7 +1348,6 @@
     }
   },
   "budget": {
-    "surtitle": "FINANCES",
     "title": "Budget",
     "tab": {
       "envelopes": "Enveloppes",
@@ -1391,10 +1356,6 @@
       "thisMonth": "Ce mois-ci"
     },
     "a11y": {
-      "edit": "Modifier {{name}}",
-      "delete": "Supprimer {{name}}",
-      "archive": "Archiver {{name}}",
-      "unarchive": "Restaurer {{name}}",
       "confirm": "Confirmer {{name}}",
       "ignore": "Ignorer {{name}}"
     },
@@ -1460,7 +1421,6 @@
       "net": "Solde net"
     },
     "flow": {
-      "subtitle": "Comment circule votre argent.",
       "diagram": "Flux du cycle",
       "breakdown": "Où part votre argent",
       "inflows": "Entrées",
@@ -1608,13 +1568,11 @@
       "recategorized_other": "{{count}} opérations catégorisées automatiquement.",
       "recategorizedNone": "Aucune opération en attente n'a pu être catégorisée automatiquement.",
       "categorizeAi": "Catégoriser par intelligence artificielle",
-      "aiSuggested": "Suggestion d'intelligence artificielle : {{name}} ({{confidence}})",
       "selectCategory": "Choisir une catégorie",
       "empty": "Tout est catégorisé",
       "emptyHint": "Les nouvelles opérations à classer apparaîtront ici.",
       "error": "Impossible de charger les transactions à catégoriser.",
       "aiProgress": "Catégorisation par intelligence artificielle… {{processed}}/{{total}}",
-      "aiDone": "Analyse par intelligence artificielle terminée : {{applied}} appliquées et {{suggested}} suggérées.",
       "createRule": "Créer une règle",
       "manageRules": "Gérer les règles",
       "configureAi": "Ajouter une intelligence artificielle",
@@ -3119,7 +3077,6 @@
       ]
     },
     "title": "Paramètres",
-    "appearance": "Apparence",
     "language": "Langue",
     "theme": "Thème",
     "themeLight": "Clair",
@@ -3128,7 +3085,6 @@
     "currentPassword": "Mot de passe actuel",
     "newPassword": "Nouveau mot de passe",
     "confirmPassword": "Confirmer le mot de passe",
-    "appearanceDescription": "Personnaliser l'apparence de l'application",
     "dateFormat": "Format de date",
     "dateFormatLocale": "Localisé",
     "dateFormatIso": "JJ-MM-AAAA",
@@ -3158,7 +3114,6 @@
       }
     },
     "version": "Version",
-    "adminButton": "Ouvrir l'administration",
     "family": "Partage avec le foyer",
     "familyDescription": "Ce que les autres membres voient de vos comptes et de vos objectifs.",
     "mfaStatus": "Double authentification",
@@ -3190,7 +3145,6 @@
     "mfaDownload": "Télécharger",
     "mfaNext": "Suivant",
     "mfaPrevious": "Précédent",
-    "mfaCancel": "Annuler",
     "mfaConfirm": "Confirmer",
     "mfaContinue": "Continuer",
     "mfaDone": "Terminé",
@@ -3537,33 +3491,6 @@
     "revokeDescription": "Cette application perd immédiatement l'accès à vos données. Vous pourrez la reconnecter plus tard depuis l'application.",
     "revokeNamed": "Révoquer l'accès de {{name}}"
   },
-  "telemetry": {
-    "consent": {
-      "title": "Aider à améliorer Picsou ?",
-      "intro": "Partagez des rapports de plantage anonymes et des compteurs d'usage avec les développeurs de Picsou. C'est facultatif, valable pour toute l'installation, et modifiable à tout moment dans Paramètres, Diagnostics.",
-      "collectedTitle": "Ce qui est partagé",
-      "collected1": "Rapports d'erreurs techniques (type d'erreur et emplacement dans le code, jamais les messages d'erreur)",
-      "collected2": "Les écrans ouverts (gabarit de page uniquement, ex. /accounts/:id)",
-      "collected3": "Les fonctionnalités utilisées (ex. une synchronisation lancée), sans détail",
-      "neverTitle": "Ce qui n'est jamais partagé",
-      "never1": "Comptes, soldes, transactions, montants ou IBAN",
-      "never2": "Noms, e-mails, identifiants de connexion ou adresses IP",
-      "never3": "Tout identifiant d'utilisateur, d'appareil ou de session",
-      "tunnel": "Les rapports passent par votre propre serveur Balthazar, qui les nettoie à nouveau avant de les transmettre.",
-      "enable": "Activer",
-      "decline": "Non merci",
-      "error": "Impossible d'enregistrer votre choix. Veuillez réessayer."
-    },
-    "section": {
-      "title": "Aider à améliorer Picsou",
-      "description": "Des rapports de plantage et des compteurs d'usage anonymes, envoyés aux développeurs de Picsou si vous l'acceptez. C'est désactivé au départ.",
-      "toggle": "Partager des rapports anonymes",
-      "toggleHint": "Valable pour toute l'installation. Vous pouvez l'arrêter à tout moment.",
-      "unavailable": "Indisponible : cette installation n'a pas de serveur de rapports configuré.",
-      "privacy": "Seuls partent des rapports d'erreur techniques, des modèles d'adresse de page (comme /accounts/:id) et des noms de fonctionnalités. Aucune donnée financière ou personnelle, aucun identifiant : les rapports sont nettoyés dans votre navigateur, puis de nouveau sur votre serveur.",
-      "error": "Le réglage n'a pas pu être modifié."
-    }
-  },
   "admin": {
     "title": "Administration",
     "ai": {
@@ -3858,12 +3785,7 @@
       "integrations": "Intégrations",
       "done": "C'est prêt"
     },
-    "greetings": [
-      "Bonjour",
-      "Hello",
-      "Hallo",
-      "Hola"
-    ],
+    "greetings": ["Bonjour", "Hello", "Hallo", "Hola"],
     "intro": {
       "title": "Bienvenue sur Balthazar",
       "subtitle": "Vos comptes, vos placements et votre patrimoine sur un seul tableau de bord, hébergé chez vous.",
@@ -4206,10 +4128,6 @@
       "fileRequired": "Choisissez le fichier .picsou-archive exporté depuis l'autre installation."
     }
   },
-  "pockets": {
-    "subAccountsCount_one": "{{count}} sous-compte",
-    "subAccountsCount_other": "{{count}} sous-comptes"
-  },
   "savings": {
     "configSection": "Taux du livret",
     "rateTab": "Taux et intérêts",
@@ -4339,7 +4257,6 @@
       "overMonths_other": "sur {{count}} mois",
       "ofWhich": "dont",
       "interestUnit": "d'intérêts",
-      "capitalUnit": "de capital",
       "period": "Période",
       "months_one": "{{count}} mois",
       "months_other": "{{count}} mois",
@@ -4774,19 +4691,8 @@
     "generic": "La connexion unique a échoué. Veuillez réessayer."
   },
   "whatsNew": {
-    "title": "Nouveautés",
-    "subtitle": "Aperçu des dernières améliorations de Balthazar.",
-    "starShort": "Star sur GitHub",
-    "viewReleaseNotes": "Voir les notes de version",
-    "fullChangelog": "Toutes les versions",
     "updateAvailable": "Mise à jour disponible : {{version}}",
     "upToDate": "À jour",
-    "checkUpdates": "Vérifier les mises à jour",
-    "howToUpdate": "Mettre à jour",
-    "updateInstructions": "Pour mettre à jour votre instance Docker, exécutez :",
-    "seeMore": "Tout voir sur GitHub",
-    "cardLabel": "Nouveautés · {{version}}",
-    "readMore": "Lire la suite",
-    "dismiss": "Masquer jusqu’à la prochaine version"
+    "checkUpdates": "Vérifier les mises à jour"
   }
 }

@@ -69,7 +69,11 @@ function ExportDataForm({ resumed, close }: { resumed: boolean; close: () => voi
         ? 'reauth'
         : 'form'
 
-  const frame = { title: t('settings.exportTitle'), subtitle: t('settings.exportDesc'), onClose: close }
+  const frame = {
+    title: t('settings.exportTitle'),
+    subtitle: t('settings.exportDesc'),
+    onClose: close,
+  }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -80,11 +84,14 @@ function ExportDataForm({ resumed, close }: { resumed: boolean; close: () => voi
     }
     setError(null)
     try {
-      await exportMutation.mutateAsync({
-        // Password-less: the proof cookie minted through ReauthPanel authorizes the export.
-        ...(asksCredentials ? { reAuth: usesCode ? { totpCode } : { password } } : {}),
-        includeBalanceSnapshots,
-      }, { onSuccess: close })
+      await exportMutation.mutateAsync(
+        {
+          // Password-less: the proof cookie minted through ReauthPanel authorizes the export.
+          ...(asksCredentials ? { reAuth: usesCode ? { totpCode } : { password } } : {}),
+          includeBalanceSnapshots,
+        },
+        { onSuccess: close },
+      )
     } catch (err: unknown) {
       const status = getErrorStatus(err)
       if (status === 401 && passwordless) {
@@ -106,7 +113,12 @@ function ExportDataForm({ resumed, close }: { resumed: boolean; close: () => voi
       </DialogLayout>
     )
   }
-  if (step === 'error') return <DialogLayout {...frame} error={formatSsoApiError(signInMethods.error, t)}>{null}</DialogLayout>
+  if (step === 'error')
+    return (
+      <DialogLayout {...frame} error={formatSsoApiError(signInMethods.error, t)}>
+        {null}
+      </DialogLayout>
+    )
   if (step === 'reauth') {
     return (
       <ReauthPanel
@@ -129,7 +141,12 @@ function ExportDataForm({ resumed, close }: { resumed: boolean; close: () => voi
         error={error}
         footer={
           <DialogActions>
-            <Button label={t('common.cancel')} variant="secondary" onClick={close} className="picsou-touch-hit" />
+            <Button
+              label={t('common.cancel')}
+              variant="secondary"
+              onClick={close}
+              className="picsou-touch-hit"
+            />
             <Button
               type="submit"
               label={t('settings.exportDownload')}
@@ -141,22 +158,23 @@ function ExportDataForm({ resumed, close }: { resumed: boolean; close: () => voi
           </DialogActions>
         }
       >
-        {asksCredentials && (usesCode ? (
-          <CodeField
-            value={totpCode}
-            onChange={setTotpCode}
-            autoFocus
-            error={attempted && totpCode.length !== 6 ? t('auth.mfaCodeMissing') : undefined}
-          />
-        ) : (
-          <PasswordField
-            label={t('settings.currentPassword')}
-            value={password}
-            onChange={setPassword}
-            autoFocus
-            error={attempted && !password ? t('auth.passwordMissing') : undefined}
-          />
-        ))}
+        {asksCredentials &&
+          (usesCode ? (
+            <CodeField
+              value={totpCode}
+              onChange={setTotpCode}
+              autoFocus
+              error={attempted && totpCode.length !== 6 ? t('auth.mfaCodeMissing') : undefined}
+            />
+          ) : (
+            <PasswordField
+              label={t('settings.currentPassword')}
+              value={password}
+              onChange={setPassword}
+              autoFocus
+              error={attempted && !password ? t('auth.passwordMissing') : undefined}
+            />
+          ))}
         {/* The switch on the right, level with its label as in Appearance: Astryx's own
             description would centre it on the label and hint together. */}
         <div className="flex items-start justify-between gap-4">

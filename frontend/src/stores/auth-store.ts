@@ -20,8 +20,12 @@ const STORAGE_KEY = 'picsou_user'
 function isUserData(v: unknown): v is UserData {
   if (!v || typeof v !== 'object') return false
   const u = v as Record<string, unknown>
-  return typeof u.username === 'string' && (u.role === 'ADMIN' || u.role === 'MEMBER')
-    && typeof u.memberId === 'number' && typeof u.displayName === 'string'
+  return (
+    typeof u.username === 'string' &&
+    (u.role === 'ADMIN' || u.role === 'MEMBER') &&
+    typeof u.memberId === 'number' &&
+    typeof u.displayName === 'string'
+  )
 }
 
 function readStoredUser(): UserData | null {
@@ -32,7 +36,11 @@ function readStoredUser(): UserData | null {
     if (isUserData(parsed)) return parsed
     sessionStorage.removeItem(STORAGE_KEY)
   } catch {
-    try { sessionStorage.removeItem(STORAGE_KEY) } catch { /* storage unavailable */ }
+    try {
+      sessionStorage.removeItem(STORAGE_KEY)
+    } catch {
+      /* storage unavailable */
+    }
   }
   return null
 }

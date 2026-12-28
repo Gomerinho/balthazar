@@ -3,11 +3,13 @@ import type { QueryKey } from '@tanstack/react-query'
 export const syncKeys = {
   all: ['sync'] as const,
   banks: () => [...syncKeys.all, 'banks'] as const,
-  institutions: (q: string, country: string) => [...syncKeys.all, 'institutions', q, country] as const,
+  institutions: (q: string, country: string) =>
+    [...syncKeys.all, 'institutions', q, country] as const,
   countries: () => [...syncKeys.all, 'countries'] as const,
   tr: () => [...syncKeys.all, 'tr'] as const,
   bourso: () => [...syncKeys.all, 'bourso'] as const,
-  boursoQrCode: (processId: string | null) => [...syncKeys.all, 'bourso-qr-code', processId] as const,
+  boursoQrCode: (processId: string | null) =>
+    [...syncKeys.all, 'bourso-qr-code', processId] as const,
   caisseEpargne: () => [...syncKeys.all, 'caisse-epargne'] as const,
   banquePopulaire: () => [...syncKeys.all, 'banque-populaire'] as const,
   lbp: () => [...syncKeys.all, 'lbp'] as const,

@@ -33,7 +33,10 @@ export function McpQuickConnect({
   const panelId = useId()
 
   const current = MCP_CLIENTS.find((c) => c.id === client) ?? MCP_CLIENTS[0]
-  const snippet = useMemo(() => buildMcpClientSnippet(current.id, endpoint, token), [current.id, endpoint, token])
+  const snippet = useMemo(
+    () => buildMcpClientSnippet(current.id, endpoint, token),
+    [current.id, endpoint, token],
+  )
 
   return (
     <div className="flex min-w-0 flex-col gap-3">
@@ -50,10 +53,17 @@ export function McpQuickConnect({
         ))}
       </TabList>
 
-      <div id={panelId} role="tabpanel" aria-label={current.label} className="flex min-w-0 flex-col gap-2">
+      <div
+        id={panelId}
+        role="tabpanel"
+        aria-label={current.label}
+        className="flex min-w-0 flex-col gap-2"
+      >
         {showTokenStatusHint && (
           <Text type="supporting" color="secondary">
-            {current.embedsToken ? t('accessKeys.connectQuickHint') : t('accessKeys.connectQuickEnvHint')}
+            {current.embedsToken
+              ? t('accessKeys.connectQuickHint')
+              : t('accessKeys.connectQuickEnvHint')}
           </Text>
         )}
         {/* Scrolled sideways, not wrapped: a wrapped command breaks after its "--" and inside its
@@ -67,10 +77,14 @@ export function McpQuickConnect({
           width="100%"
         />
         {current.id === 'codex' && (
-          <Text type="supporting" color="secondary">{t('accessKeys.connectCodexHint')}</Text>
+          <Text type="supporting" color="secondary">
+            {t('accessKeys.connectCodexHint')}
+          </Text>
         )}
         {current.id === 'claude-desktop' && (
-          <Text type="supporting" color="secondary">{t('accessKeys.connectDesktopHint')}</Text>
+          <Text type="supporting" color="secondary">
+            {t('accessKeys.connectDesktopHint')}
+          </Text>
         )}
       </div>
     </div>

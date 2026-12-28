@@ -849,11 +849,13 @@ fn unlinked(group: &[Transaction], series: i64) -> Vec<i64> {
 
 async fn link(conn: &mut DbHandle<'_>, series: i64, rows: &[i64]) -> AppResult<()> {
     if !rows.is_empty() {
-        crate::db::query("UPDATE \"transaction\" SET recurring_series_id = $1 WHERE id = ANY($2)")
-            .bind(series)
-            .bind(rows)
-            .execute(&mut *conn)
-            .await?;
+        crate::db::query(crate::db::sql!(
+            "UPDATE \"transaction\" SET recurring_series_id = $1 WHERE id = ANY($2)"
+        ))
+        .bind(series)
+        .bind(rows)
+        .execute(&mut *conn)
+        .await?;
     }
     Ok(())
 }

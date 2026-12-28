@@ -11,7 +11,13 @@ import type { Category, Transaction } from '@/types/api'
 import { EmptyState } from '@/components/shared/EmptyState'
 import { TransactionRow } from '@/components/shared/TransactionRow'
 import { TransactionDetailSheet } from '@/components/shared/TransactionDetailSheet'
-import { capitalizeFirst, cn, getCachedDateTimeFormat, localeFromLanguage, toDate } from '@/lib/utils'
+import {
+  capitalizeFirst,
+  cn,
+  getCachedDateTimeFormat,
+  localeFromLanguage,
+  toDate,
+} from '@/lib/utils'
 import { transactionDescription } from '@/lib/transactions'
 
 interface TransactionsListProps {
@@ -76,12 +82,15 @@ export function TransactionsList({
   const { filtered, showYear, grouped, sortedDates, months } = useMemo(() => {
     const normalizedSearch = deferredSearch ? deferredSearch.toLocaleLowerCase(locale) : ''
     const nextFiltered = normalizedSearch
-      ? transactions.filter(tr => {
+      ? transactions.filter((tr) => {
           // Most synced rows display their raw description. Avoid folding it twice.
           const label = transactionDescription(tr, t, accountProvider)
-          return label.toLocaleLowerCase(locale).includes(normalizedSearch) ||
-            (label !== tr.description && tr.description.toLocaleLowerCase(locale).includes(normalizedSearch)) ||
+          return (
+            label.toLocaleLowerCase(locale).includes(normalizedSearch) ||
+            (label !== tr.description &&
+              tr.description.toLocaleLowerCase(locale).includes(normalizedSearch)) ||
             tr.merchantLabel?.toLocaleLowerCase(locale).includes(normalizedSearch)
+          )
         })
       : transactions
 
@@ -122,11 +131,12 @@ export function TransactionsList({
         const month = date.slice(0, 7)
         // An account's ledger names each month once, above its first day; its days then need
         // neither month nor year.
-        const opensMonth = singleAccount && (dateIdx === 0 || list[dateIdx - 1].slice(0, 7) !== month)
+        const opensMonth =
+          singleAccount && (dateIdx === 0 || list[dateIdx - 1].slice(0, 7) !== month)
         return (
           <div
             key={date}
-            className="-mx-1.5 px-1.5 pb-1.5 last:-mb-1.5 [content-visibility:auto] [contain-intrinsic-size:auto_180px]"
+            className="-mx-1.5 px-1.5 pb-1.5 [contain-intrinsic-size:auto_180px] [content-visibility:auto] last:-mb-1.5"
           >
             {opensMonth ? (
               // Under the card's own title a month is a level 3; with that title left to the tab,
@@ -137,7 +147,13 @@ export function TransactionsList({
             ) : (
               dateIdx > 0 && <Divider className="mt-1.5 mb-3" />
             )}
-            <Text type="supporting" color="secondary" weight="medium" display="block" className="mb-2">
+            <Text
+              type="supporting"
+              color="secondary"
+              weight="medium"
+              display="block"
+              className="mb-2"
+            >
               {formatTransactionDate(date, locale, showYear && !singleAccount)}
             </Text>
             <div className="space-y-0.5">
@@ -156,7 +172,17 @@ export function TransactionsList({
           </div>
         )
       })
-  }, [visibleMonths, sortedDates, grouped, locale, showYear, logoUrlFor, accountProvider, singleAccount, hidesTitle])
+  }, [
+    visibleMonths,
+    sortedDates,
+    grouped,
+    locale,
+    showYear,
+    logoUrlFor,
+    accountProvider,
+    singleAccount,
+    hidesTitle,
+  ])
 
   if (transactions.length === 0 && !actions) return null
 
@@ -169,7 +195,11 @@ export function TransactionsList({
               {!hidesTitle && <Heading level={2}>{t('accounts.transactions')}</Heading>}
               {/* Beside the title, at the end of its line; on a line of their own under it, they
                   start where it does. Without a title they keep to the end. */}
-              {actions && <div className={cn('flex flex-wrap items-center gap-2', hidesTitle && 'ms-auto')}>{actions}</div>}
+              {actions && (
+                <div className={cn('flex flex-wrap items-center gap-2', hidesTitle && 'ms-auto')}>
+                  {actions}
+                </div>
+              )}
             </div>
           )}
           {transactions.length > 0 && (
@@ -188,7 +218,9 @@ export function TransactionsList({
             <EmptyState
               className="py-8"
               icon={<Receipt className="size-10" />}
-              title={transactions.length === 0 ? t('accounts.noTransactions') : t('common.noResults')}
+              title={
+                transactions.length === 0 ? t('accounts.noTransactions') : t('common.noResults')
+              }
             />
           )}
           {days.length > 0 && <div>{days}</div>}
@@ -225,8 +257,10 @@ export function TransactionsList({
 
 /** "Décembre 2026" as a heading; inside a sentence ("Voir novembre 2026") as the language writes it. */
 function formatMonth(month: string, locale: string, capitalized = true): string {
-  const label = getCachedDateTimeFormat(locale, 'tx-month', { month: 'long', year: 'numeric' })
-    .format(toDate(`${month}-01`))
+  const label = getCachedDateTimeFormat(locale, 'tx-month', {
+    month: 'long',
+    year: 'numeric',
+  }).format(toDate(`${month}-01`))
   return capitalized ? capitalizeFirst(label, locale) : label
 }
 

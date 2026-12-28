@@ -1,14 +1,14 @@
 import { getErrorCode, getErrorDetail, getErrorStatus } from '@/lib/errors'
 import type { SidecarProviderId } from '@/features/sync/providers'
 
-export const PICSOU_NEW_ISSUE_URL = 'https://github.com/Cloeille/picsou-finance/issues/new'
+const PICSOU_NEW_ISSUE_URL = 'https://github.com/Cloeille/picsou-finance/issues/new'
 
 /**
  * Canonical connector slugs allowed in a broken-connector GitHub issue report.
  * Only static connector identifiers are permitted — never an institution name,
  * account name, IBAN, or user-supplied text.
  */
-export const BANK_CONNECTOR_IDS = [
+const BANK_CONNECTOR_IDS = [
   'enable-banking',
   'amex',
   'amundi',
@@ -59,7 +59,7 @@ export const SIDECAR_PROVIDER_TO_CONNECTOR_ID = {
  * value outside this set is replaced by `UNKNOWN` so free-text bank messages or
  * personal data can never enter the report URL.
  */
-export const KNOWN_CONNECTOR_ERROR_CODES: ReadonlySet<string> = new Set([
+const KNOWN_CONNECTOR_ERROR_CODES: ReadonlySet<string> = new Set([
   'INVALID_CREDENTIALS',
   'INVALID_OTP',
   'MFA_INVALID',
@@ -95,7 +95,8 @@ export const KNOWN_CONNECTOR_ERROR_CODES: ReadonlySet<string> = new Set([
   'UNKNOWN',
 ])
 
-const SAFE_VERSION_RE = /^v?\d{1,4}\.\d{1,4}\.\d{1,4}(?:-[0-9A-Za-z.-]{1,20})?(?:\+[0-9A-Za-z.-]{1,20})?$/
+const SAFE_VERSION_RE =
+  /^v?\d{1,4}\.\d{1,4}\.\d{1,4}(?:-[0-9A-Za-z.-]{1,20})?(?:\+[0-9A-Za-z.-]{1,20})?$/
 
 /** Returns the code if it is in the typed allowlist, otherwise `'UNKNOWN'`. */
 export function sanitizeConnectorErrorCode(code?: string | null): string {

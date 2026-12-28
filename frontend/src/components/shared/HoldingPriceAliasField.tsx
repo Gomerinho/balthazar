@@ -47,17 +47,16 @@ export function HoldingPriceAliasField({ accountId, ticker, open }: HoldingPrice
   const canSave = dirty && !save.isPending && data != null
 
   const submit = (target: string | null) => {
-    save.mutate(
-      { accountId, ticker, target },
-      { onSuccess: () => setDraft(null) },
-    )
+    save.mutate({ accountId, ticker, target }, { onSuccess: () => setDraft(null) })
   }
 
   // A co-owner sees which price the account follows (the owner's choice) but cannot change it.
   if (data && !editable) {
     return (
       <MetadataList columns={1} label={{ position: 'top' }}>
-        <MetadataListItem label={t('holdings.priceAlias.label')}>{current || '\u2013'}</MetadataListItem>
+        <MetadataListItem label={t('holdings.priceAlias.label')}>
+          {current || '\u2013'}
+        </MetadataListItem>
       </MetadataList>
     )
   }
@@ -87,12 +86,21 @@ export function HoldingPriceAliasField({ accountId, ticker, open }: HoldingPrice
             placeholder={t('holdings.priceAlias.placeholder')}
             autoComplete="off"
             hasSpellCheck={false}
-            status={save.isError ? { type: 'error', message: t('holdings.priceAlias.error') } : undefined}
+            status={
+              save.isError ? { type: 'error', message: t('holdings.priceAlias.error') } : undefined
+            }
             // Typing during a save would be wiped when it completes.
             isDisabled={save.isPending || !data}
           />
         </div>
-        <Button type="submit" label={t('holdings.priceAlias.save')} variant="secondary" isDisabled={!canSave} isLoading={save.isPending} className="picsou-touch-hit mt-6" />
+        <Button
+          type="submit"
+          label={t('holdings.priceAlias.save')}
+          variant="secondary"
+          isDisabled={!canSave}
+          isLoading={save.isPending}
+          className="picsou-touch-hit mt-6"
+        />
         {current && (
           <Button
             label={t('holdings.priceAlias.clear')}
@@ -103,7 +111,9 @@ export function HoldingPriceAliasField({ accountId, ticker, open }: HoldingPrice
           />
         )}
       </div>
-      <Text type="supporting" color="secondary">{t('holdings.priceAlias.help')}</Text>
+      <Text type="supporting" color="secondary">
+        {t('holdings.priceAlias.help')}
+      </Text>
     </form>
   )
 }

@@ -18,20 +18,22 @@ export interface UpcomingDividendsQuery {
  * comptes-titres do not share a forecast, and it is forwarded only when set.
  */
 export function useUpcomingDividends(horizonDaysOrOptions: number | UpcomingDividendsQuery = 60) {
-  const horizonDays = typeof horizonDaysOrOptions === 'number'
-    ? horizonDaysOrOptions
-    : (horizonDaysOrOptions.horizonDays ?? 60)
-  const accountId = typeof horizonDaysOrOptions === 'number'
-    ? undefined
-    : horizonDaysOrOptions.accountId
+  const horizonDays =
+    typeof horizonDaysOrOptions === 'number'
+      ? horizonDaysOrOptions
+      : (horizonDaysOrOptions.horizonDays ?? 60)
+  const accountId =
+    typeof horizonDaysOrOptions === 'number' ? undefined : horizonDaysOrOptions.accountId
 
   return useQuery({
-    queryKey: accountId == null
-      ? ['dividends', 'upcoming', horizonDays]
-      : ['dividends', 'upcoming', horizonDays, accountId],
-    queryFn: () => accountId == null
-      ? dividendsApi.upcoming(horizonDays)
-      : dividendsApi.upcoming(horizonDays, accountId),
+    queryKey:
+      accountId == null
+        ? ['dividends', 'upcoming', horizonDays]
+        : ['dividends', 'upcoming', horizonDays, accountId],
+    queryFn: () =>
+      accountId == null
+        ? dividendsApi.upcoming(horizonDays)
+        : dividendsApi.upcoming(horizonDays, accountId),
     staleTime: QUERY_STALE_TIMES.budget,
   })
 }

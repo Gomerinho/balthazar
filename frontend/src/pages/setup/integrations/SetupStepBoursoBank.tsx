@@ -94,7 +94,13 @@ export function SetupStepBoursoBank() {
 
       <div className="flex flex-col gap-3">
         {phase === 'ko' ? (
-          <Button label={t('setup.bourso.retry')} variant="primary" isLoading={health.isPending} onClick={run} className="w-full" />
+          <Button
+            label={t('setup.bourso.retry')}
+            variant="primary"
+            isLoading={health.isPending}
+            onClick={run}
+            className="w-full"
+          />
         ) : (
           <Button
             label={t('setup.bourso.continue')}
@@ -104,7 +110,12 @@ export function SetupStepBoursoBank() {
             className="w-full"
           />
         )}
-        <Button label={t('setup.bourso.skip')} variant="secondary" onClick={proceed} className="w-full" />
+        <Button
+          label={t('setup.bourso.skip')}
+          variant="secondary"
+          onClick={proceed}
+          className="w-full"
+        />
       </div>
     </div>
   )

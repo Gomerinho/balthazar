@@ -9,8 +9,12 @@ export function SetupHeader({ title, children }: { title: string; children?: Rea
     <header className="flex flex-col items-center gap-3 text-center">
       {/* Focusable from code only: a flow that changes step in place (Enable Banking) moves the
           focus here, since the button that moved on is gone. */}
-      <h1 tabIndex={-1} className="text-3xl font-semibold tracking-tight text-balance sm:text-4xl">{title}</h1>
-      {children && <p className="max-w-lg text-base text-pretty text-muted-foreground">{children}</p>}
+      <h1 tabIndex={-1} className="text-3xl font-semibold tracking-tight text-balance sm:text-4xl">
+        {title}
+      </h1>
+      {children && (
+        <p className="max-w-lg text-base text-pretty text-muted-foreground">{children}</p>
+      )}
     </header>
   )
 }

@@ -594,10 +594,12 @@ impl ConnectionRemoval for SyncConnectionRemoval {
         match connection.kind {
             K::Lbp => connectors::lbp::lock_session(conn, member_id).await?,
             K::Degiro => {
-                crate::db::query("SELECT id FROM degiro_session WHERE member_id = $1 FOR UPDATE")
-                    .bind(member_id)
-                    .fetch_optional(conn)
-                    .await?;
+                crate::db::query(crate::db::sql!(
+                    "SELECT id FROM degiro_session WHERE member_id = $1 FOR UPDATE"
+                ))
+                .bind(member_id)
+                .fetch_optional(conn)
+                .await?;
             }
             K::Wallet => {
                 if let Ok(wallet_id) = connection.discriminator.parse::<i64>() {
@@ -605,24 +607,26 @@ impl ConnectionRemoval for SyncConnectionRemoval {
                 }
             }
             K::Wise => {
-                crate::db::query("SELECT id FROM wise_connection WHERE member_id = $1 FOR UPDATE")
-                    .bind(member_id)
-                    .fetch_optional(conn)
-                    .await?;
+                crate::db::query(crate::db::sql!(
+                    "SELECT id FROM wise_connection WHERE member_id = $1 FOR UPDATE"
+                ))
+                .bind(member_id)
+                .fetch_optional(conn)
+                .await?;
             }
             K::Simplefin => {
-                crate::db::query(
-                    "SELECT id FROM simplefin_connection WHERE member_id = $1 FOR UPDATE",
-                )
+                crate::db::query(crate::db::sql!(
+                    "SELECT id FROM simplefin_connection WHERE member_id = $1 FOR UPDATE"
+                ))
                 .bind(member_id)
                 .fetch_optional(conn)
                 .await?;
             }
             K::Exchange => {
-                crate::db::query(
+                crate::db::query(crate::db::sql!(
                     "SELECT id FROM crypto_exchange_session \
-                     WHERE exchange_type = $1 AND member_id = $2 FOR UPDATE",
-                )
+                     WHERE exchange_type = $1 AND member_id = $2 FOR UPDATE"
+                ))
                 .bind(&connection.discriminator)
                 .bind(member_id)
                 .fetch_all(conn)
@@ -651,9 +655,9 @@ impl ConnectionRemoval for SyncConnectionRemoval {
                 let Ok(wallet_id) = connection.discriminator.parse::<i64>() else {
                     return Ok(RemovedConnection::simple(false));
                 };
-                let exists: bool = crate::db::query_scalar(
-                    "SELECT EXISTS(SELECT 1 FROM wallet_address WHERE id = $1 AND member_id = $2)",
-                )
+                let exists: bool = crate::db::query_scalar(crate::db::sql!(
+                    "SELECT EXISTS(SELECT 1 FROM wallet_address WHERE id = $1 AND member_id = $2)"
+                ))
                 .bind(wallet_id)
                 .bind(member_id)
                 .fetch_one(&mut *conn)
@@ -714,19 +718,23 @@ impl ConnectionRemoval for SyncConnectionRemoval {
             K::Lbp => {
                 debug_assert!(lock.covers(K::Lbp));
                 connectors::lbp::forget_member(&state, member_id);
-                let rows = crate::db::query("DELETE FROM lbp_session WHERE member_id = $1")
-                    .bind(member_id)
-                    .execute(&mut *conn)
-                    .await?
-                    .rows_affected();
+                let rows = crate::db::query(crate::db::sql!(
+                    "DELETE FROM lbp_session WHERE member_id = $1"
+                ))
+                .bind(member_id)
+                .execute(&mut *conn)
+                .await?
+                .rows_affected();
                 rows > 0
             }
             K::Ibkr => {
-                let rows = crate::db::query("DELETE FROM ibkr_connection WHERE member_id = $1")
-                    .bind(member_id)
-                    .execute(&mut *conn)
-                    .await?
-                    .rows_affected();
+                let rows = crate::db::query(crate::db::sql!(
+                    "DELETE FROM ibkr_connection WHERE member_id = $1"
+                ))
+                .bind(member_id)
+                .execute(&mut *conn)
+                .await?
+                .rows_affected();
                 rows > 0
             }
             K::Simplefin => {
@@ -1058,10 +1066,10 @@ impl SecurityProfileRefresher for MarketSecurityProfiles {
         }
         let keys: Vec<&str> = upper.iter().map(String::as_str).collect();
         let known: HashMap<String, ProfileFreshness> =
-            match crate::db::query_as::<ProfileFreshness>(
+            match crate::db::query_as::<ProfileFreshness>(crate::db::sql!(
                 "SELECT ticker, status, refreshed_at, last_attempt_at, isin \
-             FROM security_profile WHERE ticker = ANY($1)",
-            )
+             FROM security_profile WHERE ticker = ANY($1)"
+            ))
             .bind(keys.as_slice())
             .fetch_all(db)
             .await
@@ -1248,14 +1256,14 @@ impl MarketSecurityProfiles {
                     // refreshed_at, asset_type, and slices while recording last_attempt_at.
                 }
                 Some(_) => {
-                    crate::db::query(
+                    crate::db::query(crate::db::sql!(
                         "UPDATE security_profile \
                             SET status = 'FAILED', \
                                 last_error = $2, \
                                 last_attempt_at = $3, \
                                 updated_at = $3 \
-                          WHERE ticker = $1 AND status <> 'OK'",
-                    )
+                          WHERE ticker = $1 AND status <> 'OK'"
+                    ))
                     .bind(upper)
                     .bind("rate limited")
                     .bind(now)
@@ -1270,7 +1278,7 @@ impl MarketSecurityProfiles {
         let preserving_ok = !resolved && existing_status == Some("OK");
         let mut tx = db.begin().await?;
         let profile_id: i64 = crate::db::query_scalar(
-            "INSERT INTO security_profile \
+            crate::db::sql!("INSERT INTO security_profile \
              (ticker, asset_type, isin, sector_key, country_key, source, as_of, status, last_error, \
               last_attempt_at, refreshed_at, ter_percent, distribution_policy, replication, domicile_country, \
               created_at, updated_at) \
@@ -1311,7 +1319,7 @@ impl MarketSecurityProfiles {
               replication = COALESCE(EXCLUDED.replication, security_profile.replication), \
               domicile_country = COALESCE(EXCLUDED.domicile_country, security_profile.domicile_country), \
               updated_at = EXCLUDED.updated_at \
-             RETURNING id",
+             RETURNING id"),
         )
         .bind(upper)
         .bind(&insight.asset_type)
@@ -1331,15 +1339,17 @@ impl MarketSecurityProfiles {
         .await?;
 
         if replace_slices {
-            crate::db::query("DELETE FROM security_composition_slice WHERE profile_id = $1")
-                .bind(profile_id)
-                .execute(&mut tx)
-                .await?;
+            crate::db::query(crate::db::sql!(
+                "DELETE FROM security_composition_slice WHERE profile_id = $1"
+            ))
+            .bind(profile_id)
+            .execute(&mut tx)
+            .await?;
             for (kind, label, percent) in &slices {
-                crate::db::query(
+                crate::db::query(crate::db::sql!(
                     "INSERT INTO security_composition_slice (profile_id, kind, label, percent) \
-                     VALUES ($1, $2, $3, $4)",
-                )
+                     VALUES ($1, $2, $3, $4)"
+                ))
                 .bind(profile_id)
                 .bind(*kind)
                 .bind(label)

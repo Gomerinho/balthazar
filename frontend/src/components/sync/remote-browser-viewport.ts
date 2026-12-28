@@ -6,7 +6,7 @@ function coarsePointer(): boolean {
 }
 
 /** The title bar's height: none on a phone, where every pixel goes to the remote page. */
-export function headerPx(): number {
+function headerPx(): number {
   return coarsePointer() ? 0 : HEADER_PX
 }
 
@@ -29,13 +29,16 @@ export function remoteViewport(): RemoteViewport {
   const root = document.documentElement
   return {
     width: Math.min(MAX_WIDTH, root.clientWidth || window.innerWidth),
-    height: Math.min(MAX_HEIGHT, Math.max(1, (root.clientHeight || window.innerHeight) - headerPx())),
+    height: Math.min(
+      MAX_HEIGHT,
+      Math.max(1, (root.clientHeight || window.innerHeight) - headerPx()),
+    ),
   }
 }
 
 /** The sidecar's `WIDTH_RANGE` / `HEIGHT_RANGE` upper bounds (`services/amex-auth/remote.py`). */
-export const MAX_WIDTH = 1920
-export const MAX_HEIGHT = 1200
+const MAX_WIDTH = 1920
+const MAX_HEIGHT = 1200
 
 /**
  * The remote size once the window changed. With a fine pointer (PC) it follows every change. With a

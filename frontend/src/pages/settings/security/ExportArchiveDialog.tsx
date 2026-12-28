@@ -9,7 +9,11 @@ import { DownloadSimple } from '@phosphor-icons/react'
 import { DialogActions, DialogLayout } from '@/components/shared/DialogForm'
 import { useExportArchive } from '@/features/export/hooks'
 import { useMfaStatus } from '@/features/mfa/hooks'
-import { archiveCodeKey, ARCHIVE_MIN_PASSPHRASE_CHARS, passphraseLength } from '@/features/setup/archive-import'
+import {
+  archiveCodeKey,
+  ARCHIVE_MIN_PASSPHRASE_CHARS,
+  passphraseLength,
+} from '@/features/setup/archive-import'
 import { formatSsoApiError } from '@/features/sso/errors'
 import { useSignInMethods } from '@/features/sso/hooks'
 import { formatApiError, getErrorCode, getErrorStatus } from '@/lib/errors'
@@ -74,13 +78,20 @@ function ExportArchiveForm({ resumed, close }: { resumed: boolean; close: () => 
   // Download is pressed.
   const tooShort = (attempted || length > 0) && length < ARCHIVE_MIN_PASSPHRASE_CHARS
   const mismatch = (attempted || confirmation.length > 0) && confirmation !== passphrase
-  const credentialsReady = !asksCredentials || (usesCode ? totpCode.length === 6 : password.length > 0)
-  const credentialsError = attempted && !credentialsReady
-    ? t(usesCode ? 'auth.mfaCodeMissing' : 'auth.passwordMissing')
-    : undefined
-  const canSubmit = length >= ARCHIVE_MIN_PASSPHRASE_CHARS && confirmation === passphrase && credentialsReady
+  const credentialsReady =
+    !asksCredentials || (usesCode ? totpCode.length === 6 : password.length > 0)
+  const credentialsError =
+    attempted && !credentialsReady
+      ? t(usesCode ? 'auth.mfaCodeMissing' : 'auth.passwordMissing')
+      : undefined
+  const canSubmit =
+    length >= ARCHIVE_MIN_PASSPHRASE_CHARS && confirmation === passphrase && credentialsReady
 
-  const frame = { title: t('settings.archive.title'), subtitle: t('settings.archive.description'), onClose: close }
+  const frame = {
+    title: t('settings.archive.title'),
+    subtitle: t('settings.archive.description'),
+    onClose: close,
+  }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -91,11 +102,14 @@ function ExportArchiveForm({ resumed, close }: { resumed: boolean; close: () => 
     }
     setError(null)
     try {
-      await exportMutation.mutateAsync({
-        passphrase,
-        // Password-less: the proof cookie minted through ReauthPanel authorizes the export.
-        ...(asksCredentials ? { reAuth: usesCode ? { totpCode } : { password } } : {}),
-      }, { onSuccess: close })
+      await exportMutation.mutateAsync(
+        {
+          passphrase,
+          // Password-less: the proof cookie minted through ReauthPanel authorizes the export.
+          ...(asksCredentials ? { reAuth: usesCode ? { totpCode } : { password } } : {}),
+        },
+        { onSuccess: close },
+      )
     } catch (err: unknown) {
       const status = getErrorStatus(err)
       const code = getErrorCode(err)
@@ -121,7 +135,12 @@ function ExportArchiveForm({ resumed, close }: { resumed: boolean; close: () => 
       </DialogLayout>
     )
   }
-  if (step === 'error') return <DialogLayout {...frame} error={formatSsoApiError(signInMethods.error, t)}>{null}</DialogLayout>
+  if (step === 'error')
+    return (
+      <DialogLayout {...frame} error={formatSsoApiError(signInMethods.error, t)}>
+        {null}
+      </DialogLayout>
+    )
   if (step === 'reauth') {
     return (
       <ReauthPanel
@@ -144,7 +163,12 @@ function ExportArchiveForm({ resumed, close }: { resumed: boolean; close: () => 
         error={error}
         footer={
           <DialogActions>
-            <Button label={t('common.cancel')} variant="secondary" onClick={close} className="picsou-touch-hit" />
+            <Button
+              label={t('common.cancel')}
+              variant="secondary"
+              onClick={close}
+              className="picsou-touch-hit"
+            />
             <Button
               type="submit"
               label={t('settings.archive.download')}
@@ -175,7 +199,11 @@ function ExportArchiveForm({ resumed, close }: { resumed: boolean; close: () => 
             autoCapitalize="none"
             hasSpellCheck={false}
             hasAutoFocus
-            status={tooShort ? { type: 'error', message: t('settings.archive.passphraseTooShort') } : undefined}
+            status={
+              tooShort
+                ? { type: 'error', message: t('settings.archive.passphraseTooShort') }
+                : undefined
+            }
           />
           <TextInput
             type={revealed ? 'text' : 'password'}
@@ -185,20 +213,30 @@ function ExportArchiveForm({ resumed, close }: { resumed: boolean; close: () => 
             autoComplete="new-password"
             autoCapitalize="none"
             hasSpellCheck={false}
-            status={mismatch ? { type: 'error', message: t('settings.archive.mismatch') } : undefined}
+            status={
+              mismatch ? { type: 'error', message: t('settings.archive.mismatch') } : undefined
+            }
           />
           {/* One switch for both fields: the member compares what they typed in each. */}
           <FieldToggle
-            label={revealed ? t('settings.archive.hidePassphrase') : t('settings.archive.showPassphrase')}
+            label={
+              revealed ? t('settings.archive.hidePassphrase') : t('settings.archive.showPassphrase')
+            }
             onClick={() => setRevealed((shown) => !shown)}
           />
         </div>
 
-        {asksCredentials && (usesCode ? (
-          <CodeField value={totpCode} onChange={setTotpCode} error={credentialsError} />
-        ) : (
-          <PasswordField label={t('settings.currentPassword')} value={password} onChange={setPassword} error={credentialsError} />
-        ))}
+        {asksCredentials &&
+          (usesCode ? (
+            <CodeField value={totpCode} onChange={setTotpCode} error={credentialsError} />
+          ) : (
+            <PasswordField
+              label={t('settings.currentPassword')}
+              value={password}
+              onChange={setPassword}
+              error={credentialsError}
+            />
+          ))}
       </DialogLayout>
     </form>
   )

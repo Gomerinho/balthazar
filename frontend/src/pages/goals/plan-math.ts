@@ -19,7 +19,7 @@ export function allocatedTotal(allocations: AllocationDraft[]): number {
 
 /** True when any checked holding still lacks a positive monthly amount. */
 export function hasIncompleteAllocations(allocations: AllocationDraft[]): boolean {
-  return allocations.some(a => draftAmount(a.amount) <= 0)
+  return allocations.some((a) => draftAmount(a.amount) <= 0)
 }
 
 /** Splits `total` equally across checked holdings, placing any rounding cent on the last row. */
@@ -63,7 +63,7 @@ export function planStatus(goal: GoalProgress, today: string): PlanStatus {
  * A plan that starts next year or ended last one still belongs on the page — it is a record the
  * member keeps — but it contributes nothing to what they are putting aside today.
  */
-export function isActiveThisMonth(goal: GoalProgress, today: string): boolean {
+function isActiveThisMonth(goal: GoalProgress, today: string): boolean {
   return planStatus(goal, today) === 'active'
 }
 
@@ -96,7 +96,7 @@ export function planSchedule(
  */
 export function monthlyContributions(plans: GoalProgress[], today: string): number {
   return plans
-    .filter(plan => isActiveThisMonth(plan, today))
+    .filter((plan) => isActiveThisMonth(plan, today))
     .reduce((sum, plan) => sum + (plan.monthlyAmount ?? 0), 0)
 }
 

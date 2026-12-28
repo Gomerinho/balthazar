@@ -10,7 +10,11 @@ import { Icon } from '@astryxdesign/core/Icon'
 import { Text } from '@astryxdesign/core/Text'
 import { CurrencyDisplay } from '@/components/shared/CurrencyDisplay'
 import { DialogActions, DialogForm, DialogLayout } from '@/components/shared/DialogForm'
-import { ASSET_GROUP_OF, ASSET_GROUP_ORDER, assetGroupLabelKey } from '@/features/accounts/asset-groups'
+import {
+  ASSET_GROUP_OF,
+  ASSET_GROUP_ORDER,
+  assetGroupLabelKey,
+} from '@/features/accounts/asset-groups'
 import { useExportAccountsXlsx } from '@/features/export/hooks'
 import { sheetLabels } from '@/features/export/labels'
 import { accountTypeLabelKey } from '@/lib/constants'
@@ -64,16 +68,26 @@ function ExportPicker({ accounts, onClose }: { accounts: Account[]; onClose: () 
         onClose={onClose}
         footer={
           <DialogActions>
-            <Button label={t('common.close')} variant="secondary" onClick={onClose} className="picsou-touch-hit" />
+            <Button
+              label={t('common.close')}
+              variant="secondary"
+              onClick={onClose}
+              className="picsou-touch-hit"
+            />
           </DialogActions>
         }
       >
-        <EmptyState title={t('accounts.export.empty')} icon={<Icon icon={DownloadSimple} />} isCompact />
+        <EmptyState
+          title={t('accounts.export.empty')}
+          icon={<Icon icon={DownloadSimple} />}
+          isCompact
+        />
       </DialogLayout>
     )
   }
 
-  const allState = selected.size === accounts.length ? true : selected.size === 0 ? false : 'indeterminate'
+  const allState =
+    selected.size === accounts.length ? true : selected.size === 0 ? false : 'indeterminate'
 
   function toggle(id: number) {
     setSelected((prev) => {
@@ -111,21 +125,35 @@ function ExportPicker({ accounts, onClose }: { accounts: Account[]; onClose: () 
       submitting={exportAccounts.isPending}
       error={error}
     >
-      <Text type="supporting" color="secondary">{t('accounts.export.description')}</Text>
+      <Text type="supporting" color="secondary">
+        {t('accounts.export.description')}
+      </Text>
       <CheckboxInput
         label={t('accounts.export.all')}
         description={t('accounts.export.selected', { count: selected.size })}
         value={allState}
         // A partial selection completes first, as a header checkbox does in any list.
-        onChange={() => setSelected(allState === true ? new Set() : new Set(accounts.map((a) => a.id)))}
+        onChange={() =>
+          setSelected(allState === true ? new Set() : new Set(accounts.map((a) => a.id)))
+        }
         // Gone as soon as one account is ticked again.
-        status={attempted && selected.size === 0 ? { type: 'error', message: t('accounts.export.noneSelected') } : undefined}
+        status={
+          attempted && selected.size === 0
+            ? { type: 'error', message: t('accounts.export.noneSelected') }
+            : undefined
+        }
       />
       {groups.map(({ group, accounts: groupAccounts }) => (
         // Plain rows rather than a CheckboxList: its rows tint once ticked, and every row starts
         // ticked here, which turned the whole list into one green block.
-        <section key={group} aria-labelledby={`export-group-${group}`} className="flex flex-col gap-1">
-          <Text type="label" id={`export-group-${group}`} color="secondary">{t(assetGroupLabelKey(group))}</Text>
+        <section
+          key={group}
+          aria-labelledby={`export-group-${group}`}
+          className="flex flex-col gap-1"
+        >
+          <Text type="label" id={`export-group-${group}`} color="secondary">
+            {t(assetGroupLabelKey(group))}
+          </Text>
           <ul className="divide-y divide-border">
             {groupAccounts.map((account) => (
               <li key={account.id} className="flex items-center justify-between gap-3 py-2">
@@ -137,7 +165,10 @@ function ExportPicker({ accounts, onClose }: { accounts: Account[]; onClose: () 
                   className="min-w-0"
                 />
                 {/* A balance, not a variation: never coloured, a debt included. */}
-                <CurrencyDisplay value={account.currentBalanceEur} className="shrink-0 text-sm tabular-nums" />
+                <CurrencyDisplay
+                  value={account.currentBalanceEur}
+                  className="shrink-0 text-sm tabular-nums"
+                />
               </li>
             ))}
           </ul>

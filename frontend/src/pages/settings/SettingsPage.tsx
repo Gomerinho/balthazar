@@ -30,7 +30,15 @@ const AdminSettingsSection = lazyWithRetry(() =>
 )
 
 /** A titled card around a section's block that brings no card of its own yet. */
-function SettingsCard({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
+function SettingsCard({
+  title,
+  hint,
+  children,
+}: {
+  title: string
+  hint?: string
+  children: ReactNode
+}) {
   return (
     <Card padding={5}>
       {/* What the section is for, behind the title's info icon rather than a line under it. */}
@@ -61,7 +69,11 @@ export function SettingsPage() {
   const install = !installed ? <InstallPicsouButton /> : undefined
   // A section returns where the member came from: the Budget for the AI it linked to, the list of
   // sections otherwise.
-  const backTo = resolveBackTarget('/settings', location.state, `${location.pathname}${location.search}`)
+  const backTo = resolveBackTarget(
+    '/settings',
+    location.state,
+    `${location.pathname}${location.search}`,
+  )
 
   return (
     <div>
@@ -69,7 +81,11 @@ export function SettingsPage() {
         <>
           <PageHeader
             title={t(shownSection.labelKey)}
-            back={{ to: backTo, label: backTo === '/settings' ? t('settings.title') : undefined, ignoreState: true }}
+            back={{
+              to: backTo,
+              label: backTo === '/settings' ? t('settings.title') : undefined,
+              ignoreState: true,
+            }}
           />
           <SectionContent section={shownSection.id} label={t(shownSection.labelKey)} />
         </>
@@ -95,7 +111,10 @@ function SectionContent({ section, label }: { section: SettingsSectionId; label:
       {section === 'profile' && (
         <>
           <AccountCard />
-          <SettingsCard title={t('settings.profile.title')} hint={t('settings.profile.description')}>
+          <SettingsCard
+            title={t('settings.profile.title')}
+            hint={t('settings.profile.description')}
+          >
             <ProfileSection />
           </SettingsCard>
         </>
@@ -118,7 +137,10 @@ function SectionContent({ section, label }: { section: SettingsSectionId; label:
 
       {section === 'system' && <SystemSection />}
 
-      {(section === 'members' || section === 'integrations' || section === 'ai' || section === 'diagnostics') && (
+      {(section === 'members' ||
+        section === 'integrations' ||
+        section === 'ai' ||
+        section === 'diagnostics') && (
         <Suspense fallback={<Skeleton height={240} />}>
           <AdminSettingsSection section={section} />
         </Suspense>

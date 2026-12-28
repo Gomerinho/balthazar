@@ -32,7 +32,10 @@ export function RulesCard() {
   const { data: rules, isLoading, isError, refetch } = useRules()
   const createRule = useCreateRule()
   const deleteRule = useDeleteRule()
-  const [form, setForm] = useState<{ open: boolean; editing: CategorizationRule | null }>({ open: false, editing: null })
+  const [form, setForm] = useState<{ open: boolean; editing: CategorizationRule | null }>({
+    open: false,
+    editing: null,
+  })
   const cardRef = useRef<HTMLDivElement>(null)
   // The preferences card above loads at the same time and grows from a short skeleton:
   // scrolling before it settled left the rules most of a screen below the window's top.
@@ -54,16 +57,26 @@ export function RulesCard() {
   const remove = (rule: CategorizationRule) =>
     deleteRule.mutateAsync(rule.id).then(
       () =>
-        toast.success(t('budget.rule.deleted', { pattern: readablePattern(rule.pattern, locale) }), {
-          duration: UNDO_TOAST_MS,
-          action: {
-            label: t('common.undo'),
-            onClick: () =>
-              void createRule
-                .mutateAsync({ matchType: rule.matchType, pattern: rule.pattern, categoryId: rule.categoryId, priority: rule.priority })
-                .catch((err: unknown) => toast.error(extractErrorMessage(err, t('common.error')))),
+        toast.success(
+          t('budget.rule.deleted', { pattern: readablePattern(rule.pattern, locale) }),
+          {
+            duration: UNDO_TOAST_MS,
+            action: {
+              label: t('common.undo'),
+              onClick: () =>
+                void createRule
+                  .mutateAsync({
+                    matchType: rule.matchType,
+                    pattern: rule.pattern,
+                    categoryId: rule.categoryId,
+                    priority: rule.priority,
+                  })
+                  .catch((err: unknown) =>
+                    toast.error(extractErrorMessage(err, t('common.error'))),
+                  ),
+            },
           },
-        }),
+        ),
       (err: unknown) => toast.error(extractErrorMessage(err, t('common.error'))),
     )
 
@@ -85,7 +98,9 @@ export function RulesCard() {
         }
       />
       {isLoading && <Skeleton height={120} />}
-      {!isLoading && isError && !rules && <ErrorState message={t('budget.rule.error')} onRetry={() => void refetch()} />}
+      {!isLoading && isError && !rules && (
+        <ErrorState message={t('budget.rule.error')} onRetry={() => void refetch()} />
+      )}
       {rules && count === 0 && <Text color="secondary">{t('budget.rule.empty')}</Text>}
       {rules && count > 0 && (
         <List edge="outset" hasDividers>
@@ -108,9 +123,18 @@ export function RulesCard() {
                   <MoreMenu
                     label={t('common.actionsFor', { name: text })}
                     items={[
-                      { label: t('common.edit'), icon: <Icon icon={PencilSimple} />, onClick: () => setForm({ open: true, editing: rule }) },
+                      {
+                        label: t('common.edit'),
+                        icon: <Icon icon={PencilSimple} />,
+                        onClick: () => setForm({ open: true, editing: rule }),
+                      },
                       { type: 'divider' as const },
-                      { label: t('common.delete'), icon: <Icon icon={Trash} />, variant: 'destructive' as const, onClick: () => void remove(rule) },
+                      {
+                        label: t('common.delete'),
+                        icon: <Icon icon={Trash} />,
+                        variant: 'destructive' as const,
+                        onClick: () => void remove(rule),
+                      },
                     ]}
                     size="sm"
                     alignment="end"
@@ -125,7 +149,11 @@ export function RulesCard() {
 
       {/* The card owns the dialog: an Astryx dialog draws where it is mounted, and a row's menu
           closes as the dialog opens. */}
-      <RuleForm open={form.open} onOpenChange={(open) => setForm((f) => ({ ...f, open }))} editing={form.editing} />
+      <RuleForm
+        open={form.open}
+        onOpenChange={(open) => setForm((f) => ({ ...f, open }))}
+        editing={form.editing}
+      />
     </Card>
   )
 }

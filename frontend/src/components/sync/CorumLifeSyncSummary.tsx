@@ -7,7 +7,10 @@ import { useAllAccounts } from '@/features/accounts/hooks'
  * The life-insurance (assurance-vie) accounts the last CORUM sync wrote, with their balance,
  * and the contracts it wrote nowhere (`ambiguous`), which are a warning, never a success.
  */
-export function CorumLifeSyncSummary({ completedAt, ambiguous = 0 }: {
+export function CorumLifeSyncSummary({
+  completedAt,
+  ambiguous = 0,
+}: {
   completedAt?: string | null
   ambiguous?: number
 }) {
@@ -23,19 +26,26 @@ export function CorumLifeSyncSummary({ completedAt, ambiguous = 0 }: {
     <div className="mt-2 space-y-1 text-sm" data-testid="corum-life-sync-summary">
       {run.length > 0 && (
         <>
-          <p className="text-[var(--color-text-success)]">{t('sync.corum.life.synced', { count: run.length })}</p>
+          <p className="text-[var(--color-text-success)]">
+            {t('sync.corum.life.synced', { count: run.length })}
+          </p>
           <ul className="space-y-0.5">
-            {run.map(account => (
+            {run.map((account) => (
               <li key={account.id} className="flex justify-between gap-3">
                 <span className="text-muted-foreground">{account.name}</span>
-                <CurrencyDisplay value={account.currentBalanceEur} className="font-medium text-foreground" />
+                <CurrencyDisplay
+                  value={account.currentBalanceEur}
+                  className="font-medium text-foreground"
+                />
               </li>
             ))}
           </ul>
         </>
       )}
       {ambiguous > 0 && (
-        <p className="text-muted-foreground">{t('sync.corum.life.ambiguous', { count: ambiguous })}</p>
+        <p className="text-muted-foreground">
+          {t('sync.corum.life.ambiguous', { count: ambiguous })}
+        </p>
       )}
     </div>
   )

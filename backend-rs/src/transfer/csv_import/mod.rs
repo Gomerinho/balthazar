@@ -413,10 +413,10 @@ async fn import_cash(
     let mut tx = state.db.begin().await?;
     let mut to_save = match range {
         Some((from, to)) => {
-            let held = crate::db::query_as::<(NaiveDate, Decimal, String)>(
+            let held = crate::db::query_as::<(NaiveDate, Decimal, String)>(crate::db::sql!(
                 "SELECT date, amount, description FROM \"transaction\" \
-                 WHERE account_id = $1 AND date BETWEEN $2 AND $3 ORDER BY date, id",
-            )
+                 WHERE account_id = $1 AND date BETWEEN $2 AND $3 ORDER BY date, id"
+            ))
             .bind(account.id)
             .bind(from)
             .bind(to)

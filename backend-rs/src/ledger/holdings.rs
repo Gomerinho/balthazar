@@ -58,9 +58,9 @@ pub async fn account_ids_with_holdings<'e>(
     if account_ids.is_empty() {
         return Ok(HashSet::new());
     }
-    let ids: Vec<i64> = crate::db::query_scalar(
-        "SELECT DISTINCT h.account_id FROM account_holding h WHERE h.account_id = ANY($1)",
-    )
+    let ids: Vec<i64> = crate::db::query_scalar(db::sql!(
+        "SELECT DISTINCT h.account_id FROM account_holding h WHERE h.account_id = ANY($1)"
+    ))
     .bind(account_ids)
     .fetch_all(db)
     .await?;
@@ -130,9 +130,9 @@ pub async fn exists_for_readable_account<'e>(
     member_id: i64,
 ) -> sqlx::Result<bool> {
     crate::db::query_scalar(
-        "SELECT EXISTS(SELECT 1 FROM account_holding h JOIN account a ON a.id = h.account_id \
+        db::sql!("SELECT EXISTS(SELECT 1 FROM account_holding h JOIN account a ON a.id = h.account_id \
          WHERE h.account_id = $1 AND a.deleted_at IS NULL AND (a.member_id = $2 OR EXISTS (SELECT 1 FROM account_ownership o \
-         WHERE o.account_id = $1 AND o.member_id = $2)))",
+         WHERE o.account_id = $1 AND o.member_id = $2)))"),
     )
     .bind(account_id)
     .bind(member_id)
@@ -165,14 +165,14 @@ pub async fn distinct_tickers<'e>(
 /// (providers::NEVER_MARKET_PRICED and synced Linxea contracts): their fund codes are quoted
 /// nowhere. Their ISINs stay in distinct_isins, whose history the holding chart shows.
 pub async fn distinct_market_priced_tickers<'e>(db: impl DbExec<'e>) -> sqlx::Result<Vec<String>> {
-    crate::db::query_scalar(
+    crate::db::query_scalar(db::sql!(
         "SELECT DISTINCT h.ticker FROM account_holding h JOIN account a ON a.id = h.account_id \
          WHERE h.ticker IS NOT NULL AND a.deleted_at IS NULL \
          AND (a.provider IS NULL OR NOT (a.provider = ANY($1))) \
          AND (a.is_manual = true OR a.external_account_id IS NULL \
               OR SUBSTR(a.external_account_id, 1, LENGTH($2)) <> $2) \
-         ORDER BY h.ticker",
-    )
+         ORDER BY h.ticker"
+    ))
     .bind(super::providers::NEVER_MARKET_PRICED)
     .bind(super::model::LINXEA_EXTERNAL_ID_PREFIX)
     .fetch_all(db)
@@ -181,11 +181,11 @@ pub async fn distinct_market_priced_tickers<'e>(db: impl DbExec<'e>) -> sqlx::Re
 
 /// Distinct ISINs held on live non-crypto accounts: the lines priced by ISIN (#701).
 pub async fn distinct_isins<'e>(db: impl DbExec<'e>) -> sqlx::Result<Vec<String>> {
-    crate::db::query_scalar(
+    crate::db::query_scalar(db::sql!(
         "SELECT DISTINCT h.isin FROM account_holding h JOIN account a ON a.id = h.account_id \
          WHERE h.isin IS NOT NULL AND a.deleted_at IS NULL AND a.type <> $1::account_type \
-         ORDER BY h.isin",
-    )
+         ORDER BY h.isin"
+    ))
     .bind(AccountType::Crypto)
     .fetch_all(db)
     .await
@@ -194,12 +194,12 @@ pub async fn distinct_isins<'e>(db: impl DbExec<'e>) -> sqlx::Result<Vec<String>
 /// The ISIN of every held ticker, upper-cased, outside crypto accounts.
 pub async fn isins_by_ticker<'e>(db: impl DbExec<'e>) -> sqlx::Result<HashMap<String, String>> {
     // Two listings of one ticker: the last ISIN in order, the same one on every pass.
-    let rows: Vec<(String, String)> = db::query_as(
+    let rows: Vec<(String, String)> = db::query_as(db::sql!(
         "SELECT DISTINCT UPPER(TRIM(h.ticker)), h.isin FROM account_holding h \
          JOIN account a ON a.id = h.account_id \
          WHERE h.isin IS NOT NULL AND a.deleted_at IS NULL AND a.type <> $1::account_type \
-         ORDER BY h.isin",
-    )
+         ORDER BY h.isin"
+    ))
     .bind(AccountType::Crypto)
     .fetch_all(db)
     .await?;
@@ -216,12 +216,12 @@ pub async fn record_ticker_isin<'e>(
     isin: &str,
     now: DateTime<Utc>,
 ) -> sqlx::Result<()> {
-    crate::db::query(
+    crate::db::query(db::sql!(
         "INSERT INTO security_profile (ticker, asset_type, isin, status, created_at, updated_at) \
          VALUES ($1, 'UNKNOWN', $2, 'NEVER_FETCHED', $3, $3) \
          ON CONFLICT (ticker) DO UPDATE SET isin = EXCLUDED.isin, updated_at = EXCLUDED.updated_at \
-         WHERE security_profile.isin IS NULL",
-    )
+         WHERE security_profile.isin IS NULL"
+    ))
     .bind(ticker.to_uppercase())
     .bind(isin)
     .bind(now)
@@ -330,13 +330,13 @@ pub async fn update<'e>(
 }
 
 pub async fn delete_by_account<'e>(db: impl DbExec<'e>, account_id: i64) -> sqlx::Result<u64> {
-    Ok(
-        crate::db::query("DELETE FROM account_holding WHERE account_id = $1")
-            .bind(account_id)
-            .execute(db)
-            .await?
-            .rows_affected(),
-    )
+    Ok(crate::db::query(db::sql!(
+        "DELETE FROM account_holding WHERE account_id = $1"
+    ))
+    .bind(account_id)
+    .execute(db)
+    .await?
+    .rows_affected())
 }
 
 pub async fn delete_by_account_except<'e>(
@@ -344,9 +344,9 @@ pub async fn delete_by_account_except<'e>(
     account_id: i64,
     keep_tickers: &[String],
 ) -> sqlx::Result<u64> {
-    Ok(crate::db::query(
-        "DELETE FROM account_holding WHERE account_id = $1 AND NOT (ticker = ANY($2))",
-    )
+    Ok(crate::db::query(db::sql!(
+        "DELETE FROM account_holding WHERE account_id = $1 AND NOT (ticker = ANY($2))"
+    ))
     .bind(account_id)
     .bind(keep_tickers)
     .execute(db)
@@ -359,9 +359,9 @@ pub async fn delete_by_accounts_and_tickers<'e>(
     account_ids: &[i64],
     tickers: &[String],
 ) -> sqlx::Result<u64> {
-    Ok(crate::db::query(
-        "DELETE FROM account_holding WHERE account_id = ANY($1) AND ticker = ANY($2)",
-    )
+    Ok(crate::db::query(db::sql!(
+        "DELETE FROM account_holding WHERE account_id = ANY($1) AND ticker = ANY($2)"
+    ))
     .bind(account_ids)
     .bind(tickers)
     .execute(db)

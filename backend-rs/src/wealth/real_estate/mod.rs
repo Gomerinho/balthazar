@@ -222,9 +222,9 @@ impl PropertyDetails {
         let paper = ids_for(AccountType::Scpi);
         if !paper.is_empty() {
             for row in crate::db::query_as::<ScpiPosition>(
-                "SELECT s.account_id, s.management_company, s.share_count, s.withdrawal_price_eur, \
+                crate::db::sql!("SELECT s.account_id, s.management_company, s.share_count, s.withdrawal_price_eur, \
                  s.subscription_price_eur, s.valuation_status FROM scpi_position s \
-                 JOIN account a ON a.id = s.account_id AND a.member_id = s.member_id WHERE s.account_id = ANY($1)",
+                 JOIN account a ON a.id = s.account_id AND a.member_id = s.member_id WHERE s.account_id = ANY($1)"),
             ).bind(&paper).fetch_all(&mut *conn).await? {
                 details.positions.insert(row.account_id, row);
             }
@@ -234,12 +234,12 @@ impl PropertyDetails {
             // Start from account so a valuation without metadata (and vice versa)
             // survives. One round trip also covers a portfolio with just one home.
             for row in crate::db::query_as::<Metadata>(
-                "SELECT a.id AS account_id, m.purchase_price, m.agency_fees, m.notary_fees, \
+                crate::db::sql!("SELECT a.id AS account_id, m.purchase_price, m.agency_fees, m.notary_fees, \
                  m.works_cost, m.property_type, m.category, m.city, m.surface_area, m.rental_income, \
                  m.valuation_mode, v.valued_at, v.confidence FROM account a \
                  LEFT JOIN real_estate_metadata m ON m.account_id = a.id \
                  LEFT JOIN property_valuation v ON v.id = (SELECT p.id FROM property_valuation p \
-                 WHERE p.account_id = a.id ORDER BY p.valued_at DESC LIMIT 1) WHERE a.id = ANY($1)",
+                 WHERE p.account_id = a.id ORDER BY p.valued_at DESC LIMIT 1) WHERE a.id = ANY($1)"),
             ).bind(&direct).fetch_all(&mut *conn).await? {
                 details.metadata.insert(row.account_id, row);
             }
@@ -473,8 +473,8 @@ pub async fn valuations(
     let mut conn = state.db.pool_handle();
     access::require_readable(&mut conn, account_id, auth.member_id).await?;
     let rows = crate::db::query_as::<ValuationHistoryEntry>(
-        "SELECT valued_at, estimated_value, low_value, high_value, price_per_sqm, provider, confidence, \
-         sample_size, source_year FROM property_valuation WHERE account_id = $1 ORDER BY valued_at DESC",
+        crate::db::sql!("SELECT valued_at, estimated_value, low_value, high_value, price_per_sqm, provider, confidence, \
+         sample_size, source_year FROM property_valuation WHERE account_id = $1 ORDER BY valued_at DESC"),
     )
     .bind(account_id)
     .fetch_all(&mut conn)

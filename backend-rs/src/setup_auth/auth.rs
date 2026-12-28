@@ -594,12 +594,13 @@ pub async fn change_username(
     let verified_series = verified_series_for(&state, &headers, &user).await?;
     let persistent_device = verified_series.is_some();
     let mut tx = state.db.begin().await?;
-    let old_username: String =
-        crate::db::query_scalar("SELECT username FROM app_user WHERE id = $1 FOR UPDATE")
-            .bind(user.id)
-            .fetch_optional(&mut tx)
-            .await?
-            .ok_or(AppError::BadCredentials)?;
+    let old_username: String = crate::db::query_scalar(crate::db::sql!(
+        "SELECT username FROM app_user WHERE id = $1 FOR UPDATE"
+    ))
+    .bind(user.id)
+    .fetch_optional(&mut tx)
+    .await?
+    .ok_or(AppError::BadCredentials)?;
     if new_username == old_username {
         return Ok(axum::Json(UsernameResponse {
             username: old_username,
@@ -611,24 +612,26 @@ pub async fn change_username(
             Problem::with_detail(StatusCode::CONFLICT, "Username already taken").into_response(),
         );
     }
-    crate::db::query("UPDATE app_user SET username = $1, updated_at = $3 WHERE id = $2")
-        .bind(&new_username)
-        .bind(user.id)
-        .bind(state.clock.now())
-        .execute(&mut tx)
-        .await?;
+    crate::db::query(crate::db::sql!(
+        "UPDATE app_user SET username = $1, updated_at = $3 WHERE id = $2"
+    ))
+    .bind(&new_username)
+    .bind(user.id)
+    .bind(state.clock.now())
+    .execute(&mut tx)
+    .await?;
     // Clear any stale rows orphaned under the freed username before reassigning this user's rows.
     crate::identity::oauth::apps::forget_principal(&mut tx.as_handle(), &new_username).await?;
-    crate::db::query(
-        "UPDATE oauth2_authorization SET principal_name = $1 WHERE principal_name = $2",
-    )
+    crate::db::query(crate::db::sql!(
+        "UPDATE oauth2_authorization SET principal_name = $1 WHERE principal_name = $2"
+    ))
     .bind(&new_username)
     .bind(&old_username)
     .execute(&mut tx)
     .await?;
-    crate::db::query(
-        "UPDATE oauth2_authorization_consent SET principal_name = $1 WHERE principal_name = $2",
-    )
+    crate::db::query(crate::db::sql!(
+        "UPDATE oauth2_authorization_consent SET principal_name = $1 WHERE principal_name = $2"
+    ))
     .bind(&new_username)
     .bind(&old_username)
     .execute(&mut tx)
@@ -707,17 +710,17 @@ pub async fn change_password(
     let hash = password::hash(&req.new_password.unwrap_or_default()).await?;
     let mut tx = state.db.begin().await?;
     user.token_version = crate::db::query_scalar(
-        "UPDATE app_user SET password_hash = $1, token_version = token_version + 1, updated_at = $3 \
-         WHERE id = $2 RETURNING token_version",
+        crate::db::sql!("UPDATE app_user SET password_hash = $1, token_version = token_version + 1, updated_at = $3 \
+         WHERE id = $2 RETURNING token_version"),
     )
     .bind(&hash)
     .bind(user.id)
     .bind(state.clock.now())
     .fetch_one(&mut tx)
     .await?;
-    crate::db::query(
-        "UPDATE persistent_session SET revoked_at = $1 WHERE user_id = $2 AND revoked_at IS NULL",
-    )
+    crate::db::query(crate::db::sql!(
+        "UPDATE persistent_session SET revoked_at = $1 WHERE user_id = $2 AND revoked_at IS NULL"
+    ))
     .bind(state.clock.now())
     .bind(user.id)
     .execute(&mut tx)
@@ -820,17 +823,17 @@ pub async fn complete_invitation_on(
     now: DateTime<Utc>,
 ) -> Result<(), sqlx::Error> {
     crate::db::query(
-        "UPDATE app_user SET password_hash = $1, activation_token = NULL, activation_token_expires = NULL, \
-         is_activated = true, acknowledged_warning = true, token_version = token_version + 1, updated_at = $3 WHERE id = $2",
+        crate::db::sql!("UPDATE app_user SET password_hash = $1, activation_token = NULL, activation_token_expires = NULL, \
+         is_activated = true, acknowledged_warning = true, token_version = token_version + 1, updated_at = $3 WHERE id = $2"),
     )
     .bind(hash)
     .bind(user_id)
     .bind(now)
     .execute(&mut *tx)
     .await?;
-    crate::db::query(
-        "UPDATE persistent_session SET revoked_at = $1 WHERE user_id = $2 AND revoked_at IS NULL",
-    )
+    crate::db::query(crate::db::sql!(
+        "UPDATE persistent_session SET revoked_at = $1 WHERE user_id = $2 AND revoked_at IS NULL"
+    ))
     .bind(now)
     .bind(user_id)
     .execute(&mut *tx)

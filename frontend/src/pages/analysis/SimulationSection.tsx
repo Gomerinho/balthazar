@@ -56,13 +56,17 @@ function shockPercent(value: number): string {
 function describeShocks(scenario: Scenario, t: TFunction, locale: string): string | null {
   const parts = [
     ...SHOCK_CLASSES.filter((cls) => (scenario.shocks[cls] ?? 0) !== 0).map((cls) =>
-      t(`analysis.simulation.shockPart.${cls}`, { percent: shockPercent(scenario.shocks[cls] ?? 0) }),
+      t(`analysis.simulation.shockPart.${cls}`, {
+        percent: shockPercent(scenario.shocks[cls] ?? 0),
+      }),
     ),
     ...(scenario.incomeLossMonths > 0
       ? [t('analysis.simulation.shockPart.incomeLoss', { count: scenario.incomeLossMonths })]
       : []),
   ]
-  return parts.length === 0 ? null : new Intl.ListFormat(locale, { type: 'conjunction' }).format(parts)
+  return parts.length === 0
+    ? null
+    : new Intl.ListFormat(locale, { type: 'conjunction' }).format(parts)
 }
 
 function capitalized(text: string, locale: string): string {
@@ -105,13 +109,22 @@ function ImpactTable({ rows, nameHeader }: { rows: ImpactRow[]; nameHeader: stri
       <thead>
         <tr>
           <th scope="col" className="pb-2 text-left font-normal">
-            <Text type="supporting" color="secondary">{nameHeader}</Text>
+            <Text type="supporting" color="secondary">
+              {nameHeader}
+            </Text>
           </th>
-          <th scope="col" className="hidden whitespace-nowrap pb-2 pl-2 text-right font-normal sm:table-cell">
-            <Text type="supporting" color="secondary">{t('analysis.simulation.table.today')}</Text>
+          <th
+            scope="col"
+            className="hidden pb-2 pl-2 text-right font-normal whitespace-nowrap sm:table-cell"
+          >
+            <Text type="supporting" color="secondary">
+              {t('analysis.simulation.table.today')}
+            </Text>
           </th>
-          <th scope="col" className="whitespace-nowrap pb-2 pl-2 text-right font-normal">
-            <Text type="supporting" color="secondary">{t('analysis.simulation.table.after')}</Text>
+          <th scope="col" className="pb-2 pl-2 text-right font-normal whitespace-nowrap">
+            <Text type="supporting" color="secondary">
+              {t('analysis.simulation.table.after')}
+            </Text>
           </th>
         </tr>
       </thead>
@@ -131,11 +144,15 @@ function ImpactTable({ rows, nameHeader }: { rows: ImpactRow[]; nameHeader: stri
                 </span>
               </th>
               <td className="hidden py-2 pl-2 text-right align-top sm:table-cell">
-                <Text color="secondary" hasTabularNumbers>{whole(row.beforeEur)}</Text>
+                <Text color="secondary" hasTabularNumbers>
+                  {whole(row.beforeEur)}
+                </Text>
               </td>
               <td className="py-2 pl-2 text-right align-top">
                 <span className="flex flex-col items-end">
-                  <Text weight="medium" hasTabularNumbers>{whole(row.afterEur)}</Text>
+                  <Text weight="medium" hasTabularNumbers>
+                    {whole(row.afterEur)}
+                  </Text>
                   {change !== 0 && (
                     <Text type="supporting" hasTabularNumbers>
                       <span className={signedAmountClass(change)}>
@@ -169,7 +186,10 @@ function goalSentence(goal: GoalImpact, t: TFunction, month: (ym: string) => str
   }
   return goal.slipMonths === 0
     ? t('analysis.simulation.goalStatus.same', { month: month(goal.beforeMonth) })
-    : t('analysis.simulation.goalStatus.slipped', { before: month(goal.beforeMonth), after: month(goal.afterMonth) })
+    : t('analysis.simulation.goalStatus.slipped', {
+        before: month(goal.beforeMonth),
+        after: month(goal.afterMonth),
+      })
 }
 
 function GoalsCard({ goals }: { goals: GoalImpact[] }) {
@@ -191,11 +211,16 @@ function GoalsCard({ goals }: { goals: GoalImpact[] }) {
               className="flex flex-col gap-1 border-b border-border py-3 first:pt-0 last:border-b-0 last:pb-0"
             >
               <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-                <Text weight="medium" className="min-w-0">{goal.name}</Text>
+                <Text weight="medium" className="min-w-0">
+                  {goal.name}
+                </Text>
                 {/* A goal pushed back is a delay to watch, not a failure: the warning badge, the theme's
                     grey under the One Voice rule, never red. */}
                 {goal.slipMonths != null && goal.slipMonths > 0 && (
-                  <Badge variant="warning" label={t('analysis.simulation.slip', { count: goal.slipMonths })} />
+                  <Badge
+                    variant="warning"
+                    label={t('analysis.simulation.slip', { count: goal.slipMonths })}
+                  />
                 )}
               </div>
               <Text color="secondary">{goalSentence(goal, t, month)}</Text>
@@ -242,7 +267,9 @@ function Conclusion({
   const signedChange = `${change > 0 ? '+' : ''}${whole(change)}`
   // A share of a net worth at or below zero says nothing: the change keeps the amount alone.
   const changeText =
-    beforeEur > 0 ? `${signedChange} (${formatPercent((change / beforeEur) * 100, { signed: true })})` : signedChange
+    beforeEur > 0
+      ? `${signedChange} (${formatPercent((change / beforeEur) * 100, { signed: true })})`
+      : signedChange
 
   const rate = formatPercent(assumptions.annualReturnPercent)
   const monthly = whole(assumptions.monthlySavingsEur)
@@ -252,7 +279,10 @@ function Conclusion({
       : result.recoveryMonths == null
         ? t('analysis.simulation.recovery.never', { years: MAX_MONTHS / 12 })
         : assumptions.monthlySavingsEur <= 0
-          ? t('analysis.simulation.recovery.returnOnly', { rate, duration: duration(result.recoveryMonths, t) })
+          ? t('analysis.simulation.recovery.returnOnly', {
+              rate,
+              duration: duration(result.recoveryMonths, t),
+            })
           : scenario.incomeLossMonths > 0
             ? t('analysis.simulation.recovery.paused', {
                 count: scenario.incomeLossMonths,
@@ -260,7 +290,11 @@ function Conclusion({
                 rate,
                 duration: duration(result.recoveryMonths, t),
               })
-            : t('analysis.simulation.recovery.savings', { monthly, rate, duration: duration(result.recoveryMonths, t) })
+            : t('analysis.simulation.recovery.savings', {
+                monthly,
+                rate,
+                duration: duration(result.recoveryMonths, t),
+              })
 
   return (
     <FactTable label={t('analysis.simulation.facts.label')}>
@@ -314,21 +348,29 @@ export function SimulationSection({
   // A failed query must not pass for an empty answer: no goals, no return, no expenses.
   const failed = queries.filter((q) => q.isError)
 
-  const defaults = useMemo<Assumptions>(() => ({
-    annualReturnPercent:
-      projection.data?.scenarios.find((s) => s.key === 'REFERENCE')?.annualPercent ?? 0,
-    monthlySavingsEur: projection.data?.monthlyInflowEur ?? 0,
-    monthlyExpensesEur: targets.data?.monthlyEssentialExpenses ?? 0,
-  }), [projection.data, targets.data])
+  const defaults = useMemo<Assumptions>(
+    () => ({
+      annualReturnPercent:
+        projection.data?.scenarios.find((s) => s.key === 'REFERENCE')?.annualPercent ?? 0,
+      monthlySavingsEur: projection.data?.monthlyInflowEur ?? 0,
+      monthlyExpensesEur: targets.data?.monthlyEssentialExpenses ?? 0,
+    }),
+    [projection.data, targets.data],
+  )
 
   // An invalid custom field shows no result rather than a figure computed from half the input.
   const active = useMemo(() => {
     if (presetId === CUSTOM) return parseDraft(draft, defaults)
-    return { scenario: (PRESETS.find((p) => p.id === presetId) ?? PRESETS[0]).scenario, assumptions: defaults }
+    return {
+      scenario: (PRESETS.find((p) => p.id === presetId) ?? PRESETS[0]).scenario,
+      assumptions: defaults,
+    }
   }, [presetId, draft, defaults])
 
   const result = useMemo(
-    () => active && simulate(pyramid, goals.data ?? [], active.scenario, active.assumptions, toLocalIsoDate()),
+    () =>
+      active &&
+      simulate(pyramid, goals.data ?? [], active.scenario, active.assumptions, toLocalIsoDate()),
     [pyramid, goals.data, active],
   )
 
@@ -345,7 +387,8 @@ export function SimulationSection({
   // pyramid leaves out other loans, cards and money lent to relatives, so the tab used to open on
   // a figure the member had never seen. A market shock does not move those, so they are carried
   // over unchanged as a row of their own and both tables still add up to the sentence.
-  const restEur = result && dashboard.data ? round2(dashboard.data.totalNetWorth - result.beforeEur) : 0
+  const restEur =
+    result && dashboard.data ? round2(dashboard.data.totalNetWorth - result.beforeEur) : 0
   const hasRest = Math.abs(restEur) >= 0.5
 
   const options: SelectorOptionType[] = [
@@ -363,7 +406,11 @@ export function SimulationSection({
       }),
     })),
     { type: 'divider' as const },
-    { value: CUSTOM, label: t('analysis.simulation.presets.custom'), description: t('analysis.simulation.customDescription') },
+    {
+      value: CUSTOM,
+      label: t('analysis.simulation.presets.custom'),
+      description: t('analysis.simulation.customDescription'),
+    },
   ]
 
   const applied = active ? describeShocks(active.scenario, t, locale) : null
@@ -376,9 +423,25 @@ export function SimulationSection({
           beforeEur: c.beforeEur,
           afterEur: c.afterEur,
         })),
-        ...(hasRest ? [{ key: 'rest', label: t('analysis.simulation.rows.rest'), beforeEur: restEur, afterEur: restEur }] : []),
+        ...(hasRest
+          ? [
+              {
+                key: 'rest',
+                label: t('analysis.simulation.rows.rest'),
+                beforeEur: restEur,
+                afterEur: restEur,
+              },
+            ]
+          : []),
         ...(result.incomeLossEur > 0
-          ? [{ key: 'incomeLoss', label: t('analysis.simulation.rows.incomeLoss'), beforeEur: 0, afterEur: -result.incomeLossEur }]
+          ? [
+              {
+                key: 'incomeLoss',
+                label: t('analysis.simulation.rows.incomeLoss'),
+                beforeEur: 0,
+                afterEur: -result.incomeLossEur,
+              },
+            ]
           : []),
       ]
     : []
@@ -387,19 +450,37 @@ export function SimulationSection({
     ? [
         ...accountRows.map((row) => ({
           key: `${row.kind}-${row.accountId ?? ''}`,
-          label: row.kind === 'account' ? row.name ?? '' : t(`analysis.simulation.rows.${row.kind}`),
+          label:
+            row.kind === 'account' ? (row.name ?? '') : t(`analysis.simulation.rows.${row.kind}`),
           beforeEur: row.beforeEur,
           afterEur: row.afterEur,
         })),
-        ...(hasRest ? [{ key: 'rest', label: t('analysis.simulation.rows.rest'), beforeEur: restEur, afterEur: restEur }] : []),
+        ...(hasRest
+          ? [
+              {
+                key: 'rest',
+                label: t('analysis.simulation.rows.rest'),
+                beforeEur: restEur,
+                afterEur: restEur,
+              },
+            ]
+          : []),
         // Last in both tables, so each one reads down to the sentence's total.
         ...(result.incomeLossEur > 0
-          ? [{ key: 'incomeLoss', label: t('analysis.simulation.rows.incomeLoss'), beforeEur: 0, afterEur: -result.incomeLossEur }]
+          ? [
+              {
+                key: 'incomeLoss',
+                label: t('analysis.simulation.rows.incomeLoss'),
+                beforeEur: 0,
+                afterEur: -result.incomeLossEur,
+              },
+            ]
           : []),
       ]
     : []
 
-  const showResult = !loading && failed.length === 0 && active != null && result != null && !expensesMissing
+  const showResult =
+    !loading && failed.length === 0 && active != null && result != null && !expensesMissing
 
   return (
     <div className="flex flex-col gap-4">
@@ -435,7 +516,10 @@ export function SimulationSection({
             {loading ? (
               <Skeleton height={56} />
             ) : failed.length > 0 ? (
-              <ErrorState title={t('analysis.error')} onRetry={() => failed.forEach((q) => void q.refetch())} />
+              <ErrorState
+                title={t('analysis.error')}
+                onRetry={() => failed.forEach((q) => void q.refetch())}
+              />
             ) : active == null ? (
               <Text color="secondary">{t('analysis.simulation.custom.invalid')}</Text>
             ) : expensesMissing ? (
@@ -481,14 +565,20 @@ export function SimulationSection({
                   size="sm"
                 >
                   <SegmentedControlItem value="class" label={t('analysis.simulation.byClass')} />
-                  <SegmentedControlItem value="account" label={t('analysis.simulation.byAccount')} />
+                  <SegmentedControlItem
+                    value="account"
+                    label={t('analysis.simulation.byAccount')}
+                  />
                 </SegmentedControl>
               }
             />
             {view === 'class' ? (
               <ImpactTable rows={rowsByClass} nameHeader={t('analysis.simulation.table.class')} />
             ) : (
-              <ImpactTable rows={rowsByAccount} nameHeader={t('analysis.simulation.table.account')} />
+              <ImpactTable
+                rows={rowsByAccount}
+                nameHeader={t('analysis.simulation.table.account')}
+              />
             )}
           </Card>
           <GoalsCard goals={result.goals} />

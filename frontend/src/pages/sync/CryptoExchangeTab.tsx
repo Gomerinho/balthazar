@@ -47,9 +47,7 @@ export function CryptoExchangeTab() {
   }
 
   if (error) {
-    return (
-      <ErrorState messageOnly message={extractErrorMessage(error)} onRetry={() => refetch()} />
-    )
+    return <ErrorState messageOnly message={extractErrorMessage(error)} onRetry={() => refetch()} />
   }
 
   return (
@@ -78,21 +76,29 @@ export function CryptoExchangeTab() {
 
       <Card padding={5}>
         {!exchanges || exchanges.length === 0 ? (
-          <Text type="supporting" color="secondary">{t('sync.exchanges.noExchanges')}</Text>
+          <Text type="supporting" color="secondary">
+            {t('sync.exchanges.noExchanges')}
+          </Text>
         ) : (
           <List density="compact" edge="outset" hasDividers>
-            {exchanges.map(exchange => {
+            {exchanges.map((exchange) => {
               const connected = exchange.status === 'CONNECTED'
               const details = [
                 // Connected is the normal state, not worth a word on every row; anything else is.
-                connected ? null : t(`sync.connectionStatus.${exchange.status}`, { defaultValue: exchange.status }),
+                connected
+                  ? null
+                  : t(`sync.connectionStatus.${exchange.status}`, {
+                      defaultValue: exchange.status,
+                    }),
                 exchange.region
                   ? `${t('common.labelColon', { label: t('sync.exchanges.region') })} ${t(`sync.exchanges.regions.${exchange.region}`, { defaultValue: exchange.region })}`
                   : null,
                 exchange.lastSyncedAt
                   ? `${t('common.labelColon', { label: t('sync.exchanges.lastSync') })} ${formatDate(exchange.lastSyncedAt)}`
                   : null,
-              ].filter(Boolean).join(' · ')
+              ]
+                .filter(Boolean)
+                .join(' · ')
               return (
                 <ListItem
                   key={exchange.id}
@@ -100,7 +106,12 @@ export function CryptoExchangeTab() {
                     <span className="flex items-center gap-1.5">
                       {!connected && (
                         <span aria-hidden className="flex">
-                          <StatusDot variant="error" label={t(`sync.connectionStatus.${exchange.status}`, { defaultValue: exchange.status })} />
+                          <StatusDot
+                            variant="error"
+                            label={t(`sync.connectionStatus.${exchange.status}`, {
+                              defaultValue: exchange.status,
+                            })}
+                          />
                         </span>
                       )}
                       {EXCHANGE_NAMES[exchange.exchangeType] ?? exchange.exchangeType}
@@ -140,7 +151,7 @@ export function CryptoExchangeTab() {
 
       <ConfirmDialog
         open={removingId != null}
-        onOpenChange={open => !open && setRemovingId(null)}
+        onOpenChange={(open) => !open && setRemovingId(null)}
         title={t('sync.exchanges.remove')}
         description={t('sync.exchanges.removeConfirm')}
         onConfirm={handleRemove}

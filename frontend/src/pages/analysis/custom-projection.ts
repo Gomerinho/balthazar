@@ -1,6 +1,6 @@
 import type { ProjectionPoint } from '@/types/api'
 
-export const MAX_CUSTOM_RATE_PERCENT = 100
+const MAX_CUSTOM_RATE_PERCENT = 100
 
 /**
  * Parses a user-entered annual return percentage (accepting both "," and "." decimals).

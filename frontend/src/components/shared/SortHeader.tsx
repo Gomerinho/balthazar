@@ -20,7 +20,12 @@ interface SortHeaderProps<K extends string> {
  *
  * The header cell itself carries `aria-sort`, through `useAriaSort`.
  */
-export function SortHeader<K extends string>({ sortKey, sort, onSort, children }: SortHeaderProps<K>) {
+export function SortHeader<K extends string>({
+  sortKey,
+  sort,
+  onSort,
+  children,
+}: SortHeaderProps<K>) {
   const active = sort.key === sortKey
   const Icon = !active ? CaretUpDown : sort.direction === 'asc' ? CaretUp : CaretDown
   // The arrow is bound to the last word, so a label that wraps ("Prix moyen / d'achat") takes it
@@ -35,14 +40,17 @@ export function SortHeader<K extends string>({ sortKey, sort, onSort, children }
       // The header's own weight and grey; the column in use reads in the text colour. Aligned as
       // its column, which a button does not inherit by itself.
       className={cn(
-        'cursor-pointer rounded-sm transition-colors [text-align:inherit] hover:text-[var(--color-text-primary)]',
+        'cursor-pointer rounded-sm [text-align:inherit] transition-colors hover:text-[var(--color-text-primary)]',
         active && 'text-[var(--color-text-primary)]',
       )}
     >
       {head}
       <span className="whitespace-nowrap">
         {last}
-        <Icon className={cn('ms-1 inline-block size-3.5 align-[-0.125em]', !active && 'opacity-50')} aria-hidden="true" />
+        <Icon
+          className={cn('ms-1 inline-block size-3.5 align-[-0.125em]', !active && 'opacity-50')}
+          aria-hidden="true"
+        />
       </span>
     </button>
   )

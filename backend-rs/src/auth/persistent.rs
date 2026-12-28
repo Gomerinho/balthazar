@@ -205,11 +205,13 @@ pub async fn validate_and_rotate(
             session.series_id,
             session.user_id
         );
-        crate::db::query("UPDATE persistent_session SET revoked_at = $1 WHERE id = $2")
-            .bind(now)
-            .bind(session.id)
-            .execute(&mut tx)
-            .await?;
+        crate::db::query(crate::db::sql!(
+            "UPDATE persistent_session SET revoked_at = $1 WHERE id = $2"
+        ))
+        .bind(now)
+        .bind(session.id)
+        .execute(&mut tx)
+        .await?;
         tx.commit().await?;
         return Ok(None);
     }
@@ -223,8 +225,8 @@ pub async fn validate_and_rotate(
     session.token_hash = sha256_hex(&new_token);
     session.last_used_at = now;
     crate::db::query(
-        "UPDATE persistent_session SET token_hash = $1, previous_token_hash = $2, previous_token_at = $3, \
-         last_used_at = $4 WHERE id = $5",
+        crate::db::sql!("UPDATE persistent_session SET token_hash = $1, previous_token_hash = $2, previous_token_at = $3, \
+         last_used_at = $4 WHERE id = $5"),
     )
     .bind(&session.token_hash)
     .bind(&session.previous_token_hash)
@@ -265,9 +267,9 @@ pub async fn list_active_for_user<'e>(
 }
 
 pub async fn revoke_all_for_user(state: &AppState, user_id: i64) -> Result<u64, sqlx::Error> {
-    Ok(crate::db::query(
-        "UPDATE persistent_session SET revoked_at = $1 WHERE user_id = $2 AND revoked_at IS NULL",
-    )
+    Ok(crate::db::query(crate::db::sql!(
+        "UPDATE persistent_session SET revoked_at = $1 WHERE user_id = $2 AND revoked_at IS NULL"
+    ))
     .bind(state.clock.now())
     .bind(user_id)
     .execute(&state.db)
@@ -281,7 +283,7 @@ pub async fn revoke_all_for_user_except(
     except_id: i64,
 ) -> Result<u64, sqlx::Error> {
     Ok(crate::db::query(
-        "UPDATE persistent_session SET revoked_at = $1 WHERE user_id = $2 AND id <> $3 AND revoked_at IS NULL",
+        crate::db::sql!("UPDATE persistent_session SET revoked_at = $1 WHERE user_id = $2 AND id <> $3 AND revoked_at IS NULL"),
     )
     .bind(state.clock.now())
     .bind(user_id)
@@ -293,20 +295,23 @@ pub async fn revoke_all_for_user_except(
 
 /// Revokes the owner's session; false when it does not exist or belongs to someone else.
 pub async fn revoke(state: &AppState, session_id: i64, owner_id: i64) -> Result<bool, sqlx::Error> {
-    let found: Option<(i64, Option<DateTime<Utc>>)> =
-        crate::db::query_as("SELECT user_id, revoked_at FROM persistent_session WHERE id = $1")
-            .bind(session_id)
-            .fetch_optional(&state.db)
-            .await?;
+    let found: Option<(i64, Option<DateTime<Utc>>)> = crate::db::query_as(crate::db::sql!(
+        "SELECT user_id, revoked_at FROM persistent_session WHERE id = $1"
+    ))
+    .bind(session_id)
+    .fetch_optional(&state.db)
+    .await?;
     match found {
         Some((user_id, _)) if user_id != owner_id => Ok(false),
         Some((_, Some(_))) => Ok(true),
         Some((_, None)) => {
-            crate::db::query("UPDATE persistent_session SET revoked_at = $1 WHERE id = $2")
-                .bind(state.clock.now())
-                .bind(session_id)
-                .execute(&state.db)
-                .await?;
+            crate::db::query(crate::db::sql!(
+                "UPDATE persistent_session SET revoked_at = $1 WHERE id = $2"
+            ))
+            .bind(state.clock.now())
+            .bind(session_id)
+            .execute(&state.db)
+            .await?;
             Ok(true)
         }
         None => Ok(false),
@@ -314,9 +319,9 @@ pub async fn revoke(state: &AppState, session_id: i64, owner_id: i64) -> Result<
 }
 
 pub async fn revoke_by_series(state: &AppState, series: Uuid) -> Result<(), sqlx::Error> {
-    crate::db::query(
-        "UPDATE persistent_session SET revoked_at = $1 WHERE series_id = $2 AND revoked_at IS NULL",
-    )
+    crate::db::query(crate::db::sql!(
+        "UPDATE persistent_session SET revoked_at = $1 WHERE series_id = $2 AND revoked_at IS NULL"
+    ))
     .bind(state.clock.now())
     .bind(series)
     .execute(&state.db)

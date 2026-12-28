@@ -50,15 +50,30 @@ export function EnableBankingSection({ settings }: { settings: AdminEnableBankin
 
   return (
     <Card padding={5}>
-      <CardHeader title={t('admin.enableBanking.title')} help={t('admin.enableBanking.description')} />
+      <CardHeader
+        title={t('admin.enableBanking.title')}
+        help={t('admin.enableBanking.description')}
+      />
       <div className="flex flex-col gap-5">
         {appDone && keyDone ? (
-          <Banner status="success" title={t('admin.enableBanking.ready')} description={t('admin.enableBanking.readyDetail')} />
+          <Banner
+            status="success"
+            title={t('admin.enableBanking.ready')}
+            description={t('admin.enableBanking.readyDetail')}
+          />
         ) : (
-          <Banner status="warning" title={t('admin.enableBanking.incomplete')} description={t('admin.enableBanking.incompleteDetail')} />
+          <Banner
+            status="warning"
+            title={t('admin.enableBanking.incomplete')}
+            description={t('admin.enableBanking.incompleteDetail')}
+          />
         )}
 
-        <Stepper orientation="vertical" activeStep={activeStep} label={t('admin.enableBanking.stepsLabel')}>
+        <Stepper
+          orientation="vertical"
+          activeStep={activeStep}
+          label={t('admin.enableBanking.stepsLabel')}
+        >
           <Step step={0} label={t('admin.enableBanking.app.title')}>
             <ApplicationStep settings={settings} />
           </Step>
@@ -67,7 +82,9 @@ export function EnableBankingSection({ settings }: { settings: AdminEnableBankin
           </Step>
         </Stepper>
 
-        <Text type="supporting" color="secondary">{t('admin.enableBanking.restrictedModeNote')}</Text>
+        <Text type="supporting" color="secondary">
+          {t('admin.enableBanking.restrictedModeNote')}
+        </Text>
       </div>
     </Card>
   )
@@ -126,12 +143,18 @@ function ApplicationStep({ settings }: { settings: AdminEnableBankingSettings })
   }
 
   // Pasted IDs and addresses: no capitals, corrections or spell-check underlines.
-  const plainEntry = { autoCapitalize: 'none', hasAutoCorrect: false, hasSpellCheck: false } as const
+  const plainEntry = {
+    autoCapitalize: 'none',
+    hasAutoCorrect: false,
+    hasSpellCheck: false,
+  } as const
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-4 pt-1 pb-2" noValidate>
       <div className="flex flex-col items-start gap-2">
-        <Text type="supporting" color="secondary">{t('admin.enableBanking.app.description')}</Text>
+        <Text type="supporting" color="secondary">
+          {t('admin.enableBanking.app.description')}
+        </Text>
         <Link href={ENABLE_BANKING_SIGN_IN} isExternalLink type="supporting">
           {t('admin.enableBanking.app.open')}
         </Link>
@@ -142,7 +165,11 @@ function ApplicationStep({ settings }: { settings: AdminEnableBankingSettings })
           description={t('admin.enableBanking.app.applicationIdHint')}
           value={values.applicationId}
           onChange={(applicationId) => setValues((prev) => ({ ...prev, applicationId }))}
-          status={idInvalid ? { type: 'error', message: t('admin.enableBanking.app.applicationIdRequired') } : undefined}
+          status={
+            idInvalid
+              ? { type: 'error', message: t('admin.enableBanking.app.applicationIdRequired') }
+              : undefined
+          }
           width="100%"
           {...plainEntry}
         />
@@ -154,17 +181,32 @@ function ApplicationStep({ settings }: { settings: AdminEnableBankingSettings })
           placeholder="https://picsou.example.com/sync/callback"
           value={values.redirectUri}
           onChange={(redirectUri) => setValues((prev) => ({ ...prev, redirectUri }))}
-          status={uriInvalid ? { type: 'error', message: t('admin.enableBanking.app.redirectUriInvalid') } : undefined}
+          status={
+            uriInvalid
+              ? { type: 'error', message: t('admin.enableBanking.app.redirectUriInvalid') }
+              : undefined
+          }
           width="100%"
           {...plainEntry}
           inputMode="url"
         />
       </div>
       {update.error && (
-        <Banner status="error" title={t('common.error')} description={extractErrorMessage(update.error)} role="alert" />
+        <Banner
+          status="error"
+          title={t('common.error')}
+          description={extractErrorMessage(update.error)}
+          role="alert"
+        />
       )}
       <div className="flex justify-end">
-        <Button type="submit" variant="primary" label={t('common.save')} isLoading={update.isPending} isDisabled={!dirty} />
+        <Button
+          type="submit"
+          variant="primary"
+          label={t('common.save')}
+          isLoading={update.isPending}
+          isDisabled={!dirty}
+        />
       </div>
     </form>
   )
@@ -228,7 +270,9 @@ function KeyStep({ present }: { present: boolean }) {
 
   return (
     <div className="flex flex-col gap-4 pt-1 pb-2">
-      <Text type="supporting" color="secondary">{t('admin.enableBanking.key.description')}</Text>
+      <Text type="supporting" color="secondary">
+        {t('admin.enableBanking.key.description')}
+      </Text>
       {present && <Text type="supporting">{t('admin.enableBanking.key.present')}</Text>}
       <FileInput
         label={t('admin.enableBanking.key.file')}
@@ -242,7 +286,10 @@ function KeyStep({ present }: { present: boolean }) {
         status={fileError ? { type: 'error', message: fileError } : undefined}
       />
 
-      <Collapsible trigger={<Text weight="medium">{t('admin.enableBanking.key.advanced')}</Text>} defaultIsOpen={false}>
+      <Collapsible
+        trigger={<Text weight="medium">{t('admin.enableBanking.key.advanced')}</Text>}
+        defaultIsOpen={false}
+      >
         <div className="flex flex-col gap-5 pt-2">
           <div className="flex flex-col items-start gap-3">
             <div className="w-full">
@@ -275,7 +322,9 @@ function KeyStep({ present }: { present: boolean }) {
           <div className="flex flex-col items-start gap-3 border-t border-border pt-5">
             <div className="flex flex-col gap-1">
               <Text weight="medium">{t('admin.enableBanking.key.serverTitle')}</Text>
-              <Text type="supporting" color="secondary">{t('admin.enableBanking.key.serverBody')}</Text>
+              <Text type="supporting" color="secondary">
+                {t('admin.enableBanking.key.serverBody')}
+              </Text>
             </div>
             {!publicPem && (
               <Button
@@ -284,13 +333,26 @@ function KeyStep({ present }: { present: boolean }) {
                 size="sm"
                 icon={<Icon icon={Key} />}
                 className="picsou-touch-hit"
-                label={t(present ? 'admin.enableBanking.key.showPublic' : 'admin.enableBanking.key.generate')}
+                label={t(
+                  present
+                    ? 'admin.enableBanking.key.showPublic'
+                    : 'admin.enableBanking.key.generate',
+                )}
                 isLoading={generate.isPending}
-                onClick={() => generate.mutate(undefined, { onSuccess: (data) => setPublicPem(data.publicKeyPem) })}
+                onClick={() =>
+                  generate.mutate(undefined, {
+                    onSuccess: (data) => setPublicPem(data.publicKeyPem),
+                  })
+                }
               />
             )}
             {generate.error && (
-              <Banner status="error" title={t('common.error')} description={extractErrorMessage(generate.error)} role="alert" />
+              <Banner
+                status="error"
+                title={t('common.error')}
+                description={extractErrorMessage(generate.error)}
+                role="alert"
+              />
             )}
             {publicPem && <EnableBankingPublicKey pem={publicPem} />}
           </div>

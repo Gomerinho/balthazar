@@ -61,7 +61,7 @@ release tag ─▶ contributors.py ─▶ contributors.json + public/contributor
 ## Tests
 
 - `.github/tests/test_contributors.py` — bot filtering, ranking, 202 retry, pagination, token scope, empty list, atomic write, image checks, committed avatars match the snapshot
-- `frontend/src/pages/settings/ContributorsPage.test.tsx` — podium order, ranking rows, profile links, empty snapshot, bundled snapshot, plurals in all four locales
+- `frontend/src/pages/settings/ContributorsPage.test.tsx` — podium order, ranking rows, profile links, empty snapshot, bundled snapshot, plurals in both locales
 
 ## Links
 

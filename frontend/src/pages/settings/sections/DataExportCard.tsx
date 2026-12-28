@@ -7,7 +7,6 @@ import { List, ListItem } from '@astryxdesign/core/List'
 import { Archive, DownloadSimple, FileZip } from '@phosphor-icons/react'
 import { CardHeader } from '@/components/shared/CardHeader'
 import { ssoErrorMessage } from '@/features/sso/errors'
-import { useAppStore } from '@/stores/app-store'
 import { useAuthStore } from '@/stores/auth-store'
 import { ExportArchiveDialog } from '../security/ExportArchiveDialog'
 import { ExportDataDialog } from '../security/ExportDataDialog'
@@ -33,7 +32,6 @@ interface OpenDialog {
 export function DataExportCard() {
   const { t } = useTranslation()
   const isAdmin = useAuthStore((s) => s.user?.role === 'ADMIN')
-  const demoMode = useAppStore((s) => s.demoMode)
   const arrival = useReturnArrival(parseExportResume)
   const [dialog, setDialog] = useState<OpenDialog | null>(() =>
     arrival.kind === 'resume' ? { action: arrival.action, resumed: true } : null,
@@ -66,7 +64,7 @@ export function DataExportCard() {
             endContent={<Icon icon={DownloadSimple} color="secondary" />}
             onClick={() => setDialog({ action: 'export', resumed: false })}
           />
-          {isAdmin && !demoMode && (
+          {isAdmin && (
             <ListItem
               startContent={<Icon icon={Archive} />}
               label={<span>{t('settings.archive.button')}</span>}
@@ -83,7 +81,7 @@ export function DataExportCard() {
         onOpenChange={closeDialog}
         resumed={dialog?.action === 'export' && dialog.resumed}
       />
-      {isAdmin && !demoMode && (
+      {isAdmin && (
         <ExportArchiveDialog
           open={dialog?.action === 'archive'}
           onOpenChange={closeDialog}

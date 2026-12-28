@@ -432,7 +432,7 @@ pub async fn call(
             let holding = holdings::find_by_account_and_ticker(&mut tx, account_id, &ticker)
                 .await?
                 .ok_or_else(|| AppError::NotFound("Holding not found".to_owned()))?;
-            crate::db::query("DELETE FROM account_holding WHERE id = $1")
+            crate::db::query(crate::db::sql!("DELETE FROM account_holding WHERE id = $1"))
                 .bind(holding.id)
                 .execute(&mut tx)
                 .await?;

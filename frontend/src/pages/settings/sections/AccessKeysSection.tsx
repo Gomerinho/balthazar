@@ -86,7 +86,9 @@ export function AccessKeysSection() {
         {isLoading ? (
           <Skeleton height={64} />
         ) : !Array.isArray(keys) || keys.length === 0 ? (
-          <Text type="supporting" color="secondary">{t('accessKeys.empty')}</Text>
+          <Text type="supporting" color="secondary">
+            {t('accessKeys.empty')}
+          </Text>
         ) : (
           <div className="@container divide-y divide-border">
             {keys.map((k) => (
@@ -109,7 +111,9 @@ export function AccessKeysSection() {
           )}
           <McpQuickConnect endpoint={endpoint} />
           <div className="flex min-w-0 flex-col gap-1.5">
-            <Text type="label" color="secondary">{t('accessKeys.connectEndpointLabel')}</Text>
+            <Text type="label" color="secondary">
+              {t('accessKeys.connectEndpointLabel')}
+            </Text>
             <CopyValue value={endpoint} copyLabel={t('accessKeys.copyEndpoint')} />
           </div>
         </div>
@@ -117,7 +121,9 @@ export function AccessKeysSection() {
 
       <Dialog
         isOpen={createOpen}
-        onOpenChange={(open) => { if (!open) setCreateOpen(false) }}
+        onOpenChange={(open) => {
+          if (!open) setCreateOpen(false)
+        }}
         width={600}
         padding={6}
         purpose="form"
@@ -136,13 +142,26 @@ export function AccessKeysSection() {
 
       {/* `required`: the secret is shown once, so neither Escape nor a click beside the dialog may
           throw it away; only "Done" closes it, and the secret leaves the page with it. */}
-      <Dialog isOpen={created !== null} onOpenChange={() => {}} width={600} padding={6} purpose="required">
-        {created && <SecretView secret={created.secret} endpoint={endpoint} onDone={() => setCreated(null)} />}
+      <Dialog
+        isOpen={created !== null}
+        onOpenChange={() => {}}
+        width={600}
+        padding={6}
+        purpose="required"
+      >
+        {created && (
+          <SecretView secret={created.secret} endpoint={endpoint} onDone={() => setCreated(null)} />
+        )}
       </Dialog>
 
       <ConfirmDialog
         open={revokingId !== null}
-        onOpenChange={(o) => { if (!o) { setRevokingId(null); revokeKey.reset() } }}
+        onOpenChange={(o) => {
+          if (!o) {
+            setRevokingId(null)
+            revokeKey.reset()
+          }
+        }}
         title={t('accessKeys.revokeTitle')}
         description={t('accessKeys.revokeDescription')}
         confirmLabel={t('accessKeys.revoke')}
@@ -185,7 +204,9 @@ function KeyRow({ accessKey, onRevoke }: { accessKey: AccessKey; onRevoke: () =>
       description={
         <>
           {scopeSummary(accessKey.scopes, t).map((line) => (
-            <span key={line} className="block">{line}</span>
+            <span key={line} className="block">
+              {line}
+            </span>
           ))}
           {/* One fact a line: joined by « · », the prefix, the last use and the date read as one
               run. The prefix tells two keys of the same name apart, as the client's settings show it. */}
@@ -211,7 +232,13 @@ function KeyRow({ accessKey, onRevoke }: { accessKey: AccessKey; onRevoke: () =>
   )
 }
 
-function CreateKeyForm({ onClose, onCreated }: { onClose: () => void; onCreated: (result: AccessKeyCreated) => void }) {
+function CreateKeyForm({
+  onClose,
+  onCreated,
+}: {
+  onClose: () => void
+  onCreated: (result: AccessKeyCreated) => void
+}) {
   const { t } = useTranslation()
   const createKey = useCreateAccessKey()
   const [name, setName] = useState('')
@@ -227,7 +254,9 @@ function CreateKeyForm({ onClose, onCreated }: { onClose: () => void; onCreated:
   const [coarsePointer] = useState(() => window.matchMedia('(pointer: coarse)').matches)
 
   function toggle(scope: string) {
-    setSelected((prev) => (prev.includes(scope) ? prev.filter((s) => s !== scope) : [...prev, scope]))
+    setSelected((prev) =>
+      prev.includes(scope) ? prev.filter((s) => s !== scope) : [...prev, scope],
+    )
   }
 
   // A partial group completes first, as a header checkbox does in any list; a full one empties.
@@ -268,7 +297,11 @@ function CreateKeyForm({ onClose, onCreated }: { onClose: () => void; onCreated:
         onChange={setName}
         width="100%"
         hasAutoFocus={!coarsePointer}
-        status={attempted && nameMissing ? { type: 'error', message: t('accessKeys.nameRequired') } : undefined}
+        status={
+          attempted && nameMissing
+            ? { type: 'error', message: t('accessKeys.nameRequired') }
+            : undefined
+        }
         {...({ maxLength: 100 } as Record<string, unknown>)}
       />
       <div className="sm:max-w-60">
@@ -277,18 +310,32 @@ function CreateKeyForm({ onClose, onCreated }: { onClose: () => void; onCreated:
           width="100%"
           presentation="adaptive"
           options={[
-            ...EXPIRY_PRESET_DAYS.map((days) => ({ value: String(days), label: t('accessKeys.expiryDays', { count: days }) })),
+            ...EXPIRY_PRESET_DAYS.map((days) => ({
+              value: String(days),
+              label: t('accessKeys.expiryDays', { count: days }),
+            })),
             { value: 'never', label: t('accessKeys.expiryNever') },
           ]}
           value={expiry}
-          onChange={(value) => { if (value) setExpiry(value as ExpiryPreset) }}
+          onChange={(value) => {
+            if (value) setExpiry(value as ExpiryPreset)
+          }}
         />
       </div>
 
-      <div role="group" aria-labelledby={`${hintId}-title`} aria-describedby={hintId} className="flex flex-col gap-4">
+      <div
+        role="group"
+        aria-labelledby={`${hintId}-title`}
+        aria-describedby={hintId}
+        className="flex flex-col gap-4"
+      >
         <div className="flex flex-col gap-0.5">
-          <Heading level={3} id={`${hintId}-title`}>{t('accessKeys.permissionsLabel')}</Heading>
-          <Text id={hintId} type="supporting" color="secondary">{t('accessKeys.selectScopeHint')}</Text>
+          <Heading level={3} id={`${hintId}-title`}>
+            {t('accessKeys.permissionsLabel')}
+          </Heading>
+          <Text id={hintId} type="supporting" color="secondary">
+            {t('accessKeys.selectScopeHint')}
+          </Text>
         </div>
         {attempted && scopeMissing && (
           <FieldStatus type="error" variant="detached" message={t('accessKeys.scopeRequired')} />
@@ -346,7 +393,11 @@ function ScopeGroup({
       {/* Plain rows rather than a CheckboxList: its rows tint once ticked, and a whole group
           ticked at once would turn into one green block. The group's name tells a screen reader
           which "Accounts" it is in: reading and writing both have one. */}
-      <ul role="group" aria-label={label} className="ml-7 grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2">
+      <ul
+        role="group"
+        aria-label={label}
+        className="ml-7 grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2"
+      >
         {scopes.map((scope) => {
           const k = scopeI18nKey(scope)
           return (
@@ -366,7 +417,15 @@ function ScopeGroup({
   )
 }
 
-function SecretView({ secret, endpoint, onDone }: { secret: string; endpoint: string; onDone: () => void }) {
+function SecretView({
+  secret,
+  endpoint,
+  onDone,
+}: {
+  secret: string
+  endpoint: string
+  onDone: () => void
+}) {
   const { t } = useTranslation()
   return (
     <DialogLayout
@@ -374,7 +433,12 @@ function SecretView({ secret, endpoint, onDone }: { secret: string; endpoint: st
       subtitle={t('accessKeys.secretWarning')}
       footer={
         <DialogActions>
-          <Button label={t('accessKeys.done')} variant="primary" onClick={onDone} className="picsou-touch-hit" />
+          <Button
+            label={t('accessKeys.done')}
+            variant="primary"
+            onClick={onDone}
+            className="picsou-touch-hit"
+          />
         </DialogActions>
       }
     >

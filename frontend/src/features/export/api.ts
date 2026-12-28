@@ -49,7 +49,7 @@ export const exportApi = {
       blob: res.data,
       filename: filenameFromDisposition(
         res.headers['content-disposition'] as string | undefined,
-        'picsou-export.zip'
+        'picsou-export.zip',
       ),
     }
   },
@@ -66,7 +66,7 @@ export const exportApi = {
         blob: res.data,
         filename: filenameFromDisposition(
           res.headers['content-disposition'] as string | undefined,
-          'picsou.picsou-archive'
+          'picsou.picsou-archive',
         ),
       }
     } catch (err) {
@@ -82,7 +82,7 @@ export const exportApi = {
       blob: res.data,
       filename: filenameFromDisposition(
         res.headers['content-disposition'] as string | undefined,
-        'picsou-comptes.xlsx'
+        'picsou-comptes.xlsx',
       ),
     }
   },

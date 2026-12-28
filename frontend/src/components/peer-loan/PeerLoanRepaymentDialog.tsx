@@ -35,7 +35,11 @@ interface PeerLoanRepaymentDialogProps {
  * One repayment, one amount. The calculator applies the accrued interest first and the
  * remainder to the capital; the ledger row shows that split without asking for it.
  */
-export function PeerLoanRepaymentDialog({ open, onOpenChange, ...props }: PeerLoanRepaymentDialogProps) {
+export function PeerLoanRepaymentDialog({
+  open,
+  onOpenChange,
+  ...props
+}: PeerLoanRepaymentDialogProps) {
   return (
     <Dialog isOpen={open} onOpenChange={onOpenChange} width={520} padding={6} purpose="form">
       {/* Mounted while open only, so each opening starts from the row edited, or from today. */}
@@ -61,7 +65,9 @@ function RepaymentForm({
   const today = toLocalIsoDate()
   const [paidOn, setPaidOn] = useState(initial?.paidOn ?? today)
   const [amount, setAmount] = useState(() =>
-    initial ? editableAmount(initial.amount, localeFromLanguage(i18n.resolvedLanguage ?? i18n.language)) : '',
+    initial
+      ? editableAmount(initial.amount, localeFromLanguage(i18n.resolvedLanguage ?? i18n.language))
+      : '',
   )
   const [note, setNote] = useState(initial?.note ?? '')
   const [withCashLeg, setWithCashLeg] = useState(initial?.hasCashLeg ?? true)
@@ -70,15 +76,18 @@ function RepaymentForm({
 
   const clearError = (field: keyof FieldErrors) =>
     setFieldErrors((errors) => (errors[field] ? { ...errors, [field]: undefined } : errors))
-  const errorStatus = (message: string | undefined) => (message ? { type: 'error' as const, message } : undefined)
+  const errorStatus = (message: string | undefined) =>
+    message ? { type: 'error' as const, message } : undefined
 
   async function handleSubmit() {
     setError(null)
     const amountValue = parseAmount(amount)
     const errors: FieldErrors = {}
     if (!paidOn) errors.paidOn = t('peerLoan.validation.paidOn')
-    if (!Number.isFinite(amountValue) || amountValue <= 0) errors.amount = t('peerLoan.validation.amount')
-    if (note.trim().length > NOTE_MAX) errors.note = t('peerLoan.validation.noteTooLong', { max: NOTE_MAX })
+    if (!Number.isFinite(amountValue) || amountValue <= 0)
+      errors.amount = t('peerLoan.validation.amount')
+    if (note.trim().length > NOTE_MAX)
+      errors.note = t('peerLoan.validation.noteTooLong', { max: NOTE_MAX })
     setFieldErrors(errors)
     if (Object.values(errors).some(Boolean)) return
     try {
@@ -109,7 +118,10 @@ function RepaymentForm({
         <DateField
           label={t('peerLoan.fields.paidOn')}
           value={(paidOn || undefined) as ISODateString | undefined}
-          onChange={(value) => { setPaidOn(value ?? ''); clearError('paidOn') }}
+          onChange={(value) => {
+            setPaidOn(value ?? '')
+            clearError('paidOn')
+          }}
           // The server refuses a repayment dated after today: the calendar does too.
           max={today as ISODateString}
           status={errorStatus(fieldErrors.paidOn)}
@@ -118,14 +130,20 @@ function RepaymentForm({
         <PrivateAmountField
           label={t('peerLoan.fields.amount')}
           value={amount}
-          onChange={(value) => { setAmount(value); clearError('amount') }}
+          onChange={(value) => {
+            setAmount(value)
+            clearError('amount')
+          }}
           status={errorStatus(fieldErrors.amount)}
         />
       </div>
       <TextInput
         label={t('peerLoan.fields.note')}
         value={note}
-        onChange={(value) => { setNote(value); clearError('note') }}
+        onChange={(value) => {
+          setNote(value)
+          clearError('note')
+        }}
         isOptional
         autoComplete="off"
         status={errorStatus(fieldErrors.note)}
@@ -133,9 +151,11 @@ function RepaymentForm({
       {/* Unticked, the loan goes down and no account receives anything: a netting, or a payment
           already recorded elsewhere. The default keeps net worth honest. */}
       <CheckboxInput
-        label={linkedAccountName
-          ? t('peerLoan.cashLeg.into', { account: linkedAccountName })
-          : t('peerLoan.cashLeg.intoLinked')}
+        label={
+          linkedAccountName
+            ? t('peerLoan.cashLeg.into', { account: linkedAccountName })
+            : t('peerLoan.cashLeg.intoLinked')
+        }
         description={withCashLeg ? undefined : t('peerLoan.repaymentHint.noCashLeg')}
         value={withCashLeg}
         onChange={setWithCashLeg}

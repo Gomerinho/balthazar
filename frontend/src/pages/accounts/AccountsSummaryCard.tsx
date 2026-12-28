@@ -99,42 +99,57 @@ export function AccountsSummaryCard({
       <div className="@container flex flex-col gap-5">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="flex min-w-0 flex-col gap-1.5">
-            <Text type="label" color="secondary">{label}</Text>
-            <Text type="display-1" weight="semibold" hasTabularNumbers>{money.amount(value)}</Text>
-            {renderChange ? renderChange(period) : delta != null && (
-              <PeriodChange
-                delta={delta}
-                share={deltaShare}
-                period={t(`dashboard.periodChange.${period}`)}
-                neutral={neutralChange}
-                wholeUnits
-              />
-            )}
+            <Text type="label" color="secondary">
+              {label}
+            </Text>
+            <Text type="display-1" weight="semibold" hasTabularNumbers>
+              {money.amount(value)}
+            </Text>
+            {renderChange
+              ? renderChange(period)
+              : delta != null && (
+                  <PeriodChange
+                    delta={delta}
+                    share={deltaShare}
+                    period={t(`dashboard.periodChange.${period}`)}
+                    neutral={neutralChange}
+                    wholeUnits
+                  />
+                )}
           </div>
           {/* Fills its own row once the card is too narrow to hold it beside the figure. */}
-          {showsCurve && <div className="w-full @[34rem]:w-[272px]">
-            <SegmentedControl
-              label={t('dashboard.period')}
-              value={period}
-              onChange={(v) => setPeriod(v as Period)}
-              size="sm"
-              layout="fill"
-            >
-              {PERIODS.map((p) => (
-                <SegmentedControlItem key={p} value={p} label={t(`dashboard.periods.${p}`)} />
-              ))}
-            </SegmentedControl>
-          </div>}
+          {showsCurve && (
+            <div className="w-full @[34rem]:w-[272px]">
+              <SegmentedControl
+                label={t('dashboard.period')}
+                value={period}
+                onChange={(v) => setPeriod(v as Period)}
+                size="sm"
+                layout="fill"
+              >
+                {PERIODS.map((p) => (
+                  <SegmentedControlItem key={p} value={p} label={t(`dashboard.periods.${p}`)} />
+                ))}
+              </SegmentedControl>
+            </div>
+          )}
         </div>
 
         {showsCurve && secondView && (
-          <SegmentedControl label={label} value={view} onChange={(v) => setView(v as 'curve' | 'second')} layout="fill">
+          <SegmentedControl
+            label={label}
+            value={view}
+            onChange={(v) => setView(v as 'curve' | 'second')}
+            layout="fill"
+          >
             <SegmentedControlItem value="curve" label={secondView.curveLabel} />
             <SegmentedControlItem value="second" label={secondView.label} />
           </SegmentedControl>
         )}
 
-        {showsCurve && secondView && view === 'second' ? secondView.render(period) : !showsCurve ? null : points == null ? (
+        {showsCurve && secondView && view === 'second' ? (
+          secondView.render(period)
+        ) : !showsCurve ? null : points == null ? (
           <Skeleton height={220} />
         ) : points.length < 2 ? (
           <div className="flex h-[220px] items-center justify-center">
@@ -173,7 +188,9 @@ export function AccountsSummaryCard({
             </FactTable>
             {footnote && (
               <p className="mt-3">
-                <Text type="supporting" color="secondary">{footnote}</Text>
+                <Text type="supporting" color="secondary">
+                  {footnote}
+                </Text>
               </p>
             )}
           </div>

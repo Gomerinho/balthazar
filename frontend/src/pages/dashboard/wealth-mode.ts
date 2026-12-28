@@ -11,7 +11,14 @@ export const WEALTH_MODES: readonly WealthMode[] = ['net', 'gross', 'financial']
 // a share of a real-estate fund is an intangible, exchangeable security. CROWDFUNDING stays in
 // too: a bond on a project is money the member placed to earn a return, unlike a loan to someone
 // they know.
-export const EXCLUDED_FINANCIAL = new Set(['CHECKING', 'LOAN', 'REAL_ESTATE', 'PRECIOUS_METALS', 'PEER_LOAN', 'OTHER'])
+export const EXCLUDED_FINANCIAL = new Set([
+  'CHECKING',
+  'LOAN',
+  'REAL_ESTATE',
+  'PRECIOUS_METALS',
+  'PEER_LOAN',
+  'OTHER',
+])
 
 export const MODE_LABEL_KEY: Record<WealthMode, string> = {
   net: 'dashboard.netWorth',

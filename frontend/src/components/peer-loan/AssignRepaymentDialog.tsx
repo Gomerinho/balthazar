@@ -6,7 +6,11 @@ import { Text } from '@astryxdesign/core/Text'
 import { DialogForm } from '@/components/shared/DialogForm'
 import { useMoney } from '@/hooks/use-money'
 import { formatApiError } from '@/lib/errors'
-import type { PeerLoanOpen, PeerLoanRepaymentFromTransactionRequest, Transaction } from '@/types/api'
+import type {
+  PeerLoanOpen,
+  PeerLoanRepaymentFromTransactionRequest,
+  Transaction,
+} from '@/types/api'
 
 interface AssignRepaymentDialogProps {
   open: boolean
@@ -14,7 +18,10 @@ interface AssignRepaymentDialogProps {
   transaction: Transaction | null
   loans: PeerLoanOpen[]
   /** Rejects with the API error, which the dialog says while it stays open for a retry. */
-  onSubmit: (accountId: number, data: PeerLoanRepaymentFromTransactionRequest) => Promise<void> | void
+  onSubmit: (
+    accountId: number,
+    data: PeerLoanRepaymentFromTransactionRequest,
+  ) => Promise<void> | void
   loading?: boolean
 }
 
@@ -22,9 +29,22 @@ interface AssignRepaymentDialogProps {
  * Assigns an incoming transaction to an open loan. The transaction becomes the
  * repayment's cash leg, so no second row is written on a synced account.
  */
-export function AssignRepaymentDialog({ open, onOpenChange, transaction, loans, onSubmit, loading }: AssignRepaymentDialogProps) {
+export function AssignRepaymentDialog({
+  open,
+  onOpenChange,
+  transaction,
+  loans,
+  onSubmit,
+  loading,
+}: AssignRepaymentDialogProps) {
   return (
-    <Dialog isOpen={open && !!transaction} onOpenChange={onOpenChange} width={480} padding={6} purpose="form">
+    <Dialog
+      isOpen={open && !!transaction}
+      onOpenChange={onOpenChange}
+      width={480}
+      padding={6}
+      purpose="form"
+    >
       {/* Mounted while open only, so each opening starts with no loan picked. */}
       {open && transaction && (
         <AssignRepaymentForm
@@ -84,7 +104,9 @@ function AssignRepaymentForm({
       canSubmit={hasLoans}
       error={error}
     >
-      <Text type="supporting" color="secondary">{t('peerLoan.assignRepayment.description')}</Text>
+      <Text type="supporting" color="secondary">
+        {t('peerLoan.assignRepayment.description')}
+      </Text>
       <Selector
         label={t('peerLoan.assignRepayment.loan')}
         placeholder={t('peerLoan.assignRepayment.selectLoan')}
@@ -92,7 +114,9 @@ function AssignRepaymentForm({
         options={loans.map((loan) => ({
           value: String(loan.accountId),
           label: loan.name,
-          description: t('peerLoan.assignRepayment.remaining', { amount: money.amount(loan.remaining) }),
+          description: t('peerLoan.assignRepayment.remaining', {
+            amount: money.amount(loan.remaining),
+          }),
         }))}
         value={loanId}
         onChange={(next) => {
@@ -101,10 +125,16 @@ function AssignRepaymentForm({
         }}
         isDisabled={!hasLoans}
         disabledMessage={t('peerLoan.assignRepayment.noLoans')}
-        description={hasLoans ? t('peerLoan.repaymentHint.single') : t('peerLoan.assignRepayment.noLoans')}
+        description={
+          hasLoans ? t('peerLoan.repaymentHint.single') : t('peerLoan.assignRepayment.noLoans')
+        }
         presentation="adaptive"
         width="100%"
-        status={missing ? { type: 'error', message: t('peerLoan.assignRepayment.loanRequired') } : undefined}
+        status={
+          missing
+            ? { type: 'error', message: t('peerLoan.assignRepayment.loanRequired') }
+            : undefined
+        }
       />
     </DialogForm>
   )

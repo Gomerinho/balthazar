@@ -216,7 +216,7 @@ async fn consented_scopes(
     principal: &str,
 ) -> Result<Option<Vec<String>>, sqlx::Error> {
     let authorities: Option<String> = crate::db::query_scalar(
-        "SELECT authorities FROM oauth2_authorization_consent WHERE registered_client_id = $1 AND principal_name = $2",
+        crate::db::sql!("SELECT authorities FROM oauth2_authorization_consent WHERE registered_client_id = $1 AND principal_name = $2"),
     )
     .bind(&client.id)
     .bind(principal)
@@ -249,7 +249,7 @@ async fn issue_code(
     let scopes = grant.scopes.join(",");
     let id = existing.map_or_else(|| Uuid::new_v4().to_string(), str::to_owned);
     crate::db::query(
-        "INSERT INTO oauth2_authorization (id, registered_client_id, principal_name, authorization_grant_type, \
+        crate::db::sql!("INSERT INTO oauth2_authorization (id, registered_client_id, principal_name, authorization_grant_type, \
          authorized_scopes, attributes, state, authorization_code_value, authorization_code_issued_at, \
          authorization_code_expires_at, authorization_code_metadata) \
          VALUES ($1, $2, $3, 'authorization_code', $4, $5, NULL, $6, $7, $8, $9) \
@@ -257,7 +257,7 @@ async fn issue_code(
          state = NULL, authorization_code_value = EXCLUDED.authorization_code_value, \
          authorization_code_issued_at = EXCLUDED.authorization_code_issued_at, \
          authorization_code_expires_at = EXCLUDED.authorization_code_expires_at, \
-         authorization_code_metadata = EXCLUDED.authorization_code_metadata",
+         authorization_code_metadata = EXCLUDED.authorization_code_metadata"),
     )
     .bind(&id)
     .bind(&grant.client.id)
@@ -396,8 +396,8 @@ pub async fn authorize(
     if needs_consent {
         let consent_state = URL_SAFE.encode(random_bytes::<32>());
         crate::db::query(
-            "INSERT INTO oauth2_authorization (id, registered_client_id, principal_name, authorization_grant_type, \
-             attributes, state) VALUES ($1, $2, $3, 'authorization_code', $4, $5)",
+            crate::db::sql!("INSERT INTO oauth2_authorization (id, registered_client_id, principal_name, authorization_grant_type, \
+             attributes, state) VALUES ($1, $2, $3, 'authorization_code', $4, $5)"),
         )
         .bind(Uuid::new_v4().to_string())
         .bind(&client.id)
@@ -454,7 +454,7 @@ async fn consent(
         return Ok(unauthorized());
     };
     let pending: Option<PendingConsent> = crate::db::query_as(
-        "SELECT id, registered_client_id, principal_name, attributes FROM oauth2_authorization WHERE state = $1",
+        crate::db::sql!("SELECT id, registered_client_id, principal_name, attributes FROM oauth2_authorization WHERE state = $1"),
     )
     .bind(consent_state)
     .fetch_optional(&state.db)
@@ -510,10 +510,12 @@ async fn consent(
     }
     // Earlier consents count: only a client never consented to, approved nothing, is denied.
     if authorities.is_empty() {
-        crate::db::query("DELETE FROM oauth2_authorization WHERE id = $1")
-            .bind(&pending.id)
-            .execute(&state.db)
-            .await?;
+        crate::db::query(crate::db::sql!(
+            "DELETE FROM oauth2_authorization WHERE id = $1"
+        ))
+        .bind(&pending.id)
+        .execute(&state.db)
+        .await?;
         return Ok(error_redirect(
             &redirect_uri,
             "access_denied",
@@ -524,8 +526,8 @@ async fn consent(
     }
     let authorities: Vec<String> = authorities.iter().map(|s| format!("SCOPE_{s}")).collect();
     crate::db::query(
-        "INSERT INTO oauth2_authorization_consent (registered_client_id, principal_name, authorities) VALUES ($1, $2, $3) \
-         ON CONFLICT (registered_client_id, principal_name) DO UPDATE SET authorities = EXCLUDED.authorities",
+        crate::db::sql!("INSERT INTO oauth2_authorization_consent (registered_client_id, principal_name, authorities) VALUES ($1, $2, $3) \
+         ON CONFLICT (registered_client_id, principal_name) DO UPDATE SET authorities = EXCLUDED.authorities"),
     )
     .bind(&client.id)
     .bind(&user.username)
@@ -694,11 +696,11 @@ pub async fn token(
     if !client.authentication_methods.iter().any(|m| m == "none") {
         return Ok(invalid_client());
     }
-    let found: Option<CodeAuthorization> = crate::db::query_as(
+    let found: Option<CodeAuthorization> = crate::db::query_as(crate::db::sql!(
         "SELECT id, registered_client_id, principal_name, authorized_scopes, attributes, \
          authorization_code_expires_at, authorization_code_metadata, access_token_metadata \
-         FROM oauth2_authorization WHERE authorization_code_value = $1",
-    )
+         FROM oauth2_authorization WHERE authorization_code_value = $1"
+    ))
     .bind(code)
     .fetch_optional(&state.db)
     .await?;
@@ -734,9 +736,9 @@ pub async fn token(
     if jackson::token_metadata_invalidated(found.authorization_code_metadata.as_deref()) {
         // A replayed code revokes what it minted.
         if let Some(meta) = &found.access_token_metadata {
-            crate::db::query(
-                "UPDATE oauth2_authorization SET access_token_metadata = $2 WHERE id = $1",
-            )
+            crate::db::query(crate::db::sql!(
+                "UPDATE oauth2_authorization SET access_token_metadata = $2 WHERE id = $1"
+            ))
             .bind(&found.id)
             .bind(jackson::invalidate(meta))
             .execute(&state.db)
@@ -764,10 +766,10 @@ pub async fn token(
     // Two requests redeeming the same code both read it as unused: only the one whose update
     // still finds the metadata it read gets a token.
     let redeemed = crate::db::query(
-        "UPDATE oauth2_authorization SET authorization_code_metadata = $2, access_token_value = $3, \
+        crate::db::sql!("UPDATE oauth2_authorization SET authorization_code_metadata = $2, access_token_value = $3, \
          access_token_issued_at = $4, access_token_expires_at = $5, access_token_metadata = $6, \
          access_token_type = 'Bearer', access_token_scopes = $7 \
-         WHERE id = $1 AND authorization_code_metadata IS NOT DISTINCT FROM $8",
+         WHERE id = $1 AND authorization_code_metadata IS NOT DISTINCT FROM $8"),
     )
     .bind(&found.id)
     .bind(jackson::code_metadata(true))

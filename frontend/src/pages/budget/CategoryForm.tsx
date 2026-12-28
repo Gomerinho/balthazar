@@ -27,12 +27,20 @@ export function CategoryForm({ open, onOpenChange, editing }: CategoryFormProps)
     <Dialog isOpen={open} onOpenChange={onOpenChange} width={520} padding={6} purpose="form">
       {/* Mounted per opening, so the fields start from the category as it is now and not from
           the last attempt. */}
-      {open && <CategoryFields key={editing?.id ?? 'new'} editing={editing} onOpenChange={onOpenChange} />}
+      {open && (
+        <CategoryFields key={editing?.id ?? 'new'} editing={editing} onOpenChange={onOpenChange} />
+      )}
     </Dialog>
   )
 }
 
-function CategoryFields({ editing, onOpenChange }: { editing: Category | null; onOpenChange: (open: boolean) => void }) {
+function CategoryFields({
+  editing,
+  onOpenChange,
+}: {
+  editing: Category | null
+  onOpenChange: (open: boolean) => void
+}) {
   const { t } = useTranslation()
   const kindHintId = useId()
   const colorLabelId = useId()
@@ -49,7 +57,10 @@ function CategoryFields({ editing, onOpenChange }: { editing: Category | null; o
 
   // The server refuses to nest a category that has sub-categories of its own.
   const hasChildren = editing != null && (categories ?? []).some((c) => c.parentId === editing.id)
-  const parents = useMemo(() => parentOptions(categories, kind, editing?.id ?? null, t), [categories, kind, editing, t])
+  const parents = useMemo(
+    () => parentOptions(categories, kind, editing?.id ?? null, t),
+    [categories, kind, editing, t],
+  )
 
   function submit() {
     if (name.trim() === '') {
@@ -75,7 +86,10 @@ function CategoryFields({ editing, onOpenChange }: { editing: Category | null; o
         label={t('budget.category.name')}
         placeholder={t('budget.category.namePlaceholder')}
         value={name}
-        onChange={(value) => { setName(value); setNameError(null) }}
+        onChange={(value) => {
+          setName(value)
+          setNameError(null)
+        }}
         autoComplete="off"
         status={nameError ? { type: 'error', message: nameError } : undefined}
       />
@@ -83,7 +97,9 @@ function CategoryFields({ editing, onOpenChange }: { editing: Category | null; o
       <div className="flex flex-col gap-1">
         {/* Shown for sight, as an Astryx field label is drawn and spaced; the control carries
             the same words as its name. */}
-        <Text weight="medium" color="secondary" aria-hidden>{t('budget.category.kind')}</Text>
+        <Text weight="medium" color="secondary" aria-hidden>
+          {t('budget.category.kind')}
+        </Text>
         <SegmentedControl
           label={t('budget.category.kind')}
           value={kind}
@@ -98,7 +114,9 @@ function CategoryFields({ editing, onOpenChange }: { editing: Category | null; o
           // The reason sits under the control, in sight, rather than in a tooltip.
           aria-describedby={kindHintId}
         >
-          {KIND_ORDER.map((k) => <SegmentedControlItem key={k} value={k} label={t(KIND_META[k].labelKey)} />)}
+          {KIND_ORDER.map((k) => (
+            <SegmentedControlItem key={k} value={k} label={t(KIND_META[k].labelKey)} />
+          ))}
         </SegmentedControl>
         <Text id={kindHintId} type="supporting" color="secondary">
           {editing ? t('budget.category.kindLocked') : t('budget.category.formHint')}
@@ -107,7 +125,9 @@ function CategoryFields({ editing, onOpenChange }: { editing: Category | null; o
 
       <Selector
         label={t('budget.category.parent')}
-        description={hasChildren ? t('budget.category.parentLocked') : t('budget.category.parentHint')}
+        description={
+          hasChildren ? t('budget.category.parentLocked') : t('budget.category.parentHint')
+        }
         width="100%"
         presentation="adaptive"
         options={parents}
@@ -118,7 +138,9 @@ function CategoryFields({ editing, onOpenChange }: { editing: Category | null; o
       />
 
       <div role="group" aria-labelledby={colorLabelId} className="flex flex-col gap-2">
-        <Text id={colorLabelId} weight="medium">{t('budget.category.color')}</Text>
+        <Text id={colorLabelId} weight="medium">
+          {t('budget.category.color')}
+        </Text>
         <ColorPicker value={color} onChange={setColor} />
       </div>
     </DialogForm>

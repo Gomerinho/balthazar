@@ -41,7 +41,10 @@ export function ScpiDetailSection({ account }: { account: Account }) {
   const locale = localeFromLanguage(i18n.resolvedLanguage ?? i18n.language)
   const money = useMoney()
   const ignoreFund = useIgnoreScpiFund()
-  const [fundToIgnore, setFundToIgnore] = useState<{ provider: ScpiProvider; fundCode: string } | null>(null)
+  const [fundToIgnore, setFundToIgnore] = useState<{
+    provider: ScpiProvider
+    fundCode: string
+  } | null>(null)
   const position = account.scpi
   const canEdit = account.isOwner !== false
   const [editing, setEditing] = useState(false)
@@ -65,7 +68,9 @@ export function ScpiDetailSection({ account }: { account: Account }) {
       </div>
       <div className="mt-4 space-y-4">
         {position?.valuationStatus === 'PRICE_INCOMPLETE' && (
-          <Text type="supporting" color="secondary">{t('scpi.incomplete')}</Text>
+          <Text type="supporting" color="secondary">
+            {t('scpi.incomplete')}
+          </Text>
         )}
 
         {/* The shares times the withdrawal price is the value at the head of the page: it is
@@ -74,58 +79,115 @@ export function ScpiDetailSection({ account }: { account: Account }) {
             asks for it, rather than an empty list of characteristics. */}
         {!position && canEdit && (
           <div className="flex flex-col items-start gap-3">
-            <Text type="supporting" color="secondary">{t('scpi.noPosition')}</Text>
-            <Button label={t('scpi.addPosition')} variant="primary" icon={<Icon icon={Plus} />} onClick={() => setEditing(true)} />
+            <Text type="supporting" color="secondary">
+              {t('scpi.noPosition')}
+            </Text>
+            <Button
+              label={t('scpi.addPosition')}
+              variant="primary"
+              icon={<Icon icon={Plus} />}
+              onClick={() => setEditing(true)}
+            />
           </div>
         )}
 
         {position && (
           <FactTable>
-            <FactRow label={t('scpi.shareCount')} value={money.quantity(formatQuantity(position.shareCount))} />
-            <FactRow label={t('scpi.withdrawalPrice')} value={position.withdrawalPriceEur != null ? <CurrencyDisplay value={position.withdrawalPriceEur} /> : '—'} />
+            <FactRow
+              label={t('scpi.shareCount')}
+              value={money.quantity(formatQuantity(position.shareCount))}
+            />
+            <FactRow
+              label={t('scpi.withdrawalPrice')}
+              value={
+                position.withdrawalPriceEur != null ? (
+                  <CurrencyDisplay value={position.withdrawalPriceEur} />
+                ) : (
+                  '—'
+                )
+              }
+            />
             {position.subscriptionPriceEur != null && (
-              <FactRow label={t('scpi.subscriptionPrice')} value={<CurrencyDisplay value={position.subscriptionPriceEur} />} />
+              <FactRow
+                label={t('scpi.subscriptionPrice')}
+                value={<CurrencyDisplay value={position.subscriptionPriceEur} />}
+              />
             )}
-            <FactRow label={t('scpi.dividendPolicy')} value={t(position.dividendPolicy === 'REINVEST' ? 'scpi.reinvest' : 'scpi.cash')} />
+            <FactRow
+              label={t('scpi.dividendPolicy')}
+              value={t(position.dividendPolicy === 'REINVEST' ? 'scpi.reinvest' : 'scpi.cash')}
+            />
             {position.annualDistributionPerShareEur != null && (
               // The form's label carries "(€)" for its input; here the amount says it.
-              <FactRow label={t('scpi.annualDistributionPerShare')} value={<CurrencyDisplay value={position.annualDistributionPerShareEur} />} />
+              <FactRow
+                label={t('scpi.annualDistributionPerShare')}
+                value={<CurrencyDisplay value={position.annualDistributionPerShareEur} />}
+              />
             )}
-            <FactRow label={t('scpi.distributionFrequency')} value={t(distributionFrequencyKey(position.distributionFrequency))} />
+            <FactRow
+              label={t('scpi.distributionFrequency')}
+              value={t(distributionFrequencyKey(position.distributionFrequency))}
+            />
             {position.jouissanceDate && (
-              <FactRow label={t('scpi.jouissanceDate')} value={formatDate(position.jouissanceDate, locale)} />
+              <FactRow
+                label={t('scpi.jouissanceDate')}
+                value={formatDate(position.jouissanceDate, locale)}
+              />
             )}
-            {([
-              ['CORUM', 'scpi.corumFundCode', position.corumFundCode],
-              ['SOFIDY', 'scpi.sofidyFundCode', position.sofidyFundCode],
-              ['LOUVE', 'scpi.louveFundCode', position.louveFundCode],
-            ] as const).filter(([, , code]) => code).map(([provider, label, code]) => (
-              <FactRow key={provider} label={t(label)} value={<><span className="flex flex-wrap items-center gap-2">
-                  <span>{code}</span>
-                  {canEdit && (
-                    <Button
-                      label={t('scpi.ignoreFund')}
-                      variant="secondary"
-                      size="sm"
-                      isDisabled={ignoreFund.isPending}
-                      onClick={() => setFundToIgnore({ provider, fundCode: code! })}
-                    />
-                  )}
-                </span></>} />
-            ))}
+            {(
+              [
+                ['CORUM', 'scpi.corumFundCode', position.corumFundCode],
+                ['SOFIDY', 'scpi.sofidyFundCode', position.sofidyFundCode],
+                ['LOUVE', 'scpi.louveFundCode', position.louveFundCode],
+              ] as const
+            )
+              .filter(([, , code]) => code)
+              .map(([provider, label, code]) => (
+                <FactRow
+                  key={provider}
+                  label={t(label)}
+                  value={
+                    <>
+                      <span className="flex flex-wrap items-center gap-2">
+                        <span>{code}</span>
+                        {canEdit && (
+                          <Button
+                            label={t('scpi.ignoreFund')}
+                            variant="secondary"
+                            size="sm"
+                            isDisabled={ignoreFund.isPending}
+                            onClick={() => setFundToIgnore({ provider, fundCode: code! })}
+                          />
+                        )}
+                      </span>
+                    </>
+                  }
+                />
+              ))}
           </FactTable>
         )}
-
       </div>
       {/* Read-only once shared: an open form closes with the right to edit. */}
-      <Dialog isOpen={canEdit && editing} onOpenChange={setEditing} width={640} padding={6} purpose="form">
+      <Dialog
+        isOpen={canEdit && editing}
+        onOpenChange={setEditing}
+        width={640}
+        padding={6}
+        purpose="form"
+      >
         {canEdit && editing && (
-          <EditPositionForm account={account} position={position} onClose={() => setEditing(false)} />
+          <EditPositionForm
+            account={account}
+            position={position}
+            onClose={() => setEditing(false)}
+          />
         )}
       </Dialog>
       <ConfirmDialog
         open={fundToIgnore != null}
-        onOpenChange={(open) => { if (!open) setFundToIgnore(null) }}
+        onOpenChange={(open) => {
+          if (!open) setFundToIgnore(null)
+        }}
         title={t('scpi.ignoreFund')}
         description={t('scpi.ignoreFundConfirm')}
         confirmLabel={t('scpi.ignoreFund')}
@@ -141,7 +203,11 @@ export function ScpiDetailSection({ account }: { account: Account }) {
 }
 
 /** Starts from the position as it is now, so a cancelled edit leaves nothing behind for the next. */
-function EditPositionForm({ account, position, onClose }: {
+function EditPositionForm({
+  account,
+  position,
+  onClose,
+}: {
   account: Account
   position: ScpiPosition | null | undefined
   onClose: () => void

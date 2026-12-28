@@ -35,14 +35,14 @@ export function SetupStepEnableBanking() {
 
   const goNext = () => {
     if (substep < 5) {
-      setSubstep(((substep + 1) as SubstepIdx))
+      setSubstep((substep + 1) as SubstepIdx)
     } else {
-      navigate(nextIntegrationRoute('enablebanking', selected))
+      void navigate(nextIntegrationRoute('enablebanking', selected))
     }
   }
 
   const goBack = () => {
-    if (substep > 1) setSubstep(((substep - 1) as SubstepIdx))
+    if (substep > 1) setSubstep((substep - 1) as SubstepIdx)
   }
 
   return (

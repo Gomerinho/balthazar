@@ -1,4 +1,8 @@
-import { ASSET_GROUP_OF, ASSET_GROUP_ORDER, type AssetGroup } from '@/features/accounts/asset-groups'
+import {
+  ASSET_GROUP_OF,
+  ASSET_GROUP_ORDER,
+  type AssetGroup,
+} from '@/features/accounts/asset-groups'
 import type { Account } from '@/types/api'
 
 /** One line of the list: a top-level account and, for a wallet, its sub-accounts. */
@@ -19,7 +23,7 @@ export interface AccountListGroup {
  * the server weights only its own aggregates (the history, the home page): a figure added up
  * here has to apply the share itself, or a house held at 50 % counts twice its weight.
  */
-export function memberBalance(account: Account): number {
+function memberBalance(account: Account): number {
   const share = account.sharePercent != null ? Number(account.sharePercent) / 100 : 1
   return account.currentBalanceEur * share
 }
@@ -63,7 +67,11 @@ export function groupAccountEntries(entries: readonly AccountEntry[]): AccountLi
  * backend saves. Groups keep their place, so the saved order is the groups' entries one after
  * the other; a move past either end of its group changes nothing and returns null.
  */
-export function moveInGroup(groups: readonly AccountListGroup[], accountId: number, step: -1 | 1): number[] | null {
+export function moveInGroup(
+  groups: readonly AccountListGroup[],
+  accountId: number,
+  step: -1 | 1,
+): number[] | null {
   const next = groups.map((g) => [...g.entries])
   for (const entries of next) {
     const index = entries.findIndex((e) => e.account.id === accountId)

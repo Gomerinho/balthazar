@@ -23,20 +23,27 @@ interface PositionsByProductProps {
 const PRODUCT_ORDER = ['SPOT', 'STAKING', 'LENDING'] as const
 
 type PositionSortKey =
-  | 'ticker' | 'principal' | 'interest' | 'quantity'
-  | 'avgBuyIn' | 'price' | 'value' | 'pnl' | 'pnlPercent'
+  | 'ticker'
+  | 'principal'
+  | 'interest'
+  | 'quantity'
+  | 'avgBuyIn'
+  | 'price'
+  | 'value'
+  | 'pnl'
+  | 'pnlPercent'
 
 /** Module scope keeps the map identity-stable for the sort memo. */
 const POSITION_COLUMNS: SortColumns<ExchangePositionResponse, PositionSortKey> = {
-  ticker: { kind: 'text', value: p => p.ticker },
-  principal: { kind: 'number', value: p => p.principal },
-  interest: { kind: 'number', value: p => p.interest },
-  quantity: { kind: 'number', value: p => p.quantity },
-  avgBuyIn: { kind: 'number', value: p => p.averageBuyIn },
-  price: { kind: 'number', value: p => p.currentPriceEur },
-  value: { kind: 'number', value: p => p.currentValueEur },
-  pnl: { kind: 'number', value: p => p.pnlEur },
-  pnlPercent: { kind: 'number', value: p => p.pnlPercent },
+  ticker: { kind: 'text', value: (p) => p.ticker },
+  principal: { kind: 'number', value: (p) => p.principal },
+  interest: { kind: 'number', value: (p) => p.interest },
+  quantity: { kind: 'number', value: (p) => p.quantity },
+  avgBuyIn: { kind: 'number', value: (p) => p.averageBuyIn },
+  price: { kind: 'number', value: (p) => p.currentPriceEur },
+  value: { kind: 'number', value: (p) => p.currentValueEur },
+  pnl: { kind: 'number', value: (p) => p.pnlEur },
+  pnlPercent: { kind: 'number', value: (p) => p.pnlPercent },
 }
 
 /**
@@ -78,7 +85,11 @@ export function PositionsByProduct({ positions }: PositionsByProductProps) {
   // carry its own criterion would make one screen answer a different question per section.
   // Sorting the flat list before grouping orders every group at once and leaves the fixed
   // SPOT/STAKING/LENDING sequence below alone -- that order is editorial, not data.
-  const { rows: sortedPositions, sort, toggle } = useTableSort(positions, POSITION_COLUMNS, {
+  const {
+    rows: sortedPositions,
+    sort,
+    toggle,
+  } = useTableSort(positions, POSITION_COLUMNS, {
     key: 'value',
     direction: 'desc',
   })
@@ -88,7 +99,9 @@ export function PositionsByProduct({ positions }: PositionsByProductProps) {
   if (positions.length === 0) return null
 
   const header = (key: PositionSortKey, label: string) => (
-    <SortHeader sortKey={key} sort={sort} onSort={toggle}>{label}</SortHeader>
+    <SortHeader sortKey={key} sort={sort} onSort={toggle}>
+      {label}
+    </SortHeader>
   )
   const dash = '—'
 
@@ -103,12 +116,16 @@ export function PositionsByProduct({ positions }: PositionsByProductProps) {
         <div className="flex min-w-0 items-center gap-3">
           <HoldingLogo logoUrl={p.logoUrl} ticker={p.ticker} />
           <div className="min-w-0">
-            <Text weight="medium" className="block">{p.ticker}</Text>
+            <Text weight="medium" className="block">
+              {p.ticker}
+            </Text>
             {/* The quantity, and the interest within it on a line of its own, once their columns
                 are gone. */}
             {!wide && (
               <>
-                <Text type="supporting" color="secondary" hasTabularNumbers className="block">{quantity(p.quantity)}</Text>
+                <Text type="supporting" color="secondary" hasTabularNumbers className="block">
+                  {quantity(p.quantity)}
+                </Text>
                 {p.interest != null && (
                   <Text type="supporting" color="secondary" hasTabularNumbers className="block">
                     {`${t('positions.interest')} ${quantity(p.interest)}`}
@@ -120,50 +137,76 @@ export function PositionsByProduct({ positions }: PositionsByProductProps) {
         </div>
       ),
     },
-    ...(showYield ? [{
-      key: 'principal',
-      header: header('principal', t('positions.principal')),
-      align: 'end' as const,
-      renderCell: ({ p }: Row) => <Text hasTabularNumbers>{p.principal != null ? quantity(p.principal) : dash}</Text>,
-    }, {
-      key: 'interest',
-      header: header('interest', t('positions.interest')),
-      align: 'end' as const,
-      renderCell: ({ p }: Row) => (
-        <span className={cn('tabular-nums', signedAmountClass(p.interest))}>
-          {p.interest != null ? quantity(p.interest) : dash}
-        </span>
-      ),
-    }] : []),
-    ...(wide ? [{
-      key: 'quantity',
-      header: header('quantity', showYield ? t('positions.total') : t('holdings.quantity')),
-      align: 'end' as const,
-      renderCell: ({ p }: Row) => <Text hasTabularNumbers>{quantity(p.quantity)}</Text>,
-    }, {
-      key: 'avgBuyIn',
-      header: header('avgBuyIn', t('holdings.avgBuyIn')),
-      width: proportional(1.1, { minWidth: FIGURE_MIN }),
-      align: 'end' as const,
-      renderCell: ({ p }: Row) => (
-        <span className="whitespace-nowrap">{p.averageBuyIn != null ? <CurrencyDisplay value={p.averageBuyIn} publicQuote /> : dash}</span>
-      ),
-    }] : []),
-    ...(!narrow ? [{
-      key: 'price',
-      header: header('price', t('holdings.assetPrice')),
-      // A little wider than its neighbours for the freshness dot before the price.
-      width: proportional(1.2, { minWidth: FIGURE_MIN }),
-      align: 'end' as const,
-      renderCell: ({ p }: Row) => (p.currentPriceEur != null
-        ? (
-          <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-            <PriceFreshnessDot priceUpdatedAt={null} staleAsOf={p.priceStale ? p.priceAsOf : null} />
-            <CurrencyDisplay value={p.currentPriceEur} />
-          </span>
-        )
-        : dash),
-    }] : []),
+    ...(showYield
+      ? [
+          {
+            key: 'principal',
+            header: header('principal', t('positions.principal')),
+            align: 'end' as const,
+            renderCell: ({ p }: Row) => (
+              <Text hasTabularNumbers>{p.principal != null ? quantity(p.principal) : dash}</Text>
+            ),
+          },
+          {
+            key: 'interest',
+            header: header('interest', t('positions.interest')),
+            align: 'end' as const,
+            renderCell: ({ p }: Row) => (
+              <span className={cn('tabular-nums', signedAmountClass(p.interest))}>
+                {p.interest != null ? quantity(p.interest) : dash}
+              </span>
+            ),
+          },
+        ]
+      : []),
+    ...(wide
+      ? [
+          {
+            key: 'quantity',
+            header: header('quantity', showYield ? t('positions.total') : t('holdings.quantity')),
+            align: 'end' as const,
+            renderCell: ({ p }: Row) => <Text hasTabularNumbers>{quantity(p.quantity)}</Text>,
+          },
+          {
+            key: 'avgBuyIn',
+            header: header('avgBuyIn', t('holdings.avgBuyIn')),
+            width: proportional(1.1, { minWidth: FIGURE_MIN }),
+            align: 'end' as const,
+            renderCell: ({ p }: Row) => (
+              <span className="whitespace-nowrap">
+                {p.averageBuyIn != null ? (
+                  <CurrencyDisplay value={p.averageBuyIn} publicQuote />
+                ) : (
+                  dash
+                )}
+              </span>
+            ),
+          },
+        ]
+      : []),
+    ...(!narrow
+      ? [
+          {
+            key: 'price',
+            header: header('price', t('holdings.assetPrice')),
+            // A little wider than its neighbours for the freshness dot before the price.
+            width: proportional(1.2, { minWidth: FIGURE_MIN }),
+            align: 'end' as const,
+            renderCell: ({ p }: Row) =>
+              p.currentPriceEur != null ? (
+                <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                  <PriceFreshnessDot
+                    priceUpdatedAt={null}
+                    staleAsOf={p.priceStale ? p.priceAsOf : null}
+                  />
+                  <CurrencyDisplay value={p.currentPriceEur} />
+                </span>
+              ) : (
+                dash
+              ),
+          },
+        ]
+      : []),
     {
       key: 'value',
       header: header('value', t('portfolio.value')),
@@ -171,7 +214,7 @@ export function PositionsByProduct({ positions }: PositionsByProductProps) {
       align: 'end',
       renderCell: ({ p }) => (
         <>
-          <span className="block whitespace-nowrap font-medium">
+          <span className="block font-medium whitespace-nowrap">
             {p.currentValueEur != null ? <CurrencyDisplay value={p.currentValueEur} /> : dash}
           </span>
           {narrow && p.pnlPercent != null && (
@@ -183,30 +226,38 @@ export function PositionsByProduct({ positions }: PositionsByProductProps) {
         </>
       ),
     },
-    ...(!narrow ? [{
-      key: 'pnl',
-      header: header('pnl', t('holdings.pnl')),
-      align: 'end' as const,
-      renderCell: ({ p }: Row) => (
-        <span className={cn('whitespace-nowrap', signedAmountClass(p.pnlEur))}>
-          {p.pnlEur != null ? <CurrencyDisplay value={p.pnlEur} showSign /> : dash}
-        </span>
-      ),
-    }, {
-      key: 'pnlPercent',
-      header: header('pnlPercent', t('holdings.pnlPercent')),
-      align: 'end' as const,
-      renderCell: ({ p }: Row) => (
-        <span className={cn('whitespace-nowrap tabular-nums', signedAmountClass(p.pnlPercent))}>
-          {p.pnlPercent != null ? formatPercent(p.pnlPercent, { signed: true }) : dash}
-        </span>
-      ),
-    }] : []),
+    ...(!narrow
+      ? [
+          {
+            key: 'pnl',
+            header: header('pnl', t('holdings.pnl')),
+            align: 'end' as const,
+            renderCell: ({ p }: Row) => (
+              <span className={cn('whitespace-nowrap', signedAmountClass(p.pnlEur))}>
+                {p.pnlEur != null ? <CurrencyDisplay value={p.pnlEur} showSign /> : dash}
+              </span>
+            ),
+          },
+          {
+            key: 'pnlPercent',
+            header: header('pnlPercent', t('holdings.pnlPercent')),
+            align: 'end' as const,
+            renderCell: ({ p }: Row) => (
+              <span
+                className={cn('whitespace-nowrap tabular-nums', signedAmountClass(p.pnlPercent))}
+              >
+                {p.pnlPercent != null ? formatPercent(p.pnlPercent, { signed: true }) : dash}
+              </span>
+            ),
+          },
+        ]
+      : []),
   ]
 
-  const groups = PRODUCT_ORDER
-    .map(product => ({ product, rows: sortedPositions.filter(p => p.product === product) }))
-    .filter(group => group.rows.length > 0)
+  const groups = PRODUCT_ORDER.map((product) => ({
+    product,
+    rows: sortedPositions.filter((p) => p.product === product),
+  })).filter((group) => group.rows.length > 0)
 
   return (
     <Card padding={5}>
@@ -218,10 +269,10 @@ export function PositionsByProduct({ positions }: PositionsByProductProps) {
           // reader has no way to tell EUR 0 for "worth nothing" from EUR 0 for "we don't know",
           // and a product whose largest asset failed to price reads as a loss it never took.
           // Same rule as the value column below, which shows a dash rather than a zero.
-          const subtotal = rows.some(row => row.currentValueEur == null)
+          const subtotal = rows.some((row) => row.currentValueEur == null)
             ? null
             : rows.reduce((sum, row) => sum + row.currentValueEur!, 0)
-          const showYield = wide && rows.some(row => row.interest != null)
+          const showYield = wide && rows.some((row) => row.interest != null)
 
           return (
             <div key={product} className="space-y-2">

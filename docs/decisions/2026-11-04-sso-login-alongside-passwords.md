@@ -20,7 +20,7 @@ Two earlier ADRs set external IdPs aside:
   IdP for the iOS app: "wrong identity model ... adds a hard external dependency to a self-hosted
   app".
 
-The design is in the [brief](../briefs/2026-10-31-sso-login-design.md); the implementation is
+The design is in the brief; the implementation is
 described in [sso-login.md](../features/sso-login.md).
 
 ## Decision

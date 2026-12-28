@@ -55,9 +55,9 @@ pub async fn lending_transaction_linked<'e>(
     db: impl DbExec<'e>,
     transaction_id: i64,
 ) -> sqlx::Result<bool> {
-    crate::db::query_scalar::<bool>(
-        "SELECT EXISTS (SELECT 1 FROM peer_loan_terms WHERE lending_transaction_id = $1)",
-    )
+    crate::db::query_scalar::<bool>(crate::db::sql!(
+        "SELECT EXISTS (SELECT 1 FROM peer_loan_terms WHERE lending_transaction_id = $1)"
+    ))
     .bind(transaction_id)
     .fetch_one(db)
     .await
@@ -131,9 +131,9 @@ pub async fn cash_transaction_linked<'e>(
     db: impl DbExec<'e>,
     transaction_id: i64,
 ) -> sqlx::Result<bool> {
-    crate::db::query_scalar::<bool>(
-        "SELECT EXISTS (SELECT 1 FROM peer_loan_repayment WHERE cash_transaction_id = $1)",
-    )
+    crate::db::query_scalar::<bool>(crate::db::sql!(
+        "SELECT EXISTS (SELECT 1 FROM peer_loan_repayment WHERE cash_transaction_id = $1)"
+    ))
     .bind(transaction_id)
     .fetch_one(db)
     .await
@@ -146,8 +146,8 @@ pub async fn insert_repayment<'e>(
     now: DateTime<Utc>,
 ) -> sqlx::Result<i64> {
     crate::db::query_scalar::<i64>(
-        "INSERT INTO peer_loan_repayment (account_id, paid_on, amount, kind, note, cash_transaction_id, \
-         cash_leg_owned, created_at, updated_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $8) RETURNING id",
+        crate::db::sql!("INSERT INTO peer_loan_repayment (account_id, paid_on, amount, kind, note, cash_transaction_id, \
+         cash_leg_owned, created_at, updated_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $8) RETURNING id"),
     )
     .bind(repayment.account_id)
     .bind(repayment.paid_on)
@@ -166,10 +166,10 @@ pub async fn update_repayment<'e>(
     repayment: &PeerLoanRepayment,
     now: DateTime<Utc>,
 ) -> sqlx::Result<()> {
-    crate::db::query(
+    crate::db::query(crate::db::sql!(
         "UPDATE peer_loan_repayment SET paid_on = $2, amount = $3, kind = $4, note = $5, \
-         cash_transaction_id = $6, cash_leg_owned = $7, updated_at = $8 WHERE id = $1",
-    )
+         cash_transaction_id = $6, cash_leg_owned = $7, updated_at = $8 WHERE id = $1"
+    ))
     .bind(repayment.id)
     .bind(repayment.paid_on)
     .bind(repayment.amount)
@@ -184,11 +184,13 @@ pub async fn update_repayment<'e>(
 }
 
 pub async fn delete_repayment<'e>(db: impl DbExec<'e>, id: i64) -> sqlx::Result<()> {
-    crate::db::query("DELETE FROM peer_loan_repayment WHERE id = $1")
-        .bind(id)
-        .execute(db)
-        .await
-        .map(|_| ())
+    crate::db::query(crate::db::sql!(
+        "DELETE FROM peer_loan_repayment WHERE id = $1"
+    ))
+    .bind(id)
+    .execute(db)
+    .await
+    .map(|_| ())
 }
 
 /// findByMemberIdAndNameIgnoreCase, or a new row.
@@ -202,9 +204,9 @@ pub async fn counterparty_id(
     now: DateTime<Utc>,
 ) -> sqlx::Result<i64> {
     let target = name.to_lowercase();
-    let rows: Vec<(i64, String)> = crate::db::query_as(
-        "SELECT id, name FROM peer_counterparty WHERE member_id = $1 ORDER BY id",
-    )
+    let rows: Vec<(i64, String)> = crate::db::query_as(crate::db::sql!(
+        "SELECT id, name FROM peer_counterparty WHERE member_id = $1 ORDER BY id"
+    ))
     .bind(member_id)
     .fetch_all(&mut *conn)
     .await?;
@@ -212,7 +214,7 @@ pub async fn counterparty_id(
         return Ok(id);
     }
     crate::db::query_scalar::<i64>(
-        "INSERT INTO peer_counterparty (member_id, name, created_at, updated_at) VALUES ($1, $2, $3, $3) RETURNING id",
+        crate::db::sql!("INSERT INTO peer_counterparty (member_id, name, created_at, updated_at) VALUES ($1, $2, $3, $3) RETURNING id"),
     )
     .bind(member_id)
     .bind(name)

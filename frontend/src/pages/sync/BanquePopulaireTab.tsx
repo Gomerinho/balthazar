@@ -1,1 +1,1 @@
-export { BanquePopulairePanel as BanquePopulaireTab } from "@/components/sync/BanquePopulairePanel"
+export { BanquePopulairePanel as BanquePopulaireTab } from '@/components/sync/BanquePopulairePanel'

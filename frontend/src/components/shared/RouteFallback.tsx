@@ -35,7 +35,11 @@ export function RouteSpinner() {
   const { t } = useTranslation()
   if (!useRevealAfterDelay()) return null
   return (
-    <div role="status" aria-label={t('common.loading')} className="flex min-h-dvh items-center justify-center">
+    <div
+      role="status"
+      aria-label={t('common.loading')}
+      className="flex min-h-dvh items-center justify-center"
+    >
       <Spinner size="lg" aria-hidden="true" />
     </div>
   )

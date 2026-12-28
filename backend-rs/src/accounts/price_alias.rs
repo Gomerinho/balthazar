@@ -64,10 +64,11 @@ pub async fn target_of<'e>(
 
 /// Every instrument some alias follows, upper-cased and deduplicated, for the price backfill.
 pub async fn all_targets<'e>(db: impl DbExec<'e>) -> sqlx::Result<Vec<String>> {
-    let targets: Vec<String> =
-        db::query_scalar("SELECT DISTINCT target FROM price_alias ORDER BY target")
-            .fetch_all(db)
-            .await?;
+    let targets: Vec<String> = db::query_scalar(db::sql!(
+        "SELECT DISTINCT target FROM price_alias ORDER BY target"
+    ))
+    .fetch_all(db)
+    .await?;
     let mut upper: Vec<String> = targets.into_iter().map(|t| t.to_uppercase()).collect();
     upper.sort();
     upper.dedup();
@@ -101,7 +102,7 @@ pub(crate) async fn followed_for_chart(
     // authorize a later lookup. No account row means 404, a readable account with no matching
     // holding or alias returns NULL. An ISIN can match the chart key but never grants access
     // to the alias of a different line whose ticker happens to equal that ISIN.
-    let row: Option<(Option<String>, Option<String>)> = db::query_as(
+    let row: Option<(Option<String>, Option<String>)> = db::query_as(db::sql!(
         "SELECT p.ticker, p.target FROM account a \
          LEFT JOIN account_holding h ON h.account_id = a.id \
              AND (upper(h.ticker) = $3 OR upper(h.isin) = $3) \
@@ -110,8 +111,8 @@ pub(crate) async fn followed_for_chart(
          WHERE a.id = $1 AND a.deleted_at IS NULL \
          AND (a.member_id = $2 OR EXISTS (SELECT 1 FROM account_ownership o \
               WHERE o.account_id = a.id AND o.member_id = $2 AND o.share_percent > 0)) \
-         ORDER BY (p.target IS NULL), h.id LIMIT 1",
-    )
+         ORDER BY (p.target IS NULL), h.id LIMIT 1"
+    ))
     .bind(account_id)
     .bind(member_id)
     .bind(upper)
@@ -179,9 +180,9 @@ impl Validate for PriceAliasRequest {
 /// Whether the account holds a line under `ticker` (upper-cased): what a co-owner may read the
 /// owner's alias of.
 pub async fn holds<'e>(db: impl DbExec<'e>, account_id: i64, ticker: &str) -> sqlx::Result<bool> {
-    db::query_scalar::<bool>(
-        "SELECT EXISTS (SELECT 1 FROM account_holding WHERE account_id = $1 AND upper(ticker) = $2)",
-    )
+    db::query_scalar::<bool>(db::sql!(
+        "SELECT EXISTS (SELECT 1 FROM account_holding WHERE account_id = $1 AND upper(ticker) = $2)"
+    ))
     .bind(account_id)
     .bind(ticker)
     .fetch_one(db)
@@ -235,7 +236,7 @@ async fn set(
     let Some(target) = target else {
         let existing = find(&mut tx, auth.member_id, &upper).await?;
         if let Some(row) = existing {
-            db::query("DELETE FROM price_alias WHERE id = $1")
+            db::query(db::sql!("DELETE FROM price_alias WHERE id = $1"))
                 .bind(row.id)
                 .execute(&mut tx)
                 .await?;
@@ -255,10 +256,10 @@ async fn set(
     }
     // One hop only: the target's own price is read, never the price it would follow in turn.
     // Refusing chains (and so two-line cycles) keeps that rule visible instead of silent.
-    let chained: bool = db::query_scalar(
+    let chained: bool = db::query_scalar(db::sql!(
         "SELECT EXISTS (SELECT 1 FROM price_alias WHERE member_id = $1 \
-         AND ((ticker = $2) OR (target = $3 AND ticker <> $3)))",
-    )
+         AND ((ticker = $2) OR (target = $3 AND ticker <> $3)))"
+    ))
     .bind(auth.member_id)
     .bind(&target)
     .bind(&upper)
@@ -272,12 +273,12 @@ async fn set(
     }
     let now = state.clock.now();
     // An upsert: two first-time saves at once must not fail on the unique key.
-    db::query(
+    db::query(db::sql!(
         "INSERT INTO price_alias (member_id, ticker, target, created_at, updated_at) \
          VALUES ($1, $2, $3, $4, $4) \
          ON CONFLICT (member_id, ticker) DO UPDATE SET target = EXCLUDED.target, \
-         updated_at = EXCLUDED.updated_at",
-    )
+         updated_at = EXCLUDED.updated_at"
+    ))
     .bind(auth.member_id)
     .bind(&upper)
     .bind(&target)
@@ -307,10 +308,10 @@ async fn backfill_target(state: &AppState, member_id: i64, line: &str, target: &
     let year_ago = today
         .checked_sub_months(chrono::Months::new(12))
         .unwrap_or(today);
-    let first_row: Option<chrono::NaiveDate> = db::query_scalar(
+    let first_row: Option<chrono::NaiveDate> = db::query_scalar(db::sql!(
         "SELECT MIN(t.date) FROM \"transaction\" t JOIN account a ON a.id = t.account_id \
-         WHERE a.member_id = $1 AND upper(t.ticker) = $2",
-    )
+         WHERE a.member_id = $1 AND upper(t.ticker) = $2"
+    ))
     .bind(member_id)
     .bind(line)
     .fetch_one(&state.db)

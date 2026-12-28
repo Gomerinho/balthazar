@@ -5,12 +5,17 @@ interface ApiErrorBody {
 }
 
 function tryParseJson(s: string): ApiErrorBody | null {
-  try { return JSON.parse(s) } catch { return null }
+  try {
+    return JSON.parse(s)
+  } catch {
+    return null
+  }
 }
 
 // Strings matching this leak server internals or are raw axios noise — they must
 // never be shown to the user. Callers fall back to a friendly i18n string instead.
-const LEAK_PATTERN = /Exception|\.java\b|\bjava\.|\borg\.|com\.picsou|Request failed with status code|stack ?trace|Network Error|AxiosError|Failed to fetch/i
+const LEAK_PATTERN =
+  /Exception|\.java\b|\bjava\.|\borg\.|com\.picsou|Request failed with status code|stack ?trace|Network Error|AxiosError|Failed to fetch/i
 
 function isSafeMessage(s: string): boolean {
   return s.trim().length > 0 && !LEAK_PATTERN.test(s)
@@ -97,9 +102,11 @@ type TFunc = (key: string) => string
  * the 422 and 5xx branches of {@link formatTrAuthError} so they can't drift.
  */
 function matchTrDetail(detail: string, t: TFunc): string | null {
-  if (detail.includes('authentication service is unavailable')) return t('sync.tr.errors.serviceUnavailable')
+  if (detail.includes('authentication service is unavailable'))
+    return t('sync.tr.errors.serviceUnavailable')
   if (detail.includes('did not respond')) return t('sync.tr.errors.serverError')
-  if (detail.includes('VALIDATION_CODE_INVALID') || detail.includes('verification code is invalid')) return t('sync.tr.errors.invalidTan')
+  if (detail.includes('VALIDATION_CODE_INVALID') || detail.includes('verification code is invalid'))
+    return t('sync.tr.errors.invalidTan')
   if (detail.includes('NUMBER_INVALID')) return t('sync.tr.errors.invalidPhoneNumber')
   if (detail.includes('PIN_INVALID')) return t('sync.tr.errors.invalidPin')
   if (detail.includes('AUTHENTICATION_ERROR')) return t('sync.tr.errors.authenticationFailed')

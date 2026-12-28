@@ -1,8 +1,6 @@
 import { keepPreviousData, useQuery, useMutation } from '@tanstack/react-query'
-import { ANY_PROFILE } from '@/features/family/profile-switch'
 import { useInvalidatingMutation } from '@/hooks/use-invalidating-mutation'
 import { adminApi } from './api'
-import { telemetryKeys } from '@/features/telemetry/hooks'
 import type {
   AdminSecuritySettings,
   AdminEnableBankingCredentials,
@@ -10,7 +8,7 @@ import type {
   AdminAiModelsRequest,
 } from './api'
 
-export const adminKeys = {
+const adminKeys = {
   all: ['admin'] as const,
   settings: () => [...adminKeys.all, 'settings'] as const,
 }
@@ -88,16 +86,6 @@ export function useUpdateAi() {
     mutationFn: (body: AdminAiRequest) => scrubApiKey(body, (p) => adminApi.updateAi(p)),
     // Budget settings carry `aiAvailable`, which decides whether "Categorize with AI" is offered.
     invalidates: [adminKeys.settings(), ['budget', 'settings']],
-    awaitRefresh: true,
-  })
-}
-
-/** Consent is instance-wide: refresh both the admin view and the config the SDK reads. */
-export function useUpdateTelemetry() {
-  return useInvalidatingMutation({
-    mutationFn: (enabled: boolean) => adminApi.updateTelemetry(enabled),
-    meta: ANY_PROFILE,
-    invalidates: [adminKeys.settings(), telemetryKeys.config()],
     awaitRefresh: true,
   })
 }

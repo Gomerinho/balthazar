@@ -88,7 +88,7 @@ PostgreSQL.
   one CHECK branch generated from the enum.
 - Rolling back past V142 needs a database restore. V142 drops the old tables.
   It is a destructive change, so it needs the planned offline upgrade of the
-  [safe release deployment](../features/release-deployment.md): stop the old app
+  [safe release deployment](../deployment.md): stop the old app
   first, or a session it writes after the copy is dropped with its table.
   V147 drops `banque_populaire_session` the same way: no rollback past it
   without a restore, and the same offline upgrade.

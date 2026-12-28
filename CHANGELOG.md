@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Removed
+
+- **German and Spanish.** The app speaks French and English.
+- **The demo, the telemetry option and the What's New window.** Release notes are on GitHub; the version, and
+  whether a newer one exists, stay in Settings.
+- **The Helm chart and the arm64 images.** Docker Compose and Podman on x86-64 remain.
+- **The Python connectors of BoursoBank, CIC, CMES, DEGIRO and Natixis**, and the `APP_NATIVE_SIDECARS`
+  setting. The app has talked to these banks itself since 1.4.0: remove `bourso`, `cic`, `cmes`, `degiro` and
+  `natixis` from `COMPOSE_PROFILES`.
+- **The `stable` image tag.** Use `latest` or a version.
+
 ## [1.4.0] — 2026-12-28
 
 ### Added

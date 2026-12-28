@@ -12,8 +12,10 @@ function isShortcut(event: KeyboardEvent) {
 }
 
 function isEditable(target: EventTarget | null) {
-  return target instanceof HTMLElement
-    && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))
+  return (
+    target instanceof HTMLElement &&
+    (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))
+  )
 }
 
 /** Hides or shows every amount from anywhere in the app with the keyboard. */

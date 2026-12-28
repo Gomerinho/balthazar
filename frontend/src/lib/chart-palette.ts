@@ -8,7 +8,7 @@
  * treemap through `backgroundColor`; a class name is useless to both. The values are indirections
  * to `--slice-N` in `index.css`, so there is still exactly one definition per colour.
  */
-export const SLICE_PALETTE = [
+const SLICE_PALETTE = [
   'var(--slice-1)',
   'var(--slice-2)',
   'var(--slice-3)',
@@ -36,4 +36,5 @@ export function sliceInk(index: number): string {
 }
 
 /** The remainder a top-N breakdown does not name. */
-export const OTHERS_SLICE_COLOR = 'color-mix(in oklab, var(--color-muted-foreground) 30%, transparent)'
+export const OTHERS_SLICE_COLOR =
+  'color-mix(in oklab, var(--color-muted-foreground) 30%, transparent)'

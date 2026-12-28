@@ -37,8 +37,22 @@ interface ConnectorKeypadProps {
  * dialog around it.
  */
 export function ConnectorKeypad({
-  testIdPrefix, title, description, columns, keys, keyLabel, enteredCount, enteredLabel, countdownLabel,
-  secondsLeft, canValidate, onPress, onClear, onCancel, onValidate, labels,
+  testIdPrefix,
+  title,
+  description,
+  columns,
+  keys,
+  keyLabel,
+  enteredCount,
+  enteredLabel,
+  countdownLabel,
+  secondsLeft,
+  canValidate,
+  onPress,
+  onClear,
+  onCancel,
+  onValidate,
+  labels,
 }: ConnectorKeypadProps) {
   const { t } = useTranslation()
   const titleId = useId()
@@ -55,9 +69,11 @@ export function ConnectorKeypad({
     const panel = titleRef.current?.closest('section')?.parentElement
     return () => {
       requestAnimationFrame(() => {
-        if (!panel?.isConnected || panel.ownerDocument.activeElement !== panel.ownerDocument.body) return
-        const next = panel.querySelector<HTMLElement>('input:not([readonly]):not([type="hidden"])')
-          ?? panel.querySelector<HTMLElement>('button:not([aria-disabled="true"])')
+        if (!panel?.isConnected || panel.ownerDocument.activeElement !== panel.ownerDocument.body)
+          return
+        const next =
+          panel.querySelector<HTMLElement>('input:not([readonly]):not([type="hidden"])') ??
+          panel.querySelector<HTMLElement>('button:not([aria-disabled="true"])')
         next?.focus()
       })
     }
@@ -79,7 +95,9 @@ export function ConnectorKeypad({
         <Heading ref={titleRef} id={titleId} level={3} tabIndex={-1}>
           {title}
         </Heading>
-        <Text type="supporting" color="secondary">{description}</Text>
+        <Text type="supporting" color="secondary">
+          {description}
+        </Text>
       </div>
 
       {/* Capped so a key stays a finger's width, not a tile across the whole dialog. */}
@@ -114,7 +132,10 @@ export function ConnectorKeypad({
           </div>
           <Text type="supporting" color="secondary">
             {countdownLabel}{' '}
-            <span data-testid={`${testIdPrefix}-keypad-countdown`} className="font-medium tabular-nums">
+            <span
+              data-testid={`${testIdPrefix}-keypad-countdown`}
+              className="font-medium tabular-nums"
+            >
               {formatCountdown(secondsLeft)}
             </span>
           </Text>
@@ -131,7 +152,13 @@ export function ConnectorKeypad({
           variant="primary"
           onClick={() => (canValidate ? onValidate() : setAttempted(true))}
         />
-        <Button type="button" label={labels.clear} variant="secondary" isDisabled={enteredCount === 0} onClick={onClear} />
+        <Button
+          type="button"
+          label={labels.clear}
+          variant="secondary"
+          isDisabled={enteredCount === 0}
+          onClick={onClear}
+        />
         <Button type="button" label={labels.cancel} variant="ghost" onClick={onCancel} />
       </div>
     </section>

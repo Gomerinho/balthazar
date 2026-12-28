@@ -55,7 +55,7 @@ long history is past Spring's 256 KB default (#460). A custom remote sidecar URL
 only for a single-label Compose service name or loopback development. Every
 call carries the shared `APP_SIDECAR_API_KEY`, and the sidecar answers any other
 call with a 401 challenge; see
-[docker-deployment.md](./docker-deployment.md#sidecar-shared-secret--app_sidecar_api_key).
+[docker-deployment.md](../deployment.md).
 
 ## Authentication and session security
 
@@ -709,5 +709,5 @@ They must be deleted after diagnosis and must not be attached to public issues.
 ## Related documentation
 
 - [Architecture](../ARCHITECTURE.md)
-- [Docker deployment](docker-deployment.md)
+- [Docker deployment](../deployment.md)
 - [API documentation](../../backend-rs/docs/API.md)

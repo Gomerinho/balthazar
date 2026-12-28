@@ -31,12 +31,15 @@ export function HistoryGapsNotice({ accountId, canFollow }: HistoryGapsNoticePro
   const { data: gaps } = useAccountHistoryGaps(accountId)
   // One alias field per line, however many periods it blocks, by ticker with its name.
   const [lines, setLines] = useState<Array<{ ticker: string; name: string }>>([])
-  const unseen = (gaps ?? []).filter(gap => !lines.some(line => line.ticker === gap.ticker))
+  const unseen = (gaps ?? []).filter((gap) => !lines.some((line) => line.ticker === gap.ticker))
   if (unseen.length > 0) {
     // Adjusting state while rendering: React re-renders at once, before painting.
-    setLines([...lines, ...unseen
-      .filter((gap, index) => unseen.findIndex(other => other.ticker === gap.ticker) === index)
-      .map(gap => ({ ticker: gap.ticker, name: nameOf(gap) }))])
+    setLines([
+      ...lines,
+      ...unseen
+        .filter((gap, index) => unseen.findIndex((other) => other.ticker === gap.ticker) === index)
+        .map((gap) => ({ ticker: gap.ticker, name: nameOf(gap) })),
+    ])
   }
   const open = gaps ?? []
   if (open.length === 0 && (!canFollow || lines.length === 0)) return null
@@ -55,25 +58,34 @@ export function HistoryGapsNotice({ accountId, canFollow }: HistoryGapsNoticePro
         )}
         {open.length > 0 && (
           <ul className="flex flex-col gap-1">
-            {open.map(gap => (
-            <li key={`${gap.ticker}-${gap.from}`}>
-              <Text>
-                {t('accounts.historyGaps.line', {
-                  name: nameOf(gap),
-                  from: formatDate(gap.from),
-                  to: formatDate(gap.to),
-                })}
-              </Text>
+            {open.map((gap) => (
+              <li key={`${gap.ticker}-${gap.from}`}>
+                <Text>
+                  {t('accounts.historyGaps.line', {
+                    name: nameOf(gap),
+                    from: formatDate(gap.from),
+                    to: formatDate(gap.to),
+                  })}
+                </Text>
               </li>
             ))}
           </ul>
         )}
         {canFollow && (
           <>
-            <Text type="supporting" color="secondary">{t('accounts.historyGaps.help')}</Text>
+            <Text type="supporting" color="secondary">
+              {t('accounts.historyGaps.help')}
+            </Text>
             {lines.map((line, index) => (
-              <div key={line.ticker} role="group" aria-labelledby={`${id}-${index}`} className="flex flex-col gap-1">
-                <Text id={`${id}-${index}`} weight="medium">{line.name}</Text>
+              <div
+                key={line.ticker}
+                role="group"
+                aria-labelledby={`${id}-${index}`}
+                className="flex flex-col gap-1"
+              >
+                <Text id={`${id}-${index}`} weight="medium">
+                  {line.name}
+                </Text>
                 <HoldingPriceAliasField accountId={accountId} ticker={line.ticker} open />
               </div>
             ))}

@@ -24,11 +24,7 @@ interface HelloGreetingProps {
  *     frame; screen-reader chatter is acceptable here because this is the
  *     signature moment, not part of a task flow the user has to finish
  */
-export function HelloGreeting({
-  onFinish,
-  dwellMs = 400,
-  transitionMs = 250,
-}: HelloGreetingProps) {
+export function HelloGreeting({ onFinish, dwellMs = 400, transitionMs = 250 }: HelloGreetingProps) {
   const { t } = useTranslation()
   const greetings = t('setup.greetings', { returnObjects: true }) as string[]
 
@@ -36,7 +32,7 @@ export function HelloGreeting({
     () =>
       typeof window !== 'undefined' &&
       typeof window.matchMedia === 'function' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches,
   )
 
   const [index, setIndex] = useState(0)
@@ -66,15 +62,18 @@ export function HelloGreeting({
 
     // "in" → visible for dwellMs → flip to "out" → after transitionMs advance index.
     const t1 = window.setTimeout(() => setPhase('out'), transitionMs + dwellMs)
-    const t2 = window.setTimeout(() => {
-      setPhase('in')
-      setIndex((i) => i + 1)
-    }, transitionMs * 2 + dwellMs)
+    const t2 = window.setTimeout(
+      () => {
+        setPhase('in')
+        setIndex((i) => i + 1)
+      },
+      transitionMs * 2 + dwellMs,
+    )
     return () => {
       window.clearTimeout(t1)
       window.clearTimeout(t2)
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- the cycle advances on index only; skip is a fresh closure every render
+    // oxlint-disable-next-line react/exhaustive-deps -- the cycle advances on index only; skip is a fresh closure every render
   }, [index])
 
   useEffect(() => {
@@ -91,7 +90,7 @@ export function HelloGreeting({
       window.removeEventListener('click', onClick)
       window.clearTimeout(watchdog)
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- bound once at mount; skip is a fresh closure, finishedRef makes it run once
+    // oxlint-disable-next-line react/exhaustive-deps -- bound once at mount; skip is a fresh closure, finishedRef makes it run once
   }, [])
 
   if (finished) return null
@@ -99,16 +98,12 @@ export function HelloGreeting({
   const current = greetings[Math.min(index, greetings.length - 1)] ?? 'Hello'
 
   return (
-    <div
-      className="flex min-h-[40vh] items-center justify-center"
-      role="status"
-      aria-live="polite"
-    >
+    <div className="flex min-h-[40vh] items-center justify-center" role="status" aria-live="polite">
       <span
         key={`${index}-${phase}`}
         className={cn(
           'font-heading text-5xl font-semibold tracking-tight text-foreground sm:text-7xl',
-          !prefersReducedMotion && (phase === 'in' ? 'animate-hello-in' : 'animate-hello-out')
+          !prefersReducedMotion && (phase === 'in' ? 'animate-hello-in' : 'animate-hello-out'),
         )}
       >
         {current}

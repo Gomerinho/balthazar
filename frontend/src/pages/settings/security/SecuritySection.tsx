@@ -67,12 +67,17 @@ export function SecuritySection() {
     if (!open) setDialog(null)
   }
   const resumedFor = (action: CredentialAction) => dialog?.action === action && dialog.resumed
-  const unlinkTarget = methods?.identities.find(identity => dialog?.action === `unlink-${identity.id}`) ?? null
+  const unlinkTarget =
+    methods?.identities.find((identity) => dialog?.action === `unlink-${identity.id}`) ?? null
 
   return (
     <div ref={sectionRef} className="flex flex-col gap-6">
-      {arrival.kind === 'ssoError' && <Banner status="error" title={ssoErrorMessage(t, arrival.code)} role="alert" />}
-      {arrival.kind === 'linked' && <Banner status="success" title={t('settings.signInMethods.linked')} role="status" />}
+      {arrival.kind === 'ssoError' && (
+        <Banner status="error" title={ssoErrorMessage(t, arrival.code)} role="alert" />
+      )}
+      {arrival.kind === 'linked' && (
+        <Banner status="success" title={t('settings.signInMethods.linked')} role="status" />
+      )}
 
       <SignInMethodsCard onAction={openDialog} />
 
@@ -144,9 +149,13 @@ function TwoFactorCard() {
                 label={enabled ? t('settings.mfaEnabled') : t('settings.mfaDisabled')}
               />
             }
-            description={enabled
-              ? t('settings.mfaRecoveryCodesRemaining', { count: status?.remainingRecoveryCodes ?? 0 })
-              : undefined}
+            description={
+              enabled
+                ? t('settings.mfaRecoveryCodesRemaining', {
+                    count: status?.remainingRecoveryCodes ?? 0,
+                  })
+                : undefined
+            }
           >
             {enabled ? (
               <>
