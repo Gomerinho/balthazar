@@ -16,7 +16,7 @@ use crate::error::AppResult;
 use crate::ledger::model::{Account, AccountType};
 use crate::ledger::prices::{PriceRead, Quote};
 use crate::ledger::sync_values::java_is_blank;
-use crate::ledger::{holdings, snapshots, transactions};
+use crate::ledger::{cash_history, holdings, snapshots, transactions};
 
 /// A line without a price over a period the history would otherwise have drawn.
 #[serde_with::skip_serializing_none]
@@ -56,6 +56,9 @@ pub async fn unpriced_lines(
         return Ok(Vec::new());
     };
     let as_of = anchor.date;
+    // Known cash says the positions were read in full, so shares that left without a trade are
+    // taken off, as in the rebuild: a price for them would draw no day.
+    let cash = cash_history::of_account(&mut *conn, account.id).await?;
     let replay = securities(
         conn,
         account,
@@ -63,7 +66,7 @@ pub async fn unpriced_lines(
         &ledger,
         as_of,
         zone,
-        &BTreeMap::new(),
+        &cash,
         &HashMap::new(),
         false,
         true,
