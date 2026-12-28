@@ -41,9 +41,7 @@ function tokenize(label: string): string[] {
     const before = label.slice(last, match.index)
     if (before.length > 0) {
       tokens.push(
-        ...before
-          .split(/[\s.,!?;:'"()[\]{}/\\@#$%^&*+=<>|~`-]+/)
-          .filter((t) => t.length > 0)
+        ...before.split(/[\s.,!?;:'"()[\]{}/\\@#$%^&*+=<>|~`-]+/).filter((t) => t.length > 0),
       )
     }
     tokens.push(match[0]) // UUID as a single atomic token
@@ -51,11 +49,7 @@ function tokenize(label: string): string[] {
   }
   const tail = label.slice(last)
   if (tail.length > 0) {
-    tokens.push(
-      ...tail
-        .split(/[\s.,!?;:'"()[\]{}/\\@#$%^&*+=<>|~`-]+/)
-        .filter((t) => t.length > 0)
-    )
+    tokens.push(...tail.split(/[\s.,!?;:'"()[\]{}/\\@#$%^&*+=<>|~`-]+/).filter((t) => t.length > 0))
   }
   return tokens
 }
@@ -88,9 +82,25 @@ export function RuleDialog({
   return (
     // Padding 6 (24 px), as the app's other dialogs: one step above the cards' 5. A form: a click
     // beside it must not drop the words already chosen, Escape still closes it.
-    <Dialog isOpen={source != null} onOpenChange={(open) => { if (!open) onClose() }} width={560} padding={6} purpose="form">
+    <Dialog
+      isOpen={source != null}
+      onOpenChange={(open) => {
+        if (!open) onClose()
+      }}
+      width={560}
+      padding={6}
+      purpose="form"
+    >
       {/* Keyed by the operation: a rule for another one starts from its own words. */}
-      {source && <RuleWordPicker key={source.id} source={source} isPending={isPending} onConfirm={onConfirm} onClose={onClose} />}
+      {source && (
+        <RuleWordPicker
+          key={source.id}
+          source={source}
+          isPending={isPending}
+          onConfirm={onConfirm}
+          onClose={onClose}
+        />
+      )}
     </Dialog>
   )
 }
@@ -140,7 +150,8 @@ function RuleWordPicker({
   const activePreviewPattern = isDebouncing ? '' : debouncedPattern
   const previewQuery = usePreviewRule(matchType, activePreviewPattern)
   const isPreviewLoading =
-    isDebouncing || (trimmedPattern.length > 0 && (previewQuery.isPending || previewQuery.isFetching))
+    isDebouncing ||
+    (trimmedPattern.length > 0 && (previewQuery.isPending || previewQuery.isFetching))
 
   const currentTransactions =
     !isPreviewLoading &&
@@ -197,20 +208,29 @@ function RuleWordPicker({
         <DialogHeader
           title={t('budget.categorize.createRule')}
           subtitle={t('budget.categorize.ruleHint', { category: source.category })}
-          onOpenChange={(open) => { if (!open) onClose() }}
+          onOpenChange={(open) => {
+            if (!open) onClose()
+          }}
         />
       }
       content={
         <LayoutContent>
           <div className="flex min-w-0 flex-col gap-6">
             <div role="group" aria-labelledby="rule-words" className="flex min-w-0 flex-col gap-2">
-              <Text id="rule-words" weight="medium">{t('budget.rule.wordPickerTitle')}</Text>
+              <Text id="rule-words" weight="medium">
+                {t('budget.rule.wordPickerTitle')}
+              </Text>
               <div className="flex flex-wrap gap-1.5">
                 {tokens.map((tok, i) =>
                   UUID_RE.test(tok) ? (
                     // An identifier the bank generates: shown, so the label reads whole, but never
                     // offered, since no other operation carries it.
-                    <Text key={i} type="supporting" color="secondary" className="self-center font-mono">
+                    <Text
+                      key={i}
+                      type="supporting"
+                      color="secondary"
+                      className="self-center font-mono"
+                    >
                       {tok.slice(0, 8)}…
                     </Text>
                   ) : (
@@ -236,7 +256,9 @@ function RuleWordPicker({
             <div className="flex flex-col items-start gap-1">
               {/* Shown for sight, as an Astryx field label is drawn and spaced; the control
                   carries the same words as its name. */}
-              <Text weight="medium" color="secondary" aria-hidden>{t('budget.rule.matchMode')}</Text>
+              <Text weight="medium" color="secondary" aria-hidden>
+                {t('budget.rule.matchMode')}
+              </Text>
               <SegmentedControl
                 label={t('budget.rule.matchMode')}
                 value={matchType}
@@ -270,7 +292,7 @@ function RuleWordPicker({
                 {currentTransactions.length > 0 && (
                   // A long list scrolls inside its frame, so the actions stay in view below it. The
                   // rows reach the frame's edges, as the checked rows' wash does in a table.
-                  <div className="max-h-56 overflow-y-auto overflow-x-hidden rounded-[var(--radius-container)] border border-[var(--color-border)]">
+                  <div className="max-h-56 overflow-x-hidden overflow-y-auto rounded-[var(--radius-container)] border border-[var(--color-border)]">
                     <CheckboxList
                       label={t('budget.rule.previewList')}
                       isLabelHidden
@@ -279,7 +301,13 @@ function RuleWordPicker({
                       value={previewIds.filter((id) => !uncheckedIds.has(Number(id)))}
                       onChange={(values) => {
                         const kept = new Set(values)
-                        setUncheckedIds(new Set(currentTransactions.map((tx) => tx.id).filter((id) => !kept.has(String(id)))))
+                        setUncheckedIds(
+                          new Set(
+                            currentTransactions
+                              .map((tx) => tx.id)
+                              .filter((id) => !kept.has(String(id))),
+                          ),
+                        )
                       }}
                     >
                       {currentTransactions.map((tx) => (
@@ -288,12 +316,19 @@ function RuleWordPicker({
                           value={String(tx.id)}
                           label={tx.label}
                           // The category it leaves, when the rule would move it from one.
-                          description={[shortDay(tx.date, locale, true), tx.currentCategoryName].filter(Boolean).join(' · ')}
-                          endContent={(
+                          description={[shortDay(tx.date, locale, true), tx.currentCategoryName]
+                            .filter(Boolean)
+                            .join(' · ')}
+                          endContent={
                             <Text weight="medium" hasTabularNumbers className="whitespace-nowrap">
-                              <CurrencyDisplay value={tx.amount} currency={tx.nativeCurrency} showSign colorBySign="inflow" />
+                              <CurrencyDisplay
+                                value={tx.amount}
+                                currency={tx.nativeCurrency}
+                                showSign
+                                colorBySign="inflow"
+                              />
                             </Text>
-                          )}
+                          }
                         />
                       ))}
                     </CheckboxList>
@@ -314,7 +349,12 @@ function RuleWordPicker({
           {/* Side by side from 640 px; below, stacked at full width with the primary action on
               top, as in the app's other dialogs. */}
           <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end [&>*]:w-full sm:[&>*]:w-auto">
-            <Button label={t('common.cancel')} variant="secondary" onClick={onClose} className="picsou-touch-hit" />
+            <Button
+              label={t('common.cancel')}
+              variant="secondary"
+              onClick={onClose}
+              className="picsou-touch-hit"
+            />
             <Button
               label={t('budget.rule.confirm')}
               variant="primary"

@@ -32,11 +32,9 @@ export const oauthConsentApi = {
       .get<ConsentInfoRaw>('/oauth2/consent-info', {
         params: { client_id: clientId, scope, state },
       })
-      .then(
-        (r): ConsentInfo => ({
-          clientName: r.data.client_name,
-          requestedScopes: r.data.requested_scopes,
-          state: r.data.state,
-        }),
-      ),
+      .then((r): ConsentInfo => ({
+        clientName: r.data.client_name,
+        requestedScopes: r.data.requested_scopes,
+        state: r.data.state,
+      })),
 }

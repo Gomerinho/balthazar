@@ -842,9 +842,9 @@ async fn migrate_accounts_per_loan(
         .filter(|a| a.current_balance != Decimal::ZERO)
         .map(|a| a.id)
         .collect();
-    let linked: i64 = crate::db::query_scalar(
-        "SELECT COUNT(DISTINCT goal_id) FROM goal_account WHERE account_id = ANY($1)",
-    )
+    let linked: i64 = crate::db::query_scalar(crate::db::sql!(
+        "SELECT COUNT(DISTINCT goal_id) FROM goal_account WHERE account_id = ANY($1)"
+    ))
     .bind(&ids)
     .fetch_one(&mut *conn)
     .await?;
@@ -893,12 +893,12 @@ async fn migrate_accounts_per_loan(
     for account in retired {
         // From a hidden account, they counted in no budget: they arrive budget-neutral, so they
         // stay out of it whether the loans account is hidden now or later shown.
-        moved += crate::db::query(
+        moved += crate::db::query(crate::db::sql!(
             "UPDATE transaction SET account_id = $1, budget_neutral = (budget_neutral OR $3) \
              WHERE account_id = $2 \
              AND (external_id IS NULL OR external_id NOT IN (SELECT external_id FROM transaction \
-             WHERE account_id = $1 AND external_id IS NOT NULL))",
-        )
+             WHERE account_id = $1 AND external_id IS NOT NULL))"
+        ))
         .bind(loans.id)
         .bind(account.id)
         .bind(account.hidden)
@@ -908,10 +908,10 @@ async fn migrate_accounts_per_loan(
         // Only while still the connector's: an account turned manual (or given another external
         // id) since it was read is the member's; the import then fails and rolls back rather than
         // leave the account counted twice.
-        let deleted = crate::db::query(
+        let deleted = crate::db::query(crate::db::sql!(
             "DELETE FROM account WHERE id = $1 AND member_id = $2 AND is_manual = FALSE \
-             AND external_account_id = $3 AND type = 'CROWDFUNDING' AND deleted_at IS NULL",
-        )
+             AND external_account_id = $3 AND type = 'CROWDFUNDING' AND deleted_at IS NULL"
+        ))
         .bind(account.id)
         .bind(member_id)
         .bind(account.external_account_id.as_deref())

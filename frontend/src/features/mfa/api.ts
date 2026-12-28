@@ -56,10 +56,14 @@ interface LoginResponseBody {
 export const mfaApi = {
   // ─── login + verify (public) ────────────────────────────────────────
 
-  loginWithRememberMe: (username: string, password: string, rememberMe: boolean): Promise<LoginOutcome> =>
+  loginWithRememberMe: (
+    username: string,
+    password: string,
+    rememberMe: boolean,
+  ): Promise<LoginOutcome> =>
     api
       .post<LoginResponseBody>('/auth/login', { username, password, rememberMe })
-      .then(r => normaliseLogin(r.data)),
+      .then((r) => normaliseLogin(r.data)),
 
   verifyMfa: (code: string, isRecoveryCode: boolean, trustDevice: boolean): Promise<LoginOutcome> =>
     api
@@ -68,19 +72,19 @@ export const mfaApi = {
         isRecoveryCode,
         trustDevice,
       })
-      .then(r => normaliseLogin(r.data)),
+      .then((r) => normaliseLogin(r.data)),
 
   // ─── settings flow (authenticated) ──────────────────────────────────
 
-  getStatus: () => api.get<MfaStatus>('/auth/mfa/status').then(r => r.data),
+  getStatus: () => api.get<MfaStatus>('/auth/mfa/status').then((r) => r.data),
 
   enrollInit: (currentPassword: string) =>
     api
       .post<MfaEnrollInitResponse>('/auth/mfa/enroll/init', { currentPassword })
-      .then(r => r.data),
+      .then((r) => r.data),
 
   enrollVerify: (code: string) =>
-    api.post<RecoveryCodes>('/auth/mfa/enroll/verify', { code }).then(r => r.data),
+    api.post<RecoveryCodes>('/auth/mfa/enroll/verify', { code }).then((r) => r.data),
 
   disable: (currentPassword: string, code: string, isRecoveryCode: boolean) =>
     api.post('/auth/mfa/disable', { currentPassword, code, isRecoveryCode }),
@@ -88,11 +92,11 @@ export const mfaApi = {
   regenerateRecoveryCodes: (currentPassword: string, code: string) =>
     api
       .post<RecoveryCodes>('/auth/mfa/recovery-codes/regenerate', { currentPassword, code })
-      .then(r => r.data),
+      .then((r) => r.data),
 
   // ─── persistent sessions (authenticated) ────────────────────────────
 
-  listSessions: () => api.get<SessionItem[]>('/auth/sessions').then(r => r.data),
+  listSessions: () => api.get<SessionItem[]>('/auth/sessions').then((r) => r.data),
 
   revokeSession: (id: number) => api.delete(`/auth/sessions/${id}`),
 
@@ -100,8 +104,7 @@ export const mfaApi = {
 
   // ─── admin (admin-only) ─────────────────────────────────────────────
 
-  forceDisableMfa: (memberId: number) =>
-    api.delete(`/admin/members/${memberId}/mfa`),
+  forceDisableMfa: (memberId: number) => api.delete(`/admin/members/${memberId}/mfa`),
 }
 
 function normaliseLogin(body: LoginResponseBody): LoginOutcome {

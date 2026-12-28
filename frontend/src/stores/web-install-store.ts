@@ -10,7 +10,9 @@ type Offer = 'manual' | 'prompting' | 'dismissed' | 'installed' | InstallPrompt
 export const useWebInstallStore = create<{ offer: Offer }>(() => ({ offer: 'manual' }))
 
 export function watchWebInstall() {
-  const standalone = window.matchMedia('(display-mode: standalone), (display-mode: window-controls-overlay)')
+  const standalone = window.matchMedia(
+    '(display-mode: standalone), (display-mode: window-controls-overlay)',
+  )
   const ios = navigator as Navigator & { standalone?: boolean }
   const installed = () => useWebInstallStore.setState({ offer: 'installed' })
   const onPrompt = (event: Event) => {

@@ -9,7 +9,7 @@ import { picsouIcons } from './icons'
  * theme keeps its internal name, `picsou`, as every other internal identifier of the fork does.
  *
  * This is the source. The app loads the compiled `picsou.js` and `picsou.css` beside it: run
- * `bun run theme` after changing it, and commit the outputs; `make lint-frontend` fails while
+ * `bun run theme` after changing it, and commit the outputs; `make check-frontend` fails while
  * they are stale (`bun run theme:check`).
  *
  * The accent is pinned in both modes rather than left to the palette's contrast pick: navy on a

@@ -171,7 +171,7 @@ pub async fn delete(
     Path(id): Path<i64>,
 ) -> AppResult<StatusCode> {
     let revoked = crate::db::query(
-        "UPDATE access_key SET revoked_at = COALESCE(revoked_at, $3), updated_at = $3 WHERE id = $1 AND member_id = $2",
+        crate::db::sql!("UPDATE access_key SET revoked_at = COALESCE(revoked_at, $3), updated_at = $3 WHERE id = $1 AND member_id = $2"),
     )
     .bind(id)
     .bind(auth.user.member_id)

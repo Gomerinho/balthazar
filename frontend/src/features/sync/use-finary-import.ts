@@ -102,7 +102,11 @@ export function useFinaryImport({ errorMessage, onImported }: FinaryImportOption
 
   // The mode is a parameter, not read from isApiSync: syncWithTotp calls this in the
   // same tick it calls setIsApiSync(true), when the closure still holds the old value.
-  function executeWithMappings(token: string, mappingsToUse: FinaryAccountMapping[], apiSync: boolean) {
+  function executeWithMappings(
+    token: string,
+    mappingsToUse: FinaryAccountMapping[],
+    apiSync: boolean,
+  ) {
     setLoading(true)
     setError(null)
     const onSuccess = (data: FinaryImportResultResponse) => {
@@ -119,7 +123,10 @@ export function useFinaryImport({ errorMessage, onImported }: FinaryImportOption
     // Each mutation takes a distinct payload shape — branch so the call stays
     // type-safe instead of erasing it with a cast.
     if (apiSync) {
-      executeApiMutation.mutate({ syncToken: token, mappings: mappingsToUse }, { onSuccess, onError })
+      executeApiMutation.mutate(
+        { syncToken: token, mappings: mappingsToUse },
+        { onSuccess, onError },
+      )
     } else {
       importMutation.mutate({ fileToken: token, mappings: mappingsToUse }, { onSuccess, onError })
     }
@@ -154,29 +161,33 @@ export function useFinaryImport({ errorMessage, onImported }: FinaryImportOption
       updateMapping(index, { action, newAccount: undefined })
     } else {
       const account = previewData?.accounts[index]
-      setMappings((prev) => prev.map((m, i): FinaryAccountMapping => {
-        if (i !== index) return m
-        return {
-          ...m,
-          action,
-          targetAccountId: undefined,
-          newAccount: {
-            name: m.newAccount?.name ?? account?.finaryName ?? '',
-            type: m.newAccount?.type ?? account?.suggestedType ?? 'OTHER',
-            provider: m.newAccount?.provider ?? account?.finaryInstitution ?? 'Finary',
-            currency: m.newAccount?.currency ?? account?.nativeCurrency ?? 'EUR',
-            color: m.newAccount?.color ?? ACCOUNT_COLORS[0],
-          },
-        }
-      }))
+      setMappings((prev) =>
+        prev.map((m, i): FinaryAccountMapping => {
+          if (i !== index) return m
+          return {
+            ...m,
+            action,
+            targetAccountId: undefined,
+            newAccount: {
+              name: m.newAccount?.name ?? account?.finaryName ?? '',
+              type: m.newAccount?.type ?? account?.suggestedType ?? 'OTHER',
+              provider: m.newAccount?.provider ?? account?.finaryInstitution ?? 'Finary',
+              currency: m.newAccount?.currency ?? account?.nativeCurrency ?? 'EUR',
+              color: m.newAccount?.color ?? ACCOUNT_COLORS[0],
+            },
+          }
+        }),
+      )
     }
   }
 
   function updateNewAccountField(index: number, field: NewAccountField, value: string) {
-    setMappings((prev) => prev.map((m, i) => {
-      if (i !== index || !m.newAccount) return m
-      return { ...m, newAccount: { ...m.newAccount, [field]: value } }
-    }))
+    setMappings((prev) =>
+      prev.map((m, i) => {
+        if (i !== index || !m.newAccount) return m
+        return { ...m, newAccount: { ...m.newAccount, [field]: value } }
+      }),
+    )
   }
 
   function importMapped() {

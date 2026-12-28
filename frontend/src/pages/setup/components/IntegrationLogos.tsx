@@ -286,6 +286,7 @@ export function HomeBankLogo({ className }: LogoProps) {
   )
 }
 
+// oxlint-disable-next-line react/only-export-components -- a map of the components above, not state
 export const INTEGRATION_LOGOS: Record<IntegrationKey, ComponentType<LogoProps>> = {
   enablebanking: EnableBankingLogo,
   bnp: BnpParibasLogo,

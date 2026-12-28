@@ -19,9 +19,11 @@ pub const SECURITY_PROFILE_BATCH: usize = 40;
 pub const DIVIDEND_HISTORY_BATCH: usize = 40;
 
 async fn member_ids(state: &AppState) -> sqlx::Result<Vec<i64>> {
-    crate::db::query_scalar("SELECT id FROM family_member ORDER BY created_at ASC")
-        .fetch_all(&state.db)
-        .await
+    crate::db::query_scalar(crate::db::sql!(
+        "SELECT id FROM family_member ORDER BY created_at ASC"
+    ))
+    .fetch_all(&state.db)
+    .await
 }
 
 /// Monthly on the 1st at 03:30: re-value every property from open data across all members.
@@ -299,9 +301,9 @@ pub async fn refresh_dividend_history_pass(state: &AppState) -> AppResult<usize>
     let with_isin: HashSet<String> = if wanted.is_empty() {
         HashSet::new()
     } else {
-        let rows: Vec<String> = crate::db::query_scalar(
-            "SELECT ticker FROM security_profile WHERE isin IS NOT NULL AND upper(ticker) = ANY($1)",
-        )
+        let rows: Vec<String> = crate::db::query_scalar(crate::db::sql!(
+            "SELECT ticker FROM security_profile WHERE isin IS NOT NULL AND upper(ticker) = ANY($1)"
+        ))
         .bind(&wanted)
         .fetch_all(&state.db)
         .await?;

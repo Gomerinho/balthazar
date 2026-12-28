@@ -3,7 +3,6 @@ import { QueryClientContext } from '@tanstack/react-query'
 import { authKeys } from '@/features/auth/hooks'
 import { SETUP_STATUS_KEY } from '@/features/setup/hooks'
 import { getErrorStatus } from '@/lib/errors'
-import { useAppStore } from '@/stores/app-store'
 import { useConnectivityStore } from '@/stores/connectivity-store'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@astryxdesign/core/Button'
@@ -15,7 +14,6 @@ import { PublicCard, PublicPage } from '@/components/shared/PublicPage'
 export function ConnectionGuard({ children }: { children: ReactNode }) {
   const { t } = useTranslation()
   const queryClient = useContext(QueryClientContext)
-  const demoMode = useAppStore((s) => s.demoMode)
   const { setConnected, setChecking } = useConnectivityStore()
   const [status, setStatus] = useState<'checking' | 'connected' | 'failed'>('checking')
 
@@ -29,7 +27,8 @@ export function ConnectionGuard({ children }: { children: ReactNode }) {
             queryClient.removeQueries({ queryKey: SETUP_STATUS_KEY, exact: true })
           }
           const probeState = queryClient.getQueryState(authKeys.sessionProbe)
-          const probeStatus = probeState?.status === 'error' ? getErrorStatus(probeState.error) : undefined
+          const probeStatus =
+            probeState?.status === 'error' ? getErrorStatus(probeState.error) : undefined
           if (probeState?.status === 'error' && probeStatus !== 401 && probeStatus !== 403) {
             queryClient.removeQueries({ queryKey: authKeys.sessionProbe, exact: true })
           }
@@ -49,19 +48,16 @@ export function ConnectionGuard({ children }: { children: ReactNode }) {
   }, [queryClient, setConnected, setChecking])
 
   useEffect(() => {
-    // In demo mode the render below already short-circuits to children, so
-    // there's no status to set here — just skip the health probe.
-    if (demoMode) return
     // checkHealth is an async fetch-on-mount: it probes /actuator/health and
     // synchronizes the result into React + the connectivity store. The lint
     // rule can't see past the useCallback wrapper to know the setState calls
     // are gated behind I/O, so it flags the leading setChecking(true). This is
     // the legitimate "synchronize with an external system on mount" case.
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- the setState calls wait on the health probe's I/O
-    checkHealth()
-  }, [demoMode, checkHealth])
+    // oxlint-disable-next-line react/set-state-in-effect -- the setState calls wait on the health probe's I/O
+    void checkHealth()
+  }, [checkHealth])
 
-  if (demoMode || status === 'connected') {
+  if (status === 'connected') {
     return <>{children}</>
   }
 
@@ -73,10 +69,7 @@ export function ConnectionGuard({ children }: { children: ReactNode }) {
           <Spinner size="lg" label={t('error.connecting')} />
         </div>
       ) : (
-        <PublicCard
-          title={t('error.noConnection')}
-          subtitle={t('error.noConnectionDesc')}
-        >
+        <PublicCard title={t('error.noConnection')} subtitle={t('error.noConnectionDesc')}>
           <Button
             label={t('common.retry')}
             variant="primary"

@@ -94,7 +94,7 @@ cheap while a unique `key_prefix` gives O(1) lookup before a constant-time compa
 
 - **HTTP+SSE, not Streamable HTTP.** The original pin, **Spring AI 1.0.3 / MCP SDK 0.10.0**, shipped
   only the HTTP+SSE transport. Clients connect via the `mcp-remote` bridge. Since the bump to Spring AI
-  1.1.8 / Boot 3.5.16 ([2026-10-27 ADR](./2026-10-27-spring-ai-1-1-for-mcp-sse-keep-alive.md)),
+  1.1.8 / Boot 3.5.16 (2026-10-27 ADR),
   Streamable HTTP is available but not switched on: deployed clients stay on SSE.
 - **`tools/list` advertises all tool names regardless of scope** (names + schemas only, never data).
   A missing-scope call fails clearly at invocation. Scope-filtered advertisement is a later option.

@@ -25,10 +25,16 @@ function ConnectorErrorCode({ code }: { code?: string | null }) {
         variant="ghost"
         size="sm"
         aria-expanded={expanded}
-        endContent={<Icon icon={CaretDown} size="sm" className={expanded ? 'rotate-180' : undefined} />}
+        endContent={
+          <Icon icon={CaretDown} size="sm" className={expanded ? 'rotate-180' : undefined} />
+        }
         onClick={() => setExpanded(!expanded)}
       />
-      {expanded && <Text type="supporting" color="secondary" wordBreak="break-all"><code>{safe}</code></Text>}
+      {expanded && (
+        <Text type="supporting" color="secondary" wordBreak="break-all">
+          <code>{safe}</code>
+        </Text>
+      )}
     </div>
   )
 }
@@ -39,12 +45,18 @@ interface DiagnosticProps {
   statusUnavailable?: boolean
 }
 
-export function ConnectorDiagnostic({ code, reconnect = false, statusUnavailable = false }: DiagnosticProps) {
+export function ConnectorDiagnostic({
+  code,
+  reconnect = false,
+  statusUnavailable = false,
+}: DiagnosticProps) {
   const { t } = useTranslation()
   return (
     <div className="flex flex-col gap-1">
       <Text role="status" type="supporting">
-        {statusUnavailable ? t('sync.failure.statusUnavailable') : t(`sync.failure.${failureKey(code, reconnect)}`)}
+        {statusUnavailable
+          ? t('sync.failure.statusUnavailable')
+          : t(`sync.failure.${failureKey(code, reconnect)}`)}
       </Text>
       <ConnectorErrorCode code={code} />
     </div>
@@ -59,7 +71,12 @@ interface ConnectorErrorCardProps {
 }
 
 /** A connector's refusal, with what can be done about it: report it, or try again. */
-export function ConnectorErrorCard({ message, code, connectorId, onRetry }: ConnectorErrorCardProps) {
+export function ConnectorErrorCard({
+  message,
+  code,
+  connectorId,
+  onRetry,
+}: ConnectorErrorCardProps) {
   const { t } = useTranslation()
   return (
     <Banner
@@ -67,12 +84,18 @@ export function ConnectorErrorCard({ message, code, connectorId, onRetry }: Conn
       title={message}
       role="alert"
       description={<ConnectorErrorCode key={code} code={code} />}
-      endContent={(connectorId || onRetry) && (
-        <span className="flex flex-wrap gap-2">
-          {connectorId && <ReportConnectorIssueButton connectorId={connectorId} errorCode={code} />}
-          {onRetry && <Button label={t('common.retry')} variant="secondary" size="sm" onClick={onRetry} />}
-        </span>
-      )}
+      endContent={
+        (connectorId || onRetry) && (
+          <span className="flex flex-wrap gap-2">
+            {connectorId && (
+              <ReportConnectorIssueButton connectorId={connectorId} errorCode={code} />
+            )}
+            {onRetry && (
+              <Button label={t('common.retry')} variant="secondary" size="sm" onClick={onRetry} />
+            )}
+          </span>
+        )
+      }
     />
   )
 }

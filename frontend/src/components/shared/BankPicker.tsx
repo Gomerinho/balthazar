@@ -6,7 +6,7 @@ import { Text } from '@astryxdesign/core/Text'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { Bank } from '@phosphor-icons/react'
 import type { AccountType } from '@/types/api'
-import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar'
+import { LogoImage } from '@/components/shared/LogoImage'
 import { DEFAULT_BANK_COUNTRY, useBankCountryOptions } from '@/features/sync/bank-countries'
 import { useSearchInstitutions } from '@/features/sync/hooks'
 import { INSURER_ACCOUNT_TYPES, matchInsurerProviders } from '@/lib/provider-logos'
@@ -41,7 +41,11 @@ interface PickerSuggestion {
 }
 
 function normalizeName(value: string): string {
-  return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim()
+  return value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim()
 }
 
 /**
@@ -56,7 +60,14 @@ function normalizeName(value: string): string {
  * empty, failed or unconfigured catalog simply means no catalog suggestions, exactly the
  * behaviour this field had before. See `docs/features/bank-logos.md`.
  */
-export function BankPicker({ label, isOptional, value, placeholder, accountType, onChange }: BankPickerProps) {
+export function BankPicker({
+  label,
+  isOptional,
+  value,
+  placeholder,
+  accountType,
+  onChange,
+}: BankPickerProps) {
   const { t } = useTranslation()
   const [country, setCountry] = useState(DEFAULT_BANK_COUNTRY)
   // Suggestions are dismissed on pick, and re-armed on the next keystroke (or focus for insurers):
@@ -153,16 +164,18 @@ export function BankPicker({ label, isOptional, value, placeholder, accountType,
                   // A node, not a string: Astryx cuts a string label on one line without a title.
                   label={<span>{item.name}</span>}
                   startContent={
-                    <Avatar className="size-5 shrink-0 rounded-sm after:rounded-sm">
-                      {item.logoUrl && (
-                        <AvatarImage src={item.logoUrl} alt="" className="rounded-sm object-contain" />
-                      )}
-                      <AvatarFallback className="rounded-sm bg-transparent">
-                        <Bank className="size-5 text-muted-foreground" />
-                      </AvatarFallback>
-                    </Avatar>
+                    <LogoImage
+                      src={item.logoUrl}
+                      alt=""
+                      className="size-5 rounded-sm"
+                      fallback={<Bank className="size-5 text-muted-foreground" />}
+                    />
                   }
-                  endContent={<Text type="supporting" color="secondary">{item.badge}</Text>}
+                  endContent={
+                    <Text type="supporting" color="secondary">
+                      {item.badge}
+                    </Text>
+                  }
                   onClick={() => {
                     setShowSuggestions(false)
                     onChange(item.name, item.institutionId)

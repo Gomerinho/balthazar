@@ -16,7 +16,7 @@ export function BalthazarWordmark({ className }: BalthazarWordmarkProps) {
   return (
     <span
       className={cn(
-        'inline-block shrink-0 aspect-[1572/258] text-foreground select-none [&_svg]:block [&_svg]:size-full',
+        'inline-block aspect-[1572/258] shrink-0 text-foreground select-none [&_svg]:block [&_svg]:size-full',
         className,
       )}
       dangerouslySetInnerHTML={{ __html: wordmarkSvg }}

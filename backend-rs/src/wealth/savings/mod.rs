@@ -186,12 +186,14 @@ async fn upsert_config(
     } else {
         AccountType::Savings
     };
-    crate::db::query("UPDATE account SET type = $2::account_type, updated_at = $3 WHERE id = $1")
-        .bind(id)
-        .bind(account.account_type.as_str())
-        .bind(state.clock.now())
-        .execute(&mut tx)
-        .await?;
+    crate::db::query(crate::db::sql!(
+        "UPDATE account SET type = $2::account_type, updated_at = $3 WHERE id = $1"
+    ))
+    .bind(id)
+    .bind(account.account_type.as_str())
+    .bind(state.clock.now())
+    .execute(&mut tx)
+    .await?;
     tx.commit().await?;
     Ok(axum::Json(responder.to_response(&state, &account).await?))
 }

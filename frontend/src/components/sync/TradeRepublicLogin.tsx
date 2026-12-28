@@ -5,14 +5,23 @@ import { Icon } from '@astryxdesign/core/Icon'
 import { Text } from '@astryxdesign/core/Text'
 import { ConnectorField, ConnectorSubmit } from './ConnectorControls'
 import { DeviceMobile } from '@phosphor-icons/react'
-import { useInitiateTrAuth, useCompleteTrAuth, useLostTrConfirmation, useReconnectTrAuth } from '@/features/sync/hooks'
+import {
+  useInitiateTrAuth,
+  useCompleteTrAuth,
+  useLostTrConfirmation,
+  useReconnectTrAuth,
+} from '@/features/sync/hooks'
 import { useConnectorError } from '@/features/sync/use-connector-error'
 import { isLostConfirmation } from '@/features/sync/use-lost-confirmation'
 import { ConnectorErrorCard } from './ConnectorDiagnostic'
 import { TrAppConfirmation } from '@/components/sync/TrAppConfirmation'
 import { extractTypedErrorCode } from '@/lib/connector-report'
 import { formatTrAuthError, isTrAttemptOverError, isTrInvalidSessionStateError } from '@/lib/errors'
-import { TR_AUTHENTICATOR_CODE_LENGTH, TR_PIN_MAX_LENGTH, TR_VERIFICATION_CODE_LENGTH } from '@/lib/constants'
+import {
+  TR_AUTHENTICATOR_CODE_LENGTH,
+  TR_PIN_MAX_LENGTH,
+  TR_VERIFICATION_CODE_LENGTH,
+} from '@/lib/constants'
 import type { TrAuthInitResponse } from '@/types/api'
 
 /** `AWAITING_APP` has no form: `auth/complete` stays open until the member confirms in the app. */
@@ -31,7 +40,11 @@ interface TradeRepublicLoginProps {
   maskedPhone?: string | null
 }
 
-export function TradeRepublicLogin({ onConnected, variant, maskedPhone = null }: TradeRepublicLoginProps) {
+export function TradeRepublicLogin({
+  onConnected,
+  variant,
+  maskedPhone = null,
+}: TradeRepublicLoginProps) {
   const { t } = useTranslation()
   const modal = variant === 'modal'
   const [authState, setAuthState] = useState<TrAuthState>('IDLE')
@@ -152,39 +165,58 @@ export function TradeRepublicLogin({ onConnected, variant, maskedPhone = null }:
     <div className="flex flex-col gap-1">
       <span className="flex items-center gap-1.5">
         <Icon icon={DeviceMobile} size="sm" color="secondary" />
-        <Text type="supporting" color="secondary">{t('sync.tr.reconnectPhone')}</Text>
+        <Text type="supporting" color="secondary">
+          {t('sync.tr.reconnectPhone')}
+        </Text>
       </span>
-      <Text hasTabularNumbers data-testid="tr-masked-phone">{maskedPhone}</Text>
+      <Text hasTabularNumbers data-testid="tr-masked-phone">
+        {maskedPhone}
+      </Text>
     </div>
   ) : (
     <ConnectorField
-      id="tr-phone" kind="phone" label={t('sync.tr.phone')} placeholder="+49..."
-      value={phone} onChange={setPhone} autoFocus={modal}
+      id="tr-phone"
+      kind="phone"
+      label={t('sync.tr.phone')}
+      placeholder="+49..."
+      value={phone}
+      onChange={setPhone}
+      autoFocus={modal}
     />
   )
 
   const pinField = (
     <ConnectorField
-      id="tr-pin" kind="password" label={t('sync.tr.pin')} maxLength={TR_PIN_MAX_LENGTH}
-      value={pin} onChange={setPin} autoFocus={modal && reconnecting}
+      id="tr-pin"
+      kind="password"
+      label={t('sync.tr.pin')}
+      maxLength={TR_PIN_MAX_LENGTH}
+      value={pin}
+      onChange={setPin}
+      autoFocus={modal && reconnecting}
     />
   )
 
   const tanField = (
     <ConnectorField
-      id="tr-tan" kind="otp" label={authenticator ? t('sync.tr.authenticatorCode') : t('sync.tr.tan')}
-      minLength={codeLength} maxLength={codeLength} value={tan} onChange={setTan} autoFocus
+      id="tr-tan"
+      kind="otp"
+      label={authenticator ? t('sync.tr.authenticatorCode') : t('sync.tr.tan')}
+      minLength={codeLength}
+      maxLength={codeLength}
+      value={tan}
+      onChange={setTan}
+      autoFocus
       hint={authenticator ? t('sync.tr.authenticatorPrompt') : undefined}
     />
   )
 
   const initiatePending = initiateMutation.isPending || reconnectMutation.isPending
-  const initiateSubmit = <ConnectorSubmit busy={initiatePending} label={t('sync.tr.connect')} layout="full" />
+  const initiateSubmit = (
+    <ConnectorSubmit busy={initiatePending} label={t('sync.tr.connect')} layout="full" />
+  )
   const tanSubmit = (
-    <ConnectorSubmit
-      busy={completeMutation.isPending}
-      label={t('sync.tr.connect')} layout="full"
-    />
+    <ConnectorSubmit busy={completeMutation.isPending} label={t('sync.tr.connect')} layout="full" />
   )
 
   const anotherNumber = reconnecting && (
@@ -203,25 +235,31 @@ export function TradeRepublicLogin({ onConnected, variant, maskedPhone = null }:
   )
 
   const errorBanner = errorMsg && (
-    <ConnectorErrorCard message={errorMsg} code={errorCode} connectorId="trade-republic" onRetry={dismissError} />
+    <ConnectorErrorCard
+      message={errorMsg}
+      code={errorCode}
+      connectorId="trade-republic"
+      onRetry={dismissError}
+    />
   )
 
   // No box of its own: the form sits in the add-account dialog or in the Sync page's card.
-  const form = authState === 'AWAITING_APP' ? (
-    <TrAppConfirmation countdownInSeconds={countdown} />
-  ) : authState === 'AWAITING_TAN' ? (
-    <form key="tan" onSubmit={handleTan} className="flex flex-col gap-4">
-      {tanField}
-      {tanSubmit}
-    </form>
-  ) : (
-    <form key="initiate" onSubmit={handleInitiate} className="flex flex-col gap-4">
-      {phoneField}
-      {pinField}
-      {initiateSubmit}
-      {anotherNumber}
-    </form>
-  )
+  const form =
+    authState === 'AWAITING_APP' ? (
+      <TrAppConfirmation countdownInSeconds={countdown} />
+    ) : authState === 'AWAITING_TAN' ? (
+      <form key="tan" onSubmit={handleTan} className="flex flex-col gap-4">
+        {tanField}
+        {tanSubmit}
+      </form>
+    ) : (
+      <form key="initiate" onSubmit={handleInitiate} className="flex flex-col gap-4">
+        {phoneField}
+        {pinField}
+        {initiateSubmit}
+        {anotherNumber}
+      </form>
+    )
 
   return (
     <div className="flex flex-col gap-4">

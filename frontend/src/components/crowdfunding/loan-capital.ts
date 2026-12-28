@@ -23,14 +23,17 @@ export interface CapitalPoint {
 export function capitalCurve(
   // `remainingEur`, when known, is what the loan owes today: the curve ends on it, as the sheet's
   // figure does, whatever lines the schedule left undated or paid ahead of their date.
-  loan: Pick<CrowdfundingLoan, 'collectedOn' | 'investedEur' | 'repaid'> & { remainingEur?: number },
+  loan: Pick<CrowdfundingLoan, 'collectedOn' | 'investedEur' | 'repaid'> & {
+    remainingEur?: number
+  },
   instalments: CrowdfundingInstalment[],
   todayMs: number,
 ): CapitalPoint[] {
   // A paid line dated later (paid ahead of a due date to come) was paid by today at the latest.
-  const at = (line: CrowdfundingInstalment) => Math.min(toDate((line.paidOn ?? line.dueOn)!).getTime(), todayMs)
+  const at = (line: CrowdfundingInstalment) =>
+    Math.min(toDate((line.paidOn ?? line.dueOn)!).getTime(), todayMs)
   const paid = instalments
-    .filter(line => line.paid && (line.paidOn ?? line.dueOn) != null)
+    .filter((line) => line.paid && (line.paidOn ?? line.dueOn) != null)
     .sort((a, b) => at(a) - at(b))
   if (paid.length === 0 && !loan.collectedOn) return []
 
@@ -41,7 +44,10 @@ export function capitalCurve(
   const last = () => points[points.length - 1]
   for (const line of paid) {
     returned += line.capitalEur ?? 0
-    points.push({ time: Math.max(last().time, at(line)), owed: Math.max(0, loan.investedEur - returned) })
+    points.push({
+      time: Math.max(last().time, at(line)),
+      owed: Math.max(0, loan.investedEur - returned),
+    })
   }
   // It ends on what it owes, when known: today for a running loan, at its last payment for a repaid
   // one (a loss written off there).
@@ -56,12 +62,18 @@ export type LoanRange = '7D' | '1M' | '3M' | 'YTD' | '1Y' | 'ALL'
 /** The first day a period shows, as a holding's sheet cuts it; null for the whole history. */
 function rangeStart(range: LoanRange, now: Date): Date | null {
   switch (range) {
-    case '7D': return new Date(now.getFullYear(), now.getMonth(), now.getDate() - 7)
-    case '1M': return new Date(now.getFullYear(), now.getMonth() - 1, now.getDate())
-    case '3M': return new Date(now.getFullYear(), now.getMonth() - 3, now.getDate())
-    case 'YTD': return new Date(now.getFullYear(), 0, 1)
-    case '1Y': return new Date(now.getFullYear() - 1, now.getMonth(), now.getDate())
-    case 'ALL': return null
+    case '7D':
+      return new Date(now.getFullYear(), now.getMonth(), now.getDate() - 7)
+    case '1M':
+      return new Date(now.getFullYear(), now.getMonth() - 1, now.getDate())
+    case '3M':
+      return new Date(now.getFullYear(), now.getMonth() - 3, now.getDate())
+    case 'YTD':
+      return new Date(now.getFullYear(), 0, 1)
+    case '1Y':
+      return new Date(now.getFullYear() - 1, now.getMonth(), now.getDate())
+    case 'ALL':
+      return null
   }
 }
 
@@ -78,7 +90,9 @@ export function curveForRange(
   const start = rangeStart(range, now)
   if (!start) return points
   const first = toLocalIsoDate(start)
-  const inside = points.filter(point => point.date >= first)
-  const before = points.filter(point => point.date < first).at(-1)
-  return before && inside[0]?.date !== first ? [{ date: first, total: before.total }, ...inside] : inside
+  const inside = points.filter((point) => point.date >= first)
+  const before = points.filter((point) => point.date < first).at(-1)
+  return before && inside[0]?.date !== first
+    ? [{ date: first, total: before.total }, ...inside]
+    : inside
 }

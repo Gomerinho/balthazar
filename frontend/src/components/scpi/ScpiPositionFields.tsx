@@ -12,7 +12,8 @@ import { PrivateAmountField } from '@/components/shared/PrivateAmountField'
 import type { DistributionFrequency, DividendPolicy } from '@/types/api'
 import type { ScpiDraftErrors, ScpiPositionDraft } from './scpi-position-draft'
 
-const errorStatus = (message: string | undefined) => (message ? { type: 'error' as const, message } : undefined)
+const errorStatus = (message: string | undefined) =>
+  message ? { type: 'error' as const, message } : undefined
 
 /** The Selector has no empty value: "not set" is an option of its own, mapped back to ''. */
 const NO_FREQUENCY = 'NONE'
@@ -32,7 +33,14 @@ interface ScpiPositionFieldsProps {
  * things in the same order. A field with a hint sits on a row of its own: Astryx puts the hint
  * between the label and the input, which would lower that input below its neighbour's.
  */
-export function ScpiPositionFields({ draft, onChange, errors, advancedOpen, onAdvancedOpenChange, idPrefix }: ScpiPositionFieldsProps) {
+export function ScpiPositionFields({
+  draft,
+  onChange,
+  errors,
+  advancedOpen,
+  onAdvancedOpenChange,
+  idPrefix,
+}: ScpiPositionFieldsProps) {
   const { t } = useTranslation()
 
   return (
@@ -94,21 +102,31 @@ export function ScpiPositionFields({ draft, onChange, errors, advancedOpen, onAd
               { value: 'QUARTERLY', label: t('scpi.frequencyQuarterly') },
             ]}
             value={draft.distributionFrequency || NO_FREQUENCY}
-            onChange={(value) => onChange({
-              distributionFrequency: !value || value === NO_FREQUENCY ? '' : (value as DistributionFrequency),
-            })}
+            onChange={(value) =>
+              onChange({
+                distributionFrequency:
+                  !value || value === NO_FREQUENCY ? '' : (value as DistributionFrequency),
+              })
+            }
             status={errorStatus(errors.distributionFrequency)}
             presentation="adaptive"
             width="100%"
           />
         </div>
-        <Text type="supporting" color="secondary">{t('scpi.annualDistributionHint')}</Text>
+        <Text type="supporting" color="secondary">
+          {t('scpi.annualDistributionHint')}
+        </Text>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2">
         {/* A visible label, as the date beside it has: the control alone names itself to screen
             readers only, and would sit a label's height above the field it pairs with. */}
-        <Field label={t('scpi.dividendPolicy')} inputID={`${idPrefix}-dividends`} labelID={`${idPrefix}-dividends-label`} isGroupLabel>
+        <Field
+          label={t('scpi.dividendPolicy')}
+          inputID={`${idPrefix}-dividends`}
+          labelID={`${idPrefix}-dividends-label`}
+          isGroupLabel
+        >
           <SegmentedControl
             id={`${idPrefix}-dividends`}
             label={t('scpi.dividendPolicy')}

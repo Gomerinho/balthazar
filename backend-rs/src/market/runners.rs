@@ -33,18 +33,18 @@ pub struct SqlAppSettings(pub Db);
 #[async_trait]
 impl AppSettings for SqlAppSettings {
     async fn value(&self, key: &str) -> AppResult<Option<String>> {
-        Ok(crate::db::query_scalar::<String>(
-            "SELECT value FROM app_setting WHERE setting_key = $1",
-        )
+        Ok(crate::db::query_scalar::<String>(crate::db::sql!(
+            "SELECT value FROM app_setting WHERE setting_key = $1"
+        ))
         .bind(key)
         .fetch_optional(&self.0)
         .await?)
     }
 
     async fn compare_and_set(&self, key: &str, expected: &str, value: &str) -> AppResult<u64> {
-        Ok(crate::db::query(
-            "UPDATE app_setting SET value = $3 WHERE setting_key = $1 AND value = $2",
-        )
+        Ok(crate::db::query(crate::db::sql!(
+            "UPDATE app_setting SET value = $3 WHERE setting_key = $1 AND value = $2"
+        ))
         .bind(key)
         .bind(expected)
         .bind(value)
@@ -54,10 +54,10 @@ impl AppSettings for SqlAppSettings {
     }
 
     async fn upsert(&self, key: &str, value: &str) -> AppResult<()> {
-        crate::db::query(
+        crate::db::query(crate::db::sql!(
             "INSERT INTO app_setting (setting_key, value) VALUES ($1, $2) \
-             ON CONFLICT (setting_key) DO UPDATE SET value = EXCLUDED.value",
-        )
+             ON CONFLICT (setting_key) DO UPDATE SET value = EXCLUDED.value"
+        ))
         .bind(key)
         .bind(value)
         .execute(&self.0)
@@ -164,7 +164,7 @@ pub async fn price_fx_cleanup(state: &AppState, settings: &dyn AppSettings) -> A
     tracing::warn!(
         "Purging price_snapshot for FX fix — prices stored before the FX fix are in native currency, not EUR"
     );
-    let purged = crate::db::query("DELETE FROM price_snapshot")
+    let purged = crate::db::query(crate::db::sql!("DELETE FROM price_snapshot"))
         .execute(&state.db)
         .await?
         .rows_affected();
@@ -199,10 +199,10 @@ pub async fn price_fx_cleanup(state: &AppState, settings: &dyn AppSettings) -> A
 /// back both the flag and the updates.
 pub async fn schedule_security_profile_recheck(state: &AppState) -> AppResult<u64> {
     let mut tx = state.db.begin().await?;
-    let claimed = crate::db::query(
+    let claimed = crate::db::query(crate::db::sql!(
         "INSERT INTO app_setting (setting_key, value) VALUES ($1, 'true') \
-         ON CONFLICT (setting_key) DO NOTHING",
-    )
+         ON CONFLICT (setting_key) DO NOTHING"
+    ))
     .bind(PROFILE_RECHECK_FLAG)
     .execute(&mut tx)
     .await?
@@ -248,15 +248,15 @@ pub async fn schedule_security_profile_recheck(state: &AppState) -> AppResult<u6
         .max(1);
         let target = now - chrono::Duration::days(age_days);
         let next_refreshed_at = current_refreshed_at.map_or(target, |cur| cur.min(target));
-        crate::db::query(
+        crate::db::query(crate::db::sql!(
             "UPDATE security_profile \
                 SET refreshed_at = $2, \
                     last_attempt_at = CASE \
                         WHEN last_attempt_at IS NOT NULL AND last_attempt_at > $2 THEN $2 \
                         ELSE last_attempt_at \
                     END \
-              WHERE id = $1",
-        )
+              WHERE id = $1"
+        ))
         .bind(*id)
         .bind(next_refreshed_at)
         .execute(&mut tx)
@@ -283,10 +283,10 @@ pub async fn schedule_security_profile_recheck(state: &AppState) -> AppResult<u6
 /// once and a failure rolls back both.
 pub async fn schedule_isin_share_profile_recheck(state: &AppState) -> AppResult<u64> {
     let mut tx = state.db.begin().await?;
-    let claimed = crate::db::query(
+    let claimed = crate::db::query(crate::db::sql!(
         "INSERT INTO app_setting (setting_key, value) VALUES ($1, 'true') \
-         ON CONFLICT (setting_key) DO NOTHING",
-    )
+         ON CONFLICT (setting_key) DO NOTHING"
+    ))
     .bind(ISIN_SHARE_RECHECK_FLAG)
     .execute(&mut tx)
     .await?
@@ -297,7 +297,7 @@ pub async fn schedule_isin_share_profile_recheck(state: &AppState) -> AppResult<
     }
 
     let due = state.clock.now() - chrono::Duration::days(PROFILE_RECHECK_INITIAL_AGE_DAYS);
-    let marked = crate::db::query(
+    let marked = crate::db::query(crate::db::sql!(
         "UPDATE security_profile \
             SET refreshed_at = $1, \
                 last_attempt_at = CASE \
@@ -305,8 +305,8 @@ pub async fn schedule_isin_share_profile_recheck(state: &AppState) -> AppResult<
                     ELSE last_attempt_at \
                 END \
           WHERE status = 'NO_DATA' AND asset_type = 'UNKNOWN' AND isin IS NOT NULL \
-            AND refreshed_at > $1",
-    )
+            AND refreshed_at > $1"
+    ))
     .bind(due)
     .execute(&mut tx)
     .await?
@@ -337,10 +337,10 @@ pub async fn link_manual_holding_isins(state: &AppState) -> AppResult<u64> {
 /// each ISIN in its own short transaction and recomputing derived holdings on investment accounts.
 /// Returns the number of transactions repaired.
 pub async fn isin_ticker_repair(state: &AppState, settings: &dyn AppSettings) -> AppResult<usize> {
-    let rows: Vec<(i64, String)> = crate::db::query_as::<(i64, String)>(
+    let rows: Vec<(i64, String)> = crate::db::query_as::<(i64, String)>(crate::db::sql!(
         "SELECT id, ticker FROM \"transaction\" \
-         WHERE is_manual = true AND ticker IS NOT NULL AND length(ticker) = 12",
-    )
+         WHERE is_manual = true AND ticker IS NOT NULL AND length(ticker) = 12"
+    ))
     .fetch_all(&state.db)
     .await?;
     if rows.is_empty() {
@@ -434,10 +434,10 @@ async fn apply_repair(
     // Scope both the affected-account lookup and the UPDATE to the original `(id, is_manual, isin)`
     // set inside one transaction so a user editing a manual transaction over HTTP while the
     // background OpenFIGI lookup is in flight is never overwritten.
-    let account_ids: Vec<i64> = crate::db::query_scalar::<i64>(
+    let account_ids: Vec<i64> = crate::db::query_scalar::<i64>(crate::db::sql!(
         "SELECT DISTINCT account_id FROM \"transaction\" \
-         WHERE id = ANY($1) AND is_manual = true AND ticker = $2",
-    )
+         WHERE id = ANY($1) AND is_manual = true AND ticker = $2"
+    ))
     .bind(tx_ids)
     .bind(isin)
     .fetch_all(&mut tx)
@@ -448,10 +448,10 @@ async fn apply_repair(
         return Ok(0);
     }
 
-    let updated = crate::db::query(
+    let updated = crate::db::query(crate::db::sql!(
         "UPDATE \"transaction\" SET ticker = $2, name = COALESCE(name, $3) \
-         WHERE id = ANY($1) AND is_manual = true AND ticker = $4",
-    )
+         WHERE id = ANY($1) AND is_manual = true AND ticker = $4"
+    ))
     .bind(tx_ids)
     .bind(&resolved.ticker)
     .bind(&resolved.name)
@@ -490,11 +490,13 @@ async fn apply_repair(
         holdings::record_ticker_isin(&mut tx, &resolved.ticker, &isin, state.clock.now()).await?;
     }
     if !investment_ids.is_empty() {
-        crate::db::query("DELETE FROM account_holding WHERE account_id = ANY($1) AND ticker = $2")
-            .bind(&investment_ids)
-            .bind(isin)
-            .execute(&mut tx)
-            .await?;
+        crate::db::query(crate::db::sql!(
+            "DELETE FROM account_holding WHERE account_id = ANY($1) AND ticker = $2"
+        ))
+        .bind(&investment_ids)
+        .bind(isin)
+        .execute(&mut tx)
+        .await?;
         let now = state.clock.now();
         for account_id in &investment_ids {
             holding_compute::recompute_holdings(&mut tx.as_handle(), *account_id, now).await?;

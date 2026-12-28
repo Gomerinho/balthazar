@@ -616,7 +616,7 @@ pub async fn last_valued_at(
     account_id: i64,
 ) -> sqlx::Result<Option<NaiveDate>> {
     db::query_scalar(
-        "SELECT valued_at FROM property_valuation WHERE account_id = $1 ORDER BY valued_at DESC LIMIT 1",
+        db::sql!("SELECT valued_at FROM property_valuation WHERE account_id = $1 ORDER BY valued_at DESC LIMIT 1"),
     )
     .bind(account_id)
     .fetch_optional(db)
@@ -630,10 +630,10 @@ async fn last_valued_at_of_accounts(
     if account_ids.is_empty() {
         return Ok(HashMap::new());
     }
-    let rows: Vec<(i64, Option<NaiveDate>)> = db::query_as(
+    let rows: Vec<(i64, Option<NaiveDate>)> = db::query_as(db::sql!(
         "SELECT account_id, MAX(valued_at) FROM property_valuation \
-         WHERE account_id = ANY($1) GROUP BY account_id",
-    )
+         WHERE account_id = ANY($1) GROUP BY account_id"
+    ))
     .bind(account_ids)
     .fetch_all(db)
     .await?;
@@ -658,8 +658,8 @@ async fn savings_config_of(
     account_id: i64,
 ) -> sqlx::Result<Option<SavingsConfigDto>> {
     db::query_as(
-        "SELECT product::text AS product, annual_rate, rate_basis::text AS rate_basis, tax_rate_pct, ceiling \
-         FROM savings_interest_config WHERE account_id = $1",
+        db::sql!("SELECT product::text AS product, annual_rate, rate_basis::text AS rate_basis, tax_rate_pct, ceiling \
+         FROM savings_interest_config WHERE account_id = $1"),
     )
     .bind(account_id)
     .fetch_optional(db)
@@ -681,10 +681,10 @@ async fn savings_configs_of_accounts(
     if account_ids.is_empty() {
         return Ok(HashMap::new());
     }
-    let rows: Vec<SavingsConfigRow> = db::query_as(
+    let rows: Vec<SavingsConfigRow> = db::query_as(db::sql!(
         "SELECT account_id, product::text AS product, annual_rate, rate_basis::text AS rate_basis, \
-         tax_rate_pct, ceiling FROM savings_interest_config WHERE account_id = ANY($1)",
-    )
+         tax_rate_pct, ceiling FROM savings_interest_config WHERE account_id = ANY($1)"
+    ))
     .bind(account_ids)
     .fetch_all(db)
     .await?;

@@ -12,7 +12,7 @@ import { cn, formatDate, formatNumber } from '@/lib/utils'
 import snapshot from './contributors.json'
 
 /** One row of `contributors.json`, written by `.github/scripts/contributors.py`. */
-export interface Contributor {
+interface Contributor {
   login: string
   name: string | null
   avatar: string | null
@@ -75,8 +75,12 @@ function ContributorAvatar({ contributor, size }: { contributor: Contributor; si
 function Identity({ contributor }: { contributor: Contributor }) {
   return (
     <div className="min-w-0">
-      <Text weight="semibold" display="block" className="truncate">{contributor.name ?? contributor.login}</Text>
-      <Text type="supporting" color="secondary" display="block" className="truncate">@{contributor.login}</Text>
+      <Text weight="semibold" display="block" className="truncate">
+        {contributor.name ?? contributor.login}
+      </Text>
+      <Text type="supporting" color="secondary" display="block" className="truncate">
+        @{contributor.login}
+      </Text>
     </div>
   )
 }
@@ -98,7 +102,9 @@ function Counts({
 }) {
   const { t } = useTranslation()
   const additions = (
-    <span className={signedAmountClass(contributor.additions)}>+{formatNumber(contributor.additions)}</span>
+    <span className={signedAmountClass(contributor.additions)}>
+      +{formatNumber(contributor.additions)}
+    </span>
   )
   const deletions = (
     <span className="text-muted-foreground">−{formatNumber(contributor.deletions)}</span>
@@ -112,17 +118,21 @@ function Counts({
     value: formatNumber(contributor.mergedPullRequests),
   })
   return (
-    <p className={cn('tabular-nums text-foreground', className)}>
+    <p className={cn('text-foreground tabular-nums', className)}>
       {columns ? (
         <>
           {/* Wide screens show bare figures under the table header; the full phrase stays for screen readers. */}
           <span>
             <span className="xl:sr-only">{commits}</span>
-            <span aria-hidden="true" className="hidden xl:inline">{formatNumber(contributor.commits)}</span>
+            <span aria-hidden="true" className="hidden xl:inline">
+              {formatNumber(contributor.commits)}
+            </span>
           </span>
           <span>
             <span className="xl:sr-only">{pulls}</span>
-            <span aria-hidden="true" className="hidden xl:inline">{formatNumber(contributor.mergedPullRequests)}</span>
+            <span aria-hidden="true" className="hidden xl:inline">
+              {formatNumber(contributor.mergedPullRequests)}
+            </span>
           </span>
         </>
       ) : (
@@ -170,7 +180,10 @@ export function ContributorsPage({ data = BUNDLED }: { data?: ContributorsSnapsh
       />
 
       {podium.length > 0 && (
-        <ol aria-label={t('settings.contributors.podium')} className="grid gap-4 @[40rem]:grid-cols-[minmax(0,1.2fr)_minmax(0,1.05fr)_minmax(0,0.95fr)] @[40rem]:items-start">
+        <ol
+          aria-label={t('settings.contributors.podium')}
+          className="grid gap-4 @[40rem]:grid-cols-[minmax(0,1.2fr)_minmax(0,1.05fr)_minmax(0,0.95fr)] @[40rem]:items-start"
+        >
           {podium.map((contributor, index) => (
             <li key={contributor.login} className={cn('min-w-0', PODIUM_OFFSETS[index])}>
               <ClickableCard
@@ -194,48 +207,51 @@ export function ContributorsPage({ data = BUNDLED }: { data?: ContributorsSnapsh
       )}
 
       {data.contributors.length > podium.length && (
-      <Card padding={5}>
-        <CardHeader title={t('settings.contributors.ranking')} />
-        <div>
-          <div
-            aria-hidden="true"
-            className="-mt-2 hidden justify-end border-b border-border/60 pb-2 text-xs text-muted-foreground xl:flex"
-          >
-            <div className="grid grid-cols-[5.5rem_8rem_6.5rem_6.5rem] gap-x-4 text-right">
-              <span>{t('settings.contributors.columns.commits')}</span>
-              <span>{t('settings.contributors.columns.pullRequests')}</span>
-              <span>{t('settings.contributors.columns.added')}</span>
-              <span>{t('settings.contributors.columns.removed')}</span>
+        <Card padding={5}>
+          <CardHeader title={t('settings.contributors.ranking')} />
+          <div>
+            <div
+              aria-hidden="true"
+              className="-mt-2 hidden justify-end border-b border-border/60 pb-2 text-xs text-muted-foreground xl:flex"
+            >
+              <div className="grid grid-cols-[5.5rem_8rem_6.5rem_6.5rem] gap-x-4 text-right">
+                <span>{t('settings.contributors.columns.commits')}</span>
+                <span>{t('settings.contributors.columns.pullRequests')}</span>
+                <span>{t('settings.contributors.columns.added')}</span>
+                <span>{t('settings.contributors.columns.removed')}</span>
+              </div>
             </div>
-          </div>
-          <ol aria-label={t('settings.contributors.ranking')} className="-mb-2 -mt-2 divide-y divide-border/60 xl:mt-0">
-            {data.contributors.slice(podium.length).map((contributor, offset) => {
-              const index = podium.length + offset
-              return (
-              <li key={contributor.login}>
-                <ProfileLink
-                  contributor={contributor}
-                  className="-mx-2 flex items-start gap-3 rounded-lg px-2 py-2.5 transition-colors hover:bg-[var(--color-overlay-hover)] xl:items-center"
-                >
-                  <span className="w-6 shrink-0 pt-1.5 text-right text-sm tabular-nums text-muted-foreground xl:pt-0">
-                    {index + 1}
-                  </span>
-                  <ContributorAvatar contributor={contributor} size={32} />
-                  <div className="min-w-0 flex-1 xl:flex xl:items-center xl:justify-between xl:gap-4">
-                    <Identity contributor={contributor} />
-                    <Counts
+            <ol
+              aria-label={t('settings.contributors.ranking')}
+              className="-mt-2 -mb-2 divide-y divide-border/60 xl:mt-0"
+            >
+              {data.contributors.slice(podium.length).map((contributor, offset) => {
+                const index = podium.length + offset
+                return (
+                  <li key={contributor.login}>
+                    <ProfileLink
                       contributor={contributor}
-                      columns
-                      className="mt-1 flex flex-wrap gap-x-3 text-xs sm:text-sm xl:mt-0 xl:grid xl:shrink-0 xl:grid-cols-[5.5rem_8rem_6.5rem_6.5rem] xl:gap-x-4 xl:text-right"
-                    />
-                  </div>
-                </ProfileLink>
-              </li>
-              )
-            })}
-          </ol>
-        </div>
-      </Card>
+                      className="-mx-2 flex items-start gap-3 rounded-lg px-2 py-2.5 transition-colors hover:bg-[var(--color-overlay-hover)] xl:items-center"
+                    >
+                      <span className="w-6 shrink-0 pt-1.5 text-right text-sm text-muted-foreground tabular-nums xl:pt-0">
+                        {index + 1}
+                      </span>
+                      <ContributorAvatar contributor={contributor} size={32} />
+                      <div className="min-w-0 flex-1 xl:flex xl:items-center xl:justify-between xl:gap-4">
+                        <Identity contributor={contributor} />
+                        <Counts
+                          contributor={contributor}
+                          columns
+                          className="mt-1 flex flex-wrap gap-x-3 text-xs sm:text-sm xl:mt-0 xl:grid xl:shrink-0 xl:grid-cols-[5.5rem_8rem_6.5rem_6.5rem] xl:gap-x-4 xl:text-right"
+                        />
+                      </div>
+                    </ProfileLink>
+                  </li>
+                )
+              })}
+            </ol>
+          </div>
+        </Card>
       )}
     </div>
   )

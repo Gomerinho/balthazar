@@ -13,9 +13,7 @@ import { useHideAmountsShortcut } from '@/hooks/use-hide-amounts-shortcut'
 import { PrivacyToggle } from './PrivacyToggle'
 import { RouterLink } from './RouterLink'
 import { DegradedModeBanner } from '@/components/shared/DegradedModeBanner'
-import { TelemetryRuntime } from '@/components/shared/TelemetryRuntime'
 import { InstanceStatusDialog } from '@/components/shared/InstanceStatusDialog'
-import { TelemetryConsentDialog } from '@/components/shared/TelemetryConsentDialog'
 import { useProfileStore } from '@/stores/profile-store'
 
 /**
@@ -40,16 +38,27 @@ export function AppLayout() {
       <AppShell
         variant="surface"
         sideNav={<AppSidebar />}
-        topNav={compact ? (
-          <TopNav
-            label={t('nav.topBar')}
-            className="px-4 md:px-6"
-            heading={<Link to="/" className="block rounded-md"><BalthazarWordmark className="h-6" /></Link>}
-            endContent={<PrivacyToggle />}
-          />
-        ) : undefined}
+        topNav={
+          compact ? (
+            <TopNav
+              label={t('nav.topBar')}
+              className="px-4 md:px-6"
+              heading={
+                <Link to="/" className="block rounded-md">
+                  <BalthazarWordmark className="h-6" />
+                </Link>
+              }
+              endContent={<PrivacyToggle />}
+            />
+          ) : undefined
+        }
         banner={<DegradedModeBanner />}
-        mobileNav={{ breakpoint: 'lg', hasToggle: false, isOpen: menuOpen, onOpenChange: setMenuOpen }}
+        mobileNav={{
+          breakpoint: 'lg',
+          hasToggle: false,
+          isOpen: menuOpen,
+          onOpenChange: setMenuOpen,
+        }}
       >
         {/* `relative`: the containing block of absolutely positioned content (sr-only labels and
             tables). Without it they are placed against the window and, below the fold, stretch
@@ -65,8 +74,6 @@ export function AppLayout() {
         </div>
       </AppShell>
       <MobileBottomNav menuOpen={menuOpen} onOpenMenu={() => setMenuOpen(true)} />
-      <TelemetryRuntime />
-      <TelemetryConsentDialog />
       <InstanceStatusDialog />
     </LinkProvider>
   )

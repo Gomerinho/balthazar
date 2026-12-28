@@ -5,10 +5,13 @@ import { useLoginWithRememberMe } from '@/features/mfa/hooks'
 import { ssoErrorMessage } from '@/features/sso/errors'
 import { useSsoInfo } from '@/features/sso/hooks'
 import { submitSsoStart } from '@/features/sso/start'
-import { useAppStore } from '@/stores/app-store'
 import { safeRedirect, isOAuthAuthorizeRedirect } from '@/lib/utils'
 import { formatApiError, getErrorStatus } from '@/lib/errors'
-import { consumeSsoRevalidate, rememberSsoPreference, ssoRememberPreference } from '@/lib/sso-revalidate'
+import {
+  consumeSsoRevalidate,
+  rememberSsoPreference,
+  ssoRememberPreference,
+} from '@/lib/sso-revalidate'
 import { Banner } from '@astryxdesign/core/Banner'
 import { Button } from '@astryxdesign/core/Button'
 import { CheckboxInput } from '@astryxdesign/core/CheckboxInput'
@@ -35,11 +38,10 @@ export function LoginPage() {
   })
   const [ssoRedirecting, setSsoRedirecting] = useState(false)
   const loginMutation = useLoginWithRememberMe()
-  const demoMode = useAppStore(s => s.demoMode)
   const navigate = useNavigate()
   const redirect = safeRedirect(searchParams.get('redirect'))
-  const ssoInfo = useSsoInfo(!demoMode)
-  const sso = !demoMode && ssoInfo.data?.enabled ? ssoInfo.data : null
+  const ssoInfo = useSsoInfo()
+  const sso = ssoInfo.data?.enabled ? ssoInfo.data : null
   const ssoSettled = ssoInfo.isSuccess || ssoInfo.isError
   const revalidationHandled = useRef(false)
 
@@ -78,7 +80,7 @@ export function LoginPage() {
   // full-page navigation so the server resumes the flow; everything else is an in-app SPA route.
   const finishLogin = (target: string) => {
     if (isOAuthAuthorizeRedirect(target)) window.location.assign(target)
-    else navigate(target, { replace: true })
+    else void navigate(target, { replace: true })
   }
 
   const usernameMissing = username.trim() === ''
@@ -101,7 +103,7 @@ export function LoginPage() {
         if (redirect && redirect !== '/') params.set('redirect', redirect)
         if (rememberMe) params.set('rememberMe', '1')
         const qs = params.toString()
-        navigate(`/login/mfa${qs ? `?${qs}` : ''}`)
+        void navigate(`/login/mfa${qs ? `?${qs}` : ''}`)
         return
       }
       finishLogin(redirect)
@@ -123,13 +125,18 @@ export function LoginPage() {
   return (
     <PublicPage>
       <PublicCard title={t('auth.login')} subtitle={t('auth.loginTagline')}>
-        {!demoMode && ssoInfo.isError && (
+        {ssoInfo.isError && (
           <Banner
             role="alert"
             status="error"
             title={t('auth.sso.infoError')}
             endContent={
-              <Button label={t('common.retry')} variant="secondary" size="sm" onClick={() => void ssoInfo.refetch()} />
+              <Button
+                label={t('common.retry')}
+                variant="secondary"
+                size="sm"
+                onClick={() => void ssoInfo.refetch()}
+              />
             }
           />
         )}
@@ -154,7 +161,11 @@ export function LoginPage() {
             autoComplete="username"
             autoCapitalize="none"
             hasSpellCheck={false}
-            status={submitted && usernameMissing ? { type: 'error', message: t('auth.usernameMissing') } : undefined}
+            status={
+              submitted && usernameMissing
+                ? { type: 'error', message: t('auth.usernameMissing') }
+                : undefined
+            }
           />
           <div className="flex flex-col gap-2">
             <PasswordField
@@ -166,7 +177,7 @@ export function LoginPage() {
             />
             <FieldToggle
               label={showPw ? t('auth.hidePassword') : t('auth.showPassword')}
-              onClick={() => setShowPw(v => !v)}
+              onClick={() => setShowPw((v) => !v)}
             />
           </div>
           <CheckboxInput

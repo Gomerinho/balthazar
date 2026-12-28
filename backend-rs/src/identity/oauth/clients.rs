@@ -130,10 +130,10 @@ async fn insert(state: &AppState, client: NewClient<'_>) -> Result<String, sqlx:
     let id = Uuid::new_v4().to_string();
     let oauth = &state.config.oauth;
     crate::db::query(
-        "INSERT INTO oauth2_registered_client (id, client_id, client_id_issued_at, client_secret, \
+        crate::db::sql!("INSERT INTO oauth2_registered_client (id, client_id, client_id_issued_at, client_secret, \
          client_secret_expires_at, client_name, client_authentication_methods, authorization_grant_types, \
          redirect_uris, post_logout_redirect_uris, scopes, client_settings, token_settings) \
-         VALUES ($1, $2, $3, NULL, NULL, $4, 'none', 'refresh_token,authorization_code', $5, '', $6, $7, $8)",
+         VALUES ($1, $2, $3, NULL, NULL, $4, 'none', 'refresh_token,authorization_code', $5, '', $6, $7, $8)"),
     )
     .bind(&id)
     .bind(client.client_id)
@@ -173,10 +173,12 @@ pub async fn seed_ios_client(state: &AppState) -> Result<(), sqlx::Error> {
     )
     .await?;
     // Spring's builder names an unnamed client after its id.
-    crate::db::query("UPDATE oauth2_registered_client SET client_name = id WHERE client_id = $1")
-        .bind(&client_id)
-        .execute(&state.db)
-        .await?;
+    crate::db::query(crate::db::sql!(
+        "UPDATE oauth2_registered_client SET client_name = id WHERE client_id = $1"
+    ))
+    .bind(&client_id)
+    .execute(&state.db)
+    .await?;
     Ok(())
 }
 

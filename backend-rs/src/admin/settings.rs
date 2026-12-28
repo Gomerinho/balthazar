@@ -365,12 +365,6 @@ struct AiSettings {
 }
 
 #[derive(Serialize)]
-struct TelemetrySettings {
-    available: bool,
-    consent: &'static str,
-}
-
-#[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct SyncScheduleSettings {
     times: Vec<String>,
@@ -384,7 +378,6 @@ pub struct SettingsResponse {
     enable_banking: EnableBankingView,
     integrations: serde_json::Map<String, serde_json::Value>,
     ai: AiSettings,
-    telemetry: TelemetrySettings,
     sync_schedule: SyncScheduleSettings,
 }
 
@@ -440,10 +433,6 @@ pub async fn get_settings(
                 .await?
                 .is_some_and(|k| !k.trim().is_empty()),
             max_concurrency: ai_max_concurrency(&state).await?,
-        },
-        telemetry: TelemetrySettings {
-            available: super::telemetry::is_available(&state),
-            consent: super::telemetry::consent(&state).await?.as_str(),
         },
         sync_schedule: SyncScheduleSettings {
             times: sync_times,
@@ -558,31 +547,6 @@ pub async fn update_sync_schedule(
     .await?;
     tracing::info!("admin.sync_schedule.updated times={value}");
     Ok(StatusCode::NO_CONTENT)
-}
-
-#[derive(Debug, Deserialize)]
-pub struct TelemetryRequest {
-    enabled: Option<bool>,
-}
-
-impl Validate for TelemetryRequest {
-    fn validate(&self, e: &mut Errors) {
-        e.not_null("enabled", self.enabled.as_ref());
-    }
-}
-
-pub async fn update_telemetry(
-    State(state): State<AppState>,
-    Json(req): Json<TelemetryRequest>,
-) -> AppResult<Response> {
-    if !super::telemetry::set_enabled(&state, req.enabled.unwrap_or(false)).await? {
-        return Ok(Problem::with_detail(
-            StatusCode::CONFLICT,
-            "Telemetry is not configured on this instance",
-        )
-        .into_response());
-    }
-    Ok(StatusCode::NO_CONTENT.into_response())
 }
 
 #[derive(Serialize)]

@@ -80,10 +80,10 @@ pub async fn sign_in_methods(
 ) -> AppResult<axum::Json<SignInMethodsResponse>> {
     let sso = sso::Settings::new(&state);
     let issuer = sso.issuer_uri();
-    let rows: Vec<IdentityRow> = crate::db::query_as(
+    let rows: Vec<IdentityRow> = crate::db::query_as(crate::db::sql!(
         "SELECT id, issuer, email, display_name, created_at, last_login_at FROM user_identity \
-         WHERE user_id = $1 ORDER BY created_at ASC",
-    )
+         WHERE user_id = $1 ORDER BY created_at ASC"
+    ))
     .bind(auth.user.id)
     .fetch_all(&state.db)
     .await?;
@@ -166,10 +166,12 @@ pub async fn reauth(
 }
 
 async fn lock_user(tx: &mut crate::db::DbHandle<'_>, user_id: i64) -> AppResult<AppUser> {
-    crate::db::query("SELECT id FROM app_user WHERE id = $1 FOR UPDATE")
-        .bind(user_id)
-        .execute(&mut *tx)
-        .await?;
+    crate::db::query(crate::db::sql!(
+        "SELECT id FROM app_user WHERE id = $1 FOR UPDATE"
+    ))
+    .bind(user_id)
+    .execute(&mut *tx)
+    .await?;
     users::find_by_id(&mut *tx, user_id)
         .await?
         .ok_or_else(|| AppError::NotFound("User not found".into()))
@@ -177,12 +179,12 @@ async fn lock_user(tx: &mut crate::db::DbHandle<'_>, user_id: i64) -> AppResult<
 
 async fn delete_mfa(tx: &mut crate::db::DbHandle<'_>, user_id: i64) -> Result<(), sqlx::Error> {
     crate::db::query(
-        "DELETE FROM user_mfa_recovery_code WHERE user_mfa_id IN (SELECT id FROM user_mfa WHERE user_id = $1)",
+        crate::db::sql!("DELETE FROM user_mfa_recovery_code WHERE user_mfa_id IN (SELECT id FROM user_mfa WHERE user_id = $1)"),
     )
     .bind(user_id)
     .execute(&mut *tx)
     .await?;
-    crate::db::query("DELETE FROM user_mfa WHERE user_id = $1")
+    crate::db::query(crate::db::sql!("DELETE FROM user_mfa WHERE user_id = $1"))
         .bind(user_id)
         .execute(&mut *tx)
         .await?;
@@ -235,7 +237,7 @@ pub async fn remove_password(
         ));
     }
     let used: bool = crate::db::query_scalar(
-        "SELECT EXISTS (SELECT 1 FROM user_identity WHERE user_id = $1 AND issuer = $2 AND last_login_at IS NOT NULL)",
+        crate::db::sql!("SELECT EXISTS (SELECT 1 FROM user_identity WHERE user_id = $1 AND issuer = $2 AND last_login_at IS NOT NULL)"),
     )
     .bind(user.id)
     .bind(&issuer)
@@ -254,22 +256,22 @@ pub async fn remove_password(
     }
     delete_mfa(&mut tx.as_handle(), user.id).await?;
     crate::db::query(
-        "UPDATE app_user SET password_hash = '', token_version = token_version + 1, updated_at = $2 WHERE id = $1",
+        crate::db::sql!("UPDATE app_user SET password_hash = '', token_version = token_version + 1, updated_at = $2 WHERE id = $1"),
     )
     .bind(user.id)
     .bind(state.clock.now())
     .execute(&mut tx)
     .await?;
-    crate::db::query(
-        "UPDATE persistent_session SET revoked_at = $2 WHERE user_id = $1 AND revoked_at IS NULL",
-    )
+    crate::db::query(crate::db::sql!(
+        "UPDATE persistent_session SET revoked_at = $2 WHERE user_id = $1 AND revoked_at IS NULL"
+    ))
     .bind(user.id)
     .bind(state.clock.now())
     .execute(&mut tx)
     .await?;
-    let latest: Option<DateTime<Utc>> = crate::db::query_scalar(
-        "SELECT max(last_login_at) FROM user_identity WHERE user_id = $1 AND issuer = $2",
-    )
+    let latest: Option<DateTime<Utc>> = crate::db::query_scalar(crate::db::sql!(
+        "SELECT max(last_login_at) FROM user_identity WHERE user_id = $1 AND issuer = $2"
+    ))
     .bind(user.id)
     .bind(&issuer)
     .fetch_one(&mut tx)
@@ -321,16 +323,16 @@ pub async fn set_password(
     }
     let hash = password::hash(&request.new_password.unwrap_or_default()).await?;
     crate::db::query(
-        "UPDATE app_user SET password_hash = $2, token_version = token_version + 1, updated_at = $3 WHERE id = $1",
+        crate::db::sql!("UPDATE app_user SET password_hash = $2, token_version = token_version + 1, updated_at = $3 WHERE id = $1"),
     )
     .bind(user.id)
     .bind(hash)
     .bind(state.clock.now())
     .execute(&mut tx)
     .await?;
-    crate::db::query(
-        "UPDATE persistent_session SET revoked_at = $2 WHERE user_id = $1 AND revoked_at IS NULL",
-    )
+    crate::db::query(crate::db::sql!(
+        "UPDATE persistent_session SET revoked_at = $2 WHERE user_id = $1 AND revoked_at IS NULL"
+    ))
     .bind(user.id)
     .bind(state.clock.now())
     .execute(&mut tx)
@@ -360,19 +362,20 @@ pub async fn unlink_identity(
     let mut tx = state.db.begin().await?;
     let user = lock_user(&mut tx.as_handle(), auth.user.id).await?;
     require_proof(&state, &user, &headers)?;
-    let identity_issuer: Option<String> =
-        crate::db::query_scalar("SELECT issuer FROM user_identity WHERE id = $1 AND user_id = $2")
-            .bind(id)
-            .bind(user.id)
-            .fetch_optional(&mut tx)
-            .await?;
+    let identity_issuer: Option<String> = crate::db::query_scalar(crate::db::sql!(
+        "SELECT issuer FROM user_identity WHERE id = $1 AND user_id = $2"
+    ))
+    .bind(id)
+    .bind(user.id)
+    .fetch_optional(&mut tx)
+    .await?;
     let Some(identity_issuer) = identity_issuer else {
         return Err(AppError::NotFound("Identity not found".into()));
     };
     if !has_password(&user) {
-        let same_issuer: i64 = crate::db::query_scalar(
-            "SELECT count(*) FROM user_identity WHERE user_id = $1 AND issuer = $2",
-        )
+        let same_issuer: i64 = crate::db::query_scalar(crate::db::sql!(
+            "SELECT count(*) FROM user_identity WHERE user_id = $1 AND issuer = $2"
+        ))
         .bind(user.id)
         .bind(&issuer)
         .fetch_one(&mut tx)
@@ -386,7 +389,7 @@ pub async fn unlink_identity(
             ));
         }
     }
-    crate::db::query("DELETE FROM user_identity WHERE id = $1")
+    crate::db::query(crate::db::sql!("DELETE FROM user_identity WHERE id = $1"))
         .bind(id)
         .execute(&mut tx)
         .await?;

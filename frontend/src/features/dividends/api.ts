@@ -10,7 +10,9 @@ import type { UpcomingDividend } from '@/types/api'
  */
 export const dividendsApi = {
   upcoming: (horizonDays = 60, accountId?: number) =>
-    api.get<UpcomingDividend[]>('/dividends/upcoming', {
-      params: accountId == null ? { horizonDays } : { horizonDays, accountId },
-    }).then(r => r.data),
+    api
+      .get<UpcomingDividend[]>('/dividends/upcoming', {
+        params: accountId == null ? { horizonDays } : { horizonDays, accountId },
+      })
+      .then((r) => r.data),
 }

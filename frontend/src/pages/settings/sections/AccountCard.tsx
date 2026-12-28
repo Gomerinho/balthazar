@@ -57,7 +57,10 @@ export function AccountCard() {
     setProfilePhoto(photoKey, null)
     // Kept on this device only, so a slip would lose it for good without the way back.
     toast(t('settings.profilePhotoRemoved'), {
-      action: { label: t('common.undo'), onClick: () => setProfilePhoto(photoKey, previous ?? null) },
+      action: {
+        label: t('common.undo'),
+        onClick: () => setProfilePhoto(photoKey, previous ?? null),
+      },
     })
   }
 
@@ -67,11 +70,15 @@ export function AccountCard() {
         <CardHeader title={t('settings.account')} />
         <List edge="outset" hasDividers>
           <ListItem
-            startContent={<Avatar name={name || 'P'} src={photo} size={40} shape="rounded" tooltip={false} />}
+            startContent={
+              <Avatar name={name || 'P'} src={photo} size={40} shape="rounded" tooltip={false} />
+            }
             label={<span>{t('settings.profilePhoto')}</span>}
             description={
               photoError ? (
-                <Text role="alert" color="inherit" className="text-destructive">{photoError}</Text>
+                <Text role="alert" color="inherit" className="text-destructive">
+                  {photoError}
+                </Text>
               ) : (
                 <span>{t('settings.profilePhotoHint')}</span>
               )
@@ -90,7 +97,9 @@ export function AccountCard() {
                   />
                 )}
                 <Button
-                  label={photo ? t('settings.profilePhotoChange') : t('settings.profilePhotoUpload')}
+                  label={
+                    photo ? t('settings.profilePhotoChange') : t('settings.profilePhotoUpload')
+                  }
                   icon={<Icon icon={Camera} />}
                   isIconOnly={tier === 'narrow'}
                   variant="secondary"
@@ -98,7 +107,13 @@ export function AccountCard() {
                   className="picsou-touch-hit"
                   onClick={() => photoInput.current?.click()}
                 />
-                <input ref={photoInput} type="file" accept="image/*" className="hidden" onChange={(e) => void pickPhoto(e)} />
+                <input
+                  ref={photoInput}
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={(e) => void pickPhoto(e)}
+                />
               </div>
             }
           />
@@ -118,8 +133,19 @@ export function AccountCard() {
           />
         </List>
 
-        <Dialog isOpen={editingUsername} onOpenChange={setEditingUsername} width={480} padding={6} purpose="form">
-          {editingUsername && <UsernameFields current={user?.username ?? ''} onClose={() => setEditingUsername(false)} />}
+        <Dialog
+          isOpen={editingUsername}
+          onOpenChange={setEditingUsername}
+          width={480}
+          padding={6}
+          purpose="form"
+        >
+          {editingUsername && (
+            <UsernameFields
+              current={user?.username ?? ''}
+              onClose={() => setEditingUsername(false)}
+            />
+          )}
         </Dialog>
       </div>
     </Card>

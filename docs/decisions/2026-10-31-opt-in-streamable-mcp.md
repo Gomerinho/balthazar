@@ -2,7 +2,7 @@
 
 > Date: 2026-10-31
 > Status: Superseded by [Dual-transport MCP (`AUTO`) by default](./2026-12-02-mcp-auto-dual-transport.md)
-> Supersedes: [Deferred MCP protocol upgrade](./2026-09-17-defer-mcp-protocol-upgrade.md)
+> Supersedes: Deferred MCP protocol upgrade
 
 ## Context
 

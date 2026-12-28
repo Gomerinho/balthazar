@@ -100,12 +100,17 @@ function AdminPasswordForm() {
     if (submitAdmin.isPending) return
     const name = parsed.data.displayName?.trim() || parsed.data.username
     submitAdmin.mutate(
-      { username: parsed.data.username, password: parsed.data.password, displayName: name, avatarColor },
+      {
+        username: parsed.data.username,
+        password: parsed.data.password,
+        displayName: name,
+        avatarColor,
+      },
       {
         onSuccess: () => {
           setAdminDisplayName(name)
           stashSetupCredentials(parsed.data.username, parsed.data.password)
-          navigate('/setup/security')
+          void navigate('/setup/security')
         },
       },
     )
@@ -122,7 +127,9 @@ function AdminPasswordForm() {
         autoCapitalize="none"
         hasSpellCheck={false}
         hasAutoFocus
-        status={fieldError('username') ? { type: 'error', message: fieldError('username')! } : undefined}
+        status={
+          fieldError('username') ? { type: 'error', message: fieldError('username')! } : undefined
+        }
       />
 
       <div className="flex flex-col gap-2">
@@ -141,7 +148,10 @@ function AdminPasswordForm() {
             {[0, 1, 2, 3].map((i) => (
               <span
                 key={i}
-                className={cn('h-1 flex-1 rounded-full transition-colors', i < Math.max(score, 1) ? 'bg-primary' : 'bg-muted')}
+                className={cn(
+                  'h-1 flex-1 rounded-full transition-colors',
+                  i < Math.max(score, 1) ? 'bg-primary' : 'bg-muted',
+                )}
               />
             ))}
           </div>
@@ -193,10 +203,20 @@ function AdminPasswordForm() {
       </fieldset>
 
       {submitAdmin.error && (
-        <Banner role="alert" status="error" title={formatSsoApiError(submitAdmin.error, t, 'setup.admin.submitError')} />
+        <Banner
+          role="alert"
+          status="error"
+          title={formatSsoApiError(submitAdmin.error, t, 'setup.admin.submitError')}
+        />
       )}
 
-      <Button type="submit" label={t('setup.admin.cta')} variant="primary" isLoading={submitAdmin.isPending} className="mt-1 w-full" />
+      <Button
+        type="submit"
+        label={t('setup.admin.cta')}
+        variant="primary"
+        isLoading={submitAdmin.isPending}
+        className="mt-1 w-full"
+      />
     </form>
   )
 }

@@ -17,7 +17,15 @@ import { PublicCard, PublicPage } from '@/components/shared/PublicPage'
 const CHECKBOX_ON_LABEL = '[&>div]:items-start'
 
 /** One requested permission: what it is called and what it allows, ticked until the member unticks it. */
-function ScopeCheckbox({ scope, checked, onToggle }: { scope: string; checked: boolean; onToggle: () => void }) {
+function ScopeCheckbox({
+  scope,
+  checked,
+  onToggle,
+}: {
+  scope: string
+  checked: boolean
+  onToggle: () => void
+}) {
   const { t } = useTranslation()
   const k = scopeI18nKey(scope)
   // Picsou's own scopes share their words with access keys; the standard OpenID ones (openid,
@@ -55,7 +63,9 @@ function ScopeGroup({
   if (scopes.length === 0) return null
   return (
     <section role="group" aria-labelledby={id} className="flex flex-col gap-3">
-      <Text id={id} weight="medium">{label}</Text>
+      <Text id={id} weight="medium">
+        {label}
+      </Text>
       <ul className="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2">
         {scopes.map((s) => (
           <li key={s} className="min-w-0">
@@ -97,7 +107,9 @@ export function ConsentPage() {
   const formRef = useRef<HTMLFormElement>(null)
 
   function toggleScope(scope: string) {
-    setSelectedScopes((prev) => (prev.includes(scope) ? prev.filter((s) => s !== scope) : [...prev, scope]))
+    setSelectedScopes((prev) =>
+      prev.includes(scope) ? prev.filter((s) => s !== scope) : [...prev, scope],
+    )
   }
 
   // Approve: post the form as it stands, one hidden `scope` field per ticked permission.
@@ -118,13 +130,17 @@ export function ConsentPage() {
   // such as openid only asks who the member is, so it gets a group of its own.
   const picsouScopes = new Set<string>(ALL_SCOPES)
   const readScopes = requestedScopes.filter((s) => picsouScopes.has(s) && scopeGroup(s) === 'read')
-  const writeScopes = requestedScopes.filter((s) => picsouScopes.has(s) && scopeGroup(s) === 'write')
+  const writeScopes = requestedScopes.filter(
+    (s) => picsouScopes.has(s) && scopeGroup(s) === 'write',
+  )
   const otherScopes = requestedScopes.filter((s) => !picsouScopes.has(s))
 
   return (
     <PublicPage width={560}>
       <PublicCard
-        title={data ? t('oauthConsent.title', { app: data.clientName }) : t('oauthConsent.titleGeneric')}
+        title={
+          data ? t('oauthConsent.title', { app: data.clientName }) : t('oauthConsent.titleGeneric')
+        }
         subtitle={data && requestedScopes.length > 0 ? t('oauthConsent.description') : undefined}
       >
         {!clientId ? (
@@ -134,7 +150,11 @@ export function ConsentPage() {
             <Spinner size="md" label={t('oauthConsent.loading')} />
           </div>
         ) : isError ? (
-          <Banner role="alert" status="error" title={formatApiError(error, t, 'oauthConsent.error')} />
+          <Banner
+            role="alert"
+            status="error"
+            title={formatApiError(error, t, 'oauthConsent.error')}
+          />
         ) : (
           <form
             ref={formRef}
@@ -146,7 +166,8 @@ export function ConsentPage() {
           >
             <input type="hidden" name="client_id" value={clientId} />
             <input type="hidden" name="state" value={state} />
-            {!denying && selectedScopes.map((s) => <input key={s} type="hidden" name="scope" value={s} />)}
+            {!denying &&
+              selectedScopes.map((s) => <input key={s} type="hidden" name="scope" value={s} />)}
 
             {requestedScopes.length === 0 ? (
               <Text color="secondary">{t('oauthConsent.noScopes')}</Text>

@@ -260,7 +260,7 @@ same `ScpiPositionService.save` and never sends a CORUM or Sofidy fund code. See
   in-process. An explicit `http://` value still routes to an external container.
 - The backend and CORUM share the `APP_SIDECAR_API_KEY` every
   `*-auth` sidecar requires. See
-  [docker-deployment.md](./docker-deployment.md#sidecar-shared-secret--app_sidecar_api_key)
+  [docker-deployment.md](../deployment.md)
   for the contract: startup refusal, the `/health` exemption, and the 401
   challenge that separates a key mismatch from a provider login or session
   failure.

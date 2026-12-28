@@ -1,6 +1,6 @@
 import { BackLink, type BackLinkProps } from '@/components/shared/BackLink'
 
-export type PageHeaderBack = Pick<BackLinkProps, 'to' | 'label' | 'ignoreState'>
+type PageHeaderBack = Pick<BackLinkProps, 'to' | 'label' | 'ignoreState'>
 
 interface PageHeaderProps {
   /** What the page is about, above its title (an account's type and bank). Left out on most pages. */
@@ -23,12 +23,8 @@ interface PageHeaderProps {
 export function PageHeader({ surtitle, title, actions, back }: PageHeaderProps) {
   const titleBlock = (
     <div className="min-w-0">
-      {surtitle && (
-        <p className="text-[13px] font-medium text-muted-foreground mb-1">
-          {surtitle}
-        </p>
-      )}
-      <h1 className="line-clamp-2 break-words text-balance text-[28px] font-bold leading-[1.2] text-foreground">
+      {surtitle && <p className="mb-1 text-[13px] font-medium text-muted-foreground">{surtitle}</p>}
+      <h1 className="line-clamp-2 text-[28px] leading-[1.2] font-bold text-balance break-words text-foreground">
         {title}
       </h1>
     </div>
@@ -43,7 +39,8 @@ export function PageHeader({ surtitle, title, actions, back }: PageHeaderProps) 
   const actionsBlock = actions && (
     <div className="flex shrink-0 flex-wrap items-center gap-2 @[40rem]:self-end">{actions}</div>
   )
-  const row = 'flex flex-col gap-3 @[40rem]:flex-row @[40rem]:items-start @[40rem]:justify-between @[40rem]:gap-4'
+  const row =
+    'flex flex-col gap-3 @[40rem]:flex-row @[40rem]:items-start @[40rem]:justify-between @[40rem]:gap-4'
 
   if (!back) {
     return (

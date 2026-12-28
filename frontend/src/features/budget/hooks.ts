@@ -170,7 +170,9 @@ export function useCategorizeMany() {
   return useInvalidatingMutation({
     mutationFn: async (items: readonly { id: number; categoryId: number | null }[]) => {
       const results = await Promise.allSettled(
-        items.map((item) => budgetApi.categorize(item.id, { categoryId: item.categoryId, createRule: false })),
+        items.map((item) =>
+          budgetApi.categorize(item.id, { categoryId: item.categoryId, createRule: false }),
+        ),
       )
       const failed = results.find((r): r is PromiseRejectedResult => r.status === 'rejected')
       if (failed) throw failed.reason
@@ -270,17 +272,6 @@ export function useMerchantLogoUrl(): (brandId: number | null | undefined) => st
   )
 }
 
-// ─── Cashflow & allocation ───────────────────────────────────────────────────
-
-export function useCashflow(period: CashflowPeriod, anchor?: string) {
-  return useQuery({
-    queryKey: ['budget', 'cashflow', period, anchor ?? 'now'],
-    queryFn: () => budgetApi.getCashflow(period, anchor),
-    staleTime: QUERY_STALE_TIMES.budget,
-    placeholderData: keepPreviousData,
-  })
-}
-
 export function useAllocation(period: CashflowPeriod, anchor?: string) {
   return useQuery({
     queryKey: ['budget', 'allocation', period, anchor ?? 'now'],
@@ -346,7 +337,10 @@ export function useRecurringCalendar(horizonDays = 60) {
 function useRecurringMutation<TArgs>(fn: (args: TArgs) => Promise<unknown>) {
   return useInvalidatingMutation({
     mutationFn: fn,
-    invalidates: [['budget', 'recurring'], ['budget', 'calendar']],
+    invalidates: [
+      ['budget', 'recurring'],
+      ['budget', 'calendar'],
+    ],
   })
 }
 
@@ -356,7 +350,8 @@ export function useCreateRecurring() {
 
 export function useUpdateRecurring() {
   return useRecurringMutation(({ id, data }: { id: number; data: RecurringSeriesRequest }) =>
-    budgetApi.updateRecurring(id, data))
+    budgetApi.updateRecurring(id, data),
+  )
 }
 
 export function useConfirmRecurring() {
@@ -375,7 +370,10 @@ export function useDetectRecurring() {
   return useInvalidatingMutation({
     // No variables: detection scans existing transactions and upserts SUGGESTED series.
     mutationFn: () => budgetApi.detectRecurring(),
-    invalidates: [['budget', 'recurring'], ['budget', 'calendar']],
+    invalidates: [
+      ['budget', 'recurring'],
+      ['budget', 'calendar'],
+    ],
   })
 }
 
@@ -386,7 +384,10 @@ export function useDetectRecurring() {
 export function useUndoRecurring() {
   return useInvalidatingMutation({
     mutationFn: (id: number) => budgetApi.undoRecurring(id),
-    invalidates: [['budget', 'recurring'], ['budget', 'calendar']],
+    invalidates: [
+      ['budget', 'recurring'],
+      ['budget', 'calendar'],
+    ],
   })
 }
 
@@ -398,7 +399,8 @@ export function useTransactions(params: {
 }) {
   return useQuery({
     queryKey: ['budget', 'transactions', params],
-    queryFn: () => budgetApi.searchTransactions(params.from, params.to, params.accountId, params.categoryId),
+    queryFn: () =>
+      budgetApi.searchTransactions(params.from, params.to, params.accountId, params.categoryId),
     // The Operations tab knows its range only once the member's cycle start day has loaded.
     enabled: params.from !== '' && params.to !== '',
     staleTime: QUERY_STALE_TIMES.budget,

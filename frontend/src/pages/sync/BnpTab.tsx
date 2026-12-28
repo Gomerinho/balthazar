@@ -1,1 +1,1 @@
-export { BnpPanel as BnpTab } from "@/components/sync/BnpPanel"
+export { BnpPanel as BnpTab } from '@/components/sync/BnpPanel'

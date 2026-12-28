@@ -27,6 +27,11 @@ A table row is a plain struct deriving `DbFromRow` next to the queries that use 
 and `query_scalar` with `$n` placeholders: the SQLite dialect layer
 (`backend-rs/src/db/sqlite/dialect.rs`) translates the PostgreSQL syntax they were first written in.
 
+Write the statement as `db::query(db::sql!("SELECT ..."))`. The macro prepares it against the schema and
+every migration while the crate compiles, so an unknown table or column stops `cargo check` at that line.
+A statement assembled at run time (`format!`) is not checked: keep it for the parts that really vary, and
+call the route to try it.
+
 ### Key patterns
 
 | Pattern | Convention |

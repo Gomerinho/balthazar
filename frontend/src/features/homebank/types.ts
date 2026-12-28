@@ -23,7 +23,7 @@ export interface HomeBankCategoryPreview {
   transactionCount: number
 }
 
-export interface HomeBankSampleTransaction {
+interface HomeBankSampleTransaction {
   sourceId: string
   accountSourceId: string
   date: string
@@ -51,10 +51,16 @@ export interface HomeBankAccountMapping {
   sourceId: string
   action: HomeBankAccountMappingAction
   targetAccountId?: number
-  newAccount?: { name: string; type: AccountType; provider?: string; currency: string; color?: string }
+  newAccount?: {
+    name: string
+    type: AccountType
+    provider?: string
+    currency: string
+    color?: string
+  }
 }
 
-export type HomeBankCategoryMappingAction = 'CREATE_NEW' | 'MAP_EXISTING' | 'UNCATEGORIZED'
+type HomeBankCategoryMappingAction = 'CREATE_NEW' | 'MAP_EXISTING' | 'UNCATEGORIZED'
 export interface HomeBankCategoryMapping {
   sourceId: string
   action: HomeBankCategoryMappingAction
@@ -76,6 +82,3 @@ export interface HomeBankImportResult {
   transactionsImported: number
   transactionsSkipped: number
 }
-
-export type HomeBankExistingAccount = Account
-export type HomeBankExistingCategory = Category

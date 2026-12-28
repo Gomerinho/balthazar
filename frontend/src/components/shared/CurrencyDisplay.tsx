@@ -47,7 +47,8 @@ export function CurrencyDisplay({
 
   return (
     <span className={cn('font-sans tabular-nums', className, signColor)}>
-      {sign}{formatted}
+      {sign}
+      {formatted}
     </span>
   )
 }

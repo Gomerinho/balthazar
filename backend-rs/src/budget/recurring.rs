@@ -217,10 +217,12 @@ async fn lock_series<'e>(db: impl DbExec<'e>, id: i64, member_id: i64) -> AppRes
 /// Lets the detection bring the series up to date again: a payment came that the member's edit did not
 /// know.
 pub async fn end_edit<'e>(db: impl DbExec<'e>, id: i64) -> sqlx::Result<()> {
-    crate::db::query("UPDATE recurring_series SET edited = FALSE WHERE id = $1")
-        .bind(id)
-        .execute(db)
-        .await?;
+    crate::db::query(crate::db::sql!(
+        "UPDATE recurring_series SET edited = FALSE WHERE id = $1"
+    ))
+    .bind(id)
+    .execute(db)
+    .await?;
     Ok(())
 }
 
@@ -792,11 +794,13 @@ pub async fn delete(
     auth: Auth,
     Path(id): Path<i64>,
 ) -> AppResult<StatusCode> {
-    let deleted = crate::db::query("DELETE FROM recurring_series WHERE id = $1 AND member_id = $2")
-        .bind(id)
-        .bind(auth.member_id)
-        .execute(&state.db)
-        .await?;
+    let deleted = crate::db::query(crate::db::sql!(
+        "DELETE FROM recurring_series WHERE id = $1 AND member_id = $2"
+    ))
+    .bind(id)
+    .bind(auth.member_id)
+    .execute(&state.db)
+    .await?;
     if deleted.rows_affected() == 0 {
         return Err(series_not_found());
     }

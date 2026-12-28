@@ -393,15 +393,15 @@ impl KnowledgeBase {
     where
         E: crate::db::DbExec<'c> + Copy,
     {
-        let brands = crate::db::query_as::<MerchantBrand>(
+        let brands = crate::db::query_as::<MerchantBrand>(crate::db::sql!(
             "SELECT id, slug, display_name, default_category_slug, color, monogram, logo_domain \
-             FROM merchant_brand ORDER BY id",
-        )
+             FROM merchant_brand ORDER BY id"
+        ))
         .fetch_all(db)
         .await?;
-        let aliases = crate::db::query_as::<MerchantAlias>(
-            "SELECT id, brand_id, pattern, match_type FROM merchant_alias ORDER BY id",
-        )
+        let aliases = crate::db::query_as::<MerchantAlias>(crate::db::sql!(
+            "SELECT id, brand_id, pattern, match_type FROM merchant_alias ORDER BY id"
+        ))
         .fetch_all(db)
         .await?;
         Ok(KnowledgeBase::new(brands, aliases))
@@ -409,15 +409,15 @@ impl KnowledgeBase {
 
     /// Loads every brand and alias row on an existing connection/transaction handle.
     pub async fn load_on(conn: &mut crate::db::DbHandle<'_>) -> Result<KnowledgeBase, sqlx::Error> {
-        let brands = crate::db::query_as::<MerchantBrand>(
+        let brands = crate::db::query_as::<MerchantBrand>(crate::db::sql!(
             "SELECT id, slug, display_name, default_category_slug, color, monogram, logo_domain \
-             FROM merchant_brand ORDER BY id",
-        )
+             FROM merchant_brand ORDER BY id"
+        ))
         .fetch_all(&mut *conn)
         .await?;
-        let aliases = crate::db::query_as::<MerchantAlias>(
-            "SELECT id, brand_id, pattern, match_type FROM merchant_alias ORDER BY id",
-        )
+        let aliases = crate::db::query_as::<MerchantAlias>(crate::db::sql!(
+            "SELECT id, brand_id, pattern, match_type FROM merchant_alias ORDER BY id"
+        ))
         .fetch_all(&mut *conn)
         .await?;
         Ok(KnowledgeBase::new(brands, aliases))

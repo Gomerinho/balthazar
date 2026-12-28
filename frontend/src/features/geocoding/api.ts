@@ -10,5 +10,5 @@ export const geocodingApi = {
    * actually be enforced.
    */
   search: (q: string, limit = 5) =>
-    api.get<GeocodeSuggestion[]>('/geocode', { params: { q, limit } }).then(r => r.data),
+    api.get<GeocodeSuggestion[]>('/geocode', { params: { q, limit } }).then((r) => r.data),
 }

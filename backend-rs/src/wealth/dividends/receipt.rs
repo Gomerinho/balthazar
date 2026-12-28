@@ -478,9 +478,9 @@ pub async fn classify_recent(
 }
 
 async fn category_kinds(db: &Db, member_id: i64) -> sqlx::Result<HashMap<i64, CategoryKind>> {
-    let rows: Vec<(i64, String)> = crate::db::query_as::<(i64, String)>(
-        "SELECT id, kind::text FROM category WHERE member_id = $1",
-    )
+    let rows: Vec<(i64, String)> = crate::db::query_as::<(i64, String)>(crate::db::sql!(
+        "SELECT id, kind::text FROM category WHERE member_id = $1"
+    ))
     .bind(member_id)
     .fetch_all(db)
     .await?;

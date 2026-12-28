@@ -24,12 +24,13 @@ export default defineConfig(({ command }) => {
   // same pattern as the PORT override above, and what the dev profile
   // expects (secure-cookies=false, http:// CORS origins).
   const disableHttps = process.env.VITE_DISABLE_HTTPS === 'true'
-  const localHttps = hasLocalCerts && !disableHttps
-    ? {
-        cert: fs.readFileSync(localCertPath),
-        key: fs.readFileSync(localKeyPath),
-      }
-    : undefined
+  const localHttps =
+    hasLocalCerts && !disableHttps
+      ? {
+          cert: fs.readFileSync(localCertPath),
+          key: fs.readFileSync(localKeyPath),
+        }
+      : undefined
 
   return {
     define: {

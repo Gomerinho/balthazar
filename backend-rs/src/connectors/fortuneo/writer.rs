@@ -71,12 +71,13 @@ pub async fn dividend_categories<'e>(
     db: impl crate::db::DbExec<'e>,
     member_id: i64,
 ) -> sqlx::Result<HashSet<i64>> {
-    let ids: Vec<i64> =
-        crate::db::query_scalar("SELECT id FROM category WHERE member_id = $1 AND slug = $2")
-            .bind(member_id)
-            .bind(DIVIDEND_CATEGORY_SLUG)
-            .fetch_all(db)
-            .await?;
+    let ids: Vec<i64> = crate::db::query_scalar(crate::db::sql!(
+        "SELECT id FROM category WHERE member_id = $1 AND slug = $2"
+    ))
+    .bind(member_id)
+    .bind(DIVIDEND_CATEGORY_SLUG)
+    .fetch_all(db)
+    .await?;
     Ok(ids.into_iter().collect())
 }
 

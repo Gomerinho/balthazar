@@ -78,12 +78,20 @@ export const CategoryPicker = memo(function CategoryPicker({
             setLive(true)
           }
         }}
-        className={cell
-          ? 'flex h-7 w-full cursor-pointer items-center justify-between gap-2 rounded-[10px] px-3 text-start text-[length:var(--text-label-size)] leading-5 font-medium hover:bg-[var(--color-overlay-hover)]'
-          : 'flex h-8 w-full cursor-pointer items-center justify-between gap-2 rounded-[10px] border border-[var(--color-border-control)] bg-[var(--color-background-surface)] px-3 text-start text-[length:var(--text-label-size)] leading-5 hover:shadow-[inset_0_0_0_2px_color-mix(in_srgb,var(--color-border-control)_30%,transparent)]'}
+        className={
+          cell
+            ? 'flex h-7 w-full cursor-pointer items-center justify-between gap-2 rounded-[10px] px-3 text-start text-[length:var(--text-label-size)] leading-5 font-medium hover:bg-[var(--color-overlay-hover)]'
+            : 'flex h-8 w-full cursor-pointer items-center justify-between gap-2 rounded-[10px] border border-[var(--color-border-control)] bg-[var(--color-background-surface)] px-3 text-start text-[length:var(--text-label-size)] leading-5 hover:shadow-[inset_0_0_0_2px_color-mix(in_srgb,var(--color-border-control)_30%,transparent)]'
+        }
       >
         <span className="sr-only">{label}, </span>
-        <span className={isEmpty ? 'min-w-0 truncate text-[var(--color-text-secondary)]' : 'min-w-0 truncate'}>{shown}</span>
+        <span
+          className={
+            isEmpty ? 'min-w-0 truncate text-[var(--color-text-secondary)]' : 'min-w-0 truncate'
+          }
+        >
+          {shown}
+        </span>
         <CaretDown aria-hidden className="size-4 shrink-0 text-[var(--color-icon-secondary)]" />
       </button>
     </div>

@@ -1,8 +1,8 @@
-import { clsx, type ClassValue } from "clsx"
-import { twMerge } from "tailwind-merge"
-import type { TFunction } from "i18next"
-import { useAppStore, type DateFormat } from "@/stores/app-store"
-import { DEFAULT_LOCALE, resolveLocale } from "@/i18n/locales"
+import { clsx, type ClassValue } from 'clsx'
+import { twMerge } from 'tailwind-merge'
+import type { TFunction } from 'i18next'
+import { useAppStore, type DateFormat } from '@/stores/app-store'
+import { DEFAULT_LOCALE, resolveLocale } from '@/i18n/locales'
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs))
@@ -22,14 +22,15 @@ const THOUSANDS = /^-?(?!0+[.,])\d{1,3}([.,])\d{3}(?:\1\d{3})*$/
  * and "12,500.50" give "12500.50"). Anything else keeps the first separator as
  * the decimal one and drops the rest, so a slip like "12..50" still reads 12.50.
  */
-export function normalizeDecimal(value: string | null | undefined): string {
+function normalizeDecimal(value: string | null | undefined): string {
   const text = value ?? ''
   const last = Math.max(text.lastIndexOf('.'), text.lastIndexOf(','))
   if (last === -1) return text
   const sep = text[last]
   if (text.indexOf(sep) !== last && THOUSANDS.test(text)) return text.replace(/[.,]/g, '')
   const head = text.slice(0, last)
-  if (!head.includes(sep) && THOUSANDS.test(head)) return head.replace(/[.,]/g, '') + '.' + text.slice(last + 1)
+  if (!head.includes(sep) && THOUSANDS.test(head))
+    return head.replace(/[.,]/g, '') + '.' + text.slice(last + 1)
   const first = text.search(/[.,]/)
   return text.slice(0, first) + '.' + text.slice(first + 1).replace(/[.,]/g, '')
 }
@@ -47,8 +48,10 @@ export function parseAmount(value: string | null | undefined): number {
  */
 export function editableAmount(value: number | null | undefined, locale: string): string {
   if (value == null || !Number.isFinite(value)) return ''
-  const digits = getCachedNumberFormat(locale, 'editable', { useGrouping: false, maximumFractionDigits: 8 })
-    .format(Math.abs(value))
+  const digits = getCachedNumberFormat(locale, 'editable', {
+    useGrouping: false,
+    maximumFractionDigits: 8,
+  }).format(Math.abs(value))
   return value < 0 && digits !== '0' ? `-${digits}` : digits
 }
 
@@ -86,10 +89,12 @@ const dateTimeFormatCache = new Map<string, Intl.DateTimeFormat>()
 const regionDisplayNamesCache = new Map<string, Intl.DisplayNames>()
 
 /** Exported for `lib/money.ts`, the only other place allowed to build an Intl currency format. */
-export function normalizeIntlLocale(locale: string): string {
+function normalizeIntlLocale(locale: string): string {
   return getCached(normalizedLocaleCache, locale, () => {
     try {
-      return Intl.NumberFormat.supportedLocalesOf(locale).length > 0 ? locale : DEFAULT_LOCALE.intlLocale
+      return Intl.NumberFormat.supportedLocalesOf(locale).length > 0
+        ? locale
+        : DEFAULT_LOCALE.intlLocale
     } catch {
       return DEFAULT_LOCALE.intlLocale
     }
@@ -103,7 +108,11 @@ export function getCachedNumberFormat(
   options?: Intl.NumberFormatOptions,
 ): Intl.NumberFormat {
   const safeLocale = normalizeIntlLocale(locale)
-  return getCached(numberFormatCache, `${safeLocale}|${shapeKey}`, () => new Intl.NumberFormat(safeLocale, options))
+  return getCached(
+    numberFormatCache,
+    `${safeLocale}|${shapeKey}`,
+    () => new Intl.NumberFormat(safeLocale, options),
+  )
 }
 
 /**
@@ -117,8 +126,9 @@ export function getCachedDateTimeFormat(
   options: Intl.DateTimeFormatOptions,
 ): Intl.DateTimeFormat {
   const safeLocale = normalizeIntlLocale(locale)
-  const tzKey = options.timeZone
-    ?? `${new Date(2026, 0, 1).getTimezoneOffset()}:${new Date(2026, 6, 1).getTimezoneOffset()}`
+  const tzKey =
+    options.timeZone ??
+    `${new Date(2026, 0, 1).getTimezoneOffset()}:${new Date(2026, 6, 1).getTimezoneOffset()}`
   return getCached(
     dateTimeFormatCache,
     `${safeLocale}|${tzKey}|${shapeKey}`,
@@ -162,11 +172,7 @@ export function formatCountryName(code: string, locale = getLocale()): string {
  * custom entries such as `other` and `XU`), then falling back to `Intl.DisplayNames` in the
  * user's language for any ISO 3166-1 alpha-2 code missing from the static locale table.
  */
-export function translateCountryName(
-  t: TFunction,
-  code: string,
-  language?: string,
-): string {
+export function translateCountryName(t: TFunction, code: string, language?: string): string {
   const key = `holdings.insight.countryNames.${code}`
   const translated = t(key, code)
   if (translated !== code && translated !== key) {
@@ -218,7 +224,18 @@ export function toLocalIsoDate(date: Date = new Date()): string {
   return `${year}-${month}-${day}`
 }
 
-export function formatDate(dateStr: string | null | undefined, locale = getLocale(), format?: DateFormat): string {
+/** The local ISO date `days` days from today. */
+export function isoDateInDays(days: number): string {
+  const date = new Date()
+  date.setDate(date.getDate() + days)
+  return toLocalIsoDate(date)
+}
+
+export function formatDate(
+  dateStr: string | null | undefined,
+  locale = getLocale(),
+  format?: DateFormat,
+): string {
   if (!dateStr) return '—'
   const resolvedFormat = format ?? useAppStore.getState().dateFormat
   if (resolvedFormat === 'iso') {
@@ -228,45 +245,18 @@ export function formatDate(dateStr: string | null | undefined, locale = getLocal
     const year = d.getFullYear()
     return `${day}-${month}-${year}`
   }
-  return getCachedDateTimeFormat(locale, 'dmy', { day: '2-digit', month: '2-digit', year: 'numeric' }).format(toDate(dateStr))
+  return getCachedDateTimeFormat(locale, 'dmy', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+  }).format(toDate(dateStr))
 }
 
-/**
- * Inverse of {@link formatDate}: parses a user-typed date string back into an
- * ISO `yyyy-MM-dd` string, honoring the active format/locale, or returns `null`
- * when the input can't be parsed into a real calendar date.
- *
- * Accepts `/`, `-` and `.` as separators regardless of the active format (people
- * mix them), and tolerates 2-digit years. The year is always the last token in
- * every shape we render (`dd-mm-yyyy`, `dd/mm/yyyy`, `mm/dd/yyyy`); only the
- * day/month order varies — `mm/dd` for en-US locale (non-iso), `dd/mm` otherwise.
- */
-export function parseDate(
-  input: string | null | undefined,
+export function formatDateTime(
+  dateStr: string | null | undefined,
   locale = getLocale(),
-  format: DateFormat = useAppStore.getState().dateFormat,
-): string | null {
-  if (!input) return null
-  const parts = input.trim().split(/[/.-]/).map((p) => p.trim())
-  if (parts.length !== 3 || parts.some((p) => !/^\d+$/.test(p))) return null
-
-  const monthFirst = format !== 'iso' && locale.startsWith('en')
-  const [first, second, yearStr] = parts
-  const day = Number(monthFirst ? second : first)
-  const month = Number(monthFirst ? first : second)
-  let year = Number(yearStr)
-  if (yearStr.length === 2) year += 2000
-
-  if (year < 1000 || year > 9999 || month < 1 || month > 12 || day < 1 || day > 31) return null
-
-  const iso = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`
-  // Reject impossible dates (e.g. 31/02) by round-tripping through Date.
-  const d = new Date(`${iso}T00:00:00`)
-  if (d.getFullYear() !== year || d.getMonth() + 1 !== month || d.getDate() !== day) return null
-  return iso
-}
-
-export function formatDateTime(dateStr: string | null | undefined, locale = getLocale(), format?: DateFormat): string {
+  format?: DateFormat,
+): string {
   if (!dateStr) return '—'
   const d = toDate(dateStr)
   const resolvedFormat = format ?? useAppStore.getState().dateFormat
@@ -279,7 +269,11 @@ export function formatDateTime(dateStr: string | null | undefined, locale = getL
     return `${day}-${month}-${year} ${hours}:${minutes}`
   }
   return getCachedDateTimeFormat(locale, 'dmyhm', {
-    day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit',
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
   }).format(d)
 }
 
@@ -292,12 +286,14 @@ export function formatPercent(
   { fractionDigits = 1, signed = false }: { fractionDigits?: number; signed?: boolean } = {},
   locale = getLocale(),
 ): string {
-  return withDrawableSpaces(getCachedNumberFormat(locale, `pct:${fractionDigits}:${signed ? 1 : 0}`, {
-    style: 'percent',
-    minimumFractionDigits: fractionDigits,
-    maximumFractionDigits: fractionDigits,
-    signDisplay: signed ? 'exceptZero' : 'auto',
-  }).format(points / 100))
+  return withDrawableSpaces(
+    getCachedNumberFormat(locale, `pct:${fractionDigits}:${signed ? 1 : 0}`, {
+      style: 'percent',
+      minimumFractionDigits: fractionDigits,
+      maximumFractionDigits: fractionDigits,
+      signDisplay: signed ? 'exceptZero' : 'auto',
+    }).format(points / 100),
+  )
 }
 
 /**
@@ -310,10 +306,12 @@ export function formatShare(points: number, locale = getLocale()): string {
 
 /** A plain decimal at a fixed precision, with the locale's separator. */
 export function formatDecimal(value: number, fractionDigits: number, locale = getLocale()): string {
-  return withDrawableSpaces(getCachedNumberFormat(locale, `dec:${fractionDigits}`, {
-    minimumFractionDigits: fractionDigits,
-    maximumFractionDigits: fractionDigits,
-  }).format(value))
+  return withDrawableSpaces(
+    getCachedNumberFormat(locale, `dec:${fractionDigits}`, {
+      minimumFractionDigits: fractionDigits,
+      maximumFractionDigits: fractionDigits,
+    }).format(value),
+  )
 }
 
 /** A count or a quantity at Intl's default precision (up to three decimals), grouped by the locale. */
@@ -323,7 +321,9 @@ export function formatNumber(value: number, locale = getLocale()): string {
 
 /** A holding quantity, up to eight decimals so a small crypto position such as 0.0001 does not show as 0. */
 export function formatQuantity(value: number, locale = getLocale()): string {
-  return withDrawableSpaces(getCachedNumberFormat(locale, 'qty:8', { maximumFractionDigits: 8 }).format(value))
+  return withDrawableSpaces(
+    getCachedNumberFormat(locale, 'qty:8', { maximumFractionDigits: 8 }).format(value),
+  )
 }
 
 export function capitalizeFirst(value: string, locale = getLocale()): string {
@@ -331,7 +331,10 @@ export function capitalizeFirst(value: string, locale = getLocale()): string {
   return first.toLocaleUpperCase(normalizeIntlLocale(locale)) + rest.join('')
 }
 
-const graphemeSegmenter = typeof Intl.Segmenter === 'function' ? new Intl.Segmenter(undefined, { granularity: 'grapheme' }) : null
+const graphemeSegmenter =
+  typeof Intl.Segmenter === 'function'
+    ? new Intl.Segmenter(undefined, { granularity: 'grapheme' })
+    : null
 
 /**
  * First `count` user-perceived characters of `value`. Never splits a surrogate pair. Where Intl.Segmenter
@@ -351,9 +354,7 @@ export function deriveMonogram(label: string | null | undefined): string {
   const clean = (label ?? '').trim()
   if (!clean) return '•'
   const rawWords = clean.split(/\s+/).filter(Boolean)
-  const strippedWords = rawWords
-    .map((word) => word.replace(EDGE_PUNCT, ''))
-    .filter(Boolean)
+  const strippedWords = rawWords.map((word) => word.replace(EDGE_PUNCT, '')).filter(Boolean)
   const words = strippedWords.length > 0 ? strippedWords : rawWords
   return words.length >= 2
     ? firstGraphemes(words[0]!.toUpperCase(), 1) + firstGraphemes(words[1]!.toUpperCase(), 1)

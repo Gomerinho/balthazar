@@ -23,15 +23,6 @@ export function useDashboard(range?: string) {
   })
 }
 
-export function useNetWorthIntraday(accountIds: number[], enabled: boolean) {
-  return useQuery({
-    queryKey: ['net-worth-intraday', accountIds],
-    queryFn: () => dashboardApi.getIntraday(accountIds),
-    enabled: enabled && accountIds.length > 0,
-    staleTime: 2 * 60 * 1000, // 2 minutes
-  })
-}
-
 export function usePnl(accountIds: number[], from?: string) {
   return useQuery({
     queryKey: ['pnl', accountIds, from],

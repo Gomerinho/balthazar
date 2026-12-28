@@ -48,10 +48,12 @@ pub async fn lock_or_throw<'e>(db: impl DbExec<'e>, member_id: i64) -> AppResult
 /// ([`lock`]) before it writes accounts, so a request that locks an account and then inserts such a
 /// row calls this first.
 pub async fn lock_shared<'e>(db: impl DbExec<'e>, member_id: i64) -> sqlx::Result<()> {
-    crate::db::query("SELECT id FROM family_member WHERE id = $1 FOR KEY SHARE")
-        .bind(member_id)
-        .execute(db)
-        .await?;
+    crate::db::query(crate::db::sql!(
+        "SELECT id FROM family_member WHERE id = $1 FOR KEY SHARE"
+    ))
+    .bind(member_id)
+    .execute(db)
+    .await?;
     Ok(())
 }
 

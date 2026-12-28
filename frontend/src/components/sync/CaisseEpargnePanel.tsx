@@ -1,5 +1,5 @@
-import { BpceSessionPanel } from "@/components/sync/BpceSessionPanel"
-import { caisseEpargneApi } from "@/features/sync/api"
+import { BpceSessionPanel } from '@/components/sync/BpceSessionPanel'
+import { caisseEpargneApi } from '@/features/sync/api'
 
 interface CaisseEpargnePanelProps {
   onConnected?: () => void

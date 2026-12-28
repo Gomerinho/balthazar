@@ -17,7 +17,7 @@ import { BalthazarLockup } from './BalthazarWordmark'
 export function PublicPage({ children, width = 400 }: { children: ReactNode; width?: number }) {
   return (
     <LinkProvider component={RouterLink}>
-      <main className="flex min-h-dvh flex-col items-center px-4 pb-10 pt-12 sm:pt-[max(4rem,12vh)]">
+      <main className="flex min-h-dvh flex-col items-center px-4 pt-12 pb-10 sm:pt-[max(4rem,12vh)]">
         <div className="flex w-full flex-col gap-4" style={{ maxWidth: width }}>
           <BalthazarLockup className="mb-4 w-60 self-center" />
           {children}

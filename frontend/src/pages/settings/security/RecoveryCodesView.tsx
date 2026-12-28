@@ -72,7 +72,7 @@ export function RecoveryCodesView({
       {/* Two columns even on a phone: eight digits fit, and the ten codes leave the buttons and
           the checkbox in view instead of below a scroll. */}
       <ul className="grid grid-cols-2 gap-2">
-        {codes.map(code => (
+        {codes.map((code) => (
           <li key={code}>
             <code className="block rounded-md border border-border bg-muted/40 px-2 py-1.5 text-center font-mono text-sm tracking-wider">
               {code}
@@ -104,7 +104,11 @@ export function RecoveryCodesView({
         label={t('settings.mfaEnrollStep4Confirm')}
         value={acknowledged}
         onChange={setAcknowledged}
-        status={attempted && !acknowledged ? { type: 'error', message: t('settings.mfaAcknowledgeMissing') } : undefined}
+        status={
+          attempted && !acknowledged
+            ? { type: 'error', message: t('settings.mfaAcknowledgeMissing') }
+            : undefined
+        }
       />
     </DialogLayout>
   )

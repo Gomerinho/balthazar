@@ -5,15 +5,13 @@
    wins. Never import a stylesheet unlayered above this: unlayered rules beat every layer. */
 @layer reset, theme, base, astryx-base, astryx-theme, components, utilities;
 
-@import "tailwindcss";
-@import "tw-animate-css";
-@import "shadcn/tailwind.css";
-@import "@astryxdesign/core/reset.css";
-@import "@astryxdesign/core/astryx.css";
+@import 'tailwindcss';
+@import '@astryxdesign/core/reset.css';
+@import '@astryxdesign/core/astryx.css';
 /* Picsou's Astryx theme, compiled from src/astryx/theme.ts (`bun run theme`). */
-@import "./astryx/picsou.css";
-@import "@fontsource-variable/hubot-sans";
-@import "@fontsource-variable/libre-franklin";
+@import './astryx/picsou.css';
+@import '@fontsource-variable/hubot-sans';
+@import '@fontsource-variable/libre-franklin';
 
 /* "Picsou Text", the text face: Hubot Sans for letters, Libre Franklin for figures. Hubot Sans
    slashes every zero, in all its features and stylistic sets, so "3 200 €" would read with
@@ -28,242 +26,246 @@
   font-style: normal;
   font-display: swap;
   font-weight: 200 900;
-  src: url('../node_modules/@fontsource-variable/hubot-sans/files/hubot-sans-latin-wght-normal.woff2') format('woff2-variations');
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+  src: url('../node_modules/@fontsource-variable/hubot-sans/files/hubot-sans-latin-wght-normal.woff2')
+    format('woff2-variations');
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 @font-face {
   font-family: 'Picsou Text';
   font-style: normal;
   font-display: swap;
   font-weight: 200 900;
-  src: url('../node_modules/@fontsource-variable/libre-franklin/files/libre-franklin-latin-wght-normal.woff2') format('woff2-variations');
+  src: url('../node_modules/@fontsource-variable/libre-franklin/files/libre-franklin-latin-wght-normal.woff2')
+    format('woff2-variations');
   unicode-range: U+0030-0039, U+0025, U+002B, U+2212, U+20AC;
 }
 
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-    --font-heading: 'Libre Franklin Variable', sans-serif;
-    --font-mono: var(--font-sans);
-    --font-sans: 'Picsou Text', 'Hubot Sans Variable', sans-serif;
-    --color-sidebar-ring: var(--sidebar-ring);
-    --color-sidebar-border: var(--sidebar-border);
-    --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-    --color-sidebar-accent: var(--sidebar-accent);
-    --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-    --color-sidebar-primary: var(--sidebar-primary);
-    --color-sidebar-foreground: var(--sidebar-foreground);
-    --color-sidebar: var(--sidebar);
-    --color-chart-5: var(--chart-5);
-    --color-chart-4: var(--chart-4);
-    --color-chart-3: var(--chart-3);
-    --color-chart-2: var(--chart-2);
-    --color-chart-1: var(--chart-1);
-    --color-ring: var(--ring);
-    --color-input: var(--input);
-    --color-border: var(--border);
-    --color-destructive: var(--destructive);
-    --color-accent-foreground: var(--accent-foreground);
-    --color-accent: var(--accent);
-    --color-muted-foreground: var(--muted-foreground);
-    --color-muted: var(--muted);
-    --color-secondary-foreground: var(--secondary-foreground);
-    --color-secondary: var(--secondary);
-    --color-primary-foreground: var(--primary-foreground);
-    --color-primary: var(--primary);
-    --color-cta: var(--cta);
-    --color-cta-foreground: var(--cta-foreground);
-    --color-cta-hover: var(--cta-hover);
-    --color-popover-foreground: var(--popover-foreground);
-    --color-popover: var(--popover);
-    --color-card-foreground: var(--card-foreground);
-    --color-card: var(--card);
-    --color-foreground: var(--foreground);
-    --color-background: var(--background);
-    --radius-sm: calc(var(--radius) * 0.6);
-    --radius-md: calc(var(--radius) * 0.8);
-    --radius-lg: var(--radius);
-    --radius-xl: calc(var(--radius) * 1.4);
-    --radius-2xl: calc(var(--radius) * 1.8);
-    --radius-3xl: calc(var(--radius) * 2.2);
-    --radius-4xl: calc(var(--radius) * 2.6);
+  --font-heading: 'Libre Franklin Variable', sans-serif;
+  --font-mono: var(--font-sans);
+  --font-sans: 'Picsou Text', 'Hubot Sans Variable', sans-serif;
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-cta: var(--cta);
+  --color-cta-foreground: var(--cta-foreground);
+  --color-cta-hover: var(--cta-hover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --color-foreground: var(--foreground);
+  --color-background: var(--background);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
 }
 
 :root {
-    --background: oklch(0.9814 0.0045 258.32); /* #F7F9FC */
-    --foreground: oklch(0.2198 0.0600 263.01); /* #0B1936 */
-    --card: oklch(1 0 0); /* #FFFFFF */
-    --card-foreground: oklch(0.2198 0.0600 263.01); /* #0B1936 */
-    --popover: oklch(1 0 0); /* #FFFFFF */
-    --popover-foreground: oklch(0.2198 0.0600 263.01); /* #0B1936 */
-    --primary: oklch(0.2198 0.0600 263.01); /* #0B1936 */
-    --primary-foreground: oklch(1 0 0); /* #FFFFFF */
-    --secondary: oklch(0.9476 0.0120 259.82); /* #E9EEF6 */
-    --secondary-foreground: oklch(0.2198 0.0600 263.01); /* #0B1936 */
-    --muted: oklch(0.9598 0.0091 258.34); /* #EEF2F8 */
-    /* Dark enough for secondary text to clear WCAG AA (4.5:1) even on a bg-muted surface. */
-    --muted-foreground: oklch(0.4605 0.0507 264.49); /* #4A5875 */
-    --accent: oklch(0.9598 0.0091 258.34); /* #EEF2F8 */
-    --accent-foreground: oklch(0.2198 0.0600 263.01); /* #0B1936 */
-    /* Deepened (was 0.577) so destructive labels stay above WCAG AA (4.5:1) over the
+  --background: oklch(0.9814 0.0045 258.32); /* #F7F9FC */
+  --foreground: oklch(0.2198 0.06 263.01); /* #0B1936 */
+  --card: oklch(1 0 0); /* #FFFFFF */
+  --card-foreground: oklch(0.2198 0.06 263.01); /* #0B1936 */
+  --popover: oklch(1 0 0); /* #FFFFFF */
+  --popover-foreground: oklch(0.2198 0.06 263.01); /* #0B1936 */
+  --primary: oklch(0.2198 0.06 263.01); /* #0B1936 */
+  --primary-foreground: oklch(1 0 0); /* #FFFFFF */
+  --secondary: oklch(0.9476 0.012 259.82); /* #E9EEF6 */
+  --secondary-foreground: oklch(0.2198 0.06 263.01); /* #0B1936 */
+  --muted: oklch(0.9598 0.0091 258.34); /* #EEF2F8 */
+  /* Dark enough for secondary text to clear WCAG AA (4.5:1) even on a bg-muted surface. */
+  --muted-foreground: oklch(0.4605 0.0507 264.49); /* #4A5875 */
+  --accent: oklch(0.9598 0.0091 258.34); /* #EEF2F8 */
+  --accent-foreground: oklch(0.2198 0.06 263.01); /* #0B1936 */
+  /* Deepened (was 0.577) so destructive labels stay above WCAG AA (4.5:1) over the
        bg-destructive/10 and hover:bg-destructive/20 button, badge, and banner tints. */
-    --destructive: oklch(0.495 0.195 27.325);
-    --border: oklch(0.9168 0.0168 259.42); /* #DDE4EF */
-    --input: oklch(0.9168 0.0168 259.42); /* #DDE4EF */
-    --ring: oklch(0.5461 0.2152 262.88); /* #2563EB */
-    /* Ordered deepest to lightest so primary series (--chart-1) lead in contrast on white cards
+  --destructive: oklch(0.495 0.195 27.325);
+  --border: oklch(0.9168 0.0168 259.42); /* #DDE4EF */
+  --input: oklch(0.9168 0.0168 259.42); /* #DDE4EF */
+  --ring: oklch(0.5461 0.2152 262.88); /* #2563EB */
+  /* Ordered deepest to lightest so primary series (--chart-1) lead in contrast on white cards
        (mirroring .dark's highest-contrast-first ramp) and every step clears WCAG 3:1 over both
        the card and the net-worth area wash. */
-    --chart-1: oklch(0.2198 0.0600 263.01); /* #0B1936 */
-    --chart-2: oklch(0.3603 0.1040 262.67); /* #1E3A73 */
-    --chart-3: oklch(0.4511 0.1229 262.73); /* #2F5299 */
-    --chart-4: oklch(0.5557 0.1396 262.04); /* #4470C4 */
-    --chart-5: oklch(0.6059 0.1313 261.86); /* #5580D0 */
-    --chart-area-opacity: 0.18;
+  --chart-1: oklch(0.2198 0.06 263.01); /* #0B1936 */
+  --chart-2: oklch(0.3603 0.104 262.67); /* #1E3A73 */
+  --chart-3: oklch(0.4511 0.1229 262.73); /* #2F5299 */
+  --chart-4: oklch(0.5557 0.1396 262.04); /* #4470C4 */
+  --chart-5: oklch(0.6059 0.1313 261.86); /* #5580D0 */
+  --chart-area-opacity: 0.18;
 
-    /* Slice colours: one navy ramp, from the largest slice to the smallest, so a breakdown reads
+  /* Slice colours: one navy ramp, from the largest slice to the smallest, so a breakdown reads
        as data rather than as ten unrelated hues; each slice's name carries its identity. The
        steps jump between 4 and 5 so a label drawn on a slice keeps 4.5:1: white on the four
        deepest (--slice-ink-strong), navy on the six palest (--slice-ink-soft). One definition
        serves the proportional bar, the donut and the treemap alike. */
-    --slice-1: oklch(0.22 0.06 262);
-    --slice-2: oklch(0.31 0.09 262);
-    --slice-3: oklch(0.4 0.11 262);
-    --slice-4: oklch(0.5 0.13 262);
-    --slice-5: oklch(0.66 0.12 262);
-    --slice-6: oklch(0.71 0.1 262);
-    --slice-7: oklch(0.76 0.085 262);
-    --slice-8: oklch(0.81 0.065 262);
-    --slice-9: oklch(0.86 0.05 262);
-    --slice-10: oklch(0.9 0.035 262);
-    --slice-ink-strong: oklch(1 0 0); /* #FFFFFF */
-    --slice-ink-soft: oklch(0.2198 0.0600 263.01); /* #0B1936 */
-    --radius: 0.625rem;
-    /* Shared page header geometry: every header reserves the same height, one line of title or
+  --slice-1: oklch(0.22 0.06 262);
+  --slice-2: oklch(0.31 0.09 262);
+  --slice-3: oklch(0.4 0.11 262);
+  --slice-4: oklch(0.5 0.13 262);
+  --slice-5: oklch(0.66 0.12 262);
+  --slice-6: oklch(0.71 0.1 262);
+  --slice-7: oklch(0.76 0.085 262);
+  --slice-8: oklch(0.81 0.065 262);
+  --slice-9: oklch(0.86 0.05 262);
+  --slice-10: oklch(0.9 0.035 262);
+  --slice-ink-strong: oklch(1 0 0); /* #FFFFFF */
+  --slice-ink-soft: oklch(0.2198 0.06 263.01); /* #0B1936 */
+  --radius: 0.625rem;
+  /* Shared page header geometry: every header reserves the same height, one line of title or
        of buttons beside it, so the first card starts at the same place on every page. */
-    --page-header-height: 2.5rem;
-    --page-header-gap: 1.5rem;
-    --sidebar: oklch(0.9814 0.0045 258.32); /* #F7F9FC */
-    --sidebar-foreground: oklch(0.2198 0.0600 263.01); /* #0B1936 */
-    --sidebar-primary: oklch(0.2198 0.0600 263.01); /* #0B1936 */
-    --sidebar-primary-foreground: oklch(1 0 0); /* #FFFFFF */
-    --sidebar-accent: oklch(0.9324 0.0150 260.73); /* #E3E9F3 */
-    --sidebar-accent-foreground: oklch(0.2198 0.0600 263.01); /* #0B1936 */
-    --sidebar-border: oklch(0.9168 0.0168 259.42); /* #DDE4EF */
-    --sidebar-ring: oklch(0.5461 0.2152 262.88); /* #2563EB */
-    /* Christmas mode (docs/features/christmas-mode.md). White snow on a white page shows by its
+  --page-header-height: 2.5rem;
+  --page-header-gap: 1.5rem;
+  --sidebar: oklch(0.9814 0.0045 258.32); /* #F7F9FC */
+  --sidebar-foreground: oklch(0.2198 0.06 263.01); /* #0B1936 */
+  --sidebar-primary: oklch(0.2198 0.06 263.01); /* #0B1936 */
+  --sidebar-primary-foreground: oklch(1 0 0); /* #FFFFFF */
+  --sidebar-accent: oklch(0.9324 0.015 260.73); /* #E3E9F3 */
+  --sidebar-accent-foreground: oklch(0.2198 0.06 263.01); /* #0B1936 */
+  --sidebar-border: oklch(0.9168 0.0168 259.42); /* #DDE4EF */
+  --sidebar-ring: oklch(0.5461 0.2152 262.88); /* #2563EB */
+  /* Christmas mode (docs/features/christmas-mode.md). White snow on a white page shows by its
        shade, a pale cold blue kept out of every control. */
-    --snow-flake: oklch(0.83 0.05 250);
-    --snow-top: oklch(0.985 0.006 250);
-    --snow-bottom: oklch(0.9 0.035 250);
-    --gift-deep: oklch(0.2198 0.0600 263.01); /* #0B1936 */
-    --gift-pale: oklch(0.8124 0.1704 76.39); /* #FFB000 */
-    --tree-deep: oklch(0.471 0.094 166.5);
-    --tree-pale: oklch(0.87 0.07 166);
-    /* The gold of the main action, with navy ink: gold cannot be --primary on a light page, where
+  --snow-flake: oklch(0.83 0.05 250);
+  --snow-top: oklch(0.985 0.006 250);
+  --snow-bottom: oklch(0.9 0.035 250);
+  --gift-deep: oklch(0.2198 0.06 263.01); /* #0B1936 */
+  --gift-pale: oklch(0.8124 0.1704 76.39); /* #FFB000 */
+  --tree-deep: oklch(0.471 0.094 166.5);
+  --tree-pale: oklch(0.87 0.07 166);
+  /* The gold of the main action, with navy ink: gold cannot be --primary on a light page, where
        it would also colour text and thin marks (1.8:1 on white). */
-    --cta: oklch(0.8124 0.1704 76.39); /* #FFB000 */
-    --cta-foreground: oklch(0.2198 0.0600 263.01); /* #0B1936 */
-    --cta-hover: oklch(0.7149 0.1606 64.84); /* #E68A00 */
-    --chart-area: oklch(0.8124 0.1704 76.39); /* #FFB000 */
-    /* Money coming in or kept, in the green of a gain; the soft step is money in that was not earned. */
-    --chart-income: oklch(0.5081 0.1049 165.61); /* #047857 */
-    --chart-income-soft: oklch(0.5960 0.1274 163.23); /* #059669 */
-    /* One colour per asset class, wherever a breakdown is by class (lib/asset-colors.ts). */
-    --asset-real-estate: oklch(0.2198 0.0600 263.01); /* #0B1936 */
-    --asset-stocks: oklch(0.8124 0.1704 76.39); /* #FFB000 */
-    --asset-cash: oklch(0.7535 0.1390 232.66); /* #38BDF8 */
-    --asset-bonds: oklch(0.6056 0.2189 292.72); /* #8B5CF6 */
-    --asset-crypto: oklch(0.7049 0.1867 47.60); /* #F97316 */
-    --asset-metals: oklch(0.7149 0.1606 64.84); /* #E68A00 */
-    --asset-debts: oklch(0.5544 0.0407 257.42); /* #64748B */
+  --cta: oklch(0.8124 0.1704 76.39); /* #FFB000 */
+  --cta-foreground: oklch(0.2198 0.06 263.01); /* #0B1936 */
+  --cta-hover: oklch(0.7149 0.1606 64.84); /* #E68A00 */
+  --chart-area: oklch(0.8124 0.1704 76.39); /* #FFB000 */
+  /* Money coming in or kept, in the green of a gain; the soft step is money in that was not earned. */
+  --chart-income: oklch(0.5081 0.1049 165.61); /* #047857 */
+  --chart-income-soft: oklch(0.596 0.1274 163.23); /* #059669 */
+  /* One colour per asset class, wherever a breakdown is by class (lib/asset-colors.ts). */
+  --asset-real-estate: oklch(0.2198 0.06 263.01); /* #0B1936 */
+  --asset-stocks: oklch(0.8124 0.1704 76.39); /* #FFB000 */
+  --asset-cash: oklch(0.7535 0.139 232.66); /* #38BDF8 */
+  --asset-bonds: oklch(0.6056 0.2189 292.72); /* #8B5CF6 */
+  --asset-crypto: oklch(0.7049 0.1867 47.6); /* #F97316 */
+  --asset-metals: oklch(0.7149 0.1606 64.84); /* #E68A00 */
+  --asset-debts: oklch(0.5544 0.0407 257.42); /* #64748B */
 }
 
 .dark {
-    /* Native controls (range track, select popup, date picker) follow the theme. */
-    color-scheme: dark;
-    /* A navy page, each step up a surface nearer the eye: page #0B1936, card #162647, popover
+  /* Native controls (range track, select popup, date picker) follow the theme. */
+  color-scheme: dark;
+  /* A navy page, each step up a surface nearer the eye: page #0B1936, card #162647, popover
        #1D3058, muted fills #243861 (tracks and hovers still show on a card). astryx/theme.ts
        carries the same steps for Astryx's own surfaces. */
-    --background: oklch(0.2198 0.0600 263.01); /* #0B1936 */
-    --foreground: oklch(0.9814 0.0045 258.32); /* #F7F9FC */
-    --card: oklch(0.2738 0.0651 263.25); /* #162647 */
-    --card-foreground: oklch(0.9814 0.0045 258.32); /* #F7F9FC */
-    --popover: oklch(0.3157 0.0759 263.51); /* #1D3058 */
-    --popover-foreground: oklch(0.9814 0.0045 258.32); /* #F7F9FC */
-    /* Gold carries the brand on navy, as text, tint and fill alike, with navy ink on the fills. */
-    --primary: oklch(0.8124 0.1704 76.39); /* #FFB000 */
-    --primary-foreground: oklch(0.2198 0.0600 263.01); /* #0B1936 */
-    --secondary: oklch(0.3459 0.0765 263.30); /* #243861 */
-    --secondary-foreground: oklch(0.9814 0.0045 258.32); /* #F7F9FC */
-    --muted: oklch(0.3459 0.0765 263.30); /* #243861 */
-    --muted-foreground: oklch(0.7799 0.0420 262.25); /* #A9B8D3 */
-    --accent: oklch(0.3459 0.0765 263.30); /* #243861 */
-    --accent-foreground: oklch(0.9814 0.0045 258.32); /* #F7F9FC */
-    /* Lifted so error text still clears AA on a card and on its own 20% tint. */
-    --destructive: oklch(0.77 0.17 22.216);
-    --border: oklch(1 0 0 / 10%);
-    --input: oklch(1 0 0 / 15%);
-    --ring: oklch(0.8834 0.1583 91.38); /* #FFD447 */
-    /* Gold on navy, brightest first, so the darkest series still clears 3:1 on the dark card. */
-    --chart-1: oklch(0.8834 0.1583 91.38); /* #FFD447 */
-    --chart-2: oklch(0.8124 0.1704 76.39); /* #FFB000 */
-    --chart-3: oklch(0.7149 0.1606 64.84); /* #E68A00 */
-    /* chart-4 sits in a narrow band: 3:1 from the card and the muted track below it, and from
+  --background: oklch(0.2198 0.06 263.01); /* #0B1936 */
+  --foreground: oklch(0.9814 0.0045 258.32); /* #F7F9FC */
+  --card: oklch(0.2738 0.0651 263.25); /* #162647 */
+  --card-foreground: oklch(0.9814 0.0045 258.32); /* #F7F9FC */
+  --popover: oklch(0.3157 0.0759 263.51); /* #1D3058 */
+  --popover-foreground: oklch(0.9814 0.0045 258.32); /* #F7F9FC */
+  /* Gold carries the brand on navy, as text, tint and fill alike, with navy ink on the fills. */
+  --primary: oklch(0.8124 0.1704 76.39); /* #FFB000 */
+  --primary-foreground: oklch(0.2198 0.06 263.01); /* #0B1936 */
+  --secondary: oklch(0.3459 0.0765 263.3); /* #243861 */
+  --secondary-foreground: oklch(0.9814 0.0045 258.32); /* #F7F9FC */
+  --muted: oklch(0.3459 0.0765 263.3); /* #243861 */
+  --muted-foreground: oklch(0.7799 0.042 262.25); /* #A9B8D3 */
+  --accent: oklch(0.3459 0.0765 263.3); /* #243861 */
+  --accent-foreground: oklch(0.9814 0.0045 258.32); /* #F7F9FC */
+  /* Lifted so error text still clears AA on a card and on its own 20% tint. */
+  --destructive: oklch(0.77 0.17 22.216);
+  --border: oklch(1 0 0 / 10%);
+  --input: oklch(1 0 0 / 15%);
+  --ring: oklch(0.8834 0.1583 91.38); /* #FFD447 */
+  /* Gold on navy, brightest first, so the darkest series still clears 3:1 on the dark card. */
+  --chart-1: oklch(0.8834 0.1583 91.38); /* #FFD447 */
+  --chart-2: oklch(0.8124 0.1704 76.39); /* #FFB000 */
+  --chart-3: oklch(0.7149 0.1606 64.84); /* #E68A00 */
+  /* chart-4 sits in a narrow band: 3:1 from the card and the muted track below it, and from
        the foreground overshoot arc above it (the goal calendar). */
-    --chart-4: oklch(0.6498 0.1445 66.14); /* #C97A00 */
-    --chart-5: oklch(0.5985 0.1341 65.20); /* #B56C00 */
-    /* The net-worth area's wash lifts the dark card toward the darker series drawn over it, so
+  --chart-4: oklch(0.6498 0.1445 66.14); /* #C97A00 */
+  --chart-5: oklch(0.5985 0.1341 65.2); /* #B56C00 */
+  /* The net-worth area's wash lifts the dark card toward the darker series drawn over it, so
        it stays faint enough for the dashed invested line to keep 3:1. */
-    --chart-area-opacity: 0.08;
+  --chart-area-opacity: 0.08;
 
-    /* The same ramp lightest first, so the largest slice is the brightest: navy ink on the four
+  /* The same ramp lightest first, so the largest slice is the brightest: navy ink on the four
        lightest, white on the six deepest. */
-    --slice-1: oklch(0.93 0.03 262);
-    --slice-2: oklch(0.86 0.055 262);
-    --slice-3: oklch(0.79 0.08 262);
-    --slice-4: oklch(0.72 0.1 262);
-    --slice-5: oklch(0.54 0.13 262);
-    --slice-6: oklch(0.5 0.12 262);
-    --slice-7: oklch(0.465 0.11 262);
-    --slice-8: oklch(0.43 0.1 262);
-    --slice-9: oklch(0.4 0.09 262);
-    --slice-10: oklch(0.375 0.08 262);
-    --slice-ink-strong: oklch(0.2198 0.0600 263.01); /* #0B1936 */
-    --slice-ink-soft: oklch(1 0 0); /* #FFFFFF */
-    --sidebar: oklch(0.2198 0.0600 263.01); /* #0B1936 */
-    --sidebar-foreground: oklch(0.9814 0.0045 258.32); /* #F7F9FC */
-    --sidebar-primary: oklch(0.8124 0.1704 76.39); /* #FFB000 */
-    --sidebar-primary-foreground: oklch(0.2198 0.0600 263.01); /* #0B1936 */
-    --sidebar-accent: oklch(0.3459 0.0765 263.30); /* #243861 */
-    --sidebar-accent-foreground: oklch(0.9814 0.0045 258.32); /* #F7F9FC */
-    --sidebar-border: oklch(1 0 0 / 8%);
-    --sidebar-ring: oklch(0.8834 0.1583 91.38); /* #FFD447 */
-    --snow-flake: oklch(0.68 0.02 250);
-    --snow-top: oklch(0.95 0.008 250);
-    --snow-bottom: oklch(0.8 0.03 250);
-    --gift-deep: oklch(0.8124 0.1704 76.39); /* #FFB000 */
-    --gift-pale: oklch(0.9388 0.0321 242.35); /* #D9EEFF */
-    --tree-deep: oklch(0.55 0.11 166);
-    --tree-pale: oklch(0.88 0.06 166);
-    /* The frame of the wordmark's glasses: its ink would vanish on the navy page. */
-    --wordmark-frame: #9FB4D8;
-    /* The main action takes the lighter gold, and the brand's own gold on hover. */
-    --cta: oklch(0.8834 0.1583 91.38); /* #FFD447 */
-    --cta-foreground: oklch(0.2198 0.0600 263.01); /* #0B1936 */
-    --cta-hover: oklch(0.8124 0.1704 76.39); /* #FFB000 */
-    --chart-area: oklch(0.8834 0.1583 91.38); /* #FFD447 */
-    /* Money coming in or kept, in the green of a gain; the soft step is money in that was not earned. */
-    --chart-income: oklch(0.7729 0.1535 163.22); /* #34D399 */
-    --chart-income-soft: oklch(0.6959 0.1491 162.48); /* #10B981 */
-    /* One colour per asset class, wherever a breakdown is by class (lib/asset-colors.ts). */
-    --asset-real-estate: oklch(0.9388 0.0321 242.35); /* #D9EEFF */
-    --asset-stocks: oklch(0.8124 0.1704 76.39); /* #FFB000 */
-    --asset-cash: oklch(0.7535 0.1390 232.66); /* #38BDF8 */
-    --asset-bonds: oklch(0.6056 0.2189 292.72); /* #8B5CF6 */
-    --asset-crypto: oklch(0.7049 0.1867 47.60); /* #F97316 */
-    --asset-metals: oklch(0.7149 0.1606 64.84); /* #E68A00 */
-    --asset-debts: oklch(0.7107 0.0351 256.79); /* #94A3B8 */
+  --slice-1: oklch(0.93 0.03 262);
+  --slice-2: oklch(0.86 0.055 262);
+  --slice-3: oklch(0.79 0.08 262);
+  --slice-4: oklch(0.72 0.1 262);
+  --slice-5: oklch(0.54 0.13 262);
+  --slice-6: oklch(0.5 0.12 262);
+  --slice-7: oklch(0.465 0.11 262);
+  --slice-8: oklch(0.43 0.1 262);
+  --slice-9: oklch(0.4 0.09 262);
+  --slice-10: oklch(0.375 0.08 262);
+  --slice-ink-strong: oklch(0.2198 0.06 263.01); /* #0B1936 */
+  --slice-ink-soft: oklch(1 0 0); /* #FFFFFF */
+  --sidebar: oklch(0.2198 0.06 263.01); /* #0B1936 */
+  --sidebar-foreground: oklch(0.9814 0.0045 258.32); /* #F7F9FC */
+  --sidebar-primary: oklch(0.8124 0.1704 76.39); /* #FFB000 */
+  --sidebar-primary-foreground: oklch(0.2198 0.06 263.01); /* #0B1936 */
+  --sidebar-accent: oklch(0.3459 0.0765 263.3); /* #243861 */
+  --sidebar-accent-foreground: oklch(0.9814 0.0045 258.32); /* #F7F9FC */
+  --sidebar-border: oklch(1 0 0 / 8%);
+  --sidebar-ring: oklch(0.8834 0.1583 91.38); /* #FFD447 */
+  --snow-flake: oklch(0.68 0.02 250);
+  --snow-top: oklch(0.95 0.008 250);
+  --snow-bottom: oklch(0.8 0.03 250);
+  --gift-deep: oklch(0.8124 0.1704 76.39); /* #FFB000 */
+  --gift-pale: oklch(0.9388 0.0321 242.35); /* #D9EEFF */
+  --tree-deep: oklch(0.55 0.11 166);
+  --tree-pale: oklch(0.88 0.06 166);
+  /* The frame of the wordmark's glasses: its ink would vanish on the navy page. */
+  --wordmark-frame: #9fb4d8;
+  /* The main action takes the lighter gold, and the brand's own gold on hover. */
+  --cta: oklch(0.8834 0.1583 91.38); /* #FFD447 */
+  --cta-foreground: oklch(0.2198 0.06 263.01); /* #0B1936 */
+  --cta-hover: oklch(0.8124 0.1704 76.39); /* #FFB000 */
+  --chart-area: oklch(0.8834 0.1583 91.38); /* #FFD447 */
+  /* Money coming in or kept, in the green of a gain; the soft step is money in that was not earned. */
+  --chart-income: oklch(0.7729 0.1535 163.22); /* #34D399 */
+  --chart-income-soft: oklch(0.6959 0.1491 162.48); /* #10B981 */
+  /* One colour per asset class, wherever a breakdown is by class (lib/asset-colors.ts). */
+  --asset-real-estate: oklch(0.9388 0.0321 242.35); /* #D9EEFF */
+  --asset-stocks: oklch(0.8124 0.1704 76.39); /* #FFB000 */
+  --asset-cash: oklch(0.7535 0.139 232.66); /* #38BDF8 */
+  --asset-bonds: oklch(0.6056 0.2189 292.72); /* #8B5CF6 */
+  --asset-crypto: oklch(0.7049 0.1867 47.6); /* #F97316 */
+  --asset-metals: oklch(0.7149 0.1606 64.84); /* #E68A00 */
+  --asset-debts: oklch(0.7107 0.0351 256.79); /* #94A3B8 */
 }
 
 @utility cn-font-heading {
@@ -285,7 +287,25 @@
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
-  :where(a, button, input, textarea, select, summary, [role="button"], [role="link"], [role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="tab"], [role="switch"], [role="radio"], [role="checkbox"], [role="combobox"], [tabindex]:not([tabindex="-1"])):focus-visible {
+  :where(
+    a,
+    button,
+    input,
+    textarea,
+    select,
+    summary,
+    [role='button'],
+    [role='link'],
+    [role='menuitem'],
+    [role='menuitemradio'],
+    [role='menuitemcheckbox'],
+    [role='tab'],
+    [role='switch'],
+    [role='radio'],
+    [role='checkbox'],
+    [role='combobox'],
+    [tabindex]:not([tabindex='-1'])
+  ):focus-visible {
     outline: 2px solid var(--ring);
     outline-offset: 2px;
     box-shadow: 0 0 0 4px color-mix(in oklab, var(--ring) 20%, transparent);
@@ -293,39 +313,50 @@
   /* A heading with tabIndex -1 is where the focus lands when a step replaces what held it (a
      bank's keypad in place of its form): a landing point for a screen reader, not a control, so
      the browser's own ring stays off it, as Astryx keeps it off a dialog's title. */
-  :where(h1, h2, h3, h4, h5, h6)[tabindex="-1"]:focus {
+  :where(h1, h2, h3, h4, h5, h6)[tabindex='-1']:focus {
     outline: none;
   }
   /* An Astryx text field shows its focus on the box around the input (an inset ring, or the search
      row of a Selector) and drops the outline above from its own layer; the halo would still draw a
      second, smaller box inside the field. */
-  :where([class*="astryx-"]) :where(input:not([type="checkbox"], [type="radio"]), textarea):focus-visible {
+  :where([class*='astryx-'])
+    :where(input:not([type='checkbox'], [type='radio']), textarea):focus-visible {
     box-shadow: none;
   }
   /* Same for the control an Astryx wrapper draws its ring for (a Selector's button, a list row's
      invisible button, a clickable card): Astryx marks it with data-astryx-focus-owner. */
-  [data-astryx-focus-owner=""]:focus-visible {
+  [data-astryx-focus-owner='']:focus-visible {
     box-shadow: none;
   }
   body {
-    @apply bg-background text-foreground font-sans;
+    @apply bg-background font-sans text-foreground;
   }
-  button, input, select, textarea, code, pre {
+  button,
+  input,
+  select,
+  textarea,
+  code,
+  pre {
     font-family: var(--font-sans);
   }
   /* Browsers reset word-spacing on form controls, so inherit from the page consistently. */
-  button, input, select, textarea {
+  button,
+  input,
+  select,
+  textarea {
     word-spacing: inherit;
   }
-  input[type="search"]::-webkit-search-cancel-button,
-  input[type="search"]::-webkit-search-decoration {
+  input[type='search']::-webkit-search-cancel-button,
+  input[type='search']::-webkit-search-decoration {
     -webkit-appearance: none;
     appearance: none;
   }
   html {
     @apply font-sans;
   }
-  h1, h2, h3 {
+  h1,
+  h2,
+  h3 {
     font-family: var(--font-heading);
     letter-spacing: -0.015em;
     color: inherit;
@@ -428,7 +459,16 @@
   /* Raise nested controls above the stretched hit area. Do not reset position: Astryx
      switches are absolutely positioned, and a relative override would drop their clicks. */
   .astryx-item:has(> :is(a, button)[data-astryx-focus-owner])
-    :is(button, a, input, select, textarea, [role='button'], [role='switch'], [role='checkbox']):not([data-astryx-focus-owner]) {
+    :is(
+      button,
+      a,
+      input,
+      select,
+      textarea,
+      [role='button'],
+      [role='switch'],
+      [role='checkbox']
+    ):not([data-astryx-focus-owner]) {
     z-index: 1;
   }
 
@@ -494,7 +534,12 @@
     isolation: isolate;
   }
   .astryx-app-shell:has(.picsou-snowfall)
-    :is(.astryx-layout-content, .astryx-app-shell-header, .astryx-app-shell-sidenav, .astryx-side-nav) {
+    :is(
+      .astryx-layout-content,
+      .astryx-app-shell-header,
+      .astryx-app-shell-sidenav,
+      .astryx-side-nav
+    ) {
     background-color: transparent;
   }
   /* The page scrolls in this panel. On a screen at 1x, Chromium gives a scroller a layer of its own
@@ -606,20 +651,37 @@
 }
 /* From just above the window to just below it, whatever its height. */
 @keyframes picsou-snow-fall {
-  from { transform: translate3d(0, -100%, 0); }
-  to { transform: translate3d(0, 100vh, 0); }
+  from {
+    transform: translate3d(0, -100%, 0);
+  }
+  to {
+    transform: translate3d(0, 100vh, 0);
+  }
 }
 @keyframes picsou-snow-sway {
-  from { translate: calc(var(--snow-sway) * -1) 0; }
-  to { translate: var(--snow-sway) 0; }
+  from {
+    translate: calc(var(--snow-sway) * -1) 0;
+  }
+  to {
+    translate: var(--snow-sway) 0;
+  }
 }
 @keyframes picsou-confetti-fade {
-  0%, 65% { opacity: 1; }
-  100% { opacity: 0; }
+  0%,
+  65% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
 }
 @keyframes picsou-confetti-drift {
-  from { translate: 0 0; }
-  to { translate: calc(var(--confetti-drift) * var(--confetti-reach)) 0; }
+  from {
+    translate: 0 0;
+  }
+  to {
+    translate: calc(var(--confetti-drift) * var(--confetti-reach)) 0;
+  }
 }
 /* Thrown up fast, then slower and slower to the top, then falling faster and faster. */
 @keyframes picsou-confetti-arc {
@@ -652,7 +714,11 @@
   .range-input::-webkit-slider-runnable-track {
     height: 4px;
     border-radius: 9999px;
-    background: linear-gradient(to right, var(--primary) var(--range-fill, 0%), var(--input) var(--range-fill, 0%));
+    background: linear-gradient(
+      to right,
+      var(--primary) var(--range-fill, 0%),
+      var(--input) var(--range-fill, 0%)
+    );
   }
   .range-input::-moz-range-track {
     height: 4px;
@@ -722,7 +788,7 @@
    and utilities outrank Astryx's own rules: a dialog lost its vertical centring and sat at the
    top of the screen. Here those two properties fall back to Astryx's values. */
 @layer utilities {
-  :where([class*="space-y-"], [class*="space-x-"], [class*="divide-"]) > dialog[class*="astryx-"] {
+  :where([class*='space-y-'], [class*='space-x-'], [class*='divide-']) > dialog[class*='astryx-'] {
     margin: revert-layer;
     border: revert-layer;
   }

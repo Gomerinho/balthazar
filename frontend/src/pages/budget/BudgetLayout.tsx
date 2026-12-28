@@ -75,7 +75,9 @@ export function BudgetLayout() {
               badge && toReview > 0 ? (
                 <>
                   <Badge label={toReview} aria-hidden />
-                  <VisuallyHidden>{t('budget.transactions.toReviewCount', { count: toReview })}</VisuallyHidden>
+                  <VisuallyHidden>
+                    {t('budget.transactions.toReviewCount', { count: toReview })}
+                  </VisuallyHidden>
                 </>
               ) : undefined
             }
@@ -87,7 +89,10 @@ export function BudgetLayout() {
           The keyed div still remounts per path (entrance animation, local page state reset)
           but BudgetPeriodProvider stays alive for the whole /budget section. */}
       <BudgetPeriodProvider>
-        <div key={location.pathname} className="animate-in fade-in-0 slide-in-from-bottom-1 duration-300">
+        <div
+          key={location.pathname}
+          className="transition-[opacity,translate] duration-300 starting:translate-y-1 starting:opacity-0"
+        >
           <Outlet />
         </div>
       </BudgetPeriodProvider>

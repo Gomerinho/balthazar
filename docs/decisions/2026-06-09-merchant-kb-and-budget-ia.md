@@ -184,7 +184,7 @@ only container-backed test: a `@SpringBootTest` over a `postgres:16-alpine` Test
 - **Rejected — a shared/dev Postgres the test connects to**: stateful, needs provisioning, and
   couples the suite to an external service; a throwaway container is hermetic and parallel-safe.
 
-The matching convention guidance lives in [`docs/conventions/testing.md`](../conventions/testing.md):
+The matching convention guidance lives in `docs/conventions/testing.md`:
 Mockito unit tests by default, a real-Postgres container only when DB fidelity is the point.
 
 ## Supersedes

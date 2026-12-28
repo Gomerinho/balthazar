@@ -372,11 +372,12 @@ async fn coin_names(
         return Ok(HashMap::new());
     }
     let keys: Vec<&str> = tickers.iter().map(String::as_str).collect();
-    let rows: Vec<(String, String)> =
-        db::query_as("SELECT ticker, name FROM crypto_asset WHERE ticker = ANY($1)")
-            .bind(keys.as_slice())
-            .fetch_all(db)
-            .await?;
+    let rows: Vec<(String, String)> = db::query_as(db::sql!(
+        "SELECT ticker, name FROM crypto_asset WHERE ticker = ANY($1)"
+    ))
+    .bind(keys.as_slice())
+    .fetch_all(db)
+    .await?;
     Ok(rows.into_iter().collect())
 }
 
@@ -557,7 +558,7 @@ async fn remove(
     let holding = holdings::find_by_account_and_ticker(&mut tx, id, &ticker)
         .await?
         .ok_or_else(holding_not_found)?;
-    db::query("DELETE FROM account_holding WHERE id = $1")
+    db::query(db::sql!("DELETE FROM account_holding WHERE id = $1"))
         .bind(holding.id)
         .execute(&mut tx)
         .await?;

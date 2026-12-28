@@ -14,7 +14,13 @@ import { ErrorState } from '@/components/shared/ErrorState'
 import { NumericField } from '@/components/shared/NumericInput'
 import { PrivateAmountField } from '@/components/shared/PrivateAmountField'
 import { formatApiError } from '@/lib/errors'
-import { editableAmount, formatLocalDate, localeFromLanguage, parseAmount } from '@/lib/utils'
+import {
+  editableAmount,
+  formatLocalDate,
+  localeFromLanguage,
+  parseAmount,
+  toLocalIsoDate,
+} from '@/lib/utils'
 import type { RateBasis, SavingsConfig, SavingsConfigRequest, SavingsProduct } from '@/types/api'
 import { useDeleteSavingsConfig, useSavingsInterest, useSetSavingsConfig } from './hooks'
 
@@ -22,10 +28,10 @@ const PRODUCTS: SavingsProduct[] = ['LIVRET_A', 'LDDS', 'LEP', 'COMMERCIAL']
 const REGULATED: SavingsProduct[] = ['LIVRET_A', 'LDDS', 'LEP']
 
 const DEFAULT_RATES: Record<SavingsProduct, number> = {
-  LIVRET_A: 2.40,
-  LDDS: 2.40,
-  LEP: 3.50,
-  COMMERCIAL: 2.00,
+  LIVRET_A: 2.4,
+  LDDS: 2.4,
+  LEP: 3.5,
+  COMMERCIAL: 2.0,
 }
 
 /** One column of fields, each as wide as what it holds; a phone gives them its whole width. */
@@ -45,7 +51,10 @@ interface SavingsConfigSectionProps {
  * below is filled once and rarely touched again.
  */
 export function SavingsConfigSection({
-  accountId, initialConfig, suggestedProduct, suggestedRate,
+  accountId,
+  initialConfig,
+  suggestedProduct,
+  suggestedRate,
 }: SavingsConfigSectionProps) {
   const hasSavedConfig = !!initialConfig
   return (
@@ -64,7 +73,7 @@ export function SavingsConfigSection({
 function InterestCard({ accountId }: { accountId: number }) {
   const { t } = useTranslation()
   const { data: interest, isLoading, isError, error, refetch } = useSavingsInterest(accountId, true)
-  const year = new Date().getFullYear()
+  const year = toLocalIsoDate().slice(0, 4)
 
   return (
     <Card padding={5}>
@@ -83,12 +92,22 @@ function InterestCard({ accountId }: { accountId: number }) {
               label={t('savings.projectionYtd')}
               value={<CurrencyDisplay value={interest.estimatedInterestYtd} colorBySign="inflow" />}
             />
-            <FactRow label={t('savings.projectionFullYear')} value={<CurrencyDisplay value={interest.projectedInterestFullYear} />} />
-            <FactRow label={t('savings.projectionNextCapitalization')} value={formatLocalDate(interest.nextCapitalizationDate)} />
+            <FactRow
+              label={t('savings.projectionFullYear')}
+              value={<CurrencyDisplay value={interest.projectedInterestFullYear} />}
+            />
+            <FactRow
+              label={t('savings.projectionNextCapitalization')}
+              value={formatLocalDate(interest.nextCapitalizationDate)}
+            />
           </FactTable>
         ) : isError ? (
           // A movement in a currency without a rate, for one: the title alone would say nothing.
-          <ErrorState messageOnly message={formatApiError(error, t)} onRetry={() => void refetch()} />
+          <ErrorState
+            messageOnly
+            message={formatApiError(error, t)}
+            onRetry={() => void refetch()}
+          />
         ) : null}
       </div>
     </Card>
@@ -96,7 +115,10 @@ function InterestCard({ accountId }: { accountId: number }) {
 }
 
 function RateCard({
-  accountId, initialConfig, suggestedProduct, suggestedRate,
+  accountId,
+  initialConfig,
+  suggestedProduct,
+  suggestedRate,
 }: SavingsConfigSectionProps) {
   const { t, i18n } = useTranslation()
   // Rates and the ceiling are shown as the member types them: "2,4" in French, not "2.4".
@@ -108,11 +130,18 @@ function RateCard({
   const initialProduct: SavingsProduct = initialConfig?.product ?? suggestedProduct ?? 'LIVRET_A'
   const [product, setProduct] = useState<SavingsProduct>(initialProduct)
   const [annualRate, setAnnualRate] = useState<string>(() =>
-    editableAmount(initialConfig?.annualRate ?? suggestedRate ?? DEFAULT_RATES[initialProduct], locale)
+    editableAmount(
+      initialConfig?.annualRate ?? suggestedRate ?? DEFAULT_RATES[initialProduct],
+      locale,
+    ),
   )
   const [rateBasis, setRateBasis] = useState<RateBasis>(initialConfig?.rateBasis ?? 'NET')
-  const [taxRatePct, setTaxRatePct] = useState<string>(() => editableAmount(initialConfig?.taxRatePct ?? 30, locale))
-  const [ceiling, setCeiling] = useState<string>(() => editableAmount(initialConfig?.ceiling, locale))
+  const [taxRatePct, setTaxRatePct] = useState<string>(() =>
+    editableAmount(initialConfig?.taxRatePct ?? 30, locale),
+  )
+  const [ceiling, setCeiling] = useState<string>(() =>
+    editableAmount(initialConfig?.ceiling, locale),
+  )
   // Errors wait for the first press of Save, then follow each keystroke.
   const [attempted, setAttempted] = useState(false)
 
@@ -133,7 +162,8 @@ function RateCard({
   const errors = {
     rate: !Number.isFinite(rate) || rate <= 0 || rate > 20 ? t('savings.errors.rate') : null,
     tax: taxed && (!Number.isFinite(tax) || tax < 0 || tax > 100) ? t('savings.errors.tax') : null,
-    ceiling: cap != null && (!Number.isFinite(cap) || cap <= 0) ? t('savings.errors.ceiling') : null,
+    ceiling:
+      cap != null && (!Number.isFinite(cap) || cap <= 0) ? t('savings.errors.ceiling') : null,
   }
   const status = (key: keyof typeof errors) =>
     attempted && errors[key] ? { type: 'error' as const, message: errors[key] } : undefined
@@ -166,7 +196,10 @@ function RateCard({
     deleteConfig.mutate(accountId, {
       onSuccess: () =>
         toast(t('savings.removed'), {
-          action: { label: t('common.undo'), onClick: () => setConfig.mutate({ accountId, data: previous }) },
+          action: {
+            label: t('common.undo'),
+            onClick: () => setConfig.mutate({ accountId, data: previous }),
+          },
         }),
     })
   }
@@ -181,7 +214,9 @@ function RateCard({
           label={t('savings.product')}
           options={PRODUCTS.map((p) => ({ value: p, label: t(`savings.products.${p}`) }))}
           value={product}
-          onChange={(value) => { if (value) changeProduct(value as SavingsProduct) }}
+          onChange={(value) => {
+            if (value) changeProduct(value as SavingsProduct)
+          }}
           presentation="adaptive"
           width={FIELD_WIDTH}
         />
@@ -199,7 +234,9 @@ function RateCard({
           <div className="flex flex-col gap-1">
             {/* Drawn as an Astryx field label (medium, secondary) for the eye; the control carries the
                 same words for a screen reader. */}
-            <Text weight="medium" color="secondary" aria-hidden>{t('savings.rateBasis')}</Text>
+            <Text weight="medium" color="secondary" aria-hidden>
+              {t('savings.rateBasis')}
+            </Text>
             <SegmentedControl
               label={t('savings.rateBasis')}
               value={rateBasis}
@@ -240,7 +277,12 @@ function RateCard({
         )}
 
         <div className="flex flex-wrap gap-2">
-          <Button label={t('savings.saveConfig')} variant="primary" isLoading={setConfig.isPending} onClick={save} />
+          <Button
+            label={t('savings.saveConfig')}
+            variant="primary"
+            isLoading={setConfig.isPending}
+            onClick={save}
+          />
           {initialConfig && (
             <Button
               label={t('savings.deleteConfig')}

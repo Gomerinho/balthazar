@@ -95,7 +95,7 @@ export function MerchantAvatar({
       aria-hidden="true"
       title={label ?? undefined}
       className={cn(
-        'relative inline-flex shrink-0 select-none items-center justify-center overflow-hidden rounded-full font-semibold leading-none',
+        'relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full leading-none font-semibold select-none',
         SIZE_CLASS[size],
         className,
       )}

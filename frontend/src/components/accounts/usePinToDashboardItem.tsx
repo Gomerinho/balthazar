@@ -12,7 +12,9 @@ import type { Account } from '@/types/api'
  * it (issue #805). Display-only. It used to be a button of its own beside Edit, with a star
  * whose fill was the only sign of its state; in the menu its label says what it will do.
  */
-export function usePinToDashboardItem(account: Pick<Account, 'id' | 'dashboardPinned'>): DropdownMenuItemData {
+export function usePinToDashboardItem(
+  account: Pick<Account, 'id' | 'dashboardPinned'>,
+): DropdownMenuItemData {
   const { t } = useTranslation()
   const setPinned = useSetDashboardPinned()
   const pinned = account.dashboardPinned === true

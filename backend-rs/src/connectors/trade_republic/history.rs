@@ -134,9 +134,9 @@ async fn isins_of(
         {
             Some(isin)
         } else {
-            crate::db::query_scalar(
-                "SELECT isin FROM security_profile WHERE upper(ticker) = $1 AND isin IS NOT NULL",
-            )
+            crate::db::query_scalar(crate::db::sql!(
+                "SELECT isin FROM security_profile WHERE upper(ticker) = $1 AND isin IS NOT NULL"
+            ))
             .bind(&upper)
             .fetch_optional(&state.db)
             .await?

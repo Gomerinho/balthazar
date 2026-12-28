@@ -115,7 +115,7 @@ Key design properties we got by accepting the split:
 ## Supersedes
 
 Implicitly replaces the "edit 13 env vars by hand" onboarding documented previously
-in [`docs/features/docker-deployment.md`](../features/docker-deployment.md); that
+in [`docs/features/docker-deployment.md`](../deployment.md); that
 document has been updated to point to the new wizard path as the default.
 
 ## Update 2026-11-03: secrets bootstrap moved into the app

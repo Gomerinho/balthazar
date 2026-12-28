@@ -35,7 +35,7 @@ export function PropertyDetailSection({ account }: PropertyDetailSectionProps) {
   const { data: summary } = useRealEstateSummary()
 
   const metadata = account.realEstate
-  const line = summary?.properties.find(p => p.accountId === account.id)
+  const line = summary?.properties.find((p) => p.accountId === account.id)
   // A co-owner reads the property but may not edit it, so write actions key off isOwner.
   const isOwner = account.isOwner !== false
 
@@ -63,7 +63,9 @@ export function PropertyDetailSection({ account }: PropertyDetailSectionProps) {
         <div className="flex flex-col items-start gap-3">
           {/* The card's title is the one it keeps once described; the action says what to do. */}
           <Heading level={2}>{t('property.details.title')}</Heading>
-          <Text type="supporting" color="secondary">{t('property.form.intro')}</Text>
+          <Text type="supporting" color="secondary">
+            {t('property.form.intro')}
+          </Text>
           <Button
             label={t('property.form.createTitle')}
             variant="primary"
@@ -78,7 +80,10 @@ export function PropertyDetailSection({ account }: PropertyDetailSectionProps) {
 
   // "12 rue de la République, 33000 Bordeaux": the postal code belongs with its town, on the
   // same line when the address wraps.
-  const address = [metadata.address, [metadata.postalCode, metadata.city].filter(Boolean).join('\u00a0')]
+  const address = [
+    metadata.address,
+    [metadata.postalCode, metadata.city].filter(Boolean).join('\u00a0'),
+  ]
     .filter(Boolean)
     .join(', ')
 
@@ -88,7 +93,11 @@ export function PropertyDetailSection({ account }: PropertyDetailSectionProps) {
 
       {/* Re-valuing writes the account balance, so it is an owner-only action. */}
       {isOwner && (
-        <PropertyValuationCard accountId={account.id} metadata={metadata} confidence={line?.lastConfidence ?? null} />
+        <PropertyValuationCard
+          accountId={account.id}
+          metadata={metadata}
+          confidence={line?.lastConfidence ?? null}
+        />
       )}
 
       <Card padding={5}>
@@ -114,24 +123,50 @@ export function PropertyDetailSection({ account }: PropertyDetailSectionProps) {
             <FactRow
               id="propertyType"
               label={t('property.form.propertyType')}
-              value={t(`property.kind.${metadata.propertyType}`, { defaultValue: metadata.propertyType })}
+              value={t(`property.kind.${metadata.propertyType}`, {
+                defaultValue: metadata.propertyType,
+              })}
             />
           )}
           {metadata.category && (
-            <FactRow id="category" label={t('property.form.category')} value={t(`property.category.${metadata.category}`)} />
+            <FactRow
+              id="category"
+              label={t('property.form.category')}
+              value={t(`property.category.${metadata.category}`)}
+            />
           )}
           {metadata.surfaceArea != null && (
             // The unit with the number, not in the label as the form has it ("(m²)").
-            <FactRow id="surfaceArea" label={t('property.details.surfaceArea')} value={`${formatNumber(metadata.surfaceArea, locale)} m²`} />
+            <FactRow
+              id="surfaceArea"
+              label={t('property.details.surfaceArea')}
+              value={`${formatNumber(metadata.surfaceArea, locale)} m²`}
+            />
           )}
-          {metadata.rooms != null && <FactRow id="rooms" label={t('property.form.rooms')} value={String(metadata.rooms)} />}
+          {metadata.rooms != null && (
+            <FactRow id="rooms" label={t('property.form.rooms')} value={String(metadata.rooms)} />
+          )}
           {metadata.constructionYear != null && (
-            <FactRow id="constructionYear" label={t('property.form.constructionYear')} value={String(metadata.constructionYear)} />
+            <FactRow
+              id="constructionYear"
+              label={t('property.form.constructionYear')}
+              value={String(metadata.constructionYear)}
+            />
           )}
-          {metadata.energyClass && <FactRow id="energyClass" label={t('property.form.energyClass')} value={metadata.energyClass} />}
+          {metadata.energyClass && (
+            <FactRow
+              id="energyClass"
+              label={t('property.form.energyClass')}
+              value={metadata.energyClass}
+            />
+          )}
           {/* What the gain above is measured against, in the property's own currency. */}
           {metadata.costBasis > 0 && (
-            <FactRow id="costBasis" label={t('property.details.costBasis')} value={money.amount(metadata.costBasis, account.currency)} />
+            <FactRow
+              id="costBasis"
+              label={t('property.details.costBasis')}
+              value={money.amount(metadata.costBasis, account.currency)}
+            />
           )}
           {address && <FactRow id="address" label={t('property.form.address')} value={address} />}
         </FactTable>

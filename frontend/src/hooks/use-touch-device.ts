@@ -1,4 +1,4 @@
-import * as React from "react"
+import * as React from 'react'
 
 /**
  * True when the primary pointer is coarse (touchscreens). Used to pick a native
@@ -7,16 +7,16 @@ import * as React from "react"
  */
 export function useIsTouchDevice() {
   const [isTouch, setIsTouch] = React.useState<boolean>(() => {
-    if (typeof window === "undefined" || !window.matchMedia) return false
-    return window.matchMedia("(pointer: coarse)").matches
+    if (typeof window === 'undefined' || !window.matchMedia) return false
+    return window.matchMedia('(pointer: coarse)').matches
   })
 
   React.useEffect(() => {
-    if (typeof window.matchMedia !== "function") return
-    const mql = window.matchMedia("(pointer: coarse)")
+    if (typeof window.matchMedia !== 'function') return
+    const mql = window.matchMedia('(pointer: coarse)')
     const onChange = () => setIsTouch(mql.matches)
-    mql.addEventListener("change", onChange)
-    return () => mql.removeEventListener("change", onChange)
+    mql.addEventListener('change', onChange)
+    return () => mql.removeEventListener('change', onChange)
   }, [])
 
   return isTouch

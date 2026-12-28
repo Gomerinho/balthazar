@@ -1,18 +1,18 @@
-import { useState } from "react"
-import type { FormEvent } from "react"
-import { ArrowsClockwise } from "@phosphor-icons/react"
-import { useTranslation } from "react-i18next"
-import { Button } from "@/components/ui/button"
-import { Card, CardContent } from "@/components/ui/card"
-import { Checkbox } from "@/components/ui/checkbox"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
+import { useState } from 'react'
+import type { FormEvent } from 'react'
+import { useTranslation } from 'react-i18next'
+import { Banner } from '@astryxdesign/core/Banner'
+import { Button } from '@astryxdesign/core/Button'
+import { Card } from '@astryxdesign/core/Card'
+import { CheckboxInput } from '@astryxdesign/core/CheckboxInput'
+import { Text } from '@astryxdesign/core/Text'
+import { ConnectorField, ConnectorSubmit } from '@/components/sync/ConnectorControls'
 import {
   useDisableAmexAutoReconnect,
   useEnableAmexAutoReconnect,
   useProviderStatus,
-} from "@/features/sync/hooks"
-import { extractErrorMessage } from "@/lib/errors"
+} from '@/features/sync/hooks'
+import { extractErrorMessage } from '@/lib/errors'
 
 /**
  * Opt-in "automatic reconnection" of the AMEX session. Shown on an install that reports
@@ -23,7 +23,7 @@ import { extractErrorMessage } from "@/lib/errors"
  * so a password typed before the session lapsed is not kept for when it comes back.
  */
 export function AmexAutoReconnect() {
-  const status = useProviderStatus("amex")
+  const status = useProviderStatus('amex')
   const stored = status.data?.autoReconnect
   if (stored === undefined || (!stored && status.data?.isActive !== true)) return null
   return <AutoReconnectCard stored={stored} />
@@ -34,18 +34,19 @@ function AutoReconnectCard({ stored }: { stored: boolean }) {
   const enable = useEnableAmexAutoReconnect()
   const disable = useDisableAmexAutoReconnect()
   const [editing, setEditing] = useState(false)
-  const [login, setLogin] = useState("")
-  const [password, setPassword] = useState("")
+  const [login, setLogin] = useState('')
+  const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
 
   const busy = enable.isPending || disable.isPending
-  const failure = (value: unknown) => setError(extractErrorMessage(value, t("sync.amex.autoReconnect.error")))
+  const failure = (value: unknown) =>
+    setError(extractErrorMessage(value, t('sync.amex.autoReconnect.error')))
 
   const closeForm = () => {
     setError(null)
     setEditing(false)
-    setLogin("")
-    setPassword("")
+    setLogin('')
+    setPassword('')
   }
 
   const onToggle = (checked: boolean) => {
@@ -64,76 +65,66 @@ function AutoReconnectCard({ stored }: { stored: boolean }) {
   const onSubmit = (event: FormEvent) => {
     event.preventDefault()
     setError(null)
-    enable.mutate(
-      { login: login.trim(), password },
-      { onSuccess: closeForm, onError: failure },
-    )
+    if (!login.trim() || !password.trim()) return
+    enable.mutate({ login: login.trim(), password }, { onSuccess: closeForm, onError: failure })
   }
 
   return (
-    <Card size="sm">
-      <CardContent className="space-y-3">
-        <label className="flex cursor-pointer items-center gap-2">
-          <Checkbox
-            id="amex-auto-reconnect"
-            checked={stored || editing}
-            onCheckedChange={(checked) => onToggle(checked === true)}
-            disabled={busy}
-          />
-          <span className="text-sm font-medium">{t("sync.amex.autoReconnect.label")}</span>
-        </label>
+    <Card padding={4}>
+      <div className="flex flex-col gap-4">
+        <CheckboxInput
+          label={t('sync.amex.autoReconnect.label')}
+          value={stored || editing}
+          onChange={onToggle}
+          isDisabled={busy}
+        />
         {editing && (
-          <form onSubmit={onSubmit} className="space-y-3">
-            <div className="space-y-1.5">
-              <Label htmlFor="amex-auto-reconnect-login">{t("sync.amex.autoReconnect.login")}</Label>
-              <Input
-                id="amex-auto-reconnect-login"
-                type="text"
-                autoComplete="off"
-                value={login}
-                onChange={(e) => {
-                  setError(null)
-                  setLogin(e.target.value)
-                }}
-                maxLength={100}
-                required
-                disabled={busy}
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="amex-auto-reconnect-password">{t("sync.amex.autoReconnect.password")}</Label>
-              <Input
-                id="amex-auto-reconnect-password"
-                type="password"
-                autoComplete="new-password"
-                value={password}
-                onChange={(e) => {
-                  setError(null)
-                  setPassword(e.target.value)
-                }}
-                maxLength={200}
-                required
-                disabled={busy}
-              />
-            </div>
-            <p className="text-sm text-muted-foreground">{t("sync.amex.autoReconnect.notice")}</p>
+          <form onSubmit={onSubmit} className="flex flex-col gap-4">
+            <ConnectorField
+              id="amex-auto-reconnect-login"
+              label={t('sync.amex.autoReconnect.login')}
+              kind="text"
+              value={login}
+              onChange={(value) => {
+                setError(null)
+                setLogin(value)
+              }}
+              maxLength={100}
+              disabled={busy}
+            />
+            <ConnectorField
+              id="amex-auto-reconnect-password"
+              label={t('sync.amex.autoReconnect.password')}
+              kind="password"
+              value={password}
+              onChange={(value) => {
+                setError(null)
+                setPassword(value)
+              }}
+              maxLength={200}
+              disabled={busy}
+            />
+            <Text type="supporting" color="secondary">
+              {t('sync.amex.autoReconnect.notice')}
+            </Text>
             <div className="flex flex-wrap gap-2">
-              <Button type="submit" size="sm" disabled={busy || !login.trim() || !password.trim()}>
-                {enable.isPending && <ArrowsClockwise className="animate-spin" />}
-                {enable.isPending ? t("sync.amex.autoReconnect.saving") : t("sync.amex.autoReconnect.save")}
-              </Button>
-              <Button type="button" variant="outline" size="sm" onClick={closeForm} disabled={busy}>
-                {t("common.cancel")}
-              </Button>
+              <ConnectorSubmit
+                busy={enable.isPending}
+                label={t('sync.amex.autoReconnect.save')}
+                busyLabel={t('sync.amex.autoReconnect.saving')}
+              />
+              <Button
+                type="button"
+                label={t('common.cancel')}
+                variant="secondary"
+                onClick={closeForm}
+                isDisabled={busy}
+              />
             </div>
           </form>
         )}
-        {error && (
-          <p role="alert" className="text-sm text-destructive">
-            {error}
-          </p>
-        )}
-      </CardContent>
+        {error && <Banner status="error" title={error} role="alert" />}
+      </div>
     </Card>
   )
 }

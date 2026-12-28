@@ -38,7 +38,9 @@ export function MonthCard() {
           <FactRow id="out" label={t('dashboard.month.out')} value={whole(data.expense)} />
           <FactRow
             id="left"
-            label={t(data.leftAtEnd >= 0 ? 'dashboard.month.left' : 'dashboard.month.over', { date: formatLocalDate(data.to) })}
+            label={t(data.leftAtEnd >= 0 ? 'dashboard.month.left' : 'dashboard.month.over', {
+              date: formatLocalDate(data.to),
+            })}
             value={whole(Math.abs(data.leftAtEnd))}
           />
         </FactTable>

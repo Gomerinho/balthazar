@@ -1,14 +1,13 @@
-# Picsou
+# Balthazar (named Picsou in the code)
 
-Self-hosted personal-finance web app: Rust backend (`backend-rs/`), React frontend (`frontend/`),
-Python bank sidecars (`services/`), Helm chart (`charts/picsou`). Its own project since 2026-12:
-nothing is merged from the original one. Web only, SQLite only, and no automated tests, by choice of
-the maintainer: do not add any back without being asked.
+Self-hosted personal finance for one person: Rust backend (`backend-rs/`), React frontend
+(`frontend/`), Python sidecars for the banks that need a real browser (`services/`). Web only, SQLite
+only, French and English. No automated tests, by choice of the maintainer: do not add any.
 
 ## Checks
 
-- `make lint-backend` for a Rust change, `make lint-frontend` for a frontend one, both with
-  `make check`. New worktree: `make warm` first.
+- `make check` runs everything there is: rustfmt, clippy, oxlint with types, oxfmt. `make fix` formats.
+  One side only: `make check-backend`, `make check-frontend`.
 - Nothing else catches a mistake: run the app (`make dev`) and use the screen or call the route you
   changed, its failure case included, before you say it works. Say what you did not try.
 - A new SQLite migration (`make new-migration NAME=x`) runs on a copy of a database with data in it.
@@ -21,10 +20,19 @@ the maintainer: do not add any back without being asked.
 - Time comes from the injected clock (`clippy.toml` refuses the real one).
 - Never hold a SQLite write transaction across a network call: there is one writer.
 - Amounts are `Decimal` in Rust and go through `CurrencyDisplay` or `useMoney()` on screen, which
-  privacy mode masks. New text goes in all four locales.
+  privacy mode masks. New text goes in `fr.json` and `en.json`.
 - Fix the whole bug class, not only the reported line: find the other callers first.
 - Never weaken a lint to make a change pass.
-- UI: `DESIGN.md`. Why something is the way it is: `docs/features/`, `docs/decisions/`.
+- One tool per job, one language per side. Before adding a dependency, a workflow or a config file, look
+  for what already does it (`docs/CHOIX-TECHNIQUES.md`).
+- Screens are built with Astryx, and Tailwind for layout. No other component library.
+- UI: `DESIGN.md`. Structure: `docs/ARCHITECTURE.md`. Why something is the way it is: `docs/features/`,
+  `docs/decisions/`.
+
+## Shipping
+
+Commits follow `feat(scope):`, `fix(scope):`. A user-visible change gets a line under `[Unreleased]` in
+`CHANGELOG.md`. `make release VERSION=x.y.z` ships; there is no other CI.
 
 ## Personal data
 
@@ -39,5 +47,3 @@ the maintainer: do not add any back without being asked.
   rewritten and GitHub Support purges the cached commits. Pull request and issue titles,
   descriptions and comments (bots included) that contain or once contained the data are edited or
   deleted, and their edit history is deleted.
-
-A user-visible change gets a `changelog.d/` fragment.

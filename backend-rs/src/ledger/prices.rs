@@ -403,9 +403,9 @@ pub async fn registered_coins<'e>(
     tickers: &BTreeSet<String>,
 ) -> sqlx::Result<BTreeSet<String>> {
     let tickers: Vec<&str> = tickers.iter().map(String::as_str).collect();
-    let rows: Vec<String> = crate::db::query_scalar(
-        "SELECT DISTINCT upper(ticker) FROM crypto_asset WHERE upper(ticker) = ANY($1)",
-    )
+    let rows: Vec<String> = crate::db::query_scalar(crate::db::sql!(
+        "SELECT DISTINCT upper(ticker) FROM crypto_asset WHERE upper(ticker) = ANY($1)"
+    ))
     .bind(tickers.as_slice())
     .fetch_all(db)
     .await?;
@@ -422,13 +422,13 @@ pub async fn last_known_prices<'e>(
         .checked_sub_days(Days::new(MAX_FALLBACK_AGE_DAYS))
         .unwrap_or(today);
     let tickers: Vec<&str> = tickers.iter().map(String::as_str).collect();
-    let rows: Vec<PriceSnapshot> = crate::db::query_as(
+    let rows: Vec<PriceSnapshot> = crate::db::query_as(crate::db::sql!(
         "SELECT id, ticker, date, price_eur, created_at \
          FROM (SELECT id, ticker, date, price_eur, created_at, \
                ROW_NUMBER() OVER (PARTITION BY ticker ORDER BY date DESC, id DESC) AS rn \
                FROM price_snapshot WHERE ticker = ANY($1) AND date BETWEEN $2 AND $3) ranked \
-         WHERE rn = 1 ORDER BY ticker",
-    )
+         WHERE rn = 1 ORDER BY ticker"
+    ))
     .bind(tickers.as_slice())
     .bind(from)
     .bind(today)
@@ -444,8 +444,8 @@ pub async fn latest_price_on_or_before<'e>(
     date: NaiveDate,
 ) -> sqlx::Result<Option<PriceSnapshot>> {
     crate::db::query_as(
-        "SELECT id, ticker, date, price_eur, created_at FROM price_snapshot WHERE ticker = $1 AND date <= $2 \
-         ORDER BY date DESC LIMIT 1",
+        crate::db::sql!("SELECT id, ticker, date, price_eur, created_at FROM price_snapshot WHERE ticker = $1 AND date <= $2 \
+         ORDER BY date DESC LIMIT 1"),
     )
     .bind(ticker)
     .bind(date)
@@ -464,13 +464,13 @@ pub async fn latest_prices_on_or_before<'e>(
         return Ok(HashMap::new());
     }
     let tickers: Vec<&str> = tickers.iter().map(String::as_str).collect();
-    let rows: Vec<PriceSnapshot> = crate::db::query_as(
+    let rows: Vec<PriceSnapshot> = crate::db::query_as(crate::db::sql!(
         "SELECT id, ticker, date, price_eur, created_at \
          FROM (SELECT id, ticker, date, price_eur, created_at, \
                ROW_NUMBER() OVER (PARTITION BY ticker ORDER BY date DESC, id DESC) AS rn \
                FROM price_snapshot WHERE ticker = ANY($1) AND date <= $2) ranked \
-         WHERE rn = 1 ORDER BY ticker",
-    )
+         WHERE rn = 1 ORDER BY ticker"
+    ))
     .bind(tickers.as_slice())
     .bind(date)
     .fetch_all(db)
@@ -485,10 +485,10 @@ pub async fn price_history<'e>(
     from: NaiveDate,
     to: NaiveDate,
 ) -> sqlx::Result<Vec<PriceSnapshot>> {
-    crate::db::query_as(
+    crate::db::query_as(crate::db::sql!(
         "SELECT id, ticker, date, price_eur, created_at FROM price_snapshot WHERE ticker = ANY($1) \
-         AND date BETWEEN $2 AND $3 ORDER BY ticker, date",
-    )
+         AND date BETWEEN $2 AND $3 ORDER BY ticker, date"
+    ))
     .bind(tickers)
     .bind(from)
     .bind(to)
@@ -501,9 +501,9 @@ pub async fn priced_tickers<'e>(
     db: impl DbExec<'e>,
     tickers: &[String],
 ) -> sqlx::Result<Vec<String>> {
-    crate::db::query_scalar(
-        "SELECT DISTINCT ticker FROM price_snapshot WHERE ticker = ANY($1) ORDER BY ticker",
-    )
+    crate::db::query_scalar(crate::db::sql!(
+        "SELECT DISTINCT ticker FROM price_snapshot WHERE ticker = ANY($1) ORDER BY ticker"
+    ))
     .bind(tickers)
     .fetch_all(db)
     .await

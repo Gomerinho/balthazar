@@ -173,7 +173,7 @@ async fn linked_positions(
     .await?;
     let mut linked = Vec::with_capacity(positions.len());
     for position in positions {
-        let name: String = db::query_scalar("SELECT name FROM account WHERE id = $1")
+        let name: String = db::query_scalar(db::sql!("SELECT name FROM account WHERE id = $1"))
             .bind(position.account_id)
             .fetch_one(&mut *conn)
             .await?;
@@ -201,9 +201,9 @@ async fn save_position<'e>(
     match position.id {
         Some(id) => {
             db::query(
-                "UPDATE scpi_position SET management_company = $2, share_count = $3, subscription_price_eur = $4, \
+                db::sql!("UPDATE scpi_position SET management_company = $2, share_count = $3, subscription_price_eur = $4, \
                  withdrawal_price_eur = $5, corum_fund_code = $6, sofidy_fund_code = $7, valuation_status = $8, \
-                 updated_at = $9 WHERE id = $1",
+                 updated_at = $9 WHERE id = $1"),
             )
             .bind(id)
             .bind(&position.management_company)
@@ -219,10 +219,10 @@ async fn save_position<'e>(
         }
         None => {
             let id: i64 = db::query_scalar(
-                "INSERT INTO scpi_position (account_id, member_id, management_company, share_count, \
+                db::sql!("INSERT INTO scpi_position (account_id, member_id, management_company, share_count, \
                  subscription_price_eur, withdrawal_price_eur, dividend_policy, corum_fund_code, sofidy_fund_code, \
                  valuation_status, created_at, updated_at) \
-                 VALUES ($1, $2, $3, $4, $5, $6, 'CASH', $7, $8, $9, $10, $10) RETURNING id",
+                 VALUES ($1, $2, $3, $4, $5, $6, 'CASH', $7, $8, $9, $10, $10) RETURNING id"),
             )
             .bind(position.account_id)
             .bind(position.member_id)
@@ -292,10 +292,10 @@ async fn fund_row<'e>(
     code: &str,
     label: Option<&str>,
 ) -> sqlx::Result<FundRow> {
-    let found: Option<FundRow> = db::query_as(
+    let found: Option<FundRow> = db::query_as(db::sql!(
         "SELECT id, fund_code, label, ignored, last_seen_at FROM scpi_provider_fund \
-         WHERE member_id = $1 AND provider = $2 AND fund_code = $3",
-    )
+         WHERE member_id = $1 AND provider = $2 AND fund_code = $3"
+    ))
     .bind(member_id)
     .bind(provider.as_str())
     .bind(code)
@@ -324,10 +324,10 @@ async fn save_fund_row<'e>(
 ) -> sqlx::Result<()> {
     match row.id {
         Some(id) => {
-            db::query(
+            db::query(db::sql!(
                 "UPDATE scpi_provider_fund SET label = $2, last_outcome = $3, last_seen_at = $4, \
-                 last_synced_at = $5, updated_at = $5 WHERE id = $1",
-            )
+                 last_synced_at = $5, updated_at = $5 WHERE id = $1"
+            ))
             .bind(id)
             .bind(&row.label)
             .bind(outcome.as_str())
@@ -338,8 +338,8 @@ async fn save_fund_row<'e>(
         }
         None => {
             db::query(
-                "INSERT INTO scpi_provider_fund (member_id, provider, fund_code, label, ignored, last_outcome, \
-                 last_seen_at, last_synced_at, created_at, updated_at) VALUES ($1, $2, $3, $4, false, $5, $6, $7, $7, $7)",
+                db::sql!("INSERT INTO scpi_provider_fund (member_id, provider, fund_code, label, ignored, last_outcome, \
+                 last_seen_at, last_synced_at, created_at, updated_at) VALUES ($1, $2, $3, $4, false, $5, $6, $7, $7, $7)"),
             )
             .bind(member_id)
             .bind(provider.as_str())
@@ -484,8 +484,8 @@ async fn report_missing(
     outcomes: &mut Vec<(String, ScpiFundOutcome)>,
 ) -> AppResult<()> {
     let rows: Vec<(String, Option<String>, bool)> = db::query_as(
-        "SELECT fund_code, label, ignored FROM scpi_provider_fund WHERE member_id = $1 AND provider = $2 \
-         ORDER BY id",
+        db::sql!("SELECT fund_code, label, ignored FROM scpi_provider_fund WHERE member_id = $1 AND provider = $2 \
+         ORDER BY id"),
     )
     .bind(member_id)
     .bind(provider.as_str())

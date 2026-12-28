@@ -23,7 +23,7 @@ export function LiabilitiesCard({ liabilities }: { liabilities: readonly Dashboa
     <Card padding={5} height="100%">
       <CardTitleRow title={t('dashboard.liabilities')} />
       <List density="compact" edge="outset" hasDividers className="picsou-list-ends-card">
-        {liabilities.map(liability => (
+        {liabilities.map((liability) => (
           <ListItem
             key={liability.accountId}
             href={`/accounts/${liability.accountId}`}
@@ -40,7 +40,11 @@ export function LiabilitiesCard({ liabilities }: { liabilities: readonly Dashboa
                 </span>
               </span>
             }
-            description={liability.accountType === 'CREDIT_CARD' ? undefined : <LoanProgress liability={liability} />}
+            description={
+              liability.accountType === 'CREDIT_CARD' ? undefined : (
+                <LoanProgress liability={liability} />
+              )
+            }
           />
         ))}
       </List>
@@ -71,4 +75,3 @@ function LoanProgress({ liability }: { liability: DashboardLiability }) {
     </span>
   )
 }
-

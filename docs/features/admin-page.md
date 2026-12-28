@@ -103,7 +103,7 @@ Frontend:
   (advanced mode), the same panel for the raw bank exchanges: see
   [Enable Banking call log](#enable-banking-call-log).
 - `frontend/src/pages/admin/sections/TelemetrySection.tsx` — « Aider à améliorer Picsou », the
-  instance-wide telemetry switch: see [telemetry.md](./telemetry.md).
+  instance-wide telemetry switch: see telemetry.md.
 - `frontend/src/pages/admin/sections/IntegrationsSection.tsx` — five hardcoded keys
   (`enablebanking, boursobank, traderepublic, finary, crypto`) toggled via
   `useToggleIntegration`.

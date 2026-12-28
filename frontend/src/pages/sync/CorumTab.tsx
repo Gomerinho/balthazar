@@ -1,1 +1,1 @@
-export { CorumPanel as CorumTab } from "@/components/sync/CorumPanel"
+export { CorumPanel as CorumTab } from '@/components/sync/CorumPanel'

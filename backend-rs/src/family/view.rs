@@ -88,9 +88,9 @@ async fn shared_by_one(
     conn: &mut DbHandle<'_>,
     owner: i64,
 ) -> sqlx::Result<(Vec<Account>, Vec<GoalRow>)> {
-    let levels: HashMap<_, _> = db::query_as::<(String, SharingLevel)>(
-        "SELECT resource_type, sharing_level FROM sharing_settings WHERE member_id = $1",
-    )
+    let levels: HashMap<_, _> = db::query_as::<(String, SharingLevel)>(db::sql!(
+        "SELECT resource_type, sharing_level FROM sharing_settings WHERE member_id = $1"
+    ))
     .bind(owner)
     .fetch_all(&mut *conn)
     .await?
@@ -141,12 +141,12 @@ async fn shared_accounts(conn: &mut DbHandle<'_>, owners: &[i64]) -> sqlx::Resul
 
 async fn shared_goals(conn: &mut DbHandle<'_>, owners: &[i64]) -> sqlx::Result<Vec<GoalRow>> {
     db::query_as(
-        "SELECT g.id, g.member_id, g.name, g.target_amount FROM goal g \
+        db::sql!("SELECT g.id, g.member_id, g.name, g.target_amount FROM goal g \
          JOIN sharing_settings s ON s.member_id = g.member_id AND s.resource_type = 'GOAL' \
          WHERE g.member_id = ANY($1) AND (s.sharing_level = 'ALL' OR \
            (s.sharing_level = 'MANUAL' AND EXISTS (SELECT 1 FROM shared_resource r \
             WHERE r.owner_member_id = g.member_id AND r.resource_type = 'GOAL' AND r.resource_id = g.id))) \
-         ORDER BY CASE WHEN s.sharing_level = 'ALL' THEN g.created_at END, g.id"
+         ORDER BY CASE WHEN s.sharing_level = 'ALL' THEN g.created_at END, g.id")
     ).bind(owners).fetch_all(conn).await
 }
 
@@ -156,7 +156,7 @@ async fn goal_accounts(
     goal_ids: &[i64],
 ) -> sqlx::Result<HashMap<i64, Vec<Account>>> {
     let links: Vec<(i64, i64)> = db::query_as(
-        "SELECT goal_id, account_id FROM goal_account WHERE goal_id = ANY($1) ORDER BY goal_id, account_id",
+        db::sql!("SELECT goal_id, account_id FROM goal_account WHERE goal_id = ANY($1) ORDER BY goal_id, account_id"),
     )
     .bind(goal_ids)
     .fetch_all(&mut *conn)

@@ -293,7 +293,7 @@ async fn save_real_estate(
     at: DateTime<Utc>,
 ) -> sqlx::Result<()> {
     db::query(
-        "INSERT INTO real_estate_metadata (account_id, member_id, purchase_price, purchase_date, agency_fees, \
+        db::sql!("INSERT INTO real_estate_metadata (account_id, member_id, purchase_price, purchase_date, agency_fees, \
          notary_fees, works_cost, property_type, category, description, address, postal_code, city, country, \
          insee_code, latitude, longitude, ban_id, geocode_score, geocoded_at, surface_area, land_area, \
          construction_year, rooms, bedrooms, bathrooms, floor_number, floors_total, has_elevator, garage_count, \
@@ -315,7 +315,7 @@ async fn save_real_estate(
          garage_count = EXCLUDED.garage_count, parking_count = EXCLUDED.parking_count, \
          has_garden = EXCLUDED.has_garden, has_terrace = EXCLUDED.has_terrace, \
          has_balcony = EXCLUDED.has_balcony, energy_class = EXCLUDED.energy_class, \
-         valuation_mode = EXCLUDED.valuation_mode, rental_income = EXCLUDED.rental_income, updated_at = EXCLUDED.updated_at",
+         valuation_mode = EXCLUDED.valuation_mode, rental_income = EXCLUDED.rental_income, updated_at = EXCLUDED.updated_at"),
     )
     .bind(m.account_id)
     .bind(m.member_id)
@@ -435,13 +435,13 @@ pub async fn update_debt(
     loans::try_compute(&debt, state.clock.today())
         .map_err(|e| AppError::BadRequest(e.to_string()))?;
     db::query(
-        "INSERT INTO debt (account_id, member_id, linked_account_id, borrowed_amount, interest_rate, \
+        db::sql!("INSERT INTO debt (account_id, member_id, linked_account_id, borrowed_amount, interest_rate, \
          monthly_payment, lender_name, start_date, end_date, insurance_monthly, file_fees, created_at, updated_at) \
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $12) ON CONFLICT (account_id) DO UPDATE SET \
          linked_account_id = EXCLUDED.linked_account_id, borrowed_amount = EXCLUDED.borrowed_amount, \
          interest_rate = EXCLUDED.interest_rate, monthly_payment = EXCLUDED.monthly_payment, \
          lender_name = EXCLUDED.lender_name, start_date = EXCLUDED.start_date, end_date = EXCLUDED.end_date, \
-         insurance_monthly = EXCLUDED.insurance_monthly, file_fees = EXCLUDED.file_fees, updated_at = EXCLUDED.updated_at",
+         insurance_monthly = EXCLUDED.insurance_monthly, file_fees = EXCLUDED.file_fees, updated_at = EXCLUDED.updated_at"),
     )
     .bind(debt.account_id)
     .bind(debt.member_id)
@@ -637,9 +637,9 @@ async fn tombstone(
         return Ok(());
     };
     db::query(
-        "INSERT INTO scpi_provider_fund (member_id, provider, fund_code, ignored, created_at, updated_at) \
+        db::sql!("INSERT INTO scpi_provider_fund (member_id, provider, fund_code, ignored, created_at, updated_at) \
          VALUES ($1, $2, $3, TRUE, $4, $4) ON CONFLICT (member_id, provider, fund_code) \
-         DO UPDATE SET ignored = TRUE, updated_at = EXCLUDED.updated_at",
+         DO UPDATE SET ignored = TRUE, updated_at = EXCLUDED.updated_at"),
     )
     .bind(member_id)
     .bind(provider)
@@ -660,10 +660,10 @@ async fn clear_tombstone(
     if code.trim().is_empty() {
         return Ok(());
     }
-    db::query(
+    db::query(db::sql!(
         "UPDATE scpi_provider_fund SET ignored = FALSE, updated_at = $4 \
-         WHERE member_id = $1 AND provider = $2 AND fund_code = $3 AND ignored",
-    )
+         WHERE member_id = $1 AND provider = $2 AND fund_code = $3 AND ignored"
+    ))
     .bind(member_id)
     .bind(provider)
     .bind(code)
@@ -708,8 +708,8 @@ pub async fn detach_scpi_funds(
     )
     .await?;
     db::query(
-        "UPDATE scpi_position SET corum_fund_code = NULL, sofidy_fund_code = NULL, louve_fund_code = NULL, \
-         updated_at = $2 WHERE id = $1",
+        db::sql!("UPDATE scpi_position SET corum_fund_code = NULL, sofidy_fund_code = NULL, louve_fund_code = NULL, \
+         updated_at = $2 WHERE id = $1"),
     )
     .bind(p.id)
     .bind(at)
@@ -826,7 +826,7 @@ pub async fn update_scpi(
 
 async fn save_scpi(db: impl DbExec<'_>, p: &ScpiPosition, at: DateTime<Utc>) -> sqlx::Result<()> {
     db::query(
-        "INSERT INTO scpi_position (account_id, member_id, isin, management_company, share_count, \
+        db::sql!("INSERT INTO scpi_position (account_id, member_id, isin, management_company, share_count, \
          subscription_price_eur, withdrawal_price_eur, dividend_policy, jouissance_date, valuation_status, \
          corum_fund_code, sofidy_fund_code, louve_fund_code, annual_distribution_per_share_eur, \
          distribution_frequency, created_at, updated_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, \
@@ -838,7 +838,7 @@ async fn save_scpi(db: impl DbExec<'_>, p: &ScpiPosition, at: DateTime<Utc>) -> 
          corum_fund_code = EXCLUDED.corum_fund_code, sofidy_fund_code = EXCLUDED.sofidy_fund_code, \
          louve_fund_code = EXCLUDED.louve_fund_code, \
          annual_distribution_per_share_eur = EXCLUDED.annual_distribution_per_share_eur, \
-         distribution_frequency = EXCLUDED.distribution_frequency, updated_at = EXCLUDED.updated_at",
+         distribution_frequency = EXCLUDED.distribution_frequency, updated_at = EXCLUDED.updated_at"),
     )
     .bind(p.account_id)
     .bind(p.member_id)

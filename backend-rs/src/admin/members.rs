@@ -28,9 +28,9 @@ pub async fn force_disable_mfa(
     let mut tx = state.db.begin().await?;
     delete_mfa_on(&mut tx.as_handle(), target.id).await?;
     // Trusted devices were issued under the revoked MFA policy, so they go too.
-    crate::db::query(
-        "UPDATE persistent_session SET revoked_at = $1 WHERE user_id = $2 AND revoked_at IS NULL",
-    )
+    crate::db::query(crate::db::sql!(
+        "UPDATE persistent_session SET revoked_at = $1 WHERE user_id = $2 AND revoked_at IS NULL"
+    ))
     .bind(state.clock.now())
     .bind(target.id)
     .execute(&mut tx)
@@ -57,20 +57,22 @@ pub async fn unlink_identities(
         ));
     }
     let mut tx = state.db.begin().await?;
-    crate::db::query("DELETE FROM user_identity WHERE user_id = $1")
-        .bind(target.id)
-        .execute(&mut tx)
-        .await?;
-    crate::db::query(
-        "UPDATE app_user SET token_version = token_version + 1, updated_at = $2 WHERE id = $1",
-    )
+    crate::db::query(crate::db::sql!(
+        "DELETE FROM user_identity WHERE user_id = $1"
+    ))
+    .bind(target.id)
+    .execute(&mut tx)
+    .await?;
+    crate::db::query(crate::db::sql!(
+        "UPDATE app_user SET token_version = token_version + 1, updated_at = $2 WHERE id = $1"
+    ))
     .bind(target.id)
     .bind(state.clock.now())
     .execute(&mut tx)
     .await?;
-    crate::db::query(
-        "UPDATE persistent_session SET revoked_at = $2 WHERE user_id = $1 AND revoked_at IS NULL",
-    )
+    crate::db::query(crate::db::sql!(
+        "UPDATE persistent_session SET revoked_at = $2 WHERE user_id = $1 AND revoked_at IS NULL"
+    ))
     .bind(target.id)
     .bind(state.clock.now())
     .execute(&mut tx)

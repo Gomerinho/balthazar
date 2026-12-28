@@ -25,9 +25,12 @@ type InitialValues = TransactionRequest & { id?: number }
 /** The Selector's value for "no category": Astryx options need a value, and no id is empty. */
 const NO_CATEGORY = 'none'
 
-type FieldErrors = Partial<Record<'date' | 'ticker' | 'quantity' | 'price' | 'fees' | 'description' | 'amount', string>>
+type FieldErrors = Partial<
+  Record<'date' | 'ticker' | 'quantity' | 'price' | 'fees' | 'description' | 'amount', string>
+>
 
-const errorStatus = (message: string | undefined) => (message ? { type: 'error' as const, message } : undefined)
+const errorStatus = (message: string | undefined) =>
+  message ? { type: 'error' as const, message } : undefined
 
 interface AddTransactionModalProps {
   open: boolean
@@ -39,7 +42,12 @@ interface AddTransactionModalProps {
   initialValues?: InitialValues
 }
 
-export function AddTransactionModal({ open, onOpenChange, initialValues, ...rest }: AddTransactionModalProps) {
+export function AddTransactionModal({
+  open,
+  onOpenChange,
+  initialValues,
+  ...rest
+}: AddTransactionModalProps) {
   return (
     <Dialog isOpen={open} onOpenChange={onOpenChange} width={520} padding={6} purpose="form">
       {/* Remount a fresh form each time the dialog opens (key changes per
@@ -66,53 +74,88 @@ interface TransactionFormProps {
   initialValues?: InitialValues
 }
 
-function TransactionForm({ onOpenChange, accountId, accountType, onSubmit, isLoading, initialValues }: TransactionFormProps) {
+function TransactionForm({
+  onOpenChange,
+  accountId,
+  accountType,
+  onSubmit,
+  isLoading,
+  initialValues,
+}: TransactionFormProps) {
   const { t, i18n } = useTranslation()
   const locale = localeFromLanguage(i18n.resolvedLanguage ?? i18n.language)
   const money = useMoney()
   const isInvestmentTx = initialValues?.txType === 'BUY' || initialValues?.txType === 'SELL'
   // A line that is not a trade (deposit, withdrawal, dividend, fee) keeps the cash form when
   // edited on an investment account: the buy/sell form would save it as a trade.
-  const isInvestment = INVESTMENT_ACCOUNT_TYPES.includes(accountType) && (!initialValues || isInvestmentTx)
+  const isInvestment =
+    INVESTMENT_ACCOUNT_TYPES.includes(accountType) && (!initialValues || isInvestmentTx)
   const isPreciousMetals = accountType === 'PRECIOUS_METALS'
 
   const { data: holdings } = useHoldingsWithLivePrices(accountId, isInvestment && !!accountId)
 
-  const { data: preciousMetals, isError: catalogueFailed, refetch: retryCatalogue } = usePreciousMetals(isPreciousMetals)
+  const {
+    data: preciousMetals,
+    isError: catalogueFailed,
+    refetch: retryCatalogue,
+  } = usePreciousMetals(isPreciousMetals)
 
   const { data: categories } = useCategories()
 
   // Shared state — initialized from initialValues (edit) or sensible defaults (add)
-  const [date, setDate] = useState(() => (initialValues?.date ? String(initialValues.date) : toLocalIsoDate()))
-  const [description, setDescription] = useState(() => (!isInvestmentTx ? (initialValues?.description ?? '') : ''))
+  const [date, setDate] = useState(() =>
+    initialValues?.date ? String(initialValues.date) : toLocalIsoDate(),
+  )
+  const [description, setDescription] = useState(() =>
+    !isInvestmentTx ? (initialValues?.description ?? '') : '',
+  )
   const [categoryId, setCategoryId] = useState<number | ''>(() => initialValues?.categoryId ?? '')
   const [error, setError] = useState<string | null>(null)
   // Each mistake shows on its own field, and clears as soon as that field changes.
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
   const clearError = (field: keyof FieldErrors) =>
-    setFieldErrors(prev => (prev[field] ? { ...prev, [field]: undefined } : prev))
+    setFieldErrors((prev) => (prev[field] ? { ...prev, [field]: undefined } : prev))
 
   // Cash fields
   const initialDirection: 'deposit' | 'withdrawal' =
-    !isInvestmentTx && initialValues?.amount != null && Number(initialValues.amount) < 0 ? 'withdrawal' : 'deposit'
+    !isInvestmentTx && initialValues?.amount != null && Number(initialValues.amount) < 0
+      ? 'withdrawal'
+      : 'deposit'
   const [txDirection, setTxDirection] = useState(initialDirection)
   // A cash line typed otherwise (interest, dividend, fee) keeps its type while its direction does:
   // saved as a plain deposit, transfer pairing could take it again (#1309).
-  const keptCashType = !isInvestmentTx && initialValues?.txType != null
-    && initialValues.txType !== 'DEPOSIT' && initialValues.txType !== 'WITHDRAWAL'
-    ? initialValues.txType
-    : null
+  const keptCashType =
+    !isInvestmentTx &&
+    initialValues?.txType != null &&
+    initialValues.txType !== 'DEPOSIT' &&
+    initialValues.txType !== 'WITHDRAWAL'
+      ? initialValues.txType
+      : null
   const [cashAmount, setCashAmount] = useState(() =>
-    !isInvestmentTx && initialValues?.amount != null ? editableAmount(Math.abs(Number(initialValues.amount)), locale) : ''
+    !isInvestmentTx && initialValues?.amount != null
+      ? editableAmount(Math.abs(Number(initialValues.amount)), locale)
+      : '',
   )
 
   // Investment fields
-  const [investType, setInvestType] = useState<'BUY' | 'SELL'>(() => (isInvestmentTx ? (initialValues!.txType as 'BUY' | 'SELL') : 'BUY'))
+  const [investType, setInvestType] = useState<'BUY' | 'SELL'>(() =>
+    isInvestmentTx ? (initialValues!.txType as 'BUY' | 'SELL') : 'BUY',
+  )
   const [ticker, setTicker] = useState(() => (isInvestmentTx ? (initialValues?.ticker ?? '') : ''))
   const [name, setName] = useState(() => (isInvestmentTx ? (initialValues?.name ?? '') : ''))
-  const [quantity, setQuantity] = useState(() => (isInvestmentTx && initialValues?.quantity != null ? editableAmount(initialValues.quantity, locale) : ''))
-  const [pricePerUnit, setPricePerUnit] = useState(() => (isInvestmentTx && initialValues?.pricePerUnit != null ? editableAmount(initialValues.pricePerUnit, locale) : ''))
-  const [fees, setFees] = useState(() => (isInvestmentTx && initialValues?.fees != null ? editableAmount(initialValues.fees, locale) : ''))
+  const [quantity, setQuantity] = useState(() =>
+    isInvestmentTx && initialValues?.quantity != null
+      ? editableAmount(initialValues.quantity, locale)
+      : '',
+  )
+  const [pricePerUnit, setPricePerUnit] = useState(() =>
+    isInvestmentTx && initialValues?.pricePerUnit != null
+      ? editableAmount(initialValues.pricePerUnit, locale)
+      : '',
+  )
+  const [fees, setFees] = useState(() =>
+    isInvestmentTx && initialValues?.fees != null ? editableAmount(initialValues.fees, locale) : '',
+  )
 
   // Auto-fill the name from an existing holding when the ticker matches —
   // done in the change handler (not an effect) so it stays out of render.
@@ -120,7 +163,7 @@ function TransactionForm({ onOpenChange, accountId, accountType, onSubmit, isLoa
     setTicker(value)
     clearError('ticker')
     if (holdings && value) {
-      const match = holdings.find(h => h.ticker.toUpperCase() === value.toUpperCase())
+      const match = holdings.find((h) => h.ticker.toUpperCase() === value.toUpperCase())
       // The stored wording, not the readable one: this name is saved on the line.
       const stored = match?.registeredName ?? match?.name
       if (stored) setName(stored)
@@ -130,7 +173,7 @@ function TransactionForm({ onOpenChange, accountId, accountType, onSubmit, isLoa
   // The catalogue product drives both the ticker and the display name, and the unit the
   // quantity is counted in.
   function handleProductChange(value: string) {
-    const product = preciousMetals?.find(p => p.ticker === value)
+    const product = preciousMetals?.find((p) => p.ticker === value)
     setTicker(value)
     clearError('ticker')
     setName(product?.name ?? '')
@@ -140,28 +183,35 @@ function TransactionForm({ onOpenChange, accountId, accountType, onSubmit, isLoa
   // wins. One that is not in the catalogue at all stays visible as an extra option, so opening
   // the editor never silently blanks the field (the backend still refuses to save it).
   const catalogueTicker = ticker.trim().toUpperCase()
-  const selectedProduct = isPreciousMetals ? preciousMetals?.find(p => p.ticker === catalogueTicker) : undefined
+  const selectedProduct = isPreciousMetals
+    ? preciousMetals?.find((p) => p.ticker === catalogueTicker)
+    : undefined
   const productValue = selectedProduct?.ticker ?? ticker
-  const quantityLabel = selectedProduct?.unit === 'GRAM'
-    ? t('accounts.quantityGrams')
-    : selectedProduct?.unit === 'COIN'
-      ? t('accounts.quantityCoins')
-      : t('holdings.quantity')
+  const quantityLabel =
+    selectedProduct?.unit === 'GRAM'
+      ? t('accounts.quantityGrams')
+      : selectedProduct?.unit === 'COIN'
+        ? t('accounts.quantityCoins')
+        : t('holdings.quantity')
 
-  const total = quantity && pricePerUnit
-    ? parseAmount(quantity) * parseAmount(pricePerUnit)
-    : null
+  const total = quantity && pricePerUnit ? parseAmount(quantity) * parseAmount(pricePerUnit) : null
 
-  const products = useMemo<SelectorOptionType[]>(() => [
-    ...(preciousMetals ?? []).map(p => ({ value: p.ticker, label: p.name })),
-    ...(ticker.trim() !== '' && !selectedProduct ? [{ value: ticker, label: ticker }] : []),
-  ], [preciousMetals, selectedProduct, ticker])
+  const products = useMemo<SelectorOptionType[]>(
+    () => [
+      ...(preciousMetals ?? []).map((p) => ({ value: p.ticker, label: p.name })),
+      ...(ticker.trim() !== '' && !selectedProduct ? [{ value: ticker, label: ticker }] : []),
+    ],
+    [preciousMetals, selectedProduct, ticker],
+  )
 
-  const categoryChoices = useMemo<SelectorOptionType[]>(() => [
-    { value: NO_CATEGORY, label: t('budget.recurring.noCategory') },
-    { type: 'divider' },
-    ...categoryOptions(categories, t),
-  ], [categories, t])
+  const categoryChoices = useMemo<SelectorOptionType[]>(
+    () => [
+      { value: NO_CATEGORY, label: t('budget.recurring.noCategory') },
+      { type: 'divider' },
+      ...categoryOptions(categories, t),
+    ],
+    [categories, t],
+  )
 
   /** What the fields say is wrong, before anything is sent: the browser's own checks are off. */
   function validate(): FieldErrors {
@@ -169,18 +219,26 @@ function TransactionForm({ onOpenChange, accountId, accountType, onSubmit, isLoa
     if (!date) errors.date = t('accounts.transactionForm.dateRequired')
     if (isInvestment) {
       if (!ticker.trim()) {
-        errors.ticker = t(isPreciousMetals ? 'accounts.transactionForm.productRequired' : 'accounts.transactionForm.tickerRequired')
+        errors.ticker = t(
+          isPreciousMetals
+            ? 'accounts.transactionForm.productRequired'
+            : 'accounts.transactionForm.tickerRequired',
+        )
       }
       const qty = parseAmount(quantity)
       if (!Number.isFinite(qty) || qty <= 0) errors.quantity = t('holdings.quantityInvalid')
       const price = parseAmount(pricePerUnit)
-      if (!Number.isFinite(price) || price < 0) errors.price = t('accounts.transactionForm.priceInvalid')
+      if (!Number.isFinite(price) || price < 0)
+        errors.price = t('accounts.transactionForm.priceInvalid')
       // Empty fees are none; anything typed must read as a positive number.
-      if (fees.trim() !== '' && !(parseAmount(fees) >= 0)) errors.fees = t('accounts.transactionForm.feesInvalid')
+      if (fees.trim() !== '' && !(parseAmount(fees) >= 0))
+        errors.fees = t('accounts.transactionForm.feesInvalid')
     } else {
-      if (!description.trim()) errors.description = t('accounts.transactionForm.descriptionRequired')
+      if (!description.trim())
+        errors.description = t('accounts.transactionForm.descriptionRequired')
       const raw = parseAmount(cashAmount)
-      if (!Number.isFinite(raw) || raw === 0) errors.amount = t('accounts.transactionForm.amountInvalid')
+      if (!Number.isFinite(raw) || raw === 0)
+        errors.amount = t('accounts.transactionForm.amountInvalid')
     }
     return errors
   }
@@ -200,7 +258,7 @@ function TransactionForm({ onOpenChange, accountId, accountType, onSubmit, isLoa
       const normalizedName = name.trim()
       // Sign convention mirrors the backend TransactionAmountCalculator: fees add to a BUY's
       // cash outflow and reduce a SELL's proceeds, and fold into the PMP cost basis.
-      const amount = investType === 'BUY' ? -(qty * price + feeVal) : (qty * price - feeVal)
+      const amount = investType === 'BUY' ? -(qty * price + feeVal) : qty * price - feeVal
       data = {
         date,
         description: normalizedName || normalizedTicker,
@@ -219,9 +277,12 @@ function TransactionForm({ onOpenChange, accountId, accountType, onSubmit, isLoa
         date,
         description: description.trim(),
         amount,
-        txType: keptCashType && txDirection === initialDirection
-          ? keptCashType
-          : txDirection === 'deposit' ? 'DEPOSIT' : 'WITHDRAWAL',
+        txType:
+          keptCashType && txDirection === initialDirection
+            ? keptCashType
+            : txDirection === 'deposit'
+              ? 'DEPOSIT'
+              : 'WITHDRAWAL',
         categoryId: categoryId !== '' ? categoryId : undefined,
       }
     }
@@ -247,7 +308,7 @@ function TransactionForm({ onOpenChange, accountId, accountType, onSubmit, isLoa
         <SegmentedControl
           label={t('accounts.transactionForm.side')}
           value={investType}
-          onChange={value => setInvestType(value as 'BUY' | 'SELL')}
+          onChange={(value) => setInvestType(value as 'BUY' | 'SELL')}
           layout="fill"
         >
           <SegmentedControlItem value="BUY" label={t('accounts.buy')} />
@@ -257,7 +318,7 @@ function TransactionForm({ onOpenChange, accountId, accountType, onSubmit, isLoa
         <SegmentedControl
           label={t('accounts.transactionForm.direction')}
           value={txDirection}
-          onChange={value => setTxDirection(value as 'deposit' | 'withdrawal')}
+          onChange={(value) => setTxDirection(value as 'deposit' | 'withdrawal')}
           layout="fill"
         >
           <SegmentedControlItem value="deposit" label={t('accounts.deposit')} />
@@ -269,7 +330,10 @@ function TransactionForm({ onOpenChange, accountId, accountType, onSubmit, isLoa
         label={t('accounts.transactionDate')}
         // The state holds the local calendar day, already in the YYYY-MM-DD shape Astryx reads.
         value={(date || undefined) as ISODateString | undefined}
-        onChange={value => { setDate(value ?? ''); clearError('date') }}
+        onChange={(value) => {
+          setDate(value ?? '')
+          clearError('date')
+        }}
         status={errorStatus(fieldErrors.date)}
         width="100%"
       />
@@ -286,13 +350,25 @@ function TransactionForm({ onOpenChange, accountId, accountType, onSubmit, isLoa
                 value={productValue || undefined}
                 onChange={handleProductChange}
                 isLoading={!preciousMetals && !catalogueFailed}
-                placeholder={preciousMetals || catalogueFailed ? t('accounts.preciousMetalProductPlaceholder') : t('accounts.preciousMetalCatalogueLoading')}
-                status={catalogueFailed
-                  ? { type: 'error', message: t('accounts.preciousMetalCatalogueError') }
-                  : errorStatus(fieldErrors.ticker)}
+                placeholder={
+                  preciousMetals || catalogueFailed
+                    ? t('accounts.preciousMetalProductPlaceholder')
+                    : t('accounts.preciousMetalCatalogueLoading')
+                }
+                status={
+                  catalogueFailed
+                    ? { type: 'error', message: t('accounts.preciousMetalCatalogueError') }
+                    : errorStatus(fieldErrors.ticker)
+                }
               />
               {catalogueFailed && (
-                <Button label={t('common.retry')} variant="secondary" size="sm" onClick={() => void retryCatalogue()} className="picsou-touch-hit" />
+                <Button
+                  label={t('common.retry')}
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => void retryCatalogue()}
+                  className="picsou-touch-hit"
+                />
               )}
             </div>
           ) : (
@@ -320,20 +396,29 @@ function TransactionForm({ onOpenChange, accountId, accountType, onSubmit, isLoa
             <PrivateAmountField
               label={quantityLabel}
               value={quantity}
-              onChange={value => { setQuantity(value); clearError('quantity') }}
+              onChange={(value) => {
+                setQuantity(value)
+                clearError('quantity')
+              }}
               status={errorStatus(fieldErrors.quantity)}
             />
             <NumericField
               label={t('holdings.unitPrice')}
               value={pricePerUnit}
-              onChange={value => { setPricePerUnit(value); clearError('price') }}
+              onChange={(value) => {
+                setPricePerUnit(value)
+                clearError('price')
+              }}
               status={errorStatus(fieldErrors.price)}
             />
           </div>
           <PrivateAmountField
             label={t('accounts.fees')}
             value={fees}
-            onChange={value => { setFees(value); clearError('fees') }}
+            onChange={(value) => {
+              setFees(value)
+              clearError('fees')
+            }}
             isOptional
             status={errorStatus(fieldErrors.fees)}
           />
@@ -350,14 +435,20 @@ function TransactionForm({ onOpenChange, accountId, accountType, onSubmit, isLoa
           <TextInput
             label={t('accounts.description')}
             value={description}
-            onChange={value => { setDescription(value); clearError('description') }}
+            onChange={(value) => {
+              setDescription(value)
+              clearError('description')
+            }}
             autoComplete="off"
             status={errorStatus(fieldErrors.description)}
           />
           <PrivateAmountField
             label={t('accounts.amount')}
             value={cashAmount}
-            onChange={value => { setCashAmount(value); clearError('amount') }}
+            onChange={(value) => {
+              setCashAmount(value)
+              clearError('amount')
+            }}
             status={errorStatus(fieldErrors.amount)}
           />
           <Selector
@@ -370,7 +461,7 @@ function TransactionForm({ onOpenChange, accountId, accountType, onSubmit, isLoa
             emptySearchText={t('common.noResults')}
             options={categoryChoices}
             value={categoryId === '' ? NO_CATEGORY : String(categoryId)}
-            onChange={value => setCategoryId(value === NO_CATEGORY ? '' : Number(value))}
+            onChange={(value) => setCategoryId(value === NO_CATEGORY ? '' : Number(value))}
           />
         </>
       )}

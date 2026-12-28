@@ -39,7 +39,7 @@ trusted for EUR valuation.
 - Reuses: `OpenFigiIsinConverter` (ISIN→ticker), `HoldingDedup` (VWAP), `CryptoEncryption`,
   `AccountService.liveBalanceEur` (net-worth valuation), `SchedulerService` (daily auto-sync)
 - `frontend/src/components/sync/IbkrFlexGuide.tsx` — collapsible Flex Query setup guide shown under the panel, connected or not (`sync.ibkr.guide.*`): the sections and fields the sync reads, the Last Business Day period without day-by-day breakout.
-- `frontend/src/components/sync/IbkrPanel.tsx` — **source of truth** for the IBKR connection UI (token + query id form → connect, status card, sync/disconnect, ConfirmDialog); `sync.ibkr.*` i18n keys in all four locales. Accepts optional `onConnected?: () => void` called on successful connect.
+- `frontend/src/components/sync/IbkrPanel.tsx` — **source of truth** for the IBKR connection UI (token + query id form → connect, status card, sync/disconnect, ConfirmDialog); `sync.ibkr.*` i18n keys in both locales. Accepts optional `onConnected?: () => void` called on successful connect.
 - `frontend/src/pages/sync/IbkrTab.tsx` — one-line re-export: `export { IbkrPanel as IbkrTab }`. `SyncPage` imports unchanged; `onConnected` is left `undefined` on the Sync tab (no-op).
 - `frontend/src/components/shared/AddAccountModal.tsx` — imports `IbkrPanel`, exposes it via `ADD_ACCOUNT_SOURCES` (derived from `frontend/src/features/sync/connector-catalog.ts`) between DEGIRO and Amundi; `IbkrPanel onConnected={handleDone}` closes the modal on successful connect.
 
@@ -283,7 +283,7 @@ See the [ADR](../decisions/2026-07-19-ibkr-flex-web-service.md) for the full API
 
 - Related ADR: [Flex Web Service for IBKR](../decisions/2026-07-19-ibkr-flex-web-service.md)
 - IBKR Flex attribute reference: [csingley/ibflex](https://github.com/csingley/ibflex)
-- **Frontend:** `IbkrPanel.tsx` is the single source of truth for the IBKR connection UI — shared between the Sync page tab (`IbkrTab` = one-line re-export) and the Add account modal (step `'ibkr'`). `sync.ibkr.*` keys in fr/en/de/es, `addAccount.desc.ibkr` in all four locales. Verified by typecheck, ESLint, `IbkrTab.test.tsx`, `AddAccountModal.test.tsx` (IBKR wizard flow), and a Playwright spec (`e2e/ibkr-add-account.spec.ts`).
+- **Frontend:** `IbkrPanel.tsx` is the single source of truth for the IBKR connection UI — shared between the Sync page tab (`IbkrTab` = one-line re-export) and the Add account modal (step `'ibkr'`). `sync.ibkr.*` keys in fr/en/de/es, `addAccount.desc.ibkr` in both locales. Verified by typecheck, ESLint, `IbkrTab.test.tsx`, `AddAccountModal.test.tsx` (IBKR wizard flow), and a Playwright spec (`e2e/ibkr-add-account.spec.ts`).
 - **Deliberately skipped:** the `SetupService.INTEGRATIONS` / `IntegrationsService` registry
   entry (`"ibkr"`). The Sync-page tab is not gated on it (like the TR/Finary tabs), and
   adding it would surface an unlabeled toggle in the setup wizard.

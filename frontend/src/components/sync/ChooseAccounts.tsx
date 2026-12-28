@@ -58,8 +58,14 @@ export function ChooseAccounts({ ids, onDone }: ChooseAccountsProps) {
     // Fills what holds it, so the button sits at the foot of a fixed-height dialog.
     <div className="flex flex-1 flex-col gap-4">
       {accounts === null ? (
-        <div role="status" aria-label={t('addAccount.chooseAccounts.looking')} className="flex flex-col gap-3">
-          <Text type="supporting" color="secondary">{t('addAccount.chooseAccounts.looking')}</Text>
+        <div
+          role="status"
+          aria-label={t('addAccount.chooseAccounts.looking')}
+          className="flex flex-col gap-3"
+        >
+          <Text type="supporting" color="secondary">
+            {t('addAccount.chooseAccounts.looking')}
+          </Text>
           <Skeleton height={48} />
           <Skeleton height={48} />
         </div>
@@ -78,7 +84,8 @@ export function ChooseAccounts({ ids, onDone }: ChooseAccountsProps) {
                 // ("Compte chèques" at two banks); the balance in the account's own currency.
                 description={
                   <span>
-                    {t(accountTypeLabelKey(account.type))} · {money.amount(account.currentBalance, account.currency)}
+                    {t(accountTypeLabelKey(account.type))} ·{' '}
+                    {money.amount(account.currentBalance, account.currency)}
                   </span>
                 }
                 endContent={

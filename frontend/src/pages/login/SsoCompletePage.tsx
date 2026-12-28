@@ -17,7 +17,7 @@ export function SsoCompletePage() {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const queryClient = useQueryClient()
-  const login = useAuthStore(s => s.login)
+  const login = useAuthStore((s) => s.login)
   const started = useRef(false)
   const target = safeRedirect(searchParams.get('redirect'))
 
@@ -30,13 +30,13 @@ export function SsoCompletePage() {
         login(user)
         // replace(): Back must not return to this spent progress screen.
         if (isOAuthAuthorizeRedirect(target)) window.location.replace(target)
-        else navigate(target, { replace: true })
+        else void navigate(target, { replace: true })
       },
       () => {
         // A stale "signed in" flag would make /login bounce to "/" and hide the error.
         useAuthStore.getState().logout()
         const keepTarget = target === '/' ? '' : `&redirect=${encodeURIComponent(target)}`
-        navigate(`/login?ssoError=SESSION_EXPIRED${keepTarget}`, { replace: true })
+        void navigate(`/login?ssoError=SESSION_EXPIRED${keepTarget}`, { replace: true })
       },
     )
   }, [queryClient, login, navigate, target])

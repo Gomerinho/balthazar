@@ -10,7 +10,10 @@ export type Arrival<A> =
   | { kind: 'linked' }
   | { kind: 'resume'; action: A }
 
-function readArrival<A>(params: URLSearchParams, parseResume: (value: string | null) => A | null): Arrival<A> {
+function readArrival<A>(
+  params: URLSearchParams,
+  parseResume: (value: string | null) => A | null,
+): Arrival<A> {
   const code = params.get('ssoError')
   // A refused round trip never resumes the action it was meant to unlock.
   if (code) return { kind: 'ssoError', code }
@@ -30,11 +33,14 @@ export function useReturnArrival<A>(parseResume: (value: string | null) => A | n
   const [arrival] = useState(() => readArrival(searchParams, parseResume))
 
   useEffect(() => {
-    if (!RETURN_PARAMS.some(name => searchParams.has(name))) return
-    setSearchParams(params => {
-      RETURN_PARAMS.forEach(name => params.delete(name))
-      return params
-    }, { replace: true })
+    if (!RETURN_PARAMS.some((name) => searchParams.has(name))) return
+    setSearchParams(
+      (params) => {
+        RETURN_PARAMS.forEach((name) => params.delete(name))
+        return params
+      },
+      { replace: true },
+    )
   }, [searchParams, setSearchParams])
 
   return arrival

@@ -20,10 +20,11 @@ pub async fn run(state: &AppState) -> anyhow::Result<()> {
     if !state.config.admin_recovery_enabled {
         return Ok(());
     }
-    let admins: Vec<(i64, String)> =
-        crate::db::query_as("SELECT id, username FROM app_user WHERE role = 'ADMIN' ORDER BY id")
-            .fetch_all(&state.db)
-            .await?;
+    let admins: Vec<(i64, String)> = crate::db::query_as(crate::db::sql!(
+        "SELECT id, username FROM app_user WHERE role = 'ADMIN' ORDER BY id"
+    ))
+    .fetch_all(&state.db)
+    .await?;
     if admins.is_empty() {
         tracing::warn!("ADMIN_RECOVERY_ENABLED=true but no ADMIN user exists yet — skipping.");
         return Ok(());
@@ -36,8 +37,8 @@ pub async fn run(state: &AppState) -> anyhow::Result<()> {
     for (id, username) in admins {
         let token = generate_token();
         crate::db::query(
-            "UPDATE app_user SET activation_token = $2, activation_token_expires = $3, is_activated = false, \
-             token_version = token_version + 1, updated_at = $4 WHERE id = $1",
+            crate::db::sql!("UPDATE app_user SET activation_token = $2, activation_token_expires = $3, is_activated = false, \
+             token_version = token_version + 1, updated_at = $4 WHERE id = $1"),
         )
         .bind(id)
         .bind(&token)
@@ -59,7 +60,7 @@ pub async fn run(state: &AppState) -> anyhow::Result<()> {
         tracing::warn!("");
         // Not a request: the audit row has no address and no user agent.
         if let Err(e) = crate::db::query(
-            "INSERT INTO setup_audit (event, actor_username, ip, user_agent, details, at) VALUES ($1, $2, NULL, NULL, $3, $4)",
+            crate::db::sql!("INSERT INTO setup_audit (event, actor_username, ip, user_agent, details, at) VALUES ($1, $2, NULL, NULL, $3, $4)"),
         )
         .bind("admin.recovery.token-generated")
         .bind(&username)

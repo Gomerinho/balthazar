@@ -261,8 +261,13 @@ export const sidecarProviders = {
     queryKey: syncKeys.corum(),
     refreshOnSuccess: PORTFOLIO_VIEWS,
     getStatus: () => corumApi.getStatus(),
-    initiate: async ({ login, password, remember }: LoginCredentials & { remember?: boolean }):
-      Promise<CorumSessionStatus & CorumAuthInitResponse> => ({
+    initiate: async ({
+      login,
+      password,
+      remember,
+    }: LoginCredentials & { remember?: boolean }): Promise<
+      CorumSessionStatus & CorumAuthInitResponse
+    > => ({
       ...(await corumApi.authenticate(login, password, remember === true)),
       processId: null,
       mfaRequired: false as const,
@@ -299,8 +304,10 @@ export const sidecarProviders = {
     queryKey: syncKeys.premiereBrique(),
     refreshOnSuccess: ACCOUNT_VIEWS,
     getStatus: () => premiereBriqueApi.getStatus(),
-    initiate: async ({ login, password }: LoginCredentials):
-      Promise<PremiereBriqueSessionStatus & CorumAuthInitResponse> => ({
+    initiate: async ({
+      login,
+      password,
+    }: LoginCredentials): Promise<PremiereBriqueSessionStatus & CorumAuthInitResponse> => ({
       ...(await premiereBriqueApi.authenticate(login, password)),
       processId: null,
       mfaRequired: false as const,
@@ -347,6 +354,7 @@ interface PanelProviderEntry extends SidecarProviderEntry {
 }
 
 // Fails to compile when a panel provider's entry stops returning the shapes the panel casts to.
+// oxlint-disable-next-line typescript/no-meaningless-void-operator -- a compile-time check with no runtime use
 void (sidecarProviders satisfies Record<PanelProviderId, PanelProviderEntry>)
 
 /** Ids whose entry defines `K` (`initiate` and `reconnect` are optional). */
@@ -354,9 +362,19 @@ export type ProviderIdWith<K extends string> = {
   [I in SidecarProviderId]: K extends keyof Providers[I] ? I : never
 }[SidecarProviderId]
 
-export type ProviderStatus<I extends SidecarProviderId> = Awaited<ReturnType<Providers[I]['getStatus']>>
+export type ProviderStatus<I extends SidecarProviderId> = Awaited<
+  ReturnType<Providers[I]['getStatus']>
+>
 
-export type ProviderInitiateVars<I extends ProviderIdWith<'initiate'>> = Parameters<Providers[I]['initiate']>[0]
-export type ProviderInitiateResult<I extends ProviderIdWith<'initiate'>> = Awaited<ReturnType<Providers[I]['initiate']>>
-export type ProviderCompleteVars<I extends SidecarProviderId> = Parameters<Providers[I]['complete']>[0]
-export type ProviderCompleteResult<I extends SidecarProviderId> = Awaited<ReturnType<Providers[I]['complete']>>
+export type ProviderInitiateVars<I extends ProviderIdWith<'initiate'>> = Parameters<
+  Providers[I]['initiate']
+>[0]
+export type ProviderInitiateResult<I extends ProviderIdWith<'initiate'>> = Awaited<
+  ReturnType<Providers[I]['initiate']>
+>
+export type ProviderCompleteVars<I extends SidecarProviderId> = Parameters<
+  Providers[I]['complete']
+>[0]
+export type ProviderCompleteResult<I extends SidecarProviderId> = Awaited<
+  ReturnType<Providers[I]['complete']>
+>

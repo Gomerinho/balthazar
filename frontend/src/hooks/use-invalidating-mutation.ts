@@ -1,10 +1,19 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { managedMemberId } from '@/lib/managed-member'
-import type { DefaultError, MutationFunction, QueryKey, UseMutationOptions, UseMutationResult } from '@tanstack/react-query'
+import type {
+  DefaultError,
+  MutationFunction,
+  QueryKey,
+  UseMutationOptions,
+  UseMutationResult,
+} from '@tanstack/react-query'
 
 type Keys = readonly QueryKey[]
 
-type BaseOptions<TData, TVars> = Omit<UseMutationOptions<TData, DefaultError, TVars>, 'mutationFn'> & {
+type BaseOptions<TData, TVars> = Omit<
+  UseMutationOptions<TData, DefaultError, TVars>,
+  'mutationFn'
+> & {
   mutationFn: (variables: TVars) => Promise<TData>
   /**
    * Hold the mutation open until the invalidated queries have refetched, so
@@ -58,7 +67,9 @@ export function useInvalidatingMutation<TData = unknown, TVars = void>(
     ...rest
   } = options as Omit<OnSuccessOptions<TData, TVars>, 'when'> & { when?: 'success' | 'settled' }
   if (when === 'settled' && typeof invalidates === 'function') {
-    throw new Error("useInvalidatingMutation: with when: 'settled', invalidates must be a list of keys")
+    throw new Error(
+      "useInvalidatingMutation: with when: 'settled', invalidates must be a list of keys",
+    )
   }
 
   const refresh = (own: unknown, keys: Keys) => {
@@ -81,7 +92,10 @@ export function useInvalidatingMutation<TData = unknown, TVars = void>(
     onSuccess: (data, variables, ...tail) => {
       const own = onSuccess?.(data, variables, ...tail)
       if (when === 'settled') return own
-      return refresh(own, typeof invalidates === 'function' ? invalidates(data, variables) : invalidates)
+      return refresh(
+        own,
+        typeof invalidates === 'function' ? invalidates(data, variables) : invalidates,
+      )
     },
     onSettled: (data, error, variables, ...tail) => {
       const own = onSettled?.(data, error, variables, ...tail)

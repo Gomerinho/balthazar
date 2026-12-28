@@ -26,13 +26,18 @@ export function SetupStepIntro() {
         <>
           <HelloGreeting onFinish={() => setPhase('content')} />
           <div className="mt-2 flex justify-center">
-            <Button label={t('setup.intro.skip')} variant="ghost" size="sm" onClick={() => setPhase('content')} />
+            <Button
+              label={t('setup.intro.skip')}
+              variant="ghost"
+              size="sm"
+              onClick={() => setPhase('content')}
+            />
           </div>
         </>
       ) : (
-        <div className="flex animate-hello-in flex-col items-center gap-8 text-center">
+        <div className="animate-hello-in flex flex-col items-center gap-8 text-center">
           <div className="flex flex-col gap-3">
-            <h1 className="text-4xl font-semibold leading-[1.08] tracking-tight text-balance sm:text-5xl">
+            <h1 className="text-4xl leading-[1.08] font-semibold tracking-tight text-balance sm:text-5xl">
               {t('setup.intro.title')}
             </h1>
             <p className="mx-auto max-w-lg text-base leading-relaxed text-pretty text-muted-foreground sm:text-lg">
@@ -45,7 +50,9 @@ export function SetupStepIntro() {
               variant="primary"
               size="lg"
               className="min-w-44"
-              onClick={() => navigate(setupStatus?.state === 'IN_PROGRESS' ? '/setup/security' : '/setup/admin')}
+              onClick={() =>
+                navigate(setupStatus?.state === 'IN_PROGRESS' ? '/setup/security' : '/setup/admin')
+              }
             />
             <ImportArchiveEntry />
           </div>

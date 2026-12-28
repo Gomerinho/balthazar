@@ -1,1 +1,1 @@
-export { NatixisPanel as NatixisTab } from "@/components/sync/NatixisPanel"
+export { NatixisPanel as NatixisTab } from '@/components/sync/NatixisPanel'

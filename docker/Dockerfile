@@ -4,10 +4,7 @@
 # ============================================================
 
 # ---------- Stage 1: Build frontend ----------
-# Static assets are the same on every architecture, so both build stages run
-# natively on the builder instead of once per target platform under emulation.
-# 1.4.5-alpine, multi-arch index.
-FROM --platform=$BUILDPLATFORM oven/bun:1.5-alpine@sha256:7e147893b5d516a55e86dddb9e2613c9ff255533f43d88ae870f5fc86e897645 AS frontend-build
+FROM oven/bun:1.5-alpine@sha256:7e147893b5d516a55e86dddb9e2613c9ff255533f43d88ae870f5fc86e897645 AS frontend-build
 
 WORKDIR /build/frontend
 
@@ -15,67 +12,42 @@ COPY frontend/package.json frontend/bun.lock ./
 RUN bun install --frozen-lockfile
 
 # Declared after the install: a new version must not invalidate the dependency layer.
-ARG VITE_DEMO_MODE=false
 ARG APP_VERSION=dev
-ENV VITE_DEMO_MODE=$VITE_DEMO_MODE
 ENV VITE_APP_VERSION=$APP_VERSION
 
 COPY frontend/ .
 RUN bun run build
 
 # ---------- Stage 2: Build backend ----------
-# Cross-compiled on the builder for the target architecture: rustc under emulation
-# would take most of an hour. The runtime stage's Debian release, so glibc matches.
-FROM --platform=$BUILDPLATFORM rust:1.100-bookworm@sha256:ee8a3230f0354f37138a93947f3e75893448215e160623e125340aa2da114b1d AS backend-build
-
-ARG TARGETARCH
-SHELL ["/bin/bash", "-o", "pipefail", "-c"]
-# The cross toolchain is the one of the pinned image's Debian release: no version to pin apart.
-# hadolint ignore=DL3008
-RUN case "$TARGETARCH" in \
-      amd64) triple=x86_64-unknown-linux-gnu; gnu=x86_64-linux-gnu ;; \
-      arm64) triple=aarch64-unknown-linux-gnu; gnu=aarch64-linux-gnu ;; \
-      *) echo "unsupported architecture: $TARGETARCH" >&2; exit 1 ;; \
-    esac \
-    && if [ "$(dpkg --print-architecture)" != "$TARGETARCH" ]; then \
-      apt-get update \
-      && apt-get install -y --no-install-recommends "gcc-${gnu//_/-}" "libc6-dev-$TARGETARCH-cross" \
-      && rm -rf /var/lib/apt/lists/*; \
-    fi \
-    && rustup target add "$triple" \
-    && printf 'export CARGO_BUILD_TARGET=%s CARGO_TARGET_%s_LINKER=%s-gcc CC_%s=%s-gcc\n' \
-      "$triple" "$(tr '[:lower:]-' '[:upper:]_' <<< "$triple")" "$gnu" "${triple//-/_}" "$gnu" > /cross.env
+# The runtime stage's Debian release, so glibc matches.
+FROM rust:1.100-bookworm@sha256:ee8a3230f0354f37138a93947f3e75893448215e160623e125340aa2da114b1d AS backend-build
 
 WORKDIR /build/backend-rs
 
 # The dependencies compile in their own layer, from the manifests and empty stand-ins for the
 # sources: a source change then rebuilds the picsou crate alone. `cargo clean` drops what the
 # stand-ins built: cargo keeps it when the real sources are older, and ships an empty binary.
-# It needs --target (it ignores CARGO_BUILD_TARGET), and the layer fails if the binary survives.
+# The layer fails if the binary survives.
 COPY backend-rs/Cargo.toml backend-rs/Cargo.lock ./
 COPY backend-rs/macros/ macros/
-# hadolint ignore=SC1091
-RUN mkdir -p src \
-    && echo 'fn main() {}' > src/main.rs \
+# The sql! macro compiles this one file of the backend.
+COPY backend-rs/src/db/sqlite/dialect.rs src/db/sqlite/dialect.rs
+RUN echo 'fn main() {}' > src/main.rs \
     && touch src/lib.rs \
-    && . /cross.env \
     && cargo build --release --locked --bin picsou \
-    && cargo clean --release --package picsou --target "$CARGO_BUILD_TARGET" \
-    && [ ! -e "target/$CARGO_BUILD_TARGET/release/picsou" ] \
+    && cargo clean --release --package picsou \
+    && [ ! -e "target/release/picsou" ] \
     && rm -r src
 
 # Only the binary stays in the layer: a build that exports its cache uploads it each time.
 COPY backend-rs/ .
-# hadolint ignore=SC1091
-RUN . /cross.env \
-    && cargo build --release --locked --bin picsou \
-    && cp "target/$CARGO_BUILD_TARGET/release/picsou" /picsou \
+RUN cargo build --release --locked --bin picsou \
+    && cp "target/release/picsou" /picsou \
     && rm -r target
 
 # ---------- Stage 3: Runtime ----------
 # One non-root process: the Rust backend serves the SPA and the API on 8080 and is PID 1.
-# A shell and coreutils stay: Compose's data-permissions service runs chown in this image,
-# and docker/deploy.sh backs up and rehearses the database with it.
+# A shell and coreutils stay: Compose's data-permissions service runs chown in this image.
 FROM debian:bookworm-slim@sha256:8fc23199a66929a35c183c2592c022cd5a99f07fd512fc0e1b9cee4b7329fe2c
 
 RUN groupadd --gid 1000 picsou \
@@ -92,7 +64,6 @@ ENV SPA_LOCATION=/app/spa
 
 # The app generates and persists its secrets here on first start (SecretBootstrap).
 # A folder, not a secret.
-# hadolint ignore=DL3064
 ENV PICSOU_SECRETS_DIR=/data/.secrets
 
 # Sync at startup stays off unless the operator turns it on.

@@ -252,11 +252,12 @@ async fn insert_default<'e>(
 pub async fn ensure_seeded(db: &Db, member_id: i64, now: DateTime<Utc>) -> sqlx::Result<()> {
     // Almost every call finds the categories already there: answer it on a read connection, so a
     // plain category read never waits behind SQLite's single writer (a sync, an import).
-    let exists: bool =
-        crate::db::query_scalar("SELECT EXISTS(SELECT 1 FROM category WHERE member_id = $1)")
-            .bind(member_id)
-            .fetch_one(db)
-            .await?;
+    let exists: bool = crate::db::query_scalar(crate::db::sql!(
+        "SELECT EXISTS(SELECT 1 FROM category WHERE member_id = $1)"
+    ))
+    .bind(member_id)
+    .fetch_one(db)
+    .await?;
     if exists {
         return Ok(());
     }
@@ -283,15 +284,18 @@ async fn seed_if_empty(
 ) -> sqlx::Result<()> {
     // Serializes two first reads of the same new member on PostgreSQL, which would otherwise both
     // see no category and collide on (member_id, slug). SQLite already has a single writer.
-    crate::db::query("SELECT id FROM family_member WHERE id = $1 FOR UPDATE")
-        .bind(member_id)
-        .execute(&mut *conn)
-        .await?;
-    let exists: bool =
-        crate::db::query_scalar("SELECT EXISTS(SELECT 1 FROM category WHERE member_id = $1)")
-            .bind(member_id)
-            .fetch_one(&mut *conn)
-            .await?;
+    crate::db::query(crate::db::sql!(
+        "SELECT id FROM family_member WHERE id = $1 FOR UPDATE"
+    ))
+    .bind(member_id)
+    .execute(&mut *conn)
+    .await?;
+    let exists: bool = crate::db::query_scalar(crate::db::sql!(
+        "SELECT EXISTS(SELECT 1 FROM category WHERE member_id = $1)"
+    ))
+    .bind(member_id)
+    .fetch_one(&mut *conn)
+    .await?;
     if !exists {
         for (order, d) in (0..).zip(DEFAULTS) {
             insert_default(&mut *conn, member_id, d, order, now).await?;
@@ -362,10 +366,10 @@ pub async fn rules_of_member<'e>(
     db: impl DbExec<'e>,
     member_id: i64,
 ) -> sqlx::Result<Vec<CategorizationRule>> {
-    crate::db::query_as(
+    crate::db::query_as(crate::db::sql!(
         "SELECT id, member_id, match_type, pattern, category_id, priority, source, created_at \
-         FROM categorization_rule WHERE member_id = $1 ORDER BY priority DESC, id",
-    )
+         FROM categorization_rule WHERE member_id = $1 ORDER BY priority DESC, id"
+    ))
     .bind(member_id)
     .fetch_all(db)
     .await
@@ -377,8 +381,8 @@ pub async fn budget_settings_of_member<'e>(
     member_id: i64,
 ) -> sqlx::Result<Option<BudgetSettings>> {
     crate::db::query_as(
-        "SELECT id, member_id, cycle_start_day, logo_fetch_enabled, ai_categorization_enabled, ai_mode, \
-         ai_confidence_threshold, updated_at FROM budget_settings WHERE member_id = $1",
+        crate::db::sql!("SELECT id, member_id, cycle_start_day, logo_fetch_enabled, ai_categorization_enabled, ai_mode, \
+         ai_confidence_threshold, updated_at FROM budget_settings WHERE member_id = $1"),
     )
     .bind(member_id)
     .fetch_optional(db)

@@ -26,7 +26,10 @@ interface ImportTransactionsModalProps {
 }
 
 type MappingField = keyof ColumnMappingDto
-const MAPPING_FIELDS: Record<Exclude<TransactionImportMode, 'FINARY_CRYPTO'>, { key: MappingField; optional: boolean }[]> = {
+const MAPPING_FIELDS: Record<
+  Exclude<TransactionImportMode, 'FINARY_CRYPTO'>,
+  { key: MappingField; optional: boolean }[]
+> = {
   TRADES: [
     { key: 'date', optional: false },
     { key: 'side', optional: true },
@@ -57,7 +60,11 @@ const DATE_FORMATS = ['yyyy-MM-dd', 'dd/MM/yyyy', 'MM/dd/yyyy', 'dd.MM.yyyy', 'd
 /** One line of the file's sample, keyed for the Table. */
 type SampleRow = { key: string; cells: string[] }
 
-export function ImportTransactionsModal({ open, onOpenChange, accountId }: ImportTransactionsModalProps) {
+export function ImportTransactionsModal({
+  open,
+  onOpenChange,
+  accountId,
+}: ImportTransactionsModalProps) {
   return (
     <Dialog isOpen={open} onOpenChange={onOpenChange} width={720} padding={6} purpose="form">
       {/* Mounted per opening: each import starts again from the file. */}
@@ -70,7 +77,13 @@ export function ImportTransactionsModal({ open, onOpenChange, accountId }: Impor
  * Three steps in one dialog: the file, how to read it, then what was imported. Each returns the
  * same DialogLayout, so the dialog keeps its frame and only the content and actions change.
  */
-function ImportWizard({ accountId, onOpenChange }: { accountId: number; onOpenChange: (o: boolean) => void }) {
+function ImportWizard({
+  accountId,
+  onOpenChange,
+}: {
+  accountId: number
+  onOpenChange: (o: boolean) => void
+}) {
   const { t } = useTranslation()
   const [file, setFile] = useState<File | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -123,18 +136,29 @@ function ImportWizard({ accountId, onOpenChange }: { accountId: number; onOpenCh
   }
 
   const columns = useMemo(() => preview?.detectedColumns ?? [], [preview])
-  const columnOptions = useMemo<SelectorOptionType[]>(() => [
-    { value: NO_COLUMN, label: t('import.none') },
-    { type: 'divider' },
-    ...columns.map((c, i) => ({ value: String(i), label: c })),
-  ], [columns, t])
-  const sampleColumns = useMemo<TableColumn<SampleRow>[]>(() => columns.map((c, i) => ({
-    key: String(i),
-    header: c,
-    // Wide enough for a whole date or amount; a long label is cut, and the row scrolls.
-    width: proportional(1, { minWidth: 120 }),
-    renderCell: (row: SampleRow) => <Text type="supporting" color="secondary">{row.cells[i] ?? ''}</Text>,
-  })), [columns])
+  const columnOptions = useMemo<SelectorOptionType[]>(
+    () => [
+      { value: NO_COLUMN, label: t('import.none') },
+      { type: 'divider' },
+      ...columns.map((c, i) => ({ value: String(i), label: c })),
+    ],
+    [columns, t],
+  )
+  const sampleColumns = useMemo<TableColumn<SampleRow>[]>(
+    () =>
+      columns.map((c, i) => ({
+        key: String(i),
+        header: c,
+        // Wide enough for a whole date or amount; a long label is cut, and the row scrolls.
+        width: proportional(1, { minWidth: 120 }),
+        renderCell: (row: SampleRow) => (
+          <Text type="supporting" color="secondary">
+            {row.cells[i] ?? ''}
+          </Text>
+        ),
+      })),
+    [columns],
+  )
   const sampleRows = useMemo<SampleRow[]>(
     () => (preview?.sampleRows ?? []).map((cells, i) => ({ key: String(i), cells })),
     [preview],
@@ -149,23 +173,37 @@ function ImportWizard({ accountId, onOpenChange }: { accountId: number; onOpenCh
         onClose={close}
         footer={
           <DialogActions>
-            <Button label={t('common.done')} variant="primary" onClick={close} className="picsou-touch-hit" />
+            <Button
+              label={t('common.done')}
+              variant="primary"
+              onClick={close}
+              className="picsou-touch-hit"
+            />
           </DialogActions>
         }
       >
         <Banner
           status="success"
           title={t('import.rowsImported', { count: result.imported })}
-          description={result.duplicates > 0 ? t('import.rowsDuplicate', { count: result.duplicates }) : undefined}
+          description={
+            result.duplicates > 0
+              ? t('import.rowsDuplicate', { count: result.duplicates })
+              : undefined
+          }
         />
         {result.skipped > 0 && (
           // Not collapsible: the rows and their reason are what the member reads this for.
-          <Banner status="warning" title={t('import.rowsSkipped', { count: result.skipped })} collapsible={false}>
+          <Banner
+            status="warning"
+            title={t('import.rowsSkipped', { count: result.skipped })}
+            collapsible={false}
+          >
             <ul className="max-h-40 space-y-1 overflow-y-auto">
               {result.errors.map((e, i) => (
                 <li key={i}>
                   <Text type="supporting">
-                    {t('common.labelColon', { label: t('import.rowLabel', { row: e.rowNumber }) })} {e.message}
+                    {t('common.labelColon', { label: t('import.rowLabel', { row: e.rowNumber }) })}{' '}
+                    {e.message}
                   </Text>
                 </li>
               ))}
@@ -185,7 +223,12 @@ function ImportWizard({ accountId, onOpenChange }: { accountId: number; onOpenCh
         onClose={close}
         footer={
           <DialogActions>
-            <Button label={t('common.cancel')} variant="secondary" onClick={close} className="picsou-touch-hit" />
+            <Button
+              label={t('common.cancel')}
+              variant="secondary"
+              onClick={close}
+              className="picsou-touch-hit"
+            />
           </DialogActions>
         }
       >
@@ -195,7 +238,9 @@ function ImportWizard({ accountId, onOpenChange }: { accountId: number; onOpenCh
           mode="dropzone"
           accept=".csv,text/csv"
           value={file}
-          onChange={(chosen) => void handleFile(Array.isArray(chosen) ? (chosen[0] ?? null) : chosen)}
+          onChange={(chosen) =>
+            void handleFile(Array.isArray(chosen) ? (chosen[0] ?? null) : chosen)
+          }
           placeholder={t('import.uploadHint')}
           isLoading={previewMutation.isPending}
           status={error ? { type: 'error', message: error } : undefined}
@@ -206,10 +251,14 @@ function ImportWizard({ accountId, onOpenChange }: { accountId: number; onOpenCh
 
   // --- Step 2: how to read it ---
   const mode = preview.mode
-  const missingAmount = mode === 'CASH' && mapping != null
-    && mapping.amount == null && mapping.debit == null && mapping.credit == null
+  const missingAmount =
+    mode === 'CASH' &&
+    mapping != null &&
+    mapping.amount == null &&
+    mapping.debit == null &&
+    mapping.credit == null
   const setField = (key: MappingField, value: string) =>
-    setMapping(m => (m ? { ...m, [key]: value === NO_COLUMN ? null : Number(value) } : m))
+    setMapping((m) => (m ? { ...m, [key]: value === NO_COLUMN ? null : Number(value) } : m))
 
   return (
     <DialogLayout
@@ -223,7 +272,12 @@ function ImportWizard({ accountId, onOpenChange }: { accountId: number; onOpenCh
           <Button
             label={t('import.back')}
             variant="secondary"
-            onClick={() => { setPreview(null); setFile(null); setError(null); setAttempted(false) }}
+            onClick={() => {
+              setPreview(null)
+              setFile(null)
+              setError(null)
+              setAttempted(false)
+            }}
             className="picsou-touch-hit"
           />
           <Button
@@ -241,7 +295,9 @@ function ImportWizard({ accountId, onOpenChange }: { accountId: number; onOpenCh
       ) : (
         <>
           <section aria-labelledby="import-options" className="flex flex-col gap-3">
-            <Text id="import-options" weight="semibold">{t('import.options')}</Text>
+            <Text id="import-options" weight="semibold">
+              {t('import.options')}
+            </Text>
             <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-3">
               <Selector
                 label={t('import.delimiter')}
@@ -253,7 +309,7 @@ function ImportWizard({ accountId, onOpenChange }: { accountId: number; onOpenCh
                   { value: '\t', label: t('import.delimiterTab') },
                 ]}
                 value={dialect?.delimiter ?? ','}
-                onChange={value => setDialect(d => (d ? { ...d, delimiter: value } : d))}
+                onChange={(value) => setDialect((d) => (d ? { ...d, delimiter: value } : d))}
               />
               <Selector
                 label={t('import.decimal')}
@@ -264,23 +320,31 @@ function ImportWizard({ accountId, onOpenChange }: { accountId: number; onOpenCh
                   { value: 'COMMA', label: '1,23' },
                 ]}
                 value={dialect?.decimal ?? 'DOT'}
-                onChange={value => setDialect(d => (d ? { ...d, decimal: value as 'DOT' | 'COMMA' } : d))}
+                onChange={(value) =>
+                  setDialect((d) => (d ? { ...d, decimal: value as 'DOT' | 'COMMA' } : d))
+                }
               />
               <Selector
                 label={t('import.dateFormat')}
                 width="100%"
                 presentation="adaptive"
-                options={DATE_FORMATS.map(f => ({ value: f, label: f }))}
+                options={DATE_FORMATS.map((f) => ({ value: f, label: f }))}
                 value={dialect?.dateFormat ?? 'yyyy-MM-dd'}
-                onChange={value => setDialect(d => (d ? { ...d, dateFormat: value } : d))}
+                onChange={(value) => setDialect((d) => (d ? { ...d, dateFormat: value } : d))}
               />
             </div>
           </section>
 
           <section aria-labelledby="import-mapping" className="flex flex-col gap-3">
             <div className="flex flex-col gap-1">
-              <Text id="import-mapping" weight="semibold">{t('import.mapColumns')}</Text>
-              {mode === 'CASH' && <Text type="supporting" color="secondary">{t('import.cashHint')}</Text>}
+              <Text id="import-mapping" weight="semibold">
+                {t('import.mapColumns')}
+              </Text>
+              {mode === 'CASH' && (
+                <Text type="supporting" color="secondary">
+                  {t('import.cashHint')}
+                </Text>
+              )}
             </div>
             <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-3">
               {MAPPING_FIELDS[mode].map(({ key, optional }) => (
@@ -292,17 +356,27 @@ function ImportWizard({ accountId, onOpenChange }: { accountId: number; onOpenCh
                   presentation="adaptive"
                   options={columnOptions}
                   value={mapping?.[key] != null ? String(mapping[key]) : NO_COLUMN}
-                  onChange={value => setField(key, value)}
-                  status={key === 'amount' && attempted && missingAmount
-                    ? { type: 'error', message: t('import.amountMissing') }
-                    : undefined}
+                  onChange={(value) => setField(key, value)}
+                  status={
+                    key === 'amount' && attempted && missingAmount
+                      ? { type: 'error', message: t('import.amountMissing') }
+                      : undefined
+                  }
                 />
               ))}
             </div>
             {mode === 'TRADES' ? (
-              <CheckboxInput label={t('import.feesIncluded')} value={feesIncluded} onChange={setFeesIncluded} />
+              <CheckboxInput
+                label={t('import.feesIncluded')}
+                value={feesIncluded}
+                onChange={setFeesIncluded}
+              />
             ) : (
-              <CheckboxInput label={t('import.invertSign')} value={invertSign} onChange={setInvertSign} />
+              <CheckboxInput
+                label={t('import.invertSign')}
+                value={invertSign}
+                onChange={setInvertSign}
+              />
             )}
           </section>
         </>

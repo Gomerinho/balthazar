@@ -38,7 +38,7 @@ export function SetupLayout() {
     <div className="flex min-h-dvh flex-col bg-background">
       <a
         href="#setup-main"
-        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:inline-flex focus:h-10 focus:items-center focus:rounded-lg focus:bg-primary focus:px-6 focus:text-sm focus:font-medium focus:text-primary-foreground"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-[60] focus:inline-flex focus:h-10 focus:items-center focus:rounded-lg focus:bg-primary focus:px-6 focus:text-sm focus:font-medium focus:text-primary-foreground"
       >
         {t('setup.a11y.skipToContent')}
       </a>
@@ -73,11 +73,11 @@ export function SetupLayout() {
       <main
         id="setup-main"
         className={
-          'mx-auto flex w-full max-w-xl flex-1 flex-col px-5 pb-16 pt-10 sm:max-w-2xl sm:px-8 ' +
+          'mx-auto flex w-full max-w-xl flex-1 flex-col px-5 pt-10 pb-16 sm:max-w-2xl sm:px-8 ' +
           (isTopAlignedStep ? 'justify-start' : 'justify-center sm:pb-24')
         }
       >
-        <div key={location.pathname} className="w-full animate-setup-slide-in">
+        <div key={location.pathname} className="animate-setup-slide-in w-full">
           <Outlet />
         </div>
       </main>

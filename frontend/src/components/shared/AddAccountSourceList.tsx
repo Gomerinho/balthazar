@@ -59,7 +59,9 @@ export function AddAccountSourceList({ query, onPick, onSearchBanks }: AddAccoun
             !(offersBankSearch && source.key === 'banks') &&
             matchesConnectorSearch(source, query, t),
         ),
-      })).filter(({ group, sources }) => sources.length > 0 || (group === 'banks' && offersBankSearch)),
+      })).filter(
+        ({ group, sources }) => sources.length > 0 || (group === 'banks' && offersBankSearch),
+      ),
     [offersBankSearch, query, t],
   )
 
@@ -82,18 +84,24 @@ export function AddAccountSourceList({ query, onPick, onSearchBanks }: AddAccoun
           header={<Heading level={3}>{t(GROUP_LABEL[group])}</Heading>}
         >
           {sources.map((source) => (
-            <SourceRow
-              key={source.key}
-              source={source}
-              onPick={onPick}
-            />
+            <SourceRow key={source.key} source={source} onPick={onPick} />
           ))}
           {group === 'banks' && offersBankSearch && (
             <ListItem
               onClick={onSearchBanks}
               label={<span>{t('addAccount.searchEuropeanBanks', { query: trimmed })}</span>}
-              startContent={<SourceDisc><MagnifyingGlass className="size-5" /></SourceDisc>}
-              endContent={<CaretRight data-slot="source-arrow" className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />}
+              startContent={
+                <SourceDisc>
+                  <MagnifyingGlass className="size-5" />
+                </SourceDisc>
+              }
+              endContent={
+                <CaretRight
+                  data-slot="source-arrow"
+                  className="size-4 shrink-0 text-muted-foreground"
+                  aria-hidden="true"
+                />
+              }
             />
           )}
         </List>
@@ -117,8 +125,18 @@ function SourceRow({
       // Nodes, not strings: Astryx cuts a string label or description on one line.
       label={<span>{t(source.labelKey)}</span>}
       description={source.group === 'other' ? <span>{t(source.descKey)}</span> : undefined}
-      startContent={<SourceDisc><Logo className="size-5" /></SourceDisc>}
-      endContent={<CaretRight data-slot="source-arrow" className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />}
+      startContent={
+        <SourceDisc>
+          <Logo className="size-5" />
+        </SourceDisc>
+      }
+      endContent={
+        <CaretRight
+          data-slot="source-arrow"
+          className="size-4 shrink-0 text-muted-foreground"
+          aria-hidden="true"
+        />
+      }
     />
   )
 }

@@ -56,17 +56,22 @@ export function EBStep5Test({ onBack }: { onBack: () => void }) {
     })
   }
 
-  const failureMessage = state.phase !== 'ko'
-    ? null
-    : 'error' in state
-      ? formatApiError(state.error, t)
-      : t(KNOWN_CODES.has(state.code)
-        ? `setup.enablebanking.test.hints.${state.code}`
-        : 'setup.enablebanking.test.hints.unknown')
+  const failureMessage =
+    state.phase !== 'ko'
+      ? null
+      : 'error' in state
+        ? formatApiError(state.error, t)
+        : t(
+            KNOWN_CODES.has(state.code)
+              ? `setup.enablebanking.test.hints.${state.code}`
+              : 'setup.enablebanking.test.hints.unknown',
+          )
 
   return (
     <EBSubstepShell current={5} total={5}>
-      <SetupHeader title={t('setup.enablebanking.test.title')}>{t('setup.enablebanking.test.body')}</SetupHeader>
+      <SetupHeader title={t('setup.enablebanking.test.title')}>
+        {t('setup.enablebanking.test.body')}
+      </SetupHeader>
 
       {(phase === 'idle' || phase === 'running') && (
         <Banner
@@ -84,11 +89,21 @@ export function EBStep5Test({ onBack }: { onBack: () => void }) {
         />
       )}
       {phase === 'ko' && (
-        <Banner status="error" role="alert" title={t('setup.enablebanking.test.failed')} description={failureMessage} />
+        <Banner
+          status="error"
+          role="alert"
+          title={t('setup.enablebanking.test.failed')}
+          description={failureMessage}
+        />
       )}
 
       <EBStepActions>
-        <Button label={t('setup.enablebanking.back')} variant="secondary" isDisabled={phase === 'running'} onClick={onBack} />
+        <Button
+          label={t('setup.enablebanking.back')}
+          variant="secondary"
+          isDisabled={phase === 'running'}
+          onClick={onBack}
+        />
         {phase === 'ok' ? (
           <Button
             label={t('setup.enablebanking.continue')}
@@ -97,7 +112,9 @@ export function EBStep5Test({ onBack }: { onBack: () => void }) {
           />
         ) : (
           <Button
-            label={t(phase === 'ko' ? 'setup.enablebanking.test.retry' : 'setup.enablebanking.test.run')}
+            label={t(
+              phase === 'ko' ? 'setup.enablebanking.test.retry' : 'setup.enablebanking.test.run',
+            )}
             variant="primary"
             isLoading={phase === 'running'}
             onClick={run}

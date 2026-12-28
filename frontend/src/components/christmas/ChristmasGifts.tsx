@@ -8,7 +8,14 @@ import { Confetti } from './Confetti'
  * hit area reaches past the drawing, small on a phone, on the sides where its neighbour is not:
  * down into the card's padding more than up, where the sync button ends 4 px above.
  */
-function Gift({ name, viewBox, className, opening, lid, children }: {
+function Gift({
+  name,
+  viewBox,
+  className,
+  opening,
+  lid,
+  children,
+}: {
   name: string
   viewBox: string
   className: string
@@ -63,12 +70,15 @@ export function ChristmasGifts() {
         name={t('christmas.bigGift')}
         viewBox="0 0 49 54"
         opening="57%"
-        className="before:right-0 before:-left-4 [--gift-lid:-46deg] [--gift-hinge:left] [--gift-paper:var(--gift-pale)] [--gift-ribbon:var(--gift-deep)]"
+        className="[--gift-hinge:left] [--gift-lid:-46deg] [--gift-paper:var(--gift-pale)] [--gift-ribbon:var(--gift-deep)] before:right-0 before:-left-4"
         lid={
           <>
             <rect x="8" y="15" width="40" height="9" rx="2" />
             <path className="picsou-gift-ribbon" d="M25 15h6v9h-6z" />
-            <path className="picsou-gift-bow" d="M28 15C23 4 13 3 14 9C14.500 13 22 15 28 15C34 15 41.500 13 42 9C43 3 33 4 28 15Z" />
+            <path
+              className="picsou-gift-bow"
+              d="M28 15C23 4 13 3 14 9C14.500 13 22 15 28 15C34 15 41.500 13 42 9C43 3 33 4 28 15Z"
+            />
           </>
         }
       >
@@ -81,12 +91,15 @@ export function ChristmasGifts() {
         name={t('christmas.smallGift')}
         viewBox="49 0 35 54"
         opening="42%"
-        className="before:-right-4 before:left-0 [--gift-lid:46deg] [--gift-hinge:right] [--gift-paper:var(--gift-deep)] [--gift-ribbon:var(--gift-pale)]"
+        className="[--gift-hinge:right] [--gift-lid:46deg] [--gift-paper:var(--gift-deep)] [--gift-ribbon:var(--gift-pale)] before:-right-4 before:left-0"
         lid={
           <>
             <rect x="50" y="26" width="26" height="6.500" rx="1.500" />
             <path className="picsou-gift-ribbon" d="M61 26h4v6.500h-4z" />
-            <path className="picsou-gift-bow" d="M63 26C60 19 53 18 53.500 22C54 25 59 26 63 26C67 26 72 25 72.500 22C73 18 66 19 63 26Z" />
+            <path
+              className="picsou-gift-bow"
+              d="M63 26C60 19 53 18 53.500 22C54 25 59 26 63 26C67 26 72 25 72.500 22C73 18 66 19 63 26Z"
+            />
           </>
         }
       >

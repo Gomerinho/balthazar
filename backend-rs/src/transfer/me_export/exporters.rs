@@ -413,9 +413,9 @@ async fn query(
 
 /// AccountRepository.findAllByMemberIdOrderByCreatedAtAsc: the live accounts.
 pub async fn account_ids(conn: &mut DbHandle<'_>, member_id: i64) -> Result<Vec<i64>, sqlx::Error> {
-    crate::db::query_scalar(
-        "SELECT id FROM account WHERE member_id = $1 AND deleted_at IS NULL ORDER BY created_at, id",
-    )
+    crate::db::query_scalar(crate::db::sql!(
+        "SELECT id FROM account WHERE member_id = $1 AND deleted_at IS NULL ORDER BY created_at, id"
+    ))
     .bind(member_id)
     .fetch_all(&mut *conn)
     .await
@@ -539,11 +539,11 @@ pub async fn goal_account_ids(
     conn: &mut DbHandle<'_>,
     goal_id: i64,
 ) -> Result<Vec<i64>, sqlx::Error> {
-    crate::db::query_scalar(
+    crate::db::query_scalar(crate::db::sql!(
         "SELECT ga.account_id FROM goal_account ga \
          JOIN account a ON a.id = ga.account_id AND a.deleted_at IS NULL \
-         WHERE ga.goal_id = $1 ORDER BY ga.account_id",
-    )
+         WHERE ga.goal_id = $1 ORDER BY ga.account_id"
+    ))
     .bind(goal_id)
     .fetch_all(&mut *conn)
     .await

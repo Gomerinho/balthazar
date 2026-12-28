@@ -6,21 +6,44 @@ export interface PreciousMetalProduct {
 }
 
 export type AccountType =
-  | 'LEP' | 'LIVRET_A' | 'LDDS' | 'LIVRET_JEUNE' | 'PEL' | 'CEL'
-  | 'PEA' | 'COMPTE_TITRES' | 'CRYPTO' | 'CHECKING' | 'SAVINGS'
-  | 'REAL_ESTATE' | 'SCPI' | 'LOAN' | 'CREDIT_CARD' | 'PEER_LOAN' | 'CROWDFUNDING' | 'EMPLOYEE_SAVINGS' | 'ASSURANCE_VIE' | 'PER'
-  | 'PRECIOUS_METALS' | 'BROKERAGE' | 'OTHER'
+  | 'LEP'
+  | 'LIVRET_A'
+  | 'LDDS'
+  | 'LIVRET_JEUNE'
+  | 'PEL'
+  | 'CEL'
+  | 'PEA'
+  | 'COMPTE_TITRES'
+  | 'CRYPTO'
+  | 'CHECKING'
+  | 'SAVINGS'
+  | 'REAL_ESTATE'
+  | 'SCPI'
+  | 'LOAN'
+  | 'CREDIT_CARD'
+  | 'PEER_LOAN'
+  | 'CROWDFUNDING'
+  | 'EMPLOYEE_SAVINGS'
+  | 'ASSURANCE_VIE'
+  | 'PER'
+  | 'PRECIOUS_METALS'
+  | 'BROKERAGE'
+  | 'OTHER'
 
 export type PropertyKind = 'HOUSE' | 'APARTMENT' | 'BUILDING' | 'LAND' | 'PARKING' | 'COMMERCIAL'
 
 export type PropertyCategory =
-  | 'PRIMARY_RESIDENCE' | 'SECONDARY_RESIDENCE' | 'RENTAL' | 'LAND' | 'OTHER'
+  | 'PRIMARY_RESIDENCE'
+  | 'SECONDARY_RESIDENCE'
+  | 'RENTAL'
+  | 'LAND'
+  | 'OTHER'
 
 export type ValuationMode = 'ESTIMATED' | 'MANUAL'
 
 export type ValuationConfidence = 'HIGH' | 'MEDIUM' | 'LOW'
 
-export type ValuationStatus =
+type ValuationStatus =
   | 'OK'
   | 'UNSUPPORTED_AREA'
   | 'NOT_ESTIMABLE'
@@ -77,7 +100,7 @@ export interface RealEstateMetadata {
   rentalIncome: number | null
 }
 
-export interface PropertyAdjustment {
+interface PropertyAdjustment {
   code: string
   factor: number | null
   sqm: number | null
@@ -102,7 +125,7 @@ export interface PropertyValuation {
   adjustments: PropertyAdjustment[]
 }
 
-export interface MemberShare {
+interface MemberShare {
   memberId: number
   displayName: string
   avatarColor: string
@@ -121,7 +144,7 @@ export interface OwnershipRequest {
   shares: { memberId: number; sharePercent: number }[]
 }
 
-export interface LinkedLoan {
+interface LinkedLoan {
   accountId: number
   name: string
   lenderName: string | null
@@ -132,14 +155,14 @@ export interface LinkedLoan {
 }
 
 export type DividendPolicy = 'CASH' | 'REINVEST'
-export type ScpiValuationStatus = 'OK' | 'PRICE_INCOMPLETE'
+type ScpiValuationStatus = 'OK' | 'PRICE_INCOMPLETE'
 
 /** How often a declared annual SCPI distribution is paid. Null means no forecast. */
 export type DistributionFrequency = 'MONTHLY' | 'QUARTERLY'
 
-export type DividendSource = 'HOLDING' | 'SCPI'
-export type DividendCadence = 'MONTHLY' | 'QUARTERLY' | 'SEMI_ANNUAL' | 'ANNUAL'
-export type DividendBasis = 'HISTORY_CADENCE' | 'SCPI_DECLARED' | 'ANNOUNCED'
+type DividendSource = 'HOLDING' | 'SCPI'
+type DividendCadence = 'MONTHLY' | 'QUARTERLY' | 'SEMI_ANNUAL' | 'ANNUAL'
+type DividendBasis = 'HISTORY_CADENCE' | 'SCPI_DECLARED' | 'ANNOUNCED'
 
 /**
  * One projected payment inside the requested horizon.
@@ -264,7 +287,7 @@ export interface ScpiPositionRequest {
 }
 
 /** One SCPI vehicle in the property summary. Kept out of the open-data gross. */
-export interface ScpiPaperLine {
+interface ScpiPaperLine {
   accountId: number
   name: string
   color: string | null
@@ -342,7 +365,7 @@ export interface DebtInfo {
 }
 
 /** How a bank card is debited; set by the Caisse d'Epargne sync on cards only. */
-export type CardNature = 'IMMEDIATE_DEBIT' | 'DEFERRED_DEBIT' | 'CREDIT'
+type CardNature = 'IMMEDIATE_DEBIT' | 'DEFERRED_DEBIT' | 'CREDIT'
 
 export interface DeletedAccount {
   id: number
@@ -427,7 +450,7 @@ export interface Account {
  * the provider does not report it. `netInvestedEur` is the contract's cost basis: the gain is
  * the balance minus it, never a sum over the fund lines (see `docs/features/corum-life.md`).
  */
-export interface LifeContract {
+interface LifeContract {
   /** Gross payments, entry fees included. */
   paidInEur: number | null
   netInvestedEur: number | null
@@ -580,7 +603,7 @@ export interface LoanScheduleResponse {
 
 // ─── Peer loans (receivables between individuals) ─────────────────────────────
 
-export type PeerLoanRepaymentKind = 'PRINCIPAL' | 'INTEREST' | 'WRITE_OFF'
+type PeerLoanRepaymentKind = 'PRINCIPAL' | 'INTEREST' | 'WRITE_OFF'
 
 export interface PeerLoanRepayment {
   id: number
@@ -669,7 +692,7 @@ export interface PeerLoanSimulationResponse {
   totalCost: number
 }
 
-export interface PeerLoanCurvePoint {
+interface PeerLoanCurvePoint {
   date: string
   actual: number
   /** Null when the loan has no plan. */
@@ -730,7 +753,7 @@ export interface PeerLoanOverviewEntry {
   closedAt?: string | null
 }
 
-export interface PeerLoanOverviewPoint {
+interface PeerLoanOverviewPoint {
   date: string
   outstanding: number
 }
@@ -757,7 +780,7 @@ export interface BalanceSnapshot {
 export type GoalType = 'SAVINGS_TARGET' | 'RECURRING_INVESTMENT'
 
 /** One line of a recurring plan's monthly split. */
-export interface GoalAllocation {
+interface GoalAllocation {
   ticker: string
   /** The holding's name in the funded account; the ticker is what identifies the line. */
   name: string | null
@@ -847,7 +870,7 @@ export interface AllocationPoint {
   tiers: AllocationTierShare[]
 }
 
-export interface AllocationTierShare {
+interface AllocationTierShare {
   tier: WealthTier
   valueEur: number
   percent: number
@@ -975,14 +998,14 @@ export interface HoldingResponse {
 }
 
 // --- Security insight (asset type + ETF composition) ---
-export type AssetType = 'ETF' | 'STOCK' | 'CRYPTO' | 'UNKNOWN'
+type AssetType = 'ETF' | 'STOCK' | 'CRYPTO' | 'UNKNOWN'
 
 export interface WeightedSlice {
   label: string
   percent: number
 }
 
-export interface EtfComposition {
+interface EtfComposition {
   companies: WeightedSlice[]
   countries: WeightedSlice[]
   sectors: WeightedSlice[]
@@ -1007,10 +1030,30 @@ export interface SecurityInsight {
  * `CryptoExchangeSyncService` returns 400 for missing or unexpected credentials.
  */
 export const SUPPORTED_EXCHANGES = [
-  { type: 'BINANCE', requiresApiSecret: true, requiresApiPassphrase: false, regions: [] as readonly string[] },
-  { type: 'KRAKEN', requiresApiSecret: true, requiresApiPassphrase: false, regions: [] as readonly string[] },
-  { type: 'MERIA', requiresApiSecret: false, requiresApiPassphrase: false, regions: [] as readonly string[] },
-  { type: 'OKX', requiresApiSecret: true, requiresApiPassphrase: true, regions: ['GLOBAL', 'EEA', 'US'] as readonly string[] },
+  {
+    type: 'BINANCE',
+    requiresApiSecret: true,
+    requiresApiPassphrase: false,
+    regions: [] as readonly string[],
+  },
+  {
+    type: 'KRAKEN',
+    requiresApiSecret: true,
+    requiresApiPassphrase: false,
+    regions: [] as readonly string[],
+  },
+  {
+    type: 'MERIA',
+    requiresApiSecret: false,
+    requiresApiPassphrase: false,
+    regions: [] as readonly string[],
+  },
+  {
+    type: 'OKX',
+    requiresApiSecret: true,
+    requiresApiPassphrase: true,
+    regions: ['GLOBAL', 'EEA', 'US'] as readonly string[],
+  },
 ] as const
 
 export type ExchangeType = (typeof SUPPORTED_EXCHANGES)[number]['type']
@@ -1025,12 +1068,14 @@ export interface AddCryptoExchangeRequest {
 
 /** Whether the exchange needs an API secret on top of its API key. */
 export function exchangeRequiresApiSecret(type: ExchangeType): boolean {
-  return SUPPORTED_EXCHANGES.find(exchange => exchange.type === type)?.requiresApiSecret ?? true
+  return SUPPORTED_EXCHANGES.find((exchange) => exchange.type === type)?.requiresApiSecret ?? true
 }
 
 /** Whether the exchange needs an API passphrase. */
 export function exchangeRequiresApiPassphrase(type: ExchangeType): boolean {
-  return SUPPORTED_EXCHANGES.find(exchange => exchange.type === type)?.requiresApiPassphrase ?? false
+  return (
+    SUPPORTED_EXCHANGES.find((exchange) => exchange.type === type)?.requiresApiPassphrase ?? false
+  )
 }
 /**
  * On-chain wallet chains, in the order the pickers show them.
@@ -1086,7 +1131,7 @@ export interface WalletStatus {
 }
 
 /** Codes a Trade Republic auth or sync call can fail with (`SidecarBank.TRADE_REPUBLIC`). */
-export type TrErrorCode =
+type TrErrorCode =
   | 'INVALID_CREDENTIALS'
   | 'INVALID_OTP'
   | 'APP_VALIDATION_TIMEOUT'
@@ -1116,7 +1161,7 @@ export type TrSessionStatus = SidecarSessionStatusOf<
  * stays open until they do. `otp`: Trade Republic texted a 4-digit code the member types.
  * `authenticator`: the member types the 6-digit code of their authenticator (TOTP) app.
  */
-export type TrAuthFlow = 'confirmInApp' | 'otp' | 'authenticator'
+type TrAuthFlow = 'confirmInApp' | 'otp' | 'authenticator'
 
 export interface TrAuthInitResponse {
   processId: string
@@ -1182,7 +1227,8 @@ interface SidecarSyncTimes {
  * carries one of the provider's error codes, any other state carries none.
  * `Extra` adds the fields only some providers report.
  */
-export type SidecarSessionStatusOf<ErrorCode extends string, Extra extends object = object> = Extra & SidecarSyncTimes &
+type SidecarSessionStatusOf<ErrorCode extends string, Extra extends object = object> = Extra &
+  SidecarSyncTimes &
   (
     | {
         isActive: boolean
@@ -1248,7 +1294,7 @@ export interface RevolutWebviewCancelResponse {
 }
 
 /** An account the last BoursoBank sync listed but did not import or refresh (#632). */
-export interface BoursoSkippedAccount {
+interface BoursoSkippedAccount {
   kind: 'PER_UNREADABLE' | 'ACCOUNT_UNREADABLE' | 'THIRD_PARTY'
   reason: string
   /** The member's own account an unreadable one keeps stale; `null` when it is not in Picsou. */
@@ -1257,7 +1303,10 @@ export interface BoursoSkippedAccount {
 }
 
 /** `skipped` comes with `GET /bourso/status` only. */
-export type BoursoSessionStatus = SidecarSessionStatusOf<BoursoErrorCode, { skipped?: BoursoSkippedAccount[] }>
+export type BoursoSessionStatus = SidecarSessionStatusOf<
+  BoursoErrorCode,
+  { skipped?: BoursoSkippedAccount[] }
+>
 
 /**
  * No `INVALID_OTP`: BoursoBank's app validation is the only second factor the
@@ -1268,7 +1317,7 @@ export type BoursoSessionStatus = SidecarSessionStatusOf<BoursoErrorCode, { skip
  * `IDENTITY_SELECTION_UNSUPPORTED` means the access holds several identities
  * and the personal one could not be singled out.
  */
-export type BoursoErrorCode =
+type BoursoErrorCode =
   | 'INVALID_CREDENTIALS'
   | 'FRAUD_ACK_REQUIRED'
   | 'IDENTITY_SELECTION_UNSUPPORTED'
@@ -1293,13 +1342,13 @@ export interface BoursoQrCode {
  * Contract the sidecar saw but Picsou does not import: shown by family and sub-family code only,
  * never by id. `subFamilyCode` is null when the bank sends none, or on a list stored before it.
  */
-export interface CaisseEpargneUnsupportedContract {
+interface CaisseEpargneUnsupportedContract {
   externalId: string
   familyCode: string
   subFamilyCode?: string | null
 }
 
-export type CaisseEpargneErrorCode =
+type CaisseEpargneErrorCode =
   | 'INVALID_CREDENTIALS'
   | 'KEYPAD_CHANGED'
   | 'KEYPAD_EXPIRED'
@@ -1328,7 +1377,7 @@ export interface CaisseEpargneSessionStatus extends SidecarSyncTimes {
  * The bank's virtual keypad for this login: 10 `data:image/png` images in the bank's DOM
  * order. The user reads and clicks his digits himself; only the clicked positions go back.
  */
-export interface CaisseEpargneKeypad {
+interface CaisseEpargneKeypad {
   images: string[]
   columns: number
 }
@@ -1374,7 +1423,6 @@ export type BanquePopulaireRegion =
   | 'RIVES_DE_PARIS'
   | 'SUD'
   | 'VAL_DE_FRANCE'
-export type BanquePopulaireErrorCode = CaisseEpargneErrorCode
 export type BanquePopulaireSessionStatus = CaisseEpargneSessionStatus
 /** The BPCE platform's login and status payloads, shared by Caisse d'Epargne and Banque Populaire. */
 export type BpceAuthInitResponse = CaisseEpargneAuthInitResponse
@@ -1386,7 +1434,7 @@ export type BanquePopulaireDeleteResponse = CaisseEpargneDeleteResponse
 
 // --- La Banque Postale ---
 
-export type LbpErrorCode =
+type LbpErrorCode =
   | 'INVALID_CREDENTIALS'
   | 'KEYPAD_CHANGED'
   | 'KEYPAD_EXPIRED'
@@ -1400,7 +1448,7 @@ export type LbpErrorCode =
   | 'INTERNAL_ERROR'
 
 /** A product the sidecar saw but does not import: family code only, never the account id. */
-export interface LbpUnsupportedProduct {
+interface LbpUnsupportedProduct {
   externalId: string
   familyCode: string
 }
@@ -1421,7 +1469,7 @@ export interface LbpSessionStatus extends SidecarSyncTimes {
  * The bank's shuffled keypad: ten digit labels in DOM order. The user clicks his
  * own digits and only the clicked positions go back, never the digits.
  */
-export interface LbpKeypad {
+interface LbpKeypad {
   keys: string[]
   columns: number
 }
@@ -1452,7 +1500,7 @@ export interface LbpDeleteResponse {
 
 export type BnpBrand = 'bnp' | 'hellobank'
 
-export type BnpErrorCode =
+type BnpErrorCode =
   | 'INVALID_CREDENTIALS'
   | 'INVALID_OTP'
   | 'KEYPAD_CHANGED'
@@ -1470,7 +1518,7 @@ export type BnpErrorCode =
   | 'INTERNAL_ERROR'
 
 /** A product the sidecar saw but does not import: family code only, never the account id. */
-export interface BnpUnsupportedProduct {
+interface BnpUnsupportedProduct {
   externalId: string
   familyCode: string
 }
@@ -1490,7 +1538,7 @@ export interface BnpSessionStatus extends SidecarSyncTimes {
  * shows them (row by row). The member clicks his own digits; only the clicked positions (0..9)
  * go back, never the digits.
  */
-export interface BnpKeypad {
+interface BnpKeypad {
   keys: string[]
   columns: number
 }
@@ -1517,7 +1565,7 @@ export interface BnpDeleteResponse {
   message: string
 }
 
-export type DegiroSessionStatusValue = 'ACTIVE' | 'REAUTH_REQUIRED' | 'FAILED'
+type DegiroSessionStatusValue = 'ACTIVE' | 'REAUTH_REQUIRED' | 'FAILED'
 
 export interface DegiroSessionStatus {
   isActive: boolean
@@ -1538,7 +1586,7 @@ export type DegiroAuthInitResponse =
 
 export type BourseDirectSessionStatus = SidecarSessionStatusOf<BourseDirectErrorCode, SessionExpiry>
 
-export type BourseDirectErrorCode =
+type BourseDirectErrorCode =
   | 'INVALID_CREDENTIALS'
   | 'INVALID_OTP'
   | 'AUTH_ATTEMPT_EXPIRED'
@@ -1553,7 +1601,7 @@ export type BourseDirectAuthInitResponse = SidecarAuthInitResponse
 
 export type FortuneoSessionStatus = SidecarSessionStatusOf<FortuneoErrorCode, SessionExpiry>
 
-export type FortuneoErrorCode =
+type FortuneoErrorCode =
   | 'INVALID_CREDENTIALS'
   | 'INVALID_OTP'
   | 'AUTH_ATTEMPT_EXPIRED'
@@ -1569,7 +1617,7 @@ export type FortuneoAuthInitResponse = SidecarAuthInitResponse
 
 export type AmundiSessionStatus = SidecarSessionStatusOf<AmundiErrorCode>
 
-export type AmundiErrorCode =
+type AmundiErrorCode =
   | 'INVALID_CREDENTIALS'
   | 'CAPTCHA_BLOCKED'
   | 'INVALID_OTP'
@@ -1584,7 +1632,7 @@ export type AmundiErrorCode =
 
 export type NatixisSessionStatus = SidecarSessionStatusOf<NatixisErrorCode>
 
-export type NatixisErrorCode =
+type NatixisErrorCode =
   | 'INVALID_CREDENTIALS'
   | 'MFA_TYPE_UNSUPPORTED'
   | 'INVALID_OTP'
@@ -1603,7 +1651,7 @@ export type NatixisAuthInitResponse = SidecarAuthInitResponse<'SMS' | 'VOICE' | 
 /** La Première Brique: one sign-in call, no second factor; the answer is the session status. */
 export type PremiereBriqueSessionStatus = SidecarSessionStatusOf<PremiereBriqueErrorCode>
 
-export type PremiereBriqueErrorCode =
+type PremiereBriqueErrorCode =
   | 'INVALID_CREDENTIALS'
   | 'SESSION_EXPIRED'
   | 'CAPTCHA_BLOCKED'
@@ -1617,7 +1665,7 @@ export type PremiereBriqueErrorCode =
 
 export type CmesSessionStatus = SidecarSessionStatusOf<CmesErrorCode>
 
-export type CmesErrorCode =
+type CmesErrorCode =
   | 'INVALID_CREDENTIALS'
   | 'ACTION_REQUIRED'
   | 'MFA_TYPE_UNSUPPORTED'
@@ -1642,7 +1690,7 @@ interface CicReconnect {
 
 export type CicSessionStatus = SidecarSessionStatusOf<CicErrorCode, CicReconnect>
 
-export type CicErrorCode =
+type CicErrorCode =
   | 'INVALID_CREDENTIALS'
   | 'ACTION_REQUIRED'
   | 'MFA_TYPE_UNSUPPORTED'
@@ -1674,7 +1722,7 @@ export type AmundiAuthInitResponse = SidecarAuthInitResponse<'APP_PUSH' | 'SMS'>
  */
 export type AmexSessionStatus = SidecarSessionStatusOf<AmexErrorCode, { autoReconnect?: boolean }>
 
-export type AmexErrorCode =
+type AmexErrorCode =
   | 'INVALID_CREDENTIALS'
   | 'INVALID_OTP'
   | 'AUTH_ATTEMPT_EXPIRED'
@@ -1701,7 +1749,7 @@ export interface AmexWebviewCancelResponse {
   cancelled: boolean
 }
 
-export type SofidyErrorCode =
+type SofidyErrorCode =
   | 'INVALID_CREDENTIALS'
   | 'MFA_INVALID'
   | 'FIRST_VISIT_PENDING'
@@ -1724,18 +1772,6 @@ export type SofidySessionStatus = SidecarSessionStatusOf<SofidyErrorCode>
  * then work without a change here. No push variant: `mfaType` is null today.
  */
 export type SofidyAuthInitResponse = SidecarAuthInitResponse<'EMAIL'>
-
-/** The codes the Louve Invest endpoints attach to a failure. */
-export type LouveErrorCode =
-  | 'AUTH_ATTEMPT_EXPIRED'
-  | 'SESSION_EXPIRED'
-  | 'INVALID_SESSION_STATE'
-  | 'RATE_LIMITED'
-  | 'PORTFOLIO_INCOMPLETE'
-  | 'UPSTREAM_FORMAT_CHANGED'
-  | 'INVALID_DATA'
-  | 'UPSTREAM_UNAVAILABLE'
-  | 'INTERNAL_ERROR'
 
 /**
  * Shaped like `WiseConnectionStatus`: `connected` once a token set is stored. `REAUTH_REQUIRED`
@@ -1760,7 +1796,7 @@ export interface LouveCallback {
   iss: string
 }
 
-export type CorumErrorCode =
+type CorumErrorCode =
   | 'INVALID_CREDENTIALS'
   | 'SESSION_EXPIRED'
   | 'MULTIPLE_CONTRACTS'
@@ -1792,7 +1828,7 @@ export interface CorumAuthInitResponse {
   mfaType: null
 }
 
-export interface FinaryAccountPreview {
+interface FinaryAccountPreview {
   finaryId: string
   finaryName: string
   finaryInstitution: string
@@ -1820,7 +1856,7 @@ export interface FinaryConnectionStatus {
   maskedEmail: string | null
 }
 
-export interface NewAccountDetails {
+interface NewAccountDetails {
   name: string
   type: AccountType
   provider?: string
@@ -1842,7 +1878,7 @@ export interface FinaryImportRequest {
   fileToken: string
 }
 
-export interface ImportedAccountSummary {
+interface ImportedAccountSummary {
   id: number
   name: string
   type: AccountType
@@ -1865,7 +1901,7 @@ export interface FinaryAutoSyncResponse {
   newAccountCount: number
 }
 
-export interface PeerLoanLink {
+interface PeerLoanLink {
   kind: 'LENDING' | 'REPAYMENT'
   accountId: number
   accountName: string
@@ -1909,9 +1945,9 @@ export interface Transaction {
 }
 
 export interface TransactionRequest {
-  date: string          // ISO date "YYYY-MM-DD"
+  date: string // ISO date "YYYY-MM-DD"
   description: string
-  amount: number        // signed: positive=deposit, negative=withdrawal
+  amount: number // signed: positive=deposit, negative=withdrawal
   txType: 'DEPOSIT' | 'WITHDRAWAL' | 'BUY' | 'SELL' | 'DIVIDEND' | 'FEE' | 'INTEREST' | null
   ticker?: string
   name?: string
@@ -1919,7 +1955,7 @@ export interface TransactionRequest {
   pricePerUnit?: number
   currency?: string
   categoryId?: number
-  fees?: number         // per-trade fees, folded into the PMP cost basis
+  fees?: number // per-trade fees, folded into the PMP cost basis
 }
 
 // ─── Budget & Cashflow module (mirrors com.picsou.dto.*) ─────────────────────
@@ -1927,13 +1963,13 @@ export interface TransactionRequest {
 /** Drives cashflow/envelope/allocation behaviour. Transfers feed only allocation. */
 export type CategoryKind = 'INCOME' | 'EXPENSE' | 'TRANSFER'
 export type RuleMatchType = 'COUNTERPARTY' | 'KEYWORD' | 'KEYWORDS_ALL' | 'KEYWORDS_ANY'
-export type RuleSource = 'USER' | 'AUTO'
+type RuleSource = 'USER' | 'AUTO'
 export type RecurringCadence = 'WEEKLY' | 'BIWEEKLY' | 'MONTHLY' | 'QUARTERLY' | 'YEARLY'
 export type RecurringStatus = 'SUGGESTED' | 'CONFIRMED' | 'IGNORED'
 /** Computed (never stored) urgency of a series' next due date — drives the late / due-soon badges. */
-export type RecurringRuntimeStatus = 'STALE' | 'LATE' | 'DUE_SOON' | 'SCHEDULED'
+type RecurringRuntimeStatus = 'STALE' | 'LATE' | 'DUE_SOON' | 'SCHEDULED'
 /** The kind of change surfaced in the recurring "what changed" activity feed. */
-export type AssetClass = 'CURRENT' | 'SAVINGS' | 'INVESTMENT' | 'OTHER'
+type AssetClass = 'CURRENT' | 'SAVINGS' | 'INVESTMENT' | 'OTHER'
 export type CashflowPeriod = 'CYCLE' | 'YTD'
 
 export interface Category {
@@ -1994,7 +2030,7 @@ export interface RulePreviewRequest {
   pattern: string
 }
 
-export interface RulePreviewTransaction {
+interface RulePreviewTransaction {
   id: number
   date: string
   label: string
@@ -2132,12 +2168,12 @@ export interface SyncProgress {
   discovered: DiscoveredRevolutAccount[]
 }
 
-export interface CashflowBucket {
+interface CashflowBucket {
   start: string
   end: string
   label: string
   income: number
-  expense: number   // positive magnitude
+  expense: number // positive magnitude
   net: number
 }
 
@@ -2146,7 +2182,7 @@ export interface CashflowResponse {
   from: string
   to: string
   income: number
-  expense: number   // positive magnitude
+  expense: number // positive magnitude
   net: number
   series: CashflowBucket[]
 }
@@ -2157,7 +2193,7 @@ export interface CashflowResponse {
  * savings/investment account whose transfers netted in / out over the period; TRANSFER_OUT/IN
  * are money sent to / received from accounts Picsou does not see.
  */
-export type FlowNodeType =
+type FlowNodeType =
   | 'INCOME'
   | 'HUB'
   | 'EXPENSE'
@@ -2196,12 +2232,12 @@ export interface CashflowFlowResponse {
   from: string
   to: string
   income: number
-  expense: number   // positive magnitude
+  expense: number // positive magnitude
   net: number
-  saved: number     // net moved into savings/investment accounts (sum of positive per-account nets)
+  saved: number // net moved into savings/investment accounts (sum of positive per-account nets)
   withdrawn: number // net taken out of savings/investment accounts (sum of negative per-account nets, positive magnitude)
   transferredOut: number // net sent to accounts not linked in Picsou (>= 0, mutually exclusive with transferredIn)
-  transferredIn: number  // net received from accounts not linked in Picsou (>= 0)
+  transferredIn: number // net received from accounts not linked in Picsou (>= 0)
   nodes: FlowNode[]
   links: FlowLink[]
 }
@@ -2217,9 +2253,9 @@ export interface CategorySpend {
   name: string | null
   color: string | null
   icon: string | null
-  amount: number    // positive magnitude
+  amount: number // positive magnitude
   count: number
-  share: number     // fraction of totalExpense, 0..1 (4 decimals)
+  share: number // fraction of totalExpense, 0..1 (4 decimals)
   parentId: number | null
   parentName: string | null
   parentColor: string | null
@@ -2234,12 +2270,12 @@ export interface SpendingByCategoryResponse {
 }
 
 /** Per-child rollup shown above the transaction list when drilling a parent. `total` signed. */
-export interface ChildSpend {
+interface ChildSpend {
   categoryId: number
   name: string
   color: string | null
   icon: string | null
-  total: number     // signed sum
+  total: number // signed sum
   count: number
 }
 
@@ -2257,19 +2293,19 @@ export interface SpendingDetailResponse {
   period: CashflowPeriod
   from: string
   to: string
-  total: number     // signed sum
+  total: number // signed sum
   count: number
   transactions: Transaction[]
   children: ChildSpend[]
 }
 
-export interface AllocationStock {
+interface AllocationStock {
   assetClass: AssetClass
   amount: number
   percent: number
 }
 
-export interface AllocationContribution {
+interface AllocationContribution {
   accountId: number
   accountName: string
   assetClass: AssetClass
@@ -2291,7 +2327,7 @@ export interface RecurringSeries {
   id: number
   label: string
   counterparty: string | null
-  expectedAmount: number   // signed
+  expectedAmount: number // signed
   cadence: RecurringCadence
   status: RecurringStatus
   nextDueDate: string | null
@@ -2301,13 +2337,13 @@ export interface RecurringSeries {
   categoryColor: string | null
   categoryIcon: string | null
   // ── Detection v2 (M3) ──
-  confidence: number | null          // 0–1; null for a manually-declared series
-  amountMin: number | null           // observed amount envelope (signed)
+  confidence: number | null // 0–1; null for a manually-declared series
+  amountMin: number | null // observed amount envelope (signed)
   amountMax: number | null
-  variable: boolean                  // amount legitimately drifts each period (e.g. a utility bill)
-  previousAmount: number | null      // expected amount before the last price step
-  priceChangedAt: string | null      // ISO date the expected amount last moved
-  autoConfirmed: boolean             // confirmed silently by the detector, not the user
+  variable: boolean // amount legitimately drifts each period (e.g. a utility bill)
+  previousAmount: number | null // expected amount before the last price step
+  priceChangedAt: string | null // ISO date the expected amount last moved
+  autoConfirmed: boolean // confirmed silently by the detector, not the user
   runtimeStatus: RecurringRuntimeStatus
 }
 
@@ -2413,7 +2449,7 @@ export interface TransactionImportRequest {
   invertSign: boolean
 }
 
-export interface ImportRowError {
+interface ImportRowError {
   rowNumber: number
   message: string
 }
@@ -2535,7 +2571,7 @@ export interface RealizedLot {
   realized: number
 }
 
-export interface TickerRealized {
+interface TickerRealized {
   ticker: string
   name: string | null
   realized: number
@@ -2556,7 +2592,7 @@ export interface RealizedPnlResponse {
 
 export type WealthTier = 'SAFETY_NET' | 'REAL_ESTATE' | 'EQUITY' | 'CRYPTO' | 'ALTERNATIVE'
 
-export interface TierAccount {
+interface TierAccount {
   accountId: number
   name: string
   color: string
@@ -2576,7 +2612,7 @@ export interface WealthTierLine {
   accounts: TierAccount[]
 }
 
-export interface SafetyNetLine {
+interface SafetyNetLine {
   /** Savings passbooks only — a current account is not an emergency fund. */
   valueEur: number
   /** Current-account money: reported so it is visible, scored nowhere. */
@@ -2589,7 +2625,7 @@ export interface SafetyNetLine {
   score: number | null
 }
 
-export interface WealthScore {
+interface WealthScore {
   /** Null when neither sub-score could be computed — nothing to allocate and no stated expenses. */
   global: number | null
   /** Null when nothing is allocatable. Having no allocation is not a perfect allocation. */
@@ -2647,13 +2683,9 @@ export interface EssentialExpenseEstimate {
  * directly held share contributes its *domicile*. Once both are present the bar mixes two
  * different quantities, and says so.
  */
-export type DiversificationBasis = 'EXPOSURE' | 'MIXED'
+type DiversificationBasis = 'EXPOSURE' | 'MIXED'
 
-export type UnclassifiedReason =
-  | 'NO_PROFILE'
-  | 'LOOKUP_FAILED'
-  | 'NO_DATA'
-  | 'INCOMPLETE_COMPOSITION'
+type UnclassifiedReason = 'NO_PROFILE' | 'LOOKUP_FAILED' | 'NO_DATA' | 'INCOMPLETE_COMPOSITION'
 
 /** One position's unclassified contribution on a single diversification axis. */
 export interface AxisUnclassifiedItem {
@@ -2701,7 +2733,7 @@ export interface DiversificationSlice {
 }
 
 /** One holding's share of one slice — why "France" is 8.4 %. */
-export interface SliceContributor {
+interface SliceContributor {
   /** Null on the folded tail of small contributors, rendered as "and N others". */
   ticker: string | null
   valueEur: number
@@ -2823,22 +2855,3 @@ export interface MemberProfile {
 
 /** A full replacement: a null field clears what was stored. */
 export type MemberProfileRequest = Omit<MemberProfile, 'age' | 'monthlyNetIncome'>
-
-/** `GET /telemetry/config`. `dsn` is null unless telemetry is effectively enabled. */
-export interface TelemetryConfig {
-  available: boolean
-  consent: TelemetryConsent
-  enabled: boolean
-  dsn: string | null
-  environment: string
-  release: string
-}
-
-/** Instance-wide telemetry consent. `UNSET` = never asked, treated as disabled. */
-export type TelemetryConsent = 'ENABLED' | 'DISABLED' | 'UNSET'
-
-export interface TelemetrySettings {
-  /** A DSN is configured on the server; without one telemetry is inert everywhere. */
-  available: boolean
-  consent: TelemetryConsent
-}

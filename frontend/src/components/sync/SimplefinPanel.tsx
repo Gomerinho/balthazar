@@ -4,7 +4,13 @@ import { toast } from 'sonner'
 import { Link } from '@astryxdesign/core/Link'
 import { Text } from '@astryxdesign/core/Text'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
-import { ConnectorField, ConnectorNote, ConnectorSessionActions, ConnectorStatus, ConnectorSubmit } from './ConnectorControls'
+import {
+  ConnectorField,
+  ConnectorNote,
+  ConnectorSessionActions,
+  ConnectorStatus,
+  ConnectorSubmit,
+} from './ConnectorControls'
 import { ConnectorErrorCard } from './ConnectorDiagnostic'
 import {
   useSimplefinStatus,
@@ -59,7 +65,11 @@ export function SimplefinPanel({ onConnected }: SimplefinPanelProps = {}) {
   }
 
   if (statusLoading) {
-    return <Text type="supporting" color="secondary">{t('common.loading')}</Text>
+    return (
+      <Text type="supporting" color="secondary">
+        {t('common.loading')}
+      </Text>
+    )
   }
 
   const connecting = connectMutation.isPending || syncMutation.isPending
@@ -70,7 +80,9 @@ export function SimplefinPanel({ onConnected }: SimplefinPanelProps = {}) {
         <ConnectorStatus
           connected
           activeLabel={t('sync.simplefin.connected')}
-          attention={isError ? { label: t('sync.simplefin.statusError'), severity: 'error' } : undefined}
+          attention={
+            isError ? { label: t('sync.simplefin.statusError'), severity: 'error' } : undefined
+          }
         >
           {status.maskedToken && <ConnectorNote>{status.maskedToken}</ConnectorNote>}
           <ConnectorNote>
@@ -89,24 +101,33 @@ export function SimplefinPanel({ onConnected }: SimplefinPanelProps = {}) {
           syncing={syncMutation.isPending}
           disconnecting={disconnectMutation.isPending}
           disconnectLabel={t('sync.simplefin.disconnect')}
-          onSync={() => syncMutation.mutate(undefined, {
-            onSuccess: (accounts) => {
-              setError(null)
-              toast.success(t('sync.simplefin.syncedToast', { count: accounts.length }))
-            },
-            onError: (err: unknown) => setError(extractErrorMessage(err, t('sync.simplefin.errors.syncFailed'))),
-          })}
+          onSync={() =>
+            syncMutation.mutate(undefined, {
+              onSuccess: (accounts) => {
+                setError(null)
+                toast.success(t('sync.simplefin.syncedToast', { count: accounts.length }))
+              },
+              onError: (err: unknown) =>
+                setError(extractErrorMessage(err, t('sync.simplefin.errors.syncFailed'))),
+            })
+          }
           onDisconnect={() => setShowDisconnectConfirm(true)}
         />
       ) : (
         <form onSubmit={handleConnect} className="flex flex-col gap-4">
           <Text type="supporting" color="secondary">
             {t('sync.simplefin.setupHint')}{' '}
-            <Link href={CREATE_TOKEN_URL} isExternalLink>{t('sync.simplefin.createToken')}</Link>
+            <Link href={CREATE_TOKEN_URL} isExternalLink>
+              {t('sync.simplefin.createToken')}
+            </Link>
           </Text>
           <ConnectorField
-            id="simplefin-token" kind="token" label={t('sync.simplefin.token')}
-            placeholder={t('sync.simplefin.tokenPlaceholder')} value={token} onChange={setToken}
+            id="simplefin-token"
+            kind="token"
+            label={t('sync.simplefin.token')}
+            placeholder={t('sync.simplefin.tokenPlaceholder')}
+            value={token}
+            onChange={setToken}
           />
           <ConnectorSubmit busy={connecting} label={t('sync.simplefin.connect')} />
         </form>
@@ -117,16 +138,18 @@ export function SimplefinPanel({ onConnected }: SimplefinPanelProps = {}) {
         onOpenChange={setShowDisconnectConfirm}
         title={t('sync.simplefin.disconnect')}
         description={t('sync.simplefin.disconnectConfirm')}
-        onConfirm={() => disconnectMutation.mutate(undefined, {
-          onSuccess: () => {
-            setShowDisconnectConfirm(false)
-            setError(null)
-          },
-          onError: (err: unknown) => {
-            setShowDisconnectConfirm(false)
-            setError(extractErrorMessage(err, t('sync.simplefin.errors.disconnectFailed')))
-          },
-        })}
+        onConfirm={() =>
+          disconnectMutation.mutate(undefined, {
+            onSuccess: () => {
+              setShowDisconnectConfirm(false)
+              setError(null)
+            },
+            onError: (err: unknown) => {
+              setShowDisconnectConfirm(false)
+              setError(extractErrorMessage(err, t('sync.simplefin.errors.disconnectFailed')))
+            },
+          })
+        }
         loading={disconnectMutation.isPending}
       />
     </div>

@@ -1,1 +1,1 @@
-export { AmundiPanel as AmundiTab } from "@/components/sync/AmundiPanel"
+export { AmundiPanel as AmundiTab } from '@/components/sync/AmundiPanel'

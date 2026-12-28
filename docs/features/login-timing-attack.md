@@ -94,7 +94,7 @@ POST /api/auth/login
 
 ## Links
 
-- Lesson: [Test a constant-time fix by counting crypto ops, not wall-clock time](../lessons/timing-attack-test-by-op-count.md).
+- Lesson: Test a constant-time fix by counting crypto ops, not wall-clock time.
 - Related: [2FA (TOTP) and Remember Me](./mfa-and-remember-me.md) — documents the login
   endpoint, its cookies, and the login threat model.
 - Related: [Admin recovery (lost-admin console reset)](./admin-recovery.md) — the

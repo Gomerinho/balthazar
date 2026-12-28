@@ -20,7 +20,12 @@ export function CopyValue({ value, copyLabel }: CopyValueProps) {
   const { t } = useTranslation()
   const [copied, setCopied] = useState(false)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
-  useEffect(() => () => { if (timer.current) clearTimeout(timer.current) }, [])
+  useEffect(
+    () => () => {
+      if (timer.current) clearTimeout(timer.current)
+    },
+    [],
+  )
 
   async function copy() {
     try {
@@ -38,7 +43,14 @@ export function CopyValue({ value, copyLabel }: CopyValueProps) {
       <div className="flex min-w-0 flex-col gap-2 @[30rem]:flex-row @[30rem]:items-center">
         <div className="min-w-0 flex-1">
           {/* Its own copy icon off: the labelled button beside it says what it copies. */}
-          <CodeBlock code={value} hasLanguageLabel={false} hasCopyButton={false} isWrapped size="sm" width="100%" />
+          <CodeBlock
+            code={value}
+            hasLanguageLabel={false}
+            hasCopyButton={false}
+            isWrapped
+            size="sm"
+            width="100%"
+          />
         </div>
         <Button
           label={copied ? t('common.copied') : copyLabel}

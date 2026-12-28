@@ -10,7 +10,7 @@ import type {
 } from '@/types/api'
 import { peerLoansApi } from './api'
 
-export const peerLoanKey = (accountId: number) => ['peer-loan', accountId] as const
+const peerLoanKey = (accountId: number) => ['peer-loan', accountId] as const
 
 /**
  * Every write moves the account's value, so it refreshes the loan, the account, the
@@ -139,7 +139,10 @@ export function usePeerLoansOverview(months = 1) {
  */
 export function useAssignPeerLoanRepayment() {
   return useInvalidatingMutation({
-    mutationFn: ({ accountId, data }: {
+    mutationFn: ({
+      accountId,
+      data,
+    }: {
       accountId: number
       data: PeerLoanRepaymentFromTransactionRequest
     }) => peerLoansApi.addRepaymentFromTransaction(accountId, data),

@@ -88,8 +88,8 @@ pub async fn save_session<'e>(
     match existing {
         Some(id) => {
             db::query(
-                "UPDATE crypto_exchange_session SET api_key = $2, api_secret = $3, api_passphrase = $4, \
-                 region = $5, status = 'CONNECTED', updated_at = $6 WHERE id = $1",
+                db::sql!("UPDATE crypto_exchange_session SET api_key = $2, api_secret = $3, api_passphrase = $4, \
+                 region = $5, status = 'CONNECTED', updated_at = $6 WHERE id = $1"),
             )
             .bind(id)
             .bind(draft.api_key)
@@ -101,11 +101,11 @@ pub async fn save_session<'e>(
             .await?;
             Ok(id)
         }
-        None => db::query_scalar(
+        None => db::query_scalar(db::sql!(
             "INSERT INTO crypto_exchange_session (member_id, exchange_type, api_key, api_secret, \
                  api_passphrase, region, status, created_at, updated_at) \
-                 VALUES ($1, $2, $3, $4, $5, $6, 'CONNECTED', $7, $7) RETURNING id",
-        )
+                 VALUES ($1, $2, $3, $4, $5, $6, 'CONNECTED', $7, $7) RETURNING id"
+        ))
         .bind(draft.member_id)
         .bind(draft.exchange_type)
         .bind(draft.api_key)
@@ -125,8 +125,8 @@ pub async fn mark_connected<'e>(
     now: DateTime<Utc>,
 ) -> sqlx::Result<()> {
     db::query(
-        "UPDATE crypto_exchange_session SET status = 'CONNECTED', last_synced_at = $2, updated_at = $2 \
-         WHERE id = $1",
+        db::sql!("UPDATE crypto_exchange_session SET status = 'CONNECTED', last_synced_at = $2, updated_at = $2 \
+         WHERE id = $1"),
     )
     .bind(id)
     .bind(now)
@@ -137,19 +137,23 @@ pub async fn mark_connected<'e>(
 
 /// CryptoExchangeStatusWriter.markError: a session not committed or already gone is a no-op.
 pub async fn mark_error<'e>(db: impl DbExec<'e>, id: i64, now: DateTime<Utc>) -> sqlx::Result<()> {
-    db::query("UPDATE crypto_exchange_session SET status = 'ERROR', updated_at = $2 WHERE id = $1")
-        .bind(id)
-        .bind(now)
-        .execute(db)
-        .await?;
+    db::query(db::sql!(
+        "UPDATE crypto_exchange_session SET status = 'ERROR', updated_at = $2 WHERE id = $1"
+    ))
+    .bind(id)
+    .bind(now)
+    .execute(db)
+    .await?;
     Ok(())
 }
 
 pub async fn delete_session<'e>(db: impl DbExec<'e>, id: i64) -> sqlx::Result<()> {
-    db::query("DELETE FROM crypto_exchange_session WHERE id = $1")
-        .bind(id)
-        .execute(db)
-        .await?;
+    db::query(db::sql!(
+        "DELETE FROM crypto_exchange_session WHERE id = $1"
+    ))
+    .bind(id)
+    .execute(db)
+    .await?;
     Ok(())
 }
 
@@ -159,9 +163,9 @@ pub async fn delete_by_type<'e>(
     exchange_type: &str,
     member_id: i64,
 ) -> sqlx::Result<bool> {
-    let deleted = db::query(
-        "DELETE FROM crypto_exchange_session WHERE exchange_type = $1 AND member_id = $2",
-    )
+    let deleted = db::query(db::sql!(
+        "DELETE FROM crypto_exchange_session WHERE exchange_type = $1 AND member_id = $2"
+    ))
     .bind(exchange_type)
     .bind(member_id)
     .execute(db)
@@ -174,10 +178,10 @@ pub async fn positions_of_account<'e>(
     db: impl DbExec<'e>,
     account_id: i64,
 ) -> sqlx::Result<Vec<PositionRow>> {
-    db::query_as(
+    db::query_as(db::sql!(
         "SELECT product, ticker, quantity, principal, interest FROM crypto_exchange_position \
-         WHERE account_id = $1 ORDER BY product, ticker",
-    )
+         WHERE account_id = $1 ORDER BY product, ticker"
+    ))
     .bind(account_id)
     .fetch_all(db)
     .await
@@ -191,14 +195,16 @@ pub async fn replace_positions(
     positions: &[ExchangePosition],
     now: DateTime<Utc>,
 ) -> sqlx::Result<()> {
-    db::query("DELETE FROM crypto_exchange_position WHERE account_id = $1")
-        .bind(account_id)
-        .execute(&mut *conn)
-        .await?;
+    db::query(db::sql!(
+        "DELETE FROM crypto_exchange_position WHERE account_id = $1"
+    ))
+    .bind(account_id)
+    .execute(&mut *conn)
+    .await?;
     for position in positions {
         db::query(
-            "INSERT INTO crypto_exchange_position (account_id, product, ticker, quantity, principal, interest, \
-             last_synced_at, created_at, updated_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $7, $7)",
+            db::sql!("INSERT INTO crypto_exchange_position (account_id, product, ticker, quantity, principal, interest, \
+             last_synced_at, created_at, updated_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $7, $7)"),
         )
         .bind(account_id)
         .bind(position.product.as_str())
@@ -221,7 +227,7 @@ pub async fn soft_delete_account<'e>(
     now: DateTime<Utc>,
 ) -> sqlx::Result<()> {
     db::query(
-        "UPDATE account SET deleted_at = ($2::timestamptz AT TIME ZONE 'UTC'), updated_at = $2 WHERE id = $1",
+        db::sql!("UPDATE account SET deleted_at = ($2::timestamptz AT TIME ZONE 'UTC'), updated_at = $2 WHERE id = $1"),
     )
     .bind(account_id)
     .bind(now)

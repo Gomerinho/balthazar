@@ -74,9 +74,7 @@ function FlowBarSection({
   const sideTotal = bars.reduce((acc, b) => acc + b.value, 0)
   return (
     <div className="space-y-3">
-      <p className="text-xs font-medium text-muted-foreground">
-        {t(titleKey)}
-      </p>
+      <p className="text-xs font-medium text-muted-foreground">{t(titleKey)}</p>
       <div className="space-y-3">
         {bars.map((bar, i) => (
           <FlowBarRow
@@ -99,8 +97,18 @@ export function FlowBars({ flow }: { flow: CashflowFlowResponse }) {
 
   return (
     <div className="space-y-6">
-      <FlowBarSection titleKey="budget.flow.inflows" bars={sources} t={t} labelContext={labelContext} />
-      <FlowBarSection titleKey="budget.flow.outflows" bars={sinks} t={t} labelContext={labelContext} />
+      <FlowBarSection
+        titleKey="budget.flow.inflows"
+        bars={sources}
+        t={t}
+        labelContext={labelContext}
+      />
+      <FlowBarSection
+        titleKey="budget.flow.outflows"
+        bars={sinks}
+        t={t}
+        labelContext={labelContext}
+      />
     </div>
   )
 }

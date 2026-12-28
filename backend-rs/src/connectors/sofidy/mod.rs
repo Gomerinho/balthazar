@@ -248,9 +248,9 @@ async fn insert_pending<'e>(
     let encrypted_state = state.crypto.encrypt(marker)?;
     let now = state.clock.now();
     let session_id: i64 = crate::db::query_scalar(
-        "INSERT INTO sidecar_session (bank, member_id, session_state, last_validated_at, is_active, sync_status, \
+        crate::db::sql!("INSERT INTO sidecar_session (bank, member_id, session_state, last_validated_at, is_active, sync_status, \
          last_sync_life_ambiguous, created_at, updated_at) VALUES ($1, $2, $3, $4, false, 'IDLE', 0, $4, $4) \
-         RETURNING id",
+         RETURNING id"),
     )
     .bind(BANK.as_str())
     .bind(member_id)

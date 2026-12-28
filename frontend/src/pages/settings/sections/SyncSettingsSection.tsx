@@ -51,7 +51,11 @@ export function SyncSettingsSection({ isAdmin }: { isAdmin: boolean }) {
 
       {(syncOpen || activeSync) && (
         <Suspense fallback={null}>
-          <SyncAllModal open={syncOpen} onOpenChange={setSyncOpen} onActiveSyncChange={setActiveSync} />
+          <SyncAllModal
+            open={syncOpen}
+            onOpenChange={setSyncOpen}
+            onActiveSyncChange={setActiveSync}
+          />
         </Suspense>
       )}
     </div>

@@ -242,9 +242,9 @@ async fn line_prices(
         .collect::<BTreeSet<_>>()
         .into_iter()
         .collect();
-    let rows: Vec<(String, NaiveDate)> = crate::db::query_as(
-        "SELECT ticker, MAX(date) FROM price_snapshot WHERE ticker = ANY($1) GROUP BY ticker",
-    )
+    let rows: Vec<(String, NaiveDate)> = crate::db::query_as(crate::db::sql!(
+        "SELECT ticker, MAX(date) FROM price_snapshot WHERE ticker = ANY($1) GROUP BY ticker"
+    ))
     .bind(&keys)
     .fetch_all(&mut *conn)
     .await?;
@@ -277,11 +277,12 @@ async fn line_prices(
             .collect::<BTreeSet<_>>()
             .into_iter()
             .collect();
-        let rows: Vec<(String, NaiveDate)> =
-            crate::db::query_as("SELECT ticker, date FROM price_snapshot WHERE ticker = ANY($1)")
-                .bind(&spaced_keys)
-                .fetch_all(&mut *conn)
-                .await?;
+        let rows: Vec<(String, NaiveDate)> = crate::db::query_as(crate::db::sql!(
+            "SELECT ticker, date FROM price_snapshot WHERE ticker = ANY($1)"
+        ))
+        .bind(&spaced_keys)
+        .fetch_all(&mut *conn)
+        .await?;
         for (key, date) in rows {
             dates_by_key.entry(key).or_default().push(date);
         }

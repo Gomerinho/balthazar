@@ -20,10 +20,26 @@ function isAppPath(href: string | undefined): href is string {
  * router links into a detail page do: that page's Back control then returns there, to the home
  * page for a goal opened from it, instead of to the page's fixed parent.
  */
-export function RouterLink({ href, onMouseEnter, onFocus, onTouchStart, ref, ...rest }: RouterLinkProps) {
+export function RouterLink({
+  href,
+  onMouseEnter,
+  onFocus,
+  onTouchStart,
+  ref,
+  ...rest
+}: RouterLinkProps) {
   const location = useLocation()
   if (!isAppPath(href)) {
-    return <a ref={ref} href={href} onMouseEnter={onMouseEnter} onFocus={onFocus} onTouchStart={onTouchStart} {...rest} />
+    return (
+      <a
+        ref={ref}
+        href={href}
+        onMouseEnter={onMouseEnter}
+        onFocus={onFocus}
+        onTouchStart={onTouchStart}
+        {...rest}
+      />
+    )
   }
   return (
     <Link

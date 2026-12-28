@@ -441,11 +441,12 @@ async fn load_categories(
     if ids.is_empty() {
         return Ok(HashMap::new());
     }
-    let found: Vec<(i64, CategoryKind, Option<String>)> =
-        db::query_as("SELECT id, kind::text AS kind, slug FROM category WHERE id = ANY($1)")
-            .bind(&ids)
-            .fetch_all(&mut *conn)
-            .await?;
+    let found: Vec<(i64, CategoryKind, Option<String>)> = db::query_as(db::sql!(
+        "SELECT id, kind::text AS kind, slug FROM category WHERE id = ANY($1)"
+    ))
+    .bind(&ids)
+    .fetch_all(&mut *conn)
+    .await?;
     Ok(found
         .into_iter()
         .map(|(id, kind, slug)| (id, CategoryMeta { kind, slug }))
@@ -460,11 +461,11 @@ async fn load_peer_loan_transaction_ids(
     if ids.is_empty() {
         return Ok(HashSet::new());
     }
-    let found: Vec<i64> = db::query_scalar(
+    let found: Vec<i64> = db::query_scalar(db::sql!(
         "SELECT cash_transaction_id FROM peer_loan_repayment WHERE cash_transaction_id = ANY($1) \
          UNION \
-         SELECT lending_transaction_id FROM peer_loan_terms WHERE lending_transaction_id = ANY($2)",
-    )
+         SELECT lending_transaction_id FROM peer_loan_terms WHERE lending_transaction_id = ANY($2)"
+    ))
     .bind(&ids)
     .bind(&ids)
     .fetch_all(&mut *conn)
@@ -509,14 +510,14 @@ async fn load_member_debits(
         return Ok(debits);
     }
 
-    let extra: Vec<(i64, NaiveDate, String, Decimal)> = db::query_as(
+    let extra: Vec<(i64, NaiveDate, String, Decimal)> = db::query_as(db::sql!(
         "SELECT t.account_id, t.date, t.native_currency, t.amount \
          FROM \"transaction\" t \
          WHERE t.account_id = ANY($1) \
            AND t.budget_neutral = false \
            AND t.date BETWEEN $2 AND $3 \
-         ORDER BY t.date, t.id",
-    )
+         ORDER BY t.date, t.id"
+    ))
     .bind(&other_ids)
     .bind(from)
     .bind(to)

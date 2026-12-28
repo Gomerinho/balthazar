@@ -31,7 +31,12 @@ interface HoldingInsightSectionProps {
  * What a fund holds: its companies, countries and sectors, as ranked lists. Shown for a fund only; a
  * share's kind ("Stock", "ETF") is one of the position's facts, read from the same query.
  */
-export function HoldingInsightSection({ ticker, name, open, line = null }: HoldingInsightSectionProps) {
+export function HoldingInsightSection({
+  ticker,
+  name,
+  open,
+  line = null,
+}: HoldingInsightSectionProps) {
   const { t, i18n } = useTranslation()
   const { data, isLoading } = useSecurityInsight(ticker, name, open, line)
   const language = i18n?.resolvedLanguage ?? i18n?.language
@@ -44,32 +49,63 @@ export function HoldingInsightSection({ ticker, name, open, line = null }: Holdi
   if (!composition && data.assetType !== 'ETF') return null
 
   return (
-    <section className="flex flex-col gap-4 border-t border-border pt-5" aria-labelledby={`insight-${ticker}`}>
-      <Text id={`insight-${ticker}`} weight="semibold">{t('holdings.insight.title')}</Text>
+    <section
+      className="flex flex-col gap-4 border-t border-border pt-5"
+      aria-labelledby={`insight-${ticker}`}
+    >
+      <Text id={`insight-${ticker}`} weight="semibold">
+        {t('holdings.insight.title')}
+      </Text>
       {/* Borrowed from the instrument whose price the line follows: said before anything of it. */}
       {data.followed && (
-        <Text type="supporting" color="secondary">{t('holdings.insight.followed', { target: data.followed })}</Text>
+        <Text type="supporting" color="secondary">
+          {t('holdings.insight.followed', { target: data.followed })}
+        </Text>
       )}
       {composition ? (
         <div className="flex flex-col gap-4">
-          <CompositionList key={`${ticker}-companies`} axis="companies" slices={composition.companies} t={t} language={language} />
-          <CompositionList key={`${ticker}-countries`} axis="countries" slices={composition.countries} t={t} language={language} />
-          <CompositionList key={`${ticker}-sectors`} axis="sectors" slices={composition.sectors} t={t} language={language} />
+          <CompositionList
+            key={`${ticker}-companies`}
+            axis="companies"
+            slices={composition.companies}
+            t={t}
+            language={language}
+          />
+          <CompositionList
+            key={`${ticker}-countries`}
+            axis="countries"
+            slices={composition.countries}
+            t={t}
+            language={language}
+          />
+          <CompositionList
+            key={`${ticker}-sectors`}
+            axis="sectors"
+            slices={composition.sectors}
+            t={t}
+            language={language}
+          />
           {/* Where the breakdown comes from and how old it is, one a line: joined by « · », the
               two read as one run. */}
           {(composition.source || composition.asOf) && (
             <div className="flex flex-col">
               {composition.source && (
-                <Text type="supporting" color="secondary">{t('holdings.insight.source', { source: composition.source })}</Text>
+                <Text type="supporting" color="secondary">
+                  {t('holdings.insight.source', { source: composition.source })}
+                </Text>
               )}
               {composition.asOf && (
-                <Text type="supporting" color="secondary">{t('holdings.insight.asOf', { date: formatDate(composition.asOf) })}</Text>
+                <Text type="supporting" color="secondary">
+                  {t('holdings.insight.asOf', { date: formatDate(composition.asOf) })}
+                </Text>
               )}
             </div>
           )}
         </div>
       ) : (
-        <Text type="supporting" color="secondary">{t('holdings.insight.unavailable')}</Text>
+        <Text type="supporting" color="secondary">
+          {t('holdings.insight.unavailable')}
+        </Text>
       )}
     </section>
   )
@@ -95,8 +131,9 @@ function CompositionList({ axis, slices, t, language }: CompositionListProps) {
   if (!slices || slices.length === 0) return null
 
   const labelNs = LABEL_NAMESPACES[axis]
-  const named = (labelNs ? slices.filter((s) => s.label !== 'other') : [...slices])
-    .sort((a, b) => b.percent - a.percent)
+  const named = (labelNs ? slices.filter((s) => s.label !== 'other') : [...slices]).sort(
+    (a, b) => b.percent - a.percent,
+  )
   const sum = named.reduce((acc, s) => acc + s.percent, 0)
   const remainder = Math.max(0, Math.round((100 - sum) * 10) / 10)
 
@@ -107,23 +144,26 @@ function CompositionList({ axis, slices, t, language }: CompositionListProps) {
     isRemainder: false,
   }))
   const largest = rows[0]
-  const isSingleSector = axis === 'sectors' && largest !== undefined && largest.percent > SINGLE_SECTOR_PERCENT
+  const isSingleSector =
+    axis === 'sectors' && largest !== undefined && largest.percent > SINGLE_SECTOR_PERCENT
 
   if (remainder > MIN_REMAINDER_PERCENT) {
     rows.push({
       key: 'other',
-      label: axis === 'companies'
-        ? t('holdings.insight.outsideTop', { named: named.length })
-        : t('holdings.insight.others'),
+      label:
+        axis === 'companies'
+          ? t('holdings.insight.outsideTop', { named: named.length })
+          : t('holdings.insight.others'),
       percent: remainder,
       isRemainder: true,
     })
   }
   const visible = showsAll ? rows : rows.slice(0, FIRST_ROWS)
   // On three companies or fewer it would only add up the whole list.
-  const topThree = axis === 'companies' && named.length > 3
-    ? named.slice(0, 3).reduce((acc, s) => acc + s.percent, 0)
-    : null
+  const topThree =
+    axis === 'companies' && named.length > 3
+      ? named.slice(0, 3).reduce((acc, s) => acc + s.percent, 0)
+      : null
 
   return (
     <div className="flex flex-col gap-1">
@@ -137,7 +177,10 @@ function CompositionList({ axis, slices, t, language }: CompositionListProps) {
       </div>
       {isSingleSector ? (
         <Text>
-          {t('holdings.insight.singleSector', { sector: largest.label, percent: formatPercent(largest.percent) })}
+          {t('holdings.insight.singleSector', {
+            sector: largest.label,
+            percent: formatPercent(largest.percent),
+          })}
         </Text>
       ) : (
         <ul aria-labelledby={titleId} className="flex flex-col">
@@ -158,7 +201,11 @@ function CompositionList({ axis, slices, t, language }: CompositionListProps) {
           <Button
             variant="secondary"
             size="sm"
-            label={showsAll ? t('holdings.insight.showLess') : t('holdings.insight.showAll', { total: rows.length })}
+            label={
+              showsAll
+                ? t('holdings.insight.showLess')
+                : t('holdings.insight.showAll', { total: rows.length })
+            }
             aria-expanded={showsAll}
             aria-describedby={titleId}
             onClick={() => setShowsAll(!showsAll)}

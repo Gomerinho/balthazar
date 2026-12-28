@@ -15,7 +15,13 @@ import { Text } from '@astryxdesign/core/Text'
 import { CardHeader } from '@/components/shared/CardHeader'
 import { DetailPanel } from '@/components/shared/DetailPanel'
 import { useAiCalls } from '@/features/admin/hooks'
-import { formatDateTime, formatDecimal, formatNumber, formatPercent, localeFromLanguage } from '@/lib/utils'
+import {
+  formatDateTime,
+  formatDecimal,
+  formatNumber,
+  formatPercent,
+  localeFromLanguage,
+} from '@/lib/utils'
 import type { AiCallLog } from '@/types/api'
 
 const LIMIT = 50
@@ -27,7 +33,8 @@ const LIMIT = 50
  */
 function callOutcome(call: AiCallLog): { key: string; variant: BadgeVariant } {
   if (call.status === 'ERROR') return { key: 'admin.aiActivity.statusFailed', variant: 'error' }
-  if (call.status === 'OK' && call.applied) return { key: 'admin.aiActivity.statusApplied', variant: 'success' }
+  if (call.status === 'OK' && call.applied)
+    return { key: 'admin.aiActivity.statusApplied', variant: 'success' }
   if (call.status === 'OK') return { key: 'admin.aiActivity.statusSuggested', variant: 'neutral' }
   return { key: 'admin.aiActivity.statusNone', variant: 'neutral' }
 }
@@ -36,37 +43,77 @@ function CallDetails({ call, locale }: { call: AiCallLog; locale: string }) {
   const { t } = useTranslation()
   return (
     <div className="flex flex-col gap-4 pb-4">
-      {call.error && <Banner status="error" title={t('admin.aiActivity.statusFailed')} description={call.error} />}
+      {call.error && (
+        <Banner
+          status="error"
+          title={t('admin.aiActivity.statusFailed')}
+          description={call.error}
+        />
+      )}
       <FactTable>
         <FactRow label={t('admin.aiActivity.model')} value={call.model || call.provider} />
         {call.chosenSlug && (
-          <FactRow label={t('admin.aiActivity.category')} value={call.confidence != null
-              ? t('admin.aiActivity.categoryWithConfidence', {
-                  category: call.chosenSlug,
-                  confidence: formatPercent(call.confidence * 100, { fractionDigits: 0 }, locale),
-                })
-              : call.chosenSlug} />
+          <FactRow
+            label={t('admin.aiActivity.category')}
+            value={
+              call.confidence != null
+                ? t('admin.aiActivity.categoryWithConfidence', {
+                    category: call.chosenSlug,
+                    confidence: formatPercent(call.confidence * 100, { fractionDigits: 0 }, locale),
+                  })
+                : call.chosenSlug
+            }
+          />
         )}
         {call.promptTokens != null && (
-          <FactRow label={t('admin.aiActivity.tokensSent')} value={formatNumber(call.promptTokens, locale)} />
+          <FactRow
+            label={t('admin.aiActivity.tokensSent')}
+            value={formatNumber(call.promptTokens, locale)}
+          />
         )}
         {call.completionTokens != null && (
-          <FactRow label={t('admin.aiActivity.tokensReceived')} value={formatNumber(call.completionTokens, locale)} />
+          <FactRow
+            label={t('admin.aiActivity.tokensReceived')}
+            value={formatNumber(call.completionTokens, locale)}
+          />
         )}
         {call.latencyMs != null && (
-          <FactRow label={t('admin.aiActivity.duration')} value={t('admin.aiActivity.seconds', { value: formatDecimal(call.latencyMs / 1000, 1, locale) })} />
+          <FactRow
+            label={t('admin.aiActivity.duration')}
+            value={t('admin.aiActivity.seconds', {
+              value: formatDecimal(call.latencyMs / 1000, 1, locale),
+            })}
+          />
         )}
       </FactTable>
       {call.prompt && (
         <div className="flex flex-col gap-1.5">
-          <Text type="supporting" weight="medium">{t('admin.aiActivity.request')}</Text>
-          <CodeBlock code={call.prompt} hasLanguageLabel={false} isWrapped size="sm" width="100%" maxHeight={240} />
+          <Text type="supporting" weight="medium">
+            {t('admin.aiActivity.request')}
+          </Text>
+          <CodeBlock
+            code={call.prompt}
+            hasLanguageLabel={false}
+            isWrapped
+            size="sm"
+            width="100%"
+            maxHeight={240}
+          />
         </div>
       )}
       {call.response && (
         <div className="flex flex-col gap-1.5">
-          <Text type="supporting" weight="medium">{t('admin.aiActivity.response')}</Text>
-          <CodeBlock code={call.response} hasLanguageLabel={false} isWrapped size="sm" width="100%" maxHeight={240} />
+          <Text type="supporting" weight="medium">
+            {t('admin.aiActivity.response')}
+          </Text>
+          <CodeBlock
+            code={call.response}
+            hasLanguageLabel={false}
+            isWrapped
+            size="sm"
+            width="100%"
+            maxHeight={240}
+          />
         </div>
       )}
     </div>
@@ -92,9 +139,13 @@ function CallRow({
   const { t } = useTranslation()
   const outcome = callOutcome(call)
   const when = formatDateTime(call.createdAt, locale)
-  const tokens = call.totalTokens != null
-    ? t('admin.aiActivity.tokens', { count: call.totalTokens, tokens: formatNumber(call.totalTokens, locale) })
-    : null
+  const tokens =
+    call.totalTokens != null
+      ? t('admin.aiActivity.tokens', {
+          count: call.totalTokens,
+          tokens: formatNumber(call.totalTokens, locale),
+        })
+      : null
   return (
     <li className="border-b border-border last:border-b-0">
       <Collapsible
@@ -114,8 +165,14 @@ function CallRow({
             </span>
             {/* The date and the tokens at either end of the line: joined by « · », they read as one run. */}
             <span className="flex flex-wrap items-baseline justify-between gap-x-3">
-              <Text type="supporting" color="secondary">{when}</Text>
-              {tokens && <Text type="supporting" color="secondary" hasTabularNumbers>{tokens}</Text>}
+              <Text type="supporting" color="secondary">
+                {when}
+              </Text>
+              {tokens && (
+                <Text type="supporting" color="secondary" hasTabularNumbers>
+                  {tokens}
+                </Text>
+              )}
             </span>
           </span>
         }
@@ -170,7 +227,9 @@ function CallLogPanel({ isOpen, onClose }: { isOpen: boolean; onClose: () => voi
     >
       {isLoading ? (
         <div className="flex flex-col gap-3" aria-busy="true">
-          {[0, 1, 2, 3].map((i) => <Skeleton key={i} height={48} index={i} />)}
+          {[0, 1, 2, 3].map((i) => (
+            <Skeleton key={i} height={48} index={i} />
+          ))}
         </div>
       ) : isError ? (
         <Banner status="error" title={t('admin.aiActivity.loadError')} role="alert" />

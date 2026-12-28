@@ -247,7 +247,7 @@ panel is open.
   not, and the API is billed to the Console organization, not the subscription. A key that isn't
   scoped to a workspace needs an `anthropic-workspace-id` header Picsou doesn't send yet (400).
 - **Spring AI is on 1.1.x** since the MCP keep-alive fix — see
-  [ADR](../decisions/2026-10-27-spring-ai-1-1-for-mcp-sse-keep-alive.md); the two Anthropic
+  ADR; the two Anthropic
   pitfalls above were observed on 1.1.8.
 - **Only slugged categories are offered** to the model in v1 (the default taxonomy); user-created
   categories without a slug are not AI-targetable yet.

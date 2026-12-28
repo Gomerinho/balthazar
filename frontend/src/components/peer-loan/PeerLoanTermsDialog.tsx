@@ -57,7 +57,8 @@ export function PeerLoanTermsDialog({ open, onOpenChange, ...props }: PeerLoanTe
 type Field = 'principal' | 'rate' | 'lentAt' | 'linkedAccount' | 'months' | 'monthly' | 'note'
 type FieldErrors = Partial<Record<Field, string>>
 
-const errorStatus = (message: string | undefined) => (message ? { type: 'error' as const, message } : undefined)
+const errorStatus = (message: string | undefined) =>
+  message ? { type: 'error' as const, message } : undefined
 
 function TermsForm({
   initial,
@@ -84,10 +85,17 @@ function TermsForm({
   const [ratePct, setRatePct] = useState(() =>
     initial?.annualRate == null
       ? ''
-      : editable(initialPeriod === 'MONTHLY' ? initial.annualRate * 100 / 12 : initial.annualRate * 100))
-  const [months, setMonths] = useState(initial?.plannedMonths != null ? String(initial.plannedMonths) : '')
+      : editable(
+          initialPeriod === 'MONTHLY' ? (initial.annualRate * 100) / 12 : initial.annualRate * 100,
+        ),
+  )
+  const [months, setMonths] = useState(
+    initial?.plannedMonths != null ? String(initial.plannedMonths) : '',
+  )
   const [monthly, setMonthly] = useState(() => editable(initial?.plannedMonthlyAmount))
-  const [linkedAccountId, setLinkedAccountId] = useState(initial?.linkedAccountId != null ? String(initial.linkedAccountId) : '')
+  const [linkedAccountId, setLinkedAccountId] = useState(
+    initial?.linkedAccountId != null ? String(initial.linkedAccountId) : '',
+  )
   const [note, setNote] = useState(initial?.note ?? '')
   const [alreadyBooked, setAlreadyBooked] = useState(false)
   const [simulation, setSimulation] = useState<PeerLoanSimulationResponse | null>(null)
@@ -123,7 +131,8 @@ function TermsForm({
   function checkAmounts(): FieldErrors {
     const errors: FieldErrors = {}
     const principalValue = numberOrNull(principal)
-    if (principalValue == null || principalValue <= 0) errors.principal = t('peerLoan.validation.principal')
+    if (principalValue == null || principalValue <= 0)
+      errors.principal = t('peerLoan.validation.principal')
     // The backend only rejects a negative rate; short-term loans may carry high ones.
     if (ratePct.trim() !== '' && (numberOrNull(ratePct) == null || annualRate() < 0)) {
       errors.rate = t('peerLoan.validation.rateNegative')
@@ -157,8 +166,16 @@ function TermsForm({
     const principalValue = numberOrNull(principal)!
     try {
       const result = usePayment
-        ? await simulate.mutateAsync({ principal: principalValue, annualRate: annualRate(), monthlyPayment: monthlyValue! })
-        : await simulate.mutateAsync({ principal: principalValue, annualRate: annualRate(), months: monthCount! })
+        ? await simulate.mutateAsync({
+            principal: principalValue,
+            annualRate: annualRate(),
+            monthlyPayment: monthlyValue!,
+          })
+        : await simulate.mutateAsync({
+            principal: principalValue,
+            annualRate: annualRate(),
+            months: monthCount!,
+          })
       setMonths(String(result.months))
       setMonthly(editable(result.monthlyPayment))
       setSimulation(result)
@@ -179,7 +196,8 @@ function TermsForm({
     const errors = checkAmounts()
     if (!lentAt) errors.lentAt = t('peerLoan.validation.lentAt')
     if (!linkedAccountId) errors.linkedAccount = t('peerLoan.validation.linkedAccount')
-    if (note.trim().length > NOTE_MAX) errors.note = t('peerLoan.validation.noteTooLong', { max: NOTE_MAX })
+    if (note.trim().length > NOTE_MAX)
+      errors.note = t('peerLoan.validation.noteTooLong', { max: NOTE_MAX })
     setFieldErrors(errors)
     if (Object.values(errors).some(Boolean)) return
 
@@ -227,13 +245,19 @@ function TermsForm({
         <PrivateAmountField
           label={t('peerLoan.fields.principal')}
           value={principal}
-          onChange={(value) => { setPrincipal(value); clearError('principal') }}
+          onChange={(value) => {
+            setPrincipal(value)
+            clearError('principal')
+          }}
           status={errorStatus(fieldErrors.principal)}
         />
         <DateField
           label={t('peerLoan.fields.lentAt')}
           value={(lentAt || undefined) as ISODateString | undefined}
-          onChange={(value) => { setLentAt(value ?? ''); clearError('lentAt') }}
+          onChange={(value) => {
+            setLentAt(value ?? '')
+            clearError('lentAt')
+          }}
           status={errorStatus(fieldErrors.lentAt)}
           width="100%"
         />
@@ -243,9 +267,15 @@ function TermsForm({
         label={t('peerLoan.fields.linkedAccount')}
         placeholder={t('peerLoan.fields.selectLinkedAccount')}
         description={t('peerLoan.termsHint.linkedAccount')}
-        options={cashAccounts.map((account) => ({ value: String(account.id), label: account.name }))}
+        options={cashAccounts.map((account) => ({
+          value: String(account.id),
+          label: account.name,
+        }))}
         value={linkedAccountId || undefined}
-        onChange={(value) => { setLinkedAccountId(value ?? ''); clearError('linkedAccount') }}
+        onChange={(value) => {
+          setLinkedAccountId(value ?? '')
+          clearError('linkedAccount')
+        }}
         hasSearch={cashAccounts.length > 8}
         searchPlaceholder={t('common.search')}
         presentation="adaptive"
@@ -259,9 +289,13 @@ function TermsForm({
       {!initial?.configured && (
         <CheckboxInput
           label={t('peerLoan.fields.outflowAlreadyBooked')}
-          description={syncedAccount
-            ? t('peerLoan.termsHint.syncedAccount')
-            : alreadyBooked ? t('peerLoan.termsHint.noCashLeg') : undefined}
+          description={
+            syncedAccount
+              ? t('peerLoan.termsHint.syncedAccount')
+              : alreadyBooked
+                ? t('peerLoan.termsHint.noCashLeg')
+                : undefined
+          }
           value={alreadyBooked && !syncedAccount}
           onChange={setAlreadyBooked}
           isDisabled={syncedAccount}
@@ -272,13 +306,21 @@ function TermsForm({
         <NumericField
           label={t('peerLoan.fields.ratePct')}
           value={ratePct}
-          onChange={(value) => { setRatePct(value); clearError('rate') }}
+          onChange={(value) => {
+            setRatePct(value)
+            clearError('rate')
+          }}
           isOptional
           status={errorStatus(fieldErrors.rate)}
         />
         {/* A visible label, as the rate beside it has: the control alone names itself to screen
             readers only, and would sit a label's height above the field it pairs with. */}
-        <Field label={t('peerLoan.fields.ratePeriod')} inputID="peer-rate-period" labelID="peer-rate-period-label" isGroupLabel>
+        <Field
+          label={t('peerLoan.fields.ratePeriod')}
+          inputID="peer-rate-period"
+          labelID="peer-rate-period-label"
+          isGroupLabel
+        >
           <SegmentedControl
             id="peer-rate-period"
             label={t('peerLoan.fields.ratePeriod')}
@@ -300,7 +342,10 @@ function TermsForm({
         <TextInput
           label={t('peerLoan.fields.note')}
           value={note}
-          onChange={(value) => { setNote(value); clearError('note') }}
+          onChange={(value) => {
+            setNote(value)
+            clearError('note')
+          }}
           isOptional
           autoComplete="off"
           status={errorStatus(fieldErrors.note)}
@@ -309,22 +354,34 @@ function TermsForm({
 
       <section className="flex flex-col gap-3" aria-labelledby="peer-loan-plan">
         <div className="flex flex-col gap-1">
-          <Heading level={3} id="peer-loan-plan">{t('peerLoan.forecast.planTitle')}</Heading>
-          <Text type="supporting" color="secondary">{t('peerLoan.forecast.planHint')}</Text>
+          <Heading level={3} id="peer-loan-plan">
+            {t('peerLoan.forecast.planTitle')}
+          </Heading>
+          <Text type="supporting" color="secondary">
+            {t('peerLoan.forecast.planHint')}
+          </Text>
         </div>
         <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2">
           <NumericField
             label={t('peerLoan.fields.plannedMonths')}
             inputMode="numeric"
             value={months}
-            onChange={(value) => { setMonths(value); setLastEdited('months'); clearError('months') }}
+            onChange={(value) => {
+              setMonths(value)
+              setLastEdited('months')
+              clearError('months')
+            }}
             isOptional
             status={errorStatus(fieldErrors.months)}
           />
           <PrivateAmountField
             label={t('peerLoan.fields.plannedMonthly')}
             value={monthly}
-            onChange={(value) => { setMonthly(value); setLastEdited('monthly'); clearError('months') }}
+            onChange={(value) => {
+              setMonthly(value)
+              setLastEdited('monthly')
+              clearError('months')
+            }}
             isOptional
           />
         </div>

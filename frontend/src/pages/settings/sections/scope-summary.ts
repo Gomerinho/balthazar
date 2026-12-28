@@ -18,8 +18,12 @@ export function scopeSummary(scopes: readonly string[], t: TFunction): string[] 
     if (held.length === 0) continue
     const names = all.every((scope) => held.includes(scope))
       ? t('accessKeys.summaryAll')
-      // A scope this version does not know yet still shows, under its own id.
-      : held.map((scope) => t(`accessKeys.scopes.${scopeI18nKey(scope)}.label`, { defaultValue: scope })).join(', ')
+      : // A scope this version does not know yet still shows, under its own id.
+        held
+          .map((scope) =>
+            t(`accessKeys.scopes.${scopeI18nKey(scope)}.label`, { defaultValue: scope }),
+          )
+          .join(', ')
     lines.push(`${t('common.labelColon', { label: t(labelKey) })} ${names}`)
   }
   return lines

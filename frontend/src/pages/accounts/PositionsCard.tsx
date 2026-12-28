@@ -7,7 +7,11 @@ import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { Text } from '@astryxdesign/core/Text'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { MagnifyingGlass, PiggyBank, Warning } from '@phosphor-icons/react'
-import { useCrowdfundingLoansByAccount, usePortfolio, type PortfolioLine } from '@/features/accounts/hooks'
+import {
+  useCrowdfundingLoansByAccount,
+  usePortfolio,
+  type PortfolioLine,
+} from '@/features/accounts/hooks'
 import { useMoney } from '@/hooks/use-money'
 import { signedAmountClass } from '@/lib/money'
 import { cn, FRESHNESS_TEXT_CLASS, formatDate, formatPercent, formatQuantity } from '@/lib/utils'
@@ -16,9 +20,14 @@ import { ErrorState } from '@/components/shared/ErrorState'
 import { HoldingDetailSheet } from '@/components/shared/HoldingDetailSheet'
 import { HoldingLogo } from '@/components/shared/HoldingLogo'
 import { ASSET_GROUP_OF } from '@/features/accounts/asset-groups'
-import { GROUP_ICON } from './AccountRow'
+import { GROUP_ICON } from './group-icon'
 import { PlatformLoanSheet } from '@/components/crowdfunding/PlatformLoanSheet'
-import { isCollectingLine, isPlatformLoanLine, linePlatformName, loanForLine } from '@/components/crowdfunding/platform-line'
+import {
+  isCollectingLine,
+  isPlatformLoanLine,
+  linePlatformName,
+  loanForLine,
+} from '@/components/crowdfunding/platform-line'
 import { bundledHoldingLogoUrl } from '@/lib/provider-logos'
 
 /** Past a phone screen of rows, a search earns its place; below it, it is one more control. */
@@ -66,8 +75,8 @@ export function PositionsCard({ accountIds }: PositionsCardProps) {
     const query = searchable ? deferredSearch.trim().toLowerCase() : ''
     if (!query) return lines
     return lines.filter((line) =>
-      [line.nameKey ? t(line.nameKey) : line.name, line.ticker ?? '', line.accountName].some((text) =>
-        text.toLowerCase().includes(query),
+      [line.nameKey ? t(line.nameKey) : line.name, line.ticker ?? '', line.accountName].some(
+        (text) => text.toLowerCase().includes(query),
       ),
     )
   }, [lines, searchable, deferredSearch, t])
@@ -91,7 +100,11 @@ export function PositionsCard({ accountIds }: PositionsCardProps) {
     return (
       <Card padding={5}>
         <Heading level={2}>{t('accounts.positions.title')}</Heading>
-        <ErrorState title={t('error.crashTitle')} message={formatApiError(error, t)} onRetry={() => void refetch()} />
+        <ErrorState
+          title={t('error.crashTitle')}
+          message={formatApiError(error, t)}
+          onRetry={() => void refetch()}
+        />
       </Card>
     )
   }
@@ -136,7 +149,11 @@ export function PositionsCard({ accountIds }: PositionsCardProps) {
             key={line.id}
             line={line}
             onOpen={line.isCash ? undefined : open}
-            loanGainPercent={isPlatformLoanLine(line) ? loanForLine(loansByAccount.get(line.accountId), line)?.gainPercent ?? null : undefined}
+            loanGainPercent={
+              isPlatformLoanLine(line)
+                ? (loanForLine(loansByAccount.get(line.accountId), line)?.gainPercent ?? null)
+                : undefined
+            }
           />
         ))}
       </List>
@@ -147,15 +164,16 @@ export function PositionsCard({ accountIds }: PositionsCardProps) {
       )}
       {/* A platform's loan opens its loan's sheet, as from its account's positions; a subscription
           still in collection, which no loan carries yet, the position's. */}
-      {selected && (isPlatformLoanLine(selected) && !isCollectingLine(selected) ? (
-        <PlatformLoanSheet
-          line={selected}
-          onClose={() => setSelected(null)}
-          fallback={<HoldingDetailSheet line={selected} onClose={() => setSelected(null)} />}
-        />
-      ) : (
-        <HoldingDetailSheet line={selected} onClose={() => setSelected(null)} />
-      ))}
+      {selected &&
+        (isPlatformLoanLine(selected) && !isCollectingLine(selected) ? (
+          <PlatformLoanSheet
+            line={selected}
+            onClose={() => setSelected(null)}
+            fallback={<HoldingDetailSheet line={selected} onClose={() => setSelected(null)} />}
+          />
+        ) : (
+          <HoldingDetailSheet line={selected} onClose={() => setSelected(null)} />
+        ))}
     </Card>
   )
 }
@@ -180,7 +198,9 @@ function PositionMark({ line, name }: { line: PortfolioLine; name: string }) {
     <HoldingLogo
       // A platform's line takes the platform's mark, found from its ticker, and is read as the
       // platform's name, not its internal ticker.
-      logoUrl={line.logoUrl ?? (isPlatformLoanLine(line) ? bundledHoldingLogoUrl(line.ticker) : null)}
+      logoUrl={
+        line.logoUrl ?? (isPlatformLoanLine(line) ? bundledHoldingLogoUrl(line.ticker) : null)
+      }
       logoUrlDark={line.logoUrlDark}
       ticker={linePlatformName(line.ticker) ?? line.ticker ?? name}
       name={name}
@@ -197,7 +217,11 @@ function PositionMark({ line, name }: { line: PortfolioLine; name: string }) {
  * three read as a chain: it is in the position's sheet. A coin's count is its name in its own
  * unit, so it stays. A euro fund has no ticker, quantity or detail sheet.
  */
-function PositionRow({ line, onOpen, loanGainPercent }: {
+function PositionRow({
+  line,
+  onOpen,
+  loanGainPercent,
+}: {
   line: PortfolioLine
   onOpen?: (line: PortfolioLine) => void
   /** A platform's loan: its own gain, null while unknown; undefined for any other line. */
@@ -212,9 +236,13 @@ function PositionRow({ line, onOpen, loanGainPercent }: {
   // A crowdfunding platform's loan: its ticker is an internal key, and its gain is the loan's own
   // (the line's reads 0 by construction, worth the capital it still owes).
   const platformLoan = isPlatformLoanLine(line)
-  const gainPercent = platformLoan ? loanGainPercent ?? null : line.pnlPercent
+  const gainPercent = platformLoan ? (loanGainPercent ?? null) : line.pnlPercent
   const what = [
-    line.isCash || platformLoan ? null : inCoins ? quantity && `${quantity} ${line.ticker}` : line.ticker,
+    line.isCash || platformLoan
+      ? null
+      : inCoins
+        ? quantity && `${quantity} ${line.ticker}`
+        : line.ticker,
     line.accountName,
   ]
     .filter(Boolean)

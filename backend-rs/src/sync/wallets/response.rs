@@ -93,8 +93,8 @@ pub async fn build(
 ) -> AppResult<AccountResponse> {
     let balance_eur = valuation::live_balance_eur(&mut *conn, prices, account, today).await?;
     let savings_config: Option<SavingsConfig> = db::query_as(
-        "SELECT product::text AS product, annual_rate, rate_basis::text AS rate_basis, tax_rate_pct, ceiling \
-         FROM savings_interest_config WHERE account_id = $1",
+        db::sql!("SELECT product::text AS product, annual_rate, rate_basis::text AS rate_basis, tax_rate_pct, ceiling \
+         FROM savings_interest_config WHERE account_id = $1"),
     )
     .bind(account.id)
     .fetch_optional(&mut *conn)

@@ -19,14 +19,13 @@ import { useFamilyMembers } from '@/features/family/hooks'
 import { selectSwitchableMembers } from '@/features/family/members'
 import { useLogout } from '@/features/auth/hooks'
 import { useAuthStore } from '@/stores/auth-store'
-import { selectQuietDemo, useAppStore } from '@/stores/app-store'
+import { useAppStore } from '@/stores/app-store'
 import { useProfileStore } from '@/stores/profile-store'
 import { ChristmasTree } from '@/components/christmas/ChristmasTree'
 import { BalthazarWordmark } from '@/components/shared/BalthazarWordmark'
 import { settingsPath } from '@/pages/settings/settings-paths'
 import { HOUSEHOLD_NAV_ITEMS, NAV_ITEMS, isNavActive, type NavEntry } from './sidebar-nav-items'
 import { PrivacyToggle } from './PrivacyToggle'
-import { SidebarWhatsNewCard } from './SidebarWhatsNewCard'
 
 // Phosphor draws a filled variant of each glyph, which marks the current page. Astryx's Icon
 // takes a component, so each filled glyph is wrapped once, here, rather than on every render.
@@ -66,7 +65,6 @@ function AccountMenu() {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const user = useAuthStore((s) => s.user)
-  const demoMode = useAppStore((s) => s.demoMode)
   const profilePhotos = useAppStore((s) => s.profilePhotos)
   const activeMemberId = useProfileStore((s) => s.activeMemberId)
   const setActiveMember = useProfileStore((s) => s.setActiveMember)
@@ -74,18 +72,25 @@ function AccountMenu() {
 
   // `/family/members` is admin-only: a member would be sent to the 403 page. The published demo
   // keeps the switcher closed; the everything-on demo opens it on its managed profile.
-  const quietDemo = useAppStore(selectQuietDemo)
-  const canSwitchProfile = !quietDemo && user?.role === 'ADMIN'
+  const canSwitchProfile = user?.role === 'ADMIN'
   const showAdmin = user?.role === 'ADMIN'
-  const { data: familyMembers, isSuccess: familyMembersLoaded } = useFamilyMembers({ enabled: canSwitchProfile })
-  const switchableMembers = useMemo(() => selectSwitchableMembers(familyMembers ?? []), [familyMembers])
+  const { data: familyMembers, isSuccess: familyMembersLoaded } = useFamilyMembers({
+    enabled: canSwitchProfile,
+  })
+  const switchableMembers = useMemo(
+    () => selectSwitchableMembers(familyMembers ?? []),
+    [familyMembers],
+  )
   const activeMember = switchableMembers.find((member) => member.id === activeMemberId)
 
-  const ownName = demoMode ? 'Demo' : user?.displayName ?? ''
-  const activeName = activeMember?.displayName ?? (activeMemberId ? t('nav.unknownProfile') : ownName)
+  const ownName = user?.displayName ?? ''
+  const activeName =
+    activeMember?.displayName ?? (activeMemberId ? t('nav.unknownProfile') : ownName)
   const activeDescription = activeMemberId
     ? t('nav.managedProfile')
-    : user?.role === 'ADMIN' || demoMode ? t('family.settings.memberAdmin') : t('nav.account')
+    : user?.role === 'ADMIN'
+      ? t('family.settings.memberAdmin')
+      : t('nav.account')
   const ownPhoto = profilePhotos[user?.memberId != null ? String(user.memberId) : 'self']
   const activePhoto = activeMemberId != null ? profilePhotos[String(activeMemberId)] : ownPhoto
 
@@ -96,7 +101,14 @@ function AccountMenu() {
       setActiveMember(null)
       readAsNewProfile(queryClient)
     }
-  }, [canSwitchProfile, familyMembersLoaded, activeMemberId, switchableMembers, setActiveMember, queryClient])
+  }, [
+    canSwitchProfile,
+    familyMembersLoaded,
+    activeMemberId,
+    switchableMembers,
+    setActiveMember,
+    queryClient,
+  ])
 
   function switchProfile(value: string) {
     const nextMemberId = value === 'own' ? null : Number(value.replace('member-', ''))
@@ -149,9 +161,17 @@ function AccountMenu() {
         </>
       )}
       {/* Always there: a member has no profile to switch or instance to administer. */}
-      <DropdownMenuItem label={t('settings.tabs.profile')} icon={<Icon icon={UserCircle} />} href="/settings?tab=profile" />
+      <DropdownMenuItem
+        label={t('settings.tabs.profile')}
+        icon={<Icon icon={UserCircle} />}
+        href="/settings?tab=profile"
+      />
       {showAdmin && (
-        <DropdownMenuItem label={t('nav.admin')} icon={<Icon icon={Shield} />} href={settingsPath('members')} />
+        <DropdownMenuItem
+          label={t('nav.admin')}
+          icon={<Icon icon={Shield} />}
+          href={settingsPath('members')}
+        />
       )}
       <DropdownMenuDivider />
       <DropdownMenuItem
@@ -188,10 +208,7 @@ export function AppSidebar() {
         <div className="flex flex-col gap-2">
           {/* One block, whose last margin is the card's own: as the card collapses, the tree
               comes down onto the account row in one move, without a gap left to jump at the end. */}
-          <div className="-mb-2 flex flex-col">
-            {christmas && <ChristmasTree />}
-            <SidebarWhatsNewCard />
-          </div>
+          <div className="-mb-2 flex flex-col">{christmas && <ChristmasTree />}</div>
           <div className="flex items-center gap-1">
             <AccountMenu />
             {/* Below 1024 px the top bar carries the eye, and this footer sits in the drawer. */}

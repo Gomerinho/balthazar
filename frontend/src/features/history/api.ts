@@ -16,7 +16,9 @@ export interface NetWorthPoint {
 
 export const historyApi = {
   getHistory: (accountIds: number[], months = 12, split = false) =>
-    api.get<NetWorthPoint[]>('/history', {
-      params: { accountIds: accountIds.join(','), months, split },
-    }).then(r => r.data),
+    api
+      .get<NetWorthPoint[]>('/history', {
+        params: { accountIds: accountIds.join(','), months, split },
+      })
+      .then((r) => r.data),
 }

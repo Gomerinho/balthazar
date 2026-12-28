@@ -11,8 +11,16 @@ import type { ActualImportRequest } from './types'
  * that list candidate accounts.
  */
 const ACTUAL_IMPORT_INVALIDATIONS = [
-  ['accounts'], ['categories'], ['budget'], ['dashboard'], ['net-worth-intraday'], ['history'], ['pnl'],
-  ['analysis'], ['goals'], ['savings'],
+  ['accounts'],
+  ['categories'],
+  ['budget'],
+  ['dashboard'],
+  ['net-worth-intraday'],
+  ['history'],
+  ['pnl'],
+  ['analysis'],
+  ['goals'],
+  ['savings'],
 ] as const
 
 export function usePreviewActualBudget() {

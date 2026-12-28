@@ -42,7 +42,7 @@ export const INSURER_ACCOUNT_TYPES: ReadonlySet<AccountType> = new Set<AccountTy
  * `is_insurer_contract` classifications, so selecting one never alters valuation mode, and
  * no bundled logos are shipped for them (accounts use the neutral color avatar fallback).
  */
-export const INSURER_PROVIDERS: readonly ManualProviderOption[] = [
+const INSURER_PROVIDERS: readonly ManualProviderOption[] = [
   { name: 'CNP Assurances', keywords: ['CNP'] },
   { name: 'Suravenir', keywords: ['Crédit Mutuel Arkéa', 'Arkea'] },
   { name: 'Groupama', keywords: ['Gan'] },
@@ -71,7 +71,11 @@ export const INSURER_PROVIDERS: readonly ManualProviderOption[] = [
 ]
 
 function normalizeProviderSearch(value: string): string {
-  return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim()
+  return value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim()
 }
 
 /**
@@ -101,7 +105,7 @@ export function matchInsurerProviders(query: string): readonly ManualProviderOpt
  * (its symbol, from lapremierebrique.fr's header, in its brick red). `provider-logos.test.ts` pins
  * every literal so a rename on either side fails loudly instead of silently dropping the logo.
  */
-export const PROVIDER_LOGOS: Record<string, string> = {
+const PROVIDER_LOGOS: Record<string, string> = {
   'AMUNDI ÉPARGNE SALARIALE': '/providers/amundi.png',
   'LA BANQUE POSTALE': '/providers/la-banque-postale.svg',
   'TRADE REPUBLIC': '/providers/trade-republic.svg',
@@ -119,7 +123,7 @@ export const PROVIDER_LOGOS: Record<string, string> = {
  * wordmarks of every shape: a known institution therefore shows its icon even when the connector
  * gave a logo.
  */
-export const INSTITUTION_LOGOS: ReadonlyArray<readonly [name: string, path: string]> = [
+const INSTITUTION_LOGOS: ReadonlyArray<readonly [name: string, path: string]> = [
   ['AXA BANQUE', '/institutions/axa-banque.png'],
   ['BANQUE POPULAIRE', '/institutions/banque-populaire.png'],
   ['BFORBANK', '/institutions/bforbank.png'],
@@ -167,7 +171,7 @@ export const INSTITUTION_LOGOS: ReadonlyArray<readonly [name: string, path: stri
  * manager's own funds and the manager's mark stands in. A backend-resolved `logoUrl` always
  * wins over this map (see `HoldingLogo`).
  */
-export const HOLDING_PREFIX_LOGOS: Record<string, string> = {
+const HOLDING_PREFIX_LOGOS: Record<string, string> = {
   'CORUM-LIFE-': '/providers/corum.svg',
   'NATIXIS-': '/providers/natixis-interepargne.svg',
   // `providers::PREMIERE_BRIQUE_LINE_PREFIX`: a loan's line (LPB-OPERATION-, LPB-RENTAL-, LPB-SUB-).
@@ -179,7 +183,7 @@ export const HOLDING_PREFIX_LOGOS: Record<string, string> = {
  * backend does not return a `logoUrl` for them. Keys are the base ticker (before any exchange
  * suffix like `.PA` or `.AS`).
  */
-export const HOLDING_TICKER_LOGOS: Record<string, string> = {
+const HOLDING_TICKER_LOGOS: Record<string, string> = {
   BTC: '/holdings/btc.svg',
   'BTC-EUR': '/holdings/btc.svg',
   'BTC-USD': '/holdings/btc.svg',
@@ -272,7 +276,10 @@ export function providerLogoUrl(provider: string | null | undefined): string | n
   if (!provider) return null
   const exact = PROVIDER_LOGOS[provider.trim().toUpperCase()]
   if (exact) return exact
-  const words = normalizeProviderSearch(provider).toUpperCase().replace(/[^A-Z0-9]+/g, ' ').trim()
+  const words = normalizeProviderSearch(provider)
+    .toUpperCase()
+    .replace(/[^A-Z0-9]+/g, ' ')
+    .trim()
   return INSTITUTION_LOGOS.find(([name]) => `${words} `.startsWith(`${name} `))?.[1] ?? null
 }
 
@@ -299,7 +306,7 @@ export function logoFitClass(src: string): string {
 }
 
 /** The bundled logo an account explicitly points at, or `null` when it points at nothing known. */
-export function logoKeyUrl(logoKey: string | null | undefined): string | null {
+function logoKeyUrl(logoKey: string | null | undefined): string | null {
   if (!logoKey) return null
   return LOGO_KEYS[logoKey] ?? null
 }

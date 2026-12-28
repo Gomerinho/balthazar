@@ -37,7 +37,11 @@ export function SliceContributors({
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
         {color && (
           <span className="flex items-center gap-2">
-            <span className="size-2 shrink-0 rounded-[2px]" style={{ backgroundColor: color }} aria-hidden="true" />
+            <span
+              className="size-2 shrink-0 rounded-[2px]"
+              style={{ backgroundColor: color }}
+              aria-hidden="true"
+            />
             <Text weight="medium">{translateInsightLabel(t, labelNs, slice.label, language)}</Text>
           </span>
         )}
@@ -53,21 +57,32 @@ export function SliceContributors({
           // The folded tail has no ticker, and the API omits the null rather than sending it.
           const security = c.ticker == null ? null : byTicker.get(c.ticker)
           return (
-            <li key={c.ticker ?? `folded-${i}`} className="flex flex-wrap items-baseline justify-between gap-x-3">
+            <li
+              key={c.ticker ?? `folded-${i}`}
+              className="flex flex-wrap items-baseline justify-between gap-x-3"
+            >
               <span className="flex min-w-0 flex-wrap items-baseline gap-x-2">
                 {/* A null ticker is the folded tail, not a security nobody named. */}
                 <Text type="supporting" className="[overflow-wrap:anywhere]">
                   {c.ticker == null
-                    ? t('analysis.drilldown.others', { count: slice.contributorCount - slice.contributors.length + 1 })
+                    ? t('analysis.drilldown.others', {
+                        count: slice.contributorCount - slice.contributors.length + 1,
+                      })
                     : (security?.name ?? c.ticker)}
                 </Text>
                 {c.ticker != null && security?.name && (
-                  <Text type="supporting" color="secondary">{c.ticker}</Text>
+                  <Text type="supporting" color="secondary">
+                    {c.ticker}
+                  </Text>
                 )}
               </span>
               <span className="flex items-baseline gap-2">
-                <Text type="supporting" hasTabularNumbers>{money.amount(c.valueEur, undefined, WHOLE)}</Text>
-                <Text type="supporting" color="secondary" hasTabularNumbers>{formatPercent(c.sharePercent)}</Text>
+                <Text type="supporting" hasTabularNumbers>
+                  {money.amount(c.valueEur, undefined, WHOLE)}
+                </Text>
+                <Text type="supporting" color="secondary" hasTabularNumbers>
+                  {formatPercent(c.sharePercent)}
+                </Text>
               </span>
             </li>
           )

@@ -3,7 +3,7 @@ import { savingsGoalState } from './plan-math'
 import type { GoalMonthEntry, GoalProgress } from '@/types/api'
 
 /** `YYYY-MM` shifted by `count` months, either way. */
-export function addMonths(yearMonth: string, count: number): string {
+function addMonths(yearMonth: string, count: number): string {
   const [year, month] = yearMonth.split('-').map(Number)
   const index = year * 12 + (month - 1) + count
   return `${Math.floor(index / 12)}-${String((index % 12) + 1).padStart(2, '0')}`
@@ -19,7 +19,10 @@ export function monthMet(entry: GoalMonthEntry): boolean {
  * month in progress is left out: half a month's saving set against a whole month's objective
  * would count a month that may still be met as missed.
  */
-export function closedMonths(months: readonly GoalMonthEntry[], currentMonth: string): { count: number; met: number } {
+export function closedMonths(
+  months: readonly GoalMonthEntry[],
+  currentMonth: string,
+): { count: number; met: number } {
   const closed = months.filter((entry) => entry.yearMonth < currentMonth)
   return { count: closed.length, met: closed.filter(monthMet).length }
 }

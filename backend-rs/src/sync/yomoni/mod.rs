@@ -109,9 +109,9 @@ struct Session {
 }
 
 async fn load_session(db: &db::Db, member_id: i64) -> AppResult<Option<Session>> {
-    Ok(db::query_as(
-        "SELECT refresh_token, revision, status FROM yomoni_connection WHERE member_id = $1",
-    )
+    Ok(db::query_as(db::sql!(
+        "SELECT refresh_token, revision, status FROM yomoni_connection WHERE member_id = $1"
+    ))
     .bind(member_id)
     .fetch_optional(db)
     .await?)
@@ -137,11 +137,11 @@ async fn mark_status(
     status: &str,
     now: DateTime<Utc>,
 ) -> AppResult<()> {
-    let res = db::query(
+    let res = db::query(db::sql!(
         "UPDATE yomoni_connection SET status = $3, updated_at = $4, \
          revision = CASE WHEN $3 = 'REAUTH_REQUIRED' THEN $5 ELSE revision END \
-         WHERE member_id = $1 AND revision = $2",
-    )
+         WHERE member_id = $1 AND revision = $2"
+    ))
     .bind(member_id)
     .bind(revision)
     .bind(status)
@@ -166,11 +166,12 @@ async fn status(
     State(state): State<AppState>,
     auth: Auth,
 ) -> AppResult<axum::Json<ConnectionStatusResponse>> {
-    let row: Option<(String, Option<DateTime<Utc>>)> =
-        db::query_as("SELECT status, last_synced_at FROM yomoni_connection WHERE member_id = $1")
-            .bind(auth.member_id)
-            .fetch_optional(&state.db)
-            .await?;
+    let row: Option<(String, Option<DateTime<Utc>>)> = db::query_as(db::sql!(
+        "SELECT status, last_synced_at FROM yomoni_connection WHERE member_id = $1"
+    ))
+    .bind(auth.member_id)
+    .fetch_optional(&state.db)
+    .await?;
     Ok(axum::Json(match row {
         Some((status, last_synced_at)) => ConnectionStatusResponse {
             connected: true,
@@ -196,15 +197,17 @@ async fn connect(
 ) -> AppResult<axum::Json<SyncResponse>> {
     check_rate_limit(&state, &ip)?;
     let attempt = uuid::Uuid::new_v4().to_string();
-    db::query("INSERT INTO yomoni_connect_attempt (member_id, nonce) VALUES ($1, $2) ON CONFLICT (member_id) DO UPDATE SET nonce = EXCLUDED.nonce")
+    db::query(db::sql!("INSERT INTO yomoni_connect_attempt (member_id, nonce) VALUES ($1, $2) ON CONFLICT (member_id) DO UPDATE SET nonce = EXCLUDED.nonce"))
         .bind(auth.member_id).bind(&attempt).execute(&state.db).await?;
     let result = finish_connect(&state, auth.member_id, body, &attempt).await;
     if result.is_err() {
-        db::query("DELETE FROM yomoni_connect_attempt WHERE member_id = $1 AND nonce = $2")
-            .bind(auth.member_id)
-            .bind(&attempt)
-            .execute(&state.db)
-            .await?;
+        db::query(db::sql!(
+            "DELETE FROM yomoni_connect_attempt WHERE member_id = $1 AND nonce = $2"
+        ))
+        .bind(auth.member_id)
+        .bind(&attempt)
+        .execute(&state.db)
+        .await?;
     }
     result
 }
@@ -355,10 +358,10 @@ async fn refresh_and_import(
     {
         let encrypted = state.crypto.encrypt(&next)?;
         let revision = uuid::Uuid::new_v4().to_string();
-        let saved = db::query(
+        let saved = db::query(db::sql!(
             "UPDATE yomoni_connection SET refresh_token = $3, revision = $4, updated_at = $5 \
-             WHERE member_id = $1 AND revision = $2",
-        )
+             WHERE member_id = $1 AND revision = $2"
+        ))
         .bind(member_id)
         .bind(&current.revision)
         .bind(&encrypted)
@@ -393,12 +396,13 @@ async fn commit_connect(
 ) -> AppResult<usize> {
     let mut tx = state.db.begin().await?;
     members::lock_or_throw(&mut tx, member_id).await?;
-    let claimed =
-        db::query("DELETE FROM yomoni_connect_attempt WHERE member_id = $1 AND nonce = $2")
-            .bind(member_id)
-            .bind(attempt)
-            .execute(&mut tx)
-            .await?;
+    let claimed = db::query(db::sql!(
+        "DELETE FROM yomoni_connect_attempt WHERE member_id = $1 AND nonce = $2"
+    ))
+    .bind(member_id)
+    .bind(attempt)
+    .execute(&mut tx)
+    .await?;
     if claimed.rows_affected() != 1 {
         return Err(AppError::status(
             StatusCode::CONFLICT,
@@ -415,7 +419,7 @@ async fn commit_connect(
         ));
     }
     let revision = uuid::Uuid::new_v4().to_string();
-    db::query(
+    db::query(db::sql!(
         "INSERT INTO yomoni_connection \
          (member_id, refresh_token, revision, status, last_synced_at, created_at, updated_at) \
          VALUES ($1, $2, $3, 'CONNECTED', $4, $4, $4) \
@@ -424,8 +428,8 @@ async fn commit_connect(
          revision = EXCLUDED.revision, \
          status = 'CONNECTED', \
          last_synced_at = EXCLUDED.last_synced_at, \
-         updated_at = EXCLUDED.updated_at",
-    )
+         updated_at = EXCLUDED.updated_at"
+    ))
     .bind(member_id)
     .bind(encrypted)
     .bind(&revision)
@@ -446,11 +450,11 @@ async fn commit_resync(
     members::lock_or_throw(&mut tx, member_id).await?;
     let now = state.clock.now();
     let next_revision = uuid::Uuid::new_v4().to_string();
-    let claimed = db::query(
+    let claimed = db::query(db::sql!(
         "UPDATE yomoni_connection \
          SET revision = $2, status = 'CONNECTED', last_synced_at = $3, updated_at = $3 \
-         WHERE member_id = $1 AND revision = $4",
-    )
+         WHERE member_id = $1 AND revision = $4"
+    ))
     .bind(member_id)
     .bind(&next_revision)
     .bind(now)
@@ -576,15 +580,19 @@ async fn write_contract(
 
 /// Removes the member's stored Yomoni refresh token; imported accounts stay.
 pub async fn delete_connection(db: &mut DbHandle<'_>, member_id: i64) -> sqlx::Result<bool> {
-    db::query("DELETE FROM yomoni_connect_attempt WHERE member_id = $1")
-        .bind(member_id)
-        .execute(&mut *db)
-        .await?;
-    let deleted = db::query("DELETE FROM yomoni_connection WHERE member_id = $1")
-        .bind(member_id)
-        .execute(db)
-        .await?
-        .rows_affected()
+    db::query(db::sql!(
+        "DELETE FROM yomoni_connect_attempt WHERE member_id = $1"
+    ))
+    .bind(member_id)
+    .execute(&mut *db)
+    .await?;
+    let deleted = db::query(db::sql!(
+        "DELETE FROM yomoni_connection WHERE member_id = $1"
+    ))
+    .bind(member_id)
+    .execute(db)
+    .await?
+    .rows_affected()
         > 0;
     if deleted {
         tracing::info!("Yomoni connection cleared for member {member_id}");

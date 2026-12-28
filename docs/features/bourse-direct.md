@@ -116,7 +116,7 @@ defaults to `http://bourse-direct-auth:8001` and can be overridden with
 `BOURSE_DIRECT_AUTH_URL`; local development defaults to
 `http://127.0.0.1:8002`. The sidecar requires the shared
 `APP_SIDECAR_API_KEY` at startup and on every route except `/health`; see
-[docker-deployment.md](./docker-deployment.md#sidecar-shared-secret--app_sidecar_api_key).
+[docker-deployment.md](../deployment.md).
 
 The sidecar needs outbound HTTPS access to `www.boursedirect.fr`. It does not
 need an ingress or any externally reachable port.

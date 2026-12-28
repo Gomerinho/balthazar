@@ -19,7 +19,7 @@ export const authKeys = {
 // file only owns logout; both crossings funnel through `resetClientState` so no
 // per-user cache or impersonation target survives the auth boundary.
 export function useLogout() {
-  const logout = useAuthStore(s => s.logout)
+  const logout = useAuthStore((s) => s.logout)
   const queryClient = useQueryClient()
   const { t } = useTranslation()
   return useMutation({
@@ -31,7 +31,8 @@ export function useLogout() {
     onSuccess: (data) => {
       logout()
       resetClientState(queryClient)
-      if (data?.endSessionUrl && isHttpUrl(data.endSessionUrl)) window.location.assign(data.endSessionUrl)
+      if (data?.endSessionUrl && isHttpUrl(data.endSessionUrl))
+        window.location.assign(data.endSessionUrl)
     },
     // The click leaves local state intact on failure (by design, above), so surface
     // the error -- otherwise the button just silently re-enables and the user can't

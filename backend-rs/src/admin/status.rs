@@ -218,10 +218,12 @@ async fn release_update(state: &AppState, current: &str) -> Option<ReleaseUpdate
 async fn session_count(state: &AppState, sessions: Sessions) -> i64 {
     let result = match sessions {
         Sessions::Bank(bank) => {
-            crate::db::query_scalar::<i64>("SELECT count(*) FROM sidecar_session WHERE bank = $1")
-                .bind(bank)
-                .fetch_one(&state.db)
-                .await
+            crate::db::query_scalar::<i64>(crate::db::sql!(
+                "SELECT count(*) FROM sidecar_session WHERE bank = $1"
+            ))
+            .bind(bank)
+            .fetch_one(&state.db)
+            .await
         }
         Sessions::Table(table) => {
             crate::db::query_scalar::<i64>(&format!("SELECT count(*) FROM {table}"))

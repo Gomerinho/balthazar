@@ -33,8 +33,18 @@ export const ACCOUNT_TYPES: { value: AccountType; labelKey: string }[] = [
  * A ledger import cannot target them, and a manual transaction never rewrites their balance.
  */
 export const NON_LEDGER_ACCOUNT_TYPES: AccountType[] = [
-  'PEA', 'COMPTE_TITRES', 'CRYPTO', 'ASSURANCE_VIE', 'PER', 'PRECIOUS_METALS', 'BROKERAGE', 'EMPLOYEE_SAVINGS',
-  'REAL_ESTATE', 'SCPI', 'PEER_LOAN', 'CROWDFUNDING',
+  'PEA',
+  'COMPTE_TITRES',
+  'CRYPTO',
+  'ASSURANCE_VIE',
+  'PER',
+  'PRECIOUS_METALS',
+  'BROKERAGE',
+  'EMPLOYEE_SAVINGS',
+  'REAL_ESTATE',
+  'SCPI',
+  'PEER_LOAN',
+  'CROWDFUNDING',
 ]
 
 /**
@@ -43,7 +53,14 @@ export const NON_LEDGER_ACCOUNT_TYPES: AccountType[] = [
  * private loan.
  */
 export const CASH_ACCOUNT_TYPES: AccountType[] = [
-  'CHECKING', 'SAVINGS', 'LEP', 'LIVRET_A', 'LDDS', 'LIVRET_JEUNE', 'PEL', 'CEL',
+  'CHECKING',
+  'SAVINGS',
+  'LEP',
+  'LIVRET_A',
+  'LDDS',
+  'LIVRET_JEUNE',
+  'PEL',
+  'CEL',
 ]
 
 /**
@@ -55,7 +72,13 @@ export const isEuroTransaction = (tx: { nativeCurrency?: string | null }): boole
 
 /** Mirrors `AccountType::is_investment()` on the backend: accounts that accept manual BUY/SELL lines. */
 export const INVESTMENT_ACCOUNT_TYPES: AccountType[] = [
-  'PEA', 'COMPTE_TITRES', 'CRYPTO', 'ASSURANCE_VIE', 'PER', 'PRECIOUS_METALS', 'BROKERAGE',
+  'PEA',
+  'COMPTE_TITRES',
+  'CRYPTO',
+  'ASSURANCE_VIE',
+  'PER',
+  'PRECIOUS_METALS',
+  'BROKERAGE',
 ]
 
 /**
@@ -69,14 +92,13 @@ export const INVESTMENT_ACCOUNT_TYPES: AccountType[] = [
  * three chances to forget one.
  */
 export const HOLDING_ACCOUNT_TYPES: AccountType[] = [
-  ...INVESTMENT_ACCOUNT_TYPES, 'EMPLOYEE_SAVINGS', 'CROWDFUNDING',
+  ...INVESTMENT_ACCOUNT_TYPES,
+  'EMPLOYEE_SAVINGS',
+  'CROWDFUNDING',
 ]
 
-/** Mirrors the backend's `AccountType.isLiability()`: debts, never part of the user's assets. */
-export const LIABILITY_ACCOUNT_TYPES: AccountType[] = ['LOAN', 'CREDIT_CARD']
-
 /** Translation key for an account type's display label. */
-export function accountTypeLabelKey(type: AccountType | string): string {
+export function accountTypeLabelKey(type: string): string {
   return ACCOUNT_TYPES.find((t) => t.value === type)?.labelKey ?? 'accountTypes.other'
 }
 
@@ -87,16 +109,46 @@ export function accountTypeLabelKey(type: AccountType | string): string {
  * accepts any real ISO 4217 code, so this list can grow without backend changes.
  */
 export const SUPPORTED_CURRENCIES = [
-  'EUR', 'USD', 'GBP', 'CHF', 'JPY', 'CAD', 'AUD', 'CNY',
-  'SEK', 'NOK', 'DKK', 'NZD', 'HKD', 'SGD', 'PLN',
-  'AED', 'SAR', 'QAR', 'KWD', 'BHD', 'OMR',
+  'EUR',
+  'USD',
+  'GBP',
+  'CHF',
+  'JPY',
+  'CAD',
+  'AUD',
+  'CNY',
+  'SEK',
+  'NOK',
+  'DKK',
+  'NZD',
+  'HKD',
+  'SGD',
+  'PLN',
+  'AED',
+  'SAR',
+  'QAR',
+  'KWD',
+  'BHD',
+  'OMR',
 ] as const
 
 export const ACCOUNT_COLORS = [
-  '#6366f1', '#8b5cf6', '#a855f7', '#d946ef',
-  '#ec4899', '#f43f5e', '#ef4444', '#f97316',
-  '#eab308', '#84cc16', '#22c55e', '#10b981',
-  '#14b8a6', '#06b6d4', '#0ea5e9', '#3b82f6',
+  '#6366f1',
+  '#8b5cf6',
+  '#a855f7',
+  '#d946ef',
+  '#ec4899',
+  '#f43f5e',
+  '#ef4444',
+  '#f97316',
+  '#eab308',
+  '#84cc16',
+  '#22c55e',
+  '#10b981',
+  '#14b8a6',
+  '#06b6d4',
+  '#0ea5e9',
+  '#3b82f6',
 ]
 
 export const QUERY_STALE_TIMES = {
@@ -185,19 +237,8 @@ const DAY_MS = 24 * HOUR_MS
  * as designed, and would be permanently red on the sync scale.
  */
 export const SYNC_FRESHNESS_BOUNDS_MS = { fresh: DAY_MS, recent: 2 * DAY_MS, stale: 7 * DAY_MS }
-export const VALUATION_FRESHNESS_BOUNDS_MS = { fresh: 35 * DAY_MS, recent: 60 * DAY_MS, stale: 90 * DAY_MS }
-
-/**
- * The native `<select>` chrome, matching the `Input` primitive.
- *
- * Selects are not a shadcn primitive here — the project uses the native element — so this string
- * is the only thing keeping them on the same scale as inputs, and every copy is a chance for one
- * to drift off the ladder `docs/features/ui-control-shape-system.md` exists to hold.
- *
- * `AddAccountModal` and `FinaryTab` still carry their own copy of the same declarations without
- * the leading `flex`. They are left alone deliberately: folding them in here would add `flex` to
- * four controls as a side effect of an unrelated feature, and a visual change belongs in a change
- * that is about the visuals.
- */
-export const SELECT_CONTROL_CLASS =
-  'flex h-10 w-full appearance-none rounded-lg border border-input bg-input/20 px-3.5 pr-9 text-sm transition-[border-color] disabled:cursor-not-allowed disabled:opacity-50 dark:bg-input/30 bg-[url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%2716%27%20height%3D%2716%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27%2371717a%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27m6%209%206%206%206-6%27%2F%3E%3C%2Fsvg%3E")] bg-[length:1rem_1rem] bg-[right_0.75rem_center] bg-no-repeat'
+export const VALUATION_FRESHNESS_BOUNDS_MS = {
+  fresh: 35 * DAY_MS,
+  recent: 60 * DAY_MS,
+  stale: 90 * DAY_MS,
+}

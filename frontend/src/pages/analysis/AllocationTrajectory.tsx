@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { Area, AreaChart, CartesianGrid, XAxis, YAxis } from 'recharts'
 import { Text } from '@astryxdesign/core/Text'
-import { ChartContainer, ChartTooltip, type ChartConfig } from '@/components/ui/chart'
+import { ChartContainer, ChartTooltip, type ChartConfig } from '@/components/shared/chart'
 import { useProjectionDateLabel } from '@/features/analysis/hooks'
 import { useMoney } from '@/hooks/use-money'
 import { WEALTH_TIER_COLOR } from '@/lib/asset-colors'
@@ -13,13 +13,7 @@ import { projectionYearTicks } from './projection-axis'
 import { ProjectionTooltipFrame, ProjectionTooltipLine } from './ProjectionTooltipFrame'
 
 /** Bottom to top, heaviest first — the order the pyramid itself reads in. */
-const TIER_ORDER: WealthTier[] = [
-  'SAFETY_NET',
-  'REAL_ESTATE',
-  'EQUITY',
-  'CRYPTO',
-  'ALTERNATIVE',
-]
+const TIER_ORDER: WealthTier[] = ['SAFETY_NET', 'REAL_ESTATE', 'EQUITY', 'CRYPTO', 'ALTERNATIVE']
 
 /**
  * Where the recurring plans take the mix, against the member's own targets.
@@ -84,11 +78,19 @@ export function AllocationTrajectory({ allocation }: { allocation: AllocationPoi
                 <ProjectionTooltipFrame label={dateLabel(String(label))}>
                   {/* Top to bottom, as the bands are stacked. */}
                   {[...TIER_ORDER].reverse().map((tier) => {
-                    const share = allocation.find((point) => point.date === label)?.tiers.find((s) => s.tier === tier)
+                    const share = allocation
+                      .find((point) => point.date === label)
+                      ?.tiers.find((s) => s.tier === tier)
                     return share ? (
                       <ProjectionTooltipLine
                         key={tier}
-                        swatch={<span aria-hidden="true" className="size-2.5 shrink-0 rounded-[2px]" style={{ backgroundColor: WEALTH_TIER_COLOR[tier] }} />}
+                        swatch={
+                          <span
+                            aria-hidden="true"
+                            className="size-2.5 shrink-0 rounded-[2px]"
+                            style={{ backgroundColor: WEALTH_TIER_COLOR[tier] }}
+                          />
+                        }
                         name={t(`analysis.tiers.${tier}`)}
                         value={formatPercent(share.percent)}
                       />
@@ -128,10 +130,14 @@ export function AllocationTrajectory({ allocation }: { allocation: AllocationPoi
           <thead>
             <tr>
               <th scope="col" className="pb-2 text-left font-normal">
-                <Text type="supporting" color="secondary">{t('analysis.projection.tier')}</Text>
+                <Text type="supporting" color="secondary">
+                  {t('analysis.projection.tier')}
+                </Text>
               </th>
               <th scope="col" className="hidden pb-2 text-right font-normal sm:table-cell">
-                <Text type="supporting" color="secondary">{t('analysis.projection.today')}</Text>
+                <Text type="supporting" color="secondary">
+                  {t('analysis.projection.today')}
+                </Text>
               </th>
               <th scope="col" className="pb-2 text-right font-normal">
                 <Text type="supporting" color="secondary">
@@ -139,7 +145,9 @@ export function AllocationTrajectory({ allocation }: { allocation: AllocationPoi
                 </Text>
               </th>
               <th scope="col" className="pb-2 text-right font-normal">
-                <Text type="supporting" color="secondary">{t('analysis.projection.target')}</Text>
+                <Text type="supporting" color="secondary">
+                  {t('analysis.projection.target')}
+                </Text>
               </th>
             </tr>
           </thead>
@@ -159,24 +167,37 @@ export function AllocationTrajectory({ allocation }: { allocation: AllocationPoi
                       />
                       <span className="flex flex-col">
                         <Text>{t(`analysis.tiers.${tier}`)}</Text>
-                        <Text type="supporting" color="secondary" hasTabularNumbers className="sm:hidden">
-                          {t('analysis.projection.todayValue', { value: formatPercent(now.percent) })}
+                        <Text
+                          type="supporting"
+                          color="secondary"
+                          hasTabularNumbers
+                          className="sm:hidden"
+                        >
+                          {t('analysis.projection.todayValue', {
+                            value: formatPercent(now.percent),
+                          })}
                         </Text>
                       </span>
                     </span>
                   </th>
                   <td className="hidden py-2 pl-2 text-right sm:table-cell">
-                    <Text color="secondary" hasTabularNumbers>{formatPercent(now.percent)}</Text>
+                    <Text color="secondary" hasTabularNumbers>
+                      {formatPercent(now.percent)}
+                    </Text>
                   </td>
                   <td className="py-2 pl-2 text-right">
                     <span className="flex flex-col items-end">
-                      <Text weight="medium" hasTabularNumbers>{formatPercent(then.percent)}</Text>
+                      <Text weight="medium" hasTabularNumbers>
+                        {formatPercent(then.percent)}
+                      </Text>
                       <Text type="supporting" color="secondary" hasTabularNumbers>
-                        {money.amount(roundProjected(then.valueEur), undefined, { maximumFractionDigits: 0 })}
+                        {money.amount(roundProjected(then.valueEur), undefined, {
+                          maximumFractionDigits: 0,
+                        })}
                       </Text>
                     </span>
                   </td>
-                  <td className="whitespace-nowrap py-2 pl-2 text-right">
+                  <td className="py-2 pl-2 text-right whitespace-nowrap">
                     {/* The cushion is measured in euros against an absolute target, not as a
                         share, so it has no percentage to compare against.
 

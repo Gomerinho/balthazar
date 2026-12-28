@@ -14,7 +14,10 @@ import { extractErrorMessage } from '@/lib/errors'
  * deleting the account rather than among the everyday buttons. Null while there is nothing to
  * close: terms not entered yet, or the loan already closed.
  */
-export function useClosePeerLoanItem(accountId: number, enabled: boolean): { item: DropdownMenuOption | null; dialog: ReactNode } {
+export function useClosePeerLoanItem(
+  accountId: number,
+  enabled: boolean,
+): { item: DropdownMenuOption | null; dialog: ReactNode } {
   const { t } = useTranslation()
   const money = useMoney()
   const { data } = usePeerLoan(accountId, enabled)
@@ -34,13 +37,19 @@ export function useClosePeerLoanItem(accountId: number, enabled: boolean): { ite
   }
 
   return {
-    item: { label: t('peerLoan.actions.close'), icon: <Icon icon={Archive} />, onClick: () => setOpen(true) },
+    item: {
+      label: t('peerLoan.actions.close'),
+      icon: <Icon icon={Archive} />,
+      onClick: () => setOpen(true),
+    },
     dialog: (
       <ConfirmDialog
         open={open}
         onOpenChange={setOpen}
         title={t('peerLoan.close.title')}
-        description={t('peerLoan.close.description', { amount: money.amount(data.principalRemaining) })}
+        description={t('peerLoan.close.description', {
+          amount: money.amount(data.principalRemaining),
+        })}
         confirmLabel={t('peerLoan.close.confirm')}
         onConfirm={handleClose}
         loading={closeLoan.isPending}

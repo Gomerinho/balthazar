@@ -6,5 +6,10 @@
 export function isPlainHttpRemote(location: Pick<Location, 'protocol' | 'hostname'>): boolean {
   if (location.protocol !== 'http:') return false
   const host = location.hostname
-  return !(host === 'localhost' || host.endsWith('.localhost') || host === '127.0.0.1' || host === '[::1]')
+  return !(
+    host === 'localhost' ||
+    host.endsWith('.localhost') ||
+    host === '127.0.0.1' ||
+    host === '[::1]'
+  )
 }

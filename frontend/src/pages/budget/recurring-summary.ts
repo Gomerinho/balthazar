@@ -39,7 +39,7 @@ function localIsoDate(d: Date): string {
 export function recurringSummary(
   series: RecurringSeries[],
   calendar: RecurringOccurrence[],
-  today: Date,
+  today: Date = new Date(),
 ): RecurringSummary {
   const active = series.filter((s) => s.status === 'CONFIRMED' && s.runtimeStatus !== 'STALE')
   const expenses = active.filter((s) => s.expectedAmount < 0)

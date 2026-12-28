@@ -15,7 +15,12 @@ export function EnableBankingPublicKey({ pem }: { pem: string }) {
   const { t } = useTranslation()
   const [copied, setCopied] = useState(false)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
-  useEffect(() => () => { if (timer.current) clearTimeout(timer.current) }, [])
+  useEffect(
+    () => () => {
+      if (timer.current) clearTimeout(timer.current)
+    },
+    [],
+  )
 
   async function copy() {
     try {
@@ -41,7 +46,9 @@ export function EnableBankingPublicKey({ pem }: { pem: string }) {
 
   return (
     <div className="flex w-full min-w-0 flex-col gap-3">
-      <Text type="supporting" color="secondary">{t('admin.enableBanking.key.uploadInstruction')}</Text>
+      <Text type="supporting" color="secondary">
+        {t('admin.enableBanking.key.uploadInstruction')}
+      </Text>
       <CodeBlock
         code={pem}
         hasLanguageLabel={false}

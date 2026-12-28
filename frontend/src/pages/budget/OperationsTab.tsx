@@ -1,4 +1,13 @@
-import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import {
+  memo,
+  useCallback,
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
 import { Badge } from '@astryxdesign/core/Badge'
@@ -31,7 +40,12 @@ import { TransactionDetailSheet } from '@/components/shared/TransactionDetailShe
 import { AssignRepaymentDialog } from '@/components/peer-loan/AssignRepaymentDialog'
 import { CreatePeerLoanDialog } from '@/components/peer-loan/CreatePeerLoanDialog'
 import { useAccounts } from '@/features/accounts/hooks'
-import { useBudgetSettings, useCategories, useMerchantLogoUrl, useTransactions } from '@/features/budget/hooks'
+import {
+  useBudgetSettings,
+  useCategories,
+  useMerchantLogoUrl,
+  useTransactions,
+} from '@/features/budget/hooks'
 import {
   useAssignPeerLoanRepayment,
   useCreatePeerLoanFromTransaction,
@@ -45,7 +59,14 @@ import type { Transaction } from '@/types/api'
 import { useBudgetPeriod } from './BudgetPeriodContext'
 import { CategoryPicker } from './CategoryPicker'
 import { PeriodNavigator } from './PeriodNavigator'
-import { categoryNameOf, categoryOptions, currencyTotals, matchesSearch, operationLabel, shortDay } from './operations'
+import {
+  categoryNameOf,
+  categoryOptions,
+  currencyTotals,
+  matchesSearch,
+  operationLabel,
+  shortDay,
+} from './operations'
 import { useFileOperations } from './useFileOperations'
 import { cycleRange, pad2, yearRange } from './period-navigator-helpers'
 
@@ -90,7 +111,10 @@ function useStuck(active: boolean) {
     const el = marker.current
     if (!active || !el || typeof IntersectionObserver === 'undefined') return
     const observer = new IntersectionObserver(
-      ([entry]) => setStuck(!entry.isIntersecting && entry.boundingClientRect.top < (entry.rootBounds?.top ?? 0)),
+      ([entry]) =>
+        setStuck(
+          !entry.isIntersecting && entry.boundingClientRect.top < (entry.rootBounds?.top ?? 0),
+        ),
       { root: scrollParent(el) },
     )
     observer.observe(el)
@@ -122,11 +146,14 @@ export function OperationsTab({ leading }: { leading?: ReactNode }) {
   // month rather than leaving the tab empty.
   const startDay = settings.data?.cycleStartDay ?? (settings.isError ? 1 : undefined)
   const at = anchor ?? todayIso()
-  const range = kind === 'DATES'
-    ? dates
-    : kind === 'YTD'
-      ? yearRange(at)
-      : startDay != null ? cycleRange(at, startDay) : { from: '', to: '' }
+  const range =
+    kind === 'DATES'
+      ? dates
+      : kind === 'YTD'
+        ? yearRange(at)
+        : startDay != null
+          ? cycleRange(at, startDay)
+          : { from: '', to: '' }
 
   const { data: accounts } = useAccounts()
   const { data: categories } = useCategories()
@@ -164,7 +191,8 @@ export function OperationsTab({ leading }: { leading?: ReactNode }) {
   const assignRepayment = useAssignPeerLoanRepayment()
   const openLoans = useOpenPeerLoans()
   const isCash = useCallback(
-    (tx: Transaction) => !!accounts?.find((a) => a.id === tx.accountId && CASH_ACCOUNT_TYPES.includes(a.type)),
+    (tx: Transaction) =>
+      !!accounts?.find((a) => a.id === tx.accountId && CASH_ACCOUNT_TYPES.includes(a.type)),
     [accounts],
   )
 
@@ -186,18 +214,21 @@ export function OperationsTab({ leading }: { leading?: ReactNode }) {
     ...selectionConfig,
     getRowLabel: (row) => operationLabel(row.tx, t),
   })
-  const plugins = useMemo(() => ({
-    selection: {
-      ...selection,
-      // Astryx sizes its tick column (36px) for no padding of its own, but as the first column in
-      // a card it takes the card's 20px: the tick then spilled 6px past the line the card's text
-      // starts on. 48px holds that padding, the 20px tick and the 8px every cell keeps at its end.
-      transformColumns: (columns: TableColumn<Row>[]) => {
-        const [ticks, ...rest] = selection.transformColumns?.(columns) ?? columns
-        return [{ ...ticks, width: pixel(48) }, ...rest]
+  const plugins = useMemo(
+    () => ({
+      selection: {
+        ...selection,
+        // Astryx sizes its tick column (36px) for no padding of its own, but as the first column in
+        // a card it takes the card's 20px: the tick then spilled 6px past the line the card's text
+        // starts on. 48px holds that padding, the 20px tick and the 8px every cell keeps at its end.
+        transformColumns: (columns: TableColumn<Row>[]) => {
+          const [ticks, ...rest] = selection.transformColumns?.(columns) ?? columns
+          return [{ ...ticks, width: pixel(48) }, ...rest]
+        },
       },
-    },
-  }), [selection])
+    }),
+    [selection],
+  )
 
   const [measure, tier] = useWidthTier<HTMLDivElement>()
   // The filters measure the tab itself: the card above is not drawn until the rows have loaded.
@@ -210,62 +241,82 @@ export function OperationsTab({ leading }: { leading?: ReactNode }) {
   const showYear = range.from.slice(0, 4) !== range.to.slice(0, 4)
   const dayOf = useCallback((iso: string) => shortDay(iso, locale, showYear), [locale, showYear])
 
-  const columns = useMemo<TableColumn<Row>[]>(() => [
-    ...(tier === 'wide'
-      ? [{
-          key: 'date',
-          header: t('budget.operations.date'),
-          width: pixel(88),
-          renderCell: (row: Row) => (
-            <Text type="supporting" color="secondary" hasTabularNumbers className="whitespace-nowrap">
-              {dayOf(row.tx.date)}
-            </Text>
-          ),
-        }]
-      : []),
-    {
-      key: 'operation',
-      header: t('budget.operations.operation'),
-      width: proportional(1, { minWidth: 180 }),
-      renderCell: (row: Row) => (
-        <OperationCell
-          tx={row.tx}
-          label={operationLabel(row.tx, t)}
-          logoUrl={logoUrlFor(row.tx.merchantBrandId)}
-          // The date column goes first when the table narrows; the date then joins the account.
-          detail={[tier === 'wide' ? null : dayOf(row.tx.date), row.tx.accountName].filter(Boolean).join(', ')}
-          onOpen={setDetail}
-        />
-      ),
-    },
-    {
-      key: 'category',
-      header: t('common.category'),
-      width: pixel(tier === 'wide' ? 208 : 176),
-      renderCell: (row: Row) => (
-        <CategoryCell
-          tx={row.tx}
-          name={categoryNameOf(row.tx, categories)}
-          label={t('budget.operations.categoryOf', { label: operationLabel(row.tx, t) })}
-          options={options}
-          onFile={fileOne}
-        />
-      ),
-    },
-    {
-      key: 'amount',
-      header: t('budget.operations.amount'),
-      width: pixel(124),
-      align: 'end',
-      renderCell: (row: Row) => (
-        <Text weight="semibold" hasTabularNumbers className="whitespace-nowrap">
-          <CurrencyDisplay value={row.tx.amount} currency={row.tx.nativeCurrency} showSign colorBySign="inflow" />
-        </Text>
-      ),
-    },
-  ], [tier, t, dayOf, logoUrlFor, options, fileOne, categories])
+  const columns = useMemo<TableColumn<Row>[]>(
+    () => [
+      ...(tier === 'wide'
+        ? [
+            {
+              key: 'date',
+              header: t('budget.operations.date'),
+              width: pixel(88),
+              renderCell: (row: Row) => (
+                <Text
+                  type="supporting"
+                  color="secondary"
+                  hasTabularNumbers
+                  className="whitespace-nowrap"
+                >
+                  {dayOf(row.tx.date)}
+                </Text>
+              ),
+            },
+          ]
+        : []),
+      {
+        key: 'operation',
+        header: t('budget.operations.operation'),
+        width: proportional(1, { minWidth: 180 }),
+        renderCell: (row: Row) => (
+          <OperationCell
+            tx={row.tx}
+            label={operationLabel(row.tx, t)}
+            logoUrl={logoUrlFor(row.tx.merchantBrandId)}
+            // The date column goes first when the table narrows; the date then joins the account.
+            detail={[tier === 'wide' ? null : dayOf(row.tx.date), row.tx.accountName]
+              .filter(Boolean)
+              .join(', ')}
+            onOpen={setDetail}
+          />
+        ),
+      },
+      {
+        key: 'category',
+        header: t('common.category'),
+        width: pixel(tier === 'wide' ? 208 : 176),
+        renderCell: (row: Row) => (
+          <CategoryCell
+            tx={row.tx}
+            name={categoryNameOf(row.tx, categories)}
+            label={t('budget.operations.categoryOf', { label: operationLabel(row.tx, t) })}
+            options={options}
+            onFile={fileOne}
+          />
+        ),
+      },
+      {
+        key: 'amount',
+        header: t('budget.operations.amount'),
+        width: pixel(124),
+        align: 'end',
+        renderCell: (row: Row) => (
+          <Text weight="semibold" hasTabularNumbers className="whitespace-nowrap">
+            <CurrencyDisplay
+              value={row.tx.amount}
+              currency={row.tx.nativeCurrency}
+              showSign
+              colorBySign="inflow"
+            />
+          </Text>
+        ),
+      },
+    ],
+    [tier, t, dayOf, logoUrlFor, options, fileOne, categories],
+  )
 
-  const ticked = useMemo(() => rows.filter((row) => selectedKeys.has(row.key)).map((row) => row.tx), [rows, selectedKeys])
+  const ticked = useMemo(
+    () => rows.filter((row) => selectedKeys.has(row.key)).map((row) => row.tx),
+    [rows, selectedKeys],
+  )
   // A range not cut yet (the start day still loading) shows the skeleton, whatever the query says.
   const ready = range.from !== '' && !query.isPending && !query.isError
 
@@ -323,7 +374,12 @@ export function OperationsTab({ leading }: { leading?: ReactNode }) {
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
         {leading}
         <div className="flex flex-wrap items-center gap-x-2 gap-y-2">
-          <SegmentedControl label={t('budget.period.label')} value={kind} onChange={(v) => chooseKind(v as PeriodKind)} size="sm">
+          <SegmentedControl
+            label={t('budget.period.label')}
+            value={kind}
+            onChange={(v) => chooseKind(v as PeriodKind)}
+            size="sm"
+          >
             <SegmentedControlItem value="CYCLE" label={t('budget.period.cycle')} />
             <SegmentedControlItem value="YTD" label={t('budget.period.ytd')} />
             <SegmentedControlItem value="DATES" label={t('budget.period.dates')} />
@@ -336,13 +392,20 @@ export function OperationsTab({ leading }: { leading?: ReactNode }) {
               label={t('budget.operations.dates')}
               isLabelHidden
               value={{ start: dates.from as ISODateString, end: dates.to as ISODateString }}
-              onChange={(range) => { if (range?.start && range.end) setDates({ from: range.start, to: range.end }) }}
+              onChange={(range) => {
+                if (range?.start && range.end) setDates({ from: range.start, to: range.end })
+              }}
               weekStartsOn={resolveLocale(i18n.language).weekStartsOn}
               hasClear={false}
               size="sm"
             />
           ) : (
-            <PeriodNavigator period={kind} from={range.from || undefined} to={range.to || undefined} onAnchorChange={setAnchor} />
+            <PeriodNavigator
+              period={kind}
+              from={range.from || undefined}
+              to={range.to || undefined}
+              onAnchorChange={setAnchor}
+            />
           )}
         </div>
       </div>
@@ -354,7 +417,11 @@ export function OperationsTab({ leading }: { leading?: ReactNode }) {
         <div className="flex items-center gap-2">
           <div className="min-w-0 flex-1">{searchField}</div>
           <Button
-            label={activeFilters > 0 ? t('budget.operations.filtersCount', { count: activeFilters }) : t('budget.operations.filters')}
+            label={
+              activeFilters > 0
+                ? t('budget.operations.filtersCount', { count: activeFilters })
+                : t('budget.operations.filters')
+            }
             variant="secondary"
             icon={<Icon icon={Funnel} />}
             onClick={() => setFiltersOpen(true)}
@@ -373,13 +440,21 @@ export function OperationsTab({ leading }: { leading?: ReactNode }) {
         title={t('budget.operations.filters')}
         footer={
           <div className="flex w-full flex-col gap-2">
-            <Button label={t('budget.operations.seeOperations')} variant="primary" width="100%" onClick={() => setFiltersOpen(false)} />
+            <Button
+              label={t('budget.operations.seeOperations')}
+              variant="primary"
+              width="100%"
+              onClick={() => setFiltersOpen(false)}
+            />
             {activeFilters > 0 && (
               <Button
                 label={t('budget.operations.clearFilters')}
                 variant="ghost"
                 width="100%"
-                onClick={() => { setAccountId(undefined); setCategoryId(undefined) }}
+                onClick={() => {
+                  setAccountId(undefined)
+                  setCategoryId(undefined)
+                }}
               />
             )}
           </div>
@@ -391,14 +466,20 @@ export function OperationsTab({ leading }: { leading?: ReactNode }) {
         </div>
       </DetailPanel>
 
-      {query.isError && <ErrorState message={t('transactions.error')} onRetry={() => query.refetch()} />}
+      {query.isError && (
+        <ErrorState message={t('transactions.error')} onRetry={() => query.refetch()} />
+      )}
       {!query.isError && (query.isPending || !range.from) && <Skeleton height={320} />}
 
       {ready && (
         <Card padding={tier === 'narrow' ? 4 : 5}>
           <div ref={measure} className="relative flex flex-col gap-4">
             {/* Where the line above the rows rests: once this leaves the scroll area, the line sticks. */}
-            <div ref={marker} aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-px" />
+            <div
+              ref={marker}
+              aria-hidden
+              className="pointer-events-none absolute inset-x-0 top-0 h-px"
+            />
             {/* The line above the rows: how many there are, or, once rows are ticked, what those
                 add up to and the action on them. One box of one height either way, so ticking a
                 row never moves the table, and inside the card's padding like the rest. */}
@@ -416,10 +497,18 @@ export function OperationsTab({ leading }: { leading?: ReactNode }) {
                 )}
               >
                 {ticking ? (
-                  <div role="group" aria-label={t('budget.operations.bulkActions')} className="flex min-h-8 flex-wrap items-center justify-between gap-x-6 gap-y-2">
+                  <div
+                    role="group"
+                    aria-label={t('budget.operations.bulkActions')}
+                    className="flex min-h-8 flex-wrap items-center justify-between gap-x-6 gap-y-2"
+                  >
                     <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
                       {/* Spoken as the count changes: the ticks themselves say nothing of the total. */}
-                      <span aria-live="polite"><Text weight="medium">{t('budget.operations.selected', { count: ticked.length })}</Text></span>
+                      <span aria-live="polite">
+                        <Text weight="medium">
+                          {t('budget.operations.selected', { count: ticked.length })}
+                        </Text>
+                      </span>
                       {/* A rule between the count and the sum: side by side, unparted, they ran on
                           as one line of figures. */}
                       <span aria-hidden className="h-4 w-px bg-[var(--color-border)]" />
@@ -451,7 +540,9 @@ export function OperationsTab({ leading }: { leading?: ReactNode }) {
                 ) : (
                   // The count alone: money in and out close the list, under the amounts.
                   <div className="flex min-h-8 items-center">
-                    <Text weight="medium">{t('budget.operations.count', { count: shown.length })}</Text>
+                    <Text weight="medium">
+                      {t('budget.operations.count', { count: shown.length })}
+                    </Text>
                   </div>
                 )}
               </div>
@@ -460,21 +551,37 @@ export function OperationsTab({ leading }: { leading?: ReactNode }) {
             {shown.length === 0 ? (
               <EmptyState
                 className="py-8"
-                icon={(query.data ?? []).length === 0 ? <Receipt className="size-10" /> : <MagnifyingGlass className="size-10" />}
-                title={(query.data ?? []).length === 0 ? t('transactions.empty') : t('common.noResults')}
+                icon={
+                  (query.data ?? []).length === 0 ? (
+                    <Receipt className="size-10" />
+                  ) : (
+                    <MagnifyingGlass className="size-10" />
+                  )
+                }
+                title={
+                  (query.data ?? []).length === 0 ? t('transactions.empty') : t('common.noResults')
+                }
               />
             ) : tier === 'narrow' ? (
               <ul className="-mx-2 flex flex-col">
                 {rows.map((row) => (
-                  <li key={row.key} className="border-b border-[var(--color-border)] last:border-b-0">
+                  <li
+                    key={row.key}
+                    className="border-b border-[var(--color-border)] last:border-b-0"
+                  >
                     <OperationListRow
                       tx={row.tx}
                       label={operationLabel(row.tx, t)}
                       logoUrl={logoUrlFor(row.tx.merchantBrandId)}
                       // The category leads: it is what the Budget files the row by, and the account
                       // is the part a narrow line can lose (the detail sheet still names it).
-                      detail={[categoryNameOf(row.tx, categories) ?? t('budget.transactions.toReview'), dayOf(row.tx.date), row.tx.accountName]
-                        .filter(Boolean).join(', ')}
+                      detail={[
+                        categoryNameOf(row.tx, categories) ?? t('budget.transactions.toReview'),
+                        dayOf(row.tx.date),
+                        row.tx.accountName,
+                      ]
+                        .filter(Boolean)
+                        .join(', ')}
                       onOpen={setDetail}
                     />
                   </li>
@@ -499,7 +606,9 @@ export function OperationsTab({ leading }: { leading?: ReactNode }) {
             {shown.length > rows.length && (
               <div>
                 <Button
-                  label={t('budget.operations.showMore', { count: Math.min(PAGE, shown.length - rows.length) })}
+                  label={t('budget.operations.showMore', {
+                    count: Math.min(PAGE, shown.length - rows.length),
+                  })}
                   variant="secondary"
                   onClick={() => setLimit((n) => n + PAGE)}
                 />
@@ -539,7 +648,9 @@ export function OperationsTab({ leading }: { leading?: ReactNode }) {
 
       <CreatePeerLoanDialog
         open={!!peerLoanTx}
-        onOpenChange={(open) => { if (!open) setPeerLoanTx(null) }}
+        onOpenChange={(open) => {
+          if (!open) setPeerLoanTx(null)
+        }}
         transaction={peerLoanTx}
         loading={createPeerLoan.isPending}
         // A refusal rejects into the dialog, which says it and stays open.
@@ -547,13 +658,15 @@ export function OperationsTab({ leading }: { leading?: ReactNode }) {
           const created = await createPeerLoan.mutateAsync(data)
           toast.success(t('peerLoan.fromTransaction.created'))
           setPeerLoanTx(null)
-          navigate(`/accounts/${created.accountId}`)
+          void navigate(`/accounts/${created.accountId}`)
         }}
       />
 
       <AssignRepaymentDialog
         open={!!repaymentTx}
-        onOpenChange={(open) => { if (!open) setRepaymentTx(null) }}
+        onOpenChange={(open) => {
+          if (!open) setRepaymentTx(null)
+        }}
         transaction={repaymentTx}
         loans={openLoans.data ?? []}
         loading={assignRepayment.isPending}
@@ -561,7 +674,7 @@ export function OperationsTab({ leading }: { leading?: ReactNode }) {
           await assignRepayment.mutateAsync({ accountId: loanAccountId, data })
           toast.success(t('peerLoan.assignRepayment.created'))
           setRepaymentTx(null)
-          navigate(`/accounts/${loanAccountId}`)
+          void navigate(`/accounts/${loanAccountId}`)
         }}
       />
     </div>
@@ -576,32 +689,51 @@ function Totals({ rows, net = false }: { rows: readonly Transaction[]; net?: boo
   const { t } = useTranslation()
   return (
     <dl
-      className={net
-        ? 'flex flex-wrap items-baseline gap-x-6 gap-y-1'
-        : 'grid grid-cols-[auto_auto] items-baseline gap-x-6 gap-y-1 [&>div]:contents [&_dd]:text-end'}
+      className={
+        net
+          ? 'flex flex-wrap items-baseline gap-x-6 gap-y-1'
+          : 'grid grid-cols-[auto_auto] items-baseline gap-x-6 gap-y-1 [&_dd]:text-end [&>div]:contents'
+      }
     >
-      {currencyTotals(rows).flatMap(({ currency, income, expense, net: sum }) => (net
-        ? [{ key: `${currency}-net`, label: t('budget.operations.total'), value: sum }]
-        : [
-            { key: `${currency}-in`, label: t('budget.cashflow.income'), value: income },
-            { key: `${currency}-out`, label: t('budget.cashflow.expense'), value: expense },
-          ]
-      ).map((part) => (
-        <div key={part.key} className="flex items-baseline gap-1.5">
-          <dt><Text type="supporting" color="secondary">{part.label}</Text></dt>
-          <dd>
-            <Text weight="medium" hasTabularNumbers className="whitespace-nowrap">
-              <CurrencyDisplay value={part.value} currency={currency} showSign colorBySign="inflow" />
-            </Text>
-          </dd>
-        </div>
-      )))}
+      {currencyTotals(rows).flatMap(({ currency, income, expense, net: sum }) =>
+        (net
+          ? [{ key: `${currency}-net`, label: t('budget.operations.total'), value: sum }]
+          : [
+              { key: `${currency}-in`, label: t('budget.cashflow.income'), value: income },
+              { key: `${currency}-out`, label: t('budget.cashflow.expense'), value: expense },
+            ]
+        ).map((part) => (
+          <div key={part.key} className="flex items-baseline gap-1.5">
+            <dt>
+              <Text type="supporting" color="secondary">
+                {part.label}
+              </Text>
+            </dt>
+            <dd>
+              <Text weight="medium" hasTabularNumbers className="whitespace-nowrap">
+                <CurrencyDisplay
+                  value={part.value}
+                  currency={currency}
+                  showSign
+                  colorBySign="inflow"
+                />
+              </Text>
+            </dd>
+          </div>
+        )),
+      )}
     </dl>
   )
 }
 
 /** The category cell; memoized on stable props, so ticking a row redraws none of them. */
-const CategoryCell = memo(function CategoryCell({ tx, name, label, options, onFile }: {
+const CategoryCell = memo(function CategoryCell({
+  tx,
+  name,
+  label,
+  options,
+  onFile,
+}: {
   tx: Transaction
   /** The Budget category's name, null for a row still to categorize. */
   name: string | null
@@ -636,7 +768,13 @@ interface RowProps {
  * The table's main cell. Its name is a button that opens the detail sheet: a click handler on the
  * whole row would be out of reach of a keyboard and a screen reader (Astryx Table guidance).
  */
-const OperationCell = memo(function OperationCell({ tx, label, logoUrl, detail, onOpen }: RowProps) {
+const OperationCell = memo(function OperationCell({
+  tx,
+  label,
+  logoUrl,
+  detail,
+  onOpen,
+}: RowProps) {
   const { t } = useTranslation()
   return (
     <div className="flex min-w-0 items-center gap-3">
@@ -646,13 +784,21 @@ const OperationCell = memo(function OperationCell({ tx, label, logoUrl, detail, 
           <button
             type="button"
             onClick={() => onOpen(tx)}
-            className="line-clamp-2 min-w-0 cursor-pointer break-words rounded-sm text-start font-medium hover:underline"
+            className="line-clamp-2 min-w-0 cursor-pointer rounded-sm text-start font-medium break-words hover:underline"
           >
             {label}
           </button>
-          {tx.isManual && <span className="shrink-0"><Badge label={t('accounts.manual')} /></span>}
+          {tx.isManual && (
+            <span className="shrink-0">
+              <Badge label={t('accounts.manual')} />
+            </span>
+          )}
         </div>
-        {detail && <Text type="supporting" color="secondary" className="block break-words">{detail}</Text>}
+        {detail && (
+          <Text type="supporting" color="secondary" className="block break-words">
+            {detail}
+          </Text>
+        )}
       </div>
     </div>
   )
@@ -670,16 +816,28 @@ function OperationListRow({ tx, label, logoUrl, detail, onOpen }: RowProps) {
       <MerchantAvatar label={label} logoUrl={logoUrl} size="sm" />
       <span className="min-w-0 flex-1">
         <span className="flex min-w-0 items-center gap-2">
-          <Text weight="medium" className="line-clamp-2 min-w-0 break-words">{label}</Text>
-          {tx.isManual && <span className="shrink-0"><Badge label={t('accounts.manual')} /></span>}
+          <Text weight="medium" className="line-clamp-2 min-w-0 break-words">
+            {label}
+          </Text>
+          {tx.isManual && (
+            <span className="shrink-0">
+              <Badge label={t('accounts.manual')} />
+            </span>
+          )}
         </span>
         {/* Wraps rather than cut: the account name ends the line and is what a cut would lose. */}
-        <Text type="supporting" color="secondary" className="block break-words">{detail}</Text>
+        <Text type="supporting" color="secondary" className="block break-words">
+          {detail}
+        </Text>
       </span>
       <Text weight="semibold" hasTabularNumbers className="shrink-0 whitespace-nowrap">
-        <CurrencyDisplay value={tx.amount} currency={tx.nativeCurrency} showSign colorBySign="inflow" />
+        <CurrencyDisplay
+          value={tx.amount}
+          currency={tx.nativeCurrency}
+          showSign
+          colorBySign="inflow"
+        />
       </Text>
     </button>
   )
 }
-

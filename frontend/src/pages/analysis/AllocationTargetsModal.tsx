@@ -56,12 +56,24 @@ function shortPercent(value: number): string {
   return formatPercent(tenths, { fractionDigits: Number.isInteger(tenths) ? 0 : 1 })
 }
 
-function FormSection({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
+function FormSection({
+  title,
+  hint,
+  children,
+}: {
+  title: string
+  hint?: string
+  children: ReactNode
+}) {
   return (
     <section className="flex flex-col gap-4">
       <div className="flex flex-col gap-1">
         <Heading level={3}>{title}</Heading>
-        {hint && <Text type="supporting" color="secondary">{hint}</Text>}
+        {hint && (
+          <Text type="supporting" color="secondary">
+            {hint}
+          </Text>
+        )}
       </div>
       {children}
     </section>
@@ -161,7 +173,9 @@ function TargetsForm({
   const balanced = sharesValid && gap === 0
 
   const matchesSuggestion =
-    suggestion !== null && parsedExpenses !== null && Math.round(parsedExpenses) === suggestion.amount
+    suggestion !== null &&
+    parsedExpenses !== null &&
+    Math.round(parsedExpenses) === suggestion.amount
   const showSuggestion = suggestion !== null && !matchesSuggestion
   const total = formatPercent(100, { fractionDigits: 0 })
 
@@ -200,7 +214,11 @@ function TargetsForm({
             onChange={setExpensesDraft}
             // From the scenario that needs the expenses, the member lands where they type them.
             hasAutoFocus={focusExpenses}
-            status={expensesValid ? undefined : { type: 'error', message: t('analysis.targets.expensesInvalid') }}
+            status={
+              expensesValid
+                ? undefined
+                : { type: 'error', message: t('analysis.targets.expensesInvalid') }
+            }
             width="100%"
           />
           {prefilled && suggestion !== null && (
@@ -216,13 +234,17 @@ function TargetsForm({
                 {suggestion.source === 'estimate' ? (
                   <>
                     {t('analysis.targets.suggestion')}{' '}
-                    <Text type="supporting" weight="medium">{euros(suggestion.amount)}</Text>{' '}
+                    <Text type="supporting" weight="medium">
+                      {euros(suggestion.amount)}
+                    </Text>{' '}
                     {t('analysis.targets.suggestionBasis', { count: suggestion.monthsObserved })}
                   </>
                 ) : (
                   <>
                     {t('analysis.targets.recurringSuggestion')}{' '}
-                    <Text type="supporting" weight="medium">{euros(suggestion.amount)}</Text>
+                    <Text type="supporting" weight="medium">
+                      {euros(suggestion.amount)}
+                    </Text>
                   </>
                 )}
               </Text>
@@ -242,28 +264,43 @@ function TargetsForm({
           value={months}
           onChange={setMonths}
           inputMode="numeric"
-          status={parsedMonths === null ? { type: 'error', message: t('analysis.targets.monthsInvalid') } : undefined}
+          status={
+            parsedMonths === null
+              ? { type: 'error', message: t('analysis.targets.monthsInvalid') }
+              : undefined
+          }
           width="100%"
         />
         {/* What the two fields make together, so the member sees the amount they are setting. */}
         {parsedMonths !== null && expensesValid && (
           <Text>
             {parsedExpenses !== null && parsedExpenses > 0
-              ? t('analysis.targets.safetyNetTarget', { amount: euros(parsedExpenses * parsedMonths) })
+              ? t('analysis.targets.safetyNetTarget', {
+                  amount: euros(parsedExpenses * parsedMonths),
+                })
               : t('analysis.targets.safetyNetNoTarget')}
           </Text>
         )}
       </FormSection>
 
-      <FormSection title={t('analysis.targets.allocation')} hint={t('analysis.targets.allocationHint')}>
+      <FormSection
+        title={t('analysis.targets.allocation')}
+        hint={t('analysis.targets.allocationHint')}
+      >
         <div className="grid items-start gap-3 sm:grid-cols-2">
           {TARGET_TIERS.map((tier, index) => (
             <NumericField
               key={tier}
-              label={t('analysis.targets.tierField', { label: t(`analysis.tiers.${tier satisfies WealthTier}`) })}
+              label={t('analysis.targets.tierField', {
+                label: t(`analysis.tiers.${tier satisfies WealthTier}`),
+              })}
               value={shares[tier]}
               onChange={(value) => setShares((current) => ({ ...current, [tier]: value }))}
-              status={parsedShares[index] === null ? { type: 'error', message: t('analysis.targets.tierInvalid') } : undefined}
+              status={
+                parsedShares[index] === null
+                  ? { type: 'error', message: t('analysis.targets.tierInvalid') }
+                  : undefined
+              }
               width="100%"
             />
           ))}
@@ -312,7 +349,15 @@ export function AllocationTargetsModal({
   }
 
   return (
-    <Dialog isOpen={open} onOpenChange={(next) => { if (!next) close() }} width={520} padding={6} purpose="form">
+    <Dialog
+      isOpen={open}
+      onOpenChange={(next) => {
+        if (!next) close()
+      }}
+      width={520}
+      padding={6}
+      purpose="form"
+    >
       {open && targets ? (
         <TargetsForm
           key={JSON.stringify(targets)}

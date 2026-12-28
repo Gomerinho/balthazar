@@ -25,7 +25,7 @@ pub async fn record(
         }
     });
     let result = crate::db::query(
-        "INSERT INTO setup_audit (event, actor_username, ip, user_agent, details, at) VALUES ($1, $2, $3, $4, $5, $6)",
+        crate::db::sql!("INSERT INTO setup_audit (event, actor_username, ip, user_agent, details, at) VALUES ($1, $2, $3, $4, $5, $6)"),
     )
     .bind(event)
     .bind(actor)

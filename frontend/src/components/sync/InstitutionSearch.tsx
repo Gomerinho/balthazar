@@ -4,7 +4,7 @@ import { Banner } from '@astryxdesign/core/Banner'
 import { Button } from '@astryxdesign/core/Button'
 import { Spinner } from '@astryxdesign/core/Spinner'
 import { Text } from '@astryxdesign/core/Text'
-import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar'
+import { LogoImage } from '@/components/shared/LogoImage'
 import { BankCountrySelect } from '@/components/shared/BankCountrySelect'
 import { DEFAULT_BANK_COUNTRY } from '@/features/sync/bank-countries'
 import { List, ListItem } from '@astryxdesign/core/List'
@@ -44,16 +44,21 @@ interface InstitutionSearchProps {
 
 function InstitutionLogo({ logoUrl }: { logoUrl?: string | null }) {
   return (
-    <Avatar className="size-5 shrink-0 rounded-sm after:rounded-sm">
-      {logoUrl && <AvatarImage src={logoUrl} alt="" className="rounded-sm object-contain" />}
-      <AvatarFallback className="rounded-sm bg-transparent">
-        <Bank className="size-5" />
-      </AvatarFallback>
-    </Avatar>
+    <LogoImage
+      src={logoUrl}
+      alt=""
+      className="size-5 rounded-sm"
+      fallback={<Bank className="size-5" />}
+    />
   )
 }
 
-export function InstitutionSearch({ onConnect, connecting, layout, initialQuery = '' }: InstitutionSearchProps) {
+export function InstitutionSearch({
+  onConnect,
+  connecting,
+  layout,
+  initialQuery = '',
+}: InstitutionSearchProps) {
   const { t } = useTranslation()
   const modal = layout === 'modal'
   const isAdmin = useAuthStore((s) => s.user?.role) === 'ADMIN'
@@ -75,7 +80,8 @@ export function InstitutionSearch({ onConnect, connecting, layout, initialQuery 
   // Restricted mode is the admin's setup at Enable Banking, in its own vocabulary ("Control
   // Panel"): it helps the person who configured it, and reads as noise to a member adding a bank,
   // who learns what it means from the error a restricted connection returns.
-  const showRestrictedModeNote = isAdmin && countriesLoaded && hasCountries && !enableBankingNotConfigured
+  const showRestrictedModeNote =
+    isAdmin && countriesLoaded && hasCountries && !enableBankingNotConfigured
 
   const {
     data: institutions,
@@ -89,7 +95,11 @@ export function InstitutionSearch({ onConnect, connecting, layout, initialQuery 
   function describe(inst: Institution) {
     if (inst.psuType === 'business') return <span>{t('sync.banks.proDescription')}</span>
     if (inst.id === N26_WITHOUT_SPACES && countries?.includes(N26_SPACES_COUNTRY)) {
-      return <span>{t('sync.banks.n26SpacesDescription', { country: formatCountryName(N26_SPACES_COUNTRY) })}</span>
+      return (
+        <span>
+          {t('sync.banks.n26SpacesDescription', { country: formatCountryName(N26_SPACES_COUNTRY) })}
+        </span>
+      )
     }
     return undefined
   }
@@ -114,7 +124,12 @@ export function InstitutionSearch({ onConnect, connecting, layout, initialQuery 
           />
         </div>
         <div className="w-full sm:w-40">
-          <BankCountrySelect value={country} onChange={setCountry} silentFallback isLabelHidden={modal} />
+          <BankCountrySelect
+            value={country}
+            onChange={setCountry}
+            silentFallback
+            isLabelHidden={modal}
+          />
         </div>
       </div>
 
@@ -123,34 +138,50 @@ export function InstitutionSearch({ onConnect, connecting, layout, initialQuery 
           status="warning"
           role="alert"
           title={t(isAdmin ? 'sync.banks.notConfigured' : 'sync.banks.notConfiguredMember')}
-          endContent={isAdmin ? (
-            <Button label={t('sync.banks.configureEnableBanking')} variant="secondary" size="sm" href={settingsPath('integrations')} />
-          ) : undefined}
+          endContent={
+            isAdmin ? (
+              <Button
+                label={t('sync.banks.configureEnableBanking')}
+                variant="secondary"
+                size="sm"
+                href={settingsPath('integrations')}
+              />
+            ) : undefined
+          }
         />
       )}
 
       {showCountriesLoadError && (
         <p role="alert">
-          <Text type="supporting" color="secondary">{t('sync.banks.countriesLoadError')}</Text>
+          <Text type="supporting" color="secondary">
+            {t('sync.banks.countriesLoadError')}
+          </Text>
         </p>
       )}
 
       {searchLoading && (
         <div role="status" className="flex items-center gap-2">
           <Spinner size="sm" aria-hidden="true" />
-          <Text type="supporting" color="secondary">{t('common.loading')}</Text>
+          <Text type="supporting" color="secondary">
+            {t('common.loading')}
+          </Text>
         </div>
       )}
 
-      {searchEnabled && searchFailed && !searchLoading && !(enableBankingNotConfigured && isEnableBankingNotConfigured(searchError)) && (
-        <Banner
-          status="error"
-          role="alert"
-          title={modal
-            ? extractErrorMessage(searchError, t('sync.banks.searchError'))
-            : formatApiError(searchError, t, 'sync.banks.searchError')}
-        />
-      )}
+      {searchEnabled &&
+        searchFailed &&
+        !searchLoading &&
+        !(enableBankingNotConfigured && isEnableBankingNotConfigured(searchError)) && (
+          <Banner
+            status="error"
+            role="alert"
+            title={
+              modal
+                ? extractErrorMessage(searchError, t('sync.banks.searchError'))
+                : formatApiError(searchError, t, 'sync.banks.searchError')
+            }
+          />
+        )}
 
       {searchEnabled && !searchFailed && institutions && institutions.length > 0 && (
         <List density="compact" edge="outset" hasDividers>
@@ -166,10 +197,19 @@ export function InstitutionSearch({ onConnect, connecting, layout, initialQuery 
               // Said in words rather than as a "Pro" badge whose meaning sat in a hover title,
               // which a touch screen never shows: the same bank often comes twice, once a side.
               description={describe(inst)}
-              startContent={<SourceDisc><InstitutionLogo logoUrl={inst.logoUrl} /></SourceDisc>}
-              endContent={modal
-                ? <CaretRight data-slot="source-arrow" className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-                : (
+              startContent={
+                <SourceDisc>
+                  <InstitutionLogo logoUrl={inst.logoUrl} />
+                </SourceDisc>
+              }
+              endContent={
+                modal ? (
+                  <CaretRight
+                    data-slot="source-arrow"
+                    className="size-4 shrink-0 text-muted-foreground"
+                    aria-hidden="true"
+                  />
+                ) : (
                   <Button
                     label={t('sync.banks.connect')}
                     variant="secondary"
@@ -177,19 +217,28 @@ export function InstitutionSearch({ onConnect, connecting, layout, initialQuery 
                     isDisabled={connecting}
                     onClick={() => onConnect(inst.id, inst.name)}
                   />
-                )}
+                )
+              }
             />
           ))}
         </List>
       )}
 
-      {searchEnabled && !searchFailed && institutions && institutions.length === 0 && !searchLoading && (
-        <Text type="supporting" color="secondary">{t('sync.banks.noResults')}</Text>
-      )}
+      {searchEnabled &&
+        !searchFailed &&
+        institutions &&
+        institutions.length === 0 &&
+        !searchLoading && (
+          <Text type="supporting" color="secondary">
+            {t('sync.banks.noResults')}
+          </Text>
+        )}
 
       {/* Last: the results come right under the search, the administrator's note after them. */}
       {showRestrictedModeNote && (
-        <Text type="supporting" color="secondary">{t('sync.banks.restrictedModeNote')}</Text>
+        <Text type="supporting" color="secondary">
+          {t('sync.banks.restrictedModeNote')}
+        </Text>
       )}
     </div>
   )

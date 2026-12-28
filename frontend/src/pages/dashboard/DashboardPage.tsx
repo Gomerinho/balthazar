@@ -80,7 +80,7 @@ export function DashboardPage() {
   const { data: recurring } = useRecurring()
 
   const holdingAccountIds = useMemo(
-    () => new Set(data?.assets.filter(d => d.hasHoldings).map(d => d.accountId) ?? []),
+    () => new Set(data?.assets.filter((d) => d.hasHoldings).map((d) => d.accountId) ?? []),
     [data],
   )
 
@@ -89,7 +89,7 @@ export function DashboardPage() {
   const displayDistribution = useMemo(() => {
     if (!data) return []
     return wealthMode === 'financial'
-      ? data.distribution.filter(d => !EXCLUDED_FINANCIAL.has(d.accountType))
+      ? data.distribution.filter((d) => !EXCLUDED_FINANCIAL.has(d.accountType))
       : data.distribution
   }, [data, wealthMode])
 
@@ -123,10 +123,21 @@ export function DashboardPage() {
             </SegmentedControl>
           </div>
           <span className="hidden rounded-lg bg-background @[40rem]:flex">
-            <AstryxButton label={syncLabel} icon={<Icon icon={ArrowsClockwise} />} variant="secondary" onClick={() => setShowSyncModal(true)} />
+            <AstryxButton
+              label={syncLabel}
+              icon={<Icon icon={ArrowsClockwise} />}
+              variant="secondary"
+              onClick={() => setShowSyncModal(true)}
+            />
           </span>
           <span className="flex rounded-lg bg-background @[40rem]:hidden">
-            <AstryxButton label={syncLabel} icon={<Icon icon={ArrowsClockwise} />} variant="secondary" isIconOnly onClick={() => setShowSyncModal(true)} />
+            <AstryxButton
+              label={syncLabel}
+              icon={<Icon icon={ArrowsClockwise} />}
+              variant="secondary"
+              isIconOnly
+              onClick={() => setShowSyncModal(true)}
+            />
           </span>
         </div>
       }
@@ -150,20 +161,20 @@ export function DashboardPage() {
       <div className="@container relative space-y-6" aria-busy="true">
         {header}
         <div className={TOP_GRID}>
-          <div className={HERO_CELL}><Skeleton height={420} /></div>
+          <div className={HERO_CELL}>
+            <Skeleton height={420} />
+          </div>
           <div className={SIDE_CELL}>
             <Skeleton height={200} />
             <Skeleton height={200} />
           </div>
         </div>
-      </div>
+      </div>,
     )
   }
 
   const hasNoAccounts =
-    data.assets.length === 0 &&
-    data.liabilities.length === 0 &&
-    data.totalNetWorth === 0
+    data.assets.length === 0 && data.liabilities.length === 0 && data.totalNetWorth === 0
 
   const todo = buildTodo({
     banks: bankConnections,
@@ -218,7 +229,13 @@ export function DashboardPage() {
               {!hasNoAccounts && <ChristmasGifts />}
             </>
           )}
-          <WealthCard data={data} mode={wealthMode} onModeChange={setWealthMode} range={range} now={now} />
+          <WealthCard
+            data={data}
+            mode={wealthMode}
+            onModeChange={setWealthMode}
+            range={range}
+            now={now}
+          />
         </div>
         <div className={SIDE_CELL}>
           <TodoCard items={todo} onFixBanks={() => setShowSyncModal(true)} />
@@ -229,13 +246,21 @@ export function DashboardPage() {
         </div>
       </div>
 
-      <FavouriteAccounts holdingAccountIds={holdingAccountIds} pnlFromDate={pnlFromDate(range, now)} range={range} />
+      <FavouriteAccounts
+        holdingAccountIds={holdingAccountIds}
+        pnlFromDate={pnlFromDate(range, now)}
+        range={range}
+      />
 
       {/* Real estate, SCPI and the list of positions left this page for Accounts, where the
           properties and the investment accounts are listed. */}
       <div className={TOP_GRID}>
-        <div className={bottomCell}><AllocationCard items={displayDistribution} /></div>
-        <div className={bottomCell}><GoalsCard goals={data.goalSummaries} /></div>
+        <div className={bottomCell}>
+          <AllocationCard items={displayDistribution} />
+        </div>
+        <div className={bottomCell}>
+          <GoalsCard goals={data.goalSummaries} />
+        </div>
         {hasDebts && (
           <div className={`@2xl:col-span-2 ${bottomCell}`}>
             <LiabilitiesCard liabilities={data.liabilities} />
@@ -260,6 +285,6 @@ export function DashboardPage() {
           <AddAccountModal open={showAddAccountModal} onOpenChange={setShowAddAccountModal} />
         </Suspense>
       )}
-    </div>
+    </div>,
   )
 }

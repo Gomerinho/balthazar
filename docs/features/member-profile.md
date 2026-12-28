@@ -183,7 +183,7 @@ only exists if the two are recorded apart.
 - `ProfileSection.test.tsx` — in four notations, the seed reads back as the stored figures (Save
   stays asleep), a change saves with every other figure as it was, an unstated field saves as null,
   and a failed save says so under the form
-- `locales-parity.test.ts` — `settings.profile.*` present in all four locales
+- `locales-parity.test.ts` — `settings.profile.*` present in both locales
 
 ## Links
 

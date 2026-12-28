@@ -1,6 +1,6 @@
-import { useCallback } from "react"
-import { useSearchParams } from "react-router"
-import { CicPanel } from "@/components/sync/CicPanel"
+import { useCallback } from 'react'
+import { useSearchParams } from 'react-router'
+import { CicPanel } from '@/components/sync/CicPanel'
 
 /**
  * `?reconnect=1` comes from the Sync-all row of a lapsed session: the panel starts the
@@ -9,12 +9,15 @@ import { CicPanel } from "@/components/sync/CicPanel"
  */
 export function CicTab() {
   const [searchParams, setSearchParams] = useSearchParams()
-  const autoReconnect = searchParams.get("reconnect") === "1"
+  const autoReconnect = searchParams.get('reconnect') === '1'
   const dropReconnectFlag = useCallback(() => {
-    setSearchParams(params => {
-      params.delete("reconnect")
-      return params
-    }, { replace: true })
+    setSearchParams(
+      (params) => {
+        params.delete('reconnect')
+        return params
+      },
+      { replace: true },
+    )
   }, [setSearchParams])
   return <CicPanel autoReconnect={autoReconnect} onAutoReconnectStarted={dropReconnectFlag} />
 }

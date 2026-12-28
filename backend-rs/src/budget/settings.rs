@@ -28,9 +28,9 @@ pub fn register(routes: &mut Routes) {
 
 /// The member's cycle start day, 1 when they have no settings row yet.
 pub async fn cycle_start_day<'e>(db: impl DbExec<'e>, member_id: i64) -> sqlx::Result<u32> {
-    Ok(crate::db::query_scalar::<i16>(
-        "SELECT cycle_start_day FROM budget_settings WHERE member_id = $1",
-    )
+    Ok(crate::db::query_scalar::<i16>(crate::db::sql!(
+        "SELECT cycle_start_day FROM budget_settings WHERE member_id = $1"
+    ))
     .bind(member_id)
     .fetch_optional(db)
     .await?
@@ -39,9 +39,9 @@ pub async fn cycle_start_day<'e>(db: impl DbExec<'e>, member_id: i64) -> sqlx::R
 
 /// Whether the member opted into online logo fetching; false without a settings row. A pure read.
 pub async fn logo_fetch_enabled<'e>(db: impl DbExec<'e>, member_id: i64) -> sqlx::Result<bool> {
-    Ok(crate::db::query_scalar::<bool>(
-        "SELECT logo_fetch_enabled FROM budget_settings WHERE member_id = $1",
-    )
+    Ok(crate::db::query_scalar::<bool>(crate::db::sql!(
+        "SELECT logo_fetch_enabled FROM budget_settings WHERE member_id = $1"
+    ))
     .bind(member_id)
     .fetch_optional(db)
     .await?
@@ -58,9 +58,9 @@ pub async fn get_or_create(
         return Ok(settings);
     }
     crate::db::query(
-        "INSERT INTO budget_settings (member_id, cycle_start_day, logo_fetch_enabled, ai_categorization_enabled, \
+        crate::db::sql!("INSERT INTO budget_settings (member_id, cycle_start_day, logo_fetch_enabled, ai_categorization_enabled, \
          ai_mode, ai_confidence_threshold, updated_at) VALUES ($1, 1, false, false, 'AUTO_HIGH_CONFIDENCE', 75, $2) \
-         ON CONFLICT (member_id) DO NOTHING",
+         ON CONFLICT (member_id) DO NOTHING"),
     )
     .bind(member_id)
     .bind(now)
@@ -160,10 +160,10 @@ async fn update(
         .unwrap_or(AiCategorizationMode::AutoHighConfidence);
     settings.ai_confidence_threshold = req.ai_confidence_threshold.unwrap_or(0);
     settings.updated_at = now;
-    crate::db::query(
+    crate::db::query(crate::db::sql!(
         "UPDATE budget_settings SET cycle_start_day = $2, logo_fetch_enabled = $3, \
-         ai_mode = $4, ai_confidence_threshold = $5, updated_at = $6 WHERE id = $1",
-    )
+         ai_mode = $4, ai_confidence_threshold = $5, updated_at = $6 WHERE id = $1"
+    ))
     .bind(settings.id)
     .bind(settings.cycle_start_day)
     .bind(settings.logo_fetch_enabled)

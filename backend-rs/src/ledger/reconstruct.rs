@@ -719,12 +719,12 @@ pub async fn reconstruct_provider_accounts(
 ) -> AppResult<usize> {
     // `requisition_id IS NULL` keeps Enable Banking rows out: their ids are opaque bank ids and
     // their `provider` holds the institution name.
-    let ids: Vec<i64> = crate::db::query_scalar(
+    let ids: Vec<i64> = crate::db::query_scalar(crate::db::sql!(
         "SELECT a.id FROM account a \
          WHERE a.member_id = $1 AND a.deleted_at IS NULL AND a.is_manual = false \
            AND a.requisition_id IS NULL \
-           AND substr(a.external_account_id, 1, length($2)) = $2",
-    )
+           AND substr(a.external_account_id, 1, length($2)) = $2"
+    ))
     .bind(member_id)
     .bind(id_prefix)
     .fetch_all(&mut state.db.pool_handle())
@@ -892,13 +892,13 @@ async fn currency_needs(
     let currencies: Vec<String> = match account_ids {
         Some(ids) => {
             crate::db::query_scalar(
-                "SELECT DISTINCT a.currency FROM account a \n                 WHERE a.member_id = $1 AND a.deleted_at IS NULL AND a.is_manual = false \
+                crate::db::sql!("SELECT DISTINCT a.currency FROM account a \n                 WHERE a.member_id = $1 AND a.deleted_at IS NULL AND a.is_manual = false \
                    AND a.id = ANY($2) AND a.type::text = ANY($3) \
                  UNION SELECT DISTINCT t.native_currency FROM \"transaction\" t \
                  JOIN account a ON a.id = t.account_id \
                  WHERE a.member_id = $1 AND a.deleted_at IS NULL AND a.is_manual = false \
                    AND a.id = ANY($2) AND a.type::text = ANY($3) \
-                   AND t.is_manual = false AND t.native_currency IS NOT NULL",
+                   AND t.is_manual = false AND t.native_currency IS NOT NULL"),
             )
             .bind(member_id)
             .bind(ids)

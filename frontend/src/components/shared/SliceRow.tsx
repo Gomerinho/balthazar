@@ -26,9 +26,14 @@ export function SliceRow({ label, percent, isRemainder = false, mark }: SliceRow
           {mark && <span className="shrink-0 self-center">{mark}</span>}
           <Text className="min-w-0 [overflow-wrap:anywhere]">{label}</Text>
         </span>
-        <Text color="secondary" hasTabularNumbers className="shrink-0">{formatPercent(percent)}</Text>
+        <Text color="secondary" hasTabularNumbers className="shrink-0">
+          {formatPercent(percent)}
+        </Text>
       </span>
-      <span aria-hidden className="block h-2 overflow-hidden rounded-full bg-[var(--color-border-emphasized)]">
+      <span
+        aria-hidden
+        className="block h-2 overflow-hidden rounded-full bg-[var(--color-border-emphasized)]"
+      >
         {width > 0 && (
           <span
             data-slot="slice-fill"

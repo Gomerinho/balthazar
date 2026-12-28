@@ -28,7 +28,12 @@ interface AcknowledgeStepProps {
  * A connector the member signs in to later, from Accounts: the step only says how that will go,
  * then turns the connector on (or not) and moves to the next service ticked on the picker.
  */
-export function AcknowledgeStep({ integration, logo: Logo, copy, blocksOnError = false }: AcknowledgeStepProps) {
+export function AcknowledgeStep({
+  integration,
+  logo: Logo,
+  copy,
+  blocksOnError = false,
+}: AcknowledgeStepProps) {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const ack = useAcknowledgeIntegration()
@@ -45,7 +50,7 @@ export function AcknowledgeStep({ integration, logo: Logo, copy, blocksOnError =
       if (blocksOnError) return
     }
     markDone(integration)
-    moveOn()
+    void moveOn()
   }
 
   return (
@@ -59,11 +64,25 @@ export function AcknowledgeStep({ integration, logo: Logo, copy, blocksOnError =
         {t(`setup.${copy}.tip`)}
       </Text>
 
-      {blocksOnError && ack.isError && <Banner status="error" role="alert" title={formatApiError(ack.error, t)} />}
+      {blocksOnError && ack.isError && (
+        <Banner status="error" role="alert" title={formatApiError(ack.error, t)} />
+      )}
 
       <div className="flex flex-col gap-3">
-        <Button label={t(`setup.${copy}.cta`)} variant="primary" isLoading={ack.isPending} onClick={() => void proceed()} className="w-full" />
-        <Button label={t(`setup.${copy}.skip`)} variant="secondary" isDisabled={ack.isPending} onClick={moveOn} className="w-full" />
+        <Button
+          label={t(`setup.${copy}.cta`)}
+          variant="primary"
+          isLoading={ack.isPending}
+          onClick={() => void proceed()}
+          className="w-full"
+        />
+        <Button
+          label={t(`setup.${copy}.skip`)}
+          variant="secondary"
+          isDisabled={ack.isPending}
+          onClick={moveOn}
+          className="w-full"
+        />
       </div>
     </div>
   )

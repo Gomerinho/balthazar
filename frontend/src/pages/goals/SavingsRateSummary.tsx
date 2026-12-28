@@ -81,7 +81,9 @@ export function SavingsRateSummary({
       <span className="inline-flex align-middle">
         <InfoTip
           label={t('goals.savingsRate.benchmarkLabel')}
-          content={t('goals.savingsRate.benchmark', { rate: formatPercent(FRENCH_HOUSEHOLD_SAVINGS_RATE) })}
+          content={t('goals.savingsRate.benchmark', {
+            rate: formatPercent(FRENCH_HOUSEHOLD_SAVINGS_RATE),
+          })}
         />
       </span>
     </Text>

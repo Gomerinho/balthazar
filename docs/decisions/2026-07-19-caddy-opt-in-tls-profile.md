@@ -134,6 +134,6 @@ the old configuration would have bricked exactly the users this change is meant 
 
 ## Links
 
-- [docker-deployment.md](../features/docker-deployment.md) — profile mechanics, HSTS gating, gotchas
+- [docker-deployment.md](../deployment.md) — profile mechanics, HSTS gating, gotchas
 - [bank-sync.md](../features/bank-sync.md) — why HTTPS is mandatory for Enable Banking
 - [security-cors-cookies.md](../features/security-cors-cookies.md) — `X-Forwarded-Proto` handling

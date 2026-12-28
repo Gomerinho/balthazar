@@ -78,7 +78,7 @@ Sections:
   that can be restored ([account-restore.md](./account-restore.md)), the exports
   (`DataExportCard.tsx`: the member's data, and for an administrator outside demo mode the
   instance archive; [data-export.md](./data-export.md),
-  [docker-desktop-archive.md](./docker-desktop-archive.md)), and About: the version with its update
+  docker-desktop-archive.md), and About: the version with its update
   badges and buttons, the source code and the contributors.
 - **Administration** (`pages/admin/AdminSettingsSection.tsx`, loaded apart): the blocks of the
   former Administration tabs ([admin-page.md](./admin-page.md)).

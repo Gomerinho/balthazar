@@ -1,25 +1,30 @@
-import { useCallback, useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Bank, DeviceMobile } from '@phosphor-icons/react'
-import { useTranslation } from "react-i18next"
-import { CheckboxInput } from "@astryxdesign/core/CheckboxInput"
-import { Text } from "@astryxdesign/core/Text"
-import { Token } from "@astryxdesign/core/Token"
+import { useTranslation } from 'react-i18next'
+import { CheckboxInput } from '@astryxdesign/core/CheckboxInput'
+import { Text } from '@astryxdesign/core/Text'
+import { Token } from '@astryxdesign/core/Token'
 import {
-  ConnectorField, ConnectorNote, ConnectorSection, ConnectorSessionActions, ConnectorStatus, ConnectorSubmit,
+  ConnectorField,
+  ConnectorNote,
+  ConnectorSection,
+  ConnectorSessionActions,
+  ConnectorStatus,
+  ConnectorSubmit,
   ConnectorWaiting,
-} from "./ConnectorControls"
-import { ConnectorKeypad } from "./ConnectorKeypad"
-import { ConfirmDialog } from "@/components/shared/ConfirmDialog"
-import { ConnectorErrorCard } from "./ConnectorDiagnostic"
-import { lbpApi } from "@/features/sync/api"
+} from './ConnectorControls'
+import { ConnectorKeypad } from './ConnectorKeypad'
+import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
+import { ConnectorErrorCard } from './ConnectorDiagnostic'
+import { lbpApi } from '@/features/sync/api'
 import {
   useProviderClear,
   useProviderComplete,
   useProviderStatus,
   useProviderSync,
-} from "@/features/sync/hooks"
-import { extractTypedErrorCode } from "@/lib/connector-report"
-import { useSidecarErrors, formatCountdown, isLostRequest } from "@/features/sync/sidecar-errors"
+} from '@/features/sync/hooks'
+import { extractTypedErrorCode } from '@/lib/connector-report'
+import { useSidecarErrors, formatCountdown, isLostRequest } from '@/features/sync/sidecar-errors'
 
 /**
  * `KEYPAD` shows the bank's virtual keypad in place of the form: the user reads
@@ -33,13 +38,7 @@ import { useSidecarErrors, formatCountdown, isLostRequest } from "@/features/syn
  * account, so nothing in this panel replays `initiate` or `keypad` after a
  * failure: after an error the form simply comes back and the user decides.
  */
-type AuthState =
-  | "IDLE"
-  | "SUBMITTING"
-  | "KEYPAD"
-  | "SENDING_KEYPAD"
-  | "AWAITING_APP"
-  | "ERROR"
+type AuthState = 'IDLE' | 'SUBMITTING' | 'KEYPAD' | 'SENDING_KEYPAD' | 'AWAITING_APP' | 'ERROR'
 
 /** The bank's password is exactly 6 digits; the sidecar requires exactly 6, this UI sends 6. */
 const MIN_POSITIONS = 6
@@ -77,7 +76,7 @@ interface LbpPanelProps {
 
 export function LbpPanel({ onConnected }: LbpPanelProps = {}) {
   const { t } = useTranslation()
-  const [authState, setAuthState] = useState<AuthState>("IDLE")
+  const [authState, setAuthState] = useState<AuthState>('IDLE')
   // `null` means untouched: fall back to the remembered identifier, if any.
   const [customerId, setCustomerId] = useState<string | null>(null)
   const [rememberIdentifier, setRememberIdentifier] = useState<boolean | null>(null)
@@ -100,10 +99,10 @@ export function LbpPanel({ onConnected }: LbpPanelProps = {}) {
   const firstSyncStarted = useRef(false)
   const authAttempt = useRef(0)
 
-  const status = useProviderStatus("lbp")
-  const complete = useProviderComplete("lbp")
-  const sync = useProviderSync("lbp")
-  const logout = useProviderClear("lbp")
+  const status = useProviderStatus('lbp')
+  const complete = useProviderComplete('lbp')
+  const sync = useProviderSync('lbp')
+  const logout = useProviderClear('lbp')
   const { mutate: completeMutate } = complete
   const { mutate: syncMutate } = sync
   const { refetch: refetchStatus } = status
@@ -112,19 +111,26 @@ export function LbpPanel({ onConnected }: LbpPanelProps = {}) {
   // The password and the keypad positions are never stored. `null` means the user
   // has not edited the field yet, so the remembered value is shown and reused.
   const savedIdentifier = status.data?.savedIdentifier ?? null
-  const customerIdValue = customerId ?? savedIdentifier ?? ""
+  const customerIdValue = customerId ?? savedIdentifier ?? ''
   const rememberValue = rememberIdentifier ?? savedIdentifier !== null
 
   const {
-    error, setError, setLocalError, formatSyncError, formatError,
-    statusError, visibleError, visibleErrorCode, canReportError,
-  } = useSidecarErrors("sync.lbp", status)
+    error,
+    setError,
+    setLocalError,
+    formatSyncError,
+    formatError,
+    statusError,
+    visibleError,
+    visibleErrorCode,
+    canReportError,
+  } = useSidecarErrors('sync.lbp', status)
 
   const startFirstSync = useCallback(() => {
     if (firstSyncStarted.current) return
     firstSyncStarted.current = true
     setLostCompletionAt(null)
-    setAuthState("IDLE")
+    setAuthState('IDLE')
     setCustomerId(null)
     setConfirmingDisconnect(false)
     void refetchStatus()
@@ -145,8 +151,8 @@ export function LbpPanel({ onConnected }: LbpPanelProps = {}) {
         clearInterval(timer)
         // Stop sending reads, but let a recent in-flight read confirm the login.
         // Keep its effect alive until success, a new attempt or unmount.
-        setError(t("sync.lbp.errors.appValidationTimeout"), "APP_VALIDATION_TIMEOUT")
-        setAuthState("ERROR")
+        setError(t('sync.lbp.errors.appValidationTimeout'), 'APP_VALIDATION_TIMEOUT')
+        setAuthState('ERROR')
         return
       }
       const readStartedAt = Date.now()
@@ -176,8 +182,8 @@ export function LbpPanel({ onConnected }: LbpPanelProps = {}) {
   if (confirmingDisconnect && !canDisconnect && !logout.isPending) {
     setConfirmingDisconnect(false)
   }
-  const syncStatus = status.data?.syncStatus ?? "IDLE"
-  const isSyncing = syncStatus === "QUEUED" || syncStatus === "RUNNING"
+  const syncStatus = status.data?.syncStatus ?? 'IDLE'
+  const isSyncing = syncStatus === 'QUEUED' || syncStatus === 'RUNNING'
   const requestingSync = sync.isPending || isSyncing
 
   // If the panel was unmounted while the login completed in the background (the
@@ -189,7 +195,7 @@ export function LbpPanel({ onConnected }: LbpPanelProps = {}) {
   // a FAILED first sync waits for the user's explicit retry.
   useEffect(() => {
     if (!status.isFetched || status.isFetching || status.isError) return
-    if (!connected || syncStatus !== "IDLE" || status.data?.lastSyncCompletedAt) return
+    if (!connected || syncStatus !== 'IDLE' || status.data?.lastSyncCompletedAt) return
     startFirstSync()
   }, [
     connected,
@@ -201,15 +207,14 @@ export function LbpPanel({ onConnected }: LbpPanelProps = {}) {
     startFirstSync,
   ])
 
-
   useEffect(() => {
-    if (syncStatus !== "SUCCESS" || !notifyConnectedOnSuccess.current) return
+    if (syncStatus !== 'SUCCESS' || !notifyConnectedOnSuccess.current) return
     notifyConnectedOnSuccess.current = false
     onConnected?.()
   }, [onConnected, syncStatus])
 
   useEffect(() => {
-    if (authState !== "AWAITING_APP") return
+    if (authState !== 'AWAITING_APP') return
     const timer = setInterval(() => setSecondsLeft((value) => Math.max(0, value - 1)), 1_000)
     return () => clearInterval(timer)
   }, [authState])
@@ -219,25 +224,27 @@ export function LbpPanel({ onConnected }: LbpPanelProps = {}) {
   // The countdown is recomputed from an absolute deadline, so a suspended or
   // backgrounded tab shows the true remaining time when it resumes.
   useEffect(() => {
-    if (authState !== "KEYPAD") return
+    if (authState !== 'KEYPAD') return
     const tick = () =>
       setKeypadSecondsLeft(
-        keypadDeadlineAt === null ? 0 : Math.max(0, Math.ceil((keypadDeadlineAt - Date.now()) / 1_000)),
+        keypadDeadlineAt === null
+          ? 0
+          : Math.max(0, Math.ceil((keypadDeadlineAt - Date.now()) / 1_000)),
       )
     tick()
     const timer = setInterval(tick, 250)
     return () => clearInterval(timer)
   }, [authState, keypadDeadlineAt])
 
-  const expired = authState === "KEYPAD" && keypadSecondsLeft <= 0
+  const expired = authState === 'KEYPAD' && keypadSecondsLeft <= 0
   if (expired) {
     // Derived during render (React's "adjust state on change" pattern), not in an effect.
     setPad(null)
     setPositions([])
     setKeypadSecondsLeft(0)
     setKeypadDeadlineAt(null)
-    setError(t("sync.lbp.errors.keypadExpired"), "KEYPAD_EXPIRED")
-    setAuthState("ERROR")
+    setError(t('sync.lbp.errors.keypadExpired'), 'KEYPAD_EXPIRED')
+    setAuthState('ERROR')
   }
 
   const resetKeypad = () => {
@@ -248,10 +255,10 @@ export function LbpPanel({ onConnected }: LbpPanelProps = {}) {
   }
 
   const cancelKeypad = () => {
-    if (authState !== "KEYPAD") return
+    if (authState !== 'KEYPAD') return
     resetKeypad()
     setError(null)
-    setAuthState("IDLE")
+    setAuthState('IDLE')
   }
 
   const awaitSecurPass = (processId: string) => {
@@ -269,17 +276,21 @@ export function LbpPanel({ onConnected }: LbpPanelProps = {}) {
             return
           }
           setError(formatError(value), extractTypedErrorCode(value))
-          setAuthState("ERROR")
+          setAuthState('ERROR')
         },
-      }
+      },
     )
   }
 
   const submit = async () => {
     if (submitting.current) return
-    if (customerIdValue.length < MIN_IDENTIFIER || customerIdValue.length > MAX_IDENTIFIER || !/^\d+$/.test(customerIdValue)) {
-      setLocalError(t("sync.lbp.errors.invalidIdentifier"))
-      setAuthState("ERROR")
+    if (
+      customerIdValue.length < MIN_IDENTIFIER ||
+      customerIdValue.length > MAX_IDENTIFIER ||
+      !/^\d+$/.test(customerIdValue)
+    ) {
+      setLocalError(t('sync.lbp.errors.invalidIdentifier'))
+      setAuthState('ERROR')
       return
     }
     submitting.current = true
@@ -288,7 +299,7 @@ export function LbpPanel({ onConnected }: LbpPanelProps = {}) {
     notifyConnectedOnSuccess.current = false
     setLostCompletionAt(null)
     setError(null)
-    setAuthState("SUBMITTING")
+    setAuthState('SUBMITTING')
     try {
       const result = await lbpApi.initiateAuth(customerIdValue, rememberValue)
       const keys = result.keypad?.keys
@@ -299,10 +310,10 @@ export function LbpPanel({ onConnected }: LbpPanelProps = {}) {
         Array.isArray(keys) &&
         keys.length === 10 &&
         new Set(keys).size === 10 &&
-        keys.every(key => typeof key === "string" && /^[0-9]$/.test(key))
+        keys.every((key) => typeof key === 'string' && /^[0-9]$/.test(key))
       if (!result.processId || !safeKeypad) {
-        setError(t("sync.lbp.errors.formatChanged"), "UPSTREAM_FORMAT_CHANGED")
-        setAuthState("ERROR")
+        setError(t('sync.lbp.errors.formatChanged'), 'UPSTREAM_FORMAT_CHANGED')
+        setAuthState('ERROR')
         return
       }
       const columns = Number(result.keypad.columns)
@@ -310,39 +321,40 @@ export function LbpPanel({ onConnected }: LbpPanelProps = {}) {
       setPad({
         processId: result.processId,
         keys,
-        columns: Number.isInteger(columns) && columns >= 1 && columns <= 10 ? columns : DEFAULT_COLUMNS,
+        columns:
+          Number.isInteger(columns) && columns >= 1 && columns <= 10 ? columns : DEFAULT_COLUMNS,
       })
       setPositions([])
       setKeypadSecondsLeft(expires)
       setKeypadDeadlineAt(Date.now() + expires * 1_000)
-      setAuthState("KEYPAD")
+      setAuthState('KEYPAD')
     } catch (value) {
       setError(formatError(value), extractTypedErrorCode(value))
-      setAuthState("ERROR")
+      setAuthState('ERROR')
     } finally {
       submitting.current = false
     }
   }
 
   const pressKey = (index: number) => {
-    if (authState !== "KEYPAD") return
+    if (authState !== 'KEYPAD') return
     setPositions((current) => (current.length >= MAX_POSITIONS ? current : [...current, index]))
   }
 
   const validateKeypad = async () => {
-    if (!pad || authState !== "KEYPAD" || submitting.current) return
+    if (!pad || authState !== 'KEYPAD' || submitting.current) return
     if (positions.length < MIN_POSITIONS || positions.length > MAX_POSITIONS) return
     if (keypadDeadlineAt !== null && Date.now() > keypadDeadlineAt) {
       // The browser was suspended past the TTL: the backend would refuse it anyway.
       resetKeypad()
-      setError(t("sync.lbp.errors.keypadExpired"), "KEYPAD_EXPIRED")
-      setAuthState("ERROR")
+      setError(t('sync.lbp.errors.keypadExpired'), 'KEYPAD_EXPIRED')
+      setAuthState('ERROR')
       return
     }
     submitting.current = true
     const { processId } = pad
     const sent = positions
-    setAuthState("SENDING_KEYPAD")
+    setAuthState('SENDING_KEYPAD')
     // The request owns the only copy from here on: nothing of it stays in state.
     resetKeypad()
     try {
@@ -350,31 +362,42 @@ export function LbpPanel({ onConnected }: LbpPanelProps = {}) {
       // The keypad TTL is over: the user now only has the sidecar's 150 s human
       // wait to approve, so that is what the countdown shows.
       setSecondsLeft(HUMAN_WAIT_SECONDS)
-      setAuthState("AWAITING_APP")
+      setAuthState('AWAITING_APP')
       awaitSecurPass(processId)
     } catch (value) {
       setError(formatError(value), extractTypedErrorCode(value))
-      setAuthState("ERROR")
+      setAuthState('ERROR')
     } finally {
       submitting.current = false
     }
   }
 
-  if (status.isLoading) return <Text type="supporting" color="secondary">{t("common.loading")}</Text>
+  if (status.isLoading)
+    return (
+      <Text type="supporting" color="secondary">
+        {t('common.loading')}
+      </Text>
+    )
 
-  const keypadUp = authState === "KEYPAD" && pad !== null
-  const showForm = !connected && authState !== "AWAITING_APP" && !keypadUp
+  const keypadUp = authState === 'KEYPAD' && pad !== null
+  const showForm = !connected && authState !== 'AWAITING_APP' && !keypadUp
   const pending =
-    authState === "SUBMITTING" || authState === "KEYPAD" || authState === "SENDING_KEYPAD"
+    authState === 'SUBMITTING' || authState === 'KEYPAD' || authState === 'SENDING_KEYPAD'
 
   return (
     <div className="flex flex-col gap-6">
-      <ConnectorStatus connected={connected} activeLabel={t("sync.lbp.sessionActive")} scope={t("sync.lbp.scope")}>
+      <ConnectorStatus
+        connected={connected}
+        activeLabel={t('sync.lbp.sessionActive')}
+        scope={t('sync.lbp.scope')}
+      >
         {isSyncing && (
-          <ConnectorNote>{syncStatus === "QUEUED" ? t("sync.lbp.queued") : t("sync.lbp.syncing")}</ConnectorNote>
+          <ConnectorNote>
+            {syncStatus === 'QUEUED' ? t('sync.lbp.queued') : t('sync.lbp.syncing')}
+          </ConnectorNote>
         )}
-        {syncStatus === "SUCCESS" && status.data?.lastSyncCompletedAt && (
-          <ConnectorNote tone="success">{t("sync.lbp.syncSuccess")}</ConnectorNote>
+        {syncStatus === 'SUCCESS' && status.data?.lastSyncCompletedAt && (
+          <ConnectorNote tone="success">{t('sync.lbp.syncSuccess')}</ConnectorNote>
         )}
       </ConnectorStatus>
 
@@ -382,7 +405,7 @@ export function LbpPanel({ onConnected }: LbpPanelProps = {}) {
         <ConnectorErrorCard
           message={visibleError}
           code={visibleErrorCode}
-          connectorId={canReportError ? "lbp" : undefined}
+          connectorId={canReportError ? 'lbp' : undefined}
           onRetry={statusError && !error ? () => void status.refetch() : undefined}
         />
       )}
@@ -393,19 +416,26 @@ export function LbpPanel({ onConnected }: LbpPanelProps = {}) {
             translationPrefix="sync.lbp"
             syncing={requestingSync}
             disconnecting={logout.isPending}
-            onSync={connected ? () => {
-              setError(null)
-              sync.mutate(undefined, {
-                onError: (value) => setError(formatSyncError(value), extractTypedErrorCode(value)),
-              })
-            } : undefined}
+            onSync={
+              connected
+                ? () => {
+                    setError(null)
+                    sync.mutate(undefined, {
+                      onError: (value) =>
+                        setError(formatSyncError(value), extractTypedErrorCode(value)),
+                    })
+                  }
+                : undefined
+            }
             onDisconnect={() => setConfirmingDisconnect(true)}
           />
 
           {connected && (status.data?.unsupported.length ?? 0) > 0 && (
             <ConnectorSection className="gap-2">
-              <Text weight="medium">{t("sync.lbp.unsupportedTitle")}</Text>
-              <Text type="supporting" color="secondary">{t("sync.lbp.unsupportedHint")}</Text>
+              <Text weight="medium">{t('sync.lbp.unsupportedTitle')}</Text>
+              <Text type="supporting" color="secondary">
+                {t('sync.lbp.unsupportedHint')}
+              </Text>
               {/* Family code only: the contract id is never shown. */}
               <ul className="flex flex-wrap gap-2">
                 {status.data?.unsupported.map((contract, index) => (
@@ -430,18 +460,27 @@ export function LbpPanel({ onConnected }: LbpPanelProps = {}) {
           }}
         >
           <ConnectorField
-            id="lbp-customer-id" kind="text" format="digits" icon={Bank} label={t("sync.lbp.customerId")}
-            minLength={MIN_IDENTIFIER} maxLength={MAX_IDENTIFIER} value={customerIdValue} onChange={setCustomerId}
+            id="lbp-customer-id"
+            kind="text"
+            format="digits"
+            icon={Bank}
+            label={t('sync.lbp.customerId')}
+            minLength={MIN_IDENTIFIER}
+            maxLength={MAX_IDENTIFIER}
+            value={customerIdValue}
+            onChange={setCustomerId}
           />
           <CheckboxInput
             id="lbp-remember-identifier"
-            label={t("sync.lbp.rememberIdentifier")}
-            description={t("sync.lbp.rememberIdentifierHint")}
+            label={t('sync.lbp.rememberIdentifier')}
+            description={t('sync.lbp.rememberIdentifierHint')}
             value={rememberValue}
             onChange={setRememberIdentifier}
           />
           <ConnectorSubmit
-            busy={pending} label={t("sync.lbp.connect")} busyLabel={t("sync.lbp.connecting")}
+            busy={pending}
+            label={t('sync.lbp.connect')}
+            busyLabel={t('sync.lbp.connecting')}
           />
         </form>
       )}
@@ -449,16 +488,16 @@ export function LbpPanel({ onConnected }: LbpPanelProps = {}) {
       {keypadUp && pad && (
         <ConnectorKeypad
           testIdPrefix="lbp"
-          title={t("sync.lbp.keypad.title")}
-          description={t("sync.lbp.keypad.description")}
+          title={t('sync.lbp.keypad.title')}
+          description={t('sync.lbp.keypad.description')}
           columns={pad.columns}
           // The ten shuffled digit labels. The user clicks their own digits; only the clicked
           // positions leave this component.
           keys={pad.keys}
           keyLabel={(index) => pad.keys[index]}
           enteredCount={positions.length}
-          enteredLabel={t("sync.lbp.keypad.entered", { count: positions.length })}
-          countdownLabel={t("sync.lbp.keypad.countdownLabel")}
+          enteredLabel={t('sync.lbp.keypad.entered', { count: positions.length })}
+          countdownLabel={t('sync.lbp.keypad.countdownLabel')}
           secondsLeft={keypadSecondsLeft}
           canValidate={positions.length >= MIN_POSITIONS && positions.length <= MAX_POSITIONS}
           onPress={pressKey}
@@ -466,17 +505,21 @@ export function LbpPanel({ onConnected }: LbpPanelProps = {}) {
           onCancel={cancelKeypad}
           onValidate={() => void validateKeypad()}
           labels={{
-            cancel: t("sync.lbp.keypad.cancel"),
-            clear: t("sync.lbp.keypad.clear"),
-            validate: t("sync.lbp.keypad.validate"),
+            cancel: t('sync.lbp.keypad.cancel'),
+            clear: t('sync.lbp.keypad.clear'),
+            validate: t('sync.lbp.keypad.validate'),
           }}
         />
       )}
 
-      {!connected && authState === "AWAITING_APP" && (
-        <ConnectorWaiting icon={DeviceMobile} title={t("sync.lbp.securPassPrompt")} hint={t("sync.lbp.securPassHint")}>
+      {!connected && authState === 'AWAITING_APP' && (
+        <ConnectorWaiting
+          icon={DeviceMobile}
+          title={t('sync.lbp.securPassPrompt')}
+          hint={t('sync.lbp.securPassHint')}
+        >
           <Text type="supporting" color="secondary">
-            {t("sync.lbp.countdownLabel")}{" "}
+            {t('sync.lbp.countdownLabel')}{' '}
             <span data-testid="lbp-countdown" className="font-medium tabular-nums">
               {formatCountdown(secondsLeft)}
             </span>
@@ -489,9 +532,9 @@ export function LbpPanel({ onConnected }: LbpPanelProps = {}) {
         onOpenChange={(open) => {
           if (!open && !logout.isPending) setConfirmingDisconnect(false)
         }}
-        title={t("sync.lbp.clearSession")}
-        description={t("sync.lbp.disconnectConfirm")}
-        confirmLabel={t("sync.lbp.disconnectConfirmAction")}
+        title={t('sync.lbp.clearSession')}
+        description={t('sync.lbp.disconnectConfirm')}
+        confirmLabel={t('sync.lbp.disconnectConfirmAction')}
         variant="destructive"
         loading={logout.isPending}
         onConfirm={() => {
@@ -500,7 +543,7 @@ export function LbpPanel({ onConnected }: LbpPanelProps = {}) {
             onSuccess: () => {
               notifyConnectedOnSuccess.current = false
               setConfirmingDisconnect(false)
-              setAuthState("IDLE")
+              setAuthState('IDLE')
             },
             onError: (value) => {
               setConfirmingDisconnect(false)

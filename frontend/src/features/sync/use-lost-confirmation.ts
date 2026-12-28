@@ -72,5 +72,5 @@ export function useLostConfirmation(waiting: boolean): (lost: LostConfirmation) 
     }
   }, [watched, queryClient])
 
-  return lost => setWatched({ ...lost, since: Date.now() })
+  return (lost) => setWatched({ ...lost, since: Date.now() })
 }

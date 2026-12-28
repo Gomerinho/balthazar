@@ -34,7 +34,13 @@ const round2 = (n: number): number => Math.round(n * 100) / 100
  * any, the line says so, since the list the member came from counts only what went out. A
  * category that took in more than it spent is shown as received, signed and green.
  */
-function CategorySummary({ data, periodToggle }: { data: SpendingDetailResponse; periodToggle: ReactNode }) {
+function CategorySummary({
+  data,
+  periodToggle,
+}: {
+  data: SpendingDetailResponse
+  periodToggle: ReactNode
+}) {
   const { t } = useTranslation()
   const spent = round2(-data.total)
   const hasRefunds = data.transactions.some((tx) => tx.amount > 0)
@@ -53,7 +59,12 @@ function CategorySummary({ data, periodToggle }: { data: SpendingDetailResponse;
       <div className="flex min-w-0 flex-col gap-1.5">
         <Text type="display-2" weight="semibold" hasTabularNumbers>
           {spent < 0 ? (
-            <CurrencyDisplay value={-spent} showSign colorBySign="inflow" className="whitespace-nowrap" />
+            <CurrencyDisplay
+              value={-spent}
+              showSign
+              colorBySign="inflow"
+              className="whitespace-nowrap"
+            />
           ) : (
             <CurrencyDisplay value={spent} className="whitespace-nowrap" />
           )}
@@ -72,14 +83,13 @@ function CategorySummary({ data, periodToggle }: { data: SpendingDetailResponse;
 function SubcategoryCard({ data }: { data: SpendingDetailResponse }) {
   const { t } = useTranslation()
   const spent = Math.max(-data.total, 0)
-  const rows = data.children
-    .map((child) => ({
-      key: String(child.categoryId),
-      label: child.name,
-      count: child.count,
-      amount: round2(-child.total),
-      to: `/budget/spending/${child.categoryId}` as string | undefined,
-    }))
+  const rows = data.children.map((child) => ({
+    key: String(child.categoryId),
+    label: child.name,
+    count: child.count,
+    amount: round2(-child.total),
+    to: `/budget/spending/${child.categoryId}` as string | undefined,
+  }))
   const ownCount = data.count - data.children.reduce((sum, child) => sum + child.count, 0)
   if (ownCount > 0) {
     const ownTotal = data.total - data.children.reduce((sum, child) => sum + child.total, 0)
@@ -124,7 +134,8 @@ export function CategoryDetailPage() {
   const { data: categories } = useCategories()
   // As on the operations: filed at once, with Undo in the notice.
   const { fileById } = useFileOperations(categories)
-  const handleCategorize = (tx: Transaction, categoryId: number) => fileById([tx], String(categoryId))
+  const handleCategorize = (tx: Transaction, categoryId: number) =>
+    fileById([tx], String(categoryId))
 
   const backLink = <BackLink to="/budget" />
 
@@ -153,9 +164,7 @@ export function CategoryDetailPage() {
         </div>
       </div>
 
-      {isError && (
-        <ErrorState message={t('budget.detail.error')} onRetry={() => void refetch()} />
-      )}
+      {isError && <ErrorState message={t('budget.detail.error')} onRetry={() => void refetch()} />}
 
       {isLoading && !isError && (
         <>
@@ -168,7 +177,15 @@ export function CategoryDetailPage() {
         <>
           <CategorySummary
             data={data}
-            periodToggle={<PeriodToggle value={period} onChange={(p) => { setPeriod(p); setAnchor(undefined) }} />}
+            periodToggle={
+              <PeriodToggle
+                value={period}
+                onChange={(p) => {
+                  setPeriod(p)
+                  setAnchor(undefined)
+                }}
+              />
+            }
           />
           {data.children.length > 0 && data.count > 0 && <SubcategoryCard data={data} />}
           {data.count > 0 && (

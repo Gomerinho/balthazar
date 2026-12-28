@@ -1,1 +1,1 @@
-export { FortuneoPanel as FortuneoTab } from "@/components/sync/FortuneoPanel"
+export { FortuneoPanel as FortuneoTab } from '@/components/sync/FortuneoPanel'

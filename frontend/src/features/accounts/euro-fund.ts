@@ -10,9 +10,11 @@ export function hasSyncedEuroFund(
 ): boolean {
   if (account.type === 'PER') return true
   // A hand-made account never qualifies (the backend rule is the same).
-  return account.type === 'ASSURANCE_VIE'
-    && account.isManual === false
-    && account.isInsurerContract === true
+  return (
+    account.type === 'ASSURANCE_VIE' &&
+    account.isManual === false &&
+    account.isInsurerContract === true
+  )
 }
 
 export function euroFundLabelKey(account: Pick<Account, 'type'>): string {

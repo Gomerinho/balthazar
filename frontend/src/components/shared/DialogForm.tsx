@@ -49,7 +49,16 @@ interface DialogLayoutProps {
  * The inside of an Astryx `Dialog`: its title and close button, the content, which scrolls when it
  * is longer than the screen, and the actions, which stay in view.
  */
-export function DialogLayout({ title, subtitle, onClose, footer, fill = false, error, step, children }: DialogLayoutProps) {
+export function DialogLayout({
+  title,
+  subtitle,
+  onClose,
+  footer,
+  fill = false,
+  error,
+  step,
+  children,
+}: DialogLayoutProps) {
   const contentRef = useRef<HTMLDivElement>(null)
   const hasBody = Children.toArray(children).length > 0 || Boolean(error)
   const shownStep = useRef(step)
@@ -74,23 +83,35 @@ export function DialogLayout({ title, subtitle, onClose, footer, fill = false, e
           <DialogHeader
             title={title}
             subtitle={subtitle}
-            onOpenChange={onClose ? (open) => { if (!open) onClose() } : undefined}
+            onOpenChange={
+              onClose
+                ? (open) => {
+                    if (!open) onClose()
+                  }
+                : undefined
+            }
           />
         }
-        content={hasBody ? (
-          <LayoutContent>
-            <div ref={contentRef} data-slot="dialog-body" className={cn('flex min-w-0 flex-col gap-5', fill && 'h-full min-h-0')}>
-              {children}
-              {/* Under the content, where the eye goes after pressing the action; announced at once,
+        content={
+          hasBody ? (
+            <LayoutContent>
+              <div
+                ref={contentRef}
+                data-slot="dialog-body"
+                className={cn('flex min-w-0 flex-col gap-5', fill && 'h-full min-h-0')}
+              >
+                {children}
+                {/* Under the content, where the eye goes after pressing the action; announced at once,
                   since the member waits for that outcome. */}
-              {error && <Banner status="error" title={error} role="alert" />}
-            </div>
-          </LayoutContent>
-        ) : (
-          // A question alone (its title and subtitle say it all): no padded empty body between
-          // them and the buttons. The empty element keeps the dialog within reach of the ref.
-          <div ref={contentRef} />
-        )}
+                {error && <Banner status="error" title={error} role="alert" />}
+              </div>
+            </LayoutContent>
+          ) : (
+            // A question alone (its title and subtitle say it all): no padded empty body between
+            // them and the buttons. The empty element keeps the dialog within reach of the ref.
+            <div ref={contentRef} />
+          )
+        }
         footer={footer ? <LayoutFooter>{footer}</LayoutFooter> : undefined}
       />
     </PortalContainerContext.Provider>
@@ -148,7 +169,9 @@ export function DialogForm({
         // reader user lands on what to fix. The fields re-render before the next frame.
         const form = e.currentTarget
         const focusFirstInvalid = () =>
-          requestAnimationFrame(() => form.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus())
+          requestAnimationFrame(() =>
+            form.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus(),
+          )
         void Promise.resolve(onSubmit()).then(focusFirstInvalid, (err: unknown) => {
           focusFirstInvalid()
           throw err
@@ -162,7 +185,12 @@ export function DialogForm({
         error={error}
         footer={
           <DialogActions>
-            <Button label={t('common.cancel')} variant="secondary" onClick={onClose} className="picsou-touch-hit" />
+            <Button
+              label={t('common.cancel')}
+              variant="secondary"
+              onClick={onClose}
+              className="picsou-touch-hit"
+            />
             <Button
               type="submit"
               label={submitLabel}

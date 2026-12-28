@@ -91,8 +91,14 @@ function SharingCard({ resource }: { resource: Resource }) {
     // Shown before the server answers, and a refetch still under way would bring back the old
     // value over it: it is dropped, the save's own refetch follows.
     void queryClient.cancelQueries({ queryKey })
-    queryClient.setQueryData<SharingSettings>(queryKey, (old) =>
-      old && { ...old, sharingLevel: next.sharingLevel, sharedResourceIds: next.sharedResourceIds ?? (next.sharingLevel === 'ALL' ? [-1] : []) },
+    queryClient.setQueryData<SharingSettings>(
+      queryKey,
+      (old) =>
+        old && {
+          ...old,
+          sharingLevel: next.sharingLevel,
+          sharedResourceIds: next.sharedResourceIds ?? (next.sharingLevel === 'ALL' ? [-1] : []),
+        },
     )
     update.mutate(
       { resourceType: resource, ...next },
@@ -107,19 +113,26 @@ function SharingCard({ resource }: { resource: Resource }) {
 
   function changeLevel(next: Level) {
     if (next === level) return
-    const previous = { sharingLevel: level, sharedResourceIds: level === 'MANUAL' ? sharedIds : undefined }
+    const previous = {
+      sharingLevel: level,
+      sharedResourceIds: level === 'MANUAL' ? sharedIds : undefined,
+    }
     // Choosing one by one starts from what was shared until now, so moving from "all" to a list
     // takes nothing away until the member unticks it.
     const start = level === 'ALL' ? items.filter((i) => !i.hidden).map((i) => i.id) : sharedIds
     save({ sharingLevel: next, sharedResourceIds: next === 'MANUAL' ? start : undefined })
     // Saved at once: a slip that shares everything is put back with one click.
-    toast(t('family.settings.saved'), { action: { label: t('common.undo'), onClick: () => save(previous) } })
+    toast(t('family.settings.saved'), {
+      action: { label: t('common.undo'), onClick: () => save(previous) },
+    })
   }
 
   function toggle(id: number) {
     // Read from the cache, not from this render: two quick ticks both land before React renders
     // the first, and the second must build on it.
-    const current = (queryClient.getQueryData<SharingSettings>(queryKey)?.sharedResourceIds ?? []).filter((i) => i !== -1)
+    const current = (
+      queryClient.getQueryData<SharingSettings>(queryKey)?.sharedResourceIds ?? []
+    ).filter((i) => i !== -1)
     const next = current.includes(id) ? current.filter((i) => i !== id) : [...current, id]
     save({ sharingLevel: 'MANUAL', sharedResourceIds: next })
   }
@@ -141,23 +154,37 @@ function SharingCard({ resource }: { resource: Resource }) {
                 <SegmentedControlItem
                   key={l}
                   value={l}
-                  label={t(l === 'NONE' ? 'family.settings.shareNone' : l === 'ALL' ? 'family.settings.shareAll' : 'family.settings.shareManual')}
+                  label={t(
+                    l === 'NONE'
+                      ? 'family.settings.shareNone'
+                      : l === 'ALL'
+                        ? 'family.settings.shareAll'
+                        : 'family.settings.shareManual',
+                  )}
                 />
               ))}
             </SegmentedControl>
             <Text type="supporting" color="secondary">
-              {t(`family.settings.${kind}${level === 'NONE' ? 'None' : level === 'ALL' ? 'All' : 'Manual'}`)}
+              {t(
+                `family.settings.${kind}${level === 'NONE' ? 'None' : level === 'ALL' ? 'All' : 'Manual'}`,
+              )}
             </Text>
           </div>
 
           {level === 'MANUAL' &&
             (items.length === 0 ? (
-              <Text type="supporting" color="secondary">{t(`family.settings.${kind}Empty`)}</Text>
+              <Text type="supporting" color="secondary">
+                {t(`family.settings.${kind}Empty`)}
+              </Text>
             ) : (
               <ul className="flex flex-col gap-3" aria-label={t(`family.settings.${kind}Title`)}>
                 {items.map((item) => (
                   <li key={item.id} className="min-w-0">
-                    <CheckboxInput label={item.name} value={sharedIds.includes(item.id)} onChange={() => toggle(item.id)} />
+                    <CheckboxInput
+                      label={item.name}
+                      value={sharedIds.includes(item.id)}
+                      onChange={() => toggle(item.id)}
+                    />
                   </li>
                 ))}
               </ul>

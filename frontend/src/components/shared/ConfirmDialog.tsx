@@ -81,8 +81,9 @@ export function ConfirmDialog({
   // Where a keyboard is at hand the phrase field takes the focus. On a touch screen that focus would
   // open the on-screen keyboard and scroll a long dialog to the field before its title and warning
   // are read, so there the field waits for a tap, as the add-account search does.
-  const [coarsePointer] = useState(() => typeof window.matchMedia === 'function'
-    && window.matchMedia('(pointer: coarse)').matches)
+  const [coarsePointer] = useState(
+    () => typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches,
+  )
 
   const phraseRequired = !!confirmPhrase
   const phraseMissing = phraseRequired && typed !== confirmPhrase
@@ -110,10 +111,18 @@ export function ConfirmDialog({
             <LayoutContent>
               <div className="flex min-w-0 flex-col gap-4">
                 <div className="flex flex-col gap-2">
-                  <Heading level={2} id={titleId}>{title}</Heading>
-                  {typeof description === 'string'
-                    ? <Text color="secondary" id={descriptionId}>{description}</Text>
-                    : <div id={descriptionId} className="flex flex-col gap-3">{description}</div>}
+                  <Heading level={2} id={titleId}>
+                    {title}
+                  </Heading>
+                  {typeof description === 'string' ? (
+                    <Text color="secondary" id={descriptionId}>
+                      {description}
+                    </Text>
+                  ) : (
+                    <div id={descriptionId} className="flex flex-col gap-3">
+                      {description}
+                    </div>
+                  )}
                 </div>
                 {phraseRequired && (
                   <TextInput
@@ -124,9 +133,14 @@ export function ConfirmDialog({
                     autoComplete="off"
                     // On the input itself: a data-autofocus passed through lands on the field's frame.
                     hasAutoFocus={!coarsePointer}
-                    status={attempted && phraseMissing
-                      ? { type: 'error', message: t('common.confirmPhraseMismatch', { phrase: confirmPhrase }) }
-                      : undefined}
+                    status={
+                      attempted && phraseMissing
+                        ? {
+                            type: 'error',
+                            message: t('common.confirmPhraseMismatch', { phrase: confirmPhrase }),
+                          }
+                        : undefined
+                    }
                   />
                 )}
                 {details && <div className="flex flex-col gap-3">{details}</div>}

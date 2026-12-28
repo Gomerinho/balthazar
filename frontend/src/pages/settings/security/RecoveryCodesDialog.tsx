@@ -18,12 +18,16 @@ export function RecoveryCodesDialog({
 }) {
   return (
     <SecurityDialog open={open} onOpenChange={onOpenChange}>
-      {controls => <RecoveryCodesForm {...controls} close={() => onOpenChange(false)} />}
+      {(controls) => <RecoveryCodesForm {...controls} close={() => onOpenChange(false)} />}
     </SecurityDialog>
   )
 }
 
-function RecoveryCodesForm({ close, locked, setLocked }: RecoveryCodeControls & { close: () => void }) {
+function RecoveryCodesForm({
+  close,
+  locked,
+  setLocked,
+}: RecoveryCodeControls & { close: () => void }) {
   const { t } = useTranslation()
   const regenerate = useRegenerateRecoveryCodes()
   const [currentPassword, setCurrentPassword] = useState('')

@@ -62,11 +62,7 @@ export function BudgetPeriodProvider({ children }: { children: ReactNode }) {
     [anchor, setAnchor],
   )
 
-  return (
-    <BudgetPeriodContext.Provider value={value}>
-      {children}
-    </BudgetPeriodContext.Provider>
-  )
+  return <BudgetPeriodContext.Provider value={value}>{children}</BudgetPeriodContext.Provider>
 }
 
 // ─── Hook ─────────────────────────────────────────────────────────────────────
@@ -78,7 +74,7 @@ export function BudgetPeriodProvider({ children }: { children: ReactNode }) {
  * react-refresh flags this as a non-component export; the suppression is intentional
  * and scoped to this one export (not a React Compiler rule — no runtime impact).
  */
-// eslint-disable-next-line react-refresh/only-export-components -- a context hook exported beside its provider, see above
+// oxlint-disable-next-line react/only-export-components -- a context hook exported beside its provider, see above
 export function useBudgetPeriod(): BudgetPeriodContextValue {
   const ctx = useContext(BudgetPeriodContext)
   if (!ctx) throw new Error('useBudgetPeriod must be used inside BudgetPeriodProvider')

@@ -29,20 +29,34 @@ interface TodoSources {
  * current until it is), transactions to categorise, recurring payments to confirm, card
  * statements still to come, goals falling behind.
  */
-export function buildTodo({ banks, uncategorizedCount = 0, recurringToConfirm = 0, liabilities, goals, today }: TodoSources): TodoItem[] {
+export function buildTodo({
+  banks,
+  uncategorizedCount = 0,
+  recurringToConfirm = 0,
+  liabilities,
+  goals,
+  today,
+}: TodoSources): TodoItem[] {
   const items: TodoItem[] = []
 
   // Every failed connection is fixed in the same sync dialog, so they make one line: the dialog
   // lists them all.
   const failed = banks?.filter((b) => b.status === 'FAILED') ?? []
   if (failed.length > 0) {
-    items.push({ kind: 'bank', key: 'bank', connectionCount: failed.length, institution: failed[0].institutionName })
+    items.push({
+      kind: 'bank',
+      key: 'bank',
+      connectionCount: failed.length,
+      institution: failed[0].institutionName,
+    })
   }
 
-  if (uncategorizedCount > 0) items.push({ kind: 'review', key: 'review', count: uncategorizedCount })
+  if (uncategorizedCount > 0)
+    items.push({ kind: 'review', key: 'review', count: uncategorizedCount })
 
   // Like the operations, the suggestions make one line: the Recurring page lists them.
-  if (recurringToConfirm > 0) items.push({ kind: 'recurring', key: 'recurring', count: recurringToConfirm })
+  if (recurringToConfirm > 0)
+    items.push({ kind: 'recurring', key: 'recurring', count: recurringToConfirm })
 
   for (const l of liabilities) {
     // A due date already past is the statement a deferred-debit card has debited: nothing to do.
@@ -61,7 +75,13 @@ export function buildTodo({ banks, uncategorizedCount = 0, recurringToConfirm = 
   for (const g of goals) {
     // `isOnTrack` is a placeholder `true` on a recurring plan; only a target can fall behind.
     if (g.type === 'RECURRING_INVESTMENT' || g.isOnTrack || g.targetAmount == null) continue
-    items.push({ kind: 'goal', key: `goal-${g.id}`, goalId: g.id, name: g.name, monthlyNeeded: g.monthlyNeeded })
+    items.push({
+      kind: 'goal',
+      key: `goal-${g.id}`,
+      goalId: g.id,
+      name: g.name,
+      monthlyNeeded: g.monthlyNeeded,
+    })
   }
 
   return items

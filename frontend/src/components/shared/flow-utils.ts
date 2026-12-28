@@ -89,7 +89,9 @@ export function flowNodeLabel(
   if (node.label) {
     if (node.type === 'SAVINGS') {
       const key =
-        node.assetClass === 'INVESTMENT' ? 'budget.flow.node.investmentAccount' : 'budget.flow.node.savingsAccount'
+        node.assetClass === 'INVESTMENT'
+          ? 'budget.flow.node.investmentAccount'
+          : 'budget.flow.node.savingsAccount'
       return t(key, { name: node.label })
     }
     if (node.type === 'WITHDRAWAL') {
@@ -212,7 +214,10 @@ export function flowWithoutTransfers(flow: CashflowFlowResponse): CashflowFlowRe
  *
  * Fresh copies either way: Recharts lays its data out in place.
  */
-export function sankeyGraph(flow: Pick<CashflowFlowResponse, 'nodes' | 'links'>): { nodes: FlowNode[]; links: FlowLink[] } {
+export function sankeyGraph(flow: Pick<CashflowFlowResponse, 'nodes' | 'links'>): {
+  nodes: FlowNode[]
+  links: FlowLink[]
+} {
   const hub = flow.nodes.findIndex((n) => n.type === 'HUB')
   const into = flow.links.filter((l) => l.target === hub)
   if (hub < 0 || into.length !== 1) {
@@ -224,6 +229,10 @@ export function sankeyGraph(flow: Pick<CashflowFlowResponse, 'nodes' | 'links'>)
     nodes: flow.nodes.filter((_, i) => i !== hub).map((n) => ({ ...n })),
     links: flow.links
       .filter((l) => l.target !== hub)
-      .map((l) => ({ ...l, source: reindex(l.source === hub ? source : l.source), target: reindex(l.target) })),
+      .map((l) => ({
+        ...l,
+        source: reindex(l.source === hub ? source : l.source),
+        target: reindex(l.target),
+      })),
   }
 }

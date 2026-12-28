@@ -1,1 +1,1 @@
-export { SofidyPanel as SofidyTab } from "@/components/sync/SofidyPanel"
+export { SofidyPanel as SofidyTab } from '@/components/sync/SofidyPanel'

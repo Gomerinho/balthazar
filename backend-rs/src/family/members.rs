@@ -141,10 +141,10 @@ async fn create(
     let avatar = req
         .avatar_color
         .unwrap_or_else(|| DEFAULT_AVATAR_COLOR.to_owned());
-    let row: (i64, String, String, bool) = db::query_as(
+    let row: (i64, String, String, bool) = db::query_as(db::sql!(
         "INSERT INTO family_member (display_name, avatar_color, is_managed) VALUES ($1, $2, true) \
-         RETURNING id, display_name, avatar_color, is_managed",
-    )
+         RETURNING id, display_name, avatar_color, is_managed"
+    ))
     .bind(req.display_name.unwrap_or_default())
     .bind(avatar)
     .fetch_one(&state.db)
@@ -196,13 +196,14 @@ async fn update(
         .display_name()?
         .filter(|n| !java_is_blank(n))
         .ok_or_else(|| AppError::status(StatusCode::BAD_REQUEST, "displayName is required"))?;
-    let updated =
-        db::query("UPDATE family_member SET display_name = $2, updated_at = $3 WHERE id = $1")
-            .bind(id)
-            .bind(&display_name)
-            .bind(state.clock.now())
-            .execute(&state.db)
-            .await?;
+    let updated = db::query(db::sql!(
+        "UPDATE family_member SET display_name = $2, updated_at = $3 WHERE id = $1"
+    ))
+    .bind(id)
+    .bind(&display_name)
+    .bind(state.clock.now())
+    .execute(&state.db)
+    .await?;
     if updated.rows_affected() == 0 {
         return Err(member_not_found());
     }
@@ -214,10 +215,12 @@ async fn update(
 }
 
 async fn member_exists(db: impl DbExec<'_>, id: i64) -> sqlx::Result<bool> {
-    db::query_scalar("SELECT EXISTS (SELECT 1 FROM family_member WHERE id = $1)")
-        .bind(id)
-        .fetch_one(db)
-        .await
+    db::query_scalar(db::sql!(
+        "SELECT EXISTS (SELECT 1 FROM family_member WHERE id = $1)"
+    ))
+    .bind(id)
+    .fetch_one(db)
+    .await
 }
 
 /// Deletes the member, their login and, by the ON DELETE CASCADE of every owner table, all
@@ -240,10 +243,11 @@ async fn delete(
     }
     if let Some(user) = users::find_by_member_id(&mut tx, id).await? {
         if user.role == Role::Admin {
-            let admins: Vec<i64> =
-                db::query_scalar("SELECT id FROM app_user WHERE role = 'ADMIN' FOR UPDATE")
-                    .fetch_all(&mut tx)
-                    .await?;
+            let admins: Vec<i64> = db::query_scalar(db::sql!(
+                "SELECT id FROM app_user WHERE role = 'ADMIN' FOR UPDATE"
+            ))
+            .fetch_all(&mut tx)
+            .await?;
             if admins.len() <= 1 {
                 return Err(AppError::status(
                     StatusCode::FORBIDDEN,
@@ -251,16 +255,17 @@ async fn delete(
                 ));
             }
         }
-        let deleted_username: Option<String> =
-            db::query_scalar("DELETE FROM app_user WHERE id = $1 RETURNING username")
-                .bind(user.id)
-                .fetch_optional(&mut tx)
-                .await?;
+        let deleted_username: Option<String> = db::query_scalar(db::sql!(
+            "DELETE FROM app_user WHERE id = $1 RETURNING username"
+        ))
+        .bind(user.id)
+        .fetch_optional(&mut tx)
+        .await?;
         if let Some(username) = deleted_username {
             crate::identity::oauth::apps::forget_principal(&mut tx.as_handle(), &username).await?;
         }
     }
-    db::query("DELETE FROM family_member WHERE id = $1")
+    db::query(db::sql!("DELETE FROM family_member WHERE id = $1"))
         .bind(id)
         .execute(&mut tx)
         .await?;
@@ -283,12 +288,13 @@ async fn activate(
 ) -> AppResult<axum::Json<Value>> {
     require_admin(&auth)?;
     let mut tx = state.db.begin().await?;
-    let display_name: String =
-        db::query_scalar("SELECT display_name FROM family_member WHERE id = $1")
-            .bind(id)
-            .fetch_optional(&mut tx)
-            .await?
-            .ok_or_else(member_not_found)?;
+    let display_name: String = db::query_scalar(db::sql!(
+        "SELECT display_name FROM family_member WHERE id = $1"
+    ))
+    .bind(id)
+    .fetch_optional(&mut tx)
+    .await?
+    .ok_or_else(member_not_found)?;
     let existing = users::find_by_member_id(&mut tx, id).await?;
     if existing.as_ref().is_some_and(|u| u.activated) {
         return Err(AppError::status(
@@ -300,7 +306,7 @@ async fn activate(
     let expires = state.clock.now() + Duration::days(TOKEN_LIFETIME_DAYS);
     match existing {
         Some(user) => {
-            db::query("UPDATE app_user SET activation_token = $2, activation_token_expires = $3 WHERE id = $1")
+            db::query(db::sql!("UPDATE app_user SET activation_token = $2, activation_token_expires = $3 WHERE id = $1"))
                 .bind(user.id)
                 .bind(&token)
                 .bind(expires)
@@ -309,11 +315,11 @@ async fn activate(
         }
         None => {
             let username = username::derive(&mut tx.as_handle(), &display_name).await?;
-            db::query(
+            db::query(db::sql!(
                 "INSERT INTO app_user (username, password_hash, member_id, role, is_activated, \
                  activation_token, activation_token_expires, acknowledged_warning) \
-                 VALUES ($1, '', $2, 'MEMBER', false, $3, $4, false)",
-            )
+                 VALUES ($1, '', $2, 'MEMBER', false, $3, $4, false)"
+            ))
             .bind(&username)
             .bind(id)
             .bind(&token)
@@ -345,9 +351,9 @@ async fn reset_password(
         .await?
         .ok_or_else(|| AppError::status(StatusCode::BAD_REQUEST, "Member has no login to reset"))?;
     let token = new_token();
-    db::query(
-        "UPDATE app_user SET activation_token = $2, activation_token_expires = $3 WHERE id = $1",
-    )
+    db::query(db::sql!(
+        "UPDATE app_user SET activation_token = $2, activation_token_expires = $3 WHERE id = $1"
+    ))
     .bind(user.id)
     .bind(&token)
     .bind(state.clock.now() + Duration::days(TOKEN_LIFETIME_DAYS))

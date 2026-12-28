@@ -13,7 +13,7 @@ export type IntegrationKey =
   | 'finary'
   | 'crypto'
 
-export type EnableBankingKeyMode = 'import' | 'generate'
+type EnableBankingKeyMode = 'import' | 'generate'
 
 interface EnableBankingDraft {
   applicationId: string
@@ -78,8 +78,7 @@ export const useSetupFlowStore = create<SetupFlowState>()(
             : [...state.completedIntegrations, key],
         })),
 
-      updateEbDraft: (patch) =>
-        set((state) => ({ ebDraft: { ...state.ebDraft, ...patch } })),
+      updateEbDraft: (patch) => set((state) => ({ ebDraft: { ...state.ebDraft, ...patch } })),
 
       setAdminDisplayName: (name) => set({ adminDisplayName: name }),
 
@@ -94,6 +93,6 @@ export const useSetupFlowStore = create<SetupFlowState>()(
     {
       name: 'picsou_setup_flow',
       storage: createJSONStorage(() => sessionStorage),
-    }
-  )
+    },
+  ),
 )

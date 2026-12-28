@@ -1,15 +1,10 @@
 import type { QueryClient } from '@tanstack/react-query'
 import { authKeys, probeSession } from '@/features/auth/hooks'
-import {
-  SETUP_STATUS_KEY,
-  SETUP_STATUS_STALE_TIME,
-  fetchSetupStatus,
-} from '@/features/setup/hooks'
+import { SETUP_STATUS_KEY, SETUP_STATUS_STALE_TIME, fetchSetupStatus } from '@/features/setup/hooks'
 import { runSpeculativePrefetch } from '@/lib/chunk-reload'
 import { SESSION_PROBE_GC_TIME } from '@/lib/constants'
 import { getErrorStatus } from '@/lib/errors'
 import { isOAuthAuthorizeRedirect, safeRedirect } from '@/lib/utils'
-import { useAppStore } from '@/stores/app-store'
 import { useAuthStore } from '@/stores/auth-store'
 import { DashboardPage } from './lazy-pages'
 import { prefetchRoute } from './route-prefetch'
@@ -25,7 +20,7 @@ export interface BootLocation {
  * where a 401 refresh would clear `mfa_challenge_token`), SSO callback/complete,
  * OAuth consent/authorize, activation, and error pages.
  */
-export function shouldPrefetchSession({ pathname, search }: BootLocation): boolean {
+function shouldPrefetchSession({ pathname, search }: BootLocation): boolean {
   if (
     pathname === '/setup' ||
     pathname.startsWith('/setup/') ||
@@ -65,8 +60,6 @@ export function startBootPrefetch(
   preloadDashboard: () => Promise<unknown> = DashboardPage.preload,
   prefetchRoutePath: (pathname: string) => void = prefetchRoute,
 ): void {
-  if (useAppStore.getState().demoMode) return
-
   void queryClient
     .prefetchQuery({
       queryKey: SETUP_STATUS_KEY,

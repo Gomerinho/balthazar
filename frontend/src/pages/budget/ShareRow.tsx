@@ -28,14 +28,23 @@ export function ShareRow({ label, detail, amount, share, to, isRemainder = false
         {/* The detail drops under the name when both do not fit (phones), so the name is never
             the part that gets cut. */}
         <span className="flex min-w-0 flex-wrap items-baseline gap-x-2">
-          <Text weight="medium" className="line-clamp-2 min-w-0 break-words">{label}</Text>
-          {detail != null && <Text type="supporting" color="secondary">{detail}</Text>}
+          <Text weight="medium" className="line-clamp-2 min-w-0 break-words">
+            {label}
+          </Text>
+          {detail != null && (
+            <Text type="supporting" color="secondary">
+              {detail}
+            </Text>
+          )}
         </span>
         <Text weight="semibold" hasTabularNumbers>
           <CurrencyDisplay value={amount} className="whitespace-nowrap" />
         </Text>
       </div>
-      <div aria-hidden="true" className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-[var(--color-border-emphasized)]">
+      <div
+        aria-hidden="true"
+        className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-[var(--color-border-emphasized)]"
+      >
         <div
           className="h-full rounded-full"
           style={{

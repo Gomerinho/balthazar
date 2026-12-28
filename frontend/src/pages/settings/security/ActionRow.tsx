@@ -29,14 +29,24 @@ export function ActionRow({ icon, label, description, note, noteId, children }: 
           </span>
         )}
         <div className="flex min-w-0 flex-col gap-0.5">
-          <Text weight="medium" className="break-words">{label}</Text>
-          {description && <Text type="supporting" color="secondary" hasTabularNumbers>{description}</Text>}
-          {note && <Text id={noteId} type="supporting" color="secondary">{note}</Text>}
+          <Text weight="medium" className="break-words">
+            {label}
+          </Text>
+          {description && (
+            <Text type="supporting" color="secondary" hasTabularNumbers>
+              {description}
+            </Text>
+          )}
+          {note && (
+            <Text id={noteId} type="supporting" color="secondary">
+              {note}
+            </Text>
+          )}
         </div>
       </div>
       {children && (
         // 12px between stacked buttons: their 44px touch areas meet without overlapping.
-        <div className="flex shrink-0 flex-col gap-3 [&>*]:w-full @[34rem]:flex-row @[34rem]:gap-2 @[34rem]:[&>*]:w-auto">
+        <div className="flex shrink-0 flex-col gap-3 @[34rem]:flex-row @[34rem]:gap-2 [&>*]:w-full @[34rem]:[&>*]:w-auto">
           {children}
         </div>
       )}

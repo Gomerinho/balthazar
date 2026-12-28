@@ -4,9 +4,6 @@ import type { MoneyFormatter } from '@/lib/money'
 /** Spread into every `<XAxis>`/`<YAxis>`: no tick line, no axis line, 8px between ticks and labels. */
 export const AXIS_PROPS = { tickLine: false, axisLine: false, tickMargin: 8 } as const
 
-/** `AXIS_PROPS` without the tick margin, for the few axes that keep Recharts' default. */
-export const AXIS_PROPS_FLUSH = { tickLine: false, axisLine: false } as const
-
 /**
  * Upper bound of one tick glyph's advance at the charts' `text-xs` (12px Picsou Text). Its
  * figures are Libre Franklin's, up to 8.3px wide at weight 500; letters, spaces and separators
@@ -48,9 +45,12 @@ function extent(values: Iterable<number>): [number, number] {
  */
 export function fittedYTicks(values: Iterable<number>): number[] {
   const [min, max] = extent(values)
-  const pad = max - min >= MIN_SPAN
-    ? (max - min) * FIT_PADDING
-    : Math.abs(max) >= MIN_SPAN * 2 ? Math.abs(max) * 0.01 : 1
+  const pad =
+    max - min >= MIN_SPAN
+      ? (max - min) * FIT_PADDING
+      : Math.abs(max) >= MIN_SPAN * 2
+        ? Math.abs(max) * 0.01
+        : 1
   const low = min >= 0 ? Math.max(0, min - pad) : min - pad
   const high = max <= 0 ? Math.min(0, max + pad) : max + pad
   return getNiceTickValues([low, high], 5, true, 'adaptive')
@@ -132,10 +132,16 @@ export type CalendarUnit = 'hour' | 'day' | 'week' | 'month' | 'year'
  * month is at most five glyphs ("févr.", "sept.", "März"), a year four figures, a week or a day
  * a day and a short month ("28 déc.", "Dec 28"), an hour five ("14:00", "02 PM" in English).
  */
-const CALENDAR_LABEL_SLOT: Record<CalendarUnit, number> = { hour: 52, day: 60, week: 60, month: 48, year: 48 }
+const CALENDAR_LABEL_SLOT: Record<CalendarUnit, number> = {
+  hour: 52,
+  day: 60,
+  week: 60,
+  month: 48,
+  year: 48,
+}
 
 /** The unit that labels a span of `t0`..`t1` (epoch ms) without crowding or emptying the axis. */
-export function calendarUnit(t0: number, t1: number): CalendarUnit {
+function calendarUnit(t0: number, t1: number): CalendarUnit {
   const days = (t1 - t0) / 86_400_000
   // A day's quotes: a Monday or a midnight would leave a single label, or none.
   if (days <= 2) return 'hour'
@@ -150,19 +156,31 @@ export function calendarUnit(t0: number, t1: number): CalendarUnit {
 function calendarBoundaries(t0: number, t1: number, unit: CalendarUnit): number[] {
   const start = new Date(t0)
   const next = (d: Date) =>
-    unit === 'year' ? new Date(d.getFullYear() + 1, 0, 1)
-      : unit === 'month' ? new Date(d.getFullYear(), d.getMonth() + 1, 1)
-        : unit === 'week' ? new Date(d.getFullYear(), d.getMonth(), d.getDate() + 7)
-          : unit === 'day' ? new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1)
-            // By the clock, not by adding an hour of milliseconds: the local hours stay whole
-            // across a change of summer time.
-            : new Date(d.getFullYear(), d.getMonth(), d.getDate(), d.getHours() + 1)
+    unit === 'year'
+      ? new Date(d.getFullYear() + 1, 0, 1)
+      : unit === 'month'
+        ? new Date(d.getFullYear(), d.getMonth() + 1, 1)
+        : unit === 'week'
+          ? new Date(d.getFullYear(), d.getMonth(), d.getDate() + 7)
+          : unit === 'day'
+            ? new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1)
+            : // By the clock, not by adding an hour of milliseconds: the local hours stay whole
+              // across a change of summer time.
+              new Date(d.getFullYear(), d.getMonth(), d.getDate(), d.getHours() + 1)
   let cur =
-    unit === 'year' ? new Date(start.getFullYear(), 0, 1)
-      : unit === 'month' ? new Date(start.getFullYear(), start.getMonth(), 1)
-        // The first Monday on or after t0: getDay() is 0 on Sunday.
-        : unit === 'week' ? new Date(start.getFullYear(), start.getMonth(), start.getDate() + ((8 - start.getDay()) % 7))
-          : unit === 'day' ? new Date(start.getFullYear(), start.getMonth(), start.getDate())
+    unit === 'year'
+      ? new Date(start.getFullYear(), 0, 1)
+      : unit === 'month'
+        ? new Date(start.getFullYear(), start.getMonth(), 1)
+        : // The first Monday on or after t0: getDay() is 0 on Sunday.
+          unit === 'week'
+          ? new Date(
+              start.getFullYear(),
+              start.getMonth(),
+              start.getDate() + ((8 - start.getDay()) % 7),
+            )
+          : unit === 'day'
+            ? new Date(start.getFullYear(), start.getMonth(), start.getDate())
             : new Date(start.getFullYear(), start.getMonth(), start.getDate(), start.getHours())
   const ticks: number[] = []
   for (; cur.getTime() <= t1; cur = next(cur)) {
@@ -182,7 +200,7 @@ function calendarBoundaries(t0: number, t1: number, unit: CalendarUnit): number[
  * instead when there is one, so they fall on the quarters or every other month from it and the
  * year its label names (« 2027 ») stays on the axis.
  */
-export function calendarTicks(
+function calendarTicks(
   t0: number,
   t1: number,
   plotWidth: number,
@@ -211,7 +229,11 @@ export function calendarTicks(
  * labelled « 2027 » alone; months, thinned to the width, label them every other month, January
  * reading its year ({@link calendarTickLabel}).
  */
-export function calendarAxis(t0: number, t1: number, plotWidth: number): { unit: CalendarUnit; ticks: number[] } {
+export function calendarAxis(
+  t0: number,
+  t1: number,
+  plotWidth: number,
+): { unit: CalendarUnit; ticks: number[] } {
   const unit = calendarUnit(t0, t1)
   const ticks = calendarTicks(t0, t1, plotWidth, unit)
   if (unit !== 'year' || ticks.length >= 3) return { unit, ticks }
@@ -226,8 +248,10 @@ export function calendarTickLabel(t: number, unit: CalendarUnit, locale: string)
   const d = new Date(t)
   if (unit === 'year' || (unit === 'month' && d.getMonth() === 0)) return String(d.getFullYear())
   const opts: Intl.DateTimeFormatOptions =
-    unit === 'hour' ? { hour: '2-digit', minute: '2-digit' }
-      : unit === 'month' ? { month: 'short' }
+    unit === 'hour'
+      ? { hour: '2-digit', minute: '2-digit' }
+      : unit === 'month'
+        ? { month: 'short' }
         : { day: 'numeric', month: 'short' }
   // The day and its month must not break apart in a narrow label.
   return new Intl.DateTimeFormat(locale, opts).format(d).replace(' ', ' ')

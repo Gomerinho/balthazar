@@ -21,12 +21,29 @@ interface CreatePeerLoanDialogProps {
  * Starts a peer loan from an existing outgoing transaction. The transaction is linked
  * as the lending leg, so the money that already left the account is not counted twice.
  */
-export function CreatePeerLoanDialog({ open, onOpenChange, transaction, onSubmit, loading }: CreatePeerLoanDialogProps) {
+export function CreatePeerLoanDialog({
+  open,
+  onOpenChange,
+  transaction,
+  onSubmit,
+  loading,
+}: CreatePeerLoanDialogProps) {
   return (
-    <Dialog isOpen={open && !!transaction} onOpenChange={onOpenChange} width={480} padding={6} purpose="form">
+    <Dialog
+      isOpen={open && !!transaction}
+      onOpenChange={onOpenChange}
+      width={480}
+      padding={6}
+      purpose="form"
+    >
       {/* Mounted while open only, so each opening starts from this transaction's label. */}
       {open && transaction && (
-        <CreatePeerLoanForm transaction={transaction} onClose={() => onOpenChange(false)} onSubmit={onSubmit} loading={loading} />
+        <CreatePeerLoanForm
+          transaction={transaction}
+          onClose={() => onOpenChange(false)}
+          onSubmit={onSubmit}
+          loading={loading}
+        />
       )}
     </Dialog>
   )
@@ -77,7 +94,9 @@ function CreatePeerLoanForm({
       submitting={loading}
       error={error}
     >
-      <Text type="supporting" color="secondary">{t('peerLoan.fromTransaction.description')}</Text>
+      <Text type="supporting" color="secondary">
+        {t('peerLoan.fromTransaction.description')}
+      </Text>
       <TextInput
         label={t('peerLoan.fields.beneficiary')}
         description={t('peerLoan.fromTransaction.beneficiaryHint')}
@@ -87,14 +106,17 @@ function CreatePeerLoanForm({
           setProblem(null)
         }}
         autoComplete="off"
-        status={problem
-          ? {
-              type: 'error',
-              message: problem === 'missing'
-                ? t('peerLoan.fromTransaction.beneficiaryRequired')
-                : t('accounts.form.nameTooLong'),
-            }
-          : undefined}
+        status={
+          problem
+            ? {
+                type: 'error',
+                message:
+                  problem === 'missing'
+                    ? t('peerLoan.fromTransaction.beneficiaryRequired')
+                    : t('accounts.form.nameTooLong'),
+              }
+            : undefined
+        }
       />
     </DialogForm>
   )

@@ -59,7 +59,12 @@ function MfaDisableForm({ close }: { close: () => void }) {
         error={error}
         footer={
           <DialogActions>
-            <Button label={t('common.cancel')} variant="secondary" onClick={close} className="picsou-touch-hit" />
+            <Button
+              label={t('common.cancel')}
+              variant="secondary"
+              onClick={close}
+              className="picsou-touch-hit"
+            />
             <Button
               type="submit"
               label={t('settings.mfaDisableConfirm')}
@@ -84,14 +89,16 @@ function MfaDisableForm({ close }: { close: () => void }) {
             value={code}
             onChange={setCode}
             recovery={isRecoveryCode}
-            error={attempted && (isRecoveryCode ? code.length === 0 : code.length !== 6)
-              ? t(isRecoveryCode ? 'auth.mfaRecoveryMissing' : 'auth.mfaCodeMissing')
-              : undefined}
+            error={
+              attempted && (isRecoveryCode ? code.length === 0 : code.length !== 6)
+                ? t(isRecoveryCode ? 'auth.mfaRecoveryMissing' : 'auth.mfaCodeMissing')
+                : undefined
+            }
           />
           <FieldToggle
             label={isRecoveryCode ? t('auth.mfaUseTotp') : t('auth.mfaUseRecovery')}
             onClick={() => {
-              setIsRecoveryCode(v => !v)
+              setIsRecoveryCode((v) => !v)
               setCode('')
               setError(null)
             }}

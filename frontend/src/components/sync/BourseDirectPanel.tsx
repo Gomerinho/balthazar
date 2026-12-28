@@ -1,5 +1,5 @@
 import { Briefcase } from '@phosphor-icons/react'
-import { SidecarSessionPanel } from "@/components/sync/SidecarSessionPanel"
+import { SidecarSessionPanel } from '@/components/sync/SidecarSessionPanel'
 
 interface BourseDirectPanelProps {
   onConnected?: () => void

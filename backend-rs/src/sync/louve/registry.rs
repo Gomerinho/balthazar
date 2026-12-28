@@ -40,17 +40,17 @@ impl AppSettingTable {
 #[async_trait]
 impl ClientSettings for AppSettingTable {
     async fn find(&self, key: &str) -> AppResult<Option<String>> {
-        Ok(
-            db::query_scalar("SELECT value FROM app_setting WHERE setting_key = $1")
-                .bind(key)
-                .fetch_optional(&self.db)
-                .await?,
-        )
+        Ok(db::query_scalar(db::sql!(
+            "SELECT value FROM app_setting WHERE setting_key = $1"
+        ))
+        .bind(key)
+        .fetch_optional(&self.db)
+        .await?)
     }
 
     async fn insert_if_absent(&self, key: &str, value: &str) -> AppResult<()> {
         db::query(
-            "INSERT INTO app_setting (setting_key, value) VALUES ($1, $2) ON CONFLICT (setting_key) DO NOTHING",
+            db::sql!("INSERT INTO app_setting (setting_key, value) VALUES ($1, $2) ON CONFLICT (setting_key) DO NOTHING"),
         )
         .bind(key)
         .bind(value)
@@ -60,11 +60,13 @@ impl ClientSettings for AppSettingTable {
     }
 
     async fn delete_if_value(&self, key: &str, value: &str) -> AppResult<u64> {
-        let result = db::query("DELETE FROM app_setting WHERE setting_key = $1 AND value = $2")
-            .bind(key)
-            .bind(value)
-            .execute(&self.db)
-            .await?;
+        let result = db::query(db::sql!(
+            "DELETE FROM app_setting WHERE setting_key = $1 AND value = $2"
+        ))
+        .bind(key)
+        .bind(value)
+        .execute(&self.db)
+        .await?;
         Ok(result.rows_affected())
     }
 }

@@ -1,4 +1,10 @@
-import { matchQuery, type Mutation, type Query, type QueryClient, type QueryKey } from '@tanstack/react-query'
+import {
+  matchQuery,
+  type Mutation,
+  type Query,
+  type QueryClient,
+  type QueryKey,
+} from '@tanstack/react-query'
 import i18n from 'i18next'
 import { toast } from 'sonner'
 import { SESSION_PROBE_KEY } from '@/lib/constants'
@@ -9,12 +15,12 @@ const PROFILE_FREE = [
   SESSION_PROBE_KEY,
   ['setup', 'status'],
   // Error reporting stops while this one is unread.
-  ['telemetry', 'config'],
   // The switcher itself, with the name of the profile shown.
   ['family', 'members'],
 ] as const satisfies readonly QueryKey[]
 
-const isProfileFree = (query: Query) => PROFILE_FREE.some((queryKey) => matchQuery({ queryKey }, query))
+const isProfileFree = (query: Query) =>
+  PROFILE_FREE.some((queryKey) => matchQuery({ queryKey }, query))
 
 /** `meta` of the mutations that do not depend on the profile shown: a switch leaves them alone. */
 export const ANY_PROFILE = { anyProfile: true } as const
@@ -24,7 +30,11 @@ const followed = new WeakSet<Mutation>()
 const LOST = 'profile-switch'
 
 /** The notices on screen, except the one that says an action was lost: it stands for any member. */
-const notices = () => toast.getToasts().map(({ id }) => id).filter((id) => id !== LOST)
+const notices = () =>
+  toast
+    .getToasts()
+    .map(({ id }) => id)
+    .filter((id) => id !== LOST)
 
 /**
  * What was sent for the previous profile goes on for it, but its page is gone. Its notices are

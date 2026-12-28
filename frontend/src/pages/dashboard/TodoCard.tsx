@@ -48,7 +48,14 @@ export function TodoCard({ items, onFixBanks }: TodoCardProps) {
                     key={item.key}
                     onClick={onFixBanks}
                     startContent={<Icon icon={WarningCircle} color="error" />}
-                    label={<Text weight="medium">{t('dashboard.todo.bank', { count: item.connectionCount, institution: item.institution })}</Text>}
+                    label={
+                      <Text weight="medium">
+                        {t('dashboard.todo.bank', {
+                          count: item.connectionCount,
+                          institution: item.institution,
+                        })}
+                      </Text>
+                    }
                     description={line(t('dashboard.todo.bankHint'))}
                     endContent={chevron}
                   />
@@ -59,7 +66,11 @@ export function TodoCard({ items, onFixBanks }: TodoCardProps) {
                     key={item.key}
                     href={TO_REVIEW_PATH}
                     startContent={<Icon icon={Tag} />}
-                    label={<Text weight="medium">{t('dashboard.todo.review', { count: item.count })}</Text>}
+                    label={
+                      <Text weight="medium">
+                        {t('dashboard.todo.review', { count: item.count })}
+                      </Text>
+                    }
                     description={line(t('dashboard.todo.reviewHint'))}
                     endContent={chevron}
                   />
@@ -70,7 +81,11 @@ export function TodoCard({ items, onFixBanks }: TodoCardProps) {
                     key={item.key}
                     href={budgetPath('subscriptions')}
                     startContent={<Icon icon={Repeat} />}
-                    label={<Text weight="medium">{t('dashboard.todo.recurring', { count: item.count })}</Text>}
+                    label={
+                      <Text weight="medium">
+                        {t('dashboard.todo.recurring', { count: item.count })}
+                      </Text>
+                    }
                     description={line(t('dashboard.todo.recurringHint', { count: item.count }))}
                     endContent={chevron}
                   />
@@ -83,7 +98,10 @@ export function TodoCard({ items, onFixBanks }: TodoCardProps) {
                     startContent={<Icon icon={CreditCard} />}
                     label={
                       <Text weight="medium">
-                        {t('dashboard.todo.card', { amount: money.amount(item.amount), date: formatDate(item.dueDate) })}
+                        {t('dashboard.todo.card', {
+                          amount: money.amount(item.amount),
+                          date: formatDate(item.dueDate),
+                        })}
                       </Text>
                     }
                     description={line(item.name)}
@@ -96,11 +114,15 @@ export function TodoCard({ items, onFixBanks }: TodoCardProps) {
                     key={item.key}
                     href={`/goals/${item.goalId}`}
                     startContent={<Icon icon={Target} />}
-                    label={<Text weight="medium">{t('dashboard.todo.goal', { name: item.name })}</Text>}
+                    label={
+                      <Text weight="medium">{t('dashboard.todo.goal', { name: item.name })}</Text>
+                    }
                     description={line(
                       item.monthlyNeeded
                         ? t('dashboard.todo.goalHint', {
-                            amount: money.amount(item.monthlyNeeded, undefined, { maximumFractionDigits: 0 }),
+                            amount: money.amount(item.monthlyNeeded, undefined, {
+                              maximumFractionDigits: 0,
+                            }),
                           })
                         : t('dashboard.todo.goalHintNoAmount'),
                     )}

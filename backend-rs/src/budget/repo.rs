@@ -330,10 +330,10 @@ pub async fn recent_categorized<'e>(
 
 /// Writes what the categorization pipeline sets on a stored row.
 pub async fn save_categorization<'e>(db: impl DbExec<'e>, tx: &Transaction) -> sqlx::Result<()> {
-    crate::db::query(
+    crate::db::query(crate::db::sql!(
         "UPDATE \"transaction\" SET merchant_label = $2, merchant_brand_id = $3, category_id = $4, \
-         category_manual = $5, ai_suggested_category_id = $6, ai_confidence = $7 WHERE id = $1",
-    )
+         category_manual = $5, ai_suggested_category_id = $6, ai_confidence = $7 WHERE id = $1"
+    ))
     .bind(tx.id)
     .bind(&tx.merchant_label)
     .bind(tx.merchant_brand_id)
@@ -353,11 +353,11 @@ pub async fn save_automatic_categorization<'e>(
     db: impl DbExec<'e>,
     tx: &Transaction,
 ) -> sqlx::Result<bool> {
-    let saved = crate::db::query(
+    let saved = crate::db::query(crate::db::sql!(
         "UPDATE \"transaction\" SET merchant_label = $2, merchant_brand_id = $3, category_id = $4, \
          ai_suggested_category_id = $5, ai_confidence = $6 \
-         WHERE id = $1 AND (category_manual = false OR category_id IS NULL)",
-    )
+         WHERE id = $1 AND (category_manual = false OR category_id IS NULL)"
+    ))
     .bind(tx.id)
     .bind(&tx.merchant_label)
     .bind(tx.merchant_brand_id)

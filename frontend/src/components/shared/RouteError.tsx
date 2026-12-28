@@ -5,7 +5,6 @@ import { WarningCircle } from '@phosphor-icons/react'
 import { useTranslation } from 'react-i18next'
 import { useRouteError } from 'react-router'
 import { isChunkLoadError } from '@/lib/chunk-reload'
-import { captureException } from '@/lib/telemetry'
 import { CrashFallback, ReloadButton } from './ErrorBoundary'
 
 /**
@@ -20,7 +19,7 @@ export function RouteError({ inApp = false }: { inApp?: boolean }) {
 
   useEffect(() => {
     // A file that did not load is the connection or the browser, not a defect to report.
-    if (!missingChunk) captureException(error)
+    if (!missingChunk) console.error(error)
   }, [error, missingChunk])
 
   const description = missingChunk ? t('error.chunkDesc') : t('error.crashDesc')

@@ -1,1 +1,1 @@
-export { IbkrPanel as IbkrTab } from "@/components/sync/IbkrPanel"
+export { IbkrPanel as IbkrTab } from '@/components/sync/IbkrPanel'

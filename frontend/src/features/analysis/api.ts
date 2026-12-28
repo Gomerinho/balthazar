@@ -14,24 +14,23 @@ import type {
 } from '@/types/api'
 
 export const analysisApi = {
-  pyramid: () => api.get<WealthPyramid>('/analysis/pyramid').then(r => r.data),
+  pyramid: () => api.get<WealthPyramid>('/analysis/pyramid').then((r) => r.data),
 
-  diversification: () =>
-    api.get<Diversification>('/analysis/diversification').then(r => r.data),
+  diversification: () => api.get<Diversification>('/analysis/diversification').then((r) => r.data),
 
   projection: (years: number) =>
-    api.get<Projection>('/analysis/projection', { params: { years } }).then(r => r.data),
+    api.get<Projection>('/analysis/projection', { params: { years } }).then((r) => r.data),
 
-  targets: () => api.get<AllocationTargets>('/analysis/allocation-targets').then(r => r.data),
+  targets: () => api.get<AllocationTargets>('/analysis/allocation-targets').then((r) => r.data),
 
   saveTargets: (body: AllocationTargetsRequest) =>
-    api.put<AllocationTargets>('/analysis/allocation-targets', body).then(r => r.data),
+    api.put<AllocationTargets>('/analysis/allocation-targets', body).then((r) => r.data),
 
   expenseEstimate: () =>
-    api.get<EssentialExpenseEstimate>('/analysis/essential-expenses/estimate').then(r => r.data),
+    api.get<EssentialExpenseEstimate>('/analysis/essential-expenses/estimate').then((r) => r.data),
 
   refreshSecurityProfiles: () =>
-    api.post<SecurityProfileRefresh>('/analysis/security-profiles/refresh').then(r => r.data),
+    api.post<SecurityProfileRefresh>('/analysis/security-profiles/refresh').then((r) => r.data),
 
   // Classification lives under the account: it is the ownership of the account the ticker was
   // reached through that authorises the override, even though the row is keyed on the ticker.
@@ -40,14 +39,14 @@ export const analysisApi = {
       .get<HoldingClassificationView>(
         `/accounts/${accountId}/holdings/${encodeURIComponent(ticker)}/classification`,
       )
-      .then(r => r.data),
+      .then((r) => r.data),
 
   priceAlias: (accountId: number, ticker: string) =>
     api
       .get<PriceAliasResponse>(
         `/accounts/${accountId}/holdings/${encodeURIComponent(ticker)}/price-alias`,
       )
-      .then(r => r.data),
+      .then((r) => r.data),
 
   setPriceAlias: (accountId: number, ticker: string, target: string | null) =>
     api
@@ -55,7 +54,7 @@ export const analysisApi = {
         `/accounts/${accountId}/holdings/${encodeURIComponent(ticker)}/price-alias`,
         { target },
       )
-      .then(r => r.data),
+      .then((r) => r.data),
 
   classifyHolding: (accountId: number, ticker: string, body: HoldingClassificationRequest) =>
     api
@@ -63,5 +62,5 @@ export const analysisApi = {
         `/accounts/${accountId}/holdings/${encodeURIComponent(ticker)}/classification`,
         body,
       )
-      .then(r => r.data),
+      .then((r) => r.data),
 }

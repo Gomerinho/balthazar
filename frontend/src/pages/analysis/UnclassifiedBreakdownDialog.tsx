@@ -74,7 +74,9 @@ export function UnclassifiedBreakdownDialog({
                     toast.success(
                       result.alreadyRunning
                         ? t('analysis.classification.refreshAlready')
-                        : t('analysis.classification.refreshQueued', { count: result.queuedTickers }),
+                        : t('analysis.classification.refreshQueued', {
+                            count: result.queuedTickers,
+                          }),
                     ),
                 })
               }
@@ -99,16 +101,27 @@ export function UnclassifiedBreakdownDialog({
               <Tab
                 key={a}
                 value={a}
-                label={count > 0 ? t('analysis.diversification.axisCount', { label: axisLabel(a), count }) : axisLabel(a)}
+                label={
+                  count > 0
+                    ? t('analysis.diversification.axisCount', { label: axisLabel(a), count })
+                    : axisLabel(a)
+                }
                 panelId={PANEL_ID}
               />
             )
           })}
         </TabList>
 
-        <div id={PANEL_ID} role="tabpanel" aria-label={axisLabel(axis)} className="flex flex-col gap-3">
+        <div
+          id={PANEL_ID}
+          role="tabpanel"
+          aria-label={axisLabel(axis)}
+          className="flex flex-col gap-3"
+        >
           <Text weight="semibold" hasTabularNumbers>
-            {t('analysis.diversification.unclassifiedAmount', { amount: money.amount(axisUnclassifiedValue(data, axis), undefined, WHOLE) })}
+            {t('analysis.diversification.unclassifiedAmount', {
+              amount: money.amount(axisUnclassifiedValue(data, axis), undefined, WHOLE),
+            })}
           </Text>
 
           {items.length === 0 ? (
@@ -122,7 +135,9 @@ export function UnclassifiedBreakdownDialog({
                 const share = formatPercent(item.unclassifiedPercent, {
                   fractionDigits: item.unclassifiedPercent === 100 ? 0 : 1,
                 })
-                const meta = [item.ticker, showIsin ? item.isin : null, item.accountName].filter(Boolean)
+                const meta = [item.ticker, showIsin ? item.isin : null, item.accountName].filter(
+                  Boolean,
+                )
                 return (
                   <li
                     key={item.ticker}
@@ -130,8 +145,14 @@ export function UnclassifiedBreakdownDialog({
                   >
                     <div className="flex items-start justify-between gap-3">
                       <div className="flex min-w-0 flex-col gap-0.5">
-                        <Text weight="medium" className="[overflow-wrap:anywhere]">{item.name ?? item.ticker}</Text>
-                        <Text type="supporting" color="secondary" className="[overflow-wrap:anywhere]">
+                        <Text weight="medium" className="[overflow-wrap:anywhere]">
+                          {item.name ?? item.ticker}
+                        </Text>
+                        <Text
+                          type="supporting"
+                          color="secondary"
+                          className="[overflow-wrap:anywhere]"
+                        >
                           {meta.map((part, i) => (
                             <Fragment key={i}>
                               {i > 0 && ', '}
@@ -141,14 +162,19 @@ export function UnclassifiedBreakdownDialog({
                         </Text>
                       </div>
                       <div className="flex shrink-0 flex-col items-end gap-0.5">
-                        <Text weight="medium" hasTabularNumbers>{money.amount(item.unclassifiedValueEur, undefined, WHOLE)}</Text>
+                        <Text weight="medium" hasTabularNumbers>
+                          {money.amount(item.unclassifiedValueEur, undefined, WHOLE)}
+                        </Text>
                         <Text type="supporting" color="secondary" hasTabularNumbers>
                           {t('analysis.diversification.unclassifiedShare', { percent: share })}
                         </Text>
                       </div>
                     </div>
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <Badge variant="neutral" label={t(`analysis.diversification.unclassifiedReasons.${item.reason}`)} />
+                      <Badge
+                        variant="neutral"
+                        label={t(`analysis.diversification.unclassifiedReasons.${item.reason}`)}
+                      />
                       {canClassify && (
                         <Button
                           variant="secondary"
@@ -162,7 +188,9 @@ export function UnclassifiedBreakdownDialog({
                       )}
                     </div>
                     {isIncomplete && (
-                      <Text color="secondary">{t('analysis.diversification.incompleteCompositionHint')}</Text>
+                      <Text color="secondary">
+                        {t('analysis.diversification.incompleteCompositionHint')}
+                      </Text>
                     )}
                   </li>
                 )

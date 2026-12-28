@@ -25,10 +25,26 @@ export function loanLogoUrl(loan: Pick<CrowdfundingLoan, 'provider'>): string | 
  * missed payment, on a late loan as on any other. It is neither overdue nor still to come.
  */
 export function isCapitalizedInterest(
-  line: Pick<CrowdfundingInstalment, 'paid' | 'overdue' | 'dueOn' | 'amountEur' | 'capitalEur' | 'interestEur' | 'bonusEur' | 'penaltyEur'>,
+  line: Pick<
+    CrowdfundingInstalment,
+    | 'paid'
+    | 'overdue'
+    | 'dueOn'
+    | 'amountEur'
+    | 'capitalEur'
+    | 'interestEur'
+    | 'bonusEur'
+    | 'penaltyEur'
+  >,
   today: string,
 ): boolean {
-  return !line.paid && !line.overdue && line.dueOn != null && line.dueOn < today && isZeroInstalment(line)
+  return (
+    !line.paid &&
+    !line.overdue &&
+    line.dueOn != null &&
+    line.dueOn < today &&
+    isZeroInstalment(line)
+  )
 }
 
 /** Our state of a loan: the API's, or for a platform that gives none, from its repaid and late flags. */
@@ -65,15 +81,22 @@ export function isPosition(
   return loan.ticker != null && lineTickers.has(loan.ticker.trim().toUpperCase())
 }
 
-type Amounts = Pick<CrowdfundingInstalment, 'amountEur' | 'capitalEur' | 'interestEur' | 'bonusEur' | 'penaltyEur'>
+type Amounts = Pick<
+  CrowdfundingInstalment,
+  'amountEur' | 'capitalEur' | 'interestEur' | 'bonusEur' | 'penaltyEur'
+>
 
 /**
  * The instalment's amount when known: the one the platform gives, else its capital and interest
  * when both are. Null when a part is missing: an unknown part is never counted as 0.
  */
-export function knownAmount(line: Pick<CrowdfundingInstalment, 'amountEur' | 'capitalEur' | 'interestEur'>): number | null {
+export function knownAmount(
+  line: Pick<CrowdfundingInstalment, 'amountEur' | 'capitalEur' | 'interestEur'>,
+): number | null {
   if (line.amountEur != null) return line.amountEur
-  return line.capitalEur != null && line.interestEur != null ? line.capitalEur + line.interestEur : null
+  return line.capitalEur != null && line.interestEur != null
+    ? line.capitalEur + line.interestEur
+    : null
 }
 
 /**
@@ -81,6 +104,12 @@ export function knownAmount(line: Pick<CrowdfundingInstalment, 'amountEur' | 'ca
  * amount at all is not known to be zero: it stays due.
  */
 export function isZeroInstalment(line: Amounts): boolean {
-  const given = [line.amountEur, line.capitalEur, line.interestEur, line.bonusEur, line.penaltyEur].filter(value => value != null)
-  return given.length > 0 && given.every(value => value === 0)
+  const given = [
+    line.amountEur,
+    line.capitalEur,
+    line.interestEur,
+    line.bonusEur,
+    line.penaltyEur,
+  ].filter((value) => value != null)
+  return given.length > 0 && given.every((value) => value === 0)
 }

@@ -21,14 +21,14 @@ const FIRST_ROWS = 5
 const SHOWN_FIRST = 4
 
 const PERIODS = [3, 6, 12] as const
-type Period = typeof PERIODS[number]
+type Period = (typeof PERIODS)[number]
 const PERIOD_STORAGE_KEY = 'picsou.crowdfunding.upcomingMonths'
 
 /** The period last chosen on this device, 3 months by default. */
 function storedPeriod(): Period {
   try {
     const value = Number(localStorage.getItem(PERIOD_STORAGE_KEY))
-    return (PERIODS as readonly number[]).includes(value) ? value as Period : 3
+    return (PERIODS as readonly number[]).includes(value) ? (value as Period) : 3
   } catch {
     return 3
   }
@@ -61,7 +61,11 @@ interface UpcomingInstalmentsCardProps {
  * publishes every date and amount. A 0 € instalment (capitalised interest) pays nothing and is
  * left out.
  */
-export function UpcomingInstalmentsCard({ accountId, loans, onSelectLoan }: UpcomingInstalmentsCardProps) {
+export function UpcomingInstalmentsCard({
+  accountId,
+  loans,
+  onSelectLoan,
+}: UpcomingInstalmentsCardProps) {
   const { t, i18n } = useTranslation()
   const locale = localeFromLanguage(i18n.resolvedLanguage ?? i18n.language)
   const [period, setPeriod] = useState<Period>(storedPeriod)
@@ -70,26 +74,31 @@ export function UpcomingInstalmentsCard({ accountId, loans, onSelectLoan }: Upco
   const late = lateLoans(loans)
   // A platform that publishes no schedule (no running loan has a next instalment) and nothing late:
   // no card, and nothing to ask for.
-  const hasSchedule = late.length > 0 || loans.some(loan => loan.nextDueOn != null)
+  const hasSchedule = late.length > 0 || loans.some((loan) => loan.nextDueOn != null)
   const query = useUpcomingInstalments(accountId, period, hasSchedule)
   // Demo mode answers `{}` to an endpoint it does not know.
   const rows = Array.isArray(query.data) ? query.data : []
-  const byId = new Map(loans.map(loan => [loan.id, loan]))
+  const byId = new Map(loans.map((loan) => [loan.id, loan]))
   // Only the positions' instalments: a loan whose line the account no longer holds (repaid on the
   // platform before the import says so) is not listed above, nor counted here.
   // Overdue instalments are the late loans' arrears, listed per loan below the list.
   // A 0 € instalment pays nothing; one without any amount is still due, its sum unknown.
-  const coming = rows.filter(line => byId.has(line.loanId) && !line.overdue && !isZeroInstalment(line))
+  const coming = rows.filter(
+    (line) => byId.has(line.loanId) && !line.overdue && !isZeroInstalment(line),
+  )
   const shown = showsAll ? coming : coming.slice(0, SHOWN_FIRST)
   const hidden = coming.length - shown.length
   const shownLate = lateExpanded ? late : late.slice(0, FIRST_ROWS)
   // A total only when every amount in it is known: an unknown one never counts as 0.
   const amounts = coming.map(knownAmount)
-  const total = amounts.every(amount => amount != null) ? amounts.reduce<number>((sum, amount) => sum + amount!, 0) : null
-  const interest = coming.every(line => line.interestEur != null)
+  const total = amounts.every((amount) => amount != null)
+    ? amounts.reduce<number>((sum, amount) => sum + amount!, 0)
+    : null
+  const interest = coming.every((line) => line.interestEur != null)
     ? coming.reduce((sum, line) => sum + line.interestEur!, 0)
     : null
-  const monthYear = (iso: string) => toDate(iso).toLocaleDateString(locale, { month: 'long', year: 'numeric' })
+  const monthYear = (iso: string) =>
+    toDate(iso).toLocaleDateString(locale, { month: 'long', year: 'numeric' })
   // Unpaid instalments when some carry an amount; otherwise only the extension makes it late.
   const lateLine = (loan: CrowdfundingLoan) => {
     if (loan.lateSince == null) return t('crowdfunding.upcoming.late')
@@ -103,7 +112,7 @@ export function UpcomingInstalmentsCard({ accountId, loans, onSelectLoan }: Upco
     setShowsAll(false)
     storePeriod(next)
   }
-  const wider = PERIODS.find(p => p > period)
+  const wider = PERIODS.find((p) => p > period)
 
   if (!hasSchedule) return null
 
@@ -116,16 +125,17 @@ export function UpcomingInstalmentsCard({ accountId, loans, onSelectLoan }: Upco
         {loaded && (
           <>
             <Text type="supporting" color="secondary">
-              {total != null ? <CurrencyDisplay value={total} className="font-medium text-foreground" /> : '\u2014'}
-              {' '}
+              {total != null ? (
+                <CurrencyDisplay value={total} className="font-medium text-foreground" />
+              ) : (
+                '\u2014'
+              )}{' '}
               {t('crowdfunding.upcoming.overMonths', { count: period })}
             </Text>
             {interest != null && (
               <Text type="supporting" color="secondary">
-                {t('crowdfunding.upcoming.ofWhich')}
-                {' '}
-                <CurrencyDisplay value={interest} className="text-foreground" />
-                {' '}
+                {t('crowdfunding.upcoming.ofWhich')}{' '}
+                <CurrencyDisplay value={interest} className="text-foreground" />{' '}
                 {t('crowdfunding.upcoming.interestUnit')}
               </Text>
             )}
@@ -136,11 +146,15 @@ export function UpcomingInstalmentsCard({ accountId, loans, onSelectLoan }: Upco
         <SegmentedControl
           label={t('crowdfunding.upcoming.period')}
           value={String(period)}
-          onChange={v => choose(Number(v) as Period)}
+          onChange={(v) => choose(Number(v) as Period)}
           size="sm"
         >
-          {PERIODS.map(p => (
-            <SegmentedControlItem key={p} value={String(p)} label={t('crowdfunding.upcoming.months', { count: p })} />
+          {PERIODS.map((p) => (
+            <SegmentedControlItem
+              key={p}
+              value={String(p)}
+              label={t('crowdfunding.upcoming.months', { count: p })}
+            />
           ))}
         </SegmentedControl>
       </div>
@@ -151,29 +165,35 @@ export function UpcomingInstalmentsCard({ accountId, loans, onSelectLoan }: Upco
           <Skeleton height={44} />
         </div>
       ) : query.isError ? (
-        <Text type="supporting" color="secondary" className="mt-3 block">{t('crowdfunding.upcoming.error')}</Text>
+        <Text type="supporting" color="secondary" className="mt-3 block">
+          {t('crowdfunding.upcoming.error')}
+        </Text>
       ) : coming.length === 0 ? (
         <div className="mt-3 flex flex-col items-start gap-2">
           <Text>{t('crowdfunding.upcoming.emptyMonths', { count: period })}</Text>
           {wider && (
-            <Button variant="secondary" label={t('crowdfunding.upcoming.widen', { count: wider })} onClick={() => choose(wider)} />
+            <Button
+              variant="secondary"
+              label={t('crowdfunding.upcoming.widen', { count: wider })}
+              onClick={() => choose(wider)}
+            />
           )}
         </div>
       ) : (
         <>
           <div data-upcoming-list>
-          <List density="compact" edge="outset" hasDividers className="mt-2">
-            {shown.map((line, i) => (
-              // A loan extended at one rank can list that rank twice: the index keeps keys apart.
-              <InstalmentRow
-                key={`${line.loanId}-${line.number}-${line.dueOn}-${i}`}
-                line={line}
-                loan={byId.get(line.loanId)}
-                locale={locale}
-                onSelect={() => onSelectLoan(line.loanId)}
-              />
-            ))}
-          </List>
+            <List density="compact" edge="outset" hasDividers className="mt-2">
+              {shown.map((line, i) => (
+                // A loan extended at one rank can list that rank twice: the index keeps keys apart.
+                <InstalmentRow
+                  key={`${line.loanId}-${line.number}-${line.dueOn}-${i}`}
+                  line={line}
+                  loan={byId.get(line.loanId)}
+                  locale={locale}
+                  onSelect={() => onSelectLoan(line.loanId)}
+                />
+              ))}
+            </List>
           </div>
           {hidden > 0 && (
             <div className="mt-3">
@@ -190,11 +210,16 @@ export function UpcomingInstalmentsCard({ accountId, loans, onSelectLoan }: Upco
       {/* Below what is to come. From the loans already loaded: a failed instalments read does not hide them. */}
       {late.length > 0 && (
         <section aria-labelledby="crowdfunding-late-heading" className="mt-5">
-          <Text id="crowdfunding-late-heading" weight="medium" color="inherit" className="block text-destructive">
+          <Text
+            id="crowdfunding-late-heading"
+            weight="medium"
+            color="inherit"
+            className="block text-destructive"
+          >
             {t('crowdfunding.upcoming.lateLoans', { count: late.length })}
           </Text>
           <List density="compact" edge="outset" hasDividers className="mt-1">
-            {shownLate.map(loan => (
+            {shownLate.map((loan) => (
               <ListItem
                 key={loan.id}
                 onClick={() => onSelectLoan(loan.id)}
@@ -207,7 +232,11 @@ export function UpcomingInstalmentsCard({ accountId, loans, onSelectLoan }: Upco
             <div className="mt-3">
               <Button
                 variant="secondary"
-                label={lateExpanded ? t('crowdfunding.upcoming.showLess') : t('crowdfunding.upcoming.showAll', { total: late.length })}
+                label={
+                  lateExpanded
+                    ? t('crowdfunding.upcoming.showLess')
+                    : t('crowdfunding.upcoming.showAll', { total: late.length })
+                }
                 onClick={() => setLateExpanded(!lateExpanded)}
               />
             </div>
@@ -232,14 +261,22 @@ function InstalmentRow({
 }) {
   const { t } = useTranslation()
   const productKey = PRODUCT_LABEL_KEY[line.product]
-  const kind = line.extended ? t('crowdfunding.upcoming.extended') : productKey ? t(productKey) : null
+  const kind = line.extended
+    ? t('crowdfunding.upcoming.extended')
+    : productKey
+      ? t(productKey)
+      : null
   const due = `${t('crowdfunding.upcoming.dueOn')} ${formatDate(line.dueOn, locale)}`
 
   return (
     <ListItem
       onClick={onSelect}
       startContent={
-        <HoldingLogo logoUrl={loan ? loanLogoUrl(loan) : null} ticker={loan ? platformName(loan) : line.name} name={line.name} />
+        <HoldingLogo
+          logoUrl={loan ? loanLogoUrl(loan) : null}
+          ticker={loan ? platformName(loan) : line.name}
+          name={line.name}
+        />
       }
       // A node, not a string: Astryx cuts a string label on one line, and a name wraps instead.
       label={<span>{line.name}</span>}
@@ -251,10 +288,7 @@ function InstalmentRow({
           </Text>
           {line.interestEur != null && (
             <Text type="supporting" color="secondary" hasTabularNumbers>
-              {t('crowdfunding.upcoming.ofWhich')}
-              {' '}
-              <CurrencyDisplay value={line.interestEur} />
-              {' '}
+              {t('crowdfunding.upcoming.ofWhich')} <CurrencyDisplay value={line.interestEur} />{' '}
               {t('crowdfunding.upcoming.interestUnit')}
             </Text>
           )}

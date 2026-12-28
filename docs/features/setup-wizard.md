@@ -37,7 +37,7 @@ server is back, `done` (with counts) or `failed` (with a `code`). A failed impor
 existing data and the setup state as they were. Usually that is the first screen. If another
 request created an account after the archive was staged, the start rejects the import
 (`TARGET_NOT_EMPTY`), keeps that account, and setup stays where it had advanced to. Details:
-[docker-desktop-archive.md](./docker-desktop-archive.md). On PostgreSQL it needs `PICSOU_SECRETS_DIR`, and a `CRYPTO_ENCRYPTION_KEY` in the environment blocks it.
+docker-desktop-archive.md. On PostgreSQL it needs `PICSOU_SECRETS_DIR`, and a `CRYPTO_ENCRYPTION_KEY` in the environment blocks it.
 
 In the UI, the entry point is a ghost button, "J'ai déjà des données Picsou", under the primary action
 of the first screen: `DesktopWelcomeStep` on desktop and `SetupStepIntro` on Docker. Both render
@@ -237,7 +237,7 @@ Application ID and PEM form remains possible follow-up work.
 | Dedicated axios client for `/api/setup/*` | The main `api` instance has a 401 → refresh → `/login` interceptor that would bounce unauthenticated wizard calls. | Sharing the main client and special-casing 401 (fragile). |
 | Idempotent EB keypair | Re-generating the public PEM from an existing private key never invalidates what the user already uploaded to Enable Banking. | Overwriting on every call (silent data loss). |
 | Greeting in the heading face, in the app's four languages | One type family everywhere (DESIGN.md's Two-Family Rule), no extra font to ship, and only languages the app can then be used in. | A handwritten face (Homemade Apple, never committed: browsers drew a system cursive instead) and twelve greetings, eight in languages Picsou does not offer. |
-| Spring-level CSP + security headers | Spring serves `index.html` too, so one header customizer covers the SPA, the API and the authorization server ([ADR](../decisions/2026-11-03-spring-serves-the-spa.md)). | nginx-level headers (a second copy to keep in sync, and missing on direct backend access). |
+| Spring-level CSP + security headers | Spring serves `index.html` too, so one header customizer covers the SPA, the API and the authorization server (ADR). | nginx-level headers (a second copy to keep in sync, and missing on direct backend access). |
 
 ## Gotchas / Pitfalls
 
@@ -327,7 +327,7 @@ future work):
   `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy:
   strict-origin-when-cross-origin`, `Permissions-Policy: camera=(), microphone=(), geolocation=()`.
 - **`Strict-Transport-Security` is opt-in**, not app-wide: it is only sent when
-  `HSTS_ENABLED=true` (see [docker-deployment.md](./docker-deployment.md)). Enabling it
+  `HSTS_ENABLED=true` (see [docker-deployment.md](../deployment.md)). Enabling it
   with a locally-issued certificate locks users out — the browser drops the
   "proceed anyway" bypass. Do not assume HSTS is enforced on a deployment.
 - **CSP** (Spring Security):
@@ -367,7 +367,7 @@ shell that starts Maven.
 
 The app never generates the database password, because it cannot change the database's own.
 It stays `picsou`, which matches the PostgreSQL container in
-[CONTRIBUTING.md](../../CONTRIBUTING.md), unless you export `POSTGRES_PASSWORD` or
+CONTRIBUTING.md, unless you export `POSTGRES_PASSWORD` or
 `SPRING_DATASOURCE_PASSWORD`. Exporting `JWT_SECRET`, `CRYPTO_ENCRYPTION_KEY` or
 `POSTGRES_PASSWORD` yourself wins over the files. The wizard itself works identically.
 
@@ -377,7 +377,7 @@ The wizard makes zero outbound requests on first load:
 
 - Its only faces are the app's own bundled fonts — no Google Fonts CDN hit.
 - No analytics, no telemetry, no Sentry-style error reporter. Opt-in telemetry
-  ([telemetry.md](./telemetry.md)) is never active before an admin consents, and the
+  (telemetry.md) is never active before an admin consents, and the
   wizard runs before any admin exists.
 - The only outbound call is the user-initiated "Test connection" for Enable Banking,
   which goes to EB's official API.
@@ -427,4 +427,4 @@ and automatic intro transition.
   email-link sign-in, browser key generation, and the Application ID in the PEM filename.
 - Related ADR: [`docs/decisions/2026-04-23-first-launch-wizard.md`](../decisions/2026-04-23-first-launch-wizard.md)
 - Encryption-at-rest ADR (context for CryptoKeyGeneratorService): [`docs/decisions/2026-04-08-mandatory-encryption-key.md`](../decisions/2026-04-08-mandatory-encryption-key.md)
-- Docker deployment feature: [`docs/features/docker-deployment.md`](./docker-deployment.md)
+- Docker deployment feature: [`docs/features/docker-deployment.md`](../deployment.md)

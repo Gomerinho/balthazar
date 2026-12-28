@@ -44,7 +44,11 @@ export function SignInMethodsCard({ onAction }: { onAction: (action: CredentialA
     return (
       <Card padding={5}>
         <CardHeader title={t('settings.signInMethods.title')} />
-        <Banner status="error" title={formatSsoApiError(error, t) ?? t('common.error')} role="alert" />
+        <Banner
+          status="error"
+          title={formatSsoApiError(error, t) ?? t('common.error')}
+          role="alert"
+        />
       </Card>
     )
   }
@@ -52,8 +56,9 @@ export function SignInMethodsCard({ onAction }: { onAction: (action: CredentialA
   if (!methods.ssoEnabled && methods.hasPassword && methods.identities.length === 0) return null
 
   const provider = methods.providerName
-  const canTurnOff = methods.ssoEnabled && methods.identities.some(i => i.currentIssuer && Boolean(i.lastLoginAt))
-  const currentIssuerCount = methods.identities.filter(i => i.currentIssuer).length
+  const canTurnOff =
+    methods.ssoEnabled && methods.identities.some((i) => i.currentIssuer && Boolean(i.lastLoginAt))
+  const currentIssuerCount = methods.identities.filter((i) => i.currentIssuer).length
   // Same rule as the server: an account without a password keeps one identity of the current issuer.
   const isLastMethod = (identity: LinkedIdentity) =>
     !methods.hasPassword && currentIssuerCount - (identity.currentIssuer ? 1 : 0) === 0
@@ -66,10 +71,16 @@ export function SignInMethodsCard({ onAction }: { onAction: (action: CredentialA
         <ActionRow
           icon={Password}
           label={t('settings.signInMethods.password')}
-          description={methods.hasPassword
-            ? t('settings.signInMethods.passwordOn')
-            : t('settings.signInMethods.passwordOff', { provider })}
-          note={methods.hasPassword && !canTurnOff ? t('settings.signInMethods.turnOffHint', { provider }) : undefined}
+          description={
+            methods.hasPassword
+              ? t('settings.signInMethods.passwordOn')
+              : t('settings.signInMethods.passwordOff', { provider })
+          }
+          note={
+            methods.hasPassword && !canTurnOff
+              ? t('settings.signInMethods.turnOffHint', { provider })
+              : undefined
+          }
           noteId={passwordHintId}
         >
           {methods.hasPassword ? (
@@ -95,7 +106,7 @@ export function SignInMethodsCard({ onAction }: { onAction: (action: CredentialA
             />
           )}
         </ActionRow>
-        {methods.identities.map(identity => {
+        {methods.identities.map((identity) => {
           const locked = isLastMethod(identity)
           const lockedHintId = `${hintId}-${identity.id}`
           return (
@@ -103,9 +114,11 @@ export function SignInMethodsCard({ onAction }: { onAction: (action: CredentialA
               key={identity.id}
               icon={IdentificationCard}
               label={<IdentityLabel identity={identity} providerName={provider} />}
-              description={identity.lastLoginAt
-                ? `${t('common.labelColon', { label: t('settings.signInMethods.lastSignIn') })} ${formatDateTime(identity.lastLoginAt)}`
-                : t('settings.signInMethods.neverUsed')}
+              description={
+                identity.lastLoginAt
+                  ? `${t('common.labelColon', { label: t('settings.signInMethods.lastSignIn') })} ${formatDateTime(identity.lastLoginAt)}`
+                  : t('settings.signInMethods.neverUsed')
+              }
               note={locked ? t('settings.signInMethods.unlinkHint') : undefined}
               noteId={lockedHintId}
             >
@@ -148,9 +161,19 @@ export function SignInMethodsCard({ onAction }: { onAction: (action: CredentialA
   )
 }
 
-export function IdentityLabel({ identity, providerName }: { identity: LinkedIdentity; providerName: string }) {
+export function IdentityLabel({
+  identity,
+  providerName,
+}: {
+  identity: LinkedIdentity
+  providerName: string
+}) {
   const { t } = useTranslation()
-  return identity.email ?? identity.displayName ?? t('settings.signInMethods.identityFallback', { provider: providerName })
+  return (
+    identity.email ??
+    identity.displayName ??
+    t('settings.signInMethods.identityFallback', { provider: providerName })
+  )
 }
 
 interface LinkIdentityDialogProps {
@@ -162,10 +185,21 @@ interface LinkIdentityDialogProps {
   mfaEnabled: boolean
 }
 
-export function LinkIdentityDialog({ open, onOpenChange, resumed, providerName, mfaEnabled }: LinkIdentityDialogProps) {
+export function LinkIdentityDialog({
+  open,
+  onOpenChange,
+  resumed,
+  providerName,
+  mfaEnabled,
+}: LinkIdentityDialogProps) {
   return (
     <SecurityDialog open={open} onOpenChange={onOpenChange}>
-      <LinkSteps resumed={resumed} providerName={providerName} mfaEnabled={mfaEnabled} close={() => onOpenChange(false)} />
+      <LinkSteps
+        resumed={resumed}
+        providerName={providerName}
+        mfaEnabled={mfaEnabled}
+        close={() => onOpenChange(false)}
+      />
     </SecurityDialog>
   )
 }
@@ -231,7 +265,9 @@ function LinkSteps({
       <DialogLayout {...frame}>
         <div role="status" className="flex items-center gap-2">
           <Spinner size="sm" aria-hidden="true" />
-          <Text type="supporting" color="secondary">{t('auth.sso.redirecting')}</Text>
+          <Text type="supporting" color="secondary">
+            {t('auth.sso.redirecting')}
+          </Text>
         </div>
       </DialogLayout>
     )

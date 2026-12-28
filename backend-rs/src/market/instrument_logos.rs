@@ -273,17 +273,17 @@ impl InstrumentLogos {
             return Ok(Vec::new());
         }
         let keys: Vec<&str> = candidates.iter().map(String::as_str).collect();
-        let priced: Vec<String> = db::query_scalar(
-            "SELECT DISTINCT ticker FROM price_snapshot WHERE ticker = ANY($1) ORDER BY ticker",
-        )
+        let priced: Vec<String> = db::query_scalar(db::sql!(
+            "SELECT DISTINCT ticker FROM price_snapshot WHERE ticker = ANY($1) ORDER BY ticker"
+        ))
         .bind(keys.as_slice())
         .fetch_all(&self.db)
         .await?;
         type Row = (String, String, DateTime<Utc>, Option<DateTime<Utc>>);
-        let rows: Vec<Row> = db::query_as(
+        let rows: Vec<Row> = db::query_as(db::sql!(
             "SELECT ticker, status, attempted_at, isin_answered_at FROM instrument_logo \
-             WHERE ticker = ANY($1)",
-        )
+             WHERE ticker = ANY($1)"
+        ))
         .bind(keys.as_slice())
         .fetch_all(&self.db)
         .await?;
@@ -506,9 +506,9 @@ impl InstrumentLogos {
         ticker: &str,
         isin_answered_at: Option<DateTime<Utc>>,
     ) -> sqlx::Result<()> {
-        db::query(
-            "UPDATE instrument_logo SET attempted_at = $2, isin_answered_at = $3 WHERE ticker = $1",
-        )
+        db::query(db::sql!(
+            "UPDATE instrument_logo SET attempted_at = $2, isin_answered_at = $3 WHERE ticker = $1"
+        ))
         .bind(ticker)
         .bind(self.clock.now())
         .bind(isin_answered_at)
@@ -528,7 +528,7 @@ impl InstrumentLogos {
     ) -> sqlx::Result<()> {
         let now = self.clock.now();
         let dark = mark.and_then(|mark| mark.dark.as_ref());
-        db::query(
+        db::query(db::sql!(
             "INSERT INTO instrument_logo (ticker, status, image, content_type, image_dark, \
              content_type_dark, attempted_at, fetched_at, isin_answered_at) \
              VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) \
@@ -536,8 +536,8 @@ impl InstrumentLogos {
              content_type = EXCLUDED.content_type, image_dark = EXCLUDED.image_dark, \
              content_type_dark = EXCLUDED.content_type_dark, \
              attempted_at = EXCLUDED.attempted_at, fetched_at = EXCLUDED.fetched_at, \
-             isin_answered_at = EXCLUDED.isin_answered_at",
-        )
+             isin_answered_at = EXCLUDED.isin_answered_at"
+        ))
         .bind(ticker)
         .bind(status)
         .bind(mark.map(|mark| mark.light.bytes.as_slice()))

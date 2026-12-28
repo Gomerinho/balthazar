@@ -2,7 +2,6 @@ import { useEffect, useRef } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import type { QueryKey, UseMutationResult, UseQueryResult } from '@tanstack/react-query'
 import { QUERY_STALE_TIMES } from '@/lib/constants'
-import { trackFeature } from '@/lib/telemetry'
 import { useInvalidatingMutation } from '@/hooks/use-invalidating-mutation'
 import { type LostConfirmationHandlers, useLostConfirmation } from './use-lost-confirmation'
 import {
@@ -42,7 +41,6 @@ import type {
   SidecarAuthInitResponse,
 } from '@/types/api'
 
-
 // ---------------------------------------------------------------------------
 // Bank Sync (Enable Banking)
 // ---------------------------------------------------------------------------
@@ -75,11 +73,13 @@ export function useBankCountries() {
 
 export function useInitiateBankSync() {
   return useInvalidatingMutation({
-    mutationFn: ({ institutionId, institutionName }: { institutionId: string; institutionName: string }) =>
-      bankSyncApi.initiate(institutionId, institutionName),
-    onSuccess: () => {
-      trackFeature('sync_triggered')
-    },
+    mutationFn: ({
+      institutionId,
+      institutionName,
+    }: {
+      institutionId: string
+      institutionName: string
+    }) => bankSyncApi.initiate(institutionId, institutionName),
     invalidates: [syncKeys.banks(), ...ACCOUNT_VIEWS],
   })
 }
@@ -90,7 +90,8 @@ export function useCompleteBankSync() {
     // route the backend into the legacy latest-CREATED guess.
     // Settled invalidation refreshes connection rows even when completion records a failure code.
     when: 'settled',
-    mutationFn: ({ code, state }: { code: string; state?: string | null }) => bankSyncApi.complete(code, state),
+    mutationFn: ({ code, state }: { code: string; state?: string | null }) =>
+      bankSyncApi.complete(code, state),
     invalidates: [syncKeys.banks(), ...ACCOUNT_VIEWS],
   })
 }
@@ -149,11 +150,11 @@ function useRefreshOnSyncCompletion(
     if (!prev || prev.scopeKey !== scopeKey) return
 
     if (
-      syncStatus === 'SUCCESS'
-      && completedAt
-      && (prev.syncStatus !== 'SUCCESS' || prev.completedAt !== completedAt)
+      syncStatus === 'SUCCESS' &&
+      completedAt &&
+      (prev.syncStatus !== 'SUCCESS' || prev.completedAt !== completedAt)
     ) {
-      for (const key of keys) queryClient.invalidateQueries({ queryKey: key })
+      for (const key of keys) void queryClient.invalidateQueries({ queryKey: key })
     }
   }, [completedAt, hasData, keys, queryClient, scopeKey, syncStatus])
 }
@@ -168,7 +169,7 @@ export function useTrSessionStatus() {
     queryFn: trApi.getSessionStatus,
     staleTime: 30_000,
     // The sync is only queued by POST /tr/sync: follow it closely until it settles.
-    refetchInterval: query => {
+    refetchInterval: (query) => {
       const state = query.state.data?.syncStatus
       return state === 'QUEUED' || state === 'RUNNING' ? 1_500 : 60_000
     },
@@ -202,7 +203,8 @@ export function useReconnectTrAuth() {
 export function useCompleteTrAuth() {
   return useInvalidatingMutation({
     // No `tan` for the in-app confirmation: the request stays open until the member confirms.
-    mutationFn: ({ processId, tan }: { processId: string; tan?: string }) => trApi.completeAuth(processId, tan),
+    mutationFn: ({ processId, tan }: { processId: string; tan?: string }) =>
+      trApi.completeAuth(processId, tan),
     invalidates: [syncKeys.tr(), ...ACCOUNT_VIEWS],
   })
 }
@@ -216,15 +218,18 @@ const TR_LOST_CONFIRMATION_WAIT_MS = 150_000
  */
 export function useLostTrConfirmation(waiting: boolean) {
   const watch = useLostConfirmation(waiting)
-  return (startedAt: string, handlers: LostConfirmationHandlers) => watch({
-    readStatus: async (timeoutMs) => {
-      const { isActive, connectedAt } = await trApi.getSessionStatusWithin(timeoutMs)
-      return { isActive: isActive && !!connectedAt && Date.parse(connectedAt) >= Date.parse(startedAt) }
-    },
-    waitMs: TR_LOST_CONFIRMATION_WAIT_MS,
-    refreshes: [syncKeys.tr(), ...ACCOUNT_VIEWS],
-    ...handlers,
-  })
+  return (startedAt: string, handlers: LostConfirmationHandlers) =>
+    watch({
+      readStatus: async (timeoutMs) => {
+        const { isActive, connectedAt } = await trApi.getSessionStatusWithin(timeoutMs)
+        return {
+          isActive: isActive && !!connectedAt && Date.parse(connectedAt) >= Date.parse(startedAt),
+        }
+      },
+      waitMs: TR_LOST_CONFIRMATION_WAIT_MS,
+      refreshes: [syncKeys.tr(), ...ACCOUNT_VIEWS],
+      ...handlers,
+    })
 }
 
 export function useSyncTradeRepublic() {
@@ -259,13 +264,15 @@ const entryOf = (id: SidecarProviderId): SidecarProviderEntry => sidecarProvider
  * import, so an in-flight sync is polled every 1.5s (30s otherwise) and a
  * completed one refreshes the caches the imported accounts feed.
  */
-export function useProviderStatus<I extends SidecarProviderId>(id: I): UseQueryResult<ProviderStatus<I>> {
+export function useProviderStatus<I extends SidecarProviderId>(
+  id: I,
+): UseQueryResult<ProviderStatus<I>> {
   const { queryKey, getStatus, refreshOnSuccess } = entryOf(id)
   const query = useQuery({
     queryKey,
     queryFn: getStatus,
     staleTime: 0,
-    refetchInterval: currentQuery => {
+    refetchInterval: (currentQuery) => {
       const state = currentQuery.state.data?.syncStatus
       return state === 'QUEUED' || state === 'RUNNING' ? 1_500 : 30_000
     },
@@ -326,7 +333,9 @@ export function useBoursoQrCode(processId: string | null) {
   })
 }
 
-export function useProviderSync<I extends SidecarProviderId>(id: I): UseMutationResult<ProviderStatus<I>, Error, void> {
+export function useProviderSync<I extends SidecarProviderId>(
+  id: I,
+): UseMutationResult<ProviderStatus<I>, Error, void> {
   const { queryKey, sync, settleMutations } = entryOf(id)
   const mutate = useInvalidatingMutation({
     mutationFn: () => sync(),
@@ -352,10 +361,14 @@ export function useProviderClear(id: SidecarProviderId): UseMutationResult<unkno
  * `useProviderInitiate`. A provider with no such login rejects: callers gate on
  * the status' `canReconnect`.
  */
-export function useProviderReconnect(id: SidecarProviderId): UseMutationResult<SidecarAuthInitResponse, Error, void> {
+function useProviderReconnect(
+  id: SidecarProviderId,
+): UseMutationResult<SidecarAuthInitResponse, Error, void> {
   const { queryKey, reconnect } = entryOf(id)
   return useInvalidatingMutation({
-    mutationFn: reconnect ?? (() => Promise.reject(new Error('This provider cannot reconnect from stored credentials'))),
+    mutationFn:
+      reconnect ??
+      (() => Promise.reject(new Error('This provider cannot reconnect from stored credentials'))),
     invalidates: [queryKey],
   })
 }
@@ -503,7 +516,7 @@ export function useSyncDegiro() {
     // cached status stays "active" until it goes stale and the UI keeps
     // offering a Sync button that can only fail again.
     onError: () => {
-      queryClient.invalidateQueries({ queryKey: syncKeys.degiro() })
+      void queryClient.invalidateQueries({ queryKey: syncKeys.degiro() })
     },
   })
 }
@@ -563,7 +576,8 @@ export function useIbkrStatus() {
 
 export function useConnectIbkr() {
   return useInvalidatingMutation({
-    mutationFn: ({ token, queryId }: { token: string; queryId: string }) => ibkrApi.connect(token, queryId),
+    mutationFn: ({ token, queryId }: { token: string; queryId: string }) =>
+      ibkrApi.connect(token, queryId),
     invalidates: [syncKeys.ibkr()],
     awaitRefresh: true,
   })
@@ -743,8 +757,15 @@ export function useCryptoWallets() {
 
 export function useAddCryptoWallet() {
   return useInvalidatingMutation({
-    mutationFn: ({ chain, address, label }: { chain: ChainType; address: string; label?: string }) =>
-      cryptoWalletApi.add(chain, address, label),
+    mutationFn: ({
+      chain,
+      address,
+      label,
+    }: {
+      chain: ChainType
+      address: string
+      label?: string
+    }) => cryptoWalletApi.add(chain, address, label),
     invalidates: [syncKeys.wallets(), ...ACCOUNT_VIEWS],
   })
 }
@@ -778,7 +799,8 @@ export function useFinaryConnectionStatus() {
 
 export function useFinaryLogin() {
   return useInvalidatingMutation({
-    mutationFn: ({ email, password }: { email: string; password: string }) => finaryApi.login(email, password),
+    mutationFn: ({ email, password }: { email: string; password: string }) =>
+      finaryApi.login(email, password),
     invalidates: [syncKeys.finary()],
   })
 }
@@ -823,8 +845,13 @@ export function useImportFinary() {
 
 export function useExecuteFinaryApiSync() {
   return useInvalidatingMutation({
-    mutationFn: ({ syncToken, mappings }: { syncToken: string; mappings: FinaryAccountMapping[] }) =>
-      finaryApi.executeApiSync(syncToken, mappings),
+    mutationFn: ({
+      syncToken,
+      mappings,
+    }: {
+      syncToken: string
+      mappings: FinaryAccountMapping[]
+    }) => finaryApi.executeApiSync(syncToken, mappings),
     invalidates: FINARY_VIEWS,
   })
 }
@@ -833,7 +860,7 @@ export function useFinaryAutoSync() {
   const queryClient = useQueryClient()
   return useInvalidatingMutation({
     mutationFn: () => finaryApi.autoSync(),
-    invalidates: data => (data.status === 'OK' ? [...FINARY_VIEWS, syncKeys.finary()] : []),
+    invalidates: (data) => (data.status === 'OK' ? [...FINARY_VIEWS, syncKeys.finary()] : []),
     // A refused password deletes the stored session server side: re-read the status so the
     // login form comes back.
     onError: () => queryClient.invalidateQueries({ queryKey: syncKeys.finary() }),

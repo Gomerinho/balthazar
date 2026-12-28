@@ -62,4 +62,4 @@ byte-identical (issue #338, part of #326).
 ## Links
 
 - [Sidecars build on two shared base images](./2026-10-21-shared-sidecar-base-image.md)
-- [Docker deployment](../features/docker-deployment.md)
+- [Docker deployment](../deployment.md)

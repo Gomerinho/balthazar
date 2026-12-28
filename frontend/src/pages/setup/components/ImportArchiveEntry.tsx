@@ -5,7 +5,6 @@ import { Icon } from '@astryxdesign/core/Icon'
 import { UploadSimple } from '@phosphor-icons/react'
 import { canImportArchive } from '@/features/setup/archive-import'
 import { useSetupStatus } from '@/features/setup/hooks'
-import { useAppStore } from '@/stores/app-store'
 import { ImportArchiveDialog } from './ImportArchiveDialog'
 
 /**
@@ -15,14 +14,12 @@ import { ImportArchiveDialog } from './ImportArchiveDialog'
  */
 export function ImportArchiveEntry() {
   const { t } = useTranslation()
-  const demoMode = useAppStore(s => s.demoMode)
-  const { data: status } = useSetupStatus(!demoMode)
+  const { data: status } = useSetupStatus()
   const [open, setOpen] = useState(false)
   // Reload during the restart, or an import that failed at start: the server still reports it.
   const reported = status?.archiveImport?.state !== 'done' ? status?.archiveImport : undefined
   const [dismissed, setDismissed] = useState(false)
 
-  if (demoMode) return null
   const allowed = canImportArchive(status)
   const showDialog = open || (allowed && reported !== undefined && !dismissed)
   if (!allowed && !showDialog) return null
@@ -40,7 +37,7 @@ export function ImportArchiveEntry() {
       )}
       <ImportArchiveDialog
         open={showDialog}
-        onOpenChange={next => {
+        onOpenChange={(next) => {
           setOpen(next)
           if (!next) setDismissed(true)
         }}

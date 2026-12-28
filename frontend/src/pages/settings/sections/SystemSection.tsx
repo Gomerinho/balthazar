@@ -8,8 +8,7 @@ import { ArrowSquareOut, ArrowsClockwise, CaretRight, UsersThree } from '@phosph
 import { CardHeader } from '@/components/shared/CardHeader'
 import { useInstanceStatus } from '@/features/admin/hooks'
 import { APP_VERSION } from '@/lib/app-version'
-import { PICSOU_GITHUB_URL } from '@/lib/whats-new-latest'
-import { selectQuietDemo, useAppStore } from '@/stores/app-store'
+import { PICSOU_GITHUB_URL } from '@/lib/release'
 import { useAuthStore } from '@/stores/auth-store'
 import { DataExportCard } from './DataExportCard'
 import { DeletedAccountsSection } from './DeletedAccountsSection'
@@ -40,7 +39,10 @@ export function SystemSection() {
       </Card>
 
       <Card padding={5}>
-        <CardHeader title={t('settings.deletedAccounts.title')} help={t('settings.deletedAccounts.description')} />
+        <CardHeader
+          title={t('settings.deletedAccounts.title')}
+          help={t('settings.deletedAccounts.description')}
+        />
         <DeletedAccountsSection />
       </Card>
 
@@ -53,10 +55,9 @@ export function SystemSection() {
 
 function AboutCard() {
   const { t } = useTranslation()
-  const quietDemo = useAppStore(selectQuietDemo)
   const isAdmin = useAuthStore((s) => s.user?.role === 'ADMIN')
   // An administrator is told when the server has a newer release, since only they can install it.
-  const webUpdates = isAdmin && !quietDemo
+  const webUpdates = isAdmin
   const instance = useInstanceStatus(webUpdates)
   const version = instance.data?.currentVersion || APP_VERSION
 
@@ -72,7 +73,12 @@ function AboutCard() {
           description={
             <span className="flex flex-wrap items-center gap-2">
               <span className="tabular-nums">Picsou v{version}</span>
-              {available && <Badge variant="success" label={t('whatsNew.updateAvailable', { version: `v${available}` })} />}
+              {available && (
+                <Badge
+                  variant="success"
+                  label={t('whatsNew.updateAvailable', { version: `v${available}` })}
+                />
+              )}
               {upToDate && <Badge variant="success" label={t('whatsNew.upToDate')} />}
             </span>
           }

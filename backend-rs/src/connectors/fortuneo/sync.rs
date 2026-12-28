@@ -225,12 +225,12 @@ impl SyncStrategy for Strategy {
         if complete_external_ids.is_empty() {
             return;
         }
-        let accounts: Vec<(i64, String)> = match crate::db::query_as(
+        let accounts: Vec<(i64, String)> = match crate::db::query_as(crate::db::sql!(
             "SELECT id, external_account_id FROM account \
              WHERE member_id = $1 AND deleted_at IS NULL AND is_manual = false \
                AND requisition_id IS NULL AND external_account_id = ANY($2) \
-             ORDER BY id",
-        )
+             ORDER BY id"
+        ))
         .bind(job.member_id)
         .bind(&complete_external_ids)
         .fetch_all(&state.db)

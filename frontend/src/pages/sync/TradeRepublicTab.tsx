@@ -16,7 +16,11 @@ import { useConnectorError } from '@/features/sync/use-connector-error'
 import { extractTypedErrorCode } from '@/lib/connector-report'
 import { formatTrAuthError, trErrorMessage } from '@/lib/errors'
 import { ConnectorErrorCard } from '@/components/sync/ConnectorDiagnostic'
-import { ConnectorNote, ConnectorSessionActions, ConnectorStatus } from '@/components/sync/ConnectorControls'
+import {
+  ConnectorNote,
+  ConnectorSessionActions,
+  ConnectorStatus,
+} from '@/components/sync/ConnectorControls'
 import { TradeRepublicLogin } from '@/components/sync/TradeRepublicLogin'
 
 export function TradeRepublicTab() {
@@ -38,19 +42,28 @@ export function TradeRepublicTab() {
   const syncStatus = sessionStatus?.syncStatus ?? 'IDLE'
   const isSyncing = syncStatus === 'QUEUED' || syncStatus === 'RUNNING'
   const requestingSync = syncMutation.isPending || isSyncing
-  const backgroundError = syncStatus === 'FAILED'
-    ? (trErrorMessage(t, sessionStatus?.lastSyncError) ?? t('sync.tr.errors.serverError'))
-    : null
+  const backgroundError =
+    syncStatus === 'FAILED'
+      ? (trErrorMessage(t, sessionStatus?.lastSyncError) ?? t('sync.tr.errors.serverError'))
+      : null
   const visibleError = error ?? backgroundError
   const canReportError = error ? reportable : Boolean(backgroundError)
-  const visibleErrorCode = error ? errorCode : backgroundError ? (sessionStatus?.lastSyncError ?? null) : null
+  const visibleErrorCode = error
+    ? errorCode
+    : backgroundError
+      ? (sessionStatus?.lastSyncError ?? null)
+      : null
   // Accounts a past session imported stop updating once it is gone (an expiry, a disconnect, or
   // the upgrade that dropped the old sessions): say so, the daily sync skips them silently.
   // CSV imports (tr_csv_*) never had a session, so they say nothing.
-  const staleAccounts = !isConnected && (accounts ?? []).some(
-    account => account.provider === 'Trade Republic' && !account.isManual
-      && !account.externalAccountId?.startsWith('tr_csv_'),
-  )
+  const staleAccounts =
+    !isConnected &&
+    (accounts ?? []).some(
+      (account) =>
+        account.provider === 'Trade Republic' &&
+        !account.isManual &&
+        !account.externalAccountId?.startsWith('tr_csv_'),
+    )
 
   function handleCsvChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]
@@ -66,7 +79,9 @@ export function TradeRepublicTab() {
 
   function handleSync() {
     setError(null)
-    syncMutation.mutate(undefined, { onError: (err: unknown) => setError(formatTrAuthError(err, t), extractTypedErrorCode(err)) })
+    syncMutation.mutate(undefined, {
+      onError: (err: unknown) => setError(formatTrAuthError(err, t), extractTypedErrorCode(err)),
+    })
   }
 
   function handleClear() {
@@ -81,13 +96,21 @@ export function TradeRepublicTab() {
   }
 
   if (statusLoading) {
-    return <Text type="supporting" color="secondary">{t('common.loading')}</Text>
+    return (
+      <Text type="supporting" color="secondary">
+        {t('common.loading')}
+      </Text>
+    )
   }
 
   return (
     <div className="flex flex-col gap-6">
       <ConnectorStatus connected={isConnected} activeLabel={t('sync.tr.sessionActive')}>
-        {isSyncing && <ConnectorNote>{syncStatus === 'QUEUED' ? t('sync.tr.queued') : t('sync.tr.syncing')}</ConnectorNote>}
+        {isSyncing && (
+          <ConnectorNote>
+            {syncStatus === 'QUEUED' ? t('sync.tr.queued') : t('sync.tr.syncing')}
+          </ConnectorNote>
+        )}
         {syncStatus === 'SUCCESS' && sessionStatus?.lastSyncCompletedAt && (
           <ConnectorNote tone="success">{t('sync.tr.syncSuccess')}</ConnectorNote>
         )}
@@ -95,7 +118,8 @@ export function TradeRepublicTab() {
 
       {visibleError && (
         <ConnectorErrorCard
-          message={visibleError} code={visibleErrorCode}
+          message={visibleError}
+          code={visibleErrorCode}
           connectorId={canReportError ? 'trade-republic' : undefined}
           onRetry={error ? () => setError(null) : undefined}
         />
@@ -103,8 +127,11 @@ export function TradeRepublicTab() {
 
       {isConnected && (
         <ConnectorSessionActions
-          translationPrefix="sync.tr" syncing={requestingSync} disconnecting={logoutMutation.isPending}
-          onSync={handleSync} onDisconnect={() => setConfirmingDisconnect(true)}
+          translationPrefix="sync.tr"
+          syncing={requestingSync}
+          disconnecting={logoutMutation.isPending}
+          onSync={handleSync}
+          onDisconnect={() => setConfirmingDisconnect(true)}
         >
           <Button
             label={t('sync.tr.importCsv')}
@@ -113,7 +140,13 @@ export function TradeRepublicTab() {
             isLoading={importCsvMutation.isPending}
             onClick={() => fileInputRef.current?.click()}
           />
-          <input ref={fileInputRef} type="file" accept=".csv" className="hidden" onChange={handleCsvChange} />
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".csv"
+            className="hidden"
+            onChange={handleCsvChange}
+          />
         </ConnectorSessionActions>
       )}
 
@@ -131,10 +164,14 @@ export function TradeRepublicTab() {
       />
 
       {staleAccounts && !visibleError && (
-        <Text type="supporting" color="secondary">{t('sync.tr.staleAccounts')}</Text>
+        <Text type="supporting" color="secondary">
+          {t('sync.tr.staleAccounts')}
+        </Text>
       )}
 
-      {!isConnected && <TradeRepublicLogin variant="page" maskedPhone={sessionStatus?.maskedPhone ?? null} />}
+      {!isConnected && (
+        <TradeRepublicLogin variant="page" maskedPhone={sessionStatus?.maskedPhone ?? null} />
+      )}
     </div>
   )
 }

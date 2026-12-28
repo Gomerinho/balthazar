@@ -57,7 +57,9 @@ interface AddAccountModalProps {
 type ModalStep = 'source' | AddAccountSourceKey | 'accounts'
 
 // Steps that are nothing but a sync Panel behind a Back button.
-const PANEL_STEPS: Partial<Record<AddAccountSourceKey, ComponentType<{ onConnected?: () => void }>>> = {
+const PANEL_STEPS: Partial<
+  Record<AddAccountSourceKey, ComponentType<{ onConnected?: () => void }>>
+> = {
   bourso: BoursoPanel,
   caisseEpargne: CaisseEpargnePanel,
   banquePopulaire: BanquePopulairePanel,
@@ -106,7 +108,12 @@ function stepIndex(step: ModalStep, institution: PickedInstitution | null): numb
  * (a remote browser view, a shadcn list) open inside the dialog element through
  * `PortalContainerContext`, not behind it.
  */
-export function AddAccountModal({ open, onOpenChange, defaultType, onCreated }: AddAccountModalProps) {
+export function AddAccountModal({
+  open,
+  onOpenChange,
+  defaultType,
+  onCreated,
+}: AddAccountModalProps) {
   const { t } = useTranslation()
   const createAccount = useCreateAccount()
   const updateDebt = useUpdateDebtMetadata()
@@ -204,7 +211,6 @@ export function AddAccountModal({ open, onOpenChange, defaultType, onCreated }: 
     onCreated?.(created)
   }
 
-
   return (
     <>
       {/* One height for every step: a dialog sized to each would move its title and its steps up
@@ -238,9 +244,7 @@ export function AddAccountModal({ open, onOpenChange, defaultType, onCreated }: 
         )}
       </Dialog>
 
-      {showPropertyForm && (
-        <AddPropertyModal open onOpenChange={setShowPropertyForm} />
-      )}
+      {showPropertyForm && <AddPropertyModal open onOpenChange={setShowPropertyForm} />}
 
       <AccountForm
         open={manualOpen}
@@ -272,7 +276,15 @@ interface AddAccountStepsProps {
  * What the dialog shows, mounted only while it is open: the account list it reads, to tell the
  * accounts a connection brought from those already there, is fetched for an open dialog only.
  */
-function AddAccountSteps({ step, onStep, query, onQuery, onClose, onManual, onProperty }: AddAccountStepsProps) {
+function AddAccountSteps({
+  step,
+  onStep,
+  query,
+  onQuery,
+  onClose,
+  onManual,
+  onProperty,
+}: AddAccountStepsProps) {
   const { t } = useTranslation()
   const { data: accounts } = useAllAccounts()
   // The accounts there when the member picked a source: whatever is new afterwards, the
@@ -313,7 +325,12 @@ function AddAccountSteps({ step, onStep, query, onQuery, onClose, onManual, onPr
       {step !== 'finary' && (
         // gap-2: on a phone the steps fold into bars over the current step's name, which Astryx
         // sets flush against them; the gap only exists in that folded layout.
-        <Stepper activeStep={stepIndex(step, institution)} label={t('addAccount.stepsLabel')} density="compact" className="shrink-0 gap-2">
+        <Stepper
+          activeStep={stepIndex(step, institution)}
+          label={t('addAccount.stepsLabel')}
+          density="compact"
+          className="shrink-0 gap-2"
+        >
           <Step step={0} label={t('addAccount.steps.source')} />
           <Step step={1} label={t('addAccount.steps.connect')} />
           <Step step={2} label={t('addAccount.steps.accounts')} />
@@ -376,7 +393,13 @@ function AddAccountSteps({ step, onStep, query, onQuery, onClose, onManual, onPr
  * before its import has stored everything gets ACCOUNTS_WAIT_MS to show them; past that, the
  * step says there is nothing new rather than wait on.
  */
-function AddedAccounts({ known, onDone }: { known: ReadonlySet<number> | null; onDone: () => void }) {
+function AddedAccounts({
+  known,
+  onDone,
+}: {
+  known: ReadonlySet<number> | null
+  onDone: () => void
+}) {
   const [waited, setWaited] = useState(false)
   useEffect(() => {
     const id = setTimeout(() => setWaited(true), ACCOUNTS_WAIT_MS)
@@ -385,9 +408,16 @@ function AddedAccounts({ known, onDone }: { known: ReadonlySet<number> | null; o
 
   // Without the list from before, nothing can be called new: the step says so at once.
   const [looking, setLooking] = useState(known !== null)
-  const { data: accounts, refetch } = useAllAccounts({ refetchInterval: looking ? ACCOUNTS_POLL_MS : false })
+  const { data: accounts, refetch } = useAllAccounts({
+    refetchInterval: looking ? ACCOUNTS_POLL_MS : false,
+  })
   const added = useMemo(
-    () => new Set(known && accounts ? accounts.filter((account) => !known.has(account.id)).map((a) => a.id) : []),
+    () =>
+      new Set(
+        known && accounts
+          ? accounts.filter((account) => !known.has(account.id)).map((a) => a.id)
+          : [],
+      ),
     [known, accounts],
   )
   if (looking && (added.size > 0 || waited)) setLooking(false)

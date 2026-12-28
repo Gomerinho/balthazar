@@ -195,7 +195,7 @@ async fn classify(
     {
         // Every field cleared means "stop overriding": drop the row rather than keep a blank.
         if let Some(row) = existing {
-            db::query("DELETE FROM holding_classification WHERE id = $1")
+            db::query(db::sql!("DELETE FROM holding_classification WHERE id = $1"))
                 .bind(row.id)
                 .execute(&mut tx)
                 .await?;

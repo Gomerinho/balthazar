@@ -49,7 +49,7 @@ export function MfaChallengePage() {
       // A /oauth2/ target (native app login) is server-handled — full-navigate to resume the
       // OAuth flow; any other target is an in-app SPA route.
       if (isOAuthAuthorizeRedirect(redirect)) window.location.assign(redirect)
-      else navigate(redirect, { replace: true })
+      else void navigate(redirect, { replace: true })
     } catch (err: unknown) {
       const status = getErrorStatus(err)
       const ax = err as { response?: unknown; message?: string }
@@ -90,14 +90,16 @@ export function MfaChallengePage() {
               autoFocus
               error={
                 submitted && codeIncomplete
-                  ? isRecoveryCode ? t('auth.mfaRecoveryMissing') : t('auth.mfaCodeMissing')
-                  : codeError ?? undefined
+                  ? isRecoveryCode
+                    ? t('auth.mfaRecoveryMissing')
+                    : t('auth.mfaCodeMissing')
+                  : (codeError ?? undefined)
               }
             />
             <FieldToggle
               label={isRecoveryCode ? t('auth.mfaUseTotp') : t('auth.mfaUseRecovery')}
               onClick={() => {
-                setIsRecoveryCode(v => !v)
+                setIsRecoveryCode((v) => !v)
                 setCode('')
                 setSubmitted(false)
                 setCodeError(null)
@@ -124,7 +126,9 @@ export function MfaChallengePage() {
         </form>
         {/* Always the sign-in page, never where the member came from: the challenge is spent there. */}
         <span className="self-center">
-          <Link href="/login" isStandalone type="supporting">{t('auth.mfaBackToLogin')}</Link>
+          <Link href="/login" isStandalone type="supporting">
+            {t('auth.mfaBackToLogin')}
+          </Link>
         </span>
       </PublicCard>
     </PublicPage>

@@ -19,7 +19,10 @@ function getLast12Months(locale: string) {
     const key = `${year}-${String(month).padStart(2, '0')}`
     const lastDay = new Date(year, month, 0).getDate()
     const date = `${key}-${String(lastDay).padStart(2, '0')}`
-    const label = capitalizeFirst(d.toLocaleDateString(locale, { month: 'long', year: 'numeric' }), locale)
+    const label = capitalizeFirst(
+      d.toLocaleDateString(locale, { month: 'long', year: 'numeric' }),
+      locale,
+    )
     months.push({ key, year, month, date, label })
   }
   return months
@@ -27,7 +30,7 @@ function getLast12Months(locale: string) {
 
 function snapshotForMonth(history: BalanceSnapshot[] | undefined, year: number, month: number) {
   return history
-    ?.filter(s => {
+    ?.filter((s) => {
       const [y, m] = s.date.split('-').map(Number)
       return y === year && m === month
     })
@@ -43,9 +46,23 @@ interface MonthEndBalanceModalProps {
   amountOwed?: boolean
 }
 
-export function MonthEndBalanceModal({ open, onClose, accountId, history, amountOwed = false }: MonthEndBalanceModalProps) {
+export function MonthEndBalanceModal({
+  open,
+  onClose,
+  accountId,
+  history,
+  amountOwed = false,
+}: MonthEndBalanceModalProps) {
   return (
-    <Dialog isOpen={open} onOpenChange={o => { if (!o) onClose() }} width={480} padding={6} purpose="form">
+    <Dialog
+      isOpen={open}
+      onOpenChange={(o) => {
+        if (!o) onClose()
+      }}
+      width={480}
+      padding={6}
+      purpose="form"
+    >
       {/* Mount the form only while open so its inputs seed from `history`
           via lazy initializers — no seed-on-open effect needed. */}
       {open && (
@@ -78,7 +95,8 @@ function MonthEndForm({ accountId, history, amountOwed, onClose }: MonthEndFormP
     const initial: Record<string, string> = {}
     months.forEach(({ key, year, month }) => {
       const snap = snapshotForMonth(history, year, month)
-      if (snap) initial[key] = editableAmount(amountOwed ? Math.abs(snap.balance) : snap.balance, locale)
+      if (snap)
+        initial[key] = editableAmount(amountOwed ? Math.abs(snap.balance) : snap.balance, locale)
     })
     return initial
   })
@@ -87,8 +105,8 @@ function MonthEndForm({ accountId, history, amountOwed, onClose }: MonthEndFormP
   const [error, setError] = useState<string | null>(null)
 
   const handleChange = (key: string, value: string) => {
-    setValues(prev => ({ ...prev, [key]: value }))
-    setModified(prev => new Set([...prev, key]))
+    setValues((prev) => ({ ...prev, [key]: value }))
+    setModified((prev) => new Set([...prev, key]))
   }
 
   const handleSave = async () => {
@@ -105,7 +123,7 @@ function MonthEndForm({ accountId, history, amountOwed, onClose }: MonthEndFormP
             balance: parseAmount(values[key]),
             date: saveDate,
           })
-        })
+        }),
       )
       onClose()
     } catch (err) {
@@ -122,7 +140,11 @@ function MonthEndForm({ accountId, history, amountOwed, onClose }: MonthEndFormP
       onClose={onClose}
       onSubmit={() => void handleSave()}
       // The count says how many months the save will write.
-      submitLabel={modified.size > 0 ? `${t('accounts.addSnapshot')} (${modified.size})` : t('accounts.addSnapshot')}
+      submitLabel={
+        modified.size > 0
+          ? `${t('accounts.addSnapshot')} (${modified.size})`
+          : t('accounts.addSnapshot')
+      }
       submitting={saving}
       canSubmit={modified.size > 0}
       error={error}
@@ -135,7 +157,7 @@ function MonthEndForm({ accountId, history, amountOwed, onClose }: MonthEndFormP
             key={key}
             label={label}
             value={values[key] ?? ''}
-            onChange={value => handleChange(key, value)}
+            onChange={(value) => handleChange(key, value)}
           />
         ))}
       </FormLayout>

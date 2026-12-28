@@ -7,7 +7,14 @@ import type { AccountType, Transaction } from '@/types/api'
  * a house for its estimate, a loan for what is left to repay. One page for all of them showed a
  * house a "current balance", monthly statements and an empty transaction ledger.
  */
-export type AccountTemplate = 'cash' | 'investment' | 'property' | 'scpi' | 'loan' | 'card' | 'peerLoan'
+export type AccountTemplate =
+  | 'cash'
+  | 'investment'
+  | 'property'
+  | 'scpi'
+  | 'loan'
+  | 'card'
+  | 'peerLoan'
 
 export function accountTemplate(type: AccountType): AccountTemplate {
   // Every account read through its lines, crowdfunding included: a crowdfunding account holds
@@ -32,7 +39,7 @@ export function drawsBalanceCurve(type: AccountType): boolean {
   return type !== 'CHECKING' && type !== 'CREDIT_CARD'
 }
 
-export interface CurrencyFlows {
+interface CurrencyFlows {
   currency: string
   incoming: number
   outgoing: number
@@ -51,7 +58,8 @@ export interface MonthFlows {
  * send a row in another currency than the account's: it is never added to the others.
  */
 export function monthFlows(
-  transactions: readonly (Pick<Transaction, 'date' | 'amount'> & Partial<Pick<Transaction, 'nativeCurrency'>>)[],
+  transactions: readonly (Pick<Transaction, 'date' | 'amount'> &
+    Partial<Pick<Transaction, 'nativeCurrency'>>)[],
   today: string,
   accountCurrency: string,
 ): MonthFlows {

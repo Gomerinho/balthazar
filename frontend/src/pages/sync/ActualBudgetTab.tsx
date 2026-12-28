@@ -13,12 +13,22 @@ import { Text } from '@astryxdesign/core/Text'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { ArrowLeft, FileText } from '@phosphor-icons/react'
 import { useMoney } from '@/hooks/use-money'
-import { ACCOUNT_COLORS, ACCOUNT_TYPES, NON_LEDGER_ACCOUNT_TYPES, SUPPORTED_CURRENCIES, accountTypeLabelKey } from '@/lib/constants'
+import {
+  ACCOUNT_COLORS,
+  ACCOUNT_TYPES,
+  NON_LEDGER_ACCOUNT_TYPES,
+  SUPPORTED_CURRENCIES,
+  accountTypeLabelKey,
+} from '@/lib/constants'
 import { extractErrorMessage } from '@/lib/errors'
 import { formatDate } from '@/lib/utils'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { FileDropZone } from '@/components/shared/FileDropZone'
-import { useImportActualBudget, usePlanActualImport, usePreviewActualBudget } from '@/features/actual/hooks'
+import {
+  useImportActualBudget,
+  usePlanActualImport,
+  usePreviewActualBudget,
+} from '@/features/actual/hooks'
 import type {
   ActualAccountMapping,
   ActualAccountPreview,
@@ -37,7 +47,16 @@ import type { AccountType } from '@/types/api'
  */
 const NON_LEDGER_TYPES: AccountType[] = [...NON_LEDGER_ACCOUNT_TYPES, 'LOAN']
 const LEDGER_ACCOUNT_TYPES = ACCOUNT_TYPES.filter(({ value }) => !NON_LEDGER_TYPES.includes(value))
-const RESULT_KEYS = ['accountsCreated', 'accountsMapped', 'accountsSkipped', 'categoriesCreated', 'transactionsImported', 'transactionsSkipped', 'transactionsDeleted', 'transactionsMoved'] as const
+const RESULT_KEYS = [
+  'accountsCreated',
+  'accountsMapped',
+  'accountsSkipped',
+  'categoriesCreated',
+  'transactionsImported',
+  'transactionsSkipped',
+  'transactionsDeleted',
+  'transactionsMoved',
+] as const
 const ACCOUNT_ACTIONS: { value: ActualAccountMapping['action']; labelKey: string }[] = [
   { value: 'SKIP', labelKey: 'sync.actual.skip' },
   { value: 'MAP_EXISTING', labelKey: 'sync.actual.mapExisting' },
@@ -48,35 +67,59 @@ const NAME_LIMIT = { maxLength: 100 } as Record<string, unknown>
 
 function isPreview(data: unknown): data is ActualPreviewResponse {
   const value = data as Partial<ActualPreviewResponse> | null
-  return !!value && typeof value.fileToken === 'string' && Array.isArray(value.accounts)
-    && Array.isArray(value.categories) && Array.isArray(value.existingAccounts)
-    && Array.isArray(value.actualAccountIds) && Array.isArray(value.existingCategories)
-    && Array.isArray(value.sampleTransactions) && typeof value.totalTransactions === 'number'
+  return (
+    !!value &&
+    typeof value.fileToken === 'string' &&
+    Array.isArray(value.accounts) &&
+    Array.isArray(value.categories) &&
+    Array.isArray(value.existingAccounts) &&
+    Array.isArray(value.actualAccountIds) &&
+    Array.isArray(value.existingCategories) &&
+    Array.isArray(value.sampleTransactions) &&
+    typeof value.totalTransactions === 'number'
+  )
 }
 
 function isPlan(data: unknown): data is ActualImportPlan {
   const value = data as Partial<ActualImportPlan> | null
-  return !!value && typeof value.transactionsToAdd === 'number' && typeof value.transactionsToDelete === 'number'
-    && typeof value.transactionsToMove === 'number' && Array.isArray(value.warnings)
-    && typeof value.largeDeletion === 'boolean'
+  return (
+    !!value &&
+    typeof value.transactionsToAdd === 'number' &&
+    typeof value.transactionsToDelete === 'number' &&
+    typeof value.transactionsToMove === 'number' &&
+    Array.isArray(value.warnings) &&
+    typeof value.largeDeletion === 'boolean'
+  )
 }
 
 /**
  * An account an Actual import created belongs to the source account it was created for: offered
  * to another source, a re-import of its own file would treat that source's rows as its ledger.
  */
-function compatibleAccounts(preview: ActualPreviewResponse, account: ActualAccountPreview, currency: string) {
+function compatibleAccounts(
+  preview: ActualPreviewResponse,
+  account: ActualAccountPreview,
+  currency: string,
+) {
   const actualAccountIds = new Set(preview.actualAccountIds)
-  return preview.existingAccounts.filter((item) => item.currency === currency && !NON_LEDGER_TYPES.includes(item.type)
-    && (!actualAccountIds.has(item.id) || item.id === account.importedAccountId))
+  return preview.existingAccounts.filter(
+    (item) =>
+      item.currency === currency &&
+      !NON_LEDGER_TYPES.includes(item.type) &&
+      (!actualAccountIds.has(item.id) || item.id === account.importedAccountId),
+  )
 }
 
-function initialAccountMappings(preview: ActualPreviewResponse, currency: string): ActualAccountMapping[] {
+function initialAccountMappings(
+  preview: ActualPreviewResponse,
+  currency: string,
+): ActualAccountMapping[] {
   return preview.accounts.map((account, index) => {
     const compatible = compatibleAccounts(preview, account, currency)
     // The account an earlier import created for this very source wins over a same-name account.
-    const match = compatible.find((item) => item.id === account.importedAccountId)
-      ?? compatible.find((item) => item.name === account.name)
+    const match =
+      compatible.find((item) => item.id === account.importedAccountId) ??
+      compatible.find((item) => item.name === account.name)
     // newAccount is kept even when mapping to an existing account, so switching back to
     // "create" restores the suggested details; the request strips it for other actions.
     return {
@@ -96,7 +139,9 @@ function initialAccountMappings(preview: ActualPreviewResponse, currency: string
 function initialCategoryMappings(preview: ActualPreviewResponse): ActualCategoryMapping[] {
   return preview.categories.map((category) => {
     const kind = category.income ? 'INCOME' : 'EXPENSE'
-    const match = preview.existingCategories.find((item) => item.name === category.name && item.kind === kind && !item.archived)
+    const match = preview.existingCategories.find(
+      (item) => item.name === category.name && item.kind === kind && !item.archived,
+    )
     return match
       ? { sourceId: category.sourceId, action: 'MAP_EXISTING', targetCategoryId: match.id }
       : { sourceId: category.sourceId, action: 'CREATE_NEW', name: category.name.slice(0, 100) }
@@ -153,19 +198,25 @@ export function ActualBudgetTab() {
 
   function changeCurrency(next: string) {
     setCurrency(next)
-    setAccountMappings((current) => current.map((mapping) => ({
-      ...mapping,
-      targetAccountId: undefined,
-      newAccount: mapping.newAccount && { ...mapping.newAccount, currency: next },
-    })))
+    setAccountMappings((current) =>
+      current.map((mapping) => ({
+        ...mapping,
+        targetAccountId: undefined,
+        newAccount: mapping.newAccount && { ...mapping.newAccount, currency: next },
+      })),
+    )
   }
 
   function updateAccount(index: number, patch: Partial<ActualAccountMapping>) {
-    setAccountMappings((current) => current.map((mapping, i) => (i === index ? { ...mapping, ...patch } : mapping)))
+    setAccountMappings((current) =>
+      current.map((mapping, i) => (i === index ? { ...mapping, ...patch } : mapping)),
+    )
   }
 
   function updateCategory(index: number, patch: Partial<ActualCategoryMapping>) {
-    setCategoryMappings((current) => current.map((mapping, i) => (i === index ? { ...mapping, ...patch } : mapping)))
+    setCategoryMappings((current) =>
+      current.map((mapping, i) => (i === index ? { ...mapping, ...patch } : mapping)),
+    )
   }
 
   function buildRequest(fileToken: string, acknowledgeLargeDeletion: boolean): ActualImportRequest {
@@ -207,7 +258,9 @@ export function ActualBudgetTab() {
     setError(null)
     try {
       // The dialog only confirms a large deletion once the user typed its row count.
-      setResult(await importMutation.mutateAsync(buildRequest(preview.fileToken, !!plan?.largeDeletion)))
+      setResult(
+        await importMutation.mutateAsync(buildRequest(preview.fileToken, !!plan?.largeDeletion)),
+      )
     } catch (cause) {
       setError(extractErrorMessage(cause, t('sync.actual.errors.importFailed')))
     } finally {
@@ -235,12 +288,21 @@ export function ActualBudgetTab() {
   }
 
   const hasWork = accountMappings.some((mapping) => mapping.action !== 'SKIP')
-  const mappingsValid = accountMappings.every((mapping) =>
-    mapping.action === 'SKIP'
-    || (mapping.action === 'MAP_EXISTING' ? mapping.targetAccountId != null : !!mapping.newAccount?.name.trim()))
-    && categoryMappings.every((mapping) =>
-      mapping.action === 'UNCATEGORIZED'
-      || (mapping.action === 'MAP_EXISTING' ? mapping.targetCategoryId != null : !!mapping.name?.trim()))
+  const mappingsValid =
+    accountMappings.every(
+      (mapping) =>
+        mapping.action === 'SKIP' ||
+        (mapping.action === 'MAP_EXISTING'
+          ? mapping.targetAccountId != null
+          : !!mapping.newAccount?.name.trim()),
+    ) &&
+    categoryMappings.every(
+      (mapping) =>
+        mapping.action === 'UNCATEGORIZED' ||
+        (mapping.action === 'MAP_EXISTING'
+          ? mapping.targetCategoryId != null
+          : !!mapping.name?.trim()),
+    )
   const held = !hasWork || !mappingsValid
   const accountNames = new Map(preview?.accounts.map((account) => [account.sourceId, account.name]))
 
@@ -261,7 +323,9 @@ export function ActualBudgetTab() {
           />
           {file && (
             <span className="flex min-w-0 items-center gap-2">
-              <span aria-hidden className="flex shrink-0 text-muted-foreground"><Icon icon={FileText} size="sm" /></span>
+              <span aria-hidden className="flex shrink-0 text-muted-foreground">
+                <Icon icon={FileText} size="sm" />
+              </span>
               <Text maxLines={1}>{file.name}</Text>
             </span>
           )}
@@ -313,7 +377,9 @@ export function ActualBudgetTab() {
           )}
 
           <section aria-labelledby="actual-accounts" className="flex flex-col gap-3">
-            <Heading level={2} id="actual-accounts">{t('sync.actual.accounts')}</Heading>
+            <Heading level={2} id="actual-accounts">
+              {t('sync.actual.accounts')}
+            </Heading>
             <Text color="secondary">{t('sync.actual.accountsIntro')}</Text>
             <ul className="flex flex-col divide-y divide-border">
               {preview.accounts.map((account, index) => {
@@ -321,21 +387,32 @@ export function ActualBudgetTab() {
                 const compatible = compatibleAccounts(preview, account, currency)
                 const actionId = `actual-action-${index}`
                 return (
-                  <li key={account.sourceId} className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0">
+                  <li
+                    key={account.sourceId}
+                    className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0"
+                  >
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
                         {/* Two lines before the cut: the name is what tells the rows apart. */}
-                        <Text weight="medium" display="block" maxLines={2}>{account.name}</Text>
+                        <Text weight="medium" display="block" maxLines={2}>
+                          {account.name}
+                        </Text>
                         {/* One fact a line: joined by « · », they read as one run. */}
                         {[
                           t('sync.actual.operations', { count: account.transactionCount }),
                           account.offBudget && t('sync.actual.offBudget'),
                           account.closed && t('sync.actual.closed'),
-                        ].filter((line): line is string => Boolean(line)).map((line) => (
-                          <Text key={line} type="supporting" color="secondary" display="block">{line}</Text>
-                        ))}
+                        ]
+                          .filter((line): line is string => Boolean(line))
+                          .map((line) => (
+                            <Text key={line} type="supporting" color="secondary" display="block">
+                              {line}
+                            </Text>
+                          ))}
                       </div>
-                      <Text weight="semibold" hasTabularNumbers className="shrink-0">{money.amount(account.balance, currency)}</Text>
+                      <Text weight="semibold" hasTabularNumbers className="shrink-0">
+                        {money.amount(account.balance, currency)}
+                      </Text>
                     </div>
 
                     <Field
@@ -349,7 +426,9 @@ export function ActualBudgetTab() {
                         id={actionId}
                         label={t('sync.actual.accountAction', { name: account.name })}
                         value={mapping.action}
-                        onChange={(value) => updateAccount(index, { action: value as ActualAccountMapping['action'] })}
+                        onChange={(value) =>
+                          updateAccount(index, { action: value as ActualAccountMapping['action'] })
+                        }
                         layout="fill"
                       >
                         {ACCOUNT_ACTIONS.map(({ value, labelKey }) => (
@@ -370,11 +449,22 @@ export function ActualBudgetTab() {
                           // of the same name, and a phone would cut a long line.
                           description: `${t(accountTypeLabelKey(item.type))} · ${money.amount(item.currentBalance, item.currency)}`,
                         }))}
-                        value={mapping.targetAccountId != null ? String(mapping.targetAccountId) : undefined}
-                        onChange={(value) => updateAccount(index, { targetAccountId: value ? Number(value) : undefined })}
-                        description={account.importedAccountId != null && mapping.targetAccountId === account.importedAccountId
-                          ? t('sync.actual.previouslyImported')
-                          : undefined}
+                        value={
+                          mapping.targetAccountId != null
+                            ? String(mapping.targetAccountId)
+                            : undefined
+                        }
+                        onChange={(value) =>
+                          updateAccount(index, {
+                            targetAccountId: value ? Number(value) : undefined,
+                          })
+                        }
+                        description={
+                          account.importedAccountId != null &&
+                          mapping.targetAccountId === account.importedAccountId
+                            ? t('sync.actual.previouslyImported')
+                            : undefined
+                        }
                         presentation="adaptive"
                         width="100%"
                       />
@@ -387,14 +477,25 @@ export function ActualBudgetTab() {
                           id={`actual-account-name-${index}`}
                           label={t('sync.actual.accountName')}
                           value={mapping.newAccount.name}
-                          onChange={(value) => updateAccount(index, { newAccount: { ...mapping.newAccount!, name: value } })}
+                          onChange={(value) =>
+                            updateAccount(index, {
+                              newAccount: { ...mapping.newAccount!, name: value },
+                            })
+                          }
                         />
                         <Selector
                           id={`actual-account-type-${index}`}
                           label={t('sync.actual.accountType')}
-                          options={LEDGER_ACCOUNT_TYPES.map((type) => ({ value: type.value, label: t(type.labelKey) }))}
+                          options={LEDGER_ACCOUNT_TYPES.map((type) => ({
+                            value: type.value,
+                            label: t(type.labelKey),
+                          }))}
                           value={mapping.newAccount.type}
-                          onChange={(value) => updateAccount(index, { newAccount: { ...mapping.newAccount!, type: value as AccountType } })}
+                          onChange={(value) =>
+                            updateAccount(index, {
+                              newAccount: { ...mapping.newAccount!, type: value as AccountType },
+                            })
+                          }
                           presentation="adaptive"
                           width="100%"
                         />
@@ -407,19 +508,31 @@ export function ActualBudgetTab() {
           </section>
 
           <section aria-labelledby="actual-categories" className="flex flex-col gap-3">
-            <Heading level={2} id="actual-categories">{t('sync.actual.categories')}</Heading>
+            <Heading level={2} id="actual-categories">
+              {t('sync.actual.categories')}
+            </Heading>
             <Text color="secondary">{t('sync.actual.categoriesIntro')}</Text>
             <ul className="flex flex-col divide-y divide-border">
               {preview.categories.map((category, index) => {
                 const mapping = categoryMappings[index]
                 const kind = category.income ? 'INCOME' : 'EXPENSE'
                 return (
-                  <li key={category.sourceId} className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0">
+                  <li
+                    key={category.sourceId}
+                    className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0"
+                  >
                     <div className="min-w-0">
-                      <Text weight="medium" display="block" maxLines={2}>{category.name}</Text>
+                      <Text weight="medium" display="block" maxLines={2}>
+                        {category.name}
+                      </Text>
                       {/* Its group and kind in two words, then the count on a line of its own. */}
                       <Text type="supporting" color="secondary" display="block">
-                        {[category.groupName, t(category.income ? 'sync.actual.income' : 'sync.actual.expense')].filter(Boolean).join(' · ')}
+                        {[
+                          category.groupName,
+                          t(category.income ? 'sync.actual.income' : 'sync.actual.expense'),
+                        ]
+                          .filter(Boolean)
+                          .join(' · ')}
                       </Text>
                       <Text type="supporting" color="secondary" display="block">
                         {t('sync.actual.operations', { count: category.transactionCount })}
@@ -437,11 +550,13 @@ export function ActualBudgetTab() {
                           { value: 'UNCATEGORIZED', label: t('sync.actual.uncategorized') },
                         ]}
                         value={mapping.action}
-                        onChange={(value) => updateCategory(index, {
-                          action: value as ActualCategoryMapping['action'],
-                          targetCategoryId: undefined,
-                          name: mapping.name ?? category.name.slice(0, 100),
-                        })}
+                        onChange={(value) =>
+                          updateCategory(index, {
+                            action: value as ActualCategoryMapping['action'],
+                            targetCategoryId: undefined,
+                            name: mapping.name ?? category.name.slice(0, 100),
+                          })
+                        }
                         presentation="adaptive"
                         width="100%"
                       />
@@ -464,8 +579,16 @@ export function ActualBudgetTab() {
                           options={preview.existingCategories
                             .filter((item) => item.kind === kind && !item.archived)
                             .map((item) => ({ value: String(item.id), label: item.name }))}
-                          value={mapping.targetCategoryId != null ? String(mapping.targetCategoryId) : undefined}
-                          onChange={(value) => updateCategory(index, { targetCategoryId: value ? Number(value) : undefined })}
+                          value={
+                            mapping.targetCategoryId != null
+                              ? String(mapping.targetCategoryId)
+                              : undefined
+                          }
+                          onChange={(value) =>
+                            updateCategory(index, {
+                              targetCategoryId: value ? Number(value) : undefined,
+                            })
+                          }
                           presentation="adaptive"
                           width="100%"
                         />
@@ -478,23 +601,39 @@ export function ActualBudgetTab() {
           </section>
 
           <section aria-labelledby="actual-samples" className="flex flex-col gap-3">
-            <Heading level={2} id="actual-samples">{t('sync.actual.sampleTransactions')}</Heading>
+            <Heading level={2} id="actual-samples">
+              {t('sync.actual.sampleTransactions')}
+            </Heading>
             <ul className="flex flex-col divide-y divide-border">
               {preview.sampleTransactions.map((transaction) => (
-                <li key={transaction.sourceId} className="flex items-start justify-between gap-3 py-3 first:pt-0 last:pb-0">
+                <li
+                  key={transaction.sourceId}
+                  className="flex items-start justify-between gap-3 py-3 first:pt-0 last:pb-0"
+                >
                   <div className="flex min-w-0 flex-col items-start">
                     <span className="flex flex-wrap items-center gap-2">
                       <Text weight="medium">{transaction.payee || t('sync.actual.noPayee')}</Text>
                       {/* Said once, beside the payee: these rows never count as income or spending. */}
-                      {transaction.kind === 'TRANSFER' && <Badge label={t('sync.actual.transfer')} />}
-                      {transaction.kind === 'STARTING_BALANCE' && <Badge label={t('sync.actual.startingBalance')} />}
+                      {transaction.kind === 'TRANSFER' && (
+                        <Badge label={t('sync.actual.transfer')} />
+                      )}
+                      {transaction.kind === 'STARTING_BALANCE' && (
+                        <Badge label={t('sync.actual.startingBalance')} />
+                      )}
                     </span>
-                    {transaction.notes && <Text type="supporting" color="secondary" display="block">{transaction.notes}</Text>}
+                    {transaction.notes && (
+                      <Text type="supporting" color="secondary" display="block">
+                        {transaction.notes}
+                      </Text>
+                    )}
                     <Text type="supporting" color="secondary" display="block">
-                      {formatDate(transaction.date)} · {accountNames.get(transaction.accountSourceId)}
+                      {formatDate(transaction.date)} ·{' '}
+                      {accountNames.get(transaction.accountSourceId)}
                     </Text>
                   </div>
-                  <Text hasTabularNumbers className="shrink-0">{money.amount(transaction.amount, currency)}</Text>
+                  <Text hasTabularNumbers className="shrink-0">
+                    {money.amount(transaction.amount, currency)}
+                  </Text>
                 </li>
               ))}
             </ul>
@@ -536,15 +675,23 @@ export function ActualBudgetTab() {
           <dl className="flex flex-col divide-y divide-border">
             {RESULT_KEYS.map((key) => (
               <div key={key} className="flex items-baseline justify-between gap-3 py-2 first:pt-0">
-                <dt><Text color="secondary">{t(`sync.actual.${key}`)}</Text></dt>
-                <dd><Text weight="semibold" hasTabularNumbers>{result[key]}</Text></dd>
+                <dt>
+                  <Text color="secondary">{t(`sync.actual.${key}`)}</Text>
+                </dt>
+                <dd>
+                  <Text weight="semibold" hasTabularNumbers>
+                    {result[key]}
+                  </Text>
+                </dd>
               </div>
             ))}
           </dl>
           {/* Information, not an alarm: nothing was changed for these rows. */}
           {result.warnings.map((warning) => (
             <p key={warning.reason} role="status">
-              <Text type="supporting" color="secondary">{warningText(warning)}</Text>
+              <Text type="supporting" color="secondary">
+                {warningText(warning)}
+              </Text>
             </p>
           ))}
           <div>
@@ -560,32 +707,42 @@ export function ActualBudgetTab() {
         title={t('sync.actual.confirmTitle')}
         // What the answer rests on: the warning when the import erases much of a ledger, then the
         // dry run's figures. The rows kept aside and the rules behind it all follow the phrase field.
-        description={plan ? (
-          <>
-            {plan.largeDeletion && (
-              <Banner
-                status="warning"
-                title={t('sync.actual.largeDeletionTitle')}
-                description={t('sync.actual.largeDeletion', { count: plan.transactionsToDelete })}
-              />
-            )}
-            <Text display="block">
-              {t('sync.actual.planSummary', {
-                added: plan.transactionsToAdd,
-                deleted: plan.transactionsToDelete,
-                moved: plan.transactionsToMove,
-              })}
-            </Text>
-          </>
-        ) : ''}
-        details={plan && (
-          <>
-            {plan.warnings.map((warning) => (
-              <Text key={warning.reason} type="supporting" color="secondary" display="block">{warningText(warning)}</Text>
-            ))}
-            <Text type="supporting" color="secondary" display="block">{t('sync.actual.confirmDescription')}</Text>
-          </>
-        )}
+        description={
+          plan ? (
+            <>
+              {plan.largeDeletion && (
+                <Banner
+                  status="warning"
+                  title={t('sync.actual.largeDeletionTitle')}
+                  description={t('sync.actual.largeDeletion', { count: plan.transactionsToDelete })}
+                />
+              )}
+              <Text display="block">
+                {t('sync.actual.planSummary', {
+                  added: plan.transactionsToAdd,
+                  deleted: plan.transactionsToDelete,
+                  moved: plan.transactionsToMove,
+                })}
+              </Text>
+            </>
+          ) : (
+            ''
+          )
+        }
+        details={
+          plan && (
+            <>
+              {plan.warnings.map((warning) => (
+                <Text key={warning.reason} type="supporting" color="secondary" display="block">
+                  {warningText(warning)}
+                </Text>
+              ))}
+              <Text type="supporting" color="secondary" display="block">
+                {t('sync.actual.confirmDescription')}
+              </Text>
+            </>
+          )
+        }
         confirmLabel={t('sync.actual.import')}
         onConfirm={executeImport}
         loading={importMutation.isPending}

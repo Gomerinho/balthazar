@@ -282,9 +282,9 @@ async fn find_session<'e>(
     db: impl crate::db::DbExec<'e>,
     member_id: i64,
 ) -> sqlx::Result<Option<SessionRow>> {
-    crate::db::query_as(
-        "SELECT id, last_synced_at FROM revolut_session WHERE member_id = $1 ORDER BY id LIMIT 1",
-    )
+    crate::db::query_as(crate::db::sql!(
+        "SELECT id, last_synced_at FROM revolut_session WHERE member_id = $1 ORDER BY id LIMIT 1"
+    ))
     .bind(member_id)
     .fetch_optional(db)
     .await
@@ -563,9 +563,9 @@ async fn mark_session_synced(
     let now = state.clock.now();
     match find_session(&mut *conn, member_id).await? {
         Some(session) => {
-            crate::db::query(
-                "UPDATE revolut_session SET last_synced_at = $2, updated_at = $2 WHERE id = $1",
-            )
+            crate::db::query(crate::db::sql!(
+                "UPDATE revolut_session SET last_synced_at = $2, updated_at = $2 WHERE id = $1"
+            ))
             .bind(session.id)
             .bind(now)
             .execute(&mut *conn)
@@ -575,10 +575,10 @@ async fn mark_session_synced(
             if members::find_by_id(&mut *conn, member_id).await?.is_none() {
                 return Err(AppError::NotFound("Family member not found".to_owned()));
             }
-            crate::db::query(
+            crate::db::query(crate::db::sql!(
                 "INSERT INTO revolut_session (member_id, last_synced_at, created_at, updated_at) \
-                 VALUES ($1, $2, $2, $2)",
-            )
+                 VALUES ($1, $2, $2, $2)"
+            ))
             .bind(member_id)
             .bind(now)
             .execute(&mut *conn)
@@ -628,10 +628,10 @@ async fn detach_pockets_of_kept_wallets(
 ) -> sqlx::Result<()> {
     for wallet in accounts::find_all_by_member(&mut *conn, member_id).await? {
         if wallet.is_kept_by_hand() {
-            crate::db::query(
+            crate::db::query(crate::db::sql!(
                 "UPDATE account SET parent_account_id = NULL, updated_at = $3 \
-                 WHERE parent_account_id = $1 AND provider = $2",
-            )
+                 WHERE parent_account_id = $1 AND provider = $2"
+            ))
             .bind(wallet.id)
             .bind(PROVIDER)
             .bind(now)
@@ -839,20 +839,22 @@ async fn ensure_session_row(
     let now = state.clock.now();
     match find_session(&mut *conn, member_id).await? {
         Some(session) => {
-            crate::db::query("UPDATE revolut_session SET updated_at = $2 WHERE id = $1")
-                .bind(session.id)
-                .bind(now)
-                .execute(&mut *conn)
-                .await?;
+            crate::db::query(crate::db::sql!(
+                "UPDATE revolut_session SET updated_at = $2 WHERE id = $1"
+            ))
+            .bind(session.id)
+            .bind(now)
+            .execute(&mut *conn)
+            .await?;
         }
         None => {
             if members::find_by_id(&mut *conn, member_id).await?.is_none() {
                 return Err(AppError::NotFound("Family member not found".to_owned()));
             }
-            crate::db::query(
+            crate::db::query(crate::db::sql!(
                 "INSERT INTO revolut_session (member_id, last_synced_at, created_at, updated_at) \
-                 VALUES ($1, NULL, $2, $2)",
-            )
+                 VALUES ($1, NULL, $2, $2)"
+            ))
             .bind(member_id)
             .bind(now)
             .execute(&mut *conn)
@@ -1151,11 +1153,13 @@ pub async fn disconnect(state: &AppState, member_id: i64) -> AppResult<()> {
         let _write = logins.write.lock().await;
         let webviews = logins.forget_member(member_id);
         if let Some(session) = find_session(&state.db, member_id).await? {
-            crate::db::query("DELETE FROM revolut_session WHERE id = $1 AND member_id = $2")
-                .bind(session.id)
-                .bind(member_id)
-                .execute(&state.db)
-                .await?;
+            crate::db::query(crate::db::sql!(
+                "DELETE FROM revolut_session WHERE id = $1 AND member_id = $2"
+            ))
+            .bind(session.id)
+            .bind(member_id)
+            .execute(&state.db)
+            .await?;
         }
         webviews
     };
@@ -1210,18 +1214,19 @@ pub async fn reconcile_remote_profiles(state: &AppState) -> Option<u64> {
     if !remote_browser_available(state) {
         return None;
     }
-    let members: Vec<i64> = match crate::db::query_scalar("SELECT member_id FROM revolut_session")
-        .fetch_all(&state.db)
-        .await
-    {
-        Ok(members) => members,
-        Err(error) => {
-            tracing::warn!(
-                "Revolut remote profile reconcile skipped, sessions not listed: {error}"
-            );
-            return None;
-        }
-    };
+    let members: Vec<i64> =
+        match crate::db::query_scalar(crate::db::sql!("SELECT member_id FROM revolut_session"))
+            .fetch_all(&state.db)
+            .await
+        {
+            Ok(members) => members,
+            Err(error) => {
+                tracing::warn!(
+                    "Revolut remote profile reconcile skipped, sessions not listed: {error}"
+                );
+                return None;
+            }
+        };
     let keep: Vec<String> = members.into_iter().map(profile_key).collect();
     let http = SidecarHttp::new(state, SERVICE, PROVIDER);
     let body = json!({ "keep": keep });

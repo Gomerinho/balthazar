@@ -130,21 +130,126 @@ const routes: RouteObject[] = [
       </SetupOnly>
     ),
     children: [
-      { index: true, element: <SuspensePage fallback={null}><SetupStepIntro /></SuspensePage> },
-      { path: 'admin', element: <SuspensePage fallback={null}><SetupStepAdmin /></SuspensePage> },
-      { path: 'security', element: <SuspensePage fallback={null}><SetupStepSecurity /></SuspensePage> },
-      { path: 'integrations', element: <SuspensePage fallback={null}><SetupStepIntegrations /></SuspensePage> },
-      { path: 'integrations/enablebanking', element: <SuspensePage fallback={null}><SetupStepEnableBanking /></SuspensePage> },
-      { path: 'integrations/bnp', element: <SuspensePage fallback={null}><SetupStepBnp /></SuspensePage> },
-      { path: 'integrations/boursobank', element: <SuspensePage fallback={null}><SetupStepBoursoBank /></SuspensePage> },
-      { path: 'integrations/boursedirect', element: <SuspensePage fallback={null}><SetupStepBourseDirect /></SuspensePage> },
-      { path: 'integrations/fortuneo', element: <SuspensePage fallback={null}><SetupStepFortuneo /></SuspensePage> },
-      { path: 'integrations/traderepublic', element: <SuspensePage fallback={null}><SetupStepTradeRepublic /></SuspensePage> },
-      { path: 'integrations/lbp', element: <SuspensePage fallback={null}><SetupStepLbp /></SuspensePage> },
-      { path: 'integrations/revolut', element: <SuspensePage fallback={null}><SetupStepRevolut /></SuspensePage> },
-      { path: 'integrations/finary', element: <SuspensePage fallback={null}><SetupStepFinary /></SuspensePage> },
-      { path: 'integrations/crypto', element: <SuspensePage fallback={null}><SetupStepCrypto /></SuspensePage> },
-      { path: 'done', element: <SuspensePage fallback={null}><SetupStepComplete /></SuspensePage> },
+      {
+        index: true,
+        element: (
+          <SuspensePage fallback={null}>
+            <SetupStepIntro />
+          </SuspensePage>
+        ),
+      },
+      {
+        path: 'admin',
+        element: (
+          <SuspensePage fallback={null}>
+            <SetupStepAdmin />
+          </SuspensePage>
+        ),
+      },
+      {
+        path: 'security',
+        element: (
+          <SuspensePage fallback={null}>
+            <SetupStepSecurity />
+          </SuspensePage>
+        ),
+      },
+      {
+        path: 'integrations',
+        element: (
+          <SuspensePage fallback={null}>
+            <SetupStepIntegrations />
+          </SuspensePage>
+        ),
+      },
+      {
+        path: 'integrations/enablebanking',
+        element: (
+          <SuspensePage fallback={null}>
+            <SetupStepEnableBanking />
+          </SuspensePage>
+        ),
+      },
+      {
+        path: 'integrations/bnp',
+        element: (
+          <SuspensePage fallback={null}>
+            <SetupStepBnp />
+          </SuspensePage>
+        ),
+      },
+      {
+        path: 'integrations/boursobank',
+        element: (
+          <SuspensePage fallback={null}>
+            <SetupStepBoursoBank />
+          </SuspensePage>
+        ),
+      },
+      {
+        path: 'integrations/boursedirect',
+        element: (
+          <SuspensePage fallback={null}>
+            <SetupStepBourseDirect />
+          </SuspensePage>
+        ),
+      },
+      {
+        path: 'integrations/fortuneo',
+        element: (
+          <SuspensePage fallback={null}>
+            <SetupStepFortuneo />
+          </SuspensePage>
+        ),
+      },
+      {
+        path: 'integrations/traderepublic',
+        element: (
+          <SuspensePage fallback={null}>
+            <SetupStepTradeRepublic />
+          </SuspensePage>
+        ),
+      },
+      {
+        path: 'integrations/lbp',
+        element: (
+          <SuspensePage fallback={null}>
+            <SetupStepLbp />
+          </SuspensePage>
+        ),
+      },
+      {
+        path: 'integrations/revolut',
+        element: (
+          <SuspensePage fallback={null}>
+            <SetupStepRevolut />
+          </SuspensePage>
+        ),
+      },
+      {
+        path: 'integrations/finary',
+        element: (
+          <SuspensePage fallback={null}>
+            <SetupStepFinary />
+          </SuspensePage>
+        ),
+      },
+      {
+        path: 'integrations/crypto',
+        element: (
+          <SuspensePage fallback={null}>
+            <SetupStepCrypto />
+          </SuspensePage>
+        ),
+      },
+      {
+        path: 'done',
+        element: (
+          <SuspensePage fallback={null}>
+            <SetupStepComplete />
+          </SuspensePage>
+        ),
+      },
     ],
   },
   {
@@ -158,26 +263,113 @@ const routes: RouteObject[] = [
     ),
     children: [
       {
-        // Below the shell, so that a crash leaves the member the menu, and telemetry the time to
-        // report it: its runtime lives in AppLayout and stops with it.
+        // Below the shell, so that a crash leaves the member the menu.
         errorElement: <RouteError inApp />,
         children: [
-          { index: true, element: <SuspensePage><DashboardPage /></SuspensePage> },
-          { path: 'accounts', element: <SuspensePage><AccountsPage /></SuspensePage> },
-          { path: 'accounts/:id', element: <SuspensePage><AccountDetailPage /></SuspensePage> },
-          { path: 'analysis', element: <SuspensePage><AnalysisPage /></SuspensePage> },
-          { path: 'goals', element: <SuspensePage><GoalsPage /></SuspensePage> },
-          { path: 'goals/:id', element: <SuspensePage><GoalDetailPage /></SuspensePage> },
-          { path: 'goals/:id/calendar', element: <SuspensePage><GoalDetailPage initialSection="months" /></SuspensePage> },
+          {
+            index: true,
+            element: (
+              <SuspensePage>
+                <DashboardPage />
+              </SuspensePage>
+            ),
+          },
+          {
+            path: 'accounts',
+            element: (
+              <SuspensePage>
+                <AccountsPage />
+              </SuspensePage>
+            ),
+          },
+          {
+            path: 'accounts/:id',
+            element: (
+              <SuspensePage>
+                <AccountDetailPage />
+              </SuspensePage>
+            ),
+          },
+          {
+            path: 'analysis',
+            element: (
+              <SuspensePage>
+                <AnalysisPage />
+              </SuspensePage>
+            ),
+          },
+          {
+            path: 'goals',
+            element: (
+              <SuspensePage>
+                <GoalsPage />
+              </SuspensePage>
+            ),
+          },
+          {
+            path: 'goals/:id',
+            element: (
+              <SuspensePage>
+                <GoalDetailPage />
+              </SuspensePage>
+            ),
+          },
+          {
+            path: 'goals/:id/calendar',
+            element: (
+              <SuspensePage>
+                <GoalDetailPage initialSection="months" />
+              </SuspensePage>
+            ),
+          },
           {
             path: 'budget',
-            element: <SuspensePage><BudgetLayout /></SuspensePage>,
+            element: (
+              <SuspensePage>
+                <BudgetLayout />
+              </SuspensePage>
+            ),
             children: [
-              { index: true, element: <SuspensePage><BudgetOverviewPage /></SuspensePage> },
-              { path: 'spending/:categoryId', element: <SuspensePage><CategoryDetailPage /></SuspensePage> },
-              { path: 'transactions', element: <SuspensePage><BudgetTransactionsPage /></SuspensePage> },
-              { path: 'subscriptions', element: <SuspensePage><SubscriptionsPage /></SuspensePage> },
-              { path: 'envelopes', element: <SuspensePage><EnvelopesPage /></SuspensePage> },
+              {
+                index: true,
+                element: (
+                  <SuspensePage>
+                    <BudgetOverviewPage />
+                  </SuspensePage>
+                ),
+              },
+              {
+                path: 'spending/:categoryId',
+                element: (
+                  <SuspensePage>
+                    <CategoryDetailPage />
+                  </SuspensePage>
+                ),
+              },
+              {
+                path: 'transactions',
+                element: (
+                  <SuspensePage>
+                    <BudgetTransactionsPage />
+                  </SuspensePage>
+                ),
+              },
+              {
+                path: 'subscriptions',
+                element: (
+                  <SuspensePage>
+                    <SubscriptionsPage />
+                  </SuspensePage>
+                ),
+              },
+              {
+                path: 'envelopes',
+                element: (
+                  <SuspensePage>
+                    <EnvelopesPage />
+                  </SuspensePage>
+                ),
+              },
               // Addresses of the former seven tabs, kept for bookmarks and the links in old release
               // notes: the cash flow joined the month's page, the queue to classify is a filter of
               // the operations, and the budget's settings moved to Settings.
@@ -186,15 +378,73 @@ const routes: RouteObject[] = [
               { path: 'settings', element: <KeepHashRedirect to={BUDGET_SETTINGS_PATH} /> },
             ],
           },
-          { path: 'sync', element: <SuspensePage><SyncPage /></SuspensePage> },
-          { path: 'sync/callback', element: <SuspensePage><SyncPage /></SuspensePage> },
+          {
+            path: 'sync',
+            element: (
+              <SuspensePage>
+                <SyncPage />
+              </SuspensePage>
+            ),
+          },
+          {
+            path: 'sync/callback',
+            element: (
+              <SuspensePage>
+                <SyncPage />
+              </SuspensePage>
+            ),
+          },
           // Louve Invest's OAuth redirect URI (LouveSyncService.CALLBACK_PATH).
-          { path: 'sync/louve/callback', element: <SuspensePage><SyncPage /></SuspensePage> },
-          { path: 'settings', element: <SuspensePage><SettingsPage /></SuspensePage> },
-          { path: 'family', element: <SuspensePage><FamilyDashboardPage /></SuspensePage> },
-          { path: 'settings/family', element: <SuspensePage><FamilySettingsPage /></SuspensePage> },
-          { path: 'settings/contributors', element: <SuspensePage><ContributorsPage /></SuspensePage> },
-          { path: 'admin', element: <SuspensePage><RequireAdmin><AdminPage /></RequireAdmin></SuspensePage> },
+          {
+            path: 'sync/louve/callback',
+            element: (
+              <SuspensePage>
+                <SyncPage />
+              </SuspensePage>
+            ),
+          },
+          {
+            path: 'settings',
+            element: (
+              <SuspensePage>
+                <SettingsPage />
+              </SuspensePage>
+            ),
+          },
+          {
+            path: 'family',
+            element: (
+              <SuspensePage>
+                <FamilyDashboardPage />
+              </SuspensePage>
+            ),
+          },
+          {
+            path: 'settings/family',
+            element: (
+              <SuspensePage>
+                <FamilySettingsPage />
+              </SuspensePage>
+            ),
+          },
+          {
+            path: 'settings/contributors',
+            element: (
+              <SuspensePage>
+                <ContributorsPage />
+              </SuspensePage>
+            ),
+          },
+          {
+            path: 'admin',
+            element: (
+              <SuspensePage>
+                <RequireAdmin>
+                  <AdminPage />
+                </RequireAdmin>
+              </SuspensePage>
+            ),
+          },
         ],
       },
     ],
@@ -210,9 +460,30 @@ const routes: RouteObject[] = [
   {
     element: <ErrorLayout />,
     children: [
-      { path: '/error/403', element: <SuspensePage><ForbiddenPage /></SuspensePage> },
-      { path: '/error/500', element: <SuspensePage><ServerErrorPage /></SuspensePage> },
-      { path: '*', element: <SuspensePage><NotFoundPage /></SuspensePage> },
+      {
+        path: '/error/403',
+        element: (
+          <SuspensePage>
+            <ForbiddenPage />
+          </SuspensePage>
+        ),
+      },
+      {
+        path: '/error/500',
+        element: (
+          <SuspensePage>
+            <ServerErrorPage />
+          </SuspensePage>
+        ),
+      },
+      {
+        path: '*',
+        element: (
+          <SuspensePage>
+            <NotFoundPage />
+          </SuspensePage>
+        ),
+      },
     ],
   },
 ]

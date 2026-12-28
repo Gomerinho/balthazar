@@ -42,18 +42,23 @@ export function EBStep2Credentials({ onNext, onBack }: Props) {
   }, [draft.redirectUri, defaultRedirect, updateEbDraft])
 
   // A pasted ID often carries a space or a line break from the Control Panel: trimmed before the check.
-  const parsed = enableBankingConfigSchema.safeParse({ applicationId: applicationId.trim(), redirectUri })
+  const parsed = enableBankingConfigSchema.safeParse({
+    applicationId: applicationId.trim(),
+    redirectUri,
+  })
   const idError = parsed.success
     ? null
-    : parsed.error.issues.find((issue) => issue.path[0] === 'applicationId')?.message ?? null
+    : (parsed.error.issues.find((issue) => issue.path[0] === 'applicationId')?.message ?? null)
   const showIdError = submitted && idError !== null
   // Empty says what to do; a wrong shape says what shape, so the two read differently.
-  const idMessage = applicationId.trim().length === 0
-    ? t('admin.enableBanking.app.applicationIdRequired')
-    : t(idError ?? 'setup.enablebanking.appIdFormat')
+  const idMessage =
+    applicationId.trim().length === 0
+      ? t('admin.enableBanking.app.applicationIdRequired')
+      : t(idError ?? 'setup.enablebanking.appIdFormat')
   // The address is not typed here but taken from this page's own; a page opened from a file or an
   // app scheme cannot make one, and nothing on this step could fix it, so it says where to go.
-  const redirectInvalid = !parsed.success && parsed.error.issues.some((issue) => issue.path[0] === 'redirectUri')
+  const redirectInvalid =
+    !parsed.success && parsed.error.issues.some((issue) => issue.path[0] === 'redirectUri')
   const showAckError = submitted && !prodAcknowledged
 
   async function submit(event: React.FormEvent) {
@@ -62,7 +67,9 @@ export function EBStep2Credentials({ onNext, onBack }: Props) {
     setServerError(null)
     if (!parsed.success || !prodAcknowledged) {
       // The first field that says what is missing takes the focus, as on every setup form.
-      requestAnimationFrame(() => formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus())
+      requestAnimationFrame(() =>
+        formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus(),
+      )
       return
     }
     const values = { applicationId: applicationId.trim(), redirectUri }
@@ -77,8 +84,15 @@ export function EBStep2Credentials({ onNext, onBack }: Props) {
 
   return (
     <EBSubstepShell current={3} total={5}>
-      <SetupHeader title={t('setup.enablebanking.creds.title')}>{t('setup.enablebanking.creds.body')}</SetupHeader>
-      <form ref={formRef} onSubmit={(event) => void submit(event)} noValidate className="flex flex-col gap-6">
+      <SetupHeader title={t('setup.enablebanking.creds.title')}>
+        {t('setup.enablebanking.creds.body')}
+      </SetupHeader>
+      <form
+        ref={formRef}
+        onSubmit={(event) => void submit(event)}
+        noValidate
+        className="flex flex-col gap-6"
+      >
         <TextInput
           label={t('admin.enableBanking.app.applicationId')}
           description={t('admin.enableBanking.app.applicationIdHint')}
@@ -95,7 +109,11 @@ export function EBStep2Credentials({ onNext, onBack }: Props) {
           label={t('setup.enablebanking.creds.prodAcknowledge')}
           value={prodAcknowledged}
           onChange={setProdAcknowledged}
-          status={showAckError ? { type: 'error', message: t('setup.enablebanking.creds.prodAcknowledgeRequired') } : undefined}
+          status={
+            showAckError
+              ? { type: 'error', message: t('setup.enablebanking.creds.prodAcknowledgeRequired') }
+              : undefined
+          }
         />
         {submitted && redirectInvalid && (
           <Banner
@@ -106,11 +124,21 @@ export function EBStep2Credentials({ onNext, onBack }: Props) {
           />
         )}
         {serverError && (
-          <Banner status="error" role="alert" title={t('setup.enablebanking.creds.saveFailed')} description={serverError} />
+          <Banner
+            status="error"
+            role="alert"
+            title={t('setup.enablebanking.creds.saveFailed')}
+            description={serverError}
+          />
         )}
         <EBStepActions>
           <Button label={t('setup.enablebanking.back')} variant="secondary" onClick={onBack} />
-          <Button type="submit" label={t('setup.enablebanking.continue')} variant="primary" isLoading={writeConfig.isPending} />
+          <Button
+            type="submit"
+            label={t('setup.enablebanking.continue')}
+            variant="primary"
+            isLoading={writeConfig.isPending}
+          />
         </EBStepActions>
       </form>
     </EBSubstepShell>

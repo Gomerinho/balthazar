@@ -24,7 +24,7 @@ export function MfaEnrollDialog({
 }) {
   return (
     <SecurityDialog open={open} onOpenChange={onOpenChange}>
-      {controls => <MfaEnrollForm {...controls} close={() => onOpenChange(false)} />}
+      {(controls) => <MfaEnrollForm {...controls} close={() => onOpenChange(false)} />}
     </SecurityDialog>
   )
 }
@@ -100,7 +100,12 @@ function MfaEnrollForm({ close, locked, setLocked }: RecoveryCodeControls & { cl
   }
 
   const cancel = (
-    <Button label={t('common.cancel')} variant="secondary" onClick={close} className="picsou-touch-hit" />
+    <Button
+      label={t('common.cancel')}
+      variant="secondary"
+      onClick={close}
+      className="picsou-touch-hit"
+    />
   )
   const STEPS = {
     1: {
@@ -126,7 +131,12 @@ function MfaEnrollForm({ close, locked, setLocked }: RecoveryCodeControls & { cl
       actions: (
         <>
           {cancel}
-          <Button type="submit" label={t('settings.mfaNext')} variant="primary" className="picsou-touch-hit" />
+          <Button
+            type="submit"
+            label={t('settings.mfaNext')}
+            variant="primary"
+            className="picsou-touch-hit"
+          />
         </>
       ),
     },
@@ -189,8 +199,10 @@ function MfaEnrollForm({ close, locked, setLocked }: RecoveryCodeControls & { cl
               />
             </div>
             <div className="flex flex-col gap-1.5">
-              <Text type="supporting" color="secondary">{t('settings.mfaEnrollSecretManual')}</Text>
-              <code className="block w-full break-all rounded-md border border-border bg-muted/40 p-2 text-center font-mono text-sm">
+              <Text type="supporting" color="secondary">
+                {t('settings.mfaEnrollSecretManual')}
+              </Text>
+              <code className="block w-full rounded-md border border-border bg-muted/40 p-2 text-center font-mono text-sm break-all">
                 {secret}
               </code>
             </div>

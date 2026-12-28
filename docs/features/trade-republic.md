@@ -29,7 +29,7 @@ The phone number is kept, inside the encrypted session state only (not in `encry
 
 Failures keep the code the sidecar declared, restricted to `SidecarBank.TRADE_REPUBLIC`'s list: `INVALID_CREDENTIALS`, `INVALID_OTP`, `APP_VALIDATION_TIMEOUT`, `APP_VALIDATION_CANCELLED`, `AUTH_ATTEMPT_EXPIRED`, `SESSION_EXPIRED`, `INVALID_SESSION_STATE`, `RATE_LIMITED`, `UPSTREAM_FORMAT_CHANGED`, `INVALID_DATA`, `UPSTREAM_UNAVAILABLE`, `INTERNAL_ERROR`. A code outside the list, and a timeout, become `UPSTREAM_UNAVAILABLE`. A bare 401 means `INVALID_CREDENTIALS` on `/initiate`, `INVALID_OTP` on `/complete` and `SESSION_EXPIRED` on `/session`; a bare 410 means `AUTH_ATTEMPT_EXPIRED`.
 
-`POST /api/tr/auth/complete` blocks for as long as the confirmation takes. Tomcat has no response timeout (see [Docker deployment](./docker-deployment.md)), so only the 150 s backend wait bounds it; a reverse proxy in front of Picsou needs a read timeout above 150 s on this path, like the CIC login.
+`POST /api/tr/auth/complete` blocks for as long as the confirmation takes. Tomcat has no response timeout (see [Docker deployment](../deployment.md)), so only the 150 s backend wait bounds it; a reverse proxy in front of Picsou needs a read timeout above 150 s on this path, like the CIC login.
 
 Frontend auth state deliberately separates initiation failures from verification
 failures:
@@ -268,7 +268,7 @@ RUN pip install --no-cache-dir -r /opt/sidecar-base/requirements-chromium.txt \
 
 Without rule 2, Playwright installs to `/root/.cache/ms-playwright/`, which the `trauth` user cannot read → every `/initiate` call throws an unhandled exception → FastAPI returns 500 with no useful error message.
 
-`docker/docker-compose.yml` and `docker/compose.sqlite.yml` both build `services/tr-auth/Dockerfile` behind the `tr` / `all-connectors` Compose profiles and forward `APP_SIDECAR_API_KEY`. Because Trade Republic requires headless Chromium, `APP_NATIVE_SIDECARS=true` (the default in `docker/compose.sqlite.yml`) does **not** cover it: SQLite Docker deployments must enable the `tr` (or `all-connectors`) profile and set `APP_SIDECAR_API_KEY`. The sidecar refuses to start without it and answers every route except `/health` with a 401 `Picsou-Sidecar-Key` challenge unless the backend presents it; see [docker-deployment.md](./docker-deployment.md#sidecar-shared-secret--app_sidecar_api_key).
+`docker/docker-compose.yml` and `docker/compose.sqlite.yml` both build `services/tr-auth/Dockerfile` behind the `tr` / `all-connectors` Compose profiles and forward `APP_SIDECAR_API_KEY`. Because Trade Republic requires headless Chromium, `APP_NATIVE_SIDECARS=true` (the default in `docker/compose.sqlite.yml`) does **not** cover it: SQLite Docker deployments must enable the `tr` (or `all-connectors`) profile and set `APP_SIDECAR_API_KEY`. The sidecar refuses to start without it and answers every route except `/health` with a 401 `Picsou-Sidecar-Key` challenge unless the backend presents it; see [docker-deployment.md](../deployment.md).
 
 ## Gotchas / Pitfalls
 
@@ -325,4 +325,4 @@ Without rule 2, Playwright installs to `/root/.cache/ms-playwright/`, which the 
 - Related ADR: [Ports and adapters](../decisions/2026-01-01-ports-and-adapters.md)
 - Related ADR: [tr-auth as isolated sidecar with Chromium-only image](../decisions/2026-04-25-tr-auth-sidecar-slim-image.md)
 - Related feature: [Encryption at rest](./encryption-at-rest.md)
-- Related feature: [Docker deployment](./docker-deployment.md)
+- Related feature: [Docker deployment](../deployment.md)

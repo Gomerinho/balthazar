@@ -398,14 +398,14 @@ async fn load_metadata<'e>(
     db: impl DbExec<'e>,
     account_id: i64,
 ) -> sqlx::Result<Option<FullMetadata>> {
-    crate::db::query_as::<FullMetadata>(
+    crate::db::query_as::<FullMetadata>(crate::db::sql!(
         "SELECT id, member_id, account_id, purchase_price, agency_fees, notary_fees, works_cost, \
          property_type, address, postal_code, city, country, insee_code, latitude, longitude, \
          surface_area, land_area, construction_year, rooms, bathrooms, floor_number, floors_total, \
          has_elevator, garage_count, parking_count, has_garden, has_terrace, has_balcony, \
          energy_class, valuation_mode \
-         FROM real_estate_metadata WHERE account_id = $1",
-    )
+         FROM real_estate_metadata WHERE account_id = $1"
+    ))
     .bind(account_id)
     .fetch_optional(db)
     .await
@@ -616,7 +616,7 @@ async fn estimate_for(
     if let Some(geo) = &geocode_update {
         persist_geocode(&mut tx.as_handle(), &metadata, geo, now).await?;
     }
-    crate::db::query(
+    crate::db::query(crate::db::sql!(
         "INSERT INTO property_valuation \
          (account_id, member_id, valued_at, estimated_value, low_value, high_value, price_per_sqm, \
           provider, confidence, sample_size, source_year, method_detail, created_at, updated_at) \
@@ -631,8 +631,8 @@ async fn estimate_for(
            sample_size = EXCLUDED.sample_size, \
            source_year = EXCLUDED.source_year, \
            method_detail = EXCLUDED.method_detail, \
-           updated_at = EXCLUDED.updated_at",
-    )
+           updated_at = EXCLUDED.updated_at"
+    ))
     .bind(account.id)
     .bind(metadata.member_id)
     .bind(today)
@@ -658,12 +658,14 @@ async fn estimate_for(
     if mode == ValuationMode::Estimated
         && let Some(mut valued) = accounts::find_by_id(&mut tx, account.id).await?
     {
-        crate::db::query("UPDATE account SET current_balance = $2, updated_at = $3 WHERE id = $1")
-            .bind(account.id)
-            .bind(final_value)
-            .bind(now)
-            .execute(&mut tx)
-            .await?;
+        crate::db::query(crate::db::sql!(
+            "UPDATE account SET current_balance = $2, updated_at = $3 WHERE id = $1"
+        ))
+        .bind(account.id)
+        .bind(final_value)
+        .bind(now)
+        .execute(&mut tx)
+        .await?;
         valued.current_balance = final_value;
         valuation::refresh_today_point(&mut tx.as_handle(), prices, &valued, today).await?;
         applied_to_balance = true;
@@ -741,11 +743,13 @@ async fn with_cost_basis_floor(
         "Property {} has no valuation yet; seeding its value from the cost basis {cost_basis}",
         account.id
     );
-    crate::db::query("UPDATE account SET current_balance = $2 WHERE id = $1")
-        .bind(account.id)
-        .bind(cost_basis)
-        .execute(&mut *conn)
-        .await?;
+    crate::db::query(crate::db::sql!(
+        "UPDATE account SET current_balance = $2 WHERE id = $1"
+    ))
+    .bind(account.id)
+    .bind(cost_basis)
+    .execute(&mut *conn)
+    .await?;
     account.current_balance = cost_basis;
     let today = state.clock.today();
     valuation::refresh_today_point(conn, &*state.ledger.prices, &account, today).await?;
@@ -758,12 +762,12 @@ async fn persist_geocode(
     geo: &GeocodePersist,
     now: chrono::DateTime<chrono::Utc>,
 ) -> sqlx::Result<()> {
-    crate::db::query(
+    crate::db::query(crate::db::sql!(
         "UPDATE real_estate_metadata SET \
            insee_code = $2, latitude = $3, longitude = $4, ban_id = $5, \
            geocode_score = $6, geocoded_at = $7, postal_code = $8, city = $9, updated_at = $7 \
-         WHERE id = $1",
-    )
+         WHERE id = $1"
+    ))
     .bind(m.id)
     .bind(&m.insee_code)
     .bind(m.latitude)

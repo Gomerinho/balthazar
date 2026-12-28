@@ -13,12 +13,7 @@ let leavingSince = -Infinity
  * hashed chunk filenames on disk (WebKit/Safari, Chromium, Firefox, Vite preload).
  */
 export function isChunkLoadError(err: unknown): boolean {
-  const msg =
-    err instanceof Error
-      ? err.message
-      : typeof err === 'string'
-        ? err
-        : ''
+  const msg = err instanceof Error ? err.message : typeof err === 'string' ? err : ''
   const lower = msg.toLowerCase()
   return (
     lower.includes('importing a module script failed') ||
@@ -35,9 +30,7 @@ export function isChunkLoadError(err: unknown): boolean {
  * own chunk loads while a nested one keeps failing would reload forever (#1402). Time does, so that a tab
  * left open recovers from the next update too.
  */
-export function reloadOnceOnChunkError(
-  reload: () => void = () => window.location.reload(),
-): boolean {
+function reloadOnceOnChunkError(reload: () => void = () => window.location.reload()): boolean {
   try {
     const now = Date.now()
     if (now - Number(window.sessionStorage.getItem(RELOAD_KEY)) < RELOAD_AGAIN_MS) return false
@@ -66,7 +59,7 @@ export function retryChunkError(error: unknown): boolean {
  * Drop-in `React.lazy` wrapper that triggers a clean single reload when a lazy chunk vanished after an
  * app/SPA update, before the failure reaches the crash screen.
  */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any -- matches React.lazy's own generic signature (ComponentType<any>)
+// oxlint-disable-next-line typescript/no-explicit-any -- matches React.lazy's own generic signature (ComponentType<any>)
 export function lazyWithRetry<T extends ComponentType<any>>(
   factory: () => Promise<{ default: T }>,
 ) {
@@ -88,9 +81,7 @@ export function lazyWithRetry<T extends ComponentType<any>>(
  * `vite:preloadError` listener trigger an unprompted page reload on offline/stale-chunk failures.
  * The mounted page or `lazyWithRetry` still handles the rejection on real navigations.
  */
-export async function runSpeculativePrefetch<T>(
-  loader: () => Promise<T>,
-): Promise<T> {
+export async function runSpeculativePrefetch<T>(loader: () => Promise<T>): Promise<T> {
   speculativePrefetchCount += 1
   try {
     return await loader()

@@ -1,7 +1,7 @@
 import { capitalizeFirst } from './utils'
 
 /** The keys {@link formatBankLabel} words a synthesized title with, so it follows the interface language. */
-export type BankLabelKey =
+type BankLabelKey =
   | 'budget.recurring.labels.transferFrom'
   | 'budget.recurring.labels.transferIncoming'
   | 'budget.recurring.labels.transferOutgoing'
@@ -17,7 +17,11 @@ export interface FormattedBankLabel {
  * Strip SEPA mandate identifiers, creditor IDs, UUIDs, and parenthesized IBANs from raw bank
  * recurring labels so users see readable names instead of raw banking strings.
  */
-export function formatBankLabel(raw: string, locale: string, t: LabelTranslator): FormattedBankLabel {
+export function formatBankLabel(
+  raw: string,
+  locale: string,
+  t: LabelTranslator,
+): FormattedBankLabel {
   const trimmed = raw.trim()
   if (!trimmed) return { title: raw, detail: null }
 
@@ -63,10 +67,16 @@ export function formatBankLabel(raw: string, locale: string, t: LabelTranslator)
     const incoming = cleaned.match(/^Incoming\s+Transfer\s+From\s+(.+)$/i)
     const outgoing = cleaned.match(/^Outgoing\s+Transfer\s+(?:To|For)\s+(.+)$/i)
     if (incoming) {
-      return { title: t('budget.recurring.labels.transferIncoming', { name: incoming[1]!.trim() }), detail: null }
+      return {
+        title: t('budget.recurring.labels.transferIncoming', { name: incoming[1]!.trim() }),
+        detail: null,
+      }
     }
     if (outgoing) {
-      return { title: t('budget.recurring.labels.transferOutgoing', { name: outgoing[1]!.trim() }), detail: null }
+      return {
+        title: t('budget.recurring.labels.transferOutgoing', { name: outgoing[1]!.trim() }),
+        detail: null,
+      }
     }
   }
 

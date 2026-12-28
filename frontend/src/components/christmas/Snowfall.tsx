@@ -6,15 +6,18 @@ import type { CSSProperties } from 'react'
  */
 const SCATTERS = [
   {
-    small: 'M204 101l0.6 0.9M119 93l1 0.6M54 85l1.4 0.3M153 14l1 0.6M233 247l0.8 -1M67 22l0.6 0.9M272 94l1.6 -0.5',
+    small:
+      'M204 101l0.6 0.9M119 93l1 0.6M54 85l1.4 0.3M153 14l1 0.6M233 247l0.8 -1M67 22l0.6 0.9M272 94l1.6 -0.5',
     large: 'M163 263l0.8 -1M88 175l0.3 1.2M285 195l1.4 0.3M169 181l1.4 0.3',
   },
   {
-    small: 'M148 109l1.6 -0.5M55 261l1 0.6M86 81l0.6 0.9M174 253l0.6 0.9M251 266l0.3 1.2M77 141l0.3 1.2M125 208l0.6 0.9',
+    small:
+      'M148 109l1.6 -0.5M55 261l1 0.6M86 81l0.6 0.9M174 253l0.6 0.9M251 266l0.3 1.2M77 141l0.3 1.2M125 208l0.6 0.9',
     large: 'M214 42l0.3 1.2M248 193l1.4 0.3M27 49l1.4 0.3M16 142l0.3 1.2',
   },
   {
-    small: 'M203 198l1.4 0.3M171 12l0.3 1.2M254 244l1 0.6M42 94l0.8 -1M126 72l0.8 -1M279 117l0.3 1.2M236 76l1.6 -0.5',
+    small:
+      'M203 198l1.4 0.3M171 12l0.3 1.2M254 244l1 0.6M42 94l0.8 -1M126 72l0.8 -1M279 117l0.3 1.2M236 76l1.6 -0.5',
     large: 'M20 258l1.6 -0.5M138 240l0.3 1.2M75 233l1.6 -0.5M165 129l1.4 0.3',
   },
 ]
@@ -57,15 +60,17 @@ export function Snowfall() {
         <div
           key={index}
           className={index < PHONE_DRIFTS ? undefined : 'max-md:hidden'}
-          style={{
-            left: `${drift.left}%`,
-            width: drift.size,
-            height: drift.size,
-            opacity: drift.size < 300 ? 0.65 : 1,
-            '--snow-fall': `${drift.fall}s`,
-            '--snow-delay': `${-drift.fall * drift.phase}s`,
-            '--snow-sway': `${drift.sway}px`,
-          } as CSSProperties}
+          style={
+            {
+              left: `${drift.left}%`,
+              width: drift.size,
+              height: drift.size,
+              opacity: drift.size < 300 ? 0.65 : 1,
+              '--snow-fall': `${drift.fall}s`,
+              '--snow-delay': `${-drift.fall * drift.phase}s`,
+              '--snow-sway': `${drift.sway}px`,
+            } as CSSProperties
+          }
         >
           <svg viewBox="0 0 300 300" className="size-full">
             <path d={SCATTERS[drift.scatter].small} strokeWidth={3} />

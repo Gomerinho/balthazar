@@ -35,7 +35,10 @@ export type HoldingRange = '24H' | '7D' | '1M' | '3M' | 'YTD' | '1Y' | 'ALL'
 const RANGES: readonly HoldingRange[] = ['24H', '7D', '1M', '3M', 'YTD', '1Y', 'ALL']
 
 /** The account types whose reconstructed history follows a price alias (#1034). */
-const PRICE_ALIAS_ACCOUNT_TYPES: ReadonlySet<PortfolioLine['accountType']> = new Set(['PEA', 'COMPTE_TITRES'])
+const PRICE_ALIAS_ACCOUNT_TYPES: ReadonlySet<PortfolioLine['accountType']> = new Set([
+  'PEA',
+  'COMPTE_TITRES',
+])
 
 /** Months of daily quotes to ask for: a month covers the week, a year the year to date. */
 function monthsFor(range: HoldingRange, now: Date): number {
@@ -50,12 +53,18 @@ function monthsFor(range: HoldingRange, now: Date): number {
 function rangeStart(range: HoldingRange, now: Date): Date | null {
   const [y, m, d] = [now.getFullYear(), now.getMonth(), now.getDate()]
   switch (range) {
-    case '7D': return new Date(y, m, d - 7)
-    case '1M': return new Date(y, m - 1, d)
-    case '3M': return new Date(y, m - 3, d)
-    case 'YTD': return new Date(y, 0, 1)
-    case '1Y': return new Date(y - 1, m, d)
-    default: return null
+    case '7D':
+      return new Date(y, m, d - 7)
+    case '1M':
+      return new Date(y, m - 1, d)
+    case '3M':
+      return new Date(y, m - 3, d)
+    case 'YTD':
+      return new Date(y, 0, 1)
+    case '1Y':
+      return new Date(y - 1, m, d)
+    default:
+      return null
   }
 }
 
@@ -105,7 +114,12 @@ export function HoldingDetailSheet({ line, onClose, now: nowProp }: HoldingDetai
     [shown],
   )
   // The security's kind, one of its facts; the same query feeds the composition below.
-  const { data: insight } = useSecurityInsight(shown?.ticker ?? null, shown?.name ?? null, line != null, priceLine)
+  const { data: insight } = useSecurityInsight(
+    shown?.ticker ?? null,
+    shown?.name ?? null,
+    line != null,
+    priceLine,
+  )
 
   const is24H = range === '24H'
   const { data: rawHistory, isLoading } = usePriceHistory(
@@ -124,7 +138,7 @@ export function HoldingDetailSheet({ line, onClose, now: nowProp }: HoldingDetai
 
   const shownHistory = useMemo(() => {
     if (!rawHistory) return null
-    const start = is24H ? null : rangeStart(range, now)?.getTime() ?? null
+    const start = is24H ? null : (rangeStart(range, now)?.getTime() ?? null)
     return rawHistory
       .map((p) => ({ t: toDate(p.date).getTime(), price: p.priceEur, followed: p.followed }))
       .filter((p) => start == null || p.t >= start)
@@ -136,17 +150,18 @@ export function HoldingDetailSheet({ line, onClose, now: nowProp }: HoldingDetai
 
   const points = useMemo((): ValuePoint[] | null => {
     if (!shownHistory) return null
-    return shownHistory
-      .map((p) => ({
-        t: p.t,
-        total: mode === 'holding' ? p.price * quantity : p.price,
-        ...(invested != null ? { plan: invested } : {}),
-      }))
+    return shownHistory.map((p) => ({
+      t: p.t,
+      total: mode === 'holding' ? p.price * quantity : p.price,
+      ...(invested != null ? { plan: invested } : {}),
+    }))
   }, [shownHistory, mode, quantity, invested])
 
   // The headline can come from sync, and even the curve can switch from a followed
   // instrument to the line's own quote. Comparing different sources invents a return.
-  const comparable = shownHistory && shownHistory.length >= 2 &&
+  const comparable =
+    shownHistory &&
+    shownHistory.length >= 2 &&
     shownHistory[0].followed === shownHistory[shownHistory.length - 1].followed
   const first = comparable && points ? points[0].total : null
   const last = comparable && points ? points[points.length - 1].total : null
@@ -160,7 +175,9 @@ export function HoldingDetailSheet({ line, onClose, now: nowProp }: HoldingDetai
   // Seven periods in words do not fit a phone's row: there, the short marks of a stock app
   // ("1M", "1A"), each segment as wide as its mark.
   const rangeLabel = (r: HoldingRange) =>
-    r === 'YTD' ? String(now.getFullYear()) : t(isPhone ? `holdings.rangesShort.${r}` : `holdings.ranges.${r}`)
+    r === 'YTD'
+      ? String(now.getFullYear())
+      : t(isPhone ? `holdings.rangesShort.${r}` : `holdings.ranges.${r}`)
 
   return (
     <>
@@ -168,9 +185,11 @@ export function HoldingDetailSheet({ line, onClose, now: nowProp }: HoldingDetai
         isOpen={line != null}
         onClose={onClose}
         title={shown?.name ?? ''}
-        subtitle={shown
-          ? [shown.ticker, t(accountTypeLabelKey(shown.accountType))].filter(Boolean).join(' · ')
-          : undefined}
+        subtitle={
+          shown
+            ? [shown.ticker, t(accountTypeLabelKey(shown.accountType))].filter(Boolean).join(' · ')
+            : undefined
+        }
         width={560}
       >
         {shown && (
@@ -197,12 +216,20 @@ export function HoldingDetailSheet({ line, onClose, now: nowProp }: HoldingDetai
                   />
                 )}
                 <div className="flex min-w-0 flex-col gap-1">
-                  <Text type="label" color="secondary">{valueLabel}</Text>
-                  <Text type="display-3" weight="semibold" hasTabularNumbers>{money.amount(headline)}</Text>
+                  <Text type="label" color="secondary">
+                    {valueLabel}
+                  </Text>
+                  <Text type="display-3" weight="semibold" hasTabularNumbers>
+                    {money.amount(headline)}
+                  </Text>
                 </div>
               </div>
               {delta != null && (
-                <PeriodChange delta={delta} share={share} period={t(`holdings.periodChange.${range}`)} />
+                <PeriodChange
+                  delta={delta}
+                  share={share}
+                  period={t(`holdings.periodChange.${range}`)}
+                />
               )}
               <SegmentedControl
                 label={t('dashboard.period')}
@@ -212,14 +239,21 @@ export function HoldingDetailSheet({ line, onClose, now: nowProp }: HoldingDetai
                 layout="fill"
               >
                 {RANGES.map((r) => (
-                  <SegmentedControlItem key={r} value={r} label={rangeLabel(r)} className={isPhone ? 'flex-auto' : undefined} />
+                  <SegmentedControlItem
+                    key={r}
+                    value={r}
+                    label={rangeLabel(r)}
+                    className={isPhone ? 'flex-auto' : undefined}
+                  />
                 ))}
               </SegmentedControl>
               {isLoading || points == null ? (
                 <Skeleton height={220} />
               ) : points.length < 2 ? (
                 <div className="flex h-[220px] items-center justify-center">
-                  <Text color="secondary">{t(is24H ? 'dashboard.marketsClosed' : 'dashboard.noHistoryForRange')}</Text>
+                  <Text color="secondary">
+                    {t(is24H ? 'dashboard.marketsClosed' : 'dashboard.noHistoryForRange')}
+                  </Text>
                 </div>
               ) : (
                 <ValueChart
@@ -229,64 +263,119 @@ export function HoldingDetailSheet({ line, onClose, now: nowProp }: HoldingDetai
                 />
               )}
               {followed && points != null && points.length >= 2 && (
-                <Text type="supporting" color="secondary">{t('holdings.followedPrice', { target: followed })}</Text>
+                <Text type="supporting" color="secondary">
+                  {t('holdings.followedPrice', { target: followed })}
+                </Text>
               )}
             </div>
 
             <FactTable>
-              <FactRow label={t('holdings.quantity')} value={<><span className="tabular-nums">{money.quantity(formatQuantity(shown.quantity))}</span></>} />
-              <FactRow label={t('holdings.capitalInvested')} value={shown.costBasisEur != null ? (
-                  <span className="flex flex-col">
-                    <span className="tabular-nums">{money.amount(shown.costBasisEur)}</span>
-                    {shown.averageBuyIn != null && (
-                      <Text type="supporting" color="secondary" hasTabularNumbers>
-                        {money.amount(shown.averageBuyIn)} {t('holdings.perShare')}
-                      </Text>
-                    )}
-                  </span>
-                ) : '–'} />
+              <FactRow
+                label={t('holdings.quantity')}
+                value={
+                  <>
+                    <span className="tabular-nums">
+                      {money.quantity(formatQuantity(shown.quantity))}
+                    </span>
+                  </>
+                }
+              />
+              <FactRow
+                label={t('holdings.capitalInvested')}
+                value={
+                  shown.costBasisEur != null ? (
+                    <span className="flex flex-col">
+                      <span className="tabular-nums">{money.amount(shown.costBasisEur)}</span>
+                      {shown.averageBuyIn != null && (
+                        <Text type="supporting" color="secondary" hasTabularNumbers>
+                          {money.amount(shown.averageBuyIn)} {t('holdings.perShare')}
+                        </Text>
+                      )}
+                    </span>
+                  ) : (
+                    '–'
+                  )
+                }
+              />
               {/* Since the money went in, not over the period: named, and apart from the change
                   under the figure. Its share goes under it, as the price per share goes under
                   what went in. */}
               {shown.pnlEur != null && (
-                <FactRow label={t('accounts.unrealisedGain')} value={<><span className={cn('flex flex-col tabular-nums', signedAmountClass(shown.pnlEur))}>
-                    <span>{shown.pnlEur > 0 ? '+' : ''}{money.amount(shown.pnlEur)}</span>
-                    {shown.pnlPercent != null && (
-                      <span className="text-sm">{formatPercent(shown.pnlPercent, { signed: true })}</span>
-                    )}
-                  </span></>} />
+                <FactRow
+                  label={t('accounts.unrealisedGain')}
+                  value={
+                    <>
+                      <span
+                        className={cn(
+                          'flex flex-col tabular-nums',
+                          signedAmountClass(shown.pnlEur),
+                        )}
+                      >
+                        <span>
+                          {shown.pnlEur > 0 ? '+' : ''}
+                          {money.amount(shown.pnlEur)}
+                        </span>
+                        {shown.pnlPercent != null && (
+                          <span className="text-sm">
+                            {formatPercent(shown.pnlPercent, { signed: true })}
+                          </span>
+                        )}
+                      </span>
+                    </>
+                  }
+                />
               )}
-              <FactRow label={t('holdings.account')} value={canNavigateToAccount && accountPath ? (
-                  <Link
-                    to={accountPath}
-                    state={buildBackState(location)}
-                    onClick={onClose}
-                    className="text-primary underline-offset-4 hover:underline"
-                  >
-                    {shown.accountName}
-                  </Link>
-                ) : shown.accountName} />
+              <FactRow
+                label={t('holdings.account')}
+                value={
+                  canNavigateToAccount && accountPath ? (
+                    <Link
+                      to={accountPath}
+                      state={buildBackState(location)}
+                      onClick={onClose}
+                      className="text-primary underline-offset-4 hover:underline"
+                    >
+                      {shown.accountName}
+                    </Link>
+                  ) : (
+                    shown.accountName
+                  )
+                }
+              />
               {insight?.assetType && insight.assetType !== 'UNKNOWN' && (
                 <FactRow
                   label={t('holdings.kind')}
-                  value={insight.followed
-                    ? t('holdings.kindFollowed', {
-                        kind: t(`holdings.insight.assetTypes.${insight.assetType}`),
-                        target: insight.followed,
-                      })
-                    : t(`holdings.insight.assetTypes.${insight.assetType}`)}
+                  value={
+                    insight.followed
+                      ? t('holdings.kindFollowed', {
+                          kind: t(`holdings.insight.assetTypes.${insight.assetType}`),
+                          target: insight.followed,
+                        })
+                      : t(`holdings.insight.assetTypes.${insight.assetType}`)
+                  }
                 />
               )}
-              <FactRow label={t('holdings.lastUpdated')} value={shown.priceUpdatedAt ? formatDate(shown.priceUpdatedAt) : '–'} />
+              <FactRow
+                label={t('holdings.lastUpdated')}
+                value={shown.priceUpdatedAt ? formatDate(shown.priceUpdatedAt) : '–'}
+              />
             </FactTable>
 
-            <HoldingInsightSection ticker={shown.ticker} name={shown.name} open={line != null} line={priceLine} />
+            <HoldingInsightSection
+              ticker={shown.ticker}
+              name={shown.name}
+              open={line != null}
+              line={priceLine}
+            />
 
             {/* Two corrections a member rarely needs, folded away: the price a line without a
                 quote of its own follows, and how the security is classified. */}
             {shown.ticker && (
               <div className="border-t border-border pt-2">
-                <Collapsible trigger={<Text weight="semibold">{t('holdings.advanced')}</Text>} defaultIsOpen={false}>
+                <Collapsible
+                  trigger={<Text weight="semibold">{t('holdings.advanced')}</Text>}
+                  defaultIsOpen={false}
+                >
                   <div className="flex flex-col gap-5 pt-2">
                     {/* Only the history of synced PEA and securities accounts reads a price alias yet. */}
                     {PRICE_ALIAS_ACCOUNT_TYPES.has(shown.accountType) && (

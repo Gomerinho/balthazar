@@ -9,7 +9,12 @@ import { CryptoWalletForm } from '@/components/sync/CryptoWalletForm'
 import { CryptoExchangeForm } from '@/components/sync/CryptoExchangeForm'
 import { InstitutionSearch } from '@/components/sync/InstitutionSearch'
 import { ConnectorErrorCard } from '@/components/sync/ConnectorDiagnostic'
-import { ConnectorNote, ConnectorSection, ConnectorStatus, ConnectorWaiting } from '@/components/sync/ConnectorControls'
+import {
+  ConnectorNote,
+  ConnectorSection,
+  ConnectorStatus,
+  ConnectorWaiting,
+} from '@/components/sync/ConnectorControls'
 import { extractTypedErrorCode } from '@/lib/connector-report'
 import { getErrorDetail, formatApiError } from '@/lib/errors'
 import { isHttpUrl } from '@/lib/utils'
@@ -35,13 +40,7 @@ import { useRevolutDiscovery, useRevolutWebview } from '@/features/sync/use-revo
 import { RevolutSelectionCard } from '@/components/sync/RevolutSelectionCard'
 import { RemoteLoginDialog } from '@/components/sync/RemoteLoginDialog'
 import { revolutPhaseLabel } from '@/features/sync/revolut-phase'
-import {
-  ArrowLeft,
-  CheckCircle,
-  ArrowsClockwise,
-  Bank,
-} from '@phosphor-icons/react'
-
+import { ArrowLeft, CheckCircle, ArrowsClockwise, Bank } from '@phosphor-icons/react'
 
 // ---------------------------------------------------------------------------
 // Shared: Back button + Success state
@@ -52,12 +51,18 @@ export function BackButton({ onClick }: { onClick: () => void }) {
   return (
     // Pulled left by its own inset, so the arrow lines up with the content under it.
     <div className="-ml-2 self-start">
-      <Button label={t('common.back')} variant="ghost" size="sm" icon={<Icon icon={ArrowLeft} />} onClick={onClick} />
+      <Button
+        label={t('common.back')}
+        variant="ghost"
+        size="sm"
+        icon={<Icon icon={ArrowLeft} />}
+        onClick={onClick}
+      />
     </div>
   )
 }
 
-export function SuccessState({ message }: { message: string }) {
+function SuccessState({ message }: { message: string }) {
   return (
     <div className="flex flex-col items-center gap-3 py-10 text-center">
       <CheckCircle className="size-8 text-[var(--color-text-success)]" />
@@ -106,10 +111,7 @@ export function BankWizard({ initialQuery, institution, onInstitution, onBack }:
           window.location.href = data.authLink
         },
         onError: (err: unknown) => {
-          setError(
-            formatApiError(err, t, 'sync.banks.initiateError'),
-            extractTypedErrorCode(err),
-          )
+          setError(formatApiError(err, t, 'sync.banks.initiateError'), extractTypedErrorCode(err))
         },
       },
     )
@@ -126,7 +128,12 @@ export function BankWizard({ initialQuery, institution, onInstitution, onBack }:
       />
       <div className="flex flex-col gap-4">
         {error && (
-          <ConnectorErrorCard message={error} code={errorCode} connectorId="enable-banking" onRetry={() => setError(null)} />
+          <ConnectorErrorCard
+            message={error}
+            code={errorCode}
+            connectorId="enable-banking"
+            onRetry={() => setError(null)}
+          />
         )}
         {institution && (
           <AuthorizeBank
@@ -150,13 +157,23 @@ export function BankWizard({ initialQuery, institution, onInstitution, onBack }:
 }
 
 /** The "allow access" step: where the member is going and what Picsou will read, before they go. */
-function AuthorizeBank({ name, pending, onContinue }: { name: string; pending: boolean; onContinue: () => void }) {
+function AuthorizeBank({
+  name,
+  pending,
+  onContinue,
+}: {
+  name: string
+  pending: boolean
+  onContinue: () => void
+}) {
   const { t } = useTranslation()
   return (
     <div className="flex flex-col gap-3">
       <Heading level={3}>{t('addAccount.authorize.title', { bank: name })}</Heading>
       <Text>{t('addAccount.authorize.redirect', { bank: name })}</Text>
-      <Text type="supporting" color="secondary">{t('addAccount.authorize.scope')}</Text>
+      <Text type="supporting" color="secondary">
+        {t('addAccount.authorize.scope')}
+      </Text>
       <div className="mt-2 flex justify-end">
         <Button
           label={t('addAccount.authorize.continue', { bank: name })}
@@ -201,7 +218,13 @@ export function WalletWizard({ onDone, onBack }: { onDone: () => void; onBack: (
 // Wizard: Trade Republic
 // ---------------------------------------------------------------------------
 
-export function TradeRepublicWizard({ onDone, onBack }: { onDone: () => void; onBack: () => void }) {
+export function TradeRepublicWizard({
+  onDone,
+  onBack,
+}: {
+  onDone: () => void
+  onBack: () => void
+}) {
   return (
     <>
       <BackButton onClick={onBack} />
@@ -223,10 +246,11 @@ export function RevolutWizard({ onDone, onBack }: { onDone: () => void; onBack: 
   const { data: status, isLoading: statusLoading } = useRevolutStatus()
   const confirmSync = useConfirmRevolutSync()
 
-  const { errorMsg, errorCode, setErrorMsg, isSyncing, progress, attachDiscovery } = useRevolutDiscovery({
-    onStart: () => setResultReady(false),
-    onFinished: () => setResultReady(true),
-  })
+  const { errorMsg, errorCode, setErrorMsg, isSyncing, progress, attachDiscovery } =
+    useRevolutDiscovery({
+      onStart: () => setResultReady(false),
+      onFinished: () => setResultReady(true),
+    })
 
   const {
     webviewState,
@@ -261,7 +285,10 @@ export function RevolutWizard({ onDone, onBack }: { onDone: () => void; onBack: 
   // Once signed in (FETCHING) the accounts are read in the background: the fetching state
   // replaces the remote view.
   const showRemoteView =
-    webviewInProgress && webviewState !== 'FETCHING' && webviewRemoteView && webviewProcessId !== null
+    webviewInProgress &&
+    webviewState !== 'FETCHING' &&
+    webviewRemoteView &&
+    webviewProcessId !== null
 
   // Add-account is purely additive: only offer accounts not already imported.
   const newAccounts = (progress.data?.discovered ?? []).filter((d) => !d.alreadyImported)
@@ -280,7 +307,12 @@ export function RevolutWizard({ onDone, onBack }: { onDone: () => void; onBack: 
       <BackButton onClick={onBack} />
       <div className="flex flex-col gap-4">
         {errorMsg && (
-          <ConnectorErrorCard message={errorMsg} code={errorCode} connectorId="revolut" onRetry={() => setErrorMsg(null)} />
+          <ConnectorErrorCard
+            message={errorMsg}
+            code={errorCode}
+            connectorId="revolut"
+            onRetry={() => setErrorMsg(null)}
+          />
         )}
 
         {showRemoteView && (
@@ -295,11 +327,22 @@ export function RevolutWizard({ onDone, onBack }: { onDone: () => void; onBack: 
         {/* Signing in without the remote view: Revolut waits on the member, Picsou on Revolut. */}
         {webviewInProgress && !showRemoteView && (
           <ConnectorWaiting
-            title={webviewState === 'FETCHING' ? t('sync.revolut.webview.fetching') : t('sync.revolut.webview.waiting')}
+            title={
+              webviewState === 'FETCHING'
+                ? t('sync.revolut.webview.fetching')
+                : t('sync.revolut.webview.waiting')
+            }
             hint={webviewState === 'WAITING' ? t('sync.revolut.webview.waitingHint') : undefined}
-            action={webviewState === 'WAITING' && (
-              <Button label={t('common.cancel')} variant="secondary" size="sm" onClick={cancelWebview} />
-            )}
+            action={
+              webviewState === 'WAITING' && (
+                <Button
+                  label={t('common.cancel')}
+                  variant="secondary"
+                  size="sm"
+                  onClick={cancelWebview}
+                />
+              )
+            }
           />
         )}
 
@@ -316,15 +359,21 @@ export function RevolutWizard({ onDone, onBack }: { onDone: () => void; onBack: 
         {/* Which way in (the sign-in button or the notice) is only known
             once the status is in: the notice drawn meanwhile would flash before the button. */}
         {!resultReady && !webviewInProgress && statusLoading && (
-          <Text type="supporting" color="secondary">{t('common.loading')}</Text>
+          <Text type="supporting" color="secondary">
+            {t('common.loading')}
+          </Text>
         )}
 
-        {!resultReady && !webviewInProgress && !statusLoading && (
-          webviewSupported ? (
+        {!resultReady &&
+          !webviewInProgress &&
+          !statusLoading &&
+          (webviewSupported ? (
             <ConnectorSection>
               <Text color="secondary">{t('sync.revolut.webview.hint')}</Text>
               <Button
-                label={webviewStarting ? t('sync.revolut.syncing') : t('sync.revolut.webview.connect')}
+                label={
+                  webviewStarting ? t('sync.revolut.syncing') : t('sync.revolut.webview.connect')
+                }
                 icon={<Icon icon={Bank} />}
                 variant="primary"
                 width="100%"
@@ -335,8 +384,7 @@ export function RevolutWizard({ onDone, onBack }: { onDone: () => void; onBack: 
             </ConnectorSection>
           ) : (
             <ConnectorNote>{t('sync.revolut.unavailable')}</ConnectorNote>
-          )
-        )}
+          ))}
       </div>
     </>
   )
@@ -357,7 +405,8 @@ export function FinaryWizard({ onDone, onBack }: { onDone: () => void; onBack: (
   const wizard = useFinaryImport({
     errorMessage: (err) => formatApiError(err, t, 'common.retry'),
   })
-  const { step, previewData, mappings, importResult, loading, error, totpRequired, totpCode } = wizard
+  const { step, previewData, mappings, importResult, loading, error, totpRequired, totpCode } =
+    wizard
 
   function handleLogin(credentials: { email: string; password: string }) {
     wizard.setLoading(true)
@@ -399,7 +448,11 @@ export function FinaryWizard({ onDone, onBack }: { onDone: () => void; onBack: (
 
         {/* Signed in or not is only known once the status is in: the form drawn meanwhile would
             flash before the sync button. */}
-        {step === 1 && statusLoading && <Text type="supporting" color="secondary">{t('common.loading')}</Text>}
+        {step === 1 && statusLoading && (
+          <Text type="supporting" color="secondary">
+            {t('common.loading')}
+          </Text>
+        )}
 
         {step === 1 && !statusLoading && (
           <ConnectorSection>
@@ -409,7 +462,9 @@ export function FinaryWizard({ onDone, onBack }: { onDone: () => void; onBack: (
               <>
                 {/* The same head as the Finary page: a bare address would not say it is signed in. */}
                 <ConnectorStatus connected activeLabel={t('sync.finary.connected')}>
-                  {connectionStatus?.maskedEmail && <ConnectorNote>{connectionStatus.maskedEmail}</ConnectorNote>}
+                  {connectionStatus?.maskedEmail && (
+                    <ConnectorNote>{connectionStatus.maskedEmail}</ConnectorNote>
+                  )}
                 </ConnectorStatus>
                 {/* Once Finary asks for a code, Validate is the sync: one primary action. */}
                 {totpRequired ? (
@@ -444,7 +499,7 @@ export function FinaryWizard({ onDone, onBack }: { onDone: () => void; onBack: (
             mappings={mappings}
             loading={loading}
             hasSkipAll={wizard.hasSkipAll}
-          hasIncomplete={wizard.hasIncomplete}
+            hasIncomplete={wizard.hasIncomplete}
             onBack={wizard.backToStart}
             onImport={wizard.importMapped}
             onActionChange={wizard.setMappingAction}

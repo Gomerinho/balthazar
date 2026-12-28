@@ -451,9 +451,9 @@ impl PriceService {
         // never miss a day's snapshot, while keeping steady-state polls write-free.
         if !cached_hits.is_empty() {
             let cached_tickers: Vec<String> = cached_hits.keys().cloned().collect();
-            match crate::db::query_scalar::<String>(
-                "SELECT ticker FROM price_snapshot WHERE date = $1 AND ticker = ANY($2)",
-            )
+            match crate::db::query_scalar::<String>(crate::db::sql!(
+                "SELECT ticker FROM price_snapshot WHERE date = $1 AND ticker = ANY($2)"
+            ))
             .bind(today)
             .bind(&cached_tickers)
             .fetch_all(&self.db)
@@ -824,10 +824,10 @@ async fn upsert_snapshot(
 ) -> sqlx::Result<()> {
     // One atomic statement: a concurrent refresh or backfill writing the same (ticker, date)
     // can no longer fail the second writer on uk_price_snapshot_ticker_date.
-    crate::db::query(
+    crate::db::query(crate::db::sql!(
         "INSERT INTO price_snapshot (ticker, date, price_eur, created_at) VALUES ($1, $2, $3, $4) \
-         ON CONFLICT (ticker, date) DO UPDATE SET price_eur = EXCLUDED.price_eur",
-    )
+         ON CONFLICT (ticker, date) DO UPDATE SET price_eur = EXCLUDED.price_eur"
+    ))
     .bind(ticker)
     .bind(date)
     .bind(price)
@@ -844,10 +844,10 @@ async fn insert_snapshot_if_absent(
     price: Decimal,
     now: DateTime<Utc>,
 ) -> sqlx::Result<bool> {
-    let inserted = crate::db::query(
+    let inserted = crate::db::query(crate::db::sql!(
         "INSERT INTO price_snapshot (ticker, date, price_eur, created_at) VALUES ($1, $2, $3, $4) \
-         ON CONFLICT (ticker, date) DO NOTHING",
-    )
+         ON CONFLICT (ticker, date) DO NOTHING"
+    ))
     .bind(ticker)
     .bind(date)
     .bind(price)

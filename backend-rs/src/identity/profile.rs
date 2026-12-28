@@ -151,9 +151,9 @@ fn respond(p: Profile, today: NaiveDate) -> ProfileResponse {
 /// The member's stored profile, or an empty one; reading never creates a row.
 pub async fn profile_for(state: &AppState, member_id: i64) -> Result<Profile, sqlx::Error> {
     let row: Option<ProfileRow> = crate::db::query_as(
-        "SELECT birth_date, marginal_tax_rate, household_status, tax_household_parts, dependents, \
+        crate::db::sql!("SELECT birth_date, marginal_tax_rate, household_status, tax_household_parts, dependents, \
          annual_gross_income, monthly_net_before_tax, withholding_tax_rate, monthly_savings_capacity, \
-         target_retirement_age, risk_profile FROM member_profile WHERE member_id = $1",
+         target_retirement_age, risk_profile FROM member_profile WHERE member_id = $1"),
     )
     .bind(member_id)
     .fetch_optional(&state.db)
@@ -263,16 +263,17 @@ pub async fn replace(
     body.value.validate(today, &mut errors);
     errors.into_result()?;
     let p = body.value;
-    let member_exists: bool =
-        crate::db::query_scalar("SELECT EXISTS (SELECT 1 FROM family_member WHERE id = $1)")
-            .bind(auth.member_id)
-            .fetch_one(&state.db)
-            .await?;
+    let member_exists: bool = crate::db::query_scalar(crate::db::sql!(
+        "SELECT EXISTS (SELECT 1 FROM family_member WHERE id = $1)"
+    ))
+    .bind(auth.member_id)
+    .fetch_one(&state.db)
+    .await?;
     if !member_exists {
         return Err(AppError::BadRequest("Unknown member".into()));
     }
     crate::db::query(
-        "INSERT INTO member_profile (member_id, birth_date, marginal_tax_rate, household_status, tax_household_parts, \
+        crate::db::sql!("INSERT INTO member_profile (member_id, birth_date, marginal_tax_rate, household_status, tax_household_parts, \
          dependents, annual_gross_income, monthly_net_before_tax, withholding_tax_rate, monthly_savings_capacity, \
          target_retirement_age, risk_profile, created_at, updated_at) \
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $13) \
@@ -282,7 +283,7 @@ pub async fn replace(
          annual_gross_income = EXCLUDED.annual_gross_income, monthly_net_before_tax = EXCLUDED.monthly_net_before_tax, \
          withholding_tax_rate = EXCLUDED.withholding_tax_rate, monthly_savings_capacity = EXCLUDED.monthly_savings_capacity, \
          target_retirement_age = EXCLUDED.target_retirement_age, risk_profile = EXCLUDED.risk_profile, \
-         updated_at = EXCLUDED.updated_at",
+         updated_at = EXCLUDED.updated_at"),
     )
     .bind(auth.member_id)
     .bind(p.birth_date)

@@ -7,11 +7,7 @@ import { Icon } from '@astryxdesign/core/Icon'
 import { List, ListItem } from '@astryxdesign/core/List'
 import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { Text } from '@astryxdesign/core/Text'
-import {
-  useCryptoWallets,
-  useRemoveCryptoWallet,
-  useSyncCryptoWallet,
-} from '@/features/sync/hooks'
+import { useCryptoWallets, useRemoveCryptoWallet, useSyncCryptoWallet } from '@/features/sync/hooks'
 import { CHAIN_NAMES } from '@/features/sync/crypto-names'
 import { formatDate } from '@/lib/utils'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
@@ -52,9 +48,7 @@ export function CryptoWalletTab() {
   }
 
   if (error) {
-    return (
-      <ErrorState messageOnly message={extractErrorMessage(error)} onRetry={() => refetch()} />
-    )
+    return <ErrorState messageOnly message={extractErrorMessage(error)} onRetry={() => refetch()} />
   }
 
   return (
@@ -83,10 +77,12 @@ export function CryptoWalletTab() {
 
       <Card padding={5}>
         {!wallets || wallets.length === 0 ? (
-          <Text type="supporting" color="secondary">{t('sync.wallets.noWallets')}</Text>
+          <Text type="supporting" color="secondary">
+            {t('sync.wallets.noWallets')}
+          </Text>
         ) : (
           <List density="compact" edge="outset" hasDividers>
-            {wallets.map(wallet => {
+            {wallets.map((wallet) => {
               const chain = CHAIN_NAMES[wallet.chain] ?? wallet.chain
               const details = [
                 // Without a label of its own the row is named by its network, said once.
@@ -95,7 +91,9 @@ export function CryptoWalletTab() {
                 wallet.lastSyncedAt
                   ? `${t('common.labelColon', { label: t('sync.wallets.lastSync') })} ${formatDate(wallet.lastSyncedAt)}`
                   : null,
-              ].filter(Boolean).join(' · ')
+              ]
+                .filter(Boolean)
+                .join(' · ')
               // Both conditions are required: `variables` holds the last-synced id and survives
               // until reset, so isError alone would mark every row.
               const syncFailed = syncMutation.isError && syncMutation.variables === wallet.id
@@ -152,7 +150,7 @@ export function CryptoWalletTab() {
         open={removingId != null}
         // ConfirmDialog renders `error` and stays open; per its contract the parent owns
         // clearing it, so reset on close or a stale failure greets the next deletion.
-        onOpenChange={open => {
+        onOpenChange={(open) => {
           if (!open) {
             setRemovingId(null)
             removeMutation.reset()

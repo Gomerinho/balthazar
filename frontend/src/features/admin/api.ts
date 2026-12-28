@@ -1,5 +1,5 @@
 import { api } from '@/lib/api-client'
-import type { AiCallLogPage, TelemetrySettings } from '@/types/api'
+import type { AiCallLogPage } from '@/types/api'
 
 export interface AdminSecuritySettings {
   allowedOrigins: string[]
@@ -24,7 +24,7 @@ export interface EnableBankingKeypairResponse {
 }
 
 export interface AdminAiSettings {
-  provider: string   // 'none' | 'anthropic' | 'openai' | 'gemini' | 'mistral' | 'openrouter' | 'ollama' | 'custom'
+  provider: string // 'none' | 'anthropic' | 'openai' | 'gemini' | 'mistral' | 'openrouter' | 'ollama' | 'custom'
   model: string
   baseUrl: string
   apiKeyPresent: boolean
@@ -67,61 +67,60 @@ export interface AdminSettings {
   enableBanking: AdminEnableBankingSettings
   integrations: Record<string, boolean>
   ai: AdminAiSettings
-  telemetry: TelemetrySettings
   syncSchedule: AdminSyncScheduleSettings
 }
 
 export const adminApi = {
-  getSettings: () =>
-    api.get<AdminSettings>('/admin/settings').then(r => r.data),
+  getSettings: () => api.get<AdminSettings>('/admin/settings').then((r) => r.data),
 
   updateSecurity: (body: AdminSecuritySettings) =>
-    api.put<void>('/admin/settings/security', body).then(r => r.data),
+    api.put<void>('/admin/settings/security', body).then((r) => r.data),
 
   updateSyncSchedule: (times: string[]) =>
-    api.put<void>('/admin/settings/sync-schedule', { times }).then(r => r.data),
+    api.put<void>('/admin/settings/sync-schedule', { times }).then((r) => r.data),
 
   updateEnableBanking: (body: AdminEnableBankingCredentials) =>
-    api.put<void>('/admin/settings/enablebanking', body).then(r => r.data),
+    api.put<void>('/admin/settings/enablebanking', body).then((r) => r.data),
 
   generateEnableBankingKeyPair: () =>
-    api.post<EnableBankingKeypairResponse>('/admin/settings/enablebanking/keypair')
-      .then(r => r.data),
+    api
+      .post<EnableBankingKeypairResponse>('/admin/settings/enablebanking/keypair')
+      .then((r) => r.data),
 
   importEnableBankingPrivateKey: (privatePem: string) =>
-    api.post<EnableBankingKeypairResponse>('/admin/settings/enablebanking/keypair/import', { privatePem })
-      .then(r => r.data),
+    api
+      .post<EnableBankingKeypairResponse>('/admin/settings/enablebanking/keypair/import', {
+        privatePem,
+      })
+      .then((r) => r.data),
 
   reloadCorsFromEnv: () =>
-    api.post<{ allowedOrigins: string[] }>('/admin/settings/cors/reload-from-env')
-      .then(r => r.data),
+    api
+      .post<{ allowedOrigins: string[] }>('/admin/settings/cors/reload-from-env')
+      .then((r) => r.data),
 
-  updateAi: (body: AdminAiRequest) =>
-    api.put<void>('/admin/settings/ai', body).then(r => r.data),
-
-  updateTelemetry: (enabled: boolean) =>
-    api.put<void>('/admin/settings/telemetry', { enabled }).then(r => r.data),
+  updateAi: (body: AdminAiRequest) => api.put<void>('/admin/settings/ai', body).then((r) => r.data),
 
   testAi: (body: AdminAiRequest) =>
-    api.post<AiTestResult>('/admin/settings/ai/test', body).then(r => r.data),
+    api.post<AiTestResult>('/admin/settings/ai/test', body).then((r) => r.data),
 
   listAiModels: (body: AdminAiModelsRequest) =>
-    api.post<AiModelsResult>('/admin/settings/ai/models', body).then(r => r.data),
+    api.post<AiModelsResult>('/admin/settings/ai/models', body).then((r) => r.data),
 
   listAiCalls: (limit: number, offset: number) =>
-    api.get<AiCallLogPage>('/admin/ai-calls', { params: { limit, offset } }).then(r => r.data),
+    api.get<AiCallLogPage>('/admin/ai-calls', { params: { limit, offset } }).then((r) => r.data),
 
   getInstanceStatus: () =>
-    api.get<InstanceStatus>('/admin/instance-status', { skipGlobalErrorRedirect: true }).then(r => r.data),
+    api
+      .get<InstanceStatus>('/admin/instance-status', { skipGlobalErrorRedirect: true })
+      .then((r) => r.data),
 
-  getEbCallLog: () =>
-    api.get<EbCallEntry[]>('/admin/enablebanking/call-log').then(r => r.data),
+  getEbCallLog: () => api.get<EbCallEntry[]>('/admin/enablebanking/call-log').then((r) => r.data),
 
-  clearEbCallLog: () =>
-    api.delete<void>('/admin/enablebanking/call-log').then(r => r.data),
+  clearEbCallLog: () => api.delete<void>('/admin/enablebanking/call-log').then((r) => r.data),
 }
 
-export type SidecarIssueCode = 'SIDECAR_UNREACHABLE' | 'SIDECAR_OUTDATED'
+type SidecarIssueCode = 'SIDECAR_UNREACHABLE' | 'SIDECAR_OUTDATED'
 
 export interface InstanceStatusIssue {
   code: SidecarIssueCode
@@ -129,7 +128,7 @@ export interface InstanceStatusIssue {
   expectedBase: string | null
 }
 
-export interface InstanceStatusUpdate {
+interface InstanceStatusUpdate {
   latestVersion: string
   releaseUrl: string
 }

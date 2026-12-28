@@ -85,7 +85,8 @@ export function EBStep3Keypair({ onNext, onBack }: Props) {
   function makeKey() {
     setTriedWithoutKey(false)
     generate.mutate(undefined, {
-      onSuccess: (data) => updateEbDraft({ keyPair: { mode: 'generate', publicKeyPem: data.publicKeyPem } }),
+      onSuccess: (data) =>
+        updateEbDraft({ keyPair: { mode: 'generate', publicKeyPem: data.publicKeyPem } }),
     })
   }
 
@@ -97,11 +98,14 @@ export function EBStep3Keypair({ onNext, onBack }: Props) {
     onNext()
   }
 
-  const fileStatus = fileError ?? (triedWithoutKey ? t('setup.enablebanking.keypair.required') : null)
+  const fileStatus =
+    fileError ?? (triedWithoutKey ? t('setup.enablebanking.keypair.required') : null)
 
   return (
     <EBSubstepShell current={4} total={5}>
-      <SetupHeader title={t('admin.enableBanking.key.title')}>{t('admin.enableBanking.key.description')}</SetupHeader>
+      <SetupHeader title={t('admin.enableBanking.key.title')}>
+        {t('admin.enableBanking.key.description')}
+      </SetupHeader>
 
       {keyPair?.mode === 'import' && (
         <Banner
@@ -159,7 +163,9 @@ export function EBStep3Keypair({ onNext, onBack }: Props) {
           <div className="flex flex-col items-start gap-3 border-t border-border pt-5">
             <div className="flex flex-col gap-1">
               <Text weight="medium">{t('admin.enableBanking.key.serverTitle')}</Text>
-              <Text type="supporting" color="secondary">{t('admin.enableBanking.key.serverBody')}</Text>
+              <Text type="supporting" color="secondary">
+                {t('admin.enableBanking.key.serverBody')}
+              </Text>
             </div>
             {keyPair?.mode === 'generate' ? (
               <EnableBankingPublicKey pem={keyPair.publicKeyPem} />
@@ -186,9 +192,18 @@ export function EBStep3Keypair({ onNext, onBack }: Props) {
       </Collapsible>
 
       <EBStepActions>
-        <Button label={t('setup.enablebanking.back')} variant="secondary" isDisabled={pending} onClick={onBack} />
         <Button
-          label={t(keyPair?.mode === 'generate' ? 'setup.enablebanking.keypair.uploadedCta' : 'setup.enablebanking.continue')}
+          label={t('setup.enablebanking.back')}
+          variant="secondary"
+          isDisabled={pending}
+          onClick={onBack}
+        />
+        <Button
+          label={t(
+            keyPair?.mode === 'generate'
+              ? 'setup.enablebanking.keypair.uploadedCta'
+              : 'setup.enablebanking.continue',
+          )}
           variant="primary"
           isLoading={pending}
           onClick={proceed}

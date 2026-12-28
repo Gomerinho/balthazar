@@ -18,15 +18,32 @@ interface RemovePasswordDialogProps {
 }
 
 /** Turns the password sign-in off once the member confirmed who they are, then asks once more. */
-export function RemovePasswordDialog({ open, onOpenChange, resumed, providerName }: RemovePasswordDialogProps) {
+export function RemovePasswordDialog({
+  open,
+  onOpenChange,
+  resumed,
+  providerName,
+}: RemovePasswordDialogProps) {
   return (
     <SecurityDialog open={open} onOpenChange={onOpenChange}>
-      <RemovePasswordSteps resumed={resumed} providerName={providerName} onDone={() => onOpenChange(false)} />
+      <RemovePasswordSteps
+        resumed={resumed}
+        providerName={providerName}
+        onDone={() => onOpenChange(false)}
+      />
     </SecurityDialog>
   )
 }
 
-function RemovePasswordSteps({ resumed, providerName, onDone }: { resumed: boolean; providerName: string; onDone: () => void }) {
+function RemovePasswordSteps({
+  resumed,
+  providerName,
+  onDone,
+}: {
+  resumed: boolean
+  providerName: string
+  onDone: () => void
+}) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const removePassword = useRemovePassword()
@@ -40,7 +57,14 @@ function RemovePasswordSteps({ resumed, providerName, onDone }: { resumed: boole
   }
 
   if (!confirmed) {
-    return <ReauthPanel {...frame} action="remove-password" expired={expired} onConfirmed={() => setConfirmed(true)} />
+    return (
+      <ReauthPanel
+        {...frame}
+        action="remove-password"
+        expired={expired}
+        onConfirmed={() => setConfirmed(true)}
+      />
+    )
   }
 
   const handleConfirm = async () => {
@@ -66,7 +90,12 @@ function RemovePasswordSteps({ resumed, providerName, onDone }: { resumed: boole
       error={error}
       footer={
         <DialogActions>
-          <Button label={t('common.cancel')} variant="secondary" onClick={onDone} className="picsou-touch-hit" />
+          <Button
+            label={t('common.cancel')}
+            variant="secondary"
+            onClick={onDone}
+            className="picsou-touch-hit"
+          />
           <Button
             label={t('settings.signInMethods.turnOffShort')}
             variant="destructive"

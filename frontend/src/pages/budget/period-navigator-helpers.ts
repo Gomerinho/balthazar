@@ -60,7 +60,9 @@ export function yearRange(iso: string): { from: string; to: string } {
 export function monthLabel(iso: string, locale: string): string {
   const [y, m] = iso.split('-').map(Number)
   return capitalizeFirst(
-    new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(y, m - 1, 1))),
+    new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(
+      new Date(Date.UTC(y, m - 1, 1)),
+    ),
     locale,
   )
 }

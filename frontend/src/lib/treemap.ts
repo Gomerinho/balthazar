@@ -43,7 +43,11 @@ function worstRatio(areas: number[], side: number): number {
  *
  * Items worth nothing take no tile.
  */
-export function squarify<T>(items: T[], valueOf: (item: T) => number, aspect = 1): TreemapRect<T>[] {
+export function squarify<T>(
+  items: T[],
+  valueOf: (item: T) => number,
+  aspect = 1,
+): TreemapRect<T>[] {
   const sorted = [...items].filter((i) => valueOf(i) > 0).sort((a, b) => valueOf(b) - valueOf(a))
   const total = sorted.reduce((s, i) => s + valueOf(i), 0)
   if (sorted.length === 0 || total <= 0 || !(aspect > 0)) return []

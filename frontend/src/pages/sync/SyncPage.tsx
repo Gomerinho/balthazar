@@ -1,4 +1,11 @@
-import { Suspense, useEffect, useMemo, useState, type ComponentType, type LazyExoticComponent } from 'react'
+import {
+  Suspense,
+  useEffect,
+  useMemo,
+  useState,
+  type ComponentType,
+  type LazyExoticComponent,
+} from 'react'
 import { useTranslation } from 'react-i18next'
 import { useLocation, useNavigate, useSearchParams } from 'react-router'
 import { Card } from '@astryxdesign/core/Card'
@@ -23,22 +30,36 @@ import {
 const BANK_CALLBACK_PATH = '/sync/callback'
 const LOUVE_CALLBACK_PATH = '/sync/louve/callback'
 
-const BankSyncTab = lazyWithRetry(() => import('./BankSyncTab').then((m) => ({ default: m.BankSyncTab })))
+const BankSyncTab = lazyWithRetry(() =>
+  import('./BankSyncTab').then((m) => ({ default: m.BankSyncTab })),
+)
 
 /** Every connector's panel but the banks one, which takes a prop. A new id fails to type-check until it has one. */
 const PANELS: Record<Exclude<SyncConnectorId, 'banks'>, LazyExoticComponent<ComponentType>> = {
-  exchanges: lazyWithRetry(() => import('./CryptoExchangeTab').then((m) => ({ default: m.CryptoExchangeTab }))),
-  wallets: lazyWithRetry(() => import('./CryptoWalletTab').then((m) => ({ default: m.CryptoWalletTab }))),
-  tr: lazyWithRetry(() => import('./TradeRepublicTab').then((m) => ({ default: m.TradeRepublicTab }))),
+  exchanges: lazyWithRetry(() =>
+    import('./CryptoExchangeTab').then((m) => ({ default: m.CryptoExchangeTab })),
+  ),
+  wallets: lazyWithRetry(() =>
+    import('./CryptoWalletTab').then((m) => ({ default: m.CryptoWalletTab })),
+  ),
+  tr: lazyWithRetry(() =>
+    import('./TradeRepublicTab').then((m) => ({ default: m.TradeRepublicTab })),
+  ),
   revolut: lazyWithRetry(() => import('./RevolutTab').then((m) => ({ default: m.RevolutTab }))),
   ibkr: lazyWithRetry(() => import('./IbkrTab').then((m) => ({ default: m.IbkrTab }))),
-  simplefin: lazyWithRetry(() => import('./SimplefinTab').then((m) => ({ default: m.SimplefinTab }))),
+  simplefin: lazyWithRetry(() =>
+    import('./SimplefinTab').then((m) => ({ default: m.SimplefinTab })),
+  ),
   yomoni: lazyWithRetry(() => import('./YomoniTab').then((m) => ({ default: m.YomoniTab }))),
   wise: lazyWithRetry(() => import('./WiseTab').then((m) => ({ default: m.WiseTab }))),
   finary: lazyWithRetry(() => import('./FinaryTab').then((m) => ({ default: m.FinaryTab }))),
   homebank: lazyWithRetry(() => import('./HomeBankTab').then((m) => ({ default: m.HomeBankTab }))),
-  'bourse-direct': lazyWithRetry(() => import('./BourseDirectTab').then((m) => ({ default: m.BourseDirectTab }))),
-  visibility: lazyWithRetry(() => import('./AccountsVisibilityTab').then((m) => ({ default: m.AccountsVisibilityTab }))),
+  'bourse-direct': lazyWithRetry(() =>
+    import('./BourseDirectTab').then((m) => ({ default: m.BourseDirectTab })),
+  ),
+  visibility: lazyWithRetry(() =>
+    import('./AccountsVisibilityTab').then((m) => ({ default: m.AccountsVisibilityTab })),
+  ),
   degiro: lazyWithRetry(() => import('./DegiroTab').then((m) => ({ default: m.DegiroTab }))),
   amundi: lazyWithRetry(() => import('./AmundiTab').then((m) => ({ default: m.AmundiTab }))),
   cmes: lazyWithRetry(() => import('./CmesTab').then((m) => ({ default: m.CmesTab }))),
@@ -47,15 +68,23 @@ const PANELS: Record<Exclude<SyncConnectorId, 'banks'>, LazyExoticComponent<Comp
   amex: lazyWithRetry(() => import('./AmexTab').then((m) => ({ default: m.AmexTab }))),
   corum: lazyWithRetry(() => import('./CorumTab').then((m) => ({ default: m.CorumTab }))),
   sofidy: lazyWithRetry(() => import('./SofidyTab').then((m) => ({ default: m.SofidyTab }))),
-  'premiere-brique': lazyWithRetry(() => import('./PremiereBriqueTab').then((m) => ({ default: m.PremiereBriqueTab }))),
+  'premiere-brique': lazyWithRetry(() =>
+    import('./PremiereBriqueTab').then((m) => ({ default: m.PremiereBriqueTab })),
+  ),
   louve: lazyWithRetry(() => import('./LouveTab').then((m) => ({ default: m.LouveTab }))),
   bourso: lazyWithRetry(() => import('./BoursoTab').then((m) => ({ default: m.BoursoTab }))),
-  'caisse-epargne': lazyWithRetry(() => import('./CaisseEpargneTab').then((m) => ({ default: m.CaisseEpargneTab }))),
-  'banque-populaire': lazyWithRetry(() => import('./BanquePopulaireTab').then((m) => ({ default: m.BanquePopulaireTab }))),
+  'caisse-epargne': lazyWithRetry(() =>
+    import('./CaisseEpargneTab').then((m) => ({ default: m.CaisseEpargneTab })),
+  ),
+  'banque-populaire': lazyWithRetry(() =>
+    import('./BanquePopulaireTab').then((m) => ({ default: m.BanquePopulaireTab })),
+  ),
   lbp: lazyWithRetry(() => import('./LbpTab').then((m) => ({ default: m.LbpTab }))),
   bnp: lazyWithRetry(() => import('./BnpTab').then((m) => ({ default: m.BnpTab }))),
   fortuneo: lazyWithRetry(() => import('./FortuneoTab').then((m) => ({ default: m.FortuneoTab }))),
-  actual: lazyWithRetry(() => import('./ActualBudgetTab').then((m) => ({ default: m.ActualBudgetTab }))),
+  actual: lazyWithRetry(() =>
+    import('./ActualBudgetTab').then((m) => ({ default: m.ActualBudgetTab })),
+  ),
 }
 
 /**
@@ -64,9 +93,32 @@ const PANELS: Record<Exclude<SyncConnectorId, 'banks'>, LazyExoticComponent<Comp
  * dialog, and keeps a form's width. The other pages are lists that bring their own cards.
  */
 const SIGN_IN_PANELS = new Set<SyncConnectorId>([
-  'actual', 'amex', 'amundi', 'banque-populaire', 'bnp', 'bourse-direct', 'bourso', 'caisse-epargne', 'cic', 'cmes',
-  'corum', 'degiro', 'finary', 'fortuneo', 'homebank', 'ibkr', 'lbp', 'louve', 'natixis', 'premiere-brique', 'revolut',
-  'simplefin', 'sofidy', 'tr', 'wise', 'yomoni',
+  'actual',
+  'amex',
+  'amundi',
+  'banque-populaire',
+  'bnp',
+  'bourse-direct',
+  'bourso',
+  'caisse-epargne',
+  'cic',
+  'cmes',
+  'corum',
+  'degiro',
+  'finary',
+  'fortuneo',
+  'homebank',
+  'ibkr',
+  'lbp',
+  'louve',
+  'natixis',
+  'premiere-brique',
+  'revolut',
+  'simplefin',
+  'sofidy',
+  'tr',
+  'wise',
+  'yomoni',
 ])
 
 const BY_ID = new Map<string, SyncConnectorEntry>(CONNECTOR_CATALOG.map((c) => [c.id, c]))
@@ -129,7 +181,7 @@ function ConnectionList() {
         // only a name and a caret, so they start narrower than the account groups' 65rem: at
         // 1280px one column put the caret 900px from the name.
         <div className="@container">
-          <div className="-mb-4 [&>*]:mb-4 [&>*]:break-inside-avoid @min-[42rem]:columns-2 @min-[42rem]:gap-4">
+          <div className="-mb-4 @min-[42rem]:columns-2 @min-[42rem]:gap-4 [&>*]:mb-4 [&>*]:break-inside-avoid">
             {groups.map(({ category, entries }) => (
               <Card key={category} padding={5}>
                 <List
@@ -186,9 +238,15 @@ function ConnectorPage({ entry }: { entry: SyncConnectorEntry }) {
     <div className="space-y-6">
       <PageHeader title={t(entry.labelKey)} back={{ to: '/sync' }} />
       <Suspense fallback={<PanelFallback />}>
-        {!Panel ? <BankSyncTab onOpenWiseJars={() => navigate(connectorPath('wise'))} />
-          : SIGN_IN_PANELS.has(entry.id) ? <Card padding={5} className="max-w-2xl"><Panel /></Card>
-            : <Panel />}
+        {!Panel ? (
+          <BankSyncTab onOpenWiseJars={() => navigate(connectorPath('wise'))} />
+        ) : SIGN_IN_PANELS.has(entry.id) ? (
+          <Card padding={5} className="max-w-2xl">
+            <Panel />
+          </Card>
+        ) : (
+          <Panel />
+        )}
       </Suspense>
     </div>
   )

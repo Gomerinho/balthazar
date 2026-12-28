@@ -15,10 +15,13 @@ export const NO_PARENT = 'none'
 export function readablePattern(pattern: string, locale: string): string {
   const hasLetters = /\p{L}/u.test(pattern)
   const allCaps = pattern === pattern.toLocaleUpperCase(locale)
-  return hasLetters && allCaps ? capitalizeFirst(pattern.toLocaleLowerCase(locale), locale) : pattern
+  return hasLetters && allCaps
+    ? capitalizeFirst(pattern.toLocaleLowerCase(locale), locale)
+    : pattern
 }
 
-const bySort = (a: Category, b: Category) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name)
+const bySort = (a: Category, b: Category) =>
+  a.sortOrder - b.sortOrder || a.name.localeCompare(b.name)
 
 export interface CategoryBranch {
   category: Category
@@ -36,7 +39,10 @@ export function categoryTree(pool: readonly Category[], kind: CategoryKind): Cat
   return ofKind
     .filter((c) => c.parentId == null || !ids.has(c.parentId))
     .sort(bySort)
-    .map((category) => ({ category, children: ofKind.filter((c) => c.parentId === category.id).sort(bySort) }))
+    .map((category) => ({
+      category,
+      children: ofKind.filter((c) => c.parentId === category.id).sort(bySort),
+    }))
 }
 
 /**
@@ -50,9 +56,13 @@ export function ruleCategoryChoices(
   t: TFunction,
 ): SelectorOptionType[] {
   const listed = categoryOptions(categories, t)
-  const archived = editing && (categories ?? []).some((c) => c.id === editing.categoryId && c.archived)
-    ? [{ value: String(editing.categoryId), label: editing.categoryName }, { type: 'divider' as const }]
-    : []
+  const archived =
+    editing && (categories ?? []).some((c) => c.id === editing.categoryId && c.archived)
+      ? [
+          { value: String(editing.categoryId), label: editing.categoryName },
+          { type: 'divider' as const },
+        ]
+      : []
   return [...archived, ...listed]
 }
 

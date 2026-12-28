@@ -187,7 +187,7 @@ Run the Python tests with real installed dependencies:
 `PYTHONPATH=../base python -m unittest discover -v` from `services/revolut-auth/`.
 CI's `sidecar` job runs the same command inside the built image, on AMD64 and on native
 ARM64, and image publishing waits for it (see
-[testing conventions](../conventions/testing.md#sidecar-tests)).
+testing conventions).
 
 The sidecar uses `services/base/picsou_sidecar` for app creation, shared-key
 authentication, `/health`, and sanitized logging.
@@ -284,7 +284,7 @@ Unattended: a Revolut session cannot outlive the member's presence, so the sched
 
 - **The sidecar requires `APP_SIDECAR_API_KEY`.** It refuses to start without it and answers every
   route except `/health`, `/progress` included, with a 401 `Picsou-Sidecar-Key` challenge unless the
-  backend presents it. See [docker-deployment.md](./docker-deployment.md#sidecar-shared-secret--app_sidecar_api_key).
+  backend presents it. See [docker-deployment.md](../deployment.md).
 - **Don't hammer logins.** Many rapid logins get the account flagged (captchas, "Mauvais code" on web
   while the mobile app still works, short-lived sessions). Sessions are a rare, deliberate action.
 - **Session longevity (measured 2026-12-13).** The access token lives 280 s; after Firefox stops every call

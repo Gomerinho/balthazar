@@ -27,7 +27,9 @@ export function SecurityDialog({ open, onOpenChange, children }: SecurityDialogP
   // Keep the form mounted until acknowledgement or failure. A late failure from
   // an earlier opening must never unlock the current one.
   const setLocked = (locked: boolean) => {
-    setSession(current => current.open && current.key === session.key ? { ...current, locked } : current)
+    setSession((current) =>
+      current.open && current.key === session.key ? { ...current, locked } : current,
+    )
   }
   const handleOpenChange = (next: boolean) => {
     if (next || !session.locked) onOpenChange(next)
@@ -44,7 +46,9 @@ export function SecurityDialog({ open, onOpenChange, children }: SecurityDialogP
     >
       {open && (
         <Fragment key={session.key}>
-          {typeof children === 'function' ? children({ locked: session.locked, setLocked }) : children}
+          {typeof children === 'function'
+            ? children({ locked: session.locked, setLocked })
+            : children}
         </Fragment>
       )}
     </Dialog>

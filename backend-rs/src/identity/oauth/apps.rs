@@ -37,10 +37,10 @@ pub async fn list(
     auth: Auth,
 ) -> AppResult<axum::Json<Vec<ConnectedApp>>> {
     let rows: Vec<Row> = crate::db::query_as(
-        "SELECT a.id, c.client_name, a.authorized_scopes AS scopes, a.access_token_issued_at AS issued_at \
+        crate::db::sql!("SELECT a.id, c.client_name, a.authorized_scopes AS scopes, a.access_token_issued_at AS issued_at \
          FROM oauth2_authorization a JOIN oauth2_registered_client c ON c.id = a.registered_client_id \
          WHERE a.principal_name = $1 AND a.access_token_value IS NOT NULL \
-         ORDER BY a.access_token_issued_at DESC",
+         ORDER BY a.access_token_issued_at DESC"),
     )
     .bind(&auth.user.username)
     .fetch_all(&state.db)
@@ -82,14 +82,18 @@ pub async fn forget_principal(
     conn: &mut crate::db::DbHandle<'_>,
     principal_name: &str,
 ) -> Result<(), sqlx::Error> {
-    crate::db::query("DELETE FROM oauth2_authorization WHERE principal_name = $1")
-        .bind(principal_name)
-        .execute(&mut *conn)
-        .await?;
-    crate::db::query("DELETE FROM oauth2_authorization_consent WHERE principal_name = $1")
-        .bind(principal_name)
-        .execute(&mut *conn)
-        .await?;
+    crate::db::query(crate::db::sql!(
+        "DELETE FROM oauth2_authorization WHERE principal_name = $1"
+    ))
+    .bind(principal_name)
+    .execute(&mut *conn)
+    .await?;
+    crate::db::query(crate::db::sql!(
+        "DELETE FROM oauth2_authorization_consent WHERE principal_name = $1"
+    ))
+    .bind(principal_name)
+    .execute(&mut *conn)
+    .await?;
     Ok(())
 }
 
@@ -99,10 +103,10 @@ pub async fn revoke(
     Path(id): Path<String>,
 ) -> AppResult<StatusCode> {
     let mut tx = state.db.begin().await?;
-    let client_id: Option<String> = crate::db::query_scalar(
+    let client_id: Option<String> = crate::db::query_scalar(crate::db::sql!(
         "DELETE FROM oauth2_authorization WHERE id = $1 AND principal_name = $2 \
-         RETURNING registered_client_id",
-    )
+         RETURNING registered_client_id"
+    ))
     .bind(&id)
     .bind(&auth.user.username)
     .fetch_optional(&mut tx)
@@ -110,10 +114,10 @@ pub async fn revoke(
     let Some(client_id) = client_id else {
         return Err(AppError::NotFound("Connected app not found".into()));
     };
-    crate::db::query(
+    crate::db::query(crate::db::sql!(
         "DELETE FROM oauth2_authorization_consent \
-         WHERE registered_client_id = $1 AND principal_name = $2",
-    )
+         WHERE registered_client_id = $1 AND principal_name = $2"
+    ))
     .bind(&client_id)
     .bind(&auth.user.username)
     .execute(&mut tx)

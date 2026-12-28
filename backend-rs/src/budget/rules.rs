@@ -198,7 +198,7 @@ pub async fn update(
         rule.priority = priority;
     }
     crate::db::query(
-        "UPDATE categorization_rule SET match_type = $2, pattern = $3, category_id = $4, priority = $5 WHERE id = $1",
+        crate::db::sql!("UPDATE categorization_rule SET match_type = $2, pattern = $3, category_id = $4, priority = $5 WHERE id = $1"),
     )
     .bind(rule.id)
     .bind(rule.match_type)
@@ -216,10 +216,12 @@ pub async fn delete(
     Path(id): Path<i64>,
 ) -> AppResult<StatusCode> {
     let rule = find_rule(&state, id, auth.member_id).await?;
-    crate::db::query("DELETE FROM categorization_rule WHERE id = $1")
-        .bind(rule.id)
-        .execute(&state.db)
-        .await?;
+    crate::db::query(crate::db::sql!(
+        "DELETE FROM categorization_rule WHERE id = $1"
+    ))
+    .bind(rule.id)
+    .execute(&state.db)
+    .await?;
     Ok(StatusCode::NO_CONTENT)
 }
 

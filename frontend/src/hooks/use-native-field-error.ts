@@ -17,7 +17,8 @@ export function useNativeFieldError(describe: (validity: ValidityState) => strin
     event.preventDefault()
     const input = event.currentTarget
     setMessage(describe(input.validity))
-    if (input.form?.querySelector('input:invalid, select:invalid, textarea:invalid') === input) input.focus()
+    if (input.form?.querySelector('input:invalid, select:invalid, textarea:invalid') === input)
+      input.focus()
   }
 
   const fieldProps: Record<string, unknown> = { onInvalid }

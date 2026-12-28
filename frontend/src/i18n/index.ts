@@ -10,8 +10,6 @@ import fr from './locales/fr.json'
 // switch never renders raw keys.
 const lazyTranslations: Record<string, () => Promise<{ default: ResourceKey }>> = {
   en: () => import('./locales/en.json'),
-  de: () => import('./locales/de.json'),
-  es: () => import('./locales/es.json'),
 }
 
 const lazyLocaleBackend: BackendModule = {
@@ -71,5 +69,3 @@ export const i18nReady = i18n
   .then(syncDocumentLanguage)
 
 i18n.on('languageChanged', syncDocumentLanguage)
-
-export default i18n

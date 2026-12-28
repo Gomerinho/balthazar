@@ -32,7 +32,11 @@ export function CardHeader({
         </div>
         {actions && <div className="ml-auto flex shrink-0 items-center gap-2">{actions}</div>}
       </div>
-      {hint && <Text type="supporting" color="secondary">{hint}</Text>}
+      {hint && (
+        <Text type="supporting" color="secondary">
+          {hint}
+        </Text>
+      )}
     </div>
   )
 }

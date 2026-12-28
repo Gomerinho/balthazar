@@ -1,0 +1,65 @@
+# Choix techniques
+
+> 2026-12-28. Ce que l'application utilise, pourquoi, et ce qui doit encore changer.
+> La règle : un seul outil par besoin, un langage par côté, et la machine attrape l'erreur avant l'exécution.
+
+## Ce qu'on utilise
+
+| Besoin | Outil | Pourquoi |
+|---|---|---|
+| Backend | Rust, Axum, Tokio | Typage fort, un seul binaire, erreurs de compilation précises pour un agent |
+| Base | SQLite (`rusqlite`, WAL) | Un fichier, rien à administrer. Montants exacts, stockés en texte |
+| Vérification du SQL | macro `db::sql!` (maison) | Prépare la requête contre le vrai schéma pendant la compilation |
+| Front | React, TypeScript 7, Vite | L'écosystème que les agents connaissent le mieux |
+| Données du serveur | TanStack Query | Pas d'état recopié à la main |
+| État local | Zustand, `useState` | Petit et lisible |
+| Composants | Astryx (Meta), Tailwind pour la mise en page | Accessibilité et formulaires fournis. Encore avant la 1.0 |
+| Graphiques, icônes | Recharts, Phosphor | Un seul de chaque |
+| Lint et types du front | oxlint, avec types | Remplace ESLint et `tsc` en une commande |
+| Format du front | oxfmt | Remplace Prettier |
+| Lint du backend | rustfmt, Clippy | Outils standards |
+| Paquets du front | Bun | Installation rapide |
+| Banques à navigateur | Python, FastAPI, Playwright, Camoufox, Firefox | Seul moyen constaté de passer leur protection anti-robots |
+| Livraison | un `Makefile`, un workflow GitHub sur tag, Docker | `make check` puis `make release` |
+| Langues | i18next, français et anglais | |
+
+## Ce qui a été retiré le 2026-12-28
+
+| Retiré | Raison |
+|---|---|
+| ESLint et ses 5 paquets, Prettier, `tsc` | oxlint et oxfmt font le même travail en 3 s au lieu de 41 |
+| knip (code mort) | Pas remplacé : `npx knip@6` se lance à la demande |
+| 10 workflows, 12 scripts et les robots GitHub, CodeQL, Dependabot | Un seul développeur. Les mêmes contrôles tournent sur son poste |
+| Chart Helm, images arm64, image de démo | Le serveur est un PC x86-64 sous Podman |
+| Mode démo, télémétrie Sentry, fenêtre des nouveautés | Un seul utilisateur |
+| Allemand et espagnol | Chaque texte s'écrivait quatre fois |
+| 5 connecteurs Python en double | Ces banques tournent déjà en Rust dans l'application |
+| shadcn et ses 25 composants, `radix-ui`, `cva`, `input-otp`, `tw-animate-css` | 17 n'étaient plus appelés, les 7 autres sont passés à Astryx |
+| `@sentry/react`, `tower`, `crc32fast`, `fancy-regex` | Plus aucun usage |
+| Fragments de changelog, modèles de tickets, index de documentation | Utiles à plusieurs, pas seul |
+
+## Ce qui reste à changer, dans l'ordre
+
+1. **Générer les types TypeScript depuis Rust.** `frontend/src/types/api.ts` est écrit à la main : rien ne
+   signale un champ renommé côté Rust. Avec `sql!`, c'est le dernier grand trou entre la base et l'écran.
+2. **Écrire le SQL directement pour SQLite**, puis supprimer le traducteur PostgreSQL
+   (`db/sqlite/dialect.rs`) et la couche qui imite `sqlx`. `sql!` sert de filet pour les 570 requêtes qu'il
+   vérifie ; environ 250 autres, assemblées à l'exécution, sont à reprendre avant.
+3. **Retirer le SSO.** Inutilisé, mais mêlé à la réauthentification, à la 2FA et au mot de passe. À faire
+   seul, en rejouant chaque parcours de connexion.
+4. **Finir l'interface.** Il reste un dialogue Radix (la connexion à distance d'AMEX et Revolut), à remplacer avec
+   un vrai compte sous la main.
+5. **Découper la crate.** Un seul bloc fixe le temps de compilation : environ 8 s après une modification, et
+   plus d'une minute à froid.
+6. **Réduire Python.** D'abord un vérificateur de types, puis passer en Rust les banques qui n'ont plus besoin
+   d'un navigateur. Chaque passage se vérifie avec un vrai compte, une banque à la fois.
+7. **Alléger ce qui sert un foyer** (membres, partage, invitations), si l'usage reste individuel.
+8. **Mettre à jour** `reqwest` 0.13, `rusqlite` 0.44, `quick-xml` 0.43, Astryx 0.7.36. Camoufox 0.5 demande un essai
+   sur BNP, Bricks et La Première Brique.
+
+## Gardé après examen
+
+- **React Router, Axios, react-hook-form et Zod** : à jour et sans défaut gênant. Les deux derniers servent dans peu
+  de fichiers et partiront s'ils n'en gagnent pas.
+- **Serveur MCP et OAuth2** : prévus pour connecter un assistant.
+- **Les noms internes `picsou`** : les changer toucherait tout sans rien améliorer.

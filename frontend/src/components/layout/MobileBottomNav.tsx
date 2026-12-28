@@ -6,12 +6,21 @@ import { cn } from '@/lib/utils'
 import { prefetchRoute } from '@/app/route-prefetch'
 import { MORE_MENU_ITEMS, TAB_BAR_ITEMS, isNavActive } from './sidebar-nav-items'
 
-const tabClass = (active: boolean) => cn(
-  'flex min-h-14 min-w-0 flex-col items-center justify-center gap-0.5 rounded-lg px-1 pt-1.5 pb-1 text-xs font-medium outline-offset-[-2px] transition-colors',
-  active ? 'text-primary' : 'text-muted-foreground hover:text-foreground',
-)
+const tabClass = (active: boolean) =>
+  cn(
+    'flex min-h-14 min-w-0 flex-col items-center justify-center gap-0.5 rounded-lg px-1 pt-1.5 pb-1 text-xs font-medium outline-offset-[-2px] transition-colors',
+    active ? 'text-primary' : 'text-muted-foreground hover:text-foreground',
+  )
 
-function TabContent({ icon: Glyph, label, active }: { icon: PhosphorIcon; label: string; active: boolean }) {
+function TabContent({
+  icon: Glyph,
+  label,
+  active,
+}: {
+  icon: PhosphorIcon
+  label: string
+  active: boolean
+}) {
   return (
     <>
       <Glyph className="size-6 shrink-0" weight={active ? 'fill' : 'regular'} aria-hidden="true" />
@@ -26,7 +35,13 @@ function TabContent({ icon: Glyph, label, active }: { icon: PhosphorIcon; label:
  * settings, the account). More is lit while the page shown is one of those, so the bar always
  * says where you are; an error page lights nothing.
  */
-export function MobileBottomNav({ menuOpen, onOpenMenu }: { menuOpen: boolean; onOpenMenu: () => void }) {
+export function MobileBottomNav({
+  menuOpen,
+  onOpenMenu,
+}: {
+  menuOpen: boolean
+  onOpenMenu: () => void
+}) {
   const { t } = useTranslation()
   const { pathname } = useLocation()
   const elsewhere = MORE_MENU_ITEMS.some((item) => isNavActive(item, pathname))
@@ -65,7 +80,11 @@ export function MobileBottomNav({ menuOpen, onOpenMenu }: { menuOpen: boolean; o
           aria-expanded={menuOpen}
           onClick={onOpenMenu}
         >
-          <TabContent icon={DotsThreeOutline} label={t('nav.more')} active={menuOpen || elsewhere} />
+          <TabContent
+            icon={DotsThreeOutline}
+            label={t('nav.more')}
+            active={menuOpen || elsewhere}
+          />
         </button>
       </div>
     </nav>

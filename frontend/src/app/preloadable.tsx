@@ -36,12 +36,16 @@ export function lazy(load: () => Promise<PageModule>) {
       // its page or handle its rejection on behalf of a different route.
       let current = true
       void preload().then(
-        (mod) => { if (current) setResult(mod) },
+        (mod) => {
+          if (current) setResult(mod)
+        },
         (error) => {
           if (current && !retryChunkError(error)) setResult({ error })
         },
       )
-      return () => { current = false }
+      return () => {
+        current = false
+      }
     }, [result])
 
     if (!result) return <RouteFallback />

@@ -1,1 +1,1 @@
-export { DegiroPanel as DegiroTab } from "@/components/sync/DegiroPanel"
+export { DegiroPanel as DegiroTab } from '@/components/sync/DegiroPanel'

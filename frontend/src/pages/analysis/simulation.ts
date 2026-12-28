@@ -4,7 +4,13 @@ import { parseAmount } from '@/lib/utils'
 /** The classes a shock applies to: the pyramid's tiers, the cushion and current accounts as cash. */
 export type ShockClass = 'EQUITY' | 'REAL_ESTATE' | 'CRYPTO' | 'ALTERNATIVE' | 'CASH'
 
-export const SHOCK_CLASSES: readonly ShockClass[] = ['EQUITY', 'REAL_ESTATE', 'CRYPTO', 'ALTERNATIVE', 'CASH']
+export const SHOCK_CLASSES: readonly ShockClass[] = [
+  'EQUITY',
+  'REAL_ESTATE',
+  'CRYPTO',
+  'ALTERNATIVE',
+  'CASH',
+]
 
 export interface Scenario {
   /** Percent change per class (-30 is a 30 % fall). A missing class does not move. */
@@ -20,15 +26,15 @@ export interface Assumptions {
   monthlyExpensesEur: number
 }
 
-export interface ClassImpact {
+interface ClassImpact {
   cls: ShockClass
   beforeEur: number
   afterEur: number
 }
 
-export type AccountRowKind = 'account' | 'cash' | 'propertyDebt' | 'incomeLoss'
+type AccountRowKind = 'account' | 'cash' | 'propertyDebt' | 'incomeLoss'
 
-export interface AccountImpact {
+interface AccountImpact {
   kind: AccountRowKind
   accountId: number | null
   name: string | null
@@ -70,7 +76,7 @@ export interface Preset {
 }
 
 /** Real value lost by money that earns nothing while prices rise `annualPercent` a year. */
-export function inflationErosion(annualPercent: number, years: number): number {
+function inflationErosion(annualPercent: number, years: number): number {
   return round2((1 / Math.pow(1 + annualPercent / 100, years) - 1) * 100)
 }
 
@@ -79,9 +85,15 @@ export const PRESETS: readonly Preset[] = [
   { id: 'equity20', scenario: { shocks: { EQUITY: -20 }, incomeLossMonths: 0 } },
   { id: 'equity35', scenario: { shocks: { EQUITY: -35 }, incomeLossMonths: 0 } },
   { id: 'equity50', scenario: { shocks: { EQUITY: -50 }, incomeLossMonths: 0 } },
-  { id: 'like2008', scenario: { shocks: { EQUITY: -50, REAL_ESTATE: -15, CRYPTO: -70 }, incomeLossMonths: 0 } },
+  {
+    id: 'like2008',
+    scenario: { shocks: { EQUITY: -50, REAL_ESTATE: -15, CRYPTO: -70 }, incomeLossMonths: 0 },
+  },
   { id: 'like2020', scenario: { shocks: { EQUITY: -34, CRYPTO: -50 }, incomeLossMonths: 0 } },
-  { id: 'risingRates', scenario: { shocks: { EQUITY: -10, REAL_ESTATE: -15 }, incomeLossMonths: 0 } },
+  {
+    id: 'risingRates',
+    scenario: { shocks: { EQUITY: -10, REAL_ESTATE: -15 }, incomeLossMonths: 0 },
+  },
   { id: 'inflation', scenario: { shocks: { CASH: inflationErosion(6, 3) }, incomeLossMonths: 0 } },
   { id: 'cryptoCrash', scenario: { shocks: { CRYPTO: -75 }, incomeLossMonths: 0 } },
   { id: 'incomeLoss', scenario: { shocks: {}, incomeLossMonths: 6 } },
@@ -91,17 +103,32 @@ export const PRESETS: readonly Preset[] = [
  * The class of an account the pyramid does not list (hidden, or a pocket), as `WealthTier.of` in
  * backend-rs/src/ledger/model.rs. Null for what a shock does not move (loans, cards, peer loans).
  */
-export function classOfAccountType(type: AccountType): ShockClass | null {
+function classOfAccountType(type: AccountType): ShockClass | null {
   switch (type) {
-    case 'CHECKING': case 'SAVINGS': case 'LEP': case 'LIVRET_A': case 'LDDS': case 'LIVRET_JEUNE': case 'PEL': case 'CEL':
+    case 'CHECKING':
+    case 'SAVINGS':
+    case 'LEP':
+    case 'LIVRET_A':
+    case 'LDDS':
+    case 'LIVRET_JEUNE':
+    case 'PEL':
+    case 'CEL':
       return 'CASH'
-    case 'REAL_ESTATE': case 'SCPI':
+    case 'REAL_ESTATE':
+    case 'SCPI':
       return 'REAL_ESTATE'
-    case 'PEA': case 'COMPTE_TITRES': case 'EMPLOYEE_SAVINGS': case 'ASSURANCE_VIE': case 'PER': case 'BROKERAGE':
+    case 'PEA':
+    case 'COMPTE_TITRES':
+    case 'EMPLOYEE_SAVINGS':
+    case 'ASSURANCE_VIE':
+    case 'PER':
+    case 'BROKERAGE':
       return 'EQUITY'
     case 'CRYPTO':
       return 'CRYPTO'
-    case 'PRECIOUS_METALS': case 'CROWDFUNDING': case 'OTHER':
+    case 'PRECIOUS_METALS':
+    case 'CROWDFUNDING':
+    case 'OTHER':
       return 'ALTERNATIVE'
     default:
       return null
@@ -112,7 +139,10 @@ export function classOfAccountType(type: AccountType): ShockClass | null {
  * How the scenario list groups the presets. Every preset must sit in one group, or it would vanish
  * from the list: a test checks it, so a preset added to `PRESETS` cannot be forgotten here.
  */
-export const PRESET_GROUPS: readonly { id: 'markets' | 'pastCrises' | 'economy'; presets: readonly string[] }[] = [
+export const PRESET_GROUPS: readonly {
+  id: 'markets' | 'pastCrises' | 'economy'
+  presets: readonly string[]
+}[] = [
   { id: 'markets', presets: ['equity20', 'equity35', 'equity50', 'cryptoCrash'] },
   { id: 'pastCrises', presets: ['like2008', 'like2020'] },
   { id: 'economy', presets: ['risingRates', 'inflation', 'incomeLoss'] },
@@ -158,7 +188,8 @@ export const EMPTY_DRAFT: CustomDraft = {
  * digits with at most one decimal separator ("12,50"), one separator kind repeated between groups
  * of three ("1.000.000"), or one kind grouping the digits before the other as decimal ("12.500,50").
  */
-const AMOUNT = /^(?:\d+(?:[.,]\d*)?|[1-9]\d{0,2}([.,])\d{3}(?:\1\d{3})+|[1-9]\d{0,2}(?:\.\d{3})+,\d*|[1-9]\d{0,2}(?:,\d{3})+\.\d*)$/
+const AMOUNT =
+  /^(?:\d+(?:[.,]\d*)?|[1-9]\d{0,2}([.,])\d{3}(?:\1\d{3})+|[1-9]\d{0,2}(?:\.\d{3})+,\d*|[1-9]\d{0,2}(?:,\d{3})+\.\d*)$/
 
 export function parseEuros(raw: string, fallback: number): number | null {
   if (raw.trim() === '') return fallback
@@ -183,7 +214,8 @@ export function parseDraft(draft: CustomDraft, defaults: Assumptions): ParsedDra
   const incomeLossMonths = parseWhole(draft.incomeLossMonths, MAX_INCOME_LOSS_MONTHS)
   const monthlySavingsEur = parseEuros(draft.monthlySavings, defaults.monthlySavingsEur)
   const monthlyExpensesEur = parseEuros(draft.monthlyExpenses, defaults.monthlyExpensesEur)
-  if (incomeLossMonths == null || monthlySavingsEur == null || monthlyExpensesEur == null) return null
+  if (incomeLossMonths == null || monthlySavingsEur == null || monthlyExpensesEur == null)
+    return null
   return {
     scenario: { shocks, incomeLossMonths },
     assumptions: { ...defaults, monthlySavingsEur, monthlyExpensesEur },
@@ -199,7 +231,7 @@ function factor(scenario: Scenario, cls: ShockClass): number {
 }
 
 /** Months until `start` reaches `target`, saving `monthly` after `pausedMonths`, compounded monthly. */
-export function monthsToReach(
+function monthsToReach(
   start: number,
   target: number,
   monthly: number,
@@ -217,7 +249,7 @@ export function monthsToReach(
 }
 
 /** `today` is a `yyyy-MM-dd` string, passed in so no figure depends on the clock. */
-export function addMonths(today: string, months: number): string {
+function addMonths(today: string, months: number): string {
   const [year, month] = today.split('-').map(Number)
   const index = year * 12 + (month - 1) + months
   return `${Math.floor(index / 12)}-${String((index % 12) + 1).padStart(2, '0')}`
@@ -231,7 +263,9 @@ export function simulate(
   today: string,
 ): SimulationResult {
   const cashBefore = pyramid.safetyNet.valueEur + pyramid.safetyNet.dailyCashEur
-  const byClass: ClassImpact[] = [{ cls: 'CASH', beforeEur: cashBefore, afterEur: cashBefore * factor(scenario, 'CASH') }]
+  const byClass: ClassImpact[] = [
+    { cls: 'CASH', beforeEur: cashBefore, afterEur: cashBefore * factor(scenario, 'CASH') },
+  ]
   const accounts = new Map<number, AccountImpact>()
   let propertyDebt = 0
 
@@ -243,7 +277,11 @@ export function simulate(
       const exposure = line.grossValueEur ?? line.valueEur
       gross += exposure
       const row = accounts.get(line.accountId) ?? {
-        kind: 'account', accountId: line.accountId, name: line.name, beforeEur: 0, afterEur: 0,
+        kind: 'account',
+        accountId: line.accountId,
+        name: line.name,
+        beforeEur: 0,
+        afterEur: 0,
       }
       row.beforeEur += exposure
       row.afterEur += exposure * f
@@ -256,21 +294,43 @@ export function simulate(
   }
 
   const byAccount: AccountImpact[] = [
-    { kind: 'cash', accountId: null, name: null, beforeEur: cashBefore, afterEur: cashBefore * factor(scenario, 'CASH') },
+    {
+      kind: 'cash',
+      accountId: null,
+      name: null,
+      beforeEur: cashBefore,
+      afterEur: cashBefore * factor(scenario, 'CASH'),
+    },
     ...accounts.values(),
   ]
   if (propertyDebt > 0) {
-    byAccount.push({ kind: 'propertyDebt', accountId: null, name: null, beforeEur: -propertyDebt, afterEur: -propertyDebt })
+    byAccount.push({
+      kind: 'propertyDebt',
+      accountId: null,
+      name: null,
+      beforeEur: -propertyDebt,
+      afterEur: -propertyDebt,
+    })
   }
 
   const incomeLossEur = round2(scenario.incomeLossMonths * assumptions.monthlyExpensesEur)
   if (incomeLossEur > 0) {
-    byAccount.push({ kind: 'incomeLoss', accountId: null, name: null, beforeEur: 0, afterEur: -incomeLossEur })
+    byAccount.push({
+      kind: 'incomeLoss',
+      accountId: null,
+      name: null,
+      beforeEur: 0,
+      afterEur: -incomeLossEur,
+    })
   }
   const beforeEur = round2(byClass.reduce((sum, c) => sum + c.beforeEur, 0))
   const afterEur = round2(byClass.reduce((sum, c) => sum + c.afterEur, 0) - incomeLossEur)
   const recoveryMonths = monthsToReach(
-    afterEur, beforeEur, assumptions.monthlySavingsEur, assumptions.annualReturnPercent, scenario.incomeLossMonths,
+    afterEur,
+    beforeEur,
+    assumptions.monthlySavingsEur,
+    assumptions.annualReturnPercent,
+    scenario.incomeLossMonths,
   )
 
   return {
@@ -278,7 +338,11 @@ export function simulate(
     afterEur,
     incomeLossEur,
     byClass: byClass.map((c) => ({ ...c, afterEur: round2(c.afterEur) })),
-    byAccount: byAccount.map((a) => ({ ...a, beforeEur: round2(a.beforeEur), afterEur: round2(a.afterEur) })),
+    byAccount: byAccount.map((a) => ({
+      ...a,
+      beforeEur: round2(a.beforeEur),
+      afterEur: round2(a.afterEur),
+    })),
     recoveryMonths,
     goals: goalImpacts(goals, accounts, scenario, today),
   }
@@ -308,11 +372,17 @@ function goalImpacts(
       const cls = classOfAccountType(account.type)
       if (cls == null) continue
       const share = (account.sharePercent ?? 100) / 100
-      loss += account.currentBalanceEur * share * -(scenario.shocks[cls] ?? 0) / 100
+      loss += (account.currentBalanceEur * share * -(scenario.shocks[cls] ?? 0)) / 100
     }
     const pace = goal.avgMonthlyContribution ?? 0
     const before = monthsToReach(goal.currentTotal, goal.targetAmount, pace, 0)
-    const after = monthsToReach(goal.currentTotal - loss, goal.targetAmount, pace, 0, scenario.incomeLossMonths)
+    const after = monthsToReach(
+      goal.currentTotal - loss,
+      goal.targetAmount,
+      pace,
+      0,
+      scenario.incomeLossMonths,
+    )
     out.push({
       goalId: goal.id,
       name: goal.name,

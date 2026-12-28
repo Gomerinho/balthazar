@@ -4,7 +4,13 @@ import { toast } from 'sonner'
 import { Link } from '@astryxdesign/core/Link'
 import { Text } from '@astryxdesign/core/Text'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
-import { ConnectorField, ConnectorNote, ConnectorSessionActions, ConnectorStatus, ConnectorSubmit } from './ConnectorControls'
+import {
+  ConnectorField,
+  ConnectorNote,
+  ConnectorSessionActions,
+  ConnectorStatus,
+  ConnectorSubmit,
+} from './ConnectorControls'
 import { ConnectorErrorCard } from './ConnectorDiagnostic'
 import {
   useWiseStatus,
@@ -67,18 +73,28 @@ export function WisePanel({ onConnected }: WisePanelProps = {}) {
   }
 
   if (statusLoading) {
-    return <Text type="supporting" color="secondary">{t('common.loading')}</Text>
+    return (
+      <Text type="supporting" color="secondary">
+        {t('common.loading')}
+      </Text>
+    )
   }
 
   const tokenForm = (
     <form onSubmit={handleConnect} className="flex flex-col gap-4">
       <Text type="supporting" color="secondary">
         {t(tokenRefused ? 'sync.wise.replaceTokenHint' : 'sync.wise.setupHint')}{' '}
-        <Link href={CREATE_TOKEN_URL} isExternalLink>{t('sync.wise.createToken')}</Link>
+        <Link href={CREATE_TOKEN_URL} isExternalLink>
+          {t('sync.wise.createToken')}
+        </Link>
       </Text>
       <ConnectorField
-        id="wise-token" kind="token" label={t('sync.wise.token')}
-        placeholder={t('sync.wise.tokenPlaceholder')} value={token} onChange={setToken}
+        id="wise-token"
+        kind="token"
+        label={t('sync.wise.token')}
+        placeholder={t('sync.wise.tokenPlaceholder')}
+        value={token}
+        onChange={setToken}
       />
       <ConnectorSubmit
         busy={connectMutation.isPending}
@@ -92,9 +108,15 @@ export function WisePanel({ onConnected }: WisePanelProps = {}) {
       <ConnectorStatus
         connected={isConnected}
         activeLabel={t('sync.wise.connected')}
-        attention={!isConnected ? undefined
-          : tokenRefused ? { label: t('sync.wise.statusTokenRefused'), severity: 'error' }
-            : lastSyncFailed ? { label: t('sync.wise.statusError'), severity: 'error' } : undefined}
+        attention={
+          !isConnected
+            ? undefined
+            : tokenRefused
+              ? { label: t('sync.wise.statusTokenRefused'), severity: 'error' }
+              : lastSyncFailed
+                ? { label: t('sync.wise.statusError'), severity: 'error' }
+                : undefined
+        }
         scope={t('sync.wise.intro')}
       >
         {isConnected && status?.maskedToken && <ConnectorNote>{status.maskedToken}</ConnectorNote>}
@@ -118,34 +140,44 @@ export function WisePanel({ onConnected }: WisePanelProps = {}) {
           syncing={syncMutation.isPending}
           disconnecting={disconnectMutation.isPending}
           disconnectLabel={t('sync.wise.disconnect')}
-          onSync={tokenRefused ? undefined : () => syncMutation.mutate(undefined, {
-            onSuccess: (jars) => {
-              setError(null)
-              toast.success(t('sync.wise.syncedToast', { count: jars.length }))
-            },
-            onError: (err: unknown) => setError(errorMessage(err, 'sync.wise.errors.syncFailed')),
-          })}
+          onSync={
+            tokenRefused
+              ? undefined
+              : () =>
+                  syncMutation.mutate(undefined, {
+                    onSuccess: (jars) => {
+                      setError(null)
+                      toast.success(t('sync.wise.syncedToast', { count: jars.length }))
+                    },
+                    onError: (err: unknown) =>
+                      setError(errorMessage(err, 'sync.wise.errors.syncFailed')),
+                  })
+          }
           onDisconnect={() => setShowDisconnectConfirm(true)}
         />
       )}
 
-      <Text type="supporting" color="secondary">{t('sync.wise.scopeNote')}</Text>
+      <Text type="supporting" color="secondary">
+        {t('sync.wise.scopeNote')}
+      </Text>
 
       <ConfirmDialog
         open={showDisconnectConfirm}
         onOpenChange={setShowDisconnectConfirm}
         title={t('sync.wise.disconnect')}
         description={t('sync.wise.disconnectConfirm')}
-        onConfirm={() => disconnectMutation.mutate(undefined, {
-          onSuccess: () => {
-            setShowDisconnectConfirm(false)
-            setError(null)
-          },
-          onError: (err: unknown) => {
-            setShowDisconnectConfirm(false)
-            setError(extractErrorMessage(err, t('sync.wise.errors.disconnectFailed')))
-          },
-        })}
+        onConfirm={() =>
+          disconnectMutation.mutate(undefined, {
+            onSuccess: () => {
+              setShowDisconnectConfirm(false)
+              setError(null)
+            },
+            onError: (err: unknown) => {
+              setShowDisconnectConfirm(false)
+              setError(extractErrorMessage(err, t('sync.wise.errors.disconnectFailed')))
+            },
+          })
+        }
         loading={disconnectMutation.isPending}
       />
     </div>

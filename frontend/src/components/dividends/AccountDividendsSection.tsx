@@ -25,7 +25,10 @@ interface AccountDividendsSectionProps {
   holdings?: HoldingResponse[]
 }
 
-function logoFor(holdings: HoldingResponse[] | undefined, ticker: string | null): HoldingResponse | undefined {
+function logoFor(
+  holdings: HoldingResponse[] | undefined,
+  ticker: string | null,
+): HoldingResponse | undefined {
   if (!ticker || !holdings) return undefined
   const key = ticker.toUpperCase()
   return holdings.find((holding) => holding.ticker.toUpperCase() === key)
@@ -60,13 +63,16 @@ export function AccountDividendsSection({ accountId, holdings }: AccountDividend
         <Heading level={2}>{t('accounts.dividends.title')}</Heading>
         {loaded && (
           <Text type="supporting" color="secondary">
-            <CurrencyDisplay value={total} className="font-medium text-foreground" />
-            {' '}
+            <CurrencyDisplay value={total} className="font-medium text-foreground" />{' '}
             {t('accounts.dividends.yearTotal')}
           </Text>
         )}
         {/* A fact of its own, so a line of its own: joined to the total by « · » it read as one run. */}
-        {allKept && <Text type="supporting" color="secondary">{t('accounts.dividends.keptInEnvelope')}</Text>}
+        {allKept && (
+          <Text type="supporting" color="secondary">
+            {t('accounts.dividends.keptInEnvelope')}
+          </Text>
+        )}
       </div>
       {query.isLoading ? (
         <div className="mt-4 space-y-3" aria-busy>
@@ -74,11 +80,15 @@ export function AccountDividendsSection({ accountId, holdings }: AccountDividend
           <Skeleton height={44} />
         </div>
       ) : query.isError ? (
-        <Text type="supporting" color="secondary" className="mt-3 block">{t('accounts.dividends.error')}</Text>
+        <Text type="supporting" color="secondary" className="mt-3 block">
+          {t('accounts.dividends.error')}
+        </Text>
       ) : rows.length === 0 ? (
         <div className="mt-3 flex flex-col gap-1">
           <Text>{t('accounts.dividends.empty')}</Text>
-          <Text type="supporting" color="secondary">{t('accounts.dividends.refreshWeekly')}</Text>
+          <Text type="supporting" color="secondary">
+            {t('accounts.dividends.refreshWeekly')}
+          </Text>
         </div>
       ) : (
         <>
@@ -140,9 +150,12 @@ function DividendRow({
   const when = whenPaid(row, locale, t)
   // Announced by the issuer, or projected from a holding's past payments; a figure from neither
   // (an SCPI's declared distribution) needs no word.
-  const basis = row.basis === 'ANNOUNCED'
-    ? t('accounts.dividends.announced')
-    : row.source === 'HOLDING' ? t('accounts.dividends.estimatedBasis') : null
+  const basis =
+    row.basis === 'ANNOUNCED'
+      ? t('accounts.dividends.announced')
+      : row.source === 'HOLDING'
+        ? t('accounts.dividends.estimatedBasis')
+        : null
 
   return (
     <ListItem
@@ -169,7 +182,11 @@ function DividendRow({
             <CurrencyDisplay value={row.amountEur} />
           </Text>
           {/* The amount itself is what is announced or estimated, so it says so under it. */}
-          {basis && <Text type="supporting" color="secondary">{basis}</Text>}
+          {basis && (
+            <Text type="supporting" color="secondary">
+              {basis}
+            </Text>
+          )}
         </span>
       }
     />

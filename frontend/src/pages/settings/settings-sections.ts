@@ -24,7 +24,7 @@ export interface SettingsSection {
 
 // The order a member reads them in: how Picsou looks, who they are, how their account is kept
 // safe, then their data, and last the instance's own settings.
-export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
+const SETTINGS_SECTIONS: readonly SettingsSection[] = [
   { id: 'appearance', labelKey: 'settings.tabs.appearance', icon: PaintBrush, admin: false },
   { id: 'profile', labelKey: 'settings.tabs.profile', icon: UserCircle, admin: false },
   { id: 'security', labelKey: 'settings.tabs.security', icon: ShieldCheck, admin: false },
@@ -56,7 +56,10 @@ const EXPORT_RESUMES = new Set(['export', 'archive'])
  * provider or from a re-authentication lands on the section that started it, which reads its
  * parameters: Space and system for an export, Security otherwise.
  */
-export function requestedSection(params: URLSearchParams, access: SectionAccess): SettingsSectionId | null {
+export function requestedSection(
+  params: URLSearchParams,
+  access: SectionAccess,
+): SettingsSectionId | null {
   const raw = params.get('tab')
   const visible = visibleSections(access)
   const found = visible.find((section) => section.id === raw)

@@ -18,9 +18,7 @@ export function EmptyChartState({ title, description }: EmptyChartStateProps) {
         <p className="text-sm font-medium text-muted-foreground">
           {title ?? t('dashboard.marketsClosed')}
         </p>
-        {description && (
-          <p className="mt-1 text-sm text-muted-foreground">{description}</p>
-        )}
+        {description && <p className="mt-1 text-sm text-muted-foreground">{description}</p>}
       </div>
     </div>
   )

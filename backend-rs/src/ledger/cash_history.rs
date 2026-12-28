@@ -14,10 +14,10 @@ pub type CashByDay = BTreeMap<NaiveDate, Decimal>;
 
 /// The stored cash of an account, IBKR's own table included; empty when none is known.
 pub async fn of_account<'e>(db: impl DbExec<'e>, account_id: i64) -> sqlx::Result<CashByDay> {
-    let rows: Vec<(NaiveDate, Decimal)> = db::query_as(
+    let rows: Vec<(NaiveDate, Decimal)> = db::query_as(db::sql!(
         "SELECT date, cash_eur FROM account_cash_history WHERE account_id = $1 \
-         UNION ALL SELECT date, cash_eur FROM ibkr_cash_history WHERE account_id = $1",
-    )
+         UNION ALL SELECT date, cash_eur FROM ibkr_cash_history WHERE account_id = $1"
+    ))
     .bind(account_id)
     .fetch_all(db)
     .await?;
@@ -33,9 +33,9 @@ pub async fn of_accounts<'e>(
     if account_ids.is_empty() {
         return Ok(HashMap::new());
     }
-    let rows: Vec<(i64, NaiveDate, Decimal)> = db::query_as(
-        "SELECT account_id, date, cash_eur FROM account_cash_history WHERE account_id = ANY($1)",
-    )
+    let rows: Vec<(i64, NaiveDate, Decimal)> = db::query_as(db::sql!(
+        "SELECT account_id, date, cash_eur FROM account_cash_history WHERE account_id = ANY($1)"
+    ))
     .bind(account_ids)
     .fetch_all(db)
     .await?;
@@ -86,11 +86,13 @@ pub async fn store(conn: &mut DbHandle<'_>, account_id: i64, read: &CashByDay) -
     let Some(first) = read.keys().next() else {
         return Ok(());
     };
-    db::query("DELETE FROM account_cash_history WHERE account_id = $1 AND date >= $2")
-        .bind(account_id)
-        .bind(*first)
-        .execute(&mut *conn)
-        .await?;
+    db::query(db::sql!(
+        "DELETE FROM account_cash_history WHERE account_id = $1 AND date >= $2"
+    ))
+    .bind(account_id)
+    .bind(*first)
+    .execute(&mut *conn)
+    .await?;
     let rows: Vec<(&NaiveDate, &Decimal)> = read.iter().collect();
     // 3 binds a row: well under SQLite's 999.
     for chunk in rows.chunks(200) {

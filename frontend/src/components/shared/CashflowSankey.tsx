@@ -185,8 +185,7 @@ function FlowTooltip(props: {
     const target = resolveEndpoint(datum.target as number | FlowNode, nodes)
     if (!source || !target) return null
     const showBalanceHint =
-      labelContext?.unspentFromTransfers &&
-      (source.type === 'UNSPENT' || target.type === 'UNSPENT')
+      labelContext?.unspentFromTransfers && (source.type === 'UNSPENT' || target.type === 'UNSPENT')
     return (
       <div className={TOOLTIP_FRAME}>
         <p className="text-muted-foreground">{flowNodeLabel(source, t, labelContext)}</p>
@@ -278,7 +277,10 @@ function SankeyFigure({ flow, width }: { flow: CashflowFlowResponse; width: numb
   // Fresh copies each render: Recharts mutates its data in place during layout.
   const data = sankeyGraph(flow)
   const { sources, sinks } = flowSides(flow)
-  const height = Math.max(MIN_HEIGHT, Math.max(sources.length, sinks.length) * ROW_HEIGHT + 2 * MARGIN_Y)
+  const height = Math.max(
+    MIN_HEIGHT,
+    Math.max(sources.length, sinks.length) * ROW_HEIGHT + 2 * MARGIN_Y,
+  )
   const sankeyKey = flow.nodes.map((n) => n.key).join('|')
 
   return (

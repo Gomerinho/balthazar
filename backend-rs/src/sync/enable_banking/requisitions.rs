@@ -185,9 +185,9 @@ pub async fn save<'e>(
     now: DateTime<Utc>,
 ) -> sqlx::Result<()> {
     db::query(
-        "UPDATE requisition SET requisition_id = $2, institution_id = $3, institution_name = $4, logo_url = $5, \
+        db::sql!("UPDATE requisition SET requisition_id = $2, institution_id = $3, institution_name = $4, logo_url = $5, \
          logo_backfill_attempted_at = $6, status = $7, error_code = $8, auth_link = $9, oauth_state = $10, \
-         last_synced_at = $11, updated_at = $12 WHERE id = $1",
+         last_synced_at = $11, updated_at = $12 WHERE id = $1"),
     )
     .bind(r.id)
     .bind(&r.requisition_id)
@@ -207,7 +207,7 @@ pub async fn save<'e>(
 }
 
 pub async fn delete<'e>(db: impl DbExec<'e>, id: i64) -> sqlx::Result<()> {
-    db::query("DELETE FROM requisition WHERE id = $1")
+    db::query(db::sql!("DELETE FROM requisition WHERE id = $1"))
         .bind(id)
         .execute(db)
         .await?;
@@ -223,10 +223,10 @@ pub async fn checkpoint_session<'e>(
     session_id: &str,
     now: DateTime<Utc>,
 ) -> Result<(), AppError> {
-    let updated = db::query(
+    let updated = db::query(db::sql!(
         "UPDATE requisition SET requisition_id = $3, oauth_state = NULL, updated_at = $4 \
-         WHERE id = $1 AND member_id = $2",
-    )
+         WHERE id = $1 AND member_id = $2"
+    ))
     .bind(id)
     .bind(member_id)
     .bind(session_id)
@@ -248,7 +248,7 @@ pub async fn mark_failed<'e>(
     now: DateTime<Utc>,
 ) -> Result<(), AppError> {
     let updated = db::query(
-        "UPDATE requisition SET status = 'FAILED', error_code = $3, updated_at = $4 WHERE id = $1 AND member_id = $2",
+        db::sql!("UPDATE requisition SET status = 'FAILED', error_code = $3, updated_at = $4 WHERE id = $1 AND member_id = $2"),
     )
     .bind(id)
     .bind(member_id)

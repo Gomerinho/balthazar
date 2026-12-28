@@ -8,7 +8,6 @@ import { EnableBankingDebugSection } from './sections/EnableBankingDebugSection'
 import { EnableBankingSection } from './sections/EnableBankingSection'
 import { MembersSection } from './sections/MembersSection'
 import { SecuritySection } from './sections/SecuritySection'
-import { TelemetrySection } from './sections/TelemetrySection'
 
 export type AdminSettingsSectionId = 'members' | 'integrations' | 'ai' | 'diagnostics'
 
@@ -22,7 +21,8 @@ export function AdminSettingsSection({ section }: { section: AdminSettingsSectio
   const { data, isLoading, isError, refetch } = useAdminSettings()
 
   if (isLoading) return <Skeleton height={240} />
-  if (isError || !data) return <ErrorState title={t('common.error')} onRetry={() => void refetch()} />
+  if (isError || !data)
+    return <ErrorState title={t('common.error')} onRetry={() => void refetch()} />
 
   return (
     <div className="flex flex-col gap-6">
@@ -43,7 +43,6 @@ export function AdminSettingsSection({ section }: { section: AdminSettingsSectio
       {section === 'diagnostics' && (
         <>
           <EnableBankingDebugSection />
-          <TelemetrySection settings={data.telemetry} />
         </>
       )}
     </div>

@@ -41,7 +41,8 @@ export interface PropertyFieldsProps {
   errors: PropertyDraftErrors
 }
 
-const errorStatus = (message: string | undefined) => (message ? { type: 'error' as const, message } : undefined)
+const errorStatus = (message: string | undefined) =>
+  message ? { type: 'error' as const, message } : undefined
 
 /** The Selector has no empty value: "not set" is an option of its own, mapped back to ''. */
 const NOT_SET = 'NONE'
@@ -56,7 +57,12 @@ export function PropertySection({ title, children }: { title: string; children: 
   )
 }
 
-export function PropertyKindField({ draft, onChange, errors, idPrefix }: PropertyFieldsProps & { idPrefix: string }) {
+export function PropertyKindField({
+  draft,
+  onChange,
+  errors,
+  idPrefix,
+}: PropertyFieldsProps & { idPrefix: string }) {
   const { t } = useTranslation()
   return (
     // data-invalid: the cards' group cannot take the focus itself, so the dialog sends it to the
@@ -82,7 +88,13 @@ export function PropertyKindField({ draft, onChange, errors, idPrefix }: Propert
             {PROPERTY_KINDS.map((kind) => (
               // Full height and centred: on a phone "Local commercial" takes two lines, and the
               // card beside it grows to match; its one line then sits in the middle, not the top.
-              <SelectableCard key={kind} value={kind} label={t(`property.kind.${kind}`)} padding={3} height="100%">
+              <SelectableCard
+                key={kind}
+                value={kind}
+                label={t(`property.kind.${kind}`)}
+                padding={3}
+                height="100%"
+              >
                 <span className="flex h-full items-center gap-2">
                   <Icon icon={PROPERTY_KIND_ICONS[kind]} size="sm" color="secondary" />
                   <Text>{t(`property.kind.${kind}`)}</Text>
@@ -93,7 +105,9 @@ export function PropertyKindField({ draft, onChange, errors, idPrefix }: Propert
         </SelectableCardGroup>
       </Field>
       {draft.propertyType !== '' && !isEstimable(draft.propertyType) && (
-        <Text type="supporting" color="secondary">{t('property.add.notEstimable')}</Text>
+        <Text type="supporting" color="secondary">
+          {t('property.add.notEstimable')}
+        </Text>
       )}
     </div>
   )
@@ -106,10 +120,15 @@ export function PropertyCategoryField({ draft, onChange }: PropertyFieldsProps) 
       label={t('property.form.category')}
       options={[
         { value: NOT_SET, label: t('property.form.categoryNone') },
-        ...PROPERTY_CATEGORIES.map((category) => ({ value: category, label: t(`property.category.${category}`) })),
+        ...PROPERTY_CATEGORIES.map((category) => ({
+          value: category,
+          label: t(`property.category.${category}`),
+        })),
       ]}
       value={draft.category || NOT_SET}
-      onChange={(value) => onChange({ category: !value || value === NOT_SET ? '' : (value as PropertyCategory) })}
+      onChange={(value) =>
+        onChange({ category: !value || value === NOT_SET ? '' : (value as PropertyCategory) })
+      }
       presentation="adaptive"
       width="100%"
       isOptional
@@ -118,7 +137,12 @@ export function PropertyCategoryField({ draft, onChange }: PropertyFieldsProps) 
 }
 
 /** The address, and the postcode and town a suggestion fills in with it. */
-export function PropertyPlaceFields({ draft, onChange, errors, geocodedInsee }: PropertyFieldsProps & { geocodedInsee?: string | null }) {
+export function PropertyPlaceFields({
+  draft,
+  onChange,
+  errors,
+  geocodedInsee,
+}: PropertyFieldsProps & { geocodedInsee?: string | null }) {
   const { t } = useTranslation()
   const required = needsPlaceAndArea(draft)
   return (
@@ -131,20 +155,35 @@ export function PropertyPlaceFields({ draft, onChange, errors, geocodedInsee }: 
         placeholder={t('property.form.addressPlaceholder')}
         // Filling postcode and city from the same match keeps the three fields consistent: the
         // server geocodes again whenever any of them changes.
-        onSelect={(suggestion) => onChange({
-          address: streetOf(suggestion),
-          ...(suggestion.postcode ? { postalCode: suggestion.postcode } : {}),
-          ...(suggestion.city ? { city: suggestion.city } : {}),
-        })}
+        onSelect={(suggestion) =>
+          onChange({
+            address: streetOf(suggestion),
+            ...(suggestion.postcode ? { postalCode: suggestion.postcode } : {}),
+            ...(suggestion.city ? { city: suggestion.city } : {}),
+          })
+        }
         status={errorStatus(errors.address)}
         isOptional={!required}
       />
       <div className="grid gap-4 sm:grid-cols-2">
-        <TextField label={t('property.form.postalCode')} value={draft.postalCode} onChange={(postalCode) => onChange({ postalCode })} error={errors.postalCode} inputMode="numeric" />
-        <TextField label={t('property.form.city')} value={draft.city} onChange={(city) => onChange({ city })} error={errors.city} />
+        <TextField
+          label={t('property.form.postalCode')}
+          value={draft.postalCode}
+          onChange={(postalCode) => onChange({ postalCode })}
+          error={errors.postalCode}
+          inputMode="numeric"
+        />
+        <TextField
+          label={t('property.form.city')}
+          value={draft.city}
+          onChange={(city) => onChange({ city })}
+          error={errors.city}
+        />
       </div>
       {geocodedInsee && (
-        <Text type="supporting" color="secondary">{t('property.form.geocoded', { insee: geocodedInsee })}</Text>
+        <Text type="supporting" color="secondary">
+          {t('property.form.geocoded', { insee: geocodedInsee })}
+        </Text>
       )}
     </>
   )
@@ -159,7 +198,11 @@ export function PropertyFieldGrid({ children }: { children: ReactNode }) {
 export function PropertySizeFields({ draft, onChange, errors }: PropertyFieldsProps) {
   const { t } = useTranslation()
   const required = needsPlaceAndArea(draft)
-  const number = (field: keyof PropertyDraft, label: string, options: { optional?: boolean; whole?: boolean } = {}) => (
+  const number = (
+    field: keyof PropertyDraft,
+    label: string,
+    options: { optional?: boolean; whole?: boolean } = {},
+  ) => (
     <NumericField
       label={label}
       value={draft[field] as string}
@@ -177,7 +220,8 @@ export function PropertySizeFields({ draft, onChange, errors }: PropertyFieldsPr
       {number('rooms', t('property.form.rooms'), { whole: true })}
       {number('bedrooms', t('property.form.bedrooms'), { whole: true })}
       {number('bathrooms', t('property.form.bathrooms'), { whole: true })}
-      {draft.propertyType === 'APARTMENT' && number('floorNumber', t('property.form.floorNumber'), { whole: true })}
+      {draft.propertyType === 'APARTMENT' &&
+        number('floorNumber', t('property.form.floorNumber'), { whole: true })}
     </>
   )
 }
@@ -224,8 +268,15 @@ export function PropertyDetailFields({ draft, onChange, errors }: PropertyFields
 /** What the property has around it, and the member's own words about it. */
 export function PropertyAmenityFields({ draft, onChange, errors }: PropertyFieldsProps) {
   const { t } = useTranslation()
-  const check = (field: 'hasElevator' | 'hasGarden' | 'hasTerrace' | 'hasBalcony', label: string) => (
-    <CheckboxInput label={label} value={draft[field]} onChange={(checked) => onChange({ [field]: checked })} />
+  const check = (
+    field: 'hasElevator' | 'hasGarden' | 'hasTerrace' | 'hasBalcony',
+    label: string,
+  ) => (
+    <CheckboxInput
+      label={label}
+      value={draft[field]}
+      onChange={(checked) => onChange({ [field]: checked })}
+    />
   )
   return (
     <>
@@ -248,7 +299,12 @@ export function PropertyAmenityFields({ draft, onChange, errors }: PropertyField
 }
 
 /** What the property cost: the gain is measured against the whole of it, fees included. */
-export function PropertyCostFields({ draft, onChange, errors, withRent = false }: PropertyFieldsProps & { withRent?: boolean }) {
+export function PropertyCostFields({
+  draft,
+  onChange,
+  errors,
+  withRent = false,
+}: PropertyFieldsProps & { withRent?: boolean }) {
   const { t } = useTranslation()
   const amount = (field: keyof PropertyDraft, label: string, optional = true) => (
     <PrivateAmountField
@@ -275,7 +331,9 @@ export function PropertyCostFields({ draft, onChange, errors, withRent = false }
         {amount('worksCost', t('property.form.worksCost'))}
         {withRent && amount('rentalIncome', t('property.form.rentalIncome'))}
       </div>
-      <Text type="supporting" color="secondary">{t('property.add.feesHint')}</Text>
+      <Text type="supporting" color="secondary">
+        {t('property.add.feesHint')}
+      </Text>
     </div>
   )
 }
@@ -292,7 +350,13 @@ export function PropertyValuationField({ draft, onChange }: PropertyFieldsProps)
   )
 }
 
-function TextField({ label, value, onChange, error, inputMode }: {
+function TextField({
+  label,
+  value,
+  onChange,
+  error,
+  inputMode,
+}: {
   label: string
   value: string
   onChange: (value: string) => void

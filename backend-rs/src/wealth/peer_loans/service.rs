@@ -101,9 +101,9 @@ impl<'a> WriteContext<'a> {
             return Ok(id);
         }
         let id: i64 = crate::db::query_scalar::<i64>(
-            "INSERT INTO category (member_id, slug, name, kind, color, icon, is_default, archived, sort_order, \
+            crate::db::sql!("INSERT INTO category (member_id, slug, name, kind, color, icon, is_default, archived, sort_order, \
              created_at, updated_at) VALUES ($1, $2, 'Virement interne', 'TRANSFER'::category_kind, '#64748b', \
-             'arrow-left-right', true, false, 0, $3, $3) RETURNING id",
+             'arrow-left-right', true, false, 0, $3, $3) RETURNING id"),
         )
         .bind(self.member_id)
         .bind(TRANSFER_SLUG)

@@ -25,8 +25,6 @@ export interface AppLocale {
 export const SUPPORTED_LOCALES: AppLocale[] = [
   { code: 'fr', label: 'FR', nativeName: 'Français', intlLocale: 'fr-FR', weekStartsOn: 1 },
   { code: 'en', label: 'EN', nativeName: 'English', intlLocale: 'en-US', weekStartsOn: 0 },
-  { code: 'de', label: 'DE', nativeName: 'Deutsch', intlLocale: 'de-DE', weekStartsOn: 1 },
-  { code: 'es', label: 'ES', nativeName: 'Español', intlLocale: 'es-ES', weekStartsOn: 1 },
 ]
 
 export const DEFAULT_LOCALE = SUPPORTED_LOCALES[0]

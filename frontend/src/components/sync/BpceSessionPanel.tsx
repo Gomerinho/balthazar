@@ -1,27 +1,32 @@
-import { useCallback, useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Bank, DeviceMobile } from '@phosphor-icons/react'
-import { useTranslation } from "react-i18next"
-import { Button } from "@astryxdesign/core/Button"
-import { Icon } from "@astryxdesign/core/Icon"
-import { Selector } from "@astryxdesign/core/Selector"
-import { Text } from "@astryxdesign/core/Text"
-import { Token } from "@astryxdesign/core/Token"
+import { useTranslation } from 'react-i18next'
+import { Button } from '@astryxdesign/core/Button'
+import { Icon } from '@astryxdesign/core/Icon'
+import { Selector } from '@astryxdesign/core/Selector'
+import { Text } from '@astryxdesign/core/Text'
+import { Token } from '@astryxdesign/core/Token'
 import {
-  ConnectorField, ConnectorNote, ConnectorSection, ConnectorSessionActions, ConnectorStatus, ConnectorSubmit,
+  ConnectorField,
+  ConnectorNote,
+  ConnectorSection,
+  ConnectorSessionActions,
+  ConnectorStatus,
+  ConnectorSubmit,
   ConnectorWaiting,
-} from "./ConnectorControls"
-import { ConnectorKeypad } from "./ConnectorKeypad"
-import { ConfirmDialog } from "@/components/shared/ConfirmDialog"
-import { ConnectorErrorCard } from "./ConnectorDiagnostic"
+} from './ConnectorControls'
+import { ConnectorKeypad } from './ConnectorKeypad'
+import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
+import { ConnectorErrorCard } from './ConnectorDiagnostic'
 import {
   useProviderClear,
   useProviderComplete,
   useProviderStatus,
   useProviderSync,
-} from "@/features/sync/hooks"
-import { extractTypedErrorCode, SIDECAR_PROVIDER_TO_CONNECTOR_ID } from "@/lib/connector-report"
-import { useSidecarErrors, formatCountdown, isLostRequest } from "@/features/sync/sidecar-errors"
-import type { BpceAuthInitResponse, BpceSessionStatus } from "@/types/api"
+} from '@/features/sync/hooks'
+import { extractTypedErrorCode, SIDECAR_PROVIDER_TO_CONNECTOR_ID } from '@/lib/connector-report'
+import { useSidecarErrors, formatCountdown, isLostRequest } from '@/features/sync/sidecar-errors'
+import type { BpceAuthInitResponse, BpceSessionStatus } from '@/types/api'
 
 /**
  * `KEYPAD` shows the bank's virtual keypad in place of the form: the user reads
@@ -34,13 +39,7 @@ import type { BpceAuthInitResponse, BpceSessionStatus } from "@/types/api"
  * account, so nothing in this panel replays `initiate` or `keypad` after a
  * failure: after an error the form simply comes back and the user decides.
  */
-type AuthState =
-  | "IDLE"
-  | "SUBMITTING"
-  | "KEYPAD"
-  | "SENDING_KEYPAD"
-  | "AWAITING_APP"
-  | "ERROR"
+type AuthState = 'IDLE' | 'SUBMITTING' | 'KEYPAD' | 'SENDING_KEYPAD' | 'AWAITING_APP' | 'ERROR'
 
 /** The bank's password is 6 to 12 digits; the sidecar enforces the same bounds. */
 const MIN_POSITIONS = 6
@@ -72,20 +71,20 @@ const LOST_COMPLETION_READ_TIMEOUT_MS = 10_000
 
 /** Contracts Picsou does not import but can name, by "family/sub-family" code. */
 const KNOWN_UNSUPPORTED_CONTRACTS = new Map([
-  ["6/12", "sync.bpceContracts.personalLoan"],
-  ["6/13", "sync.bpceContracts.homeLoan"],
-  ["2/11", "sync.bpceContracts.revolvingCredit"],
+  ['6/12', 'sync.bpceContracts.personalLoan'],
+  ['6/13', 'sync.bpceContracts.homeLoan'],
+  ['2/11', 'sync.bpceContracts.revolvingCredit'],
 ])
 
 /** The banks of the BPCE platform: same login, keypad, Sécur'Pass and payloads. */
-export type BpceProviderId = "caisseEpargne" | "banquePopulaire"
+type BpceProviderId = 'caisseEpargne' | 'banquePopulaire'
 
 /**
  * The calls the panel makes itself, outside the mutation cache: `initiateAuth` and
  * `sendKeypad` carry the identifier and the password positions, which must not
  * linger in any cache. `region` is the empty string for a bank without a region step.
  */
-export interface BpceLoginApi {
+interface BpceLoginApi {
   initiateAuth: (customerId: string, region: string) => Promise<BpceAuthInitResponse>
   sendKeypad: (processId: string, positions: number[]) => Promise<unknown>
   getStatusWithin: (timeoutMs: number) => Promise<BpceSessionStatus>
@@ -127,13 +126,13 @@ export function BpceSessionPanel({
 }: BpceSessionPanelProps) {
   const { t } = useTranslation()
   const key = useCallback((suffix: string) => `${translationPrefix}.${suffix}`, [translationPrefix])
-  const [authState, setAuthState] = useState<AuthState>("IDLE")
-  const [customerId, setCustomerId] = useState("")
+  const [authState, setAuthState] = useState<AuthState>('IDLE')
+  const [customerId, setCustomerId] = useState('')
   // Caisse d'Epargne and Banque Populaire: the backend remembers the identifier of the last
   // successful login (encrypted, never sent back) and an empty one reuses it. This flag shows
   // the field to type another one.
   const [typingIdentifier, setTypingIdentifier] = useState(false)
-  const [region, setRegion] = useState("")
+  const [region, setRegion] = useState('')
   const [pad, setPad] = useState<KeypadPad | null>(null)
   // Key positions only (indexes in the pad's DOM order), never digits. Component
   // state only: no query, no mutation cache, no storage, no log.
@@ -163,16 +162,22 @@ export function BpceSessionPanel({
   const { refetch: refetchStatus } = status
 
   const {
-    error, setError, formatSyncError, formatError,
-    statusError, visibleError, visibleErrorCode, canReportError,
+    error,
+    setError,
+    formatSyncError,
+    formatError,
+    statusError,
+    visibleError,
+    visibleErrorCode,
+    canReportError,
   } = useSidecarErrors(translationPrefix, status)
 
   const startFirstSync = useCallback(() => {
     if (firstSyncStarted.current) return
     firstSyncStarted.current = true
     setLostCompletionAt(null)
-    setAuthState("IDLE")
-    setCustomerId("")
+    setAuthState('IDLE')
+    setCustomerId('')
     setTypingIdentifier(false)
     void refetchStatus()
     // A fresh session holds no accounts yet. Both completion paths queue one
@@ -194,8 +199,8 @@ export function BpceSessionPanel({
         clearInterval(timer)
         // Stop sending reads, but let a recent in-flight read confirm the login.
         // Keep its effect alive until success, a new attempt or unmount.
-        setError(t(key("errors.appValidationTimeout")), "APP_VALIDATION_TIMEOUT")
-        setAuthState("ERROR")
+        setError(t(key('errors.appValidationTimeout')), 'APP_VALIDATION_TIMEOUT')
+        setAuthState('ERROR')
         return
       }
       const readStartedAt = Date.now()
@@ -225,19 +230,19 @@ export function BpceSessionPanel({
     setConfirmingDisconnect(false)
   }
   const useRememberedIdentifier = status.data?.remembered === true && !typingIdentifier
-  const syncStatus = status.data?.syncStatus ?? "IDLE"
-  const isSyncing = syncStatus === "QUEUED" || syncStatus === "RUNNING"
+  const syncStatus = status.data?.syncStatus ?? 'IDLE'
+  const isSyncing = syncStatus === 'QUEUED' || syncStatus === 'RUNNING'
   const requestingSync = sync.isPending || isSyncing
   const unsupportedCount = status.data?.unsupported.length ?? 0
 
   useEffect(() => {
-    if (syncStatus !== "SUCCESS" || !notifyConnectedOnSuccess.current) return
+    if (syncStatus !== 'SUCCESS' || !notifyConnectedOnSuccess.current) return
     notifyConnectedOnSuccess.current = false
     onConnected?.()
   }, [onConnected, syncStatus])
 
   useEffect(() => {
-    if (authState !== "AWAITING_APP") return
+    if (authState !== 'AWAITING_APP') return
     const timer = setInterval(() => setSecondsLeft((value) => Math.max(0, value - 1)), 1_000)
     return () => clearInterval(timer)
   }, [authState])
@@ -245,19 +250,19 @@ export function BpceSessionPanel({
   // The pad is stable for a short time only: once it is out of date nothing may
   // be sent, so the keypad goes away and everything the user clicked is dropped.
   useEffect(() => {
-    if (authState !== "KEYPAD") return
+    if (authState !== 'KEYPAD') return
     const timer = setInterval(() => setKeypadSecondsLeft((value) => Math.max(0, value - 1)), 1_000)
     return () => clearInterval(timer)
   }, [authState])
 
-  const expired = authState === "KEYPAD" && keypadSecondsLeft <= 0
+  const expired = authState === 'KEYPAD' && keypadSecondsLeft <= 0
   if (expired) {
     // Derived during render (React's "adjust state on change" pattern), not in an effect.
     setPad(null)
     setPositions([])
     setKeypadSecondsLeft(0)
-    setError(t(key("errors.keypadExpired")), "KEYPAD_EXPIRED")
-    setAuthState("ERROR")
+    setError(t(key('errors.keypadExpired')), 'KEYPAD_EXPIRED')
+    setAuthState('ERROR')
   }
 
   const resetKeypad = () => {
@@ -267,10 +272,10 @@ export function BpceSessionPanel({
   }
 
   const cancelKeypad = () => {
-    if (authState !== "KEYPAD") return
+    if (authState !== 'KEYPAD') return
     resetKeypad()
     setError(null)
-    setAuthState("IDLE")
+    setAuthState('IDLE')
   }
 
   const awaitSecurPass = (processId: string) => {
@@ -288,9 +293,9 @@ export function BpceSessionPanel({
             return
           }
           setError(formatError(value), extractTypedErrorCode(value))
-          setAuthState("ERROR")
+          setAuthState('ERROR')
         },
-      }
+      },
     )
   }
 
@@ -301,27 +306,28 @@ export function BpceSessionPanel({
     firstSyncStarted.current = false
     setLostCompletionAt(null)
     setError(null)
-    setAuthState("SUBMITTING")
+    setAuthState('SUBMITTING')
     try {
-      const result = await api.initiateAuth(useRememberedIdentifier ? "" : customerId, region)
+      const result = await api.initiateAuth(useRememberedIdentifier ? '' : customerId, region)
       const images = result.keypad?.images
       if (!result.processId || !Array.isArray(images) || images.length !== 10) {
-        setError(t(key("errors.formatChanged")), "UPSTREAM_FORMAT_CHANGED")
-        setAuthState("ERROR")
+        setError(t(key('errors.formatChanged')), 'UPSTREAM_FORMAT_CHANGED')
+        setAuthState('ERROR')
         return
       }
       const columns = Number(result.keypad.columns)
       setPad({
         processId: result.processId,
         images,
-        columns: Number.isInteger(columns) && columns >= 1 && columns <= 10 ? columns : DEFAULT_COLUMNS,
+        columns:
+          Number.isInteger(columns) && columns >= 1 && columns <= 10 ? columns : DEFAULT_COLUMNS,
       })
       setPositions([])
       setKeypadSecondsLeft(Math.max(0, Math.floor(result.expiresInSeconds ?? 0)))
-      setAuthState("KEYPAD")
+      setAuthState('KEYPAD')
     } catch (value) {
       setError(formatError(value), extractTypedErrorCode(value))
-      setAuthState("ERROR")
+      setAuthState('ERROR')
       // A rejected remembered identifier is forgotten server side: re-read the
       // status so the field comes back.
       if (useRememberedIdentifier) void refetchStatus()
@@ -331,17 +337,17 @@ export function BpceSessionPanel({
   }
 
   const pressKey = (index: number) => {
-    if (authState !== "KEYPAD") return
+    if (authState !== 'KEYPAD') return
     setPositions((current) => (current.length >= MAX_POSITIONS ? current : [...current, index]))
   }
 
   const validateKeypad = async () => {
-    if (!pad || authState !== "KEYPAD" || submitting.current) return
+    if (!pad || authState !== 'KEYPAD' || submitting.current) return
     if (positions.length < MIN_POSITIONS || positions.length > MAX_POSITIONS) return
     submitting.current = true
     const { processId } = pad
     const sent = positions
-    setAuthState("SENDING_KEYPAD")
+    setAuthState('SENDING_KEYPAD')
     // The request owns the only copy from here on: nothing of it stays in state.
     resetKeypad()
     try {
@@ -349,39 +355,51 @@ export function BpceSessionPanel({
       // The keypad TTL is over: the user now only has the sidecar's 150 s human
       // wait to approve, so that is what the countdown shows.
       setSecondsLeft(HUMAN_WAIT_SECONDS)
-      setAuthState("AWAITING_APP")
+      setAuthState('AWAITING_APP')
       awaitSecurPass(processId)
     } catch (value) {
       setError(formatError(value), extractTypedErrorCode(value))
-      setAuthState("ERROR")
+      setAuthState('ERROR')
     } finally {
       submitting.current = false
     }
   }
 
-  if (status.isLoading) return <Text type="supporting" color="secondary">{t("common.loading")}</Text>
+  if (status.isLoading)
+    return (
+      <Text type="supporting" color="secondary">
+        {t('common.loading')}
+      </Text>
+    )
 
-  const keypadUp = authState === "KEYPAD" && pad !== null
-  const showForm = !connected && authState !== "AWAITING_APP" && !keypadUp
+  const keypadUp = authState === 'KEYPAD' && pad !== null
+  const showForm = !connected && authState !== 'AWAITING_APP' && !keypadUp
   const pending =
-    authState === "SUBMITTING" || authState === "KEYPAD" || authState === "SENDING_KEYPAD"
+    authState === 'SUBMITTING' || authState === 'KEYPAD' || authState === 'SENDING_KEYPAD'
   // With a region step, nothing goes out before both choices are made.
-  const incomplete = !useRememberedIdentifier && regions !== undefined && (region === "" || customerId === "")
+  const incomplete =
+    !useRememberedIdentifier && regions !== undefined && (region === '' || customerId === '')
 
   return (
     <div className="flex flex-col gap-6">
-      <ConnectorStatus connected={connected} activeLabel={t(key("sessionActive"))} scope={t(key("scope"))}>
+      <ConnectorStatus
+        connected={connected}
+        activeLabel={t(key('sessionActive'))}
+        scope={t(key('scope'))}
+      >
         {isSyncing && (
-          <ConnectorNote>{syncStatus === "QUEUED" ? t(key("queued")) : t(key("syncing"))}</ConnectorNote>
+          <ConnectorNote>
+            {syncStatus === 'QUEUED' ? t(key('queued')) : t(key('syncing'))}
+          </ConnectorNote>
         )}
-        {syncStatus === "SUCCESS" && status.data?.lastSyncCompletedAt && (
+        {syncStatus === 'SUCCESS' && status.data?.lastSyncCompletedAt && (
           <ConnectorNote tone="success">
-            {t(key("syncSuccess"))}
+            {t(key('syncSuccess'))}
             {/* The list it points to is only rendered for a live session. */}
             {connected && unsupportedCount > 0 && (
               <span className="text-muted-foreground">
-                {" "}
-                {t("sync.bpceContracts.notImported", { count: unsupportedCount })}
+                {' '}
+                {t('sync.bpceContracts.notImported', { count: unsupportedCount })}
               </span>
             )}
           </ConnectorNote>
@@ -414,8 +432,10 @@ export function BpceSessionPanel({
 
           {unsupportedCount > 0 && (
             <ConnectorSection className="gap-2">
-              <Text weight="medium">{t(key("unsupportedTitle"))}</Text>
-              <Text type="supporting" color="secondary">{t(key("unsupportedHint"))}</Text>
+              <Text weight="medium">{t(key('unsupportedTitle'))}</Text>
+              <Text type="supporting" color="secondary">
+                {t(key('unsupportedHint'))}
+              </Text>
               {/* Family and sub-family codes only: the contract id is never shown. */}
               <ul className="flex flex-wrap gap-2">
                 {status.data?.unsupported.map((contract, index) => {
@@ -447,14 +467,18 @@ export function BpceSessionPanel({
           {regions && !useRememberedIdentifier && (
             <Selector
               id={`${fieldIdPrefix}-region`}
-              label={t(key("region"))}
-              placeholder={t(key("regionPlaceholder"))}
+              label={t(key('region'))}
+              placeholder={t(key('regionPlaceholder'))}
               options={regions.map((option) => ({ value: option.value, label: option.label }))}
               value={region || undefined}
               onChange={setRegion}
-              status={regionAttempted && region === "" ? { type: "error", message: t("sync.field.chooseOne") } : undefined}
+              status={
+                regionAttempted && region === ''
+                  ? { type: 'error', message: t('sync.field.chooseOne') }
+                  : undefined
+              }
               hasSearch={regions.length > 8}
-              searchPlaceholder={t("common.search")}
+              searchPlaceholder={t('common.search')}
               presentation="adaptive"
               width="100%"
             />
@@ -463,11 +487,11 @@ export function BpceSessionPanel({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="flex items-center gap-1.5">
                 <Icon icon={Bank} size="sm" color="secondary" />
-                <Text>{t(key("rememberedIdentifier"))}</Text>
+                <Text>{t(key('rememberedIdentifier'))}</Text>
               </span>
               <Button
                 type="button"
-                label={t(key("useAnotherIdentifier"))}
+                label={t(key('useAnotherIdentifier'))}
                 variant="ghost"
                 size="sm"
                 onClick={() => setTypingIdentifier(true)}
@@ -476,15 +500,19 @@ export function BpceSessionPanel({
           ) : (
             <div className="flex flex-col gap-2">
               <ConnectorField
-                id={`${fieldIdPrefix}-customer-id`} kind="text" icon={Bank} label={t(key("customerId"))}
-                format={alphanumericIdentifier ? "alphanumeric" : "digits"}
-                value={customerId} onChange={setCustomerId}
+                id={`${fieldIdPrefix}-customer-id`}
+                kind="text"
+                icon={Bank}
+                label={t(key('customerId'))}
+                format={alphanumericIdentifier ? 'alphanumeric' : 'digits'}
+                value={customerId}
+                onChange={setCustomerId}
               />
               {status.data?.remembered === true && (
                 <div className="-ms-2 flex">
                   <Button
                     type="button"
-                    label={t(key("backToRememberedIdentifier"))}
+                    label={t(key('backToRememberedIdentifier'))}
                     variant="ghost"
                     size="sm"
                     onClick={() => setTypingIdentifier(false)}
@@ -494,7 +522,9 @@ export function BpceSessionPanel({
             </div>
           )}
           <ConnectorSubmit
-            busy={pending} label={t(key("connect"))} busyLabel={t(key("connecting"))}
+            busy={pending}
+            label={t(key('connect'))}
+            busyLabel={t(key('connecting'))}
             onPress={() => setRegionAttempted(true)}
           />
         </form>
@@ -503,18 +533,24 @@ export function BpceSessionPanel({
       {keypadUp && pad && (
         <ConnectorKeypad
           testIdPrefix={fieldIdPrefix}
-          title={t(key("keypad.title"))}
-          description={t(key("keypad.description"))}
+          title={t(key('keypad.title'))}
+          description={t(key('keypad.description'))}
           columns={pad.columns}
           // Plain <img src> only: the pad comes from the bank, nothing is injected as HTML.
           // Names are ranks ("Key 1"), never digits, so assistive tech cannot leak them.
-          keys={pad.images.map((src) => (
-            <img src={src} alt="" draggable={false} className="size-full object-contain" />
+          keys={pad.images.map((src, rank) => (
+            <img
+              key={rank}
+              src={src}
+              alt=""
+              draggable={false}
+              className="size-full object-contain"
+            />
           ))}
-          keyLabel={(index) => t(key("keypad.key"), { n: index + 1 })}
+          keyLabel={(index) => t(key('keypad.key'), { n: index + 1 })}
           enteredCount={positions.length}
-          enteredLabel={t(key("keypad.entered"), { count: positions.length })}
-          countdownLabel={t(key("keypad.countdownLabel"))}
+          enteredLabel={t(key('keypad.entered'), { count: positions.length })}
+          countdownLabel={t(key('keypad.countdownLabel'))}
           secondsLeft={keypadSecondsLeft}
           canValidate={positions.length >= MIN_POSITIONS && positions.length <= MAX_POSITIONS}
           onPress={pressKey}
@@ -522,17 +558,21 @@ export function BpceSessionPanel({
           onCancel={cancelKeypad}
           onValidate={() => void validateKeypad()}
           labels={{
-            cancel: t(key("keypad.cancel")),
-            clear: t(key("keypad.clear")),
-            validate: t(key("keypad.validate")),
+            cancel: t(key('keypad.cancel')),
+            clear: t(key('keypad.clear')),
+            validate: t(key('keypad.validate')),
           }}
         />
       )}
 
-      {!connected && authState === "AWAITING_APP" && (
-        <ConnectorWaiting icon={DeviceMobile} title={t(key("securPassPrompt"))} hint={t(key("securPassHint"))}>
+      {!connected && authState === 'AWAITING_APP' && (
+        <ConnectorWaiting
+          icon={DeviceMobile}
+          title={t(key('securPassPrompt'))}
+          hint={t(key('securPassHint'))}
+        >
           <Text type="supporting" color="secondary">
-            {t(key("countdownLabel"))}{" "}
+            {t(key('countdownLabel'))}{' '}
             <span data-testid={`${fieldIdPrefix}-countdown`} className="font-medium tabular-nums">
               {formatCountdown(secondsLeft)}
             </span>
@@ -545,9 +585,9 @@ export function BpceSessionPanel({
         onOpenChange={(open) => {
           if (!open && !logout.isPending) setConfirmingDisconnect(false)
         }}
-        title={t(key("clearSession"))}
-        description={t(key("disconnectConfirm"))}
-        confirmLabel={t(key("disconnectConfirmAction"))}
+        title={t(key('clearSession'))}
+        description={t(key('disconnectConfirm'))}
+        confirmLabel={t(key('disconnectConfirmAction'))}
         variant="destructive"
         loading={logout.isPending}
         onConfirm={() => {
@@ -556,7 +596,7 @@ export function BpceSessionPanel({
             onSuccess: () => {
               notifyConnectedOnSuccess.current = false
               setConfirmingDisconnect(false)
-              setAuthState("IDLE")
+              setAuthState('IDLE')
             },
             onError: (value) => {
               setConfirmingDisconnect(false)

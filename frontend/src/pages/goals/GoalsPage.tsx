@@ -106,7 +106,10 @@ export function GoalsPage() {
       expectedReturn: goal.expectedReturn == null ? '' : String(goal.expectedReturn),
       startDate: goal.startDate ?? '',
       endDate: goal.endDate ?? '',
-      allocations: goal.allocations.map((a) => ({ ticker: a.ticker, amount: String(a.monthlyAmount) })),
+      allocations: goal.allocations.map((a) => ({
+        ticker: a.ticker,
+        amount: String(a.monthlyAmount),
+      })),
       accountIds: goal.accounts.map((a) => a.id),
     })
     setShowForm(true)
@@ -130,7 +133,7 @@ export function GoalsPage() {
     setEditingGoal(null)
     setFormError(null)
     if (returnTarget) {
-      navigate(returnTarget.to, { replace: true, state: returnTarget.state })
+      void navigate(returnTarget.to, { replace: true, state: returnTarget.state })
       return
     }
     const linkParams = ['create', 'amount', 'accountId', 'edit']
@@ -182,9 +185,7 @@ export function GoalsPage() {
 
   const toggleAccount = (id: number) => {
     setForm((f) => {
-      const current = loadedAccountIds
-        ? f.accountIds.filter((a) => loadedAccountIds.has(a))
-        : []
+      const current = loadedAccountIds ? f.accountIds.filter((a) => loadedAccountIds.has(a)) : []
       // A recurring plan funds exactly one account — the backend refuses more, so the picker
       // behaves like a radio group rather than letting the user build an invalid request.
       if (f.type === 'RECURRING_INVESTMENT') {
@@ -195,9 +196,7 @@ export function GoalsPage() {
       }
       return {
         ...f,
-        accountIds: current.includes(id)
-          ? current.filter((a) => a !== id)
-          : [...current, id],
+        accountIds: current.includes(id) ? current.filter((a) => a !== id) : [...current, id],
       }
     })
   }
@@ -215,11 +214,14 @@ export function GoalsPage() {
 
   const goalMenu = (goal: GoalProgress, withCalendar: boolean): DropdownMenuOption[] => [
     ...(withCalendar
-      ? [{
-          label: t('goals.viewCalendar'),
-          icon: <Icon icon={CalendarBlank} />,
-          onClick: () => navigate(`/goals/${goal.id}/calendar`, { state: buildBackState(location) }),
-        }]
+      ? [
+          {
+            label: t('goals.viewCalendar'),
+            icon: <Icon icon={CalendarBlank} />,
+            onClick: () =>
+              navigate(`/goals/${goal.id}/calendar`, { state: buildBackState(location) }),
+          },
+        ]
       : []),
     { label: t('common.edit'), icon: <Icon icon={PencilSimple} />, onClick: () => openEdit(goal) },
     { type: 'divider' as const },
@@ -235,13 +237,26 @@ export function GoalsPage() {
   ]
   const menuFor = (goal: GoalProgress, withCalendar: boolean) => (
     // Named after its goal: a screen reader lists every card's menu, and four "Actions" are one too many.
-    <MoreMenu label={t('common.actionsFor', { name: goal.name })} size="sm" items={goalMenu(goal, withCalendar)} alignment="end" presentation="adaptive" />
+    <MoreMenu
+      label={t('common.actionsFor', { name: goal.name })}
+      size="sm"
+      items={goalMenu(goal, withCalendar)}
+      alignment="end"
+      presentation="adaptive"
+    />
   )
 
   const header = (
     <PageHeader
       title={t('goals.title')}
-      actions={<Button label={t('goals.addGoal')} variant="primary" icon={<Icon icon={Plus} />} onClick={openCreate} />}
+      actions={
+        <Button
+          label={t('goals.addGoal')}
+          variant="primary"
+          icon={<Icon icon={Plus} />}
+          onClick={openCreate}
+        />
+      }
     />
   )
 
@@ -291,7 +306,9 @@ export function GoalsPage() {
         <div className="flex flex-col gap-8">
           {savingsTargets.length > 0 && (
             <section className="flex flex-col gap-3" aria-labelledby="goals-savings">
-              <Heading level={2} id="goals-savings">{t('goals.sections.savings')}</Heading>
+              <Heading level={2} id="goals-savings">
+                {t('goals.sections.savings')}
+              </Heading>
               {/* Two columns once each card keeps its sentence to two or three lines. */}
               <ul className="grid gap-4 @2xl:grid-cols-2">
                 {savingsTargets.map((goal) => (
@@ -312,7 +329,9 @@ export function GoalsPage() {
           {recurringPlans.length > 0 && (
             <section className="flex flex-col gap-3" aria-labelledby="goals-recurring">
               <div className="flex flex-col gap-1">
-                <Heading level={2} id="goals-recurring">{t('goals.sections.recurring')}</Heading>
+                <Heading level={2} id="goals-recurring">
+                  {t('goals.sections.recurring')}
+                </Heading>
                 <SavingsRateSummary
                   plans={recurringPlans.map(({ goal }) => goal)}
                   monthlyNetIncome={profile?.monthlyNetIncome ?? null}
@@ -337,7 +356,15 @@ export function GoalsPage() {
         </div>
       )}
 
-      <Dialog isOpen={showForm} onOpenChange={(open) => { if (!open) closeForm() }} width={600} padding={6} purpose="form">
+      <Dialog
+        isOpen={showForm}
+        onOpenChange={(open) => {
+          if (!open) closeForm()
+        }}
+        width={600}
+        padding={6}
+        purpose="form"
+      >
         {/* Mounted while open: each opening starts with no error shown. */}
         {showForm && (
           <GoalForm
