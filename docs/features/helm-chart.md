@@ -13,7 +13,7 @@ same published images, same configuration surface, Kubernetes-native exposure an
 
 One release creates:
 
-- **app** — a `Recreate` Deployment of `ghcr.io/cloeille/picsou-finance` (one non-root Spring Boot
+- **app** — a `Recreate` Deployment of `ghcr.io/gomerinho/balthazar` (one non-root Spring Boot
   process), a `/data` PVC and a `ClusterIP` Service on 8080. Rendering
   rejects more than one replica; zero is supported for maintenance. Custom pod labels
   cannot override the three selector labels on the app or migration pod.
@@ -52,17 +52,10 @@ The `chart` job of `.github/workflows/docker.yml` runs after every image of the 
 and publishes to `oci://ghcr.io/<owner>/charts/picsou`:
 
 - a version tag publishes the chart under that version, `appVersion` = the release;
-- a push to `main` publishes `<highest tagged version core + 1 patch>-main.<UTC commit timestamp>.g<short sha>`, a
-  pre-release that sorts above all valid release and prerelease tags and that Helm only installs with `--devel`, with
-  `appVersion` = `sha-<short sha>`, the image tag `docker/metadata-action` gives every image of the
-  commit. The latest release comes from the tags of the checkout (`fetch-depth: 0`), not from a
-  network call: the checkout token is not persisted, so `git ls-remote` could not authenticate on a
-  private repository. The version must be a valid semantic version (no leading zero in a numeric
+- the version must be a valid semantic version (no leading zero in a numeric
   pre-release identifier), otherwise nothing is published.
 
-The chart checkout fetches full history and tags. Main version selection uses local
-`git tag --list` without a remote lookup. The timestamp comes from the HEAD commit
-in UTC, so late-finishing pipelines do not get newer versions from job execution time. Release tags must be complete SemVer,
+Release tags must be complete SemVer,
 including no leading zeros in numeric prerelease identifiers; invalid tags skip
 chart publishing. Only this SemVer result gates the packaging and pushing steps;
 the base job has no constant publishing flag.
@@ -135,8 +128,7 @@ helm upgrade
 | Sidecar Services named `<release>-<sidecar>`, URLs without a domain | `SidecarBaseUrl` accepts plain HTTP only on a single-label host; the fullname starts with a lowercase letter for Java URI parsing and is capped at 40 characters (a 33-character prefix plus a six-character hash for longer names) so the longest name stays a valid DNS label | Cluster FQDNs (`*.svc.cluster.local`), which would require HTTPS between pods |
 | JWT and encryption keys left to the app by default | Matches Compose and keeps the encryption key off any value the chart could regenerate | Generating them in the chart Secret, which a `helm template` renderer would rotate on every sync and make stored secrets unreadable |
 | `lookup` + `helm.sh/resource-policy: keep` for the generated Secret | Values survive upgrades and uninstall | Regenerating on each upgrade |
-| Chart version and `appVersion` stamped at publish time | One chart per release and per commit of main, each pinned to its own images, without a manual bump | A version kept in `Chart.yaml` and bumped by hand |
-| Main channel pinned to `sha-<short>` images | A chart version always deploys the same code | `nightly`, which moves under an installed chart |
+| Chart version and `appVersion` stamped at publish time | One chart per release, pinned to its own images, without a manual bump | A version kept in `Chart.yaml` and bumped by hand |
 | Standard sidecars added at publish time, never committed | New sidecars reach the main channel without a chart PR, and CI never writes to the repository | Failing pull requests that add a sidecar; a bot committing to main |
 | Pre-upgrade migration Job with the release CLI | Applies the [migration ADR](../decisions/2026-10-08-rehearse-release-migrations.md): migrate and verify before replacing the API | Relying on startup Flyway only, which fails after the old pod is gone |
 | Bundled `postgres:16-alpine` StatefulSet | Same image as Compose, no dependency on a third-party chart | Bitnami PostgreSQL subchart |
@@ -279,7 +271,7 @@ helm upgrade
   NetworkPolicies for every sidecar; other unsupported keys still warn. These checks verify
   chart capabilities, not individual mount or network-rule equivalence. JSON mode
   emits only an array, even with `--github`; annotations are restricted to text mode.
-- **A checkout of the repository describes main** (`appVersion: nightly`, `version: 0.0.0-main`);
+- **A checkout of the repository runs the newest release** (`appVersion: latest`, `version: 0.0.0-main`);
   only published charts carry a release version. Local fork installs must set
   `global.imageRepository` and `global.imageTag` to their own published images; CI
   stamps these automatically.

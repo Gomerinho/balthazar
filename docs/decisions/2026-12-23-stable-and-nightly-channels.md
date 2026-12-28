@@ -1,7 +1,7 @@
 # ADR: Two release channels, `stable` and `nightly`
 
 > Date: 2026-12-23
-> Status: ✅ Active
+> Status: Superseded by [Only a release publishes images](./2026-12-28-images-published-by-releases-only.md)
 
 ## Context
 

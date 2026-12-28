@@ -6,7 +6,7 @@ services:
     # Pre-built image published to GHCR by .github/workflows/docker.yml.
     # `docker compose pull` fetches it; `docker compose up --build` rebuilds
     # from source instead (for contributors).
-    image: ghcr.io/cloeille/picsou-finance:${PICSOU_TAG:-latest}
+    image: ghcr.io/gomerinho/balthazar:${PICSOU_TAG:-latest}
     build:
       context: ..
       dockerfile: docker/Dockerfile
@@ -73,7 +73,7 @@ services:
   # 0600 root), so hand it over once per start. Same image, no new dependency. Bind mounts where
   # chown is ignored (NAS, CIFS) need mount options uid=1000,gid=1000 instead.
   data-permissions:
-    image: ghcr.io/cloeille/picsou-finance:${PICSOU_TAG:-latest}
+    image: ghcr.io/gomerinho/balthazar:${PICSOU_TAG:-latest}
     user: "0:0"
     entrypoint: ["chown", "-R", "1000:1000", "/data"]
     restart: "no"
@@ -130,7 +130,7 @@ services:
   # published sidecars are built from, so nothing is downloaded twice.
   # `--build` builds them before the sidecars (Compose v2.33+).
   sidecar-python:
-    image: ghcr.io/cloeille/picsou-finance/sidecar-python:${PICSOU_TAG:-latest}
+    image: ghcr.io/gomerinho/balthazar/sidecar-python:${PICSOU_TAG:-latest}
     profiles: ["amex", "bourso", "cic", "cmes", "credit-agricole", "degiro", "natixis", "revolut", "all-connectors"]
     build:
       context: ../services/base
@@ -138,7 +138,7 @@ services:
     scale: 0
 
   sidecar-chromium:
-    image: ghcr.io/cloeille/picsou-finance/sidecar-chromium:${PICSOU_TAG:-latest}
+    image: ghcr.io/gomerinho/balthazar/sidecar-chromium:${PICSOU_TAG:-latest}
     profiles: ["amundi", "banque-populaire", "bourse-direct", "caisse-epargne", "corum", "fortuneo", "lbp", "tr", "all-connectors"]
     build:
       context: ../services/base
@@ -146,7 +146,7 @@ services:
     scale: 0
 
   sidecar-camoufox:
-    image: ghcr.io/cloeille/picsou-finance/sidecar-camoufox:${PICSOU_TAG:-latest}
+    image: ghcr.io/gomerinho/balthazar/sidecar-camoufox:${PICSOU_TAG:-latest}
     profiles: ["bnp", "bricks", "premiere-brique", "all-connectors"]
     build:
       context: ../services/base
@@ -154,7 +154,7 @@ services:
     scale: 0
 
   tr-auth:
-    image: ghcr.io/cloeille/picsou-finance/tr-auth:${PICSOU_TAG:-latest}
+    image: ghcr.io/gomerinho/balthazar/tr-auth:${PICSOU_TAG:-latest}
     profiles: ["tr", "all-connectors"]
     build:
       context: ../services/tr-auth
@@ -171,7 +171,7 @@ services:
       APP_SIDECAR_API_KEY: ${APP_SIDECAR_API_KEY:-}
 
   revolut-auth:
-    image: ghcr.io/cloeille/picsou-finance/revolut-auth:${PICSOU_TAG:-latest}
+    image: ghcr.io/gomerinho/balthazar/revolut-auth:${PICSOU_TAG:-latest}
     profiles: ["revolut", "all-connectors"]
     build:
       context: ../services/revolut-auth
@@ -198,7 +198,7 @@ services:
 
   # Deprecated: used only with APP_NATIVE_SIDECARS=false, and removed in the next release.
   bourso-auth:
-    image: ghcr.io/cloeille/picsou-finance/bourso-auth:${PICSOU_TAG:-latest}
+    image: ghcr.io/gomerinho/balthazar/bourso-auth:${PICSOU_TAG:-latest}
     profiles: ["bourso", "all-connectors"]
     build:
       context: ../services/bourso-auth
@@ -215,7 +215,7 @@ services:
       APP_SIDECAR_API_KEY: ${APP_SIDECAR_API_KEY:-}
 
   caisse-epargne-auth:
-    image: ghcr.io/cloeille/picsou-finance/caisse-epargne-auth:${PICSOU_TAG:-latest}
+    image: ghcr.io/gomerinho/balthazar/caisse-epargne-auth:${PICSOU_TAG:-latest}
     profiles: ["caisse-epargne", "all-connectors"]
     build:
       context: ../services/caisse-epargne-auth
@@ -235,7 +235,7 @@ services:
       CE_LOG_PRODUCT_DETAILS: ${CE_LOG_PRODUCT_DETAILS:-}
 
   credit-agricole-auth:
-    image: ghcr.io/cloeille/picsou-finance/credit-agricole-auth:${PICSOU_TAG:-latest}
+    image: ghcr.io/gomerinho/balthazar/credit-agricole-auth:${PICSOU_TAG:-latest}
     profiles: ["credit-agricole", "all-connectors"]
     build:
       context: ../services/credit-agricole-auth
@@ -252,7 +252,7 @@ services:
       APP_SIDECAR_API_KEY: ${APP_SIDECAR_API_KEY:-}
 
   bnp-auth:
-    image: ghcr.io/cloeille/picsou-finance/bnp-auth:${PICSOU_TAG:-latest}
+    image: ghcr.io/gomerinho/balthazar/bnp-auth:${PICSOU_TAG:-latest}
     profiles: ["bnp", "all-connectors"]
     build:
       context: ../services/bnp-auth
@@ -270,7 +270,7 @@ services:
       APP_SIDECAR_API_KEY: ${APP_SIDECAR_API_KEY:-}
 
   lbp-auth:
-    image: ghcr.io/cloeille/picsou-finance/lbp-auth:${PICSOU_TAG:-latest}
+    image: ghcr.io/gomerinho/balthazar/lbp-auth:${PICSOU_TAG:-latest}
     profiles: ["lbp", "all-connectors"]
     build:
       context: ../services/lbp-auth
@@ -291,7 +291,7 @@ services:
       LBP_EXTRA_CDN_HOSTS: ${LBP_EXTRA_CDN_HOSTS:-}
 
   banque-populaire-auth:
-    image: ghcr.io/cloeille/picsou-finance/banque-populaire-auth:${PICSOU_TAG:-latest}
+    image: ghcr.io/gomerinho/balthazar/banque-populaire-auth:${PICSOU_TAG:-latest}
     profiles: ["banque-populaire", "all-connectors"]
     build:
       context: ../services/banque-populaire-auth
@@ -309,7 +309,7 @@ services:
       CE_LOG_PRODUCT_DETAILS: ${CE_LOG_PRODUCT_DETAILS:-}
 
   bourse-direct-auth:
-    image: ghcr.io/cloeille/picsou-finance/bourse-direct-auth:${PICSOU_TAG:-latest}
+    image: ghcr.io/gomerinho/balthazar/bourse-direct-auth:${PICSOU_TAG:-latest}
     profiles: ["bourse-direct", "all-connectors"]
     build:
       context: ../services/bourse-direct-auth
@@ -326,7 +326,7 @@ services:
       APP_SIDECAR_API_KEY: ${APP_SIDECAR_API_KEY:-}
 
   amundi-auth:
-    image: ghcr.io/cloeille/picsou-finance/amundi-auth:${PICSOU_TAG:-latest}
+    image: ghcr.io/gomerinho/balthazar/amundi-auth:${PICSOU_TAG:-latest}
     profiles: ["amundi", "all-connectors"]
     build:
       context: ../services/amundi-auth
@@ -343,7 +343,7 @@ services:
       APP_SIDECAR_API_KEY: ${APP_SIDECAR_API_KEY:-}
 
   fortuneo-auth:
-    image: ghcr.io/cloeille/picsou-finance/fortuneo-auth:${PICSOU_TAG:-latest}
+    image: ghcr.io/gomerinho/balthazar/fortuneo-auth:${PICSOU_TAG:-latest}
     profiles: ["fortuneo", "all-connectors"]
     build:
       context: ../services/fortuneo-auth
@@ -363,7 +363,7 @@ services:
       - fortuneo-egress
 
   corum-auth:
-    image: ghcr.io/cloeille/picsou-finance/corum-auth:${PICSOU_TAG:-latest}
+    image: ghcr.io/gomerinho/balthazar/corum-auth:${PICSOU_TAG:-latest}
     profiles: ["corum", "all-connectors"]
     build:
       context: ../services/corum-auth
@@ -380,7 +380,7 @@ services:
       APP_SIDECAR_API_KEY: ${APP_SIDECAR_API_KEY:-}
 
   bricks-auth:
-    image: ghcr.io/cloeille/picsou-finance/bricks-auth:${PICSOU_TAG:-latest}
+    image: ghcr.io/gomerinho/balthazar/bricks-auth:${PICSOU_TAG:-latest}
     profiles: ["bricks", "all-connectors"]
     build:
       context: ../services/bricks-auth
@@ -398,7 +398,7 @@ services:
       APP_SIDECAR_API_KEY: ${APP_SIDECAR_API_KEY:-}
 
   premiere-brique-auth:
-    image: ghcr.io/cloeille/picsou-finance/premiere-brique-auth:${PICSOU_TAG:-latest}
+    image: ghcr.io/gomerinho/balthazar/premiere-brique-auth:${PICSOU_TAG:-latest}
     profiles: ["premiere-brique", "all-connectors"]
     build:
       context: ../services/premiere-brique-auth
@@ -416,7 +416,7 @@ services:
       APP_SIDECAR_API_KEY: ${APP_SIDECAR_API_KEY:-}
 
   amex-auth:
-    image: ghcr.io/cloeille/picsou-finance/amex-auth:${PICSOU_TAG:-latest}
+    image: ghcr.io/gomerinho/balthazar/amex-auth:${PICSOU_TAG:-latest}
     profiles: ["amex", "all-connectors"]
     build:
       context: ../services/amex-auth
@@ -444,7 +444,7 @@ services:
 
   # Deprecated: used only with APP_NATIVE_SIDECARS=false, and removed in the next release.
   degiro-auth:
-    image: ghcr.io/cloeille/picsou-finance/degiro-auth:${PICSOU_TAG:-latest}
+    image: ghcr.io/gomerinho/balthazar/degiro-auth:${PICSOU_TAG:-latest}
     profiles: ["degiro", "all-connectors"]
     build:
       context: ../services/degiro-auth
@@ -462,7 +462,7 @@ services:
 
   # Deprecated: used only with APP_NATIVE_SIDECARS=false, and removed in the next release.
   cmes-auth:
-    image: ghcr.io/cloeille/picsou-finance/cmes-auth:${PICSOU_TAG:-latest}
+    image: ghcr.io/gomerinho/balthazar/cmes-auth:${PICSOU_TAG:-latest}
     profiles: ["cmes", "all-connectors"]
     build:
       context: ../services/cmes-auth
@@ -480,7 +480,7 @@ services:
 
   # Deprecated: used only with APP_NATIVE_SIDECARS=false, and removed in the next release.
   natixis-auth:
-    image: ghcr.io/cloeille/picsou-finance/natixis-auth:${PICSOU_TAG:-latest}
+    image: ghcr.io/gomerinho/balthazar/natixis-auth:${PICSOU_TAG:-latest}
     profiles: ["natixis", "all-connectors"]
     build:
       context: ../services/natixis-auth
@@ -498,7 +498,7 @@ services:
 
   # Deprecated: used only with APP_NATIVE_SIDECARS=false, and removed in the next release.
   cic-auth:
-    image: ghcr.io/cloeille/picsou-finance/cic-auth:${PICSOU_TAG:-latest}
+    image: ghcr.io/gomerinho/balthazar/cic-auth:${PICSOU_TAG:-latest}
     profiles: ["cic", "all-connectors"]
     build:
       context: ../services/cic-auth

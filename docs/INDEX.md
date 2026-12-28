@@ -123,7 +123,10 @@
 | 2026-12-16 | [Redesign the interface on Astryx, with Hubot Sans and Libre Franklin](./decisions/2026-12-16-astryx-redesign.md) | ✅ Active |
 | 2026-12-23 | [Five banks run in the app by default, with one release to go back](./decisions/2026-12-23-native-banks-by-default.md) | ✅ Active |
 | 2026-12-23 | [One CI run of `main` at a time, macOS once a night](./decisions/2026-12-23-one-main-ci-run-at-a-time.md) | ✅ Active |
-| 2026-12-23 | [Two release channels, `stable` and `nightly`](./decisions/2026-12-23-stable-and-nightly-channels.md) | ✅ Active |
+| 2026-12-23 | [Two release channels, `stable` and `nightly`](./decisions/2026-12-23-stable-and-nightly-channels.md) | Superseded by Only a release publishes images |
+| 2026-12-26 | [Balthazar is the name on screen, Picsou stays in the code](./decisions/2026-12-26-balthazar-identity.md) | ✅ Active |
+| 2026-12-26 | [Fast local builds and tests](./decisions/2026-12-26-fast-local-builds.md) | ✅ Active |
+| 2026-12-28 | [Only a release publishes images](./decisions/2026-12-28-images-published-by-releases-only.md) | ✅ Active |
 
 ## Feature notes
 

@@ -115,8 +115,8 @@ Modules, data flows and key constraints: [docs/ARCHITECTURE.md](docs/ARCHITECTUR
 ### 1. Clone
 
 ```bash
-git clone https://github.com/Cloeille/picsou-finance.git
-cd picsou-finance
+git clone https://github.com/Gomerinho/balthazar.git
+cd balthazar
 ```
 
 ### 2. Run (zero-config)
@@ -125,19 +125,19 @@ Picsou publishes pre-built, multi-arch (amd64/arm64) images to the GitHub Contai
 
 | Image | Package |
 |-------|---------|
-| `ghcr.io/cloeille/picsou-finance` | [picsou-finance](https://github.com/users/Cloeille/packages/container/package/picsou-finance) — app (frontend + backend) |
-| `ghcr.io/cloeille/picsou-finance/tr-auth` | [picsou-finance/tr-auth](https://github.com/users/Cloeille/packages/container/package/picsou-finance%2Ftr-auth) — Trade Republic auth sidecar |
-| `ghcr.io/cloeille/picsou-finance/bourse-direct-auth` | Bourse Direct login/2FA sidecar |
-| `ghcr.io/cloeille/picsou-finance/amundi-auth` | Amundi Épargne Salariale login/2FA sidecar |
-| `ghcr.io/cloeille/picsou-finance/bourso-auth` | BoursoBank login/2FA sidecar |
-| `ghcr.io/cloeille/picsou-finance/caisse-epargne-auth` | Caisse d'Epargne login (keypad + Sécur'Pass) and accounts sidecar |
-| `ghcr.io/cloeille/picsou-finance/banque-populaire-auth` | Banque Populaire login (keypad + Sécur'Pass) and accounts sidecar |
-| `ghcr.io/cloeille/picsou-finance/credit-agricole-auth` | Crédit Agricole login (keypad + SécuriPass) and balances sidecar, not wired into the app yet |
-| `ghcr.io/cloeille/picsou-finance/bnp-auth` | BNP Paribas and Hello bank! browser-login sidecar (accounts, savings, PEA/CTO, life insurance, loans) |
-| `ghcr.io/cloeille/picsou-finance/lbp-auth` | La Banque Postale browser-login sidecar (current account and livrets) |
-| `ghcr.io/cloeille/picsou-finance/fortuneo-auth` | Fortuneo login/2FA and portfolio sidecar |
-| `ghcr.io/cloeille/picsou-finance/cmes-auth` | Crédit Mutuel / CIC Épargne Salariale login/2FA and plans sidecar |
-| `ghcr.io/cloeille/picsou-finance/natixis-auth` | Natixis Interépargne login/2FA and plans sidecar |
+| `ghcr.io/gomerinho/balthazar` | [balthazar](https://github.com/users/Gomerinho/packages/container/package/balthazar) — app (frontend + backend) |
+| `ghcr.io/gomerinho/balthazar/tr-auth` | [balthazar/tr-auth](https://github.com/users/Gomerinho/packages/container/package/balthazar%2Ftr-auth) — Trade Republic auth sidecar |
+| `ghcr.io/gomerinho/balthazar/bourse-direct-auth` | Bourse Direct login/2FA sidecar |
+| `ghcr.io/gomerinho/balthazar/amundi-auth` | Amundi Épargne Salariale login/2FA sidecar |
+| `ghcr.io/gomerinho/balthazar/bourso-auth` | BoursoBank login/2FA sidecar |
+| `ghcr.io/gomerinho/balthazar/caisse-epargne-auth` | Caisse d'Epargne login (keypad + Sécur'Pass) and accounts sidecar |
+| `ghcr.io/gomerinho/balthazar/banque-populaire-auth` | Banque Populaire login (keypad + Sécur'Pass) and accounts sidecar |
+| `ghcr.io/gomerinho/balthazar/credit-agricole-auth` | Crédit Agricole login (keypad + SécuriPass) and balances sidecar, not wired into the app yet |
+| `ghcr.io/gomerinho/balthazar/bnp-auth` | BNP Paribas and Hello bank! browser-login sidecar (accounts, savings, PEA/CTO, life insurance, loans) |
+| `ghcr.io/gomerinho/balthazar/lbp-auth` | La Banque Postale browser-login sidecar (current account and livrets) |
+| `ghcr.io/gomerinho/balthazar/fortuneo-auth` | Fortuneo login/2FA and portfolio sidecar |
+| `ghcr.io/gomerinho/balthazar/cmes-auth` | Crédit Mutuel / CIC Épargne Salariale login/2FA and plans sidecar |
+| `ghcr.io/gomerinho/balthazar/natixis-auth` | Natixis Interépargne login/2FA and plans sidecar |
 
 Bank connectors (the `*-auth` sidecars) are opt-in: with no profile, Compose pulls and runs only the app. Pick the banks you sync through a comma-separated `COMPOSE_PROFILES` list, or use `all-connectors` for every one. Add `tls` to that same list when you use the bundled Caddy proxy. Connector profiles: `amex`, `amundi`, `banque-populaire`, `bourse-direct`, `bnp`, `caisse-epargne`, `corum`, `credit-agricole`, `fortuneo`, `lbp`, `revolut`, and `tr` (Trade Republic). BoursoBank, CIC and Crédit Mutuel, CIC Épargne Salariale, DEGIRO, Natixis Interépargne, Louve Invest and Sofidy need no profile: the app talks to them itself, over HTTPS. The `tls` profile enables the bundled Caddy proxy. The app and the enabled connectors authenticate each other with one shared secret, `APP_SIDECAR_API_KEY`, required as soon as one connector is enabled; each connector refuses to start without it. Set the shared key before the first launch:
 
@@ -160,7 +160,7 @@ docker compose -f docker/docker-compose.yml pull    # fetch the published images
 docker compose -f docker/docker-compose.yml up -d
 ```
 
-> You get the newest release (`:latest`, also named `:stable`), about one every week or two. To try the next version early, set `PICSOU_TAG=nightly` in `docker/.env`, then `pull` and `up -d` again. Back up first: a nightly may carry migrations not yet released, and an older version refuses to start on a migrated database, so you stay on `nightly` until the next release. `PICSOU_TAG` also pins a release, such as `PICSOU_TAG=1.3.0`. See [release channels](docs/features/docker-deployment.md#release-channels).
+> You get the newest release (`:latest`, also named `:stable`). `PICSOU_TAG` in `docker/.env` pins a release, such as `PICSOU_TAG=1.3.0`. See [release channels](docs/features/docker-deployment.md#release-channels).
 >
 > Building from source instead of pulling? Run `docker compose -f docker/docker-compose.yml up --build` — the `build:` sections are kept for contributors.
 
@@ -495,11 +495,10 @@ A Helm chart in [`charts/picsou`](charts/picsou/README.md) deploys the same imag
 the app (with its SQLite volume), the sidecars and network policies. TLS terminates on your Ingress or Gateway.
 
 ```bash
-helm install picsou oci://ghcr.io/cloeille/charts/picsou -n picsou --create-namespace -f values.yaml
+helm install picsou oci://ghcr.io/gomerinho/charts/picsou -n picsou --create-namespace -f values.yaml
 ```
 
-Each release publishes the chart under its version; every push to `main` publishes a pre-release
-(`--devel`) pinned to that commit's images.
+Each release publishes the chart under its version, pinned to that release's images.
 
 ## Another machine
 

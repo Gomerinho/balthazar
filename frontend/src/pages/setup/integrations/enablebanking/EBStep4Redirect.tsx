@@ -9,7 +9,7 @@ import { useSetupFlowStore } from '@/stores/setup-flow-store'
 import { SetupHeader } from '../../components/SetupHeader'
 import { EBStepActions, EBSubstepShell } from './EBSubstepShell'
 
-const REPOSITORY = 'https://github.com/Cloeille/picsou-finance/blob/main'
+const REPOSITORY = 'https://github.com/Gomerinho/balthazar/blob/main'
 
 interface Props {
   onNext: () => void

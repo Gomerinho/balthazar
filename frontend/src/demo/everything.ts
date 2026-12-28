@@ -44,7 +44,7 @@ export const everything = {
   telemetry: { available: true, consent: 'UNSET' as 'ENABLED' | 'DISABLED' | 'UNSET' },
   instanceStatus: {
     currentVersion: APP_VERSION,
-    update: { latestVersion: nextPatch(APP_VERSION), releaseUrl: 'https://github.com/Cloeille/picsou-finance/releases' },
+    update: { latestVersion: nextPatch(APP_VERSION), releaseUrl: 'https://github.com/Gomerinho/balthazar/releases' },
     issues: [
       { code: 'SIDECAR_UNREACHABLE', sidecar: 'bnp-auth', expectedBase: null },
       { code: 'SIDECAR_OUTDATED', sidecar: 'lbp-auth', expectedBase: 'sidecar-chromium' },

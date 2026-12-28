@@ -7,8 +7,8 @@ export interface WhatsNewRelease {
   highlights: Record<WhatsNewLocale, string[]>
 }
 
-export const PICSOU_GITHUB_URL = 'https://github.com/Cloeille/picsou-finance'
-export const PICSOU_RELEASES_URL = 'https://github.com/Cloeille/picsou-finance/releases'
+export const PICSOU_GITHUB_URL = 'https://github.com/Gomerinho/balthazar'
+export const PICSOU_RELEASES_URL = 'https://github.com/Gomerinho/balthazar/releases'
 
 /** GitHub page of one release; tags are bare versions such as `1.3.3`. */
 export function releaseNotesUrl(version: string): string {
