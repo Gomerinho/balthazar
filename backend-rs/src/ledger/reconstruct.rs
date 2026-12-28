@@ -527,7 +527,9 @@ async fn counted_cash(
 /// transfer, so a purchase beyond that cash was funded by one (never below zero), and a day never
 /// holds more than today's cash with the later operations undone. Money transferred in and not yet
 /// invested stays out: the figure understates. A PEA only, since cash leaves a CTO freely and
-/// proceeds long withdrawn would still count. Empty for any other account.
+/// proceeds long withdrawn would still count. Nothing is known up to a day that ends without shares
+/// nor cash: its proceeds left unseen, and it was not worth zero before that. Empty for any other
+/// account.
 fn proven_cash(
     account: &Account,
     ledger: &[Transaction],
@@ -539,18 +541,34 @@ fn proven_cash(
     }) else {
         return BTreeMap::new();
     };
-    let mut by_day: BTreeMap<NaiveDate, Decimal> = BTreeMap::new();
+    let mut by_day: BTreeMap<NaiveDate, Vec<&Transaction>> = BTreeMap::new();
     for tx in ledger.iter().filter(|tx| tx.date <= as_of) {
-        *by_day.entry(tx.date).or_default() += tx.amount;
+        by_day.entry(tx.date).or_default().push(tx);
     }
-    let mut later: Decimal = by_day.values().sum();
+    let mut later: Decimal = by_day.values().flatten().map(|tx| tx.amount).sum();
     let mut cash = Decimal::ZERO;
-    for moved in by_day.values_mut() {
-        later -= *moved;
-        cash = (cash + *moved).min(today_cash - later).max(Decimal::ZERO);
-        *moved = cash;
+    let mut shares: HashMap<&str, Decimal> = HashMap::new();
+    let mut proven = BTreeMap::new();
+    for (day, operations) in by_day {
+        let moved: Decimal = operations.iter().map(|tx| tx.amount).sum();
+        later -= moved;
+        cash = (cash + moved).min(today_cash - later).max(Decimal::ZERO);
+        for tx in operations {
+            if let (Some(ticker), Some(quantity)) = (tx.ticker.as_deref(), tx.quantity) {
+                match tx.tx_type {
+                    Some(TransactionType::Buy) => *shares.entry(ticker).or_default() += quantity,
+                    Some(TransactionType::Sell) => *shares.entry(ticker).or_default() -= quantity,
+                    _ => {}
+                }
+            }
+        }
+        if cash.is_zero() && shares.values().all(Decimal::is_zero) {
+            proven.clear();
+        } else {
+            proven.insert(day, cash);
+        }
     }
-    by_day
+    proven
 }
 
 /// Whether the past days of the account come from a replay of its trades that can be run again: a
@@ -1368,8 +1386,13 @@ async fn securities(
     for period in restated {
         // Without any price of its own, a line is contradicted by the instrument it follows: it is
         // one without a price, and the member may have it follow another.
-        let borrowed =
-            period.basis == Basis::Unknown && !rows.iter().any(|p| p.ticker == period.ticker);
+        let own_price = |p: &str| {
+            p == period.ticker
+                || by_isin
+                    .iter()
+                    .any(|(line, isin)| line == &period.ticker && p == isin)
+        };
+        let borrowed = period.basis == Basis::Unknown && !rows.iter().any(|p| own_price(&p.ticker));
         if borrowed {
             misled
                 .entry(period.ticker.to_uppercase())

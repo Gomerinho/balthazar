@@ -1815,15 +1815,16 @@ async def _fetch_life_insurance_positions(
             log.warning("Fortuneo life insurance page was bounced to the login form")
             return None
         positions = parse_life_insurance_positions(html)
-    except (PlaywrightError, PortfolioFormatError, HTTPException):
-        log.warning("Fortuneo life insurance positions unavailable", exc_info=True)
+    except (PlaywrightError, PortfolioFormatError, HTTPException) as exc:
+        # The type only: Playwright's message quotes the URL, which names the contract.
+        log.warning("Fortuneo life insurance positions unavailable: %s", type(exc).__name__)
         return None
     finally:
         if av_page is not None:
             try:
                 await asyncio.wait_for(av_page.close(), timeout=LIFE_INSURANCE_CLOSE_TIMEOUT_S)
-            except (PlaywrightError, TimeoutError):
-                log.warning("Fortuneo life insurance page close failed", exc_info=True)
+            except (PlaywrightError, TimeoutError) as exc:
+                log.warning("Fortuneo life insurance page close failed: %s", type(exc).__name__)
     total = sum((p["currentValueEur"] for p in positions), start=Decimal("0"))
     if not positions or abs(total - balance) > LIFE_INSURANCE_RECONCILE_TOLERANCE_EUR:
         log.warning(
