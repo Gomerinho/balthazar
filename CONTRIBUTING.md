@@ -92,20 +92,18 @@ Documentation lives in `docs/` and is written in **English**:
   actions, and `pip`, which holds the browsers that sign in to the banks.
 - **Release flow (maintainers).** A release is a tag on `main`:
   1. Merge what is ready on `main`.
-  2. Run [Prepare release](https://github.com/Cloeille/picsou-finance/actions/workflows/prepare-release.yml)
+  2. Run [Prepare release](https://github.com/Gomerinho/balthazar/actions/workflows/prepare-release.yml)
      (or `make prepare-release` locally; the version defaults to the next patch). It moves the
      `changelog.d/` fragments into a `## [x.y.z]` section, writes the version everywhere, refreshes
      `docs/INDEX.md`, archives the current What's New entry and pushes `chore/release-x.y.z`. Its
      summary links the next two actions: write the What's New texts in the four locales (replace every `TODO` left in
      `frontend/src/lib/whats-new-latest.ts`), then open the pull request. Merge it.
-  3. Pull `main` and run `make release VERSION=x.y.z` (`HEAD` must be on `origin/main`). Pushing
-     the tag runs CI to publish the Docker images and the Helm chart.
+  3. Pull `main` and run `make release VERSION=x.y.z` (`HEAD` must be on `origin/main`). Only
+     pushing the tag publishes anything: CI builds the Docker images and the Helm chart.
   4. Publish the GitHub Release for that tag using the `CHANGELOG.md` section as the release
      notes.
-- **Channels.** A release is the stable channel (`latest` and `stable`), about one every week or two. Between
-  releases, publish a nightly when `main` has something worth trying: Actions > **Publish nightly** >
-  **Run workflow** points `nightly` at the newest green commit of `main`. Stable installs are never offered it
-  ([why](docs/decisions/2026-12-23-stable-and-nightly-channels.md)).
+- **Channel.** A release is the only thing published (`latest` and `stable`); a merge on `main` publishes
+  nothing ([why](docs/decisions/2026-12-28-images-published-by-releases-only.md)).
 - **Maintenance branches (`release/x.y`).** Cut from a release tag only for a security or
   data-loss fix to an already published version. A maintenance branch never contains a migration
   (a fix that needs one ships forward from `main`), and its GitHub Release is not marked latest. `make release` only tags `main`: tag the

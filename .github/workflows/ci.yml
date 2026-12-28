@@ -9,8 +9,8 @@ on:
 
 permissions: {contents: read}
 
-# A new push to a pull request cancels its stale run. Pushes to main share one group, so main
-# publishes its newest commit, in order. Tags and release branches keep a group each.
+# A new push to a pull request cancels its stale run. Pushes to main share one group,
+# so only the newest waits. Tags and release branches keep a group each.
 concurrency:
   group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.event_name == 'push' && github.ref == 'refs/heads/main' && 'main' || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -98,9 +98,9 @@ jobs:
         env: {RESULTS: "${{ join(needs.*.result, ' ') }}"}
         run: '[ "$RESULTS" = "success success success" ]'
 
-  # Only on a push to main or a version tag: never from a pull request or a release branch.
+  # Only on a version tag: a merge on main publishes nothing.
   docker:
     needs: ci-ok
-    if: github.event_name == 'push' && !startsWith(github.ref, 'refs/heads/release/')
+    if: github.event_name == 'push' && github.ref_type == 'tag'
     uses: ./.github/workflows/docker.yml
     permissions: {contents: read, packages: write}

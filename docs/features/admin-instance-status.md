@@ -20,7 +20,7 @@ pop-up for both.
 ```json
 {
   "currentVersion": "1.1.0",
-  "update": { "latestVersion": "1.2.0", "releaseUrl": "https://github.com/Cloeille/picsou-finance/releases/tag/1.2.0" },
+  "update": { "latestVersion": "1.2.0", "releaseUrl": "https://github.com/Gomerinho/balthazar/releases/tag/1.2.0" },
   "issues": [
     { "code": "SIDECAR_UNREACHABLE", "sidecar": "corum-auth", "expectedBase": "sidecar-chromium" },
     { "code": "SIDECAR_OUTDATED", "sidecar": "bourso-auth", "expectedBase": "sidecar-python" }
@@ -51,12 +51,12 @@ the check starts no counts and reports no sidecar issue.
   Camoufox. An image from before that switch reports `sidecar-camoufox` and is caught.
 
 **Update check.** `ReleaseCheckService` reads `tag_name` from
-`GET https://api.github.com/repos/Cloeille/picsou-finance/releases/latest` (5 s timeout) and
+`GET https://api.github.com/repos/Gomerinho/balthazar/releases/latest` (5 s timeout) and
 keeps the answer, success or failure, in memory for 6 hours. The fetch runs on its own
 virtual thread and concurrent callers share it. It shares the endpoint's 3 s deadline with the
 sidecar probes: on a cold cache the first response may carry `update: null` while the fetch
 finishes and fills the cache for the next call. The link is built from the tag
-(`https://github.com/Cloeille/picsou-finance/releases/tag/<tag>`), and the tag must be a plain
+(`https://github.com/Gomerinho/balthazar/releases/tag/<tag>`), and the tag must be a plain
 version, so the link the admin clicks can only point at this project's releases. `html_url` is
 not read: if the repository is renamed or transferred it names the new address, while the old one
 keeps redirecting, both for the API and for the link. `update` is `null` when the

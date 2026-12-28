@@ -42,7 +42,7 @@ usable addresses in the range for the live app and a migration container. See th
 [proxy network requirements](./docker-deployment.md#trusted-proxy-client-addresses).
 
 ```sh
-bash docker/deploy.sh ghcr.io/cloeille/picsou-finance:1.3.0 \
+bash docker/deploy.sh ghcr.io/gomerinho/balthazar:1.3.0 \
   https://picsou.example.internal "$HOME/picsou-backups" -p picsou_prod
 ```
 

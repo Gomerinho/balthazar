@@ -12,29 +12,16 @@ Kubernetes counterpart of `docker/docker-compose.yml` and uses the same images.
 
 The chart is published on GHCR next to the images, in two channels:
 
-| Channel | Published on | Version | Images |
-|---|---|---|---|
-| Releases | every version tag | the release, e.g. `1.2.0` | that release |
-| main | every push to `main` | a pre-release, e.g. `1.1.1-main.20261031194505.g0f499ca` | that commit (`sha-0f499ca`) |
+Every version tag publishes the chart under the release's version, with that release's images.
 
 ```bash
 # Latest release
-helm install picsou oci://ghcr.io/cloeille/charts/picsou -n picsou --create-namespace -f values.yaml
+helm install picsou oci://ghcr.io/gomerinho/charts/picsou -n picsou --create-namespace -f values.yaml
 # A given release
-helm install picsou oci://ghcr.io/cloeille/charts/picsou --version 1.2.0 -n picsou --create-namespace -f values.yaml
-# Latest build of main
-helm install picsou oci://ghcr.io/cloeille/charts/picsou --devel -n picsou --create-namespace -f values.yaml
+helm install picsou oci://ghcr.io/gomerinho/charts/picsou --version 1.4.0 -n picsou --create-namespace -f values.yaml
 ```
 
-Pre-releases are ignored unless asked for (`--devel`, or a version constraint
-that allows them), so the main channel never replaces a release by accident.
-Main versions bump the patch of the highest valid tagged version core, including
-prerelease tags (for example, `1.3.0-rc.1` leads to `1.3.1-main.…`). This keeps
-new main builds above published release candidates.
-With Argo CD, `targetRevision: "1.*"` follows releases and `">=0.0.0-0"` follows
-main. A chart published from main pins the images of its own commit rather than
-`nightly`, so a given chart version always deploys the same code. The `nightly` images
-move only when a maintainer publishes one, so this channel is ahead of them.
+With Argo CD, `targetRevision: "1.*"` follows releases.
 
 A typical `values.yaml`:
 
@@ -55,9 +42,8 @@ ingress:
         - picsou.example.com
 ```
 
-From a checkout of the repository, the chart describes `main` and runs the
-`nightly` images, which can be older than your checkout (set `global.imageTag` to the
-`sha-<short>` of a commit to match it):
+From a checkout of the repository, the chart runs the images of the newest release
+(`latest`), which can be older than your checkout:
 
 ```bash
 helm install picsou ./charts/picsou -n picsou --create-namespace \
@@ -241,7 +227,7 @@ plain copy of a live WAL database can be corrupt):
 ```bash
 kubectl -n picsou scale deployment picsou --replicas=0
 # snapshot the picsou-data volume, or copy /data from a pod that mounts it
-helm upgrade picsou oci://ghcr.io/cloeille/charts/picsou -n picsou -f values.yaml
+helm upgrade picsou oci://ghcr.io/gomerinho/charts/picsou -n picsou -f values.yaml
 ```
 
 This chart no longer deploys or connects to PostgreSQL, and it does not migrate the
@@ -413,8 +399,8 @@ sidecar Service names within 63 characters and distinguish long release names.
 Upgrading a release whose old fullname was truncated changes its resource names;
 plan the migration of existing claims and Secrets explicitly before upgrading.
 
-A chart installed or packaged from a checkout defaults to the upstream
-`ghcr.io/cloeille/picsou-finance` images and `nightly` tag. For local fork installs,
+A chart installed or packaged from a checkout defaults to the
+`ghcr.io/gomerinho/balthazar` images and `latest` tag. For local fork installs,
 set `global.imageRepository=ghcr.io/<owner>/<repository>` and `global.imageTag`
 to a tag published by that fork. CI-published charts already stamp both values.
 
@@ -424,7 +410,7 @@ See [`values.yaml`](values.yaml), every key is commented. The main ones:
 
 | Key | Default | Description |
 |---|---|---|
-| `global.imageRepository` | `ghcr.io/cloeille/picsou-finance` | App image; sidecars use `<this>/<sidecar>`. Set by CI to the publishing repository |
+| `global.imageRepository` | `ghcr.io/gomerinho/balthazar` | App image; sidecars use `<this>/<sidecar>`. Set by CI to the publishing repository |
 | `global.imageTag` | `""` (appVersion) | Tag for every Picsou image |
 | `secrets.existingSecret` | `""` | Secret with the keys above; required with GitOps |
 | `app.env` | `SPRING_PROFILES_ACTIVE: prod` | Extra environment variables for the app |

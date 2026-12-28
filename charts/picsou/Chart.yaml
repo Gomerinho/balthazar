@@ -2,15 +2,14 @@ apiVersion: v2
 name: picsou
 description: Self-hosted personal finance dashboard — app (embedded SQLite) and bank sidecars
 type: application
-# Both are stamped by CI when the chart is published (.github/workflows/docker.yml):
-# a release tag publishes the chart under the same version, every push to main a
-# pre-release pinned to that commit's images. These values describe a checkout of
-# main, which runs the nightly images.
+# Both are stamped by CI when a release tag publishes the chart under the same version
+# (.github/workflows/docker.yml). These values describe a checkout, which runs the images
+# of the newest release.
 version: 0.0.0-main
-appVersion: "nightly"
-home: https://github.com/Cloeille/picsou-finance
+appVersion: "latest"
+home: https://github.com/Gomerinho/balthazar
 sources:
-  - https://github.com/Cloeille/picsou-finance
+  - https://github.com/Gomerinho/balthazar
 keywords:
   - finance
   - budget
