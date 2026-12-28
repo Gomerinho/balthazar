@@ -5,7 +5,7 @@
 VERSION defaults to the next patch of frontend/package.json. Moves the changelog fragments into a
 dated section, writes the version into the frontend and backend manifests, refreshes the
 tables of docs/INDEX.md, archives the current What's New entry and leaves a new one filled with
-TODO, which `make test-repo` refuses. Prints the version. The tag and the publication stay with the maintainer (`make release`).
+TODO to replace. Prints the version. The tag and the publication stay with the maintainer (`make release`).
 """
 
 from datetime import datetime, timezone

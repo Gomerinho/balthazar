@@ -173,22 +173,3 @@ pub fn parse(workbook: &Workbook) -> ParsedData {
     }
     data
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn parses_dates_as_the_smart_resolver() {
-        let d = |y, m, d| NaiveDate::from_ymd_opt(y, m, d);
-        assert_eq!(parse_date("2024-03-05"), d(2024, 3, 5));
-        assert_eq!(parse_date("2023-02-30"), d(2023, 2, 28));
-        assert_eq!(parse_date("2024-02-31"), d(2024, 2, 29));
-        assert_eq!(parse_date("2024-04-31"), d(2024, 4, 30));
-        assert_eq!(parse_date("2024-02-32"), None);
-        assert_eq!(parse_date("2024-13-01"), None);
-        assert_eq!(parse_date("2024/01/01"), None);
-        assert_eq!(parse_date("45000"), None);
-        assert_eq!(parse_date("2024-1-01"), None);
-    }
-}

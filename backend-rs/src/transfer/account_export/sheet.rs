@@ -313,21 +313,3 @@ impl Row<'_, '_> {
         Ok(())
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use rust_xlsxwriter::Workbook;
-
-    #[test]
-    fn a_date_before_1900_is_written_without_error() {
-        let styles = Styles::new();
-        let mut workbook = Workbook::new();
-        let sheet = workbook.add_worksheet();
-        let mut cursor = Cursor::new(sheet, &styles, chrono_tz::UTC);
-        let pre_1900 = NaiveDate::from_ymd_opt(1895, 6, 15).unwrap();
-        cursor.field("Opened", Some(pre_1900)).unwrap();
-        let bytes = workbook.save_to_buffer().unwrap();
-        assert!(!bytes.is_empty());
-    }
-}

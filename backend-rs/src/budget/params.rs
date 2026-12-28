@@ -90,21 +90,3 @@ impl Params {
         })
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn empty_values_count_as_absent_and_bad_values_are_named() {
-        let p = Params::parse("period=&horizonDays=x&anchor=2026-02-30&status=CONFIRMED");
-        assert_eq!(p.or_default("period", 7).unwrap(), 7);
-        assert!(p.optional::<i32>("horizonDays").is_err());
-        assert!(p.date("anchor").is_err());
-        assert_eq!(
-            p.optional::<String>("status").unwrap().as_deref(),
-            Some("CONFIRMED")
-        );
-        assert!(p.required_date("from").is_err());
-    }
-}

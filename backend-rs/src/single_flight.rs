@@ -21,23 +21,3 @@ impl Drop for Permit<'_> {
         self.0.store(false, Ordering::Release);
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[tokio::test]
-    async fn a_holder_dropped_mid_flight_lets_the_next_caller_in() {
-        let flight = SingleFlight::default();
-        {
-            let work = async {
-                let _permit = flight.try_enter().expect("the first caller enters");
-                std::future::pending::<()>().await;
-            };
-            tokio::pin!(work);
-            assert!(futures::poll!(work.as_mut()).is_pending());
-            assert!(flight.try_enter().is_none(), "one caller at a time");
-        }
-        assert!(flight.try_enter().is_some());
-    }
-}

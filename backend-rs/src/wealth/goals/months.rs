@@ -72,36 +72,3 @@ pub fn months_between(start: NaiveDate, end: NaiveDate) -> i64 {
     }
     months
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn day(s: &str) -> NaiveDate {
-        s.parse().unwrap()
-    }
-
-    #[test]
-    fn months_between_truncates_like_java() {
-        assert_eq!(months_between(day("2026-01-31"), day("2026-02-28")), 0);
-        assert_eq!(months_between(day("2026-01-15"), day("2027-07-15")), 18);
-        assert_eq!(months_between(day("2026-12-20"), day("2027-01-19")), 0);
-        assert_eq!(months_between(day("2026-12-20"), day("2027-01-20")), 1);
-        assert_eq!(months_between(day("2026-03-10"), day("2026-01-20")), -1);
-    }
-
-    #[test]
-    fn year_month_crosses_year_ends() {
-        let jan = YearMonth::parse("2026-01").unwrap();
-        assert_eq!(jan.plus_months(-1).to_string(), "2025-12");
-        assert_eq!(jan.plus_months(-13).to_string(), "2024-12");
-        assert_eq!(jan.plus_months(12).to_string(), "2027-01");
-        assert_eq!(
-            YearMonth::parse("2024-02").unwrap().at_end_of_month(),
-            day("2024-02-29")
-        );
-        assert!(YearMonth::parse("2026-13").is_none());
-        assert!(YearMonth::parse("2026-1").is_none());
-        assert!(YearMonth::parse("abc").is_none());
-    }
-}

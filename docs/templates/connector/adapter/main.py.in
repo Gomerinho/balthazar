@@ -1,4 +1,4 @@
-"""@label@. Supply the bank adapter explicitly, keeping synthetic data in tests only."""
+"""@label@. Supply the bank adapter explicitly."""
 
 from typing import Protocol
 

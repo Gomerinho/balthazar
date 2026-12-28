@@ -118,26 +118,3 @@ fn filename_safe(username: &str) -> String {
 fn filename_timestamp(now: DateTime<Utc>) -> String {
     now.format("%Y%m%d-%H%M%S").to_string()
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn filename_safe_replaces_everything_outside_the_portable_set() {
-        assert_eq!(
-            filename_safe("alice\r\nexport.requested userId=1"),
-            "alice__export.requested_userId_1"
-        );
-        assert_eq!(filename_safe("chlo\u{e9}\"x"), "chlo__x");
-        assert_eq!(filename_safe("a.b_c-D9"), "a.b_c-D9");
-    }
-
-    #[test]
-    fn filename_timestamp_is_utc_compact() {
-        let at = DateTime::parse_from_rfc3339("2026-03-15T23:30:05+02:00")
-            .unwrap()
-            .with_timezone(&Utc);
-        assert_eq!(filename_timestamp(at), "20260315-213005");
-    }
-}

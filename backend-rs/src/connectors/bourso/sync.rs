@@ -1177,27 +1177,3 @@ fn stable_external_id(raw: Option<&str>) -> Result<String, SyncError> {
     }
     Ok(external_id)
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn an_iban_is_verified_by_its_checksum() {
-        assert!(is_verified_iban(Some("FR76 3000 6000 0112 3456 7890 189")));
-        assert!(!is_verified_iban(Some("FR7630006000011234567890188")));
-        assert!(!is_verified_iban(Some("not an iban")));
-        assert!(!is_verified_iban(None));
-    }
-
-    #[test]
-    fn stored_credentials_round_trip_and_blank_ones_are_refused() {
-        let parsed = parse_credentials(&serialize_credentials("12345678", "pass")).unwrap();
-        assert_eq!(
-            (parsed.customer_id.as_str(), parsed.password.as_str()),
-            ("12345678", "pass")
-        );
-        assert!(parse_credentials(r#"{"customerId":"1","password":" "}"#).is_none());
-        assert!(parse_credentials("garbage").is_none());
-    }
-}

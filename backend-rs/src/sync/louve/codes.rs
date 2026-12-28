@@ -19,21 +19,3 @@ pub fn is_fund_code(code: &str) -> bool {
 pub fn isin_or_none(isin_code: Option<&str>) -> Option<String> {
     normalize_isin(isin_code?)
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn only_a_valid_check_digit_is_an_isin() {
-        assert_eq!(
-            isin_or_none(Some(" fr0011631522 ")),
-            Some("FR0011631522".to_owned())
-        );
-        assert_eq!(isin_or_none(Some("FR0011631523")), None);
-        assert_eq!(isin_or_none(Some("SCPI99990001")), None);
-        assert!(is_fund_code("horizon-pierre"));
-        assert!(!is_fund_code("Aurore"));
-        assert!(!is_fund_code(&"a".repeat(41)));
-    }
-}

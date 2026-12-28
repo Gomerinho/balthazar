@@ -21,7 +21,6 @@ use axum::extract::State;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use serde::Deserialize;
-use url::Url;
 
 use crate::AppState;
 use crate::auth::Auth;
@@ -82,9 +81,6 @@ pub struct Hooks {
     pub accounts: Arc<dyn AccountResponses>,
     /// Redirects refused: the next URL would be the remote server's choice.
     http: reqwest::Client,
-    /// Tests only: where requests for the validated bridge URL are delivered.
-    #[cfg(feature = "testing")]
-    bridge_origin: std::sync::OnceLock<Url>,
 }
 
 impl Default for Hooks {
@@ -104,36 +100,7 @@ impl Hooks {
         Self {
             accounts: Arc::new(LedgerAccountResponses),
             http,
-            #[cfg(feature = "testing")]
-            bridge_origin: std::sync::OnceLock::new(),
         }
-    }
-
-    /// Delivers every bridge request to origin (a wiremock server) once the URL has passed the
-    /// production host checks. The seam Java's tests get from a fake transport.
-    #[cfg(feature = "testing")]
-    pub fn route_bridge_to(&self, origin: &str) {
-        let origin = Url::parse(origin).expect("an origin URL");
-        assert!(
-            self.bridge_origin.set(origin).is_ok(),
-            "the bridge is routed once per app"
-        );
-    }
-
-    #[cfg(feature = "testing")]
-    fn dispatch(&self, url: Url) -> Url {
-        let Some(origin) = self.bridge_origin.get() else {
-            return url;
-        };
-        let mut routed = origin.clone();
-        routed.set_path(url.path());
-        routed.set_query(url.query());
-        routed
-    }
-
-    #[cfg(not(feature = "testing"))]
-    fn dispatch(&self, url: Url) -> Url {
-        url
     }
 }
 

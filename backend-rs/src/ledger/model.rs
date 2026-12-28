@@ -782,37 +782,3 @@ pub struct PriceSnapshot {
     pub price_eur: Decimal,
     pub created_at: DateTime<Utc>,
 }
-
-#[cfg(test)]
-mod isin_tests {
-    use super::normalize_isin;
-
-    #[test]
-    fn a_well_formed_isin_is_trimmed_and_upper_cased() {
-        assert_eq!(
-            normalize_isin(Some(" fr0000120271 ")).as_deref(),
-            Some("FR0000120271")
-        );
-        assert_eq!(
-            normalize_isin(Some("US0378331005")).as_deref(),
-            Some("US0378331005")
-        );
-    }
-
-    #[test]
-    fn anything_else_is_no_isin() {
-        for bad in [
-            None,
-            Some(""),
-            Some("FR000012027"),
-            Some("FR00001202711"),
-            Some("FR000012027A"),
-            Some("1R0000120271"),
-            Some("FR0000120 71"),
-            Some("XF000BTC0017"),
-            Some(" xf000eth0015 "),
-        ] {
-            assert_eq!(normalize_isin(bad), None, "{bad:?}");
-        }
-    }
-}

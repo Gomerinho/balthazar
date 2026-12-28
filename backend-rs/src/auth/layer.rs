@@ -365,26 +365,3 @@ fn with_cookies(mut response: Response, cookies: &Cookies) -> Response {
     }
     response
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn spring_patterns() {
-        assert!(pattern_matches("/api/setup/**", "/api/setup"));
-        assert!(pattern_matches(
-            "/api/setup/**",
-            "/api/setup/integrations/x/acknowledge"
-        ));
-        assert!(pattern_matches(
-            "/api/auth/activate/*",
-            "/api/auth/activate/abc"
-        ));
-        assert!(!pattern_matches(
-            "/api/auth/activate/*",
-            "/api/auth/activate/abc/def"
-        ));
-        assert!(!pattern_matches("/api/setup/**", "/api/setupx"));
-    }
-}

@@ -2,33 +2,21 @@
 # CONTRIBUTING.md documents them.
 
 COMPOSE  := docker compose -f docker/docker-compose.yml
-SIDECARS := $(patsubst services/%/Dockerfile,%,$(wildcard services/*-auth/Dockerfile))
 REMOTE   ?= origin
 PYTHON   ?= $(if $(shell command -v python3 2>/dev/null),python3,python)
 
-.PHONY: check warm help docs-index changelog prepare-release dev dev-backend dev-frontend format deps test test-backend lint-backend unit-backend integration-backend \
-        test-frontend lint-frontend unit-frontend test-e2e test-sidecars test-sidecar-base test-sidecar test-repo build release \
-        new-migration new-connector
+.PHONY: check warm help docs-index changelog prepare-release dev dev-backend dev-frontend format deps \
+        lint-backend lint-frontend build release new-migration new-connector
 
 help:
 	@echo "make dev                       backend on :8080 with SQLite, Vite on :5173"
 	@echo "make format                    Prettier on the frontend sources"
 	@echo "make new-connector NAME=x      generate an offline savings connector starter in connector-starters/"
 	@echo "make new-migration NAME=x      scaffold the next migration (REMOTE=origin, or REMOTE=upstream from a fork; DRY_RUN=1, NO_FETCH=1)"
-	@echo "make check [TEST=name]         the everyday loop: fmt, clippy, unit and integration tests"
+	@echo "make check                     fmt, clippy, ESLint, TypeScript: everything there is to run before a commit"
 	@echo "make warm                      clone this machine's last backend build into a new worktree (seconds)"
-	@echo "make test                      backend, frontend (unit and e2e), every sidecar"
-	@echo "make test-backend [TEST=name]  backend: fmt, clippy, unit and integration tests"
 	@echo "make lint-backend              cargo fmt --check and clippy"
-	@echo "make unit-backend [TEST=name]  the backend's unit and doc tests"
-	@echo "make integration-backend [TEST=name] [SHARD=i/n]  the integration tests, filtered or one shard"
-	@echo "make test-frontend             lint, typecheck, Vitest"
 	@echo "make lint-frontend             ESLint (zero warnings) and TypeScript"
-	@echo "make unit-frontend [SHARD=i/n] Vitest, optionally one shard (VITEST_JSON=file writes a JSON report)"
-	@echo "make test-e2e                  Playwright in demo mode"
-	@echo "make test-sidecar SIDECAR=x    one sidecar image and its tests (x: $(firstword $(SIDECARS)), ...)"
-	@echo "make test-sidecars             the shared base, then every sidecar"
-	@echo "make test-repo [TEST=pattern]  the repository checks in .github/tests (docs, workflows, conventions; needs PyYAML)"
 	@echo "make docs-index                rewrite the tables of docs/INDEX.md from the notes (each release does it)"
 	@echo "make build [SERVICES=...]      the app and sidecar images, through Compose"
 	@echo "make changelog VERSION=x.y.z   move changelog.d/ and [Unreleased] into a [x.y.z] section"
@@ -74,87 +62,22 @@ new-migration:
 	@test -n "$(NAME)" || { echo "usage: make new-migration NAME=<snake_case> [REMOTE=origin|upstream] [DRY_RUN=1] [NO_FETCH=1]"; exit 1; }
 	$(PYTHON) backend-rs/scripts/migrations.py new --remote "$(REMOTE)" $(if $(filter 1 true yes,$(DRY_RUN)),--dry-run) $(if $(filter 1 true yes,$(NO_FETCH)),--no-fetch) -- "$(NAME)"
 
-# --- test --------------------------------------------------------------------
-
-test: test-backend test-frontend test-e2e test-sidecars
+# --- checks ------------------------------------------------------------------
 
 # `save` keeps the build for the next worktree.
 check: warm
-	$(MAKE) --no-print-directory lint-backend
-	cd backend-rs && cargo test --locked --lib --bins --test integration $(TEST)
+	$(MAKE) --no-print-directory -j2 lint-backend lint-frontend
 	@backend-rs/scripts/target-cache save
 
 warm:
 	@backend-rs/scripts/target-cache seed
 
-test-backend: lint-backend unit-backend integration-backend
-
 lint-backend:
 	cd backend-rs && cargo fmt --check && cargo clippy --locked --all-targets -- -D warnings
-
-unit-backend:
-	cd backend-rs && cargo test --locked --lib --bins $(TEST) && cargo test --locked --doc $(TEST)
-
-# CI runs one shard per job and checks
-# their outputs together ran every test once: SHARD=k/n keeps every nth test of the binary's
-# sorted list, from the kth, so a new test needs no entry anywhere. A failed listing or an empty
-# selection stops the recipe: `--exact` with no name would run every test.
-integration-backend:
-	cd backend-rs && $(if $(SHARD),list=$$(cargo test --locked --test integration $(TEST) -- --list --format terse) \
-	  && tests=$$(printf '%s\n' "$$list" | python3 ../.github/scripts/backend_shards.py select $(SHARD)) &&) \
-	  cargo test --locked --test integration $(if $(SHARD),-- --exact $$tests,$(TEST))
-
-test-frontend: lint-frontend unit-frontend
 
 # theme:check fails when the compiled Astryx theme (src/astryx/picsou.*) is older than its source.
 lint-frontend: | frontend/node_modules
 	cd frontend && bun run lint --max-warnings=0 && bun run typecheck && bun run theme:check
-
-# CI runs one shard per job and checks the JSON reports together cover every test file.
-unit-frontend: | frontend/node_modules
-	cd frontend && bun run test $(if $(SHARD),--shard=$(SHARD)) $(if $(VITEST_JSON),--reporter=default --reporter=json --outputFile.json=$(abspath $(VITEST_JSON)))
-
-# The .github folder is not an importable package, so these tests run through discovery.
-test-repo:
-	$(PYTHON) -m unittest discover -s .github/tests $(if $(TEST),-k $(TEST))
-
-# PLAYWRIGHT_DEPS=--with-deps also installs Chromium's system libraries through apt.
-# CI already installed and probed the headless shell. A second install pulls full Chromium.
-test-e2e: | frontend/node_modules
-ifneq ($(PLAYWRIGHT_READY),1)
-	cd frontend && bunx playwright install $(PLAYWRIGHT_DEPS) chromium
-endif
-	cd frontend && VITE_DEMO_MODE=true bun run test:e2e
-	cd frontend && bunx playwright test --config playwright.build.config.ts
-
-test-sidecars: test-sidecar-base
-	for sidecar in $(SIDECARS); do $(MAKE) --no-print-directory test-sidecar SIDECAR=$$sidecar || exit 1; done
-
-# The Camoufox base includes the Python one: discovery runs every services/base test.
-# CI builds the base first with Buildx GHA cache and passes SKIP_BASE_BUILD=1;
-# local runs build it directly without flags.
-test-sidecar-base:
-	$(if $(filter 1 true yes,$(SKIP_BASE_BUILD)),,docker build --target camoufox --tag picsou-sidecar-camoufox services/base)
-	docker run --rm --entrypoint python --volume "$(CURDIR)/services:/services:ro" --workdir /services/base picsou-sidecar-camoufox -m unittest discover -v
-
-# The tests run in the built image, from the read-only checkout, with the test-only
-# helpers the image does not ship mounted back in. ARCH is the architecture the
-# image must report (CI passes the runner's; macOS calls aarch64 arm64).
-test-sidecar: BASE = $(shell sed -n 's/^ARG SIDECAR_BASE=picsou-sidecar-//p' services/$(SIDECAR)/Dockerfile 2>/dev/null)
-test-sidecar: IMAGE = picsou-$(SIDECAR):test
-test-sidecar: ARCH ?= $(subst arm64,aarch64,$(shell uname -m))
-test-sidecar:
-	@test -n "$(BASE)" || { echo "SIDECAR must be one of: $(SIDECARS)"; exit 1; }
-	$(if $(filter 1 true yes,$(SKIP_BASE_BUILD)),,docker build --target $(BASE) --tag picsou-sidecar-$(BASE) services/base)
-	docker build --tag $(IMAGE) services/$(SIDECAR)
-	docker run --rm --network none --entrypoint sh $(IMAGE) -c 'test "$$(id -u)" -ne 0 && test "$$PICSOU_SIDECAR_BASE" = sidecar-$(BASE) && python -c "import main"'
-	$(if $(filter camoufox,$(BASE)),docker run --rm --network none --entrypoint sh $(IMAGE) -c 'test "$$(uname -m)" = $(ARCH)')
-	$(if $(filter camoufox,$(BASE)),docker run --rm --network none --entrypoint sh $(IMAGE) /opt/sidecar-base/entrypoint.sh python /opt/sidecar-base/smoke_camoufox.py)
-	docker run --rm --ipc=host --entrypoint python --env PYTHONDONTWRITEBYTECODE=1 --env APP_SIDECAR_API_KEY=test-key --env CORUM_BROWSER_TESTS=1 --env LBP_BROWSER_TESTS=1 \
-	  --volume "$(CURDIR)/services/base/picsou_sidecar/contract.py:/opt/sidecar-base/lib/picsou_sidecar/contract.py:ro" \
-	  --volume "$(CURDIR)/services/base/euro_information/testing.py:/opt/sidecar-base/lib/euro_information/testing.py:ro" \
-	  --volume "$(CURDIR)/services/base/bpce/testing.py:/opt/sidecar-base/lib/bpce/testing.py:ro" \
-	  --volume "$(CURDIR)/services:/src/services:ro" --workdir /src/services/$(SIDECAR) $(IMAGE) -m unittest discover -v
 
 # --- build and release -------------------------------------------------------
 

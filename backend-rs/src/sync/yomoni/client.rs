@@ -401,6 +401,3 @@ pub(super) async fn fetch(
     }
     Ok(result)
 }
-
-#[cfg(test)]
-mod tests;

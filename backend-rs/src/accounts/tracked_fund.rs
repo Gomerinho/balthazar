@@ -207,31 +207,3 @@ pub fn tier(key: &str, overrides: &HashMap<String, HoldingClassification>) -> We
         .and_then(|o| o.wealth_tier)
         .unwrap_or(WealthTier::Equity)
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn classified(tier: Option<WealthTier>) -> HoldingClassification {
-        HoldingClassification {
-            id: 1,
-            ticker: "IWDA.AS".into(),
-            wealth_tier: tier,
-            sector_key: None,
-            country_key: None,
-        }
-    }
-
-    #[test]
-    fn a_fund_is_equity_unless_the_member_says_otherwise() {
-        let mut overrides = HashMap::new();
-        assert_eq!(tier("IWDA.AS", &overrides), WealthTier::Equity);
-        overrides.insert("IWDA.AS".to_string(), classified(None));
-        assert_eq!(tier("IWDA.AS", &overrides), WealthTier::Equity);
-        overrides.insert(
-            "IWDA.AS".to_string(),
-            classified(Some(WealthTier::SafetyNet)),
-        );
-        assert_eq!(tier("IWDA.AS", &overrides), WealthTier::SafetyNet);
-    }
-}

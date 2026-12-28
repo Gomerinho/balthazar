@@ -26,8 +26,6 @@ pub mod routes;
 pub mod setup_auth;
 pub mod single_flight;
 pub mod sync;
-#[cfg(feature = "testing")]
-pub mod testing;
 pub mod transfer;
 pub mod wealth;
 pub mod wiring;
@@ -48,11 +46,6 @@ use crate::clock::{AppClock, Clock, SystemClock};
 use crate::config::Config;
 use crate::crypto::CryptoEncryption;
 use crate::http::rate_limit::RateLimiter;
-
-/// True in the debug builds the integration tests run on: key derivation then uses few rounds and
-/// provider pauses are short, or they would take most of the suite's time. A release build never
-/// sets it, even with the `testing` feature on.
-pub(crate) const FAST_TESTS: bool = cfg!(all(feature = "testing", debug_assertions));
 
 /// Set by the binary first thing, so readiness is logged from process start.
 pub static PROCESS_START: OnceLock<Instant> = OnceLock::new();

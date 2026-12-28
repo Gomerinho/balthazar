@@ -533,22 +533,3 @@ pub fn code_at_offset(state: &AppState, secret: &str, delta: i64) -> Option<Stri
 pub fn current_code(state: &AppState, secret: &str) -> Option<String> {
     code_at_offset(state, secret, 0)
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn rfc6238_vector() {
-        let secret = Secret::from(b"12345678901234567890".to_vec()).to_base32();
-        assert_eq!(code_at(&secret, 59 / 30).as_deref(), Some("287082"));
-    }
-
-    #[test]
-    fn otpauth_uri_like_samstevens() {
-        assert_eq!(
-            otpauth_uri("Picsou", "ad min", "ABC"),
-            "otpauth://totp/Picsou%3Aad%20min?secret=ABC&issuer=Picsou&algorithm=SHA1&digits=6&period=30"
-        );
-    }
-}

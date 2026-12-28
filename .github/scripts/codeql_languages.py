@@ -21,7 +21,6 @@ ALL_LANGUAGES_FILES = frozenset({
 })
 PREFIXES = {
     "backend-rs/scripts/": ["python"],
-    "backend-rs/contract/": ["javascript-typescript"],
     "backend-rs/": ["rust"],
     "frontend/": ["javascript-typescript"],
     ".design-sync/": ["javascript-typescript"],

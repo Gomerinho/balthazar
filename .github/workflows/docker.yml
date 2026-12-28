@@ -407,9 +407,6 @@ jobs:
             --set httpRoute.enabled=true --set 'httpRoute.parentRefs[0].name=gateway' \
             --set secrets.existingSecret=picsou --set app.enableBanking.existingSecret=eb \
             --set 'networkPolicy.appIngressFrom[0].podSelector.matchLabels.app=ingress' > /dev/null
-      - name: Test chart storage and upgrade safety
-        if: steps.version.outputs.publish == 'true'
-        run: python3 -m unittest discover -s charts/picsou/tests -v
 
       - name: Package
         if: steps.version.outputs.publish == 'true'

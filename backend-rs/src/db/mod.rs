@@ -2,8 +2,7 @@
 
 pub mod archive;
 pub mod args;
-#[cfg(test)]
-mod clock_guard;
+
 pub mod query;
 pub mod release_cli;
 pub mod row;

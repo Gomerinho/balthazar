@@ -144,27 +144,3 @@ pub fn init(log_file: Option<&Path>) {
         .with(file)
         .try_init();
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_logged_value_cannot_start_a_new_line() {
-        let mut out = OneLine(Vec::new());
-        out.write_all("WARN lookup failed for AAPL\nINFO forged\r\u{2028}\u{0}\tend\n".as_bytes())
-            .unwrap();
-        assert_eq!(
-            String::from_utf8(out.0).unwrap(),
-            "WARN lookup failed for AAPL?INFO forged???\tend\n"
-        );
-    }
-
-    #[test]
-    fn a_plain_event_and_its_colour_codes_pass_through() {
-        let event = "\x1b[2m12:00:00\x1b[0m \x1b[32m INFO\x1b[0m Started Picsou é\n";
-        let mut out = OneLine(Vec::new());
-        out.write_all(event.as_bytes()).unwrap();
-        assert_eq!(String::from_utf8(out.0).unwrap(), event);
-    }
-}

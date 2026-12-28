@@ -55,16 +55,15 @@ WORKDIR /build/backend-rs
 COPY backend-rs/Cargo.toml backend-rs/Cargo.lock ./
 COPY backend-rs/macros/ macros/
 # hadolint ignore=SC1091
-RUN mkdir -p src tests/integration \
+RUN mkdir -p src \
     && echo 'fn main() {}' > src/main.rs \
-    && touch src/lib.rs tests/integration/main.rs \
+    && touch src/lib.rs \
     && . /cross.env \
     && cargo build --release --locked --bin picsou \
     && cargo clean --release --package picsou --target "$CARGO_BUILD_TARGET" \
     && [ ! -e "target/$CARGO_BUILD_TARGET/release/picsou" ] \
-    && rm -r src tests
+    && rm -r src
 
-# The migrations (backend-rs/migrations) are embedded in the binary (include_dir!).
 # Only the binary stays in the layer: a build that exports its cache uploads it each time.
 COPY backend-rs/ .
 # hadolint ignore=SC1091

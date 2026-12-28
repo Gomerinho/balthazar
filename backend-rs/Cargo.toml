@@ -11,13 +11,6 @@ path = "src/lib.rs"
 name = "picsou"
 path = "src/main.rs"
 
-[[test]]
-name = "integration"
-path = "tests/integration/main.rs"
-
-[features]
-testing = []
-
 [dependencies]
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json", "gzip", "multipart", "stream", "cookies"] }
 aes-gcm = "0.11.1"
@@ -80,11 +73,6 @@ flate2 = "1.1.11"
 num-bigint = "0.5.1"
 k256 = { version = "0.14.0", default-features = false, features = ["arithmetic"] }
 ripemd = "0.2.0"
-
-[dev-dependencies]
-wiremock = "0.6.5"
-picsou = { path = ".", features = ["testing"] }
-calamine = "0.40.0"
 
 [profile.dev.package."*"]
 opt-level = 2

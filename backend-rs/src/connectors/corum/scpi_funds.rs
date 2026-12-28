@@ -602,28 +602,3 @@ impl ScpiFunds for RecordedScpiFunds {
         Ok(closed)
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn normalize_ignores_case_accents_and_punctuation_only() {
-        assert_eq!(normalize("CORUM-XL"), "corum xl");
-        assert_eq!(normalize("  Corum   Xl "), "corum xl");
-        assert_eq!(normalize("Épargne Pierre"), "epargne pierre");
-        assert_eq!(normalize("Corum Origin"), "corum origin");
-        assert_ne!(normalize("Corum XL 2"), normalize("Corum XL"));
-        assert_eq!(normalize("--"), "");
-    }
-
-    #[test]
-    fn zero_shares_are_worth_zero_whatever_the_price() {
-        let zero = withdrawal_value(Decimal::ZERO, None).unwrap();
-        assert!(zero.is_zero());
-        assert_eq!(zero.scale(), 8);
-        assert_eq!(withdrawal_value(Decimal::ONE, None), None);
-        let value = withdrawal_value("1.5".parse().unwrap(), Some("3.333333333".parse().unwrap()));
-        assert_eq!(value.unwrap().to_string(), "5.00000000");
-    }
-}

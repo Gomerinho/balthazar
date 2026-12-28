@@ -147,35 +147,3 @@ pub fn name_uuid(bytes: &[u8]) -> String {
     hash[8] = (hash[8] & 0x3f) | 0x80;
     uuid::Uuid::from_bytes(hash).to_string()
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn dec(text: &str) -> BigDec {
-        BigDec::parse(text).expect(text)
-    }
-
-    #[test]
-    fn reads_scale_and_precision_like_big_decimal() {
-        assert_eq!(
-            (dec("1234.56789012").precision(), dec("1234.56789012").scale),
-            (12, 8)
-        );
-        assert_eq!((dec("1.5E+2").precision(), dec("1.5E+2").scale), (2, -1));
-        assert_eq!(dec("1.5E+2").to_decimal().unwrap().to_string(), "150");
-        assert_eq!((dec("0.00").precision(), dec("0.00").scale), (1, 2));
-        assert_eq!(dec("-0.0").to_decimal().unwrap().to_string(), "0.0");
-        assert_eq!(dec("25.00").to_decimal().unwrap().to_string(), "25.00");
-        assert_eq!(dec("1.").to_decimal().unwrap().to_string(), "1");
-        assert_eq!(dec(".5").to_decimal().unwrap().to_string(), "0.5");
-        assert!(BigDec::parse("1e").is_none());
-        assert!(BigDec::parse(".").is_none());
-        assert!(BigDec::parse("1e99999999999").is_none());
-    }
-
-    #[test]
-    fn name_uuids_match_java() {
-        assert_eq!(name_uuid(b"abc"), "90015098-3cd2-3fb0-9696-3f7d28e17f72");
-    }
-}

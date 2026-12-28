@@ -29,7 +29,6 @@ async fn send(
     authorization: Option<&str>,
     max_body: usize,
 ) -> Result<Response, SyncError> {
-    let url = hooks.dispatch(url);
     let mut request = hooks
         .http
         .request(method.clone(), url)

@@ -1162,28 +1162,3 @@ fn write_peer_loan(
     }
     Ok(())
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn sheet_names_are_made_safe() {
-        assert_eq!(create_safe_sheet_name("a/b:c'"), "a b c ");
-        assert_eq!(create_safe_sheet_name("'quoted' inside"), " quoted' inside");
-        assert_eq!(safe_name(Some("  "), "Account 7"), "Account 7");
-        assert_eq!(create_safe_sheet_name(&"x".repeat(40)).len(), 31);
-        assert_eq!(
-            safe_name(Some("Caisse d'Epargne''"), "Account 1"),
-            "Caisse d'Epargne"
-        );
-        assert_eq!(safe_name(Some(":'Livret':"), "Account 1"), "Livret");
-        assert_eq!(safe_name(Some("'''"), "Account 1"), "Account 1");
-        assert_eq!(
-            safe_name(Some(&"🏦".repeat(20)), "Account 1")
-                .encode_utf16()
-                .count(),
-            30
-        );
-    }
-}

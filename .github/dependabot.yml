@@ -141,7 +141,7 @@ updates:
       # Only services/base uses the python image. It stays on 3.12 until a
       # deliberate runtime migration: for CPython 3.15, orjson (via camoufox)
       # publishes only manylinux_2_39 wheels, which bookworm's glibc 2.36
-      # cannot install. services/base/test_dockerfile.py guards the pin.
+      # cannot install.
       - dependency-name: python
         versions: [">=3.13"]
   # Compose image references are a separate ecosystem from Dockerfiles.

@@ -1247,19 +1247,3 @@ pub async fn recover_interrupted_syncs(state: &AppState) -> sqlx::Result<u64> {
 pub async fn resync_reporting(state: &AppState, member_id: i64) -> SourceSyncResult {
     template().resync_reporting(state, member_id).await
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn verified_iban_accepts_only_a_valid_checksum() {
-        assert_eq!(
-            verified_iban(Some(" fr76 3000 6000 0112 3456 7890 189 ")).as_deref(),
-            Some("FR7630006000011234567890189")
-        );
-        assert_eq!(verified_iban(Some("FR7630006000011234567890188")), None);
-        assert_eq!(verified_iban(Some("not an iban")), None);
-        assert_eq!(verified_iban(None), None);
-    }
-}

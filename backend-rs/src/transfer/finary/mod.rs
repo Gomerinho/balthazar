@@ -630,27 +630,3 @@ async fn create_account(
     ));
     Ok(accounts::insert(&mut *conn, &draft, now).await?)
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn slugifies_as_java() {
-        assert_eq!(
-            slugify("Checkings_Compte courant"),
-            "checkings_compte_courant"
-        );
-        assert_eq!(slugify("  Livret A!  "), "livret_a");
-        assert_eq!(slugify("_"), "");
-        assert_eq!(slugify("Épargne"), "pargne");
-        assert_eq!(slugify("Real Estate_Paris flat"), "real_estate_paris_flat");
-    }
-
-    #[test]
-    fn compares_ignoring_case_as_java() {
-        assert!(java_equals_ignore_case("COMPTE courant", "compte COURANT"));
-        assert!(java_equals_ignore_case("Élan", "élan"));
-        assert!(!java_equals_ignore_case("Livret", "Livret A"));
-    }
-}

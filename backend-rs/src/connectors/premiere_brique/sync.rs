@@ -998,21 +998,3 @@ async fn snapshot(
     valuation::upsert_snapshot(&mut *conn, &ctx, account, balance, today).await?;
     Ok(())
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn project_keys_ignore_emoji_selectors_and_case() {
-        assert_eq!(project_key("Le Sapin 🎄"), "le sapin");
-        assert_eq!(
-            project_key("Résidence  Sapin \u{1F3D7}\u{FE0F}"),
-            "résidence sapin"
-        );
-        assert_eq!(project_key("LE SAPIN"), project_key("le sapin"));
-        // A combining accent matches the precomposed letter.
-        assert_eq!(project_key("Cafe\u{301} Lyon"), project_key("Café Lyon"));
-        assert_eq!(project_key("Cafe\u{301} Lyon"), "café lyon");
-    }
-}

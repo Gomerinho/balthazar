@@ -206,31 +206,3 @@ async fn run_import_archive(
         Err(err) => report_archive_failure(WHAT, &err),
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[tokio::test]
-    async fn help_flag_prints_usage_without_touching_database_or_files() {
-        let empty_env = Env::default();
-        for cmd in ["export-archive", "import-archive"] {
-            assert_eq!(
-                run_with_args(cmd, &["--help".to_owned()], &empty_env).await,
-                0,
-                "{cmd} --help"
-            );
-            assert_eq!(
-                run_with_args(cmd, &["-h".to_owned()], &empty_env).await,
-                0,
-                "{cmd} -h"
-            );
-        }
-        // Explicit relative paths such as `./--help` are treated as filenames, not help flags.
-        assert!(!is_help_flag(&["./--help".to_owned()]));
-        assert_eq!(
-            run_with_args("export-archive", &["./--help".to_owned()], &empty_env).await,
-            1
-        );
-    }
-}

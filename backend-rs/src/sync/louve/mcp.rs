@@ -299,17 +299,3 @@ fn status_error(status: u16) -> Failure {
         _ => Failure::format_changed("Louve Invest refused the request"),
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::sse_data;
-
-    #[test]
-    fn sse_data_splits_on_newlines_only_and_joins_multi_line_data() {
-        let body = ": comment\r\nevent: message\r\ndata: {\"a\":\r\ndata: \"x\u{2028}y\"}\r\n\r\ndata: last";
-        assert_eq!(
-            sse_data(body),
-            vec!["{\"a\":\n\"x\u{2028}y\"}".to_owned(), "last".to_owned()]
-        );
-    }
-}

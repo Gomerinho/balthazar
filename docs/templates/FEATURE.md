@@ -34,11 +34,6 @@
 - [Edge cases handled and how]
 - [Things that break if you touch them without understanding]
 
-## Tests
-
-- `XxxServiceTest` — service unit tests
-- `XxxIntegrationTest` — integration tests with DB
-
 ## Links
 
 - Related ADR: [link to docs/decisions/ if applicable]

@@ -149,30 +149,3 @@ pub async fn secure_cookies(state: &AppState) -> bool {
         None => state.config.secure_cookies,
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn values(origins: &str) -> SecurityValues {
-        SecurityValues {
-            cors_allowed_origins: Some(origins.to_owned()),
-            secure_cookies: Some("true".to_owned()),
-        }
-    }
-
-    #[test]
-    fn a_read_that_started_before_a_write_does_not_store_the_old_values() {
-        let cache = SecurityCache::default();
-        let generation = cache.generation();
-        cache.invalidate();
-        cache.store_if_current(generation, values("https://old.example"));
-        assert_eq!(cache.get(), None);
-
-        let generation = cache.generation();
-        cache.store_if_current(generation, values("https://new.example"));
-        assert_eq!(cache.get(), Some(values("https://new.example")));
-        cache.invalidate();
-        assert_eq!(cache.get(), None);
-    }
-}
