@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useInvalidatingMutation } from '@/hooks/use-invalidating-mutation'
+import { authApi } from '@/features/auth/api'
 import { mfaApi } from './api'
 import { useAuthStore } from '@/stores/auth-store'
 import { resetClientState } from '@/lib/reset-client-state'
@@ -85,6 +86,15 @@ export function useMfaStatus() {
   return useQuery({
     queryKey: MFA_KEYS.status,
     queryFn: () => mfaApi.getStatus(),
+  })
+}
+
+export function useChangePassword() {
+  return useInvalidatingMutation({
+    mutationFn: (req: { currentPassword: string; newPassword: string }) =>
+      authApi.changePassword(req),
+    // Every remembered device is signed out, this one's cookie included.
+    invalidates: [MFA_KEYS.sessions],
   })
 }
 

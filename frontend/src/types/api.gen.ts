@@ -528,7 +528,6 @@ export type AnyBody = unknown
 
 export interface ArchiveExportRequest {
   passphrase?: string | null
-  /** Omitted when a `reauth_proof` cookie, authorizes the export. */
   reAuth?: ReAuth | null
 }
 
@@ -1506,8 +1505,6 @@ export interface FamilyMemberResponse {
   activated: boolean
   loginName?: string
   mfaEnabled: boolean
-  hasPassword: boolean
-  ssoLinked: boolean
 }
 
 export interface FinaryAccountContractResponse {
@@ -2227,16 +2224,6 @@ export interface LiabilityEntry {
   cardNature?: CardNature
 }
 
-export interface LinkedIdentity {
-  id: number
-  email?: string
-  displayName?: string
-  createdAt: string
-  /** Absent until the identity first signs in: the server omits null fields. */
-  lastLoginAt?: string
-  currentIssuer: boolean
-}
-
 export interface LinkedLoan {
   accountId: number
   name: string
@@ -2320,10 +2307,6 @@ export interface LogoQuery {
   variant?: string | null
 }
 
-export interface LogoutResponse {
-  endSessionUrl: string
-}
-
 /** The panel's view: never a token. connected is true once a token set is stored. */
 export interface LouveConnectionStatusResponse {
   connected: boolean
@@ -2332,7 +2315,6 @@ export interface LouveConnectionStatusResponse {
 }
 
 export interface MeExportExportRequest {
-  /** Omitted when a `reauth_proof` cookie (minted by `/auth/reauth` or an SSO round trip) authorizes the export. */
   reAuth?: ReAuth | null
   includeBalanceSnapshots?: boolean | null
 }
@@ -2841,11 +2823,6 @@ export interface ReAuth {
   totpCode?: string | null
 }
 
-export interface ReAuthRequest {
-  password?: string | null
-  totpCode?: string | null
-}
-
 export interface RealEstateMetadataRequest {
   purchasePrice?: number | null
   purchaseDate?: string | null
@@ -3344,10 +3321,6 @@ export interface SessionResponse {
   current: boolean
 }
 
-export interface SetPasswordRequest {
-  newPassword?: string | null
-}
-
 export interface SettingsImportRequest {
   privatePem?: string | null
 }
@@ -3390,8 +3363,6 @@ export interface SetupStatusResponse {
   state: SetupState
   needsSetup: boolean
   integrations: Integrations
-  /** Optional: the wizard's separate client has no demo adapter. */
-  sso: SsoInfo
   /** ISO 4217 code of the instance's converted totals. Absent from a backend older than #849. */
   referenceCurrency: string
   /** An archive import staged from the first screen: `pending`, `done` or `failed` with a code. */
@@ -3469,15 +3440,6 @@ export interface SidecarTransaction {
    * exchange leg can be in another currency than the pocket it is listed on.
    */
   currency: string | null
-}
-
-export interface SignInMethodsResponse {
-  hasPassword: boolean
-  mfaEnabled: boolean
-  identities: LinkedIdentity[]
-  ssoEnabled: boolean
-  providerName: string
-  adminGroupManaged: boolean
 }
 
 export interface SimplefinAccountResponse {
@@ -3652,17 +3614,6 @@ export interface SpendingDetailResponse {
   count: number
   transactions: TransactionResponse[]
   children: ChildSpend[]
-}
-
-export interface SsoInfo {
-  enabled: boolean
-  providerName: string
-  adminBootstrap: boolean
-}
-
-export interface SsoInfoResponse {
-  enabled: boolean
-  providerName: string
 }
 
 /** Louve's consent page, where the browser goes next. */

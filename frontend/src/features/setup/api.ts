@@ -2,8 +2,6 @@ import type * as Gen from '@/types/api.gen'
 import type { Needs } from '@/types/refine'
 import axios from 'axios'
 
-export type SetupSsoInfo = Gen.SsoInfo
-
 /**
  * What `GET /api/setup/status` says about an archive import: staged and restarting (`pending`),
  * applied by the new process (`done`), or refused at start with the previous data kept (`failed`).

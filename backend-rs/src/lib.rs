@@ -38,7 +38,6 @@ use std::time::Instant;
 use axum::Router;
 use tokio::net::TcpListener;
 
-use crate::auth::BearerAuthenticator;
 use crate::auth::access_key::UsageThrottle;
 use crate::auth::jwt::Jwt;
 use crate::auth::password::TimingEqualizer;
@@ -74,11 +73,8 @@ pub struct Inner {
     pub archive_upload: tokio::sync::Mutex<()>,
     pub login_timing: TimingEqualizer,
     pub access_key_usage: UsageThrottle,
-    pub bearer_authenticators: Vec<Arc<dyn BearerAuthenticator>>,
     /// The ledger's plug-in points (prices, merchant knowledge base).
     pub ledger: ledger::Ledger,
-    /// The identity module's in-memory state (SSO discovery and handshakes).
-    pub identity: identity::Runtime,
     /// The admin module's in-memory state (Enable Banking call log, release check cache).
     pub admin: admin::Runtime,
     /// The budget module's plug-in points (AI categorizer, logo source) and job state.
@@ -166,8 +162,6 @@ impl AppState {
             archive_upload: tokio::sync::Mutex::new(()),
             login_timing: TimingEqualizer::default(),
             access_key_usage: UsageThrottle::default(),
-            bearer_authenticators: identity::bearer_authenticators(),
-            identity: identity::Runtime::default(),
             admin: admin::Runtime::default(),
             mcp: mcp::Runtime::default(),
         };

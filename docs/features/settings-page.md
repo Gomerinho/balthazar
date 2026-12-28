@@ -29,10 +29,8 @@ The list measures its own width with `useWidthTier`, not the viewport's: on a wi
 more) an administrator's two groups, "Your settings" and Administration, stand side by side, each
 under its name, so a row's arrow stays near its label. A member's list alone has no heading.
 
-`requestedSection` sends an address that names no section the member may open to the list. A return from a sign-in provider or a re-authentication
-(`?resume=`, `?sso=`, `?ssoError=`) opens Security, whose cards read those parameters, except the
-return of an export (`resume=export` or `resume=archive`), which opens Space and system, where the
-exports are. On the desktop app without its lock, Security holds nothing a member can use (no
+`requestedSection` sends an address that names no section the member may open to the list.
+On the desktop app without its lock, Security holds nothing a member can use (no
 password, no sessions to sign out): it is left out of the list, unless the member is an
 administrator (the lock is set there) or advanced mode is on.
 
@@ -55,16 +53,16 @@ Sections:
   account, then, for an administrator, the daily sync times, set here only, on a 24-hour clock
   whatever the browser's habit, in the server's time zone named as a person reads it ("Paris
   (Central European Time)", not `Europe/Paris`).
-- **Security** (`security/SecuritySection.tsx`): the sign-in methods when single sign-on is on
-  (`SignInMethodsCard.tsx`), two-factor authentication with one primary button, « Activer la double
+- **Security** (`security/SecuritySection.tsx`): the password change
+  (`ChangePasswordDialog.tsx`), two-factor authentication with one primary button, « Activer la double
   authentification », and the devices kept signed in, each signed out from its own row
   (`SessionsList.tsx`; « Déconnecter les autres appareils » appears only once two or more other
   devices are listed, since one is its own row's button; dates follow the member's date format). On the desktop app, the administrator's app lock comes first
   (`DesktopLockCard.tsx`). Each card's rows (`ActionRow.tsx`) stack their button under the text
   below 34rem of card. Every dialog is an Astryx `Dialog` built from `DialogLayout`: confirmation of
-  the password (or the provider) first (`ReauthPanel.tsx`), then the action. While recovery codes
+  the password first, then the action. While recovery codes
   are on screen, the dialog has no close button and ignores Escape until the member ticks that they
-  saved them. A question its title and subtitle ask in full (turning off password sign-in) has no
+  saved them. A question its title and subtitle ask in full has no
   body: `DialogLayout` leaves it out when it has no children and no error. The switches between a
   code and a recovery code, and the show-passphrase toggles, are `FieldToggle` links that start on
   the fields' left edge.
@@ -126,10 +124,6 @@ Sections:
 
 - jsdom has no layout: `useWidthTier` reads width 0 as `wide`; `SettingsPage.test.tsx` mocks the
   hook.
-- The Security cards and the exports card read `?resume=`, `?sso=` and `?ssoError=` and clean them:
-  those addresses must keep opening the section whose card resumes them, or a re-authentication
-  would land on Appearance and lose its action. `EXPORT_RESUMES` in `settings-sections.ts` and
-  `parseExportResume` in `DataExportCard.tsx` must name the same actions.
 - Astryx `Button` marks a disabled or loading button with `aria-disabled`, not `disabled`: tests
   check that attribute, since `toBeDisabled()` fails and `toBeEnabled()` passes whatever the state.
 - Astryx fields keep live regions of their own, so a dialog holds several `role="alert"` regions:
@@ -152,10 +146,9 @@ Sections:
   app's single member, the retry.
 - `frontend/src/pages/settings/sections/AppearanceSection.test.tsx` and `AccountCard.test.tsx`.
 - `frontend/src/pages/settings/sections/DataExportCard.test.tsx` — the export's proof in each case
-  (password, code, provider, desktop app), the return from the provider, an empty form at each
-  opening; `security/ExportArchiveDialog.test.tsx` for the archive.
-- `frontend/src/pages/settings/security/*.test.tsx` — the sign-in methods, the confirmation, the
-  dialogs that cannot be left while one-time codes are on screen, the returns of Security.
+  (password, code, desktop app), an empty form at each opening; `security/ExportArchiveDialog.test.tsx` for the archive.
+- `frontend/src/pages/settings/security/*.test.tsx` — the dialogs that cannot be left
+  while one-time codes are on screen.
 - `frontend/e2e/mobile-layout.spec.ts` and `narrow-cards.spec.ts` — nothing cut on the list and on
   the Appearance, Security and Space and system pages at 360 and 768 px.
 - `frontend/src/components/shared/DialogForm.test.tsx` — a question without content has no body.

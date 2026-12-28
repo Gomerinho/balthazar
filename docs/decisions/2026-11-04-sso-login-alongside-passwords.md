@@ -1,7 +1,7 @@
 # ADR: SSO login through an external OIDC provider, alongside passwords
 
 > Date: 2026-11-04
-> Status: ✅ Active
+> Status: ⚠️ Superseded (2026-12-28): single sign-on was removed. The instance has one user, who signs in with a password.
 
 ## Context
 
@@ -21,7 +21,7 @@ Two earlier ADRs set external IdPs aside:
   app".
 
 The design is in the brief; the implementation is
-described in [sso-login.md](../features/sso-login.md).
+described in `sso-login.md` (deleted since).
 
 ## Decision
 

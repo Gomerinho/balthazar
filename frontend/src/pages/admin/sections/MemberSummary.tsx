@@ -13,31 +13,24 @@ function memberStatus(m: FamilyMemberItem): Status {
 }
 
 /**
- * Who a member is and how they reach Picsou: their name and state, then their login and the ways
- * they sign in, or why they have none. The leading part of a member row.
+ * Who a member is and how they reach Picsou: their name and state, then their login, or why they
+ * have none. The leading part of a member row.
  */
 export function MemberSummary({
   member: m,
   isSelf,
-  provider,
 }: {
   member: FamilyMemberItem
   isSelf: boolean
-  provider: string
 }) {
   const { t } = useTranslation()
   const status = memberStatus(m)
   const label = (key: string) => t('common.labelColon', { label: t(key) })
 
-  const methods = [
-    m.hasPassword && t('admin.members.methodPassword'),
-    m.ssoLinked && provider,
-  ].filter(Boolean)
   const lines: string[] = []
   if (status === 'statusManaged') lines.push(t('admin.members.managedHint'))
   if (status === 'statusPending') lines.push(t('admin.members.pendingHint'))
   if (m.loginName) lines.push(`${label('admin.members.loginLabel')} ${m.loginName}`)
-  if (methods.length > 0) lines.push(`${label('admin.members.signInLabel')} ${methods.join(', ')}`)
   if (m.mfaEnabled) lines.push(t('admin.members.mfaOn'))
 
   return (

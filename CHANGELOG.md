@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Settings → Security → Change password.**
+
 ### Removed
 
 - **German and Spanish.** The app speaks French and English.
@@ -17,6 +21,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   setting. The app has talked to these banks itself since 1.4.0: remove `bourso`, `cic`, `cmes`, `degiro` and
   `natixis` from `COMPOSE_PROFILES`.
 - **The `stable` image tag.** Use `latest` or a version.
+- **Single sign-on**, with the `SSO_*` settings. Everyone signs in with a password. Where a provider was ever used,
+  open sessions end, except on devices remembered after a password sign-in. An account without a password needs a
+  reset link from an administrator, or `ADMIN_RECOVERY_ENABLED=true` for the administrator.
 
 ### Fixed
 

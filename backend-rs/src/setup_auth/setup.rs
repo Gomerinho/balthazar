@@ -109,14 +109,6 @@ impl Serialize for Integrations {
     }
 }
 
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-struct SsoInfo {
-    enabled: bool,
-    provider_name: String,
-    admin_bootstrap: bool,
-}
-
 #[skip_serializing_none]
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -124,8 +116,6 @@ struct StatusResponse {
     state: SetupState,
     needs_setup: bool,
     integrations: Integrations,
-    /// Optional: the wizard's separate client has no demo adapter.
-    sso: SsoInfo,
     /// ISO 4217 code of the instance's converted totals. Absent from a backend older than #849.
     reference_currency: &'static str,
     /// An archive import staged from the first screen: `pending`, `done` or `failed` with a code.
@@ -151,17 +141,11 @@ pub async fn status(State(state): State<AppState>) -> AppResult<axum::Json<impl 
             .is_some_and(|v| settings::parse_bool(v));
         flags.push((*name, on));
     }
-    let sso = &state.config.sso;
     let needs_setup = current != SetupState::Complete;
     Ok(axum::Json(StatusResponse {
         state: current,
         needs_setup,
         integrations: Integrations(flags),
-        sso: SsoInfo {
-            enabled: sso.enabled(),
-            provider_name: sso.provider_name.clone(),
-            admin_bootstrap: sso.admin_group_configured(),
-        },
         reference_currency: REFERENCE_CURRENCY,
         archive_import: super::archive::status(&state, !needs_setup),
     }))
@@ -369,11 +353,6 @@ pub async fn seed_from_environment(state: &AppState) -> AppResult<()> {
         );
         return Ok(());
     }
-    if state.config.sso.admin_group_configured() {
-        tracing::warn!(
-            "APP_USERNAME and APP_PASSWORD_HASH are set together with SSO_ADMIN_GROUP; the environment admin wins"
-        );
-    }
     seed_admin(state, username, hash, Some(username), None).await?;
     mark_complete(state).await
 }
@@ -387,13 +366,6 @@ pub async fn admin(
     let ip = ip.as_java_string();
     if !state.limits.try_consume(&policies::SETUP, &ip) {
         return Ok(rate_limited());
-    }
-    if state.config.sso.admin_group_configured() {
-        return Err(AppError::coded(
-            StatusCode::CONFLICT,
-            "SSO_ADMIN_REQUIRED",
-            "The first admin must sign in through the configured SSO admin group.",
-        ));
     }
     require_not_complete(&state).await?;
     let username = req.username.unwrap_or_default();

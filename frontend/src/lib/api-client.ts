@@ -4,7 +4,6 @@ import { useConnectivityStore } from '@/stores/connectivity-store'
 import { useProfileStore } from '@/stores/profile-store'
 import { managedMemberId } from '@/lib/managed-member'
 import { getErrorCode } from '@/lib/errors'
-import { markSsoRevalidate } from '@/lib/sso-revalidate'
 
 declare module 'axios' {
   interface AxiosRequestConfig {
@@ -76,7 +75,7 @@ function rejectRefreshSubscribers(error: unknown) {
 // silently calling /auth/refresh would replay bad credentials or loop. Network errors on these
 // paths also skip global offline detection.
 const UNAUTHENTICATED_AUTH_PATH =
-  /^\/?auth\/(?:(?:login|refresh|logout|mfa\/verify|sso)(?:$|[/?#])|activate\/)/
+  /^\/?auth\/(?:(?:login|refresh|logout|mfa\/verify)(?:$|[/?#])|activate\/)/
 
 // Authenticated /auth/* endpoints whose 401 can mean a rejected current credential without a
 // REAUTH_FAILED code (POST /auth/change-password returns 401 BadCredentials on wrong password).
@@ -207,7 +206,6 @@ api.interceptors.response.use(
         // sees `isAuthenticated=true` and bounces back to "/", which fires
         // /family/members → 401 → refresh → 401 → redirect → … infinite loop.
         try {
-          if (getErrorCode(refreshError) === 'SSO_REVALIDATE') markSsoRevalidate()
           useAuthStore.getState().logout()
           if (window.location.pathname !== '/login') {
             window.location.href =

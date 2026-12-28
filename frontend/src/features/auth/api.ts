@@ -2,6 +2,8 @@ import { api } from '@/lib/api-client'
 
 export const authApi = {
   changeUsername: (newUsername: string) => api.patch('/auth/username', { newUsername }),
+  changePassword: (req: { currentPassword: string; newPassword: string }) =>
+    api.post('/auth/change-password', req),
   login: (username: string, password: string) =>
     api
       .post<{ username: string; role: string; memberId: number; displayName: string }>(
@@ -12,13 +14,7 @@ export const authApi = {
         ...r.data,
         role: r.data.role as 'ADMIN' | 'MEMBER',
       })),
-  // A 204 has an empty body; a 200 may carry the IdP end-session URL.
-  logout: () =>
-    api
-      .post('/auth/logout')
-      .then((r) =>
-        r.data && typeof r.data === 'object' ? (r.data as { endSessionUrl?: string }) : {},
-      ),
+  logout: () => api.post('/auth/logout'),
   refresh: (config?: { skipGlobalErrorRedirect?: boolean }) =>
     api
       .post<{ username: string; role: string; memberId: number; displayName: string }>(

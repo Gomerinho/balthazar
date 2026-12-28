@@ -1,4 +1,4 @@
-//! AuthCookieWriter: the five session cookies with identical attributes, written as Set-Cookie
+//! AuthCookieWriter: the four session cookies with identical attributes, written as Set-Cookie
 //! headers in the order the Java code adds them.
 
 use axum::http::HeaderValue;
@@ -11,7 +11,6 @@ pub const ACCESS: &str = "access_token";
 pub const REFRESH: &str = "refresh_token";
 pub const MFA_CHALLENGE: &str = "mfa_challenge_token";
 pub const PERSISTENT: &str = "persistent_token";
-pub const REAUTH_PROOF: &str = "reauth_proof";
 
 /// Set-Cookie headers to add to a response.
 #[derive(Debug, Clone, Default)]
@@ -68,14 +67,6 @@ impl Cookies {
         self.add(MFA_CHALLENGE, "", Some(0))
     }
 
-    pub fn reauth_proof(&mut self, jwt: &Jwt, token: &str) -> &mut Self {
-        self.add(REAUTH_PROOF, token, Some(jwt.reauth_proof_max_age()))
-    }
-
-    pub fn clear_reauth_proof(&mut self) -> &mut Self {
-        self.add(REAUTH_PROOF, "", Some(0))
-    }
-
     pub fn persistent(&mut self, value: &str, max_age: u64) -> &mut Self {
         self.add(PERSISTENT, value, Some(max_age))
     }
@@ -96,7 +87,6 @@ impl Cookies {
             .add(REFRESH, "", Some(0))
             .add(MFA_CHALLENGE, "", Some(0))
             .add(PERSISTENT, "", Some(0))
-            .add(REAUTH_PROOF, "", Some(0))
     }
 }
 

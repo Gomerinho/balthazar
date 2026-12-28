@@ -45,32 +45,13 @@ of the first screen: `DesktopWelcomeStep` on desktop and `SetupStepIntro` on Doc
 progress, restart wait, then a message for `done` or `failed`). It is shown only while
 `state === PENDING_ADMIN` and hidden in demo mode; `done` sends the user to `/login`.
 
-### SSO admin step
+### Reference currency
 
 `GET /api/setup/status` also carries `referenceCurrency`, the ISO 4217 code every converted total
 is expressed in (net worth, snapshots, allocation, budget). It is `EUR` on every instance for now
 (`REFERENCE_CURRENCY` in `setup_auth/setup.rs`): valuation and FX still convert to EUR, so naming
 another currency would only relabel EUR figures. `useSetupStatus` copies it into the app store,
 and `useMoney()` formats any amount given without a currency in it (#849).
-
-`GET /api/setup/status` carries `sso: { enabled, providerName, adminBootstrap }`.
-`adminBootstrap` is `true` whenever `SSO_ADMIN_GROUP` is set. The admin step then shows no
-password form:
-
-- SSO enabled: a **"Continue with <provider>"** button (`SetupAdminSso.tsx`) posts the SSO start
-  form with `intent=setup`. The callback requires membership of `SSO_ADMIN_GROUP`
-  (`NOT_IN_ADMIN_GROUP` otherwise), and `SetupService.seedSsoAdmin` creates the member, a
-  password-less `ADMIN` and the linked identity in one SERIALIZABLE transaction, under the same
-  `PENDING_ADMIN` CAS and "no user yet" guards as `seedAdmin`. A lost race redirects with
-  `SETUP_ALREADY_CLAIMED`. The audit entry is `setup.admin.created` with `method=sso`. The user
-  lands on `/setup/security` signed in with session-scoped cookies; the rest of the wizard is
-  unchanged.
-- SSO not usable (invalid configuration): a notice explains the misconfiguration. The server
-  still refuses `POST /api/setup/admin` with 409 `SSO_ADMIN_REQUIRED` while `SSO_ADMIN_GROUP` is
-  set, so whoever reaches a fresh instance first cannot claim it with a password.
-
-The Done screen has no stashed password for an SSO admin, so it probes the session the callback
-opened (`POST /api/auth/refresh`) instead of logging in. See [sso-login.md](./sso-login.md).
 
 ### Screens
 
@@ -104,8 +85,7 @@ Backend:
 - `backend-rs/src/setup_auth/` — all `/api/setup/*`
   endpoints (public, rate-limited by Bucket4j).
 - `SetupService.java` — state-machine
-  transitions (`PENDING_ADMIN → IN_PROGRESS → COMPLETE`) and admin seeding (`seedAdmin`,
-  and `seedSsoAdmin` for the SSO first admin).
+  transitions (`PENDING_ADMIN → IN_PROGRESS → COMPLETE`) and admin seeding (`seedAdmin`).
 - `backend-rs/src/setup_auth/audit.rs` — append-only
   `setup_audit` table writes; swallows its own errors so audit failure never blocks a
   controller response.
@@ -135,7 +115,7 @@ Frontend:
   "Hola", one per language the app speaks, the reader's own first, in the heading face (Libre
   Franklin, as the title after it); `prefers-reduced-motion` aware.
 - `frontend/src/pages/setup/SetupStep{Intro,Admin,Security,Integrations,Complete}.tsx`
-  — the main-line steps; `SetupAdminSso.tsx` is the admin step's SSO mode.
+  — the main-line steps.
 - `frontend/src/pages/setup/integrations/SetupStepEnableBanking.tsx` + 5 substep
   components under `enablebanking/` — the guided EB flow.
 - `frontend/src/pages/setup/integrations/SetupStep{BoursoBank,Crypto}.tsx` — the steps that check
@@ -168,7 +148,7 @@ Spring boots → Flyway V25 seeds setup.state='PENDING_ADMIN'
 User opens http://host:8080  ──► RequireSetup redirects /login → /setup
     │
     ▼
-Hello greeting → Admin (password, or SSO when SSO_ADMIN_GROUP is set) → Security → Integration picker
+Hello greeting → Admin (password) → Security → Integration picker
     │                                    │
     │                                    ├─ Enable Banking: 5 substeps
     │                                    ├─ BoursoBank: sidecar ping
@@ -178,7 +158,7 @@ Hello greeting → Admin (password, or SSO when SSO_ADMIN_GROUP is set) → Secu
     │                                    └─ Crypto: ensure key exists
     │
     ▼
-Done → POST /api/setup/complete → auto-login (or session probe after SSO) → /
+Done → POST /api/setup/complete → auto-login → /
 ```
 
 ### Enable Banking registration and key import
@@ -267,7 +247,7 @@ Application ID and PEM form remains possible follow-up work.
   wizard.
 - **Auto-login at the Done screen is best-effort.** If the user refreshes mid-wizard,
   the in-memory credentials are lost; the Done screen then probes the existing session
-  (the path an SSO admin always takes) and falls back to the login page if it is gone.
+  and falls back to the login page if it is gone.
   setup.state is COMPLETE either way; no data is lost. `SetupOnly` keeps `/setup/done`
   mounted after `POST /api/setup/complete` flips `needsSetup` to `false` only when the
   user entered `/setup/done` while setup was still needed, so auto-login, the summary,
@@ -344,10 +324,6 @@ future work):
   longer be planted through `POST /api/setup/admin` during the `IN_PROGRESS` window (after
   the first admin is seeded but before `/api/setup/complete` is called). Further accounts
   are created from the authenticated Family admin UI, never from the wizard.
-  `seedSsoAdmin` applies the same guards.
-- **SSO bootstrap only through the group.** With `SSO_ADMIN_GROUP` set, the password admin
-  form is refused server-side (`SSO_ADMIN_REQUIRED`), even when the rest of the SSO settings
-  are invalid. `APP_USERNAME`/`APP_PASSWORD_HASH` still win if set (a WARN is logged).
 
 ## Running without Docker
 
@@ -387,10 +363,7 @@ The wizard makes zero outbound requests on first load:
 - `SetupServiceTest` — state transitions (`PENDING_ADMIN → IN_PROGRESS → COMPLETE`),
   SERIALIZABLE CAS on admin claim, bcrypt-hash rejection, idempotent seed when user
   already exists, rejection when any account already exists (second-admin backdoor),
-  CSV origin persistence, empty-origin rejection, consistent integration-key formatting,
-  and `seedSsoAdmin` (password-less admin + identity, same guards).
-- `SsoLoginIntegrationTest` (scenarios 1-2) — an SSO `login` while setup is pending never
-  authorizes; the `setup` intent claims the first admin exactly once.
+  CSV origin persistence, empty-origin rejection, consistent integration-key formatting.
 - `SetupControllerTest` — endpoint-level: admin seed returns 410 after completion,
   EB keypair regenerate-flag on first call vs. idempotent subsequent calls, EB
   `test` only flips the integration flag on success, BoursoBank health / Bourse Direct / TR / Finary
@@ -413,8 +386,8 @@ pending imports, transport errors, and the success-to-Revolut transition.
 `integrations/SetupStepServiceChecks.test.tsx` cover the address list, the service filters and
 count, and the BoursoBank and crypto checks.
 It renders the components with real setup hooks and synthetic responses from the setup API.
-`SetupStepAdmin.test.tsx` and `SetupStepComplete.test.tsx` cover the SSO mode, the
-misconfiguration notice, the session-probe fallback, and `/setup/done` completion
+`SetupStepAdmin.test.tsx` and `SetupStepComplete.test.tsx` cover the
+session-probe fallback, and `/setup/done` completion
 inside the real `SetupOnly`/`RequireSetup` guards (including direct post-setup visits).
 `HelloGreeting.test.tsx` covers the `prefers-reduced-motion: reduce` static greeting
 and automatic intro transition.

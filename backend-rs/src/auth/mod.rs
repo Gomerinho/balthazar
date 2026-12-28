@@ -60,17 +60,6 @@ impl Principal {
     }
 }
 
-/// A plug-in check for an Authorization: Bearer token the built-in checks did not accept
-/// (OAuth2 tokens, SSO). Track T1 registers its own in identity::bearer_authenticators.
-#[async_trait::async_trait]
-pub trait BearerAuthenticator: Send + Sync {
-    async fn authenticate(&self, state: &AppState, path: &str, token: &str) -> Option<Principal>;
-}
-
-/// Set by the remember-me check when an SSO session must re-validate at the IdP.
-#[derive(Debug, Clone, Copy)]
-pub struct SsoRevalidate;
-
 /// The signed-in user for a handler. Rejects with the 401 problem when there is none.
 #[derive(Debug, Clone)]
 pub struct Auth {

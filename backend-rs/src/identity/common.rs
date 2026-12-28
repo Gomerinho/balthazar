@@ -1,15 +1,12 @@
-//! Helpers the identity handlers share: audit context, the re-authentication proof, profile
-//! validation messages.
+//! Helpers the identity handlers share: audit context, profile validation
+//! messages, redirects.
 
 use axum::extract::{FromRequest, Request};
 use axum::http::{HeaderMap, StatusCode, header};
 use serde::de::DeserializeOwned;
 
 use crate::AppState;
-use crate::auth::AppUser;
-use crate::auth::cookies;
-use crate::auth::jwt::TokenType;
-use crate::error::{AppError, Problem};
+use crate::error::AppError;
 use crate::http::client_ip::{ClientIp, RequestOrigin};
 use crate::http::json::{Errors, Lang, read_json};
 use crate::setup_auth::audit::{self, AuditContext};
@@ -35,42 +32,6 @@ pub async fn audit(
         user_agent: user_agent(headers),
     };
     audit::record(state, event, actor, &ctx, details).await;
-}
-
-/// ReAuthFailedException: 401 with title and code REAUTH_FAILED.
-pub fn reauth_failed(message: &str) -> AppError {
-    AppError::Problem(
-        Problem::with_detail(StatusCode::UNAUTHORIZED, message)
-            .title("REAUTH_FAILED")
-            .code("REAUTH_FAILED"),
-    )
-}
-
-/// ReAuthService.hasValidProof: a reauth_proof cookie for this account and token version.
-pub fn has_valid_proof(state: &AppState, user: &AppUser, headers: &HeaderMap) -> bool {
-    let Some(token) =
-        cookies::read(headers, cookies::REAUTH_PROOF).filter(|t| !t.trim().is_empty())
-    else {
-        return false;
-    };
-    let Ok(claims) = state.jwt.parse(&token) else {
-        return false;
-    };
-    claims.is(TokenType::Reauth)
-        && claims.uid == Some(user.id)
-        && claims.tv == Some(user.token_version)
-}
-
-pub fn require_proof(
-    state: &AppState,
-    user: &AppUser,
-    headers: &HeaderMap,
-) -> Result<(), AppError> {
-    if has_valid_proof(state, user, headers) {
-        Ok(())
-    } else {
-        Err(reauth_failed("re-auth proof missing or invalid"))
-    }
 }
 
 /// A JSON body whose validation needs more than the body (the clock for @Future and @Past):
@@ -118,26 +79,12 @@ pub fn java_url_encode(value: &str) -> String {
     out
 }
 
-/// LogSanitizer.safe: a value from a request or an IdP, without line breaks or control characters.
+/// LogSanitizer.safe: a value from a request, without line breaks or control characters.
 pub fn log_safe(value: &str) -> String {
     value
         .chars()
         .map(|c| if c.is_control() { '_' } else { c })
         .collect()
-}
-
-/// A failed request with its causes. `reqwest` prints only "error sending request for url (...)": the
-/// reason (refused connection, TLS alert, answer cut halfway) is in the errors it wraps. A JSON error is
-/// left out: it quotes the text it stumbled on, which from an IdP can be a token or a person's details.
-pub fn request_error(error: &reqwest::Error) -> String {
-    let mut text = error.to_string();
-    let mut source = std::error::Error::source(error);
-    while let Some(cause) = source.filter(|cause| !cause.is::<serde_json::Error>()) {
-        text.push_str(": ");
-        text.push_str(&cause.to_string());
-        source = cause.source();
-    }
-    text
 }
 
 /// A 302 as Tomcat's sendRedirect writes it: a path becomes an absolute URL on the request's

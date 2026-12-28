@@ -1,27 +1,15 @@
-import { useEffect, useEffectEvent, useRef, useState } from 'react'
+import { useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { useLoginWithRememberMe } from '@/features/mfa/hooks'
-import { ssoErrorMessage } from '@/features/sso/errors'
-import { useSsoInfo } from '@/features/sso/hooks'
-import { submitSsoStart } from '@/features/sso/start'
 import { safeRedirect, isOAuthAuthorizeRedirect } from '@/lib/utils'
 import { formatApiError, getErrorStatus } from '@/lib/errors'
-import {
-  consumeSsoRevalidate,
-  rememberSsoPreference,
-  ssoRememberPreference,
-} from '@/lib/sso-revalidate'
 import { Banner } from '@astryxdesign/core/Banner'
 import { Button } from '@astryxdesign/core/Button'
 import { CheckboxInput } from '@astryxdesign/core/CheckboxInput'
-import { Divider } from '@astryxdesign/core/Divider'
-import { Icon } from '@astryxdesign/core/Icon'
 import { TextInput } from '@astryxdesign/core/TextInput'
-import { Key } from '@phosphor-icons/react'
 import { FieldToggle, PasswordField } from '@/components/shared/AuthFields'
 import { PublicCard, PublicPage } from '@/components/shared/PublicPage'
-import { SsoProgressScreen } from './SsoProgressScreen'
 
 export function LoginPage() {
   const { t } = useTranslation()
@@ -32,49 +20,10 @@ export function LoginPage() {
   const [showPw, setShowPw] = useState(false)
   // Set by a press of Sign in: an empty field then says so under itself, not before.
   const [submitted, setSubmitted] = useState(false)
-  const [error, setError] = useState<string | null>(() => {
-    const ssoError = searchParams.get('ssoError')
-    return ssoError ? ssoErrorMessage(t, ssoError) : null
-  })
-  const [ssoRedirecting, setSsoRedirecting] = useState(false)
+  const [error, setError] = useState<string | null>(null)
   const loginMutation = useLoginWithRememberMe()
   const navigate = useNavigate()
   const redirect = safeRedirect(searchParams.get('redirect'))
-  const ssoInfo = useSsoInfo()
-  const sso = ssoInfo.data?.enabled ? ssoInfo.data : null
-  const ssoSettled = ssoInfo.isSuccess || ssoInfo.isError
-  const revalidationHandled = useRef(false)
-
-  const startSso = (remember: boolean) => {
-    setSsoRedirecting(true)
-    submitSsoStart({ intent: 'login', redirect, rememberMe: remember })
-  }
-
-  const handleSsoClick = () => {
-    rememberSsoPreference(rememberMe)
-    startSso(rememberMe)
-  }
-
-  // After an SSO_REVALIDATE refusal, restart the IdP round trip without a click. The one-shot
-  // flag is read only once the SSO info has answered; read earlier, it would be spent while
-  // the provider is still unknown.
-  const restartRevalidation = useEffectEvent(() => {
-    if (consumeSsoRevalidate() && sso) startSso(ssoRememberPreference())
-  })
-  useEffect(() => {
-    if (!ssoSettled || revalidationHandled.current) return
-    revalidationHandled.current = true
-    restartRevalidation()
-  }, [ssoSettled])
-
-  // Back from the IdP can restore this page from the back/forward cache, spinner included.
-  useEffect(() => {
-    const onPageShow = (event: PageTransitionEvent) => {
-      if (event.persisted) setSsoRedirecting(false)
-    }
-    window.addEventListener('pageshow', onPageShow)
-    return () => window.removeEventListener('pageshow', onPageShow)
-  }, [])
 
   // A /oauth2/ target is the backend authorize endpoint (native app login) — hand off with a
   // full-page navigation so the server resumes the flow; everything else is an in-app SPA route.
@@ -120,39 +69,9 @@ export function LoginPage() {
     }
   }
 
-  if (ssoRedirecting) return <SsoProgressScreen message={t('auth.sso.redirecting')} />
-
   return (
     <PublicPage>
       <PublicCard title={t('auth.login')} subtitle={t('auth.loginTagline')}>
-        {ssoInfo.isError && (
-          <Banner
-            role="alert"
-            status="error"
-            title={t('auth.sso.infoError')}
-            endContent={
-              <Button
-                label={t('common.retry')}
-                variant="secondary"
-                size="sm"
-                onClick={() => void ssoInfo.refetch()}
-              />
-            }
-          />
-        )}
-        {sso && (
-          <>
-            <Button
-              label={t('auth.sso.button', { provider: sso.providerName })}
-              variant="secondary"
-              icon={<Icon icon={Key} />}
-              onClick={handleSsoClick}
-              className="w-full"
-            />
-            <Divider label={t('auth.sso.or')} />
-          </>
-        )}
-
         <form noValidate onSubmit={handleSubmit} className="flex flex-col gap-5">
           <TextInput
             label={t('auth.username')}

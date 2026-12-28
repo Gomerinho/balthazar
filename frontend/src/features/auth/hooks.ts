@@ -6,9 +6,7 @@ import { useAuthStore } from '@/stores/auth-store'
 import { ANY_PROFILE } from '@/features/family/profile-switch'
 import { resetClientState } from '@/lib/reset-client-state'
 import { SESSION_PROBE_GC_TIME, SESSION_PROBE_KEY } from '@/lib/constants'
-import { getErrorCode, getErrorStatus } from '@/lib/errors'
-import { markSsoRevalidate } from '@/lib/sso-revalidate'
-import { isHttpUrl } from '@/lib/utils'
+import { getErrorStatus } from '@/lib/errors'
 
 export const authKeys = {
   sessionProbe: SESSION_PROBE_KEY,
@@ -28,11 +26,9 @@ export function useLogout() {
     // onSuccess only (not onSettled): if the server call fails, the session cookies
     // are still valid server-side, so the client must NOT pretend to be logged out --
     // RequireAuth's session-probe would otherwise silently resurrect it moments later.
-    onSuccess: (data) => {
+    onSuccess: () => {
       logout()
       resetClientState(queryClient)
-      if (data?.endSessionUrl && isHttpUrl(data.endSessionUrl))
-        window.location.assign(data.endSessionUrl)
     },
     // The click leaves local state intact on failure (by design, above), so surface
     // the error -- otherwise the button just silently re-enables and the user can't
@@ -53,16 +49,10 @@ export function useLogout() {
  * persistent_token (re-minted by PersistentTokenAuthFilter) rehydrates the store instead
  * of forcing a fresh login.
  *
- * The probe bypasses the API client's 401 interceptor, so it marks the SSO re-validation flag
- * itself: /login then restarts the IdP round trip instead of showing a bare form.
+ * The probe bypasses the API client's 401 interceptor.
  */
-export async function probeSession() {
-  try {
-    return await authApi.refresh({ skipGlobalErrorRedirect: true })
-  } catch (err: unknown) {
-    if (getErrorCode(err) === 'SSO_REVALIDATE') markSsoRevalidate()
-    throw err
-  }
+export function probeSession() {
+  return authApi.refresh({ skipGlobalErrorRedirect: true })
 }
 
 export function useSessionProbe(enabled: boolean) {

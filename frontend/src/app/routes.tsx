@@ -11,8 +11,6 @@ import { KeepHashRedirect } from './KeepHashRedirect'
 import {
   LoginPage,
   MfaChallengePage,
-  SsoCallbackPage,
-  SsoCompletePage,
   DashboardPage,
   AccountsPage,
   AccountDetailPage,
@@ -82,26 +80,6 @@ const routes: RouteObject[] = [
           </SuspensePage>
         </PublicOnly>
       </RequireSetup>
-    ),
-  },
-  {
-    // The IdP's redirect target (registered redirect_uri). Outside every guard, like /consent:
-    // the page only re-posts the IdP result to the backend SSO chain, signed in or not.
-    path: '/login/sso/callback',
-    element: (
-      <SuspensePage fallback={<RouteSpinner />}>
-        <SsoCallbackPage />
-      </SuspensePage>
-    ),
-  },
-  {
-    // Where the backend lands a successful SSO sign-in. Outside the guards: PublicOnly would
-    // redirect a tab that is still flagged as signed in before the page could reset its state.
-    path: '/login/sso-complete',
-    element: (
-      <SuspensePage fallback={<RouteSpinner />}>
-        <SsoCompletePage />
-      </SuspensePage>
     ),
   },
   {

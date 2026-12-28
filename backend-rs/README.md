@@ -42,5 +42,3 @@ Work only in your module directory.
 3. Response types are `#[serde_with::skip_serializing_none]` + `#[serde(rename_all = "camelCase")]`; money is `rust_decimal::Decimal`, never `f32` or `f64`.
 4. SQL goes through `db::sql!("...")`, checked against the schema at compile time ([conventions](../docs/conventions/database.md)).
 5. Time comes from `state.clock` (`now()`, `today()` in `APP_TIMEZONE`); rate limits from `state.limits` with a policy of `http::rate_limit::policies`; outbound HTTP from `state.http` with base URLs from `state.config`.
-
-Track T1 plugs OAuth2 bearer validation in `identity::bearer_authenticators()` and the SSO logout endpoint in `identity::sso_end_session_endpoint`.

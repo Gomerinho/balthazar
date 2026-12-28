@@ -8,7 +8,6 @@ pub(crate) mod reauth;
 
 use axum::body::Body;
 use axum::extract::State;
-use axum::http::HeaderMap;
 use axum::response::{IntoResponse, Response};
 use chrono::{DateTime, Utc};
 use http::{StatusCode, header};
@@ -31,7 +30,6 @@ pub fn register(routes: &mut Routes) {
 #[derive(Debug, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct ExportRequest {
-    /// Omitted when a `reauth_proof` cookie (minted by `/auth/reauth` or an SSO round trip) authorizes the export.
     re_auth: Option<ReAuth>,
     include_balance_snapshots: Option<bool>,
 }
@@ -53,7 +51,6 @@ async fn export(
     State(state): State<AppState>,
     auth: Auth,
     ip: ClientIp,
-    headers: HeaderMap,
     Json(req): Json<ExportRequest>,
 ) -> AppResult<Response> {
     let user = &auth.user;
@@ -66,7 +63,7 @@ async fn export(
         return Ok(StatusCode::TOO_MANY_REQUESTS.into_response());
     }
 
-    reauth::verify(&state, user, req.re_auth.as_ref(), &headers).await?;
+    reauth::verify(&state, user, req.re_auth.as_ref()).await?;
 
     tracing::warn!(
         user_id = user.id,

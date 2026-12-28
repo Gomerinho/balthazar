@@ -29,7 +29,6 @@ pub struct PersistentSession {
     pub created_at: DateTime<Utc>,
     pub last_used_at: DateTime<Utc>,
     pub expires_at: DateTime<Utc>,
-    pub sso_authenticated_at: Option<DateTime<Utc>>,
     pub revoked_at: Option<DateTime<Utc>>,
 }
 
@@ -65,7 +64,7 @@ fn rotation_grace(state: &AppState) -> chrono::Duration {
 }
 
 const COLUMNS: &str = "id, series_id, token_hash, previous_token_hash, previous_token_at, user_id, user_agent, \
-    ip_prefix, trusted_for_2fa, created_at, last_used_at, expires_at, sso_authenticated_at, revoked_at";
+    ip_prefix, trusted_for_2fa, created_at, last_used_at, expires_at, revoked_at";
 
 pub fn sha256_hex(value: &str) -> String {
     hex::encode(Sha256::digest(value.as_bytes()))
@@ -146,7 +145,6 @@ pub async fn issue(
     trusted_for_2fa: bool,
     user_agent: Option<&str>,
     remote_addr: &str,
-    sso_authenticated_at: Option<DateTime<Utc>>,
 ) -> Result<Issued, sqlx::Error> {
     let series = Uuid::new_v4();
     let token = generate_token();
@@ -155,7 +153,7 @@ pub async fn issue(
         + chrono::Duration::from_std(state.config.persistent_session_expiry).unwrap_or_default();
     let session: PersistentSession = crate::db::query_as(&format!(
         "INSERT INTO persistent_session (series_id, token_hash, user_id, user_agent, ip_prefix, trusted_for_2fa, \
-         sso_authenticated_at, created_at, last_used_at, expires_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?8, ?9) \
+         created_at, last_used_at, expires_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?7, ?8) \
          RETURNING {COLUMNS}"
     ))
     .bind(series)
@@ -164,7 +162,6 @@ pub async fn issue(
     .bind(truncate(user_agent, 255))
     .bind(ip_prefix(remote_addr))
     .bind(trusted_for_2fa)
-    .bind(sso_authenticated_at)
     .bind(now)
     .bind(expires)
     .fetch_one(&state.db)
