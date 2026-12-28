@@ -77,6 +77,15 @@ describe('HoldingInsightSection', () => {
     expect(screen.queryByRole('radio')).not.toBeInTheDocument()
   })
 
+  it('puts a flag before each country, and none before a company or a sector', () => {
+    mockInsight(wideFund())
+    render(<HoldingInsightSection ticker="WIDE" name="Wide" open />)
+    expect(list('countries').querySelector('img')).toHaveAttribute('src', '/flags/us.svg')
+    expect(list('countries').querySelectorAll('[data-slot="country-flag-fallback"]')).toHaveLength(1)
+    expect(list('companies').querySelector('img')).toBeNull()
+    expect(list('sectors').querySelector('img')).toBeNull()
+  })
+
   it('shows the five largest first, then every row with the remainder last and grey', () => {
     mockInsight(wideFund())
     render(<HoldingInsightSection ticker="WIDE" name="Wide" open />)

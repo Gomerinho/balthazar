@@ -211,7 +211,7 @@ info icon beside it (« Comme 4,7 secteurs de même poids ; la note est pleine �
 ### Ways to draw it
 
 A list, a donut or a treemap, chosen in the card header and remembered in `localStorage`. The
-**list** is the default: one row per slice, its share over a bar, which reads before it is
+**list** is the default: one row per slice (a country's with its [flag](./security-insight.md)), its share over a bar, which reads before it is
 decoded; each row opens the holdings behind it beneath itself. The stored value stays `bar`, the
 key the stacked bar it replaced used, so an earlier choice still lands somewhere sensible.
 

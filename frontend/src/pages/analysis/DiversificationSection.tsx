@@ -12,6 +12,7 @@ import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/Segme
 import { Text } from '@astryxdesign/core/Text'
 import { CardHeader } from '@/components/shared/CardHeader'
 import { FactRow, FactTable } from '@/components/shared/FactTable'
+import { CountryFlag } from '@/components/shared/CountryFlag'
 import { SliceRow } from '@/components/shared/SliceRow'
 import { useMoney } from '@/hooks/use-money'
 import { OTHERS_SLICE_COLOR, sliceColor } from '@/lib/chart-palette'
@@ -242,6 +243,7 @@ function BreakdownAxis({
                 label={item.label}
                 percent={item.percent}
                 isRemainder={item.key === null || item.key === 'other'}
+                mark={axis === 'countries' ? <CountryFlag code={item.key} /> : undefined}
               />
             )
             return (

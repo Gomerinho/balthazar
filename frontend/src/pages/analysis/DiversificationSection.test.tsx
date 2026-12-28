@@ -69,6 +69,12 @@ describe('DiversificationSection', () => {
     expect(screen.getByText('unmapped_sector')).toBeInTheDocument()
   })
 
+  it('puts a flag before each country, and none before a sector', () => {
+    const { container } = render(<DiversificationSection data={data()} />)
+    expect([...container.querySelectorAll('img')].map((img) => img.getAttribute('src'))).toEqual(['/flags/us.svg'])
+    expect(container.querySelector('[data-slot="country-flag-fallback"]')).toBeNull()
+  })
+
   it('shows both scores with what their effective counts mean', () => {
     render(<DiversificationSection data={data()} />)
 
