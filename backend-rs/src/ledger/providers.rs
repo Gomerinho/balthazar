@@ -37,12 +37,27 @@ pub const COMPLETE_LEDGER_PREFIXES: &[&str] = &[
     "bourso_",
 ];
 
-/// The affirmative allow-list of non-sidecar providers covered by the member-wide sweep
-/// (Enable Banking accounts are covered by their requisition id instead). Only feeds proven
-/// complete over their window: revolut-sidecar.md:96 — the bounded 90-day window is fetched for
-/// every real pocket, and non-EUR pockets import no transactions at all, so their ledger is
-/// empty and nothing is drawn for them.
-pub const COMPLETE_LEDGER_PROVIDERS: &[&str] = &["Revolut"];
+/// The `external_account_id` prefix of Revolut accounts. Source identity is the prefix, never
+/// the display `provider` label, which is user-editable; rows synced before the prefix existed
+/// still carry the raw Revolut id, so lookups match both forms.
+pub const REVOLUT_ID_PREFIX: &str = "revolut_";
+
+/// The affirmative allow-list of non-sidecar sources covered by the member-wide sweep, as
+/// `external_account_id` prefixes (Enable Banking accounts are covered by their requisition id
+/// instead). Only feeds proven complete over their window: revolut-sidecar.md:96 — the bounded
+/// 90-day window is fetched for every real pocket, and non-EUR pockets import no transactions at
+/// all, so their ledger is empty and nothing is drawn for them. The match is on the stored id
+/// prefix, never on the editable `provider` label (#1447).
+pub const COMPLETE_LEDGER_ID_PREFIXES: &[&str] = &[REVOLUT_ID_PREFIX];
+
+/// Whether a stored `external_account_id` carries one of the allow-listed prefixes.
+pub fn has_complete_ledger_id(external_account_id: Option<&str>) -> bool {
+    external_account_id.is_some_and(|id| {
+        COMPLETE_LEDGER_ID_PREFIXES
+            .iter()
+            .any(|prefix| id.starts_with(prefix))
+    })
+}
 
 /// Providers that report an authoritative EUR valuation of every holding: a partial market total
 /// would understate them, so their own total wins when a line cannot be priced, moved by the

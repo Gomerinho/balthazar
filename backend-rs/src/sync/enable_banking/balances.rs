@@ -15,6 +15,18 @@ use crate::ledger::model::{AccountType, CardNature};
 use crate::ledger::sync_values::java_trim;
 
 const BALANCE_TYPE_PRIORITY: [&str; 5] = ["CLBD", "XPCD", "ITBD", "ITAV", "CLAV"];
+/// ISO 20022 balance types that count booked operations only. An available/expected balance
+/// (XPCD, ITAV, CLAV, ...) also counts pending operations, so it must never anchor the history
+/// reconstruction: every day walked back from it would be off by what was pending then (#1447).
+pub const BOOKED_BALANCE_TYPES: [&str; 2] = ["CLBD", "ITBD"];
+
+/// Whether a selected balance type is booked-only (CLBD/ITBD), the only kind safe to anchor on.
+pub fn is_booked_balance_type(balance_type: Option<&str>) -> bool {
+    balance_type
+        .map(java_trim)
+        .map(|t| t.to_uppercase())
+        .is_some_and(|t| BOOKED_BALANCE_TYPES.contains(&t.as_str()))
+}
 /// account.name is VARCHAR(100).
 const MAX_ACCOUNT_NAME_LENGTH: usize = 100;
 /// ISO 20022 cash account type of a card account, as Enable Banking relays it.
@@ -74,6 +86,9 @@ pub struct AccountData {
     /// None when the provider sent no balance that can be trusted: the stored one is then left as
     /// is (a new account starts at zero).
     pub balance: Option<Decimal>,
+    /// The ISO 20022 type of the selected balance (CLBD, XPCD, ...): only a booked type
+    /// (CLBD/ITBD) may anchor the history reconstruction (#1447).
+    pub balance_type: Option<String>,
     /// What the provider says the account is; Checking when it says nothing more precise.
     pub account_type: AccountType,
     /// How a card is debited, when the provider says so; None for any other account.
@@ -328,6 +343,7 @@ fn account_data(
         iban: iban_of(details),
         currency,
         balance: Some(balance),
+        balance_type: selected.balance_type.clone(),
         account_type: details.map_or(AccountType::Checking, account_type_of),
         card_nature: None,
         legacy_name: None,
@@ -402,6 +418,7 @@ fn card_data(
         iban: iban_of(Some(details)),
         currency: Some(currency),
         balance,
+        balance_type: selected.and_then(|item| item.balance_type.clone()),
         account_type: AccountType::CreditCard,
         card_nature: nature,
         statement,
