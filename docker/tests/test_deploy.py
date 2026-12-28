@@ -25,7 +25,7 @@ if [[ "$args" == *" ps -q --status running proxy"* ]]; then
   [[ "${MOCK_PROXY_RUNNING:-true}" == true ]] && printf '%s\n' "${MOCK_PROXY_CONTAINER:-}"
   exit 0
 fi
-if [[ "$args" == *" ps -q --status running app"* ]]; then [[ -n "${MOCK_NO_APP:-}" ]] || echo old-app-container; exit 0; fi
+if [[ "$args" == *" ps -q --status running --status restarting app"* ]]; then [[ -n "${MOCK_NO_APP:-}" ]] || echo old-app-container; exit 0; fi
 if [[ "$args" == *" ps -q app"* ]]; then [[ -n "${MOCK_CUTOVER_NO_APP:-}" ]] || echo new-app-container; exit 0; fi
 if [[ "$1" == inspect ]]; then
   [[ "$args" == *"State.Running"* ]] && { printf '%s %s\n' "${MOCK_APP_RUNNING:-true}" "${MOCK_APP_IMAGE:-sha256:$(printf '%064d' 1)}"; exit 0; }

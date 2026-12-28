@@ -95,7 +95,7 @@ single_container() {
 # Bind the run to the stack being upgraded. A forgotten -p or COMPOSE_PROJECT_NAME would
 # otherwise create, back up and migrate an empty database in another Compose project.
 existing_app=$(docker_compose ps -aq app)
-running_app=$(docker_compose ps -q --status running app)
+running_app=$(docker_compose ps -q --status running --status restarting app)
 running_proxy=$(docker_compose ps -q --status running proxy)
 if (( ! fresh )) && ! single_container "$existing_app"; then
     echo 'No existing app container in the addressed Compose project.' >&2
@@ -131,8 +131,9 @@ data_shell() {
 }
 
 # A live WAL database cannot be copied safely: stop the app before reading its files.
-if [[ -n "$running_app" ]]; then
-    restart_app=1
+# A crash-looping one is `restarting`, not `running`, and can write again at any moment.
+if [[ -n "$existing_app" ]]; then
+    [[ -z "$running_app" ]] || restart_app=1
     docker_compose stop app
 fi
 
