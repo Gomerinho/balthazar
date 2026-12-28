@@ -7,6 +7,106 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.4.0] — 2026-12-28
+
+### Added
+
+- **Fortuneo: life insurance and PER (#836).** The Fortuneo connector now reads life insurance
+  (`ASSURANCE_VIE`) and PER (`PER`) accounts from the Equipment response. For life insurance, the
+  connector also reads the contract's funds (euro funds and unit-linked funds) from the contract
+  valuation page when their sum matches the contract balance; otherwise, and for PER, only the
+  balance is imported. Operations are not imported.
+- **BoursoBank's proximity QR code.** When BoursoBank does not see your phone near the server, the
+  sign-in now shows the QR code to scan with its app, instead of waiting until it times out.
+- **Flags beside the countries.** The country lists of a fund's composition and of the diversification tab show each
+  country's flag before its name.
+- **Finary Crypto import.** The CSV export of a Finary Crypto account is recognised on a manual crypto
+  account and imported with no column to map: purchases and sales with their fees, staking rewards at their
+  value that day, and withdrawals to another wallet, which are not counted as sales.
+- **The history of a Fortuneo PEA or securities account counts its cash.** Picsou reads Fortuneo's
+  cash history, so the money from a sale stays in the curve until it is invested again, and the
+  days already drawn are corrected once. Deposits and withdrawals are imported and filed as
+  investments. Fortuneo gives the last two years of cash: older days of a PEA count
+  only the cash its orders prove, and those of a securities account none.
+- **Frankencoin (ZCHF) and Mt Pelerin Shares (MPS) in EVM wallets.** ZCHF is tracked on Ethereum and
+  Base, including what is deposited in Frankencoin savings and the interest it earns; MPS on Ethereum.
+- **Solana staking rewards.** Each reward of natively staked SOL is now a dated row of the wallet, at
+  its value that day. Staking SOL no longer shows as sending it, and the wallet's past days are drawn
+  again, with the staked SOL.
+- **Trade Republic securities and PEA history.** The transaction import now keeps each trade's instrument, shares and price, completes the trades already stored, and draws the past daily value of these accounts.
+- **A securities account's curve says why it starts late.** When a share you held has no price
+  (delisted, taken over), the days you held it are not drawn rather than drawn wrong. The account
+  page now names each such line and the period it keeps empty, and lets you have it follow the
+  price of a listed equivalent, which redraws the history. Nothing is estimated.
+
+### Changed
+
+- **The app is now called Balthazar, in navy and gold.** New logo and app icon, a navy and gold palette in light and
+  dark, one colour per asset class in the breakdowns, and the new name in the four languages and in authenticator apps.
+- **A fund's composition reads as a ranked list.** Each company, country and sector now has its own row, with its name
+  and share above a bar on the same scale, instead of a striped bar and a colour legend. The five largest show first,
+  the title gives the weight of the top three companies, and a fund held in one sector says so in a sentence.
+- **Installs and updates come from this repository.** Docker Compose and the Helm chart now pull
+  `ghcr.io/gomerinho/balthazar` images, and the update notice follows this repository's releases.
+  Images are published by releases only: the `nightly` tag is gone.
+- **Logos that look alike, and are the right ones.** Shares and funds take their logo by ISIN, in the
+  brand's colours, and the usual banks, brokers and exchanges show their app icon. A crypto wallet can
+  show Mt Pelerin, MetaMask, Phantom, Rabby or Trust Wallet, chosen in the account's form.
+- **Readable asset names.** "ALPHABET INC-CL C" reads "Alphabet", "ISHARES PHYSICAL GOLD ETC" reads
+  "iShares Physical Gold ETC", and a coin shows its name instead of its symbol.
+
+### Removed
+
+- **PostgreSQL and the desktop app are gone.** Picsou is now a web app on its embedded SQLite
+  database only. An existing SQLite install upgrades as usual; a PostgreSQL one must first export an
+  archive with 1.3.17.
+
+### Fixed
+
+- **Reconstructed balance history is anchored only on booked balances (#1447).** An Enable
+  Banking account whose selected balance is available/expected (XPCD/ITAV) no longer writes a
+  history anchor that counts pending operations, so back-propagated days are no longer
+  permanently off by what was pending at connection time.
+- **Revolut accounts carry a stable `revolut_` id prefix (#1447).** Source identity no longer
+  depends on the user-editable provider label.
+- **No more jump in net worth when an account is added.** A current or savings account without any
+  history is now drawn at its first known balance on the days before it was added, instead of
+  appearing as a gain on that day.
+- **BoursoBank outages are no longer reported as a site change.** When BoursoBank cannot serve the
+  account list, the sync now says the bank is unavailable, and the log says what an unreadable
+  account list looked like, without any account data.
+- **BoursoBank asks for the app validation when the accounts need it.** Signing in could report an
+  active session that BoursoBank still held behind the app validation, and every sync then failed
+  with "the site format has changed".
+- **The past curves already drawn too high or too low for a security sold since are corrected.** The
+  two corrections of closed holdings in this version apply to new days. The first start after the upgrade now also
+  corrects, once, the days of PEA and securities accounts drawn at the prices of after a split or a
+  rights issue, or without a reverse split. Balances entered by hand, those the bank gave and the
+  days worth something else are not touched. The figures of before are not kept: back up the
+  database before upgrading if you want them.
+- **Past value of a Fortuneo PEA.** The proceeds of a sale and the dividends now count as cash until
+  they are reinvested, instead of dropping out of the curve, and a fund subscription is recognised as
+  a purchase.
+- **An emptied securities account no longer names a line it cannot draw better.** When its cash was
+  known, a share that had left without an operation could be listed as "without a price", although
+  having it follow another price changed nothing on the curve.
+- **Phantom Staked SOL (PSOL) in Solana wallets.** PSOL is now counted in the wallet's holdings, value
+  and history, at its own price, instead of being ignored.
+- **The past value of a security sold before a split or a rights issue is no longer multiplied.**
+  The price source restates its past prices for these operations, sometimes without listing them,
+  while the orders keep the shares and prices of their day: a line bought at 2.00 could be drawn
+  at 50.00 a share. The history now values a closed holding at the prices its own orders were
+  paid at, and leaves its days out when the orders contradict each other.
+- **A reverse split the bank reports under the same security no longer empties its earlier
+  history.** The old shares stayed counted, and were then taken off every past day, including
+  holdings sold long before. The split is now applied on its day, and what was paid for the line
+  stays whole.
+- **Natively staked SOL in Solana wallets.** SOL delegated to a validator is now counted in the
+  wallet's holdings and value, instead of being ignored.
+- **A day when everything is sold shows its cash in the history of an IBKR or Fortuneo account.** It
+  was missing from the curve until the next purchase. It stays missing when the operations do not
+  prove that no share was held.
+
 ## [1.3.17] — 2026-12-25
 
 ### Added
