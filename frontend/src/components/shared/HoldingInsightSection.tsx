@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import { Button } from '@astryxdesign/core/Button'
 import { Text } from '@astryxdesign/core/Text'
+import { CountryFlag } from '@/components/shared/CountryFlag'
 import { SliceRow } from '@/components/shared/SliceRow'
 import { useSecurityInsight } from '@/features/accounts/hooks'
 import type { PriceLine } from '@/features/accounts/api'
@@ -100,6 +101,7 @@ function CompositionList({ axis, slices, t, language }: CompositionListProps) {
   const remainder = Math.max(0, Math.round((100 - sum) * 10) / 10)
 
   const rows = named.map((slice) => ({
+    key: slice.label,
     label: labelNs ? translateInsightLabel(t, labelNs, slice.label, language) : slice.label,
     percent: slice.percent,
     isRemainder: false,
@@ -109,6 +111,7 @@ function CompositionList({ axis, slices, t, language }: CompositionListProps) {
 
   if (remainder > MIN_REMAINDER_PERCENT) {
     rows.push({
+      key: 'other',
       label: axis === 'companies'
         ? t('holdings.insight.outsideTop', { named: named.length })
         : t('holdings.insight.others'),
@@ -140,7 +143,12 @@ function CompositionList({ axis, slices, t, language }: CompositionListProps) {
         <ul aria-labelledby={titleId} className="flex flex-col">
           {visible.map((row, i) => (
             <li key={`${row.label}-${i}`} className="flex flex-col gap-1.5 py-2">
-              <SliceRow label={row.label} percent={row.percent} isRemainder={row.isRemainder} />
+              <SliceRow
+                label={row.label}
+                percent={row.percent}
+                isRemainder={row.isRemainder}
+                mark={axis === 'countries' ? <CountryFlag code={row.key} /> : undefined}
+              />
             </li>
           ))}
         </ul>

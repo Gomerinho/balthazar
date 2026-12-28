@@ -107,6 +107,7 @@ Backend:
 
 Frontend:
 - `frontend/src/components/shared/SliceRow.tsx` — one row of a breakdown: name and share over a bar on a 0 to 100% scale, in the accent, or grey for the remainder. Shared with the list view of the [diversification tab](./portfolio-diversification.md).
+- `frontend/src/components/shared/CountryFlag.tsx` — the flag before a country's name, decorative since the name is always there. The SVGs are in `frontend/public/flags` (flag-icons 7.8.0, MIT, square files shown as discs like the bank and holding logos, every official ISO 3166-1 code plus Kosovo), not emoji, which Windows shows as two letters. The remainder, `XU` (unlisted) and an unmapped label get a neutral globe of the same size. Sectors have no icon: most have no symbol a reader would recognise.
 - `frontend/src/components/shared/HoldingInsightSection.tsx` — the **Composition** section of a fund: Companies, Countries and Sectors, each a list of `SliceRow` sorted largest first.
   - Five rows show at first; "Show all" opens the rest, and the choice resets with the panel.
   - The remainder is always the last row, so it only shows once every named row does. It reads "Outside the top N" for companies, N being the number the source names, and "Others" for countries and sectors.
