@@ -17,7 +17,6 @@ import { buildBackState } from '@/lib/back-navigation'
 import { formatApiError } from '@/lib/errors'
 import { formatDate, formatPercent, getLocale } from '@/lib/utils'
 import { useAuthStore } from '@/stores/auth-store'
-import { selectIsAdvancedMode, useAppStore } from '@/stores/app-store'
 import type { AiCategorizationMode, BudgetSettingsRequest } from '@/types/api'
 import { CardHeader } from '@/components/shared/CardHeader'
 import { settingsPath } from '@/pages/settings/settings-paths'
@@ -36,8 +35,6 @@ export function BudgetPreferencesCard() {
   const navigate = useNavigate()
   const location = useLocation()
   const isAdmin = useAuthStore((s) => s.user?.role === 'ADMIN')
-  const isAdvancedMode = useAppStore(selectIsAdvancedMode)
-  const setAdvancedMode = useAppStore((s) => s.setAdvancedMode)
   const { data, isLoading, isError, refetch } = useBudgetSettings()
   const update = useUpdateBudgetSettings()
   const logoHintId = useId()
@@ -166,11 +163,7 @@ export function BudgetPreferencesCard() {
                 icon={<Icon icon={GearSix} />}
                 variant="secondary"
                 size="sm"
-                onClick={() => {
-                  // The AI section of Settings is an advanced-mode surface.
-                  if (!isAdvancedMode) setAdvancedMode(true)
-                  navigate(settingsPath('ai'), { state: buildBackState(location) })
-                }}
+                onClick={() => navigate(settingsPath('ai'), { state: buildBackState(location) })}
               />
             </div>
           )}

@@ -11,7 +11,7 @@ const NEEDLE: &str = concat!("no", "w()");
 const SQL_WORDS: [&str; 5] = ["UPDATE", "INSERT", "SET", "VALUES", "WHERE"];
 
 /// Paths (relative to `src/`) that legitimately talk to the database clock.
-const ALLOWED: [&str; 3] = ["db/flyway.rs", "db/sqlite/", "db/clock_guard.rs"];
+const ALLOWED: [&str; 2] = ["db/sqlite/", "db/clock_guard.rs"];
 
 fn rust_files(dir: &Path, out: &mut Vec<PathBuf>) {
     for entry in fs::read_dir(dir).expect("read src dir") {

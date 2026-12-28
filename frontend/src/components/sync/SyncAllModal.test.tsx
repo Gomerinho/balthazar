@@ -122,11 +122,8 @@ let revolutStatus: Record<string, unknown>
 let revolutProgress: Record<string, unknown>
 
 const REVOLUT_DISCONNECTED = { connected: false, lastSyncedAt: null }
-const REVOLUT_DESKTOP_CONNECTED = {
-  connected: true, lastSyncedAt: '2026-08-10T08:00:00Z', webviewLoginSupported: true,
-}
 const REVOLUT_REMOTE_CONNECTED = {
-  connected: true, lastSyncedAt: '2026-08-10T08:00:00Z', webviewLoginSupported: true, remoteLogin: true,
+  connected: true, lastSyncedAt: '2026-08-10T08:00:00Z', webviewLoginSupported: true,
 }
 const REVOLUT_RUNNING = {
   running: true, phase: 'LOGIN', elapsedSeconds: 1, remainingSeconds: null,
@@ -1268,8 +1265,8 @@ describe('SyncAllModal exchange sync', () => {
 
 /**
  * #207: "Sync all" used to reach Revolut's navigate('/sync?tab=revolut') for a stored
- * session, closing the modal mid-batch. Revolut now syncs in place; only its own row button
- * (without an active Desktop session) opens the tab.
+ * session, closing the modal mid-batch. "Sync all" now leaves Revolut out; only its own row button
+ * opens the tab.
  */
 describe('SyncAllModal Revolut and "Sync all"', () => {
   beforeEach(() => {
@@ -1296,18 +1293,6 @@ describe('SyncAllModal Revolut and "Sync all"', () => {
     await waitFor(() => expect(button).not.toHaveAttribute('aria-disabled'))
     fireEvent.click(button)
   }
-
-  it('never navigates nor closes the modal when Revolut has a connected Desktop session', async () => {
-    revolutStatus = REVOLUT_DESKTOP_CONNECTED
-    const onOpenChange = vi.fn()
-
-    await clickSyncAll(onOpenChange)
-
-    await waitFor(() => expect(apiPost).toHaveBeenCalledWith('/amundi/sync'))
-    await waitFor(() => expect(apiPost).toHaveBeenCalledWith('/revolut/sync'))
-    expect(navigate).not.toHaveBeenCalled()
-    expect(onOpenChange).not.toHaveBeenCalledWith(false)
-  })
 
   it('never navigates nor closes the modal when Revolut has no session', async () => {
     revolutStatus = REVOLUT_DISCONNECTED
@@ -1348,185 +1333,7 @@ describe('SyncAllModal Revolut and "Sync all"', () => {
     expect(apiPost).not.toHaveBeenCalledWith('/revolut/sync')
   })
 
-  it('syncs a connected Desktop Revolut session in place: discover then auto-confirm everything', async () => {
-    revolutStatus = REVOLUT_DESKTOP_CONNECTED
-    const onOpenChange = vi.fn()
-    renderModal(onOpenChange)
-
-    const row = (await screen.findByText('Revolut')).closest('li') as HTMLElement
-    fireEvent.click(within(row).getByRole('button', { name: 'sync.all.syncOne' }))
-
-    await waitFor(() => expect(apiPost).toHaveBeenCalledWith('/revolut/sync'))
-    // The poll reports the finished job; voluntary=false so accounts the user deleted stay deleted.
-    await waitFor(() => expect(apiPost).toHaveBeenCalledWith('/revolut/sync/confirm', {
-      selectedExternalIds: ['acc-1', 'acc-2'],
-      voluntary: false,
-    }))
-    expect(navigate).not.toHaveBeenCalled()
-    expect(onOpenChange).not.toHaveBeenCalled()
-  })
-
-  it('confirms accounts when discovery finishes before the start request returns', async () => {
-    revolutStatus = REVOLUT_DESKTOP_CONNECTED
-    const immediateSuccess = { ...REVOLUT_DONE }
-    apiPost.mockImplementation((url: string) => {
-      if (url === '/revolut/sync') return Promise.resolve({ data: immediateSuccess })
-      if (url === '/revolut/sync/confirm') return Promise.resolve({ data: undefined })
-      return Promise.resolve({ data: amundiStatus })
-    })
-    renderModal()
-
-    const row = (await screen.findByText('Revolut')).closest('li') as HTMLElement
-    fireEvent.click(within(row).getByRole('button', { name: 'sync.all.syncOne' }))
-
-    await waitFor(() => expect(apiPost).toHaveBeenCalledWith('/revolut/sync/confirm', {
-      selectedExternalIds: ['acc-1', 'acc-2'],
-      voluntary: false,
-    }))
-  })
-
-  it('notifies onActiveSyncChange while Revolut discovery runs and still confirms after the dialog closes', async () => {
-    revolutStatus = REVOLUT_DESKTOP_CONNECTED
-    const onActiveSyncChange = vi.fn()
-    let finishDiscovery!: () => void
-    const defaultGet = apiGet.getMockImplementation()!
-    apiGet.mockImplementation((url: string) =>
-      url === '/revolut/sync/progress'
-        ? new Promise((resolve) => { finishDiscovery = () => resolve({ data: REVOLUT_DONE }) })
-        : defaultGet(url),
-    )
-
-    const { rerender } = renderModal(vi.fn(), onActiveSyncChange)
-    const row = (await screen.findByText('Revolut')).closest('li') as HTMLElement
-    fireEvent.click(within(row).getByRole('button', { name: 'sync.all.syncOne' }))
-    await waitFor(() => expect(onActiveSyncChange).toHaveBeenCalledWith(true))
-
-    rerender(<SyncAllModal open={false} onOpenChange={vi.fn()} onActiveSyncChange={onActiveSyncChange} />)
-    await waitFor(() => expect(finishDiscovery).toBeDefined())
-    finishDiscovery()
-
-    await waitFor(() => expect(apiPost).toHaveBeenCalledWith('/revolut/sync/confirm', {
-      selectedExternalIds: ['acc-1', 'acc-2'], voluntary: false,
-    }))
-    await waitFor(() => expect(onActiveSyncChange).toHaveBeenLastCalledWith(false))
-  })
-
-  it('shows an immediate discovery error without confirming accounts', async () => {
-    revolutStatus = REVOLUT_DESKTOP_CONNECTED
-    apiPost.mockImplementation((url: string) => {
-      if (url === '/revolut/sync') {
-        return Promise.resolve({ data: { ...REVOLUT_DONE, error: 'REVOLUT_LOGIN_FAILED', discovered: [] } })
-      }
-      if (url === '/revolut/sync/confirm') return Promise.resolve({ data: undefined })
-      return Promise.resolve({ data: amundiStatus })
-    })
-    renderModal()
-
-    const row = (await screen.findByText('Revolut')).closest('li') as HTMLElement
-    fireEvent.click(within(row).getByRole('button', { name: 'sync.all.syncOne' }))
-
-    expect(await within(row).findByText('REVOLUT_LOGIN_FAILED')).toBeInTheDocument()
-    expect(apiPost).not.toHaveBeenCalledWith('/revolut/sync/confirm', expect.anything())
-    await waitFor(() =>
-      expect(apiGet.mock.calls.filter(([url]) => url === '/revolut/status')).toHaveLength(2))
-  })
-
-  it('clears the spinner and refreshes Revolut status when starting discovery fails', async () => {
-    revolutStatus = REVOLUT_DESKTOP_CONNECTED
-    apiPost.mockImplementation((url: string) => {
-      if (url === '/revolut/sync') return Promise.reject(new Error('offline'))
-      return Promise.resolve({ data: amundiStatus })
-    })
-    renderModal()
-
-    const row = (await screen.findByText('Revolut')).closest('li') as HTMLElement
-    const button = within(row).getByRole('button')
-    fireEvent.click(button)
-
-    await waitFor(() => expect(button).not.toHaveAttribute('aria-disabled'))
-    await waitFor(() =>
-      expect(apiGet.mock.calls.filter(([url]) => url === '/revolut/status')).toHaveLength(2))
-  })
-
-  it('finishes an immediate discovery with no accounts without confirming', async () => {
-    revolutStatus = REVOLUT_DESKTOP_CONNECTED
-    apiPost.mockImplementation((url: string) => {
-      if (url === '/revolut/sync') {
-        return Promise.resolve({ data: { ...REVOLUT_DONE, discovered: [] } })
-      }
-      if (url === '/revolut/sync/confirm') return Promise.resolve({ data: undefined })
-      return Promise.resolve({ data: amundiStatus })
-    })
-    renderModal()
-
-    const row = (await screen.findByText('Revolut')).closest('li') as HTMLElement
-    const button = within(row).getByRole('button')
-    fireEvent.click(button)
-
-    await waitFor(() => expect(button).not.toHaveAttribute('aria-disabled'))
-    expect(apiPost).not.toHaveBeenCalledWith('/revolut/sync/confirm', expect.anything())
-  })
-
-  it('shows a translated captcha message on the Revolut row, never the approval countdown', async () => {
-    revolutStatus = REVOLUT_DESKTOP_CONNECTED
-    revolutProgress = {
-      ...REVOLUT_DONE, phase: 'LOGGING_IN', discovered: [],
-      error: 'English sentence', errorCode: 'HUMAN_VERIFICATION_REQUIRED',
-    }
-    renderModal()
-
-    const row = (await screen.findByText('Revolut')).closest('li') as HTMLElement
-    fireEvent.click(within(row).getByRole('button', { name: 'sync.all.syncOne' }))
-
-    expect(await within(row).findByText('sync.revolut.errors.humanVerificationRequired')).toBeInTheDocument()
-    expect(within(row).queryByText('English sentence')).not.toBeInTheDocument()
-    expect(within(row).queryByText(/awaitingApproval/)).not.toBeInTheDocument()
-    expect(apiPost).not.toHaveBeenCalledWith('/revolut/sync/confirm', expect.anything())
-  })
-
-  it('shows the discovery error on the Revolut row and skips the confirm', async () => {
-    revolutStatus = REVOLUT_DESKTOP_CONNECTED
-    revolutProgress = { ...REVOLUT_DONE, error: 'REVOLUT_LOGIN_FAILED', discovered: [] }
-    renderModal()
-
-    const row = (await screen.findByText('Revolut')).closest('li') as HTMLElement
-    fireEvent.click(within(row).getByRole('button', { name: 'sync.all.syncOne' }))
-
-    expect(await within(row).findByText('REVOLUT_LOGIN_FAILED')).toBeInTheDocument()
-    expect(apiPost).not.toHaveBeenCalledWith('/revolut/sync/confirm', expect.anything())
-    expect(navigate).not.toHaveBeenCalled()
-  })
-
-  it('treats a connected Desktop WebView Revolut session as ready and syncs it with "Sync all"', async () => {
-    revolutStatus = {
-      connected: true,
-      lastSyncedAt: '2026-11-21T12:00:00Z',
-      webviewLoginSupported: true,
-    }
-    const onOpenChange = vi.fn()
-    renderModal(onOpenChange)
-
-    const row = (await screen.findByText('Revolut')).closest('li') as HTMLElement
-    // Ready: no badge, and the row syncs in place.
-    expect(within(row).queryByText('sync.revolut.notConnected')).not.toBeInTheDocument()
-    expect(within(row).getByRole('button', { name: 'sync.all.syncOne' })).toBeInTheDocument()
-    expect(within(row).queryByRole('button', { name: 'sync.all.whyManual' })).toBeNull()
-
-    const syncAll = screen.getByRole('button', { name: /sync\.all\.syncAll/ })
-    await waitFor(() => expect(syncAll).not.toHaveAttribute('aria-disabled'))
-    fireEvent.click(syncAll)
-
-    await waitFor(() => expect(apiPost).toHaveBeenCalledWith('/amundi/sync'))
-    await waitFor(() => expect(apiPost).toHaveBeenCalledWith('/revolut/sync'))
-    await waitFor(() => expect(apiPost).toHaveBeenCalledWith('/revolut/sync/confirm', {
-      selectedExternalIds: ['acc-1', 'acc-2'],
-      voluntary: false,
-    }))
-    expect(navigate).not.toHaveBeenCalled()
-    expect(onOpenChange).not.toHaveBeenCalledWith(false)
-  })
-
-  it('shows Revolut as not connected without credentials tooltip on Desktop after Forget', async () => {
+  it('shows Revolut as not connected without credentials tooltip after Forget', async () => {
     revolutStatus = {
       connected: false,
       lastSyncedAt: null,

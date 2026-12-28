@@ -439,18 +439,6 @@ async fn a_failed_paypal_pass_leaves_an_old_purchase_to_its_copy() {
 /// Makes the updates of a transaction that meet the condition fail.
 async fn fail_updates_when(db: &Db, condition: &str) {
     match db {
-        Db::Postgres(pool) => {
-            sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
-                "CREATE FUNCTION fail_updates() RETURNS trigger AS $$ BEGIN \
-                 IF {condition} THEN RAISE EXCEPTION 'injected failure'; END IF; RETURN NEW; END; \
-                 $$ LANGUAGE plpgsql; \
-                 CREATE TRIGGER fail_updates BEFORE UPDATE ON \"transaction\" \
-                 FOR EACH ROW EXECUTE FUNCTION fail_updates();"
-            )))
-            .execute(pool)
-            .await
-            .unwrap();
-        }
         Db::Sqlite(sqlite) => {
             let sql = format!(
                 "CREATE TRIGGER fail_updates BEFORE UPDATE ON \"transaction\" \

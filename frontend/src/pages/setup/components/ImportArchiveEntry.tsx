@@ -9,8 +9,8 @@ import { useAppStore } from '@/stores/app-store'
 import { ImportArchiveDialog } from './ImportArchiveDialog'
 
 /**
- * The secondary action of the first setup screen, Docker and desktop alike: restore an existing
- * Picsou instance from an archive. Hidden once an import is no longer possible (an account exists
+ * The secondary action of the first setup screen: restore an existing Picsou instance from an
+ * archive. Hidden once an import is no longer possible (an account exists
  * or setup is past its first step) and in demo mode.
  */
 export function ImportArchiveEntry() {
@@ -44,7 +44,6 @@ export function ImportArchiveEntry() {
           setOpen(next)
           if (!next) setDismissed(true)
         }}
-        desktop={Boolean(status?.desktopMode)}
         reported={dismissed ? undefined : reported}
       />
     </>

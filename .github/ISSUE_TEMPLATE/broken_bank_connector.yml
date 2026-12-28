@@ -28,7 +28,6 @@ body:
       options:
         - Docker
         - Helm
-        - Desktop
         - Other
     validations:
       required: true

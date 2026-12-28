@@ -10,9 +10,7 @@ import { APP_VERSION } from '@/lib/app-version'
 import {
   buildConnectorReport,
   type BankConnectorId,
-  type ConnectorRuntime,
 } from '@/lib/connector-report'
-import { isInsideDesktopShell } from '@/features/desktop/shell'
 import { selectQuietDemo, useAppStore } from '@/stores/app-store'
 
 export interface ReportConnectorIssueButtonProps {
@@ -35,8 +33,6 @@ export function ReportConnectorIssueButton({
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
   const quietDemo = useAppStore(selectQuietDemo)
-  const desktopMode = useAppStore((s) => s.desktopMode) || isInsideDesktopShell()
-  const runtime: ConnectorRuntime = desktopMode ? 'desktop' : 'web'
 
   const report = useMemo(
     () =>
@@ -44,9 +40,8 @@ export function ReportConnectorIssueButton({
         connectorId,
         errorCode,
         appVersion: APP_VERSION,
-        runtime,
       }),
-    [connectorId, errorCode, runtime],
+    [connectorId, errorCode],
   )
 
   if (quietDemo) return null
@@ -74,7 +69,7 @@ export function ReportConnectorIssueButton({
               <DialogActions>
                 <Button label={t('common.cancel')} variant="secondary" onClick={() => setOpen(false)} className="picsou-touch-hit" />
                 {/* The dialog stays open on this click: closing it would unmount the anchor
-                    before the browser, or the desktop WebView, has followed it. */}
+                    before the browser has followed it. */}
                 <Button
                   label={t('sync.reportProblem.openGithub')}
                   variant="primary"

@@ -700,18 +700,8 @@ impl ConnectionRemoval for SyncConnectionRemoval {
             K::Corum => delete_sidecar(&state, &mut *conn, SidecarBank::Corum, member_id).await?,
             K::Bnp => {
                 debug_assert!(lock.covers(K::Bnp));
-                let webviews = connectors::bnp::forget_member(&state, member_id);
-                let removed =
-                    delete_sidecar(&state, &mut *conn, SidecarBank::Bnp, member_id).await?;
-                let state = state.clone();
-                return Ok(RemovedConnection {
-                    removed,
-                    after_commit: Some(Box::new(move || {
-                        tokio::spawn(async move {
-                            connectors::bnp::cancel_webviews(&state, webviews).await;
-                        });
-                    })),
-                });
+                connectors::bnp::forget_member(&state, member_id);
+                delete_sidecar(&state, &mut *conn, SidecarBank::Bnp, member_id).await?
             }
             K::Bricks => delete_sidecar(&state, &mut *conn, SidecarBank::Bricks, member_id).await?,
             K::PremiereBrique => {

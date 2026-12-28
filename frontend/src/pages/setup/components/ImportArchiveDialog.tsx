@@ -25,20 +25,18 @@ import { SETUP_STATUS_KEY, useArchiveImport } from '@/features/setup/hooks'
 interface ImportArchiveDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
-  /** The desktop app relaunches its window to apply the archive; Docker restarts in-process. */
-  desktop: boolean
   /** An import this page did not start (a reload during the restart, a failed import): shown as is. */
   reported?: ArchiveImportStatus
 }
 
 /**
- * Restores an encrypted archive from the first setup screen, on Docker and on desktop alike.
+ * Restores an encrypted archive from the first setup screen,.
  * The server stages the archive and restarts to apply it, so the dialog follows the restart
  * (the server is unreachable for a while) until the new process reports `done` or `failed`.
  * The passphrase lives in this component's state only: it is never displayed back, stored or
  * put in a message.
  */
-export function ImportArchiveDialog({ open, onOpenChange, desktop, reported }: ImportArchiveDialogProps) {
+export function ImportArchiveDialog({ open, onOpenChange, reported }: ImportArchiveDialogProps) {
   const { t, i18n } = useTranslation()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
@@ -147,7 +145,7 @@ export function ImportArchiveDialog({ open, onOpenChange, desktop, reported }: I
             <ul className="flex list-disc flex-col gap-1.5 pl-5 text-sm leading-relaxed text-muted-foreground">
               <li>{t('setup.archive.willRestore')}</li>
               <li>{t('setup.archive.willSignIn')}</li>
-              <li>{desktop ? t('setup.archive.willRestartDesktop') : t('setup.archive.willRestart')}</li>
+              <li>{t('setup.archive.willRestart')}</li>
             </ul>
 
             <FileInput
@@ -205,7 +203,7 @@ export function ImportArchiveDialog({ open, onOpenChange, desktop, reported }: I
       {open && phase.name === 'restarting' && (
         <DialogLayout
           title={t('setup.archive.restarting.title')}
-          subtitle={desktop ? t('setup.archive.restarting.bodyDesktop') : t('setup.archive.restarting.body')}
+          subtitle={t('setup.archive.restarting.body')}
           step={step}
         >
           <div role="status" className="flex items-center gap-3">
@@ -256,7 +254,7 @@ export function ImportArchiveDialog({ open, onOpenChange, desktop, reported }: I
       {open && outcome?.state === 'timeout' && (
         <DialogLayout
           title={t('setup.archive.timeout.title')}
-          subtitle={desktop ? t('setup.archive.timeout.bodyDesktop') : t('setup.archive.timeout.body')}
+          subtitle={t('setup.archive.timeout.body')}
           onClose={close}
           step={step}
           footer={

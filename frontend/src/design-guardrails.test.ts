@@ -1,17 +1,12 @@
 /// <reference types="node" />
-import { readFileSync } from 'node:fs'
 import { describe, it, expect } from 'vitest'
 import indexCss from './index.css?raw'
 import viteConfig from '../vite.config.ts?raw'
 import astryxTheme from './astryx/theme.ts?raw'
 import frontendIndexHtml from '../index.html?raw'
 import frontendPackageJson from '../package.json?raw'
-import desktopSplashHtml from '../../desktop/ui/index.html?raw'
 import fr from './i18n/locales/fr.json'
 
-// Read from disk: Vitest does not process CSS, so a `?raw` CSS import outside the app resolves empty.
-// Vitest runs from frontend/.
-const desktopSplashCss = readFileSync(`${process.cwd()}/../desktop/ui/style.css`, 'utf8')
 import { WHATS_NEW_RELEASES } from './lib/whats-new'
 
 const allTsxRaw = import.meta.glob<string>('./**/*.tsx', {
@@ -171,8 +166,6 @@ describe('UI & design system guardrails (see DESIGN.md)', () => {
       /fonts\.googleapis\.com|fonts\.gstatic\.com|use\.typekit\.net|rsms\.me|@import\s+(?:url\()?["']?https?:\/\//i
     expect(indexCss, 'Never load remote fonts in index.css').not.toMatch(remoteFontRx)
     expect(frontendIndexHtml, 'Never load remote fonts in frontend/index.html').not.toMatch(remoteFontRx)
-    expect(desktopSplashHtml, 'Never load remote fonts in desktop/ui/index.html').not.toMatch(remoteFontRx)
-    expect(desktopSplashCss, 'Never load remote fonts in desktop/ui/style.css').not.toMatch(remoteFontRx)
     const forbiddenFontClassRx = /\bfont-(?:\[|serif\b)/
     expect(forbiddenFontClassRx.test("font-['Inter']")).toBe(true)
     expect(forbiddenFontClassRx.test('font-serif')).toBe(true)
@@ -190,10 +183,6 @@ describe('UI & design system guardrails (see DESIGN.md)', () => {
       ).not.toMatch(forbiddenFontClassRx)
     }
 
-    expect(desktopSplashCss, 'desktop/ui/style.css body must use Hubot Sans Variable').toContain('"Hubot Sans Variable"')
-    expect(desktopSplashCss, 'desktop/ui/style.css h1 must use Libre Franklin Variable').toContain(
-      '"Libre Franklin Variable"',
-    )
   })
 
   it('lets buttons and fields inherit the word spacing of the page', () => {
@@ -342,7 +331,7 @@ describe('UI & design system guardrails (see DESIGN.md)', () => {
     ).toEqual([])
   })
 
-  it('forbids blue/indigo/sky/cyan chrome classes and pins the brand tokens in index.css, Astryx and the desktop splash', () => {
+  it('forbids blue/indigo/sky/cyan chrome classes and pins the brand tokens in index.css and Astryx', () => {
     const chromeBlueRx =
       /\b(?:bg|text|border(?:-[trblxyse])?|ring(?:-offset)?|stroke|fill|from|to|via|outline|decoration|accent|caret|divide|shadow)-(?:blue|indigo|sky|cyan)-\d/
 
@@ -372,7 +361,6 @@ describe('UI & design system guardrails (see DESIGN.md)', () => {
       .split('\n')
       .filter((line) => !/^\s*--slice-\d+:/.test(line))
       .join('\n')
-    const legacyBlueHueRx = /oklch\([\d.]+ [\d.]+ (?:254|259|262|264|265|267)\b/
     expect(nonSliceCss, 'Do not re-introduce blue/indigo/sky/cyan utilities in index.css outside --slice-N').not.toMatch(
       /\b(?:blue|indigo|sky|cyan)-\d/,
     )
@@ -417,27 +405,6 @@ describe('UI & design system guardrails (see DESIGN.md)', () => {
       )
     }
 
-    expect(desktopSplashHtml, 'Do not keep legacy Coffre Blue hues in desktop/ui/index.html').not.toMatch(
-      legacyBlueHueRx,
-    )
-    expect(desktopSplashHtml, 'Do not refer to Coffre Blue in desktop/ui/index.html').not.toMatch(
-      /Coffre Blue/i,
-    )
-    expect(desktopSplashCss, 'Do not keep legacy Coffre Blue hues in desktop/ui/style.css').not.toMatch(
-      legacyBlueHueRx,
-    )
-    expect(desktopSplashCss, 'Do not refer to Coffre Blue in desktop/ui/style.css').not.toMatch(
-      /Coffre Blue/i,
-    )
-    const desktopPrimaryMatches = [
-      ...desktopSplashCss.matchAll(/--primary:\s*oklch\(([\d.]+) ([\d.]+) ([\d.]+)\)/g),
-    ]
-    expect(desktopPrimaryMatches.length, 'Expected light and dark --primary definitions in desktop/ui/style.css').toBe(2)
-    for (const match of desktopPrimaryMatches) {
-      const hue = Number(match[3])
-      expect(hue, 'desktop/ui/style.css --primary hue must stay in the emerald range (155..175)').toBeGreaterThanOrEqual(155)
-      expect(hue, 'desktop/ui/style.css --primary hue must stay in the emerald range (155..175)').toBeLessThanOrEqual(175)
-    }
   })
 
   it('forbids bare variant="link" buttons', () => {

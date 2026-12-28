@@ -316,11 +316,7 @@ async fn qif_split_and_transfer_ledger_imports_once() {
     assert_eq!(result.status, 201, "{}", result.text());
     assert_eq!(result.json()["transactionsImported"], 5);
     assert_eq!(result.json()["categoriesCreated"], 3);
-    let sum_expr = if app.state.db.is_sqlite() {
-        "COALESCE(dec_sum(t.amount), '0')"
-    } else {
-        "COALESCE(SUM(t.amount), 0)"
-    };
+    let sum_expr = "COALESCE(dec_sum(t.amount), '0')";
     let balances: Vec<(String, Decimal, Decimal)> = picsou::db::query_as(&format!(
         "SELECT a.name, a.current_balance, {sum_expr} FROM account a \
          LEFT JOIN \"transaction\" t ON t.account_id = a.id GROUP BY a.id ORDER BY a.id"
@@ -597,27 +593,6 @@ async fn replay_uses_the_preloaded_existing_set_instead_of_per_row_exists_querie
     assert_eq!(first.json()["transactionsImported"], 60);
 
     let replay_preview = preview_hbk(&client, &payload).await;
-    let scans = || async {
-        // Force PostgreSQL 16 stats visibility for the current database.
-        let _ = picsou::db::query("SELECT pg_stat_force_next_flush()")
-            .execute(&app.state.db)
-            .await;
-        let _ = picsou::db::query("SELECT pg_stat_clear_snapshot()")
-            .execute(&app.state.db)
-            .await;
-        picsou::db::query_scalar::<i64>(
-            "SELECT COALESCE(seq_scan, 0) + COALESCE(idx_scan, 0) FROM pg_stat_user_tables WHERE relname = 'transaction'",
-        )
-        .fetch_one(&app.state.db)
-        .await
-        .unwrap()
-    };
-    let before = if app.state.db.is_sqlite() {
-        0
-    } else {
-        scans().await
-    };
-
     let replay = execute(&client, &request(&replay_preview["fileToken"])).await;
     assert_eq!(replay.status, 201, "{}", replay.text());
     assert_eq!(replay.json()["transactionsImported"], 0);
@@ -626,15 +601,6 @@ async fn replay_uses_the_preloaded_existing_set_instead_of_per_row_exists_querie
         count(&app, "SELECT count(*) FROM \"transaction\"").await,
         61
     );
-
-    if !app.state.db.is_sqlite() {
-        let after = scans().await;
-        let delta = after - before;
-        assert!(
-            delta < 10,
-            "replaying 60 rows scanned the transaction table {delta} times (expected a single batch lookup, not per-row EXISTS)"
-        );
-    }
 }
 
 /// The member adds the account at the 1,000 the bank shows, today's 20 already spent, then maps the

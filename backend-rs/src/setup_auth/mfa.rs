@@ -38,17 +38,6 @@ fn rate_limited(message: &str) -> AppError {
     AppError::status(StatusCode::TOO_MANY_REQUESTS, message)
 }
 
-async fn require_desktop_lock_for_mfa(state: &AppState) -> AppResult<()> {
-    if state.config.desktop_mode
-        && !crate::setup_auth::settings::desktop_lock_enabled(state).await?
-    {
-        return Err(mfa_error(
-            "Enable Desktop password lock before configuring two-factor authentication.",
-        ));
-    }
-    Ok(())
-}
-
 #[derive(crate::db::DbFromRow)]
 struct UserMfa {
     id: i64,
@@ -308,7 +297,6 @@ pub async fn enroll_init(
             "Too many MFA enrollment attempts. Try again later.",
         ));
     }
-    require_desktop_lock_for_mfa(&state).await?;
     require_reauth(&auth.user, &req.current_password.unwrap_or_default()).await?;
     let existing = find(&state.db, auth.user.id).await?;
     if existing.as_ref().is_some_and(|m| m.enabled) {
@@ -373,7 +361,6 @@ pub async fn enroll_verify(
             "Too many verification attempts. Try again in 15 minutes.",
         ));
     }
-    require_desktop_lock_for_mfa(&state).await?;
     let mfa = find(&state.db, auth.user.id)
         .await?
         .ok_or_else(|| mfa_error("MFA enrollment not started"))?;

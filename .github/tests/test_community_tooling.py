@@ -63,7 +63,7 @@ class IssueTemplatesTest(unittest.TestCase):
 
     def test_bug_report_form_captures_required_triage_and_privacy_fields(self):
         by_id = {i["id"]: i for i in _load_yaml(ISSUE_TEMPLATE_DIR / "bug_report.yml")["body"] if "id" in i}
-        self.assertEqual(by_id["install-type"]["attributes"]["options"], ["Docker", "Helm", "Desktop", "Other"])
+        self.assertEqual(by_id["install-type"]["attributes"]["options"], ["Docker", "Helm", "Other"])
         for field in ("version", "install-type", "steps", "expected", "actual"):
             self.assertIs(by_id[field]["validations"]["required"], True)
         logs_desc = by_id["logs"]["attributes"]["description"].lower()
@@ -74,7 +74,7 @@ class IssueTemplatesTest(unittest.TestCase):
     def test_broken_bank_connector_form_warns_against_sensitive_data(self):
         form = _load_yaml(ISSUE_TEMPLATE_DIR / "broken_bank_connector.yml")
         by_id = {i["id"]: i for i in form["body"] if "id" in i}
-        self.assertEqual(by_id["install-type"]["attributes"]["options"], ["Docker", "Helm", "Desktop", "Other"])
+        self.assertEqual(by_id["install-type"]["attributes"]["options"], ["Docker", "Helm", "Other"])
         for field in ("connector", "install-type", "version", "error-code"):
             self.assertIs(by_id[field]["validations"]["required"], True)
         markdown = "\n".join(i["attributes"]["value"] for i in form["body"] if i["type"] == "markdown").lower()

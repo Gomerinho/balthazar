@@ -60,7 +60,6 @@ vi.mock('@/pages/admin/AdminSettingsSection', () => ({
 }))
 vi.mock('./security/SecuritySection', () => ({ SecuritySection: () => <div>security settings</div> }))
 vi.mock('./sections/DataExportCard', () => ({ DataExportCard: () => <div>data export</div> }))
-vi.mock('./security/DesktopLockCard', () => ({ DesktopLockCard: () => null }))
 vi.mock('./sections/AccessKeysSection', () => ({ AccessKeysSection: () => null }))
 vi.mock('./sections/ProfileSection', () => ({ ProfileSection: () => null }))
 vi.mock('./sections/ConnectedAppsSection', () => ({ ConnectedAppsSection: () => null }))
@@ -91,7 +90,7 @@ describe('SettingsPage', () => {
   beforeEach(() => {
     auth.user = { username: 'jane', role: 'MEMBER', memberId: 1 }
     layout.tier = 'wide'
-    useAppStore.setState({ desktopMode: false, advancedMode: false, demoMode: false })
+    useAppStore.setState({ demoMode: false })
   })
   afterEach(cleanup)
 
@@ -168,14 +167,9 @@ describe('SettingsPage', () => {
     expect(screen.getByText('data export')).toBeInTheDocument()
   })
 
-  it('offers installation on the web but not in the desktop app', () => {
+  it('offers installation as a web app', () => {
     renderSettings()
     expect(screen.getByRole('button', { name: 'settings.install.action' })).toBeVisible()
-    cleanup()
-
-    useAppStore.setState({ desktopMode: true })
-    renderSettings()
-    expect(screen.queryByRole('button', { name: 'settings.install.action' })).not.toBeInTheDocument()
   })
 
   it('links the source code and the contributors from Espace et système', async () => {
@@ -209,21 +203,5 @@ describe('SettingsPage', () => {
     expect(within(dialog).getByRole('textbox', { name: 'settings.username' })).toHaveValue('jane')
     expect(within(dialog).getByRole('button', { name: 'common.save' })).toBeInTheDocument()
     expect(within(dialog).getByRole('button', { name: 'common.cancel' })).toBeInTheDocument()
-  })
-
-  it('shows Applications once advanced mode is on in the desktop app', () => {
-    useAppStore.setState({ desktopMode: true, advancedMode: false })
-    renderSettings()
-    expect(within(nav()).queryByRole('link', { name: 'settings.tabs.api' })).not.toBeInTheDocument()
-    cleanup()
-
-    // The switch is in Appearance; the list shows the section on the way back.
-    renderSettings('/settings?tab=appearance')
-    fireEvent.click(screen.getByRole('switch', { name: 'desktop.advancedMode.title' }))
-    expect(useAppStore.getState().advancedMode).toBe(true)
-    cleanup()
-
-    renderSettings()
-    expect(sectionLink('settings.tabs.api')).toHaveAttribute('href', '/settings?tab=api')
   })
 })

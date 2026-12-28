@@ -78,18 +78,13 @@ const { accounts, connectorAdds, refetchAccounts, toggleVisibility, initiateBank
   }
 })
 
-const { desktopUnavailable, navigate } = vi.hoisted(() => ({
-  desktopUnavailable: vi.fn<(key: string) => boolean>(() => false),
+const { navigate } = vi.hoisted(() => ({
   navigate: vi.fn(),
 }))
 
 vi.mock('react-router', async (orig) => ({
   ...(await orig<typeof import('react-router')>()),
   useNavigate: () => navigate,
-}))
-
-vi.mock('@/features/desktop/hooks', () => ({
-  useDesktopUnavailable: () => desktopUnavailable,
 }))
 
 vi.mock('@/features/accounts/hooks', () => ({
@@ -768,23 +763,6 @@ describe('AddAccountModal focus on open', () => {
     render(<AddAccountModal open onOpenChange={vi.fn()} />)
     await waitFor(() => expect(screen.getByRole('heading', { name: 'addAccount.title' })).toHaveFocus())
     expect(screen.getByRole('searchbox')).not.toHaveFocus()
-  })
-})
-
-describe('AddAccountModal on desktop', () => {
-  it('marks a bank the desktop app does not ship and does not open it', () => {
-    desktopUnavailable.mockImplementation((key: string) => key === 'amex')
-    render(<AddAccountModal open onOpenChange={vi.fn()} />)
-
-    // Astryx keeps a disabled row focusable, so screen readers still reach and announce it.
-    const amex = sourceRow('sync.amex.title')
-    expect(amex).toHaveAttribute('aria-disabled', 'true')
-    expect(amex.closest('li')).toHaveTextContent('desktop.unavailable')
-    expect(sourceRow('sync.bourso.title')).not.toHaveAttribute('aria-disabled')
-
-    fireEvent.click(amex)
-    expect(screen.queryByRole('button', { name: 'amex-wizard' })).not.toBeInTheDocument()
-    desktopUnavailable.mockImplementation(() => false)
   })
 })
 

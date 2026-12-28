@@ -31,7 +31,7 @@ class DependabotMergeTest(unittest.TestCase):
                                   files=("frontend/package.json", "frontend/bun.lock")))
         self.assertIsNone(refusal("dependabot/docker/docker/docker-minor-and-patch-0123456789", files=("docker/Dockerfile",)))
         self.assertIsNone(refusal("dependabot/docker_compose/docker/docker-compose-minor-and-patch-0123456789",
-                                  files=("docker/docker-compose.yml", "docker/compose.sqlite.yml")))
+                                  files=("docker/docker-compose.yml",)))
 
     def test_every_group_name_matches_the_configuration(self):
         config = yaml.safe_load((ROOT / ".github/dependabot.yml").read_text(encoding="utf-8"))

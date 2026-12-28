@@ -34,7 +34,7 @@ describe('RequireSetup wrapping PublicOnly (/login)', () => {
   beforeEach(() => {
     getStatus.mockReset()
     refresh.mockReset()
-    useAppStore.setState({ demoMode: false, desktopMode: false, desktopLockEnabled: false })
+    useAppStore.setState({ demoMode: false })
     useAuthStore.setState({ user: null, isAuthenticated: false })
   })
 

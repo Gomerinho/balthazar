@@ -374,7 +374,7 @@ pub async fn find_revolut_wallets<'e>(
 pub struct DeletedAccountRow {
     pub id: i64,
     pub name: String,
-    #[sqlx(rename = "type")]
+    #[db(rename = "type")]
     pub account_type: AccountType,
     pub provider: Option<String>,
     pub institution_name: Option<String>,

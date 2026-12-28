@@ -1,6 +1,5 @@
 import { Banner } from '@astryxdesign/core/Banner'
 import { useTranslation } from 'react-i18next'
-import { useAppStore } from '@/stores/app-store'
 import { useConnectivityStore } from '@/stores/connectivity-store'
 
 /**
@@ -19,7 +18,6 @@ export function DegradedModeBanner() {
 
 function OfflineBanner() {
   const { t } = useTranslation()
-  const desktopMode = useAppStore((s) => s.desktopMode)
 
   // A lost connection is a failure, the one case the palette keeps red for. The title says what
   // stopped answering; the description what that means for the figures on screen.
@@ -27,7 +25,7 @@ function OfflineBanner() {
     <Banner
       status="error"
       container="section"
-      title={desktopMode ? t('error.degradedModeDesktop') : t('error.degradedMode')}
+      title={t('error.degradedMode')}
       description={t('error.degradedModeHint')}
       isDismissable
       dismissLabel={t('common.close')}

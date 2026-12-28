@@ -4,8 +4,6 @@ import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/Segme
 import { Step, Stepper } from '@astryxdesign/core/Stepper'
 import { BalthazarWordmark } from '@/components/shared/BalthazarWordmark'
 import { SUPPORTED_LOCALES, resolveLocale } from '@/i18n/locales'
-import { useSetupStatus } from '@/features/setup/hooks'
-import { useAppStore } from '@/stores/app-store'
 
 const MAIN_STEPS: { path: string; i18nKey: string }[] = [
   { path: '/setup', i18nKey: 'setup.steps.hello' },
@@ -26,14 +24,11 @@ function setupStepIndex(pathname: string): number {
 /**
  * Shell for every setup route: the wordmark and the language on one row, then the five steps by
  * name, so the person installing Picsou sees what comes next rather than a count. The step comes
- * from the address, so a refresh keeps it. The desktop app has a single local step: no steps.
+ * from the address, so a refresh keeps it.
  */
 export function SetupLayout() {
   const { t, i18n } = useTranslation()
   const location = useLocation()
-  const demoMode = useAppStore((s) => s.demoMode)
-  const { data: setupStatus } = useSetupStatus(!demoMode)
-  const isDesktopMode = Boolean(setupStatus?.desktopMode)
   const activeStep = setupStepIndex(location.pathname)
 
   const activeLanguage = resolveLocale(i18n.language).code
@@ -62,19 +57,17 @@ export function SetupLayout() {
             ))}
           </SegmentedControl>
         </div>
-        {!isDesktopMode && (
-          // Below 5 × 112 px the steps fold into the current one's name over the track.
-          <Stepper
-            activeStep={activeStep}
-            label={t('setup.progress.bar', { current: activeStep + 1, total: MAIN_STEPS.length })}
-            density="compact"
-            horizontalOptions={{ minimumStepWidth: 112, collapsedVariant: 'withLabel' }}
-          >
-            {MAIN_STEPS.map((s, i) => (
-              <Step key={s.path} step={i} label={t(s.i18nKey)} />
-            ))}
-          </Stepper>
-        )}
+        {/* Below 5 × 112 px the steps fold into the current one's name over the track. */}
+        <Stepper
+          activeStep={activeStep}
+          label={t('setup.progress.bar', { current: activeStep + 1, total: MAIN_STEPS.length })}
+          density="compact"
+          horizontalOptions={{ minimumStepWidth: 112, collapsedVariant: 'withLabel' }}
+        >
+          {MAIN_STEPS.map((s, i) => (
+            <Step key={s.path} step={i} label={t(s.i18nKey)} />
+          ))}
+        </Stepper>
       </header>
 
       <main

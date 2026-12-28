@@ -29,47 +29,16 @@ describe('ConnectionGuard', () => {
   const originalFetch = globalThis.fetch
 
   beforeEach(() => {
-    delete (window as Window & { isTauri?: boolean }).isTauri
-    useAppStore.setState({ demoMode: false, desktopMode: false })
+    useAppStore.setState({ demoMode: false })
     useConnectivityStore.setState({ isConnected: true, isChecking: false })
   })
 
   afterEach(() => {
-    delete (window as Window & { isTauri?: boolean }).isTauri
     globalThis.fetch = originalFetch
     vi.restoreAllMocks()
   })
 
-  it('uses desktop wording inside the Tauri shell even before desktopMode is populated', async () => {
-    Object.defineProperty(window, 'isTauri', { value: true, configurable: true })
-
-    let rejectHealth!: (reason?: unknown) => void
-    globalThis.fetch = vi.fn(
-      () => new Promise<Response>((_, reject) => {
-        rejectHealth = reject
-      }),
-    )
-
-    render(
-      <ConnectionGuard>
-        <div>app-content</div>
-      </ConnectionGuard>,
-    )
-
-    expect(screen.getByText('error.connectingDesktop')).toBeInTheDocument()
-    expect(screen.queryByText('error.connecting')).not.toBeInTheDocument()
-
-    await act(async () => {
-      rejectHealth(new Error('network'))
-    })
-
-    expect(await screen.findByText('error.noConnectionDescDesktop')).toBeInTheDocument()
-    expect(screen.queryByText('error.noConnectionDesc')).not.toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'error.noConnectionDesktop' })).toBeInTheDocument()
-    expect(screen.queryByText('error.noConnection')).not.toBeInTheDocument()
-  })
-
-  it('uses server wording outside the Tauri shell when desktopMode is false', async () => {
+  it('says it is connecting, then that the server cannot be reached', async () => {
     let rejectHealth!: (reason?: unknown) => void
     globalThis.fetch = vi.fn(
       () => new Promise<Response>((_, reject) => {
@@ -84,16 +53,13 @@ describe('ConnectionGuard', () => {
     )
 
     expect(screen.getByText('error.connecting')).toBeInTheDocument()
-    expect(screen.queryByText('error.connectingDesktop')).not.toBeInTheDocument()
 
     await act(async () => {
       rejectHealth(new Error('network'))
     })
 
     expect(await screen.findByText('error.noConnectionDesc')).toBeInTheDocument()
-    expect(screen.queryByText('error.noConnectionDescDesktop')).not.toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'error.noConnection' })).toBeInTheDocument()
-    expect(screen.queryByText('error.noConnectionDesktop')).not.toBeInTheDocument()
   })
 
   it('renders children once the health probe succeeds', async () => {

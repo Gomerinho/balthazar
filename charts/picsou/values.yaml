@@ -21,9 +21,8 @@ global:
 
 # ── Secrets ────────────────────────────────────────────────────────────────
 #
-# The chart needs two values shared between pods:
+# The chart needs one value shared between pods:
 #   sidecar-api-key    APP_SIDECAR_API_KEY, sent by the app to every sidecar
-#   postgres-password  password of the bundled or external PostgreSQL
 #
 # Two more are optional; when absent, the app generates them on first
 # boot and keeps them on the /data volume, exactly as the Compose stack does:
@@ -50,7 +49,6 @@ secrets:
   # kept across `helm upgrade` (the Secret is looked up and never deleted).
   # Quote numeric values in files; floating-point values fail to avoid changing digits.
   sidecarApiKey: ""
-  postgresPassword: ""
   jwtSecret: ""
   cryptoEncryptionKey: ""
   ssoClientSecret: ""
@@ -63,11 +61,11 @@ app:
     tag: ""
     pullPolicy: ""
 
-  # Flyway migrates on startup and /data is ReadWriteOnce: run exactly one pod and
-  # never two versions side by side. Values above one fail rendering; zero scales down.
+  # The app migrates its SQLite database on startup, on a ReadWriteOnce /data
+  # volume: run exactly one pod. Values above one fail rendering; zero scales down.
   replicaCount: 1
 
-  # Plain environment variables for the app and migration Job. Values render as strings.
+  # Plain environment variables for the app. Values render as strings.
   # Explicit entries replace generated app variables by name.
   # Settings stored by the setup wizard (redirect URI, allowed origins, secure
   # cookies) take precedence over these once setup has completed — change them
@@ -98,9 +96,7 @@ app:
   # Raw EnvVar entries, for valueFrom and anything env cannot express.
   # Overrides env by name; duplicate names within extraEnv fail rendering.
   extraEnv: []
-  # Cannot override generated env entries (including SPRING_DATASOURCE_URL,
-  # SPRING_DATASOURCE_USERNAME and POSTGRES_PASSWORD): Kubernetes gives env priority.
-  # Use app.env or app.extraEnv to override them in both the app and migration Job.
+  # Cannot override generated env entries: Kubernetes gives env priority.
   envFrom: []
 
   # Mount an RSA private key for Enable Banking from a Secret instead of
@@ -111,10 +107,11 @@ app:
     key: enablebanking.pem
 
   persistence:
-    # Disabling requires both secrets.jwtSecret and secrets.cryptoEncryptionKey,
+    # Disabling loses the database on every pod replacement: throwaway installs only.
+    # It requires both secrets.jwtSecret and secrets.cryptoEncryptionKey,
     # or secrets.existingSecret containing both keys, to survive pod replacement.
     enabled: true
-    # Holds the generated secrets, the Enable Banking keys and the wizard's state.
+    # Holds the SQLite database, the generated secrets, the Enable Banking keys and the wizard's state.
     existingClaim: ""
     storageClass: ""
     accessModes:
@@ -153,13 +150,9 @@ app:
       drop:
         - ALL
 
-  # Liveness and startup use /actuator/health/liveness, which ignores the database: once the app
-  # has started, an outage must not restart it in a loop. Flyway runs during startup, so a
-  # database that is unreachable then fails startup, the process exits and the kubelet restarts the
-  # container (with back-off). Readiness uses /actuator/health, which covers the database and
-  # holds traffic back until it is up. The startup probe gives the migrations five minutes
-  # (30 x 10 s) before liveness starts; the kubelet restarts a container that is still not live
-  # after that, as it restarts one that exits.
+  # Liveness and startup use /actuator/health/liveness, which ignores the database. Readiness
+  # uses /actuator/health, which covers it. The app migrates during startup: the startup probe
+  # gives the migrations five minutes (30 x 10 s) before liveness starts.
   startupProbe:
     httpGet:
       path: /actuator/health/liveness
@@ -179,14 +172,12 @@ app:
     periodSeconds: 30
     failureThreshold: 3
 
-  # Also inherited by the migration Job, including mesh injection opt-outs.
   podAnnotations: {}
   # Selector keys app.kubernetes.io/{name,instance,component} are reserved and ignored.
   podLabels: {}
   nodeSelector: {}
   tolerations: []
   affinity: {}
-  # Also mounted by the migration Job, e.g. database CA certificates.
   extraVolumes: []
   extraVolumeMounts: []
 
@@ -197,28 +188,6 @@ tests:
     repository: busybox
     tag: "1.37"
     pullPolicy: ""
-
-# ── Release migrations ─────────────────────────────────────────────────────
-#
-# A pre-upgrade hook Job that migrates and verifies the schema with the new image
-# before the app is replaced. It does not back up the database: take a backup
-# (pg_dump via kubectl exec into the PostgreSQL pod, operator backup, snapshot)
-# before every upgrade. See README for a NetworkPolicy-compatible pg_dump command.
-# Use helm upgrade --timeout 35m for the default 1800s deadline. If increased,
-# set --timeout longer than activeDeadlineSeconds, allowing time for pod startup.
-#
-# Argo CD maps Helm pre-upgrade hooks to PreSync, which also runs on the first
-# sync, before the bundled PostgreSQL exists. Disable it for the first sync, or
-# use an external database.
-migrationJob:
-  enabled: true
-  activeDeadlineSeconds: 1800
-  resources:
-    requests:
-      cpu: 50m
-      memory: 64Mi
-    limits:
-      memory: 256Mi
 
 # ── Exposure ───────────────────────────────────────────────────────────────
 #
@@ -462,60 +431,9 @@ sidecars:
 # affinity, podSecurityContext, securityContext, persistence, shm.sizeLimit, shareProcessNamespace,
 # readinessProbe and livenessProbe, overriding sidecarDefaults.
 
-# ── PostgreSQL ─────────────────────────────────────────────────────────────
-#
-# A single-instance PostgreSQL, equivalent to the Compose `db` service. For
-# anything you care about, prefer an operator-managed cluster (CloudNativePG, …)
-# and set postgresql.enabled=false with externalDatabase below.
-postgresql:
-  enabled: true
-  # Subdirectory avoids lost+found on fresh volumes. For a Compose volume with
-  # PG_VERSION at its root, set /var/lib/postgresql/data before the first start.
-  pgdata: /var/lib/postgresql/data/pgdata
-  image:
-    repository: postgres
-    tag: 16-alpine
-    pullPolicy: ""
-  database: picsou
-  username: picsou
-  persistence:
-    enabled: true
-    existingClaim: ""
-    storageClass: ""
-    accessModes:
-      - ReadWriteOnce
-    size: 8Gi
-  resources:
-    requests:
-      cpu: 50m
-      memory: 256Mi
-    limits:
-      memory: 1Gi
-  podSecurityContext: {}
-  securityContext:
-    allowPrivilegeEscalation: false
-  nodeSelector: {}
-  tolerations: []
-  affinity: {}
-
-externalDatabase:
-  host: ""
-  port: 5432
-  database: picsou
-  username: picsou
-  # Secret and key holding the password. Empty means the chart's secret
-  # (secrets.existingSecret or the generated one), key postgres-password.
-  # External databases require this Secret, secrets.existingSecret, or an explicit
-  # secrets.postgresPassword matching the existing database password.
-  existingSecret: ""
-  passwordKey: postgres-password
-  # Appended to the JDBC URL.
-  jdbcParams: sslmode=prefer
-
 # ── Network policies ───────────────────────────────────────────────────────
 #
-# Mirrors the Compose isolation: only the app may reach the sidecars and the
-# database. Sidecars keep unrestricted egress, they talk to the providers,
+# Mirrors the Compose isolation: only the app may reach the sidecars. Sidecars keep unrestricted egress, they talk to the providers,
 # except amex-auth and revolut-auth (see amexEgress, revolutEgress).
 networkPolicy:
   enabled: true

@@ -113,11 +113,7 @@ pub async fn find_positive_by_accounts<'e>(
     db: impl DbExec<'e>,
     account_ids: &[i64],
 ) -> sqlx::Result<Vec<AccountHolding>> {
-    let qty_pred = if db.is_sqlite() {
-        "dec_cmp(h.quantity, '0') > 0"
-    } else {
-        "h.quantity > 0"
-    };
+    let qty_pred = "dec_cmp(h.quantity, '0') > 0";
     crate::db::query_as(&format!(
         "SELECT {HOLDING_COLUMNS} FROM account_holding h JOIN account a ON a.id = h.account_id \
          WHERE a.id = ANY($1) AND a.deleted_at IS NULL AND {qty_pred} ORDER BY h.id"
@@ -247,14 +243,9 @@ pub async fn link_known_isins<'e>(
         Some(_) => "a.id = $2",
         None => "a.is_manual = true AND a.deleted_at IS NULL",
     };
-    let ticker_is_isin = if db.is_sqlite() {
-        "length(UPPER(TRIM(account_holding.ticker))) = 12 \
+    let ticker_is_isin = "length(UPPER(TRIM(account_holding.ticker))) = 12 \
          AND UPPER(TRIM(account_holding.ticker)) GLOB '[A-Z][A-Z][A-Z0-9][A-Z0-9][A-Z0-9][A-Z0-9][A-Z0-9][A-Z0-9][A-Z0-9][A-Z0-9][A-Z0-9][0-9]' \
-         AND UPPER(TRIM(account_holding.ticker)) NOT LIKE 'XF000%'"
-    } else {
-        "UPPER(TRIM(account_holding.ticker)) ~ '^[A-Z]{2}[A-Z0-9]{9}[0-9]$' \
-         AND UPPER(TRIM(account_holding.ticker)) NOT LIKE 'XF000%'"
-    };
+         AND UPPER(TRIM(account_holding.ticker)) NOT LIKE 'XF000%'";
     let sql = format!(
         "UPDATE account_holding SET isin = CASE \
          WHEN ({ticker_is_isin}) THEN UPPER(TRIM(account_holding.ticker)) \

@@ -9,7 +9,6 @@ import { resolveBackTarget } from '@/lib/back-navigation'
 import { lazyWithRetry } from '@/lib/chunk-reload'
 import { ManageTab } from '@/pages/budget/ManageTab'
 import { useAuthStore } from '@/stores/auth-store'
-import { selectIsAdvancedMode, useAppStore } from '@/stores/app-store'
 import { useWebInstallStore } from '@/stores/web-install-store'
 import { InstallPicsouButton } from './InstallPicsouButton'
 import { SettingsNav } from './SettingsNav'
@@ -22,7 +21,6 @@ import { ConnectedAppsSection } from './sections/ConnectedAppsSection'
 import { ProfileSection } from './sections/ProfileSection'
 import { SyncSettingsSection } from './sections/SyncSettingsSection'
 import { SystemSection } from './sections/SystemSection'
-import { DesktopLockCard } from './security/DesktopLockCard'
 import { SecuritySection } from './security/SecuritySection'
 
 // Administration's sections load apart: most members never open them, and they bring the bank
@@ -52,18 +50,15 @@ export function SettingsPage() {
   const { t } = useTranslation()
   const [searchParams] = useSearchParams()
   const location = useLocation()
-  const desktopMode = useAppStore((s) => s.desktopMode)
-  const isAdvancedMode = useAppStore(selectIsAdvancedMode)
   const isAdmin = useAuthStore((s) => s.user?.role === 'ADMIN')
   const installed = useWebInstallStore((s) => s.offer === 'installed')
 
-  const desktopLockEnabled = useAppStore((s) => s.desktopLockEnabled)
-  const access = { isAdvancedMode, isAdmin, desktopUnlocked: desktopMode && !desktopLockEnabled }
+  const access = { isAdmin }
   const sections = visibleSections(access)
   const requested = requestedSection(searchParams, access)
   const shownSection = sections.find((section) => section.id === requested)
 
-  const install = !desktopMode && !installed ? <InstallPicsouButton /> : undefined
+  const install = !installed ? <InstallPicsouButton /> : undefined
   // A section returns where the member came from: the Budget for the AI it linked to, the list of
   // sections otherwise.
   const backTo = resolveBackTarget('/settings', location.state, `${location.pathname}${location.search}`)
@@ -90,9 +85,6 @@ export function SettingsPage() {
 
 function SectionContent({ section, label }: { section: SettingsSectionId; label: string }) {
   const { t } = useTranslation()
-  const desktopMode = useAppStore((s) => s.desktopMode)
-  const desktopLockEnabled = useAppStore((s) => s.desktopLockEnabled)
-  const isAdvancedMode = useAppStore(selectIsAdvancedMode)
   const isAdmin = useAuthStore((s) => s.user?.role === 'ADMIN')
 
   return (
@@ -109,13 +101,7 @@ function SectionContent({ section, label }: { section: SettingsSectionId; label:
         </>
       )}
 
-      {section === 'security' && (
-        <>
-          {desktopMode && isAdmin && <DesktopLockCard />}
-          {/* No lock: sign-in methods, two-factor and trusted devices have nothing to act on. */}
-          {(!desktopMode || desktopLockEnabled || isAdvancedMode) && <SecuritySection />}
-        </>
-      )}
+      {section === 'security' && <SecuritySection />}
 
       {section === 'sync' && <SyncSettingsSection isAdmin={isAdmin} />}
 

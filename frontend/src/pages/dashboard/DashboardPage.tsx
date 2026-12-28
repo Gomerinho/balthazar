@@ -190,11 +190,11 @@ export function DashboardPage() {
         <AstryxCard padding={5}>
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex flex-col gap-1">
-              <Text weight="semibold">{t('desktop.emptyDashboard.title')}</Text>
-              <Text color="secondary">{t('desktop.emptyDashboard.description')}</Text>
+              <Text weight="semibold">{t('dashboard.emptyState.title')}</Text>
+              <Text color="secondary">{t('dashboard.emptyState.description')}</Text>
             </div>
             <AstryxButton
-              label={t('desktop.emptyDashboard.cta')}
+              label={t('dashboard.emptyState.cta')}
               icon={<Icon icon={Plus} />}
               variant="primary"
               onClick={() => {

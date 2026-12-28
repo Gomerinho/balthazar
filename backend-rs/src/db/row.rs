@@ -1,19 +1,16 @@
-//! Dual-engine result rows (`DbRow`), typed column decoding (`DbDecode`), and row mapping
+//! Result rows (`DbRow`), typed column decoding (`DbDecode`), and row mapping
 //! (`DbFromRow`, including tuples of arity 1 through 16).
 
 use chrono::{DateTime, NaiveDate, NaiveDateTime, Utc};
 use rusqlite::types::Value as SqliteValue;
 use rust_decimal::Decimal;
-use sqlx::Row;
-use sqlx::postgres::PgRow;
 use uuid::Uuid;
 
 use crate::db::sqlite::SqliteRow;
 use crate::db::sqlite::decimal::{self, DecimalCodecError};
 
-/// One result row returned by either PostgreSQL or SQLite.
+/// One result row.
 pub enum DbRow {
-    Postgres(PgRow),
     Sqlite(SqliteRow),
 }
 
@@ -21,7 +18,6 @@ impl DbRow {
     /// Returns the number of columns in this row.
     pub fn len(&self) -> usize {
         match self {
-            Self::Postgres(r) => r.len(),
             Self::Sqlite(r) => r.len(),
         }
     }
@@ -60,7 +56,6 @@ pub trait DbIndex {
 impl DbIndex for usize {
     fn get_from_row<T: DbDecode>(self, row: &DbRow) -> Result<T, sqlx::Error> {
         match row {
-            DbRow::Postgres(pg) => T::decode_pg(pg, self),
             DbRow::Sqlite(sq) => {
                 let val = sq.value_at(self)?;
                 T::decode_sqlite(val).map_err(|err| wrap_col_decode(self.to_string(), err))
@@ -72,7 +67,6 @@ impl DbIndex for usize {
 impl DbIndex for &str {
     fn get_from_row<T: DbDecode>(self, row: &DbRow) -> Result<T, sqlx::Error> {
         match row {
-            DbRow::Postgres(pg) => T::decode_pg(pg, self),
             DbRow::Sqlite(sq) => {
                 let idx = sq.column_index(self)?;
                 let val = sq.value_at(idx)?;
@@ -100,34 +94,12 @@ fn unexpected_null_err(ty: &str) -> sqlx::Error {
     decode_err(format!("unexpected NULL while decoding {ty}"))
 }
 
-/// Decodes a single column value from either a `PgRow` or a `SqliteValue`.
+/// Decodes a single column value from a `SqliteValue`.
 pub trait DbDecode: Sized {
-    fn decode_pg<I>(row: &PgRow, index: I) -> Result<Self, sqlx::Error>
-    where
-        I: sqlx::ColumnIndex<PgRow>;
-
-    fn decode_pg_opt<I>(row: &PgRow, index: I) -> Result<Option<Self>, sqlx::Error>
-    where
-        I: sqlx::ColumnIndex<PgRow>;
-
     fn decode_sqlite(value: &SqliteValue) -> Result<Self, sqlx::Error>;
 }
 
 impl<T: DbDecode> DbDecode for Option<T> {
-    fn decode_pg<I>(row: &PgRow, index: I) -> Result<Self, sqlx::Error>
-    where
-        I: sqlx::ColumnIndex<PgRow>,
-    {
-        T::decode_pg_opt(row, index)
-    }
-
-    fn decode_pg_opt<I>(row: &PgRow, index: I) -> Result<Option<Self>, sqlx::Error>
-    where
-        I: sqlx::ColumnIndex<PgRow>,
-    {
-        T::decode_pg_opt(row, index).map(Some)
-    }
-
     fn decode_sqlite(value: &SqliteValue) -> Result<Self, sqlx::Error> {
         match value {
             SqliteValue::Null => Ok(None),
@@ -137,20 +109,6 @@ impl<T: DbDecode> DbDecode for Option<T> {
 }
 
 impl DbDecode for i64 {
-    fn decode_pg<I>(row: &PgRow, index: I) -> Result<Self, sqlx::Error>
-    where
-        I: sqlx::ColumnIndex<PgRow>,
-    {
-        row.try_get(index)
-    }
-
-    fn decode_pg_opt<I>(row: &PgRow, index: I) -> Result<Option<Self>, sqlx::Error>
-    where
-        I: sqlx::ColumnIndex<PgRow>,
-    {
-        row.try_get(index)
-    }
-
     fn decode_sqlite(value: &SqliteValue) -> Result<Self, sqlx::Error> {
         match value {
             SqliteValue::Integer(v) => Ok(*v),
@@ -163,20 +121,6 @@ impl DbDecode for i64 {
 }
 
 impl DbDecode for i32 {
-    fn decode_pg<I>(row: &PgRow, index: I) -> Result<Self, sqlx::Error>
-    where
-        I: sqlx::ColumnIndex<PgRow>,
-    {
-        row.try_get(index)
-    }
-
-    fn decode_pg_opt<I>(row: &PgRow, index: I) -> Result<Option<Self>, sqlx::Error>
-    where
-        I: sqlx::ColumnIndex<PgRow>,
-    {
-        row.try_get(index)
-    }
-
     fn decode_sqlite(value: &SqliteValue) -> Result<Self, sqlx::Error> {
         match value {
             SqliteValue::Integer(v) => i32::try_from(*v)
@@ -190,20 +134,6 @@ impl DbDecode for i32 {
 }
 
 impl DbDecode for i16 {
-    fn decode_pg<I>(row: &PgRow, index: I) -> Result<Self, sqlx::Error>
-    where
-        I: sqlx::ColumnIndex<PgRow>,
-    {
-        row.try_get(index)
-    }
-
-    fn decode_pg_opt<I>(row: &PgRow, index: I) -> Result<Option<Self>, sqlx::Error>
-    where
-        I: sqlx::ColumnIndex<PgRow>,
-    {
-        row.try_get(index)
-    }
-
     fn decode_sqlite(value: &SqliteValue) -> Result<Self, sqlx::Error> {
         match value {
             SqliteValue::Integer(v) => i16::try_from(*v)
@@ -217,20 +147,6 @@ impl DbDecode for i16 {
 }
 
 impl DbDecode for bool {
-    fn decode_pg<I>(row: &PgRow, index: I) -> Result<Self, sqlx::Error>
-    where
-        I: sqlx::ColumnIndex<PgRow>,
-    {
-        row.try_get(index)
-    }
-
-    fn decode_pg_opt<I>(row: &PgRow, index: I) -> Result<Option<Self>, sqlx::Error>
-    where
-        I: sqlx::ColumnIndex<PgRow>,
-    {
-        row.try_get(index)
-    }
-
     fn decode_sqlite(value: &SqliteValue) -> Result<Self, sqlx::Error> {
         match value {
             SqliteValue::Integer(0) => Ok(false),
@@ -247,24 +163,10 @@ impl DbDecode for bool {
 }
 
 impl DbDecode for String {
-    fn decode_pg<I>(row: &PgRow, index: I) -> Result<Self, sqlx::Error>
-    where
-        I: sqlx::ColumnIndex<PgRow>,
-    {
-        row.try_get(index)
-    }
-
-    fn decode_pg_opt<I>(row: &PgRow, index: I) -> Result<Option<Self>, sqlx::Error>
-    where
-        I: sqlx::ColumnIndex<PgRow>,
-    {
-        row.try_get(index)
-    }
-
     fn decode_sqlite(value: &SqliteValue) -> Result<Self, sqlx::Error> {
         match value {
             SqliteValue::Text(s) => Ok(s.clone()),
-            // When PostgreSQL `col::text` is stripped on SQLite for an integer column, preserve
+            // When `col::text` is stripped on SQLite for an integer column, preserve
             // the expected textual rendering seamlessly.
             SqliteValue::Integer(n) => Ok(n.to_string()),
             SqliteValue::Null => Err(unexpected_null_err("String")),
@@ -276,20 +178,6 @@ impl DbDecode for String {
 }
 
 impl DbDecode for Decimal {
-    fn decode_pg<I>(row: &PgRow, index: I) -> Result<Self, sqlx::Error>
-    where
-        I: sqlx::ColumnIndex<PgRow>,
-    {
-        row.try_get(index)
-    }
-
-    fn decode_pg_opt<I>(row: &PgRow, index: I) -> Result<Option<Self>, sqlx::Error>
-    where
-        I: sqlx::ColumnIndex<PgRow>,
-    {
-        row.try_get(index)
-    }
-
     fn decode_sqlite(value: &SqliteValue) -> Result<Self, sqlx::Error> {
         match value {
             SqliteValue::Text(raw) => {
@@ -309,20 +197,6 @@ impl DbDecode for Decimal {
 }
 
 impl DbDecode for DateTime<Utc> {
-    fn decode_pg<I>(row: &PgRow, index: I) -> Result<Self, sqlx::Error>
-    where
-        I: sqlx::ColumnIndex<PgRow>,
-    {
-        row.try_get(index)
-    }
-
-    fn decode_pg_opt<I>(row: &PgRow, index: I) -> Result<Option<Self>, sqlx::Error>
-    where
-        I: sqlx::ColumnIndex<PgRow>,
-    {
-        row.try_get(index)
-    }
-
     fn decode_sqlite(value: &SqliteValue) -> Result<Self, sqlx::Error> {
         match value {
             SqliteValue::Text(raw) => parse_sqlite_datetime_utc(raw),
@@ -353,20 +227,6 @@ fn parse_sqlite_datetime_utc(raw: &str) -> Result<DateTime<Utc>, sqlx::Error> {
 }
 
 impl DbDecode for NaiveDateTime {
-    fn decode_pg<I>(row: &PgRow, index: I) -> Result<Self, sqlx::Error>
-    where
-        I: sqlx::ColumnIndex<PgRow>,
-    {
-        row.try_get(index)
-    }
-
-    fn decode_pg_opt<I>(row: &PgRow, index: I) -> Result<Option<Self>, sqlx::Error>
-    where
-        I: sqlx::ColumnIndex<PgRow>,
-    {
-        row.try_get(index)
-    }
-
     fn decode_sqlite(value: &SqliteValue) -> Result<Self, sqlx::Error> {
         match value {
             SqliteValue::Text(raw) => {
@@ -395,20 +255,6 @@ impl DbDecode for NaiveDateTime {
 }
 
 impl DbDecode for NaiveDate {
-    fn decode_pg<I>(row: &PgRow, index: I) -> Result<Self, sqlx::Error>
-    where
-        I: sqlx::ColumnIndex<PgRow>,
-    {
-        row.try_get(index)
-    }
-
-    fn decode_pg_opt<I>(row: &PgRow, index: I) -> Result<Option<Self>, sqlx::Error>
-    where
-        I: sqlx::ColumnIndex<PgRow>,
-    {
-        row.try_get(index)
-    }
-
     fn decode_sqlite(value: &SqliteValue) -> Result<Self, sqlx::Error> {
         match value {
             SqliteValue::Text(raw) => NaiveDate::parse_from_str(raw.trim(), "%Y-%m-%d")
@@ -422,20 +268,6 @@ impl DbDecode for NaiveDate {
 }
 
 impl DbDecode for Uuid {
-    fn decode_pg<I>(row: &PgRow, index: I) -> Result<Self, sqlx::Error>
-    where
-        I: sqlx::ColumnIndex<PgRow>,
-    {
-        row.try_get(index)
-    }
-
-    fn decode_pg_opt<I>(row: &PgRow, index: I) -> Result<Option<Self>, sqlx::Error>
-    where
-        I: sqlx::ColumnIndex<PgRow>,
-    {
-        row.try_get(index)
-    }
-
     fn decode_sqlite(value: &SqliteValue) -> Result<Self, sqlx::Error> {
         match value {
             SqliteValue::Text(raw) => Uuid::parse_str(raw.trim())
@@ -449,20 +281,6 @@ impl DbDecode for Uuid {
 }
 
 impl DbDecode for Vec<u8> {
-    fn decode_pg<I>(row: &PgRow, index: I) -> Result<Self, sqlx::Error>
-    where
-        I: sqlx::ColumnIndex<PgRow>,
-    {
-        row.try_get(index)
-    }
-
-    fn decode_pg_opt<I>(row: &PgRow, index: I) -> Result<Option<Self>, sqlx::Error>
-    where
-        I: sqlx::ColumnIndex<PgRow>,
-    {
-        row.try_get(index)
-    }
-
     fn decode_sqlite(value: &SqliteValue) -> Result<Self, sqlx::Error> {
         match value {
             SqliteValue::Blob(bytes) => Ok(bytes.clone()),
@@ -475,20 +293,6 @@ impl DbDecode for Vec<u8> {
 }
 
 impl DbDecode for serde_json::Value {
-    fn decode_pg<I>(row: &PgRow, index: I) -> Result<Self, sqlx::Error>
-    where
-        I: sqlx::ColumnIndex<PgRow>,
-    {
-        row.try_get(index)
-    }
-
-    fn decode_pg_opt<I>(row: &PgRow, index: I) -> Result<Option<Self>, sqlx::Error>
-    where
-        I: sqlx::ColumnIndex<PgRow>,
-    {
-        row.try_get(index)
-    }
-
     fn decode_sqlite(value: &SqliteValue) -> Result<Self, sqlx::Error> {
         match value {
             SqliteValue::Text(raw) => serde_json::from_str(raw)

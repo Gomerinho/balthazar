@@ -112,7 +112,7 @@ function selectTab(container: HTMLElement, name: string) {
 
 describe('AccessKeysSection', () => {
   beforeEach(() => {
-    useAppStore.setState({ desktopMode: false, desktopLockEnabled: false, dateFormat: 'iso' })
+    useAppStore.setState({ dateFormat: 'iso' })
     transport.plainHttpRemote = false
     hooks.useAccessKeys.mockReturnValue({ data: [], isLoading: false })
     hooks.useCreateAccessKey.mockReturnValue(mutation())

@@ -2,7 +2,6 @@ import { useCallback, useContext, useEffect, useState, type ReactNode } from 're
 import { QueryClientContext } from '@tanstack/react-query'
 import { authKeys } from '@/features/auth/hooks'
 import { SETUP_STATUS_KEY } from '@/features/setup/hooks'
-import { isInsideDesktopShell } from '@/features/desktop/shell'
 import { getErrorStatus } from '@/lib/errors'
 import { useAppStore } from '@/stores/app-store'
 import { useConnectivityStore } from '@/stores/connectivity-store'
@@ -17,7 +16,6 @@ export function ConnectionGuard({ children }: { children: ReactNode }) {
   const { t } = useTranslation()
   const queryClient = useContext(QueryClientContext)
   const demoMode = useAppStore((s) => s.demoMode)
-  const desktopMode = useAppStore((s) => s.desktopMode) || isInsideDesktopShell()
   const { setConnected, setChecking } = useConnectivityStore()
   const [status, setStatus] = useState<'checking' | 'connected' | 'failed'>('checking')
 
@@ -72,12 +70,12 @@ export function ConnectionGuard({ children }: { children: ReactNode }) {
     <PublicPage>
       {status === 'checking' ? (
         <div role="status" className="flex justify-center pt-4 text-center">
-          <Spinner size="lg" label={desktopMode ? t('error.connectingDesktop') : t('error.connecting')} />
+          <Spinner size="lg" label={t('error.connecting')} />
         </div>
       ) : (
         <PublicCard
-          title={desktopMode ? t('error.noConnectionDesktop') : t('error.noConnection')}
-          subtitle={desktopMode ? t('error.noConnectionDescDesktop') : t('error.noConnectionDesc')}
+          title={t('error.noConnection')}
+          subtitle={t('error.noConnectionDesc')}
         >
           <Button
             label={t('common.retry')}

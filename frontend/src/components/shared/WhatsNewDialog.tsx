@@ -28,7 +28,6 @@ export function WhatsNewDialog({ open, onOpenChange }: WhatsNewDialogProps) {
   const locale = resolveWhatsNewLocale(i18n.resolvedLanguage ?? i18n.language)
   const isAdmin = useAuthStore((s) => s.user?.role === 'ADMIN')
   const quietDemo = useAppStore(selectQuietDemo)
-  const desktopMode = useAppStore((s) => s.desktopMode)
   const { data: instanceStatus } = useInstanceStatus(open && isAdmin && !quietDemo)
   const update = instanceStatus?.update
 
@@ -59,21 +58,16 @@ export function WhatsNewDialog({ open, onOpenChange }: WhatsNewDialogProps) {
                       {t('whatsNew.viewReleaseNotes')}
                     </Link>
                   </div>
-                  {/* The Docker command means nothing to Desktop, which updates itself. */}
-                  {!desktopMode && (
-                    <>
-                      <Text type="supporting" color="secondary">{t('whatsNew.updateInstructions')}</Text>
-                      {/* Plain text: syntax colours would add hues the palette keeps off chrome. */}
-                      <CodeBlock
-                        code={PICSOU_UPDATE_COMMAND}
-                        language="plaintext"
-                        hasLanguageLabel={false}
-                        size="sm"
-                        width="100%"
-                        isWrapped
-                      />
-                    </>
-                  )}
+                  <Text type="supporting" color="secondary">{t('whatsNew.updateInstructions')}</Text>
+                  {/* Plain text: syntax colours would add hues the palette keeps off chrome. */}
+                  <CodeBlock
+                    code={PICSOU_UPDATE_COMMAND}
+                    language="plaintext"
+                    hasLanguageLabel={false}
+                    size="sm"
+                    width="100%"
+                    isWrapped
+                  />
                 </div>
               )}
 

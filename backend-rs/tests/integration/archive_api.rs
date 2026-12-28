@@ -8,10 +8,7 @@ use std::time::Duration;
 use picsou::clock::FixedClock;
 use picsou::config::{Config, Env};
 use picsou::db::archive::{self, ImportOutcome, STAGING_DIR};
-use picsou::testing::{
-    ADMIN_PASSWORD, ADMIN_USERNAME, CRYPTO_KEY as APP_KEY, DB_HOST, DB_PORT, DB_USER, TestApp,
-    epoch, fresh_database,
-};
+use picsou::testing::{ADMIN_PASSWORD, ADMIN_USERNAME, CRYPTO_KEY as APP_KEY, TestApp, epoch};
 use reqwest::StatusCode;
 use serde_json::json;
 
@@ -440,25 +437,6 @@ async fn an_import_is_rate_limited_like_the_other_setup_routes() {
     assert_eq!(res.status, StatusCode::TOO_MANY_REQUESTS);
 }
 
-#[tokio::test]
-async fn in_desktop_mode_an_import_needs_the_gate_of_the_apps_own_window() {
-    let (app, _home) = app_with(&[("APP_DESKTOP_MODE", "true")]).await;
-    let (_source, archive) = sealed_archive("import_desktop", APP_KEY.as_bytes()).await;
-
-    let without = post_import(&app.client(), Some(&archive), Some(PASSPHRASE)).await;
-    assert_eq!(without.status, StatusCode::FORBIDDEN);
-    assert!(!data_dir(&app).join(STAGING_DIR).exists());
-
-    let with = post_import(&app.desktop_client(), Some(&archive), Some(PASSPHRASE)).await;
-    assert_eq!(with.status, StatusCode::ACCEPTED, "{}", with.text());
-    assert!(
-        data_dir(&app)
-            .join(STAGING_DIR)
-            .join("archive.zip")
-            .is_file()
-    );
-}
-
 // ---- the start that applies a staged import --------------------------------------------------
 
 fn sqlite_env(instance: &Instance) -> Env {
@@ -475,28 +453,6 @@ fn sqlite_env(instance: &Instance) -> Env {
                 instance.db().display().to_string().trim_start_matches('/')
             ),
         ),
-        ("SECURE_COOKIES", "false".to_owned()),
-        ("APP_STARTUP_SYNC_ENABLED", "false".to_owned()),
-        ("APP_UPDATE_CHECK_ENABLED", "false".to_owned()),
-        ("INSTRUMENT_LOGOS_ENABLED", "false".to_owned()),
-    ] {
-        env.set(key, value);
-    }
-    env
-}
-
-fn pg_env(instance: &Instance, database: &str) -> Env {
-    let mut env = instance.env();
-    for (key, value) in [
-        (
-            "JWT_SECRET",
-            "test-jwt-secret-0123456789-abcdefghijklmnopqrstu".to_owned(),
-        ),
-        (
-            "SPRING_DATASOURCE_URL",
-            format!("jdbc:postgresql://{DB_HOST}:{DB_PORT}/{database}"),
-        ),
-        ("SPRING_DATASOURCE_USERNAME", DB_USER.to_owned()),
         ("SECURE_COOKIES", "false".to_owned()),
         ("APP_STARTUP_SYNC_ENABLED", "false".to_owned()),
         ("APP_UPDATE_CHECK_ENABLED", "false".to_owned()),
@@ -601,35 +557,6 @@ async fn the_next_start_applies_a_staged_import_into_sqlite() {
     assert_eq!(status["archiveImport"]["state"], "done");
     assert!(status["archiveImport"]["rows"].as_u64().unwrap() > 0);
     let _ = stop.send(());
-    state.db.close().await;
-}
-
-#[tokio::test]
-async fn the_next_start_applies_a_staged_import_into_postgres() {
-    let (source, archive) = sealed_archive("apply_pg_src", APP_KEY.as_bytes()).await;
-    drop(source);
-    let target = Instance::new("apply_pg");
-    let database = fresh_database().await;
-    let env = pg_env(&target, database.name());
-    archive::stage_import(
-        &target.root,
-        archive,
-        PASSPHRASE.to_owned(),
-        archive::MAX_ENTRY_BYTES,
-        &env,
-    )
-    .await
-    .expect("stage");
-
-    let state = start(&env).await;
-    assert!(state.db.is_postgres());
-    assert_eq!(usernames(&state).await, ["alice"]);
-    assert!(!target.root.join(STAGING_DIR).exists());
-    assert_eq!(state.config.crypto_key, APP_KEY);
-    assert!(matches!(
-        state.archive_import_outcome(),
-        Some(ImportOutcome::Done { .. })
-    ));
     state.db.close().await;
 }
 
@@ -861,25 +788,4 @@ async fn an_exported_file_is_a_sealed_archive_the_import_reads_back() {
         std::fs::read(target.crypto_key()).expect("key"),
         APP_KEY.as_bytes()
     );
-}
-
-#[tokio::test]
-async fn in_the_desktop_window_the_quick_start_account_exports_without_a_password() {
-    let (app, _home) = app_with(&[("APP_DESKTOP_MODE", "true")]).await;
-    let window = app.desktop_client();
-    let quick = window
-        .post("/api/setup/desktop-quick-start")
-        .json(&json!({"displayName": "Camille"}))
-        .send()
-        .await;
-    assert_eq!(quick.status, StatusCode::OK);
-
-    // The window's gate stands for the password nobody knows (reauth::verify, own_window).
-    let res = window
-        .post("/api/admin/archive")
-        .json(&json!({"passphrase": PASSPHRASE}))
-        .send()
-        .await;
-    assert_eq!(res.status, StatusCode::OK, "{}", res.text());
-    assert_eq!(&res.body[..8], b"PICSOUA1");
 }

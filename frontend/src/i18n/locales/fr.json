@@ -71,7 +71,6 @@
     "loginButton": "Se connecter",
     "error": "Nom d'utilisateur ou mot de passe incorrect.",
     "networkError": "Impossible de contacter le serveur. Vérifiez la connexion, puis réessayez.",
-    "networkErrorDesktop": "Impossible de joindre Balthazar localement. Réessayez dans un instant ou relancez l'application.",
     "loginGenericError": "Impossible de se connecter. Veuillez réessayer.",
     "showPassword": "Afficher le mot de passe",
     "hidePassword": "Masquer le mot de passe",
@@ -232,6 +231,11 @@
     "debts": {
       "repaidLabel": "Remboursement : {{name}}",
       "repaid": "{{share}} remboursé"
+    },
+    "emptyState": {
+      "title": "Ajoutez votre premier compte",
+      "description": "Connectez une banque ou créez un compte manuel pour commencer à suivre votre patrimoine.",
+      "cta": "Ajouter un compte"
     }
   },
   "transactions": {
@@ -1608,8 +1612,6 @@
       "manageRules": "Gérer les règles",
       "configureAi": "Ajouter une intelligence artificielle",
       "aiSettings": "Régler l'intelligence artificielle",
-      "enableAdvancedMode": "Activer le mode avancé",
-      "enableAdvancedModeHint": "Nécessaire pour configurer la catégorisation par intelligence artificielle",
       "incomeGroup": "Revenus",
       "expenseGroup": "Dépenses",
       "automate": "Automatiser",
@@ -1951,7 +1953,6 @@
         "remoteWaiting": "Connectez-vous dans le navigateur ci-dessous.",
         "hint": "Connectez-vous directement sur le portail officiel Revolut dans une fenêtre dédiée. Balthazar ne voit jamais vos identifiants.",
         "connect": "Se connecter sur Revolut",
-        "reconnect": "Reconnecter Revolut",
         "waiting": "Connectez-vous dans la fenêtre Revolut qui vient de s’ouvrir…",
         "waitingHint": "Saisissez vos identifiants et approuvez la connexion sur votre téléphone directement sur le site Revolut. La fenêtre se fermera automatiquement une fois la connexion établie.",
         "fetching": "Connexion réussie, récupération de vos comptes…"
@@ -2511,7 +2512,6 @@
       "customerId": "Identifiant",
       "rememberIdentifier": "Mémoriser l'identifiant",
       "rememberIdentifierHint": "L'identifiant est conservé chiffré sur votre serveur. Le mot de passe n'est jamais enregistré.",
-      "rememberIdentifierHintDesktop": "L'identifiant est conservé chiffré localement sur votre appareil. Le mot de passe n'est jamais enregistré.",
       "connect": "Se connecter",
       "connecting": "Connexion…",
       "sync": "Synchroniser",
@@ -3054,14 +3054,6 @@
         "cancel": "Annuler",
         "clear": "Effacer",
         "validate": "Valider"
-      },
-      "webview": {
-        "hint": "Connectez-vous directement sur le portail officiel de la banque dans une fenêtre dédiée. Balthazar ne voit jamais vos identifiants.",
-        "connect": "Se connecter sur {{brand}}",
-        "reconnect": "Reconnecter {{brand}}",
-        "waiting": "Connectez-vous dans la fenêtre {{brand}} qui vient de s'ouvrir…",
-        "waitingHint": "Saisissez vos identifiants et validez votre Clé Digitale directement sur le site de la banque. La fenêtre se fermera automatiquement une fois la connexion établie.",
-        "fetching": "Connexion réussie, récupération de vos comptes…"
       }
     },
     "searchPlaceholder": "Rechercher une banque, un courtier ou un import…",
@@ -3315,7 +3307,7 @@
     "sessionsRevokeAllOthersTitle": "Déconnecter les autres appareils",
     "sessionsRevokeAllOthersDesc": "Toutes les autres sessions actives seront fermées et devront se reconnecter à Balthazar.",
     "archive": {
-      "cardDescription": "Exportez toutes les données de cette installation dans un seul fichier chiffré, pour les reprendre sur une autre installation de Balthazar (Docker ou application de bureau).",
+      "cardDescription": "Exportez toutes les données de cette installation dans un seul fichier chiffré, pour les reprendre sur une autre installation de Balthazar.",
       "button": "Exporter une archive",
       "title": "Exporter une archive",
       "description": "Un fichier chiffré par une phrase secrète : données, réglages, connexions bancaires et clé de chiffrement.",
@@ -3327,7 +3319,6 @@
       "confirmationLabel": "Confirmer la phrase secrète",
       "mismatch": "Les deux phrases secrètes ne correspondent pas.",
       "download": "Télécharger l’archive",
-      "needsLock": "Cette session s’ouvre sans mot de passe. Si vous n’en avez jamais défini, fermez cette fenêtre, activez le verrouillage de l’application dans Réglages, Sécurité, puis recommencez.",
       "rateLimited": "Trop d’exports d’archive. Réessayez plus tard.",
       "unavailable": "Cette installation ne peut pas produire d’archive.",
       "showPassphrase": "Afficher la phrase secrète",
@@ -3552,7 +3543,6 @@
       "never2": "Noms, e-mails, identifiants de connexion ou adresses IP",
       "never3": "Tout identifiant d'utilisateur, d'appareil ou de session",
       "tunnel": "Les rapports passent par votre propre serveur Balthazar, qui les nettoie à nouveau avant de les transmettre.",
-      "tunnelDesktop": "Les rapports sont nettoyés localement sur votre appareil avant tout envoi.",
       "enable": "Activer",
       "decline": "Non merci",
       "error": "Impossible d'enregistrer votre choix. Veuillez réessayer."
@@ -3786,13 +3776,9 @@
   },
   "error": {
     "connecting": "Connexion au serveur…",
-    "connectingDesktop": "Démarrage de Balthazar…",
     "noConnection": "Impossible de se connecter au serveur",
-    "noConnectionDesktop": "Balthazar ne répond pas",
     "noConnectionDesc": "Vérifiez que le serveur est démarré et réessayez.",
-    "noConnectionDescDesktop": "Le moteur local de Balthazar ne répond pas encore. Réessayez dans un instant ou relancez l'application.",
     "degradedMode": "Le serveur ne répond pas",
-    "degradedModeDesktop": "Le moteur local de Balthazar ne répond pas",
     "notFound": "Cette adresse ne mène à aucune page de Balthazar. Le lien est peut-être ancien ou mal recopié.",
     "backToDashboard": "Revenir à l'accueil",
     "forbidden": "Votre compte n'a pas accès à cette page. Demandez à un administrateur de Balthazar si vous en avez besoin.",
@@ -4030,7 +4016,6 @@
         "copy": "Copier l'adresse",
         "addedCta": "L'application est enregistrée et activée",
         "uriLabel": "Adresse de retour",
-        "desktopNote": "Cette adresse HTTPS fixe n'a pas besoin d'exister ni d'être joignable : Picsou Desktop intercepte le retour de la banque directement dans sa fenêtre de connexion.",
         "checklistTitle": "Les champs du formulaire",
         "environment": "Environnement : Production. Sandbox ne propose que des banques de test fictives.",
         "name": "Nom : Balthazar, ou un nom que vous reconnaissez.",
@@ -4069,7 +4054,6 @@
       "ok": "Le connecteur BoursoBank répond.",
       "downTitle": "Le connecteur BoursoBank ne répond pas",
       "downHint": "Vérifiez que le service bourso-auth est démarré dans votre configuration Docker, puis réessayez.",
-      "downHintDesktop": "BoursoBank fonctionne directement dans Picsou Desktop. Vérifiez votre connexion Internet puis réessayez.",
       "retry": "Réessayer",
       "continue": "Continuer",
       "skip": "Ignorer pour l'instant"
@@ -4154,7 +4138,6 @@
       "willRestore": "Vos données, vos réglages et vos connexions bancaires sont restaurés.",
       "willSignIn": "Vous vous reconnectez ensuite avec le compte que vous utilisiez avant.",
       "willRestart": "Le serveur redémarre pour appliquer l’archive, ce qui prend quelques instants.",
-      "willRestartDesktop": "L’application redémarre pour appliquer l’archive : la fenêtre se ferme puis se rouvre toute seule.",
       "fileLabel": "Archive",
       "chooseFile": "Choisir un fichier",
       "passphraseLabel": "Phrase secrète",
@@ -4169,7 +4152,6 @@
       "restarting": {
         "title": "Import en cours",
         "body": "Balthazar redémarre pour appliquer l’archive. Cette page se met à jour toute seule, ne la fermez pas.",
-        "bodyDesktop": "Balthazar redémarre pour appliquer l’archive. La fenêtre peut se fermer puis se rouvrir toute seule.",
         "applying": "Application de l’archive…",
         "waiting": "Redémarrage du serveur, en attente de sa réponse…"
       },
@@ -4187,7 +4169,6 @@
       "timeout": {
         "title": "Le serveur ne répond pas encore",
         "body": "Le redémarrage prend plus de temps que prévu. Vérifiez que le conteneur Balthazar tourne, puis vérifiez à nouveau.",
-        "bodyDesktop": "Le redémarrage prend plus de temps que prévu. Si la fenêtre reste vide, fermez puis rouvrez Balthazar, puis vérifiez à nouveau.",
         "cta": "Vérifier à nouveau"
       },
       "errors": {
@@ -4800,70 +4781,5 @@
     "cardLabel": "Nouveautés · {{version}}",
     "readMore": "Lire la suite",
     "dismiss": "Masquer jusqu’à la prochaine version"
-  },
-  "desktop": {
-    "unavailable": "Pas sur l’app desktop",
-    "unavailableDetail": "Ce connecteur bancaire n'est pas encore disponible dans Picsou Desktop.",
-    "onboarding": {
-      "title": "Bienvenue sur Balthazar",
-      "subtitle": "Votre tableau de bord financier personnel, stocké localement sur votre ordinateur.",
-      "nameLabel": "Nom de l'espace",
-      "namePlaceholder": "Mon espace",
-      "cta": "Commencer",
-      "error": "Impossible de démarrer Balthazar. Réessayez.",
-      "legacyPostgresTitle": "Anciennes données locales conservées",
-      "legacyPostgresBody": "Picsou Desktop utilise désormais une base SQLite intégrée. Commencer ici crée une nouvelle base locale, et votre ancien dossier de données (postgres/) a été conservé intact dans le dossier de données de l'application."
-    },
-    "emptyDashboard": {
-      "title": "Ajoutez votre premier compte",
-      "description": "Connectez une banque ou créez un compte manuel pour commencer à suivre votre patrimoine.",
-      "cta": "Ajouter un compte"
-    },
-    "advancedMode": {
-      "title": "Mode avancé",
-      "description": "Afficher les outils d’administration, les clés d’accès MCP, les applications OAuth et les journaux techniques."
-    },
-    "lock": {
-      "title": "Verrouillage de l'application",
-      "description": "Demandez un mot de passe à chaque ouverture de Balthazar sur cet ordinateur.",
-      "statusEnabled": "Mot de passe demandé à l'ouverture",
-      "statusDisabled": "Balthazar s'ouvre sans mot de passe",
-      "mfaRequiresLock": "Activez d'abord le verrouillage par mot de passe ci-dessus avant de configurer la double authentification.",
-      "disableBlockedByMfa": "Désactivez d'abord la double authentification ci-dessous avant de désactiver le verrouillage par mot de passe.",
-      "usernameHint": "Identifiant local : {{username}}",
-      "enableButton": "Activer le verrouillage",
-      "disableButton": "Désactiver le verrouillage",
-      "newPasswordLabel": "Nouveau mot de passe (8 caractères minimum)",
-      "confirmPasswordLabel": "Confirmer le mot de passe",
-      "currentPasswordLabel": "Mot de passe actuel",
-      "passwordTooShort": "Le mot de passe doit contenir au moins 8 caractères.",
-      "passwordMismatch": "Les mots de passe ne correspondent pas.",
-      "invalidPassword": "Mot de passe actuel incorrect.",
-      "enableConfirm": "Activer",
-      "disableConfirm": "Désactiver",
-      "enabledToast": "Verrouillage par mot de passe activé.",
-      "disabledToast": "Verrouillage par mot de passe désactivé.",
-      "cancel": "Annuler"
-    },
-    "oauthLogin": {
-      "title": "Verrouillage par mot de passe requis",
-      "description": "Picsou Desktop fonctionne sans mot de passe. Pour connecter une application externe (comme un client MCP) depuis votre navigateur, activez d'abord le verrouillage par mot de passe dans Picsou Desktop, rubrique Paramètres, onglet Sécurité.",
-      "apiTabNote": "Activez d'abord le verrouillage de l'application.",
-      "apiTabNoteDetail": "Un assistant ou une application OAuth ne peut être autorisé depuis votre navigateur qu'une fois Balthazar verrouillé par mot de passe. Le verrouillage se règle dans Paramètres, Sécurité."
-    },
-    "autologinFailed": {
-      "title": "Ouverture de session impossible",
-      "description": "Balthazar n'a pas pu ouvrir votre session automatiquement. Quittez Balthazar depuis son icône (barre des menus ou zone de notification), puis relancez-le."
-    },
-    "update": {
-      "bannerTitle": "Balthazar {{version}} est disponible",
-      "install": "Installer",
-      "installing": "Installation…",
-      "checking": "Vérification…",
-      "checkFailed": "Impossible de vérifier les mises à jour.",
-      "nightly": "Versions nightly",
-      "nightlyHint": "Recevez les nouveautés avant la version stable, avec plus de risques de bugs. Si vous désactivez cette option, Balthazar garde sa version actuelle jusqu'à la prochaine version stable.",
-      "nightlyNotSaved": "Le choix n'a pas pu être enregistré."
-    }
   }
 }

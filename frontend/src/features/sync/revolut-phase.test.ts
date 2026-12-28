@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { TFunction } from 'i18next'
 import type { SyncProgress } from '@/types/api'
-import { isRevolutReady, revolutErrorLabel } from './revolut-phase'
+import { revolutErrorLabel } from './revolut-phase'
 
 /** Echoes the key so assertions can see which translation fired. */
 const t = ((key: string) => key) as unknown as TFunction
@@ -30,27 +30,5 @@ describe('revolutErrorLabel', () => {
   it('falls back to the backend sentence for a code it does not know or no code', () => {
     expect(revolutErrorLabel(t, { ...failed, errorCode: 'SOMETHING_NEW' })).toBe('English sentence')
     expect(revolutErrorLabel(t, failed)).toBe('English sentence')
-  })
-})
-
-describe('isRevolutReady', () => {
-  it('is false in server mode, even if connected is true', () => {
-    expect(isRevolutReady({ connected: true, lastSyncedAt: null })).toBe(false)
-    expect(isRevolutReady({ connected: false, lastSyncedAt: null })).toBe(false)
-  })
-
-  it('is true on desktop when webviewLoginSupported and connected are both true', () => {
-    expect(isRevolutReady({ connected: true, lastSyncedAt: null, webviewLoginSupported: true })).toBe(true)
-  })
-
-  it('is false on desktop after Forget (connected false) or when status is missing', () => {
-    expect(isRevolutReady({ connected: false, lastSyncedAt: null, webviewLoginSupported: true })).toBe(false)
-    expect(isRevolutReady(undefined)).toBe(false)
-  })
-
-  it('is false in remote-browser mode even when connected: every sync is a new login', () => {
-    expect(isRevolutReady({
-      connected: true, lastSyncedAt: null, webviewLoginSupported: true, remoteLogin: true,
-    })).toBe(false)
   })
 })

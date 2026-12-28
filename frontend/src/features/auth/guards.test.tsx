@@ -326,7 +326,7 @@ describe('useSessionProbe retryOnMount policy', () => {
   beforeEach(() => {
     refresh.mockReset()
     useAuthStore.setState({ user: null, isAuthenticated: false })
-    useAppStore.setState({ demoMode: false, desktopMode: false, desktopLockEnabled: false })
+    useAppStore.setState({ demoMode: false })
   })
 
   it('retries a cached transient 502 error on a subsequent RequireAuth mount, while keeping a confirmed 401 cached', async () => {

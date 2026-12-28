@@ -9,7 +9,6 @@ import type { ReactNode } from 'react'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { setupApi } from '@/features/setup/api'
 import en from '@/i18n/locales/en.json'
-import { useAppStore } from '@/stores/app-store'
 import { useSetupFlowStore } from '@/stores/setup-flow-store'
 import { SetupStepEnableBanking } from '../SetupStepEnableBanking'
 import { SetupStepRevolut } from '../SetupStepRevolut'
@@ -48,8 +47,6 @@ beforeAll(async () => {
 
 beforeEach(() => {
   useSetupFlowStore.getState().reset()
-  useAppStore.setState({ desktopMode: false })
-  delete (window as Window & { isTauri?: boolean }).isTauri
 })
 
 afterEach(() => {
@@ -105,21 +102,6 @@ describe('Enable Banking setup', () => {
     }
   })
 
-  it('proposes the fixed HTTPS localhost callback URL on desktop and explains it does not need to exist', async () => {
-    useAppStore.setState({ desktopMode: true })
-    const writeText = vi.fn().mockResolvedValue(undefined)
-    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } })
-    try {
-      renderStep(<EBStep4Redirect onNext={vi.fn()} onBack={vi.fn()} />)
-      expect(document.body.textContent).toContain('https://localhost/sync/callback')
-      expect(screen.getByText(eb.redirect.desktopNote)).toBeVisible()
-      fireEvent.click(screen.getByRole('button', { name: eb.redirect.copy }))
-      await waitFor(() => expect(writeText).toHaveBeenCalledWith('https://localhost/sync/callback'))
-    } finally {
-      vi.unstubAllGlobals()
-    }
-  })
-
   it('says under the ID and the Production box what is missing, and sends nothing', async () => {
     const writeConfig = vi.spyOn(setupApi, 'writeEnableBankingConfig').mockResolvedValue(undefined)
     renderStep(<EBStep2Credentials onNext={vi.fn()} onBack={vi.fn()} />)
@@ -133,25 +115,6 @@ describe('Enable Banking setup', () => {
     fireEvent.change(appIdInput(), { target: { value: 'not-an-id' } })
     expect(await screen.findByText(eb.appIdFormat)).toBeInTheDocument()
     expect(writeConfig).not.toHaveBeenCalled()
-  })
-
-  it('submits the fixed HTTPS localhost callback URL from credentials step on desktop, trimmed', async () => {
-    useAppStore.setState({ desktopMode: true })
-    const writeConfig = vi.spyOn(setupApi, 'writeEnableBankingConfig').mockResolvedValue(undefined)
-    const onNext = vi.fn()
-    renderStep(<EBStep2Credentials onNext={onNext} onBack={vi.fn()} />)
-
-    fireEvent.change(appIdInput(), { target: { value: ` ${applicationId} ` } })
-    fireEvent.click(screen.getByRole('checkbox', { name: eb.creds.prodAcknowledge }))
-    fireEvent.click(screen.getByRole('button', { name: eb.continue }))
-
-    await waitFor(() => {
-      expect(writeConfig).toHaveBeenCalledWith({
-        applicationId,
-        redirectUri: 'https://localhost/sync/callback',
-      })
-    })
-    expect(onNext).toHaveBeenCalledOnce()
   })
 
   it('shows a friendly Picsou network error when saving credentials fails', async () => {

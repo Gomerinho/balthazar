@@ -1,5 +1,5 @@
 //! The Picsou backend: one crate serving the HTTP contract of the Java backend on the same
-//! PostgreSQL schema. picsou::serve is what both the server binary and the desktop app call.
+//! API, on an embedded SQLite database. picsou::serve is what the server binary calls.
 
 pub mod accounts;
 pub mod actuator;
@@ -79,11 +79,6 @@ pub struct Inner {
     pub archive_import: Mutex<Option<db::archive::ImportOutcome>>,
     /// Held while an archive upload is read and staged: one at a time bounds the memory it takes.
     pub archive_upload: tokio::sync::Mutex<()>,
-    /// Per-process CSPRNG secret stored in the `picsou_desktop_gate` HttpOnly cookie after
-    /// `GET /api/auth/desktop-bootstrap` consumes the one-shot launch token.
-    pub desktop_gate_cookie_secret: String,
-    /// Single-use latch for `GET /api/auth/desktop-bootstrap`.
-    pub desktop_bootstrap_consumed: AtomicBool,
     pub login_timing: TimingEqualizer,
     pub access_key_usage: UsageThrottle,
     pub bearer_authenticators: Vec<Arc<dyn BearerAuthenticator>>,
@@ -138,15 +133,7 @@ impl AppState {
     }
 
     pub fn new(config: Config, db: db::Db, clock: Arc<dyn Clock>) -> anyhow::Result<Self> {
-        if config.desktop_mode && !http::client_ip::is_loopback_ip(&config.server_address) {
-            anyhow::bail!(
-                "APP_DESKTOP_MODE=true requires a loopback SERVER_ADDRESS (127.0.0.1, ::1, or localhost), got {}",
-                config.server_address
-            );
-        }
         let clock = AppClock::new(clock, config.timezone);
-        let desktop_gate_bytes: [u8; 32] = rand::random();
-        let desktop_gate_cookie_secret = hex::encode(desktop_gate_bytes);
         let connectors = connectors::Connectors::new(&config, db.clone())?;
         let crypto = CryptoEncryption::new(&config.crypto_key)?;
         let http = http_client_builder().build()?;
@@ -184,8 +171,6 @@ impl AppState {
             restart: RestartSignal::default(),
             archive_import: Mutex::new(None),
             archive_upload: tokio::sync::Mutex::new(()),
-            desktop_gate_cookie_secret,
-            desktop_bootstrap_consumed: AtomicBool::new(false),
             login_timing: TimingEqualizer::default(),
             access_key_usage: UsageThrottle::default(),
             bearer_authenticators: identity::bearer_authenticators(),
@@ -279,8 +264,7 @@ pub async fn serve_with_shutdown(
 }
 
 /// Serves a started state until `shutdown` resolves or a handler requests a restart, then closes
-/// the database pool. The desktop app calls it after `start`, so it knows the backend is ready
-/// without polling it.
+/// the database.
 pub async fn run(
     state: AppState,
     listener: TcpListener,
@@ -288,9 +272,6 @@ pub async fn run(
 ) -> anyhow::Result<Exit> {
     let started = PROCESS_START.get().copied().unwrap_or_else(Instant::now);
     let addr = listener.local_addr()?;
-    if state.config.desktop_mode && !http::client_ip::is_loopback_ip(&addr.ip()) {
-        anyhow::bail!("APP_DESKTOP_MODE=true refused to listen on non-loopback address {addr}");
-    }
     let db = state.db.clone();
     let restart_state = state.clone();
     let restart_watch = state.clone();
@@ -344,26 +325,16 @@ pub async fn start(mut config: Config, clock: Arc<dyn Clock>) -> anyhow::Result<
         config.reload_crypto_key()?;
     }
     let db = db::db_connect(&config).await?;
-    match &db {
-        db::Db::Postgres(pool) => {
-            let mut conn = pool.acquire().await?;
-            let applied = db::flyway::migrate(&mut conn).await?;
-            if applied > 0 {
-                tracing::info!("Successfully applied {applied} migrations to schema \"public\"");
-            }
-        }
-        db::Db::Sqlite(sq) => {
-            let sq = sq.clone();
-            let applied = tokio::task::spawn_blocking(move || -> anyhow::Result<usize> {
-                let applied = sq.migrate()?;
-                sq.ensure_seeded()?;
-                Ok(applied)
-            })
-            .await??;
-            if applied > 0 {
-                tracing::info!("Successfully applied {applied} SQLite migrations");
-            }
-        }
+    let db::Db::Sqlite(sq) = &db;
+    let sq = sq.clone();
+    let applied = tokio::task::spawn_blocking(move || -> anyhow::Result<usize> {
+        let applied = sq.migrate()?;
+        sq.ensure_seeded()?;
+        Ok(applied)
+    })
+    .await??;
+    if applied > 0 {
+        tracing::info!("Successfully applied {applied} SQLite migrations");
     }
     let state = AppState::new(config, db, clock)?;
     state.set_archive_import_outcome(import);

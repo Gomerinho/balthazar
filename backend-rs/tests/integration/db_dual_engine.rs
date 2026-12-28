@@ -2,22 +2,19 @@
 //! functions execute identically on `Db::Postgres` and `Db::Sqlite` (both in-memory and WAL
 //! file-backed), and that fresh SQLite seed data matches Flyway-migrated PostgreSQL 1:1.
 
-use std::collections::{BTreeMap, BTreeSet};
 use std::str::FromStr;
 
 use chrono::{DateTime, NaiveDate, Utc};
 use picsou::config::{Config, Env};
 use picsou::db::sqlite::SqliteDb;
-use picsou::db::sqlite::seed;
 use picsou::db::{self, AsDbHandle, Db, DbEnum, DbExec, DbFromRow};
-use picsou::testing::fresh_database;
 use rust_decimal::Decimal;
 use uuid::Uuid;
 
 #[derive(Debug, Clone, PartialEq, Eq, DbFromRow)]
 struct MemberMeta {
     display_name: String,
-    #[sqlx(rename = "is_managed")]
+    #[db(rename = "is_managed")]
     managed: bool,
 }
 
@@ -26,11 +23,11 @@ struct MemberRow {
     id: i64,
     #[db(flatten)]
     meta: MemberMeta,
-    #[sqlx(default)]
+    #[db(default)]
     missing_col_with_default: i64,
     #[db(default)]
     missing_opt_col: Option<String>,
-    #[sqlx(skip)]
+    #[db(skip)]
     computed_tag: String,
     #[db(skip)]
     computed_count: usize,
@@ -46,8 +43,8 @@ struct AccountSummary {
     is_manual: bool,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, sqlx::Type, DbEnum)]
-#[sqlx(type_name = "sharing_level", rename_all = "UPPERCASE")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, DbEnum)]
+#[db(rename_all = "UPPERCASE")]
 enum TestSharingLevel {
     All,
     None,
@@ -78,7 +75,7 @@ async fn load_member<'e>(exec: impl DbExec<'e>, id: i64) -> Result<Option<Member
     .await
 }
 
-async fn run_dual_engine_suite(db: &Db) {
+async fn run_query_suite(db: &Db) {
     // 1. Insert + DbFromRow (rename, flatten, default, skip, NOW(), FOR UPDATE).
     let alice_id = insert_member(db, "Alice", false)
         .await
@@ -211,11 +208,7 @@ async fn run_dual_engine_suite(db: &Db) {
         .await
         .expect("insert tx");
     }
-    let sum_sql = if db.is_sqlite() {
-        "SELECT COALESCE(dec_sum(amount), 0) FROM \"transaction\" WHERE account_id = $1"
-    } else {
-        "SELECT COALESCE(SUM(amount), 0) FROM \"transaction\" WHERE account_id = $1"
-    };
+    let sum_sql = "SELECT COALESCE(dec_sum(amount), 0) FROM \"transaction\" WHERE account_id = $1";
     let total: Decimal = db::query_scalar(sum_sql)
         .bind(acc_id)
         .fetch_one(db)
@@ -453,27 +446,12 @@ async fn run_dual_engine_suite(db: &Db) {
 }
 
 #[tokio::test]
-async fn dual_engine_queries_and_transactions_match_on_postgres_and_sqlite() {
-    // Run against live PostgreSQL.
-    let pg_db_handle = fresh_database().await;
-    let pg_pool = sqlx::PgPool::connect(&pg_db_handle.url())
-        .await
-        .expect("connect test PostgreSQL");
-    let pg = Db::Postgres(pg_pool);
-    assert!(pg.is_postgres());
-    assert!(!pg.is_sqlite());
-    assert!(pg.as_pg().is_some());
-    run_dual_engine_suite(&pg).await;
-    pg.close().await;
-
+async fn queries_and_transactions_work_in_memory_and_on_a_wal_file() {
     // Run against in-memory SQLite.
     let sq_mem_inner = SqliteDb::open_in_memory().expect("open in-memory SQLite");
     sq_mem_inner.migrate().expect("migrate in-memory SQLite");
     let sq_mem = Db::Sqlite(sq_mem_inner);
-    assert!(sq_mem.is_sqlite());
-    assert!(!sq_mem.is_postgres());
-    assert!(sq_mem.as_pg().is_none());
-    run_dual_engine_suite(&sq_mem).await;
+    run_query_suite(&sq_mem).await;
     sq_mem.close().await;
 
     // Run against file-backed WAL SQLite (exercises read pool + WAL checkpoint close).
@@ -485,108 +463,12 @@ async fn dual_engine_queries_and_transactions_match_on_postgres_and_sqlite() {
     let sq_file_inner = SqliteDb::open(&path).expect("open WAL SQLite");
     sq_file_inner.migrate().expect("migrate WAL SQLite");
     let sq_file = Db::Sqlite(sq_file_inner);
-    run_dual_engine_suite(&sq_file).await;
+    run_query_suite(&sq_file).await;
     sq_file.close().await;
 
     let _ = std::fs::remove_file(&path);
     let _ = std::fs::remove_file(format!("{}-wal", path.display()));
     let _ = std::fs::remove_file(format!("{}-shm", path.display()));
-}
-
-#[tokio::test]
-async fn fresh_sqlite_seed_matches_flyway_migrated_postgresql_1_to_1() {
-    let pg_handle = fresh_database().await;
-    let pg_pool = sqlx::PgPool::connect(&pg_handle.url())
-        .await
-        .expect("connect test PostgreSQL");
-    let pg = Db::Postgres(pg_pool);
-
-    let sq_inner = SqliteDb::open_in_memory().expect("open in-memory SQLite");
-    sq_inner.migrate().expect("migrate SQLite");
-    seed::ensure_seeded(&sq_inner).expect("seed SQLite");
-    // Re-running seed must be a strict idempotent no-op.
-    seed::ensure_seeded(&sq_inner).expect("idempotent re-seed SQLite");
-    let sq = Db::Sqlite(sq_inner);
-
-    // 1. app_setting parity
-    let pg_settings: BTreeMap<String, String> = db::query_as::<(String, String)>(
-        "SELECT setting_key, value FROM app_setting ORDER BY setting_key",
-    )
-    .fetch_all(&pg)
-    .await
-    .unwrap()
-    .into_iter()
-    .collect();
-    let sq_settings: BTreeMap<String, String> = db::query_as::<(String, String)>(
-        "SELECT setting_key, value FROM app_setting ORDER BY setting_key",
-    )
-    .fetch_all(&sq)
-    .await
-    .unwrap()
-    .into_iter()
-    .collect();
-    assert_eq!(sq_settings, pg_settings, "app_setting seed drift");
-
-    // 2. crypto_asset parity
-    let pg_crypto: Vec<(String, String, String, String)> =
-        db::query_as("SELECT ticker, coingecko_id, name, source FROM crypto_asset ORDER BY ticker")
-            .fetch_all(&pg)
-            .await
-            .unwrap();
-    let sq_crypto: Vec<(String, String, String, String)> =
-        db::query_as("SELECT ticker, coingecko_id, name, source FROM crypto_asset ORDER BY ticker")
-            .fetch_all(&sq)
-            .await
-            .unwrap();
-    assert_eq!(sq_crypto, pg_crypto, "crypto_asset seed drift");
-
-    // 3. merchant_brand parity
-    type BrandRow = (
-        String,
-        String,
-        String,
-        Option<String>,
-        Option<String>,
-        Option<String>,
-    );
-    let pg_brands: Vec<BrandRow> = db::query_as(
-        "SELECT slug, display_name, default_category_slug, color, monogram, logo_domain \
-             FROM merchant_brand ORDER BY slug",
-    )
-    .fetch_all(&pg)
-    .await
-    .unwrap();
-    let sq_brands: Vec<BrandRow> = db::query_as(
-        "SELECT slug, display_name, default_category_slug, color, monogram, logo_domain \
-             FROM merchant_brand ORDER BY slug",
-    )
-    .fetch_all(&sq)
-    .await
-    .unwrap();
-    assert_eq!(sq_brands, pg_brands, "merchant_brand seed drift");
-
-    // 4. merchant_alias parity (joined via brand slug so autoincrement IDs don't matter)
-    let pg_aliases: BTreeSet<(String, String, String)> = db::query_as::<(String, String, String)>(
-        "SELECT b.slug, a.pattern, a.match_type \
-         FROM merchant_alias a JOIN merchant_brand b ON b.id = a.brand_id",
-    )
-    .fetch_all(&pg)
-    .await
-    .unwrap()
-    .into_iter()
-    .collect();
-    let sq_aliases: BTreeSet<(String, String, String)> = db::query_as::<(String, String, String)>(
-        "SELECT b.slug, a.pattern, a.match_type \
-         FROM merchant_alias a JOIN merchant_brand b ON b.id = a.brand_id",
-    )
-    .fetch_all(&sq)
-    .await
-    .unwrap()
-    .into_iter()
-    .collect();
-    assert_eq!(sq_aliases, pg_aliases, "merchant_alias seed drift");
-    pg.close().await;
-    sq.close().await;
 }
 
 #[tokio::test]
@@ -598,7 +480,6 @@ async fn db_connect_opens_sqlite_from_config() {
     ]);
     let config = Config::load(&env).expect("load sqlite config");
     let db = db::db_connect(&config).await.expect("connect sqlite");
-    assert!(db.is_sqlite());
     let one: i64 = db::query_scalar("SELECT 1").fetch_one(&db).await.unwrap();
     assert_eq!(one, 1);
     db.close().await;
@@ -1145,7 +1026,6 @@ async fn sqlite_writer_gate_stays_free_during_external_http_calls() {
     let state = picsou::start(config, clock.clone())
         .await
         .expect("start sqlite app");
-    assert!(state.db.is_sqlite());
 
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
         .await
@@ -1342,79 +1222,12 @@ async fn sqlite_writer_gate_stays_free_during_external_http_calls() {
 #[tokio::test]
 async fn release_cli_reads_same_database_config_as_server() {
     use picsou::db::release_cli;
-    use picsou::testing::{DB_HOST, DB_PORT, DB_USER};
 
-    let pg = fresh_database().await;
     let dir = std::env::temp_dir().join(format!("picsou_release_cli_db4_{}", Uuid::new_v4()));
     std::fs::create_dir_all(&dir).expect("create temp dir");
 
-    // 1. Default docker-compose.yml env: SPRING_DATASOURCE_URL + SPRING_DATASOURCE_USERNAME +
-    //    POSTGRES_PASSWORD (without SPRING_DATASOURCE_PASSWORD).
-    let compose_env = Env::from_map([
-        (
-            "SPRING_DATASOURCE_URL",
-            format!("jdbc:postgresql://{DB_HOST}:{DB_PORT}/{}", pg.name()),
-        ),
-        ("SPRING_DATASOURCE_USERNAME", DB_USER.to_owned()),
-        ("POSTGRES_PASSWORD", "trust-ignores-it".to_owned()),
-    ]);
-    assert_eq!(
-        release_cli::run("verify", &compose_env).await,
-        0,
-        "verify must work with POSTGRES_PASSWORD (default compose env)"
-    );
-
-    // 2. Standard DATABASE_URL=postgres://... without any SPRING_DATASOURCE_* variables.
-    let db_url_env = Env::from_map([(
-        "DATABASE_URL",
-        format!("postgres://{DB_USER}@{DB_HOST}:{DB_PORT}/{}", pg.name()),
-    )]);
-    assert_eq!(
-        release_cli::run("verify", &db_url_env).await,
-        0,
-        "verify must work with DATABASE_URL"
-    );
-    let exported = dir.join("from_database_url.db");
-    assert_eq!(
-        release_cli::run_with_args(
-            "export-sqlite",
-            &[exported.to_string_lossy().into_owned()],
-            &db_url_env,
-        )
-        .await,
-        0,
-        "export-sqlite must work with DATABASE_URL"
-    );
-    assert!(exported.exists(), "exported sqlite file should exist");
-
-    // 3. PICSOU_SECRETS_DIR with postgres_password file (no password env vars); CLI must not
-    //    generate jwt_secret or crypto_key in that directory.
-    let secrets_dir = dir.join("secrets");
-    std::fs::create_dir_all(&secrets_dir).expect("create secrets dir");
-    std::fs::write(secrets_dir.join("postgres_password"), "from-file\n")
-        .expect("write postgres_password");
-    let secrets_env = Env::from_map([
-        (
-            "SPRING_DATASOURCE_URL",
-            format!("jdbc:postgresql://{DB_HOST}:{DB_PORT}/{}", pg.name()),
-        ),
-        (
-            "PICSOU_SECRETS_DIR",
-            secrets_dir.to_string_lossy().into_owned(),
-        ),
-    ]);
-    assert_eq!(
-        release_cli::run("verify", &secrets_env).await,
-        0,
-        "verify must read postgres_password from PICSOU_SECRETS_DIR and default username"
-    );
-    assert!(
-        !secrets_dir.join("jwt_secret").exists() && !secrets_dir.join("crypto_key").exists(),
-        "release CLI must not generate server secrets"
-    );
-
-    // 4. DATABASE_URL=sqlite:///... works for migrate & verify, and fails cleanly for export-sqlite
-    //    and for verifying a missing file (without creating it).
+    // DATABASE_URL=sqlite:///... works for migrate & verify, and fails cleanly when verifying a
+    // missing file (without creating it).
     let missing_sqlite = dir.join("missing.db");
     let missing_sqlite_env = Env::from_map([(
         "DATABASE_URL",
@@ -1445,37 +1258,19 @@ async fn release_cli_reads_same_database_config_as_server() {
         0,
         "verify must work on sqlite DATABASE_URL"
     );
-    let sqlite_export_out = dir.join("should_not_exist.db");
-    assert_eq!(
-        release_cli::run_with_args(
-            "export-sqlite",
-            &[sqlite_export_out.to_string_lossy().into_owned()],
-            &sqlite_env,
-        )
-        .await,
-        1,
-        "export-sqlite must reject a SQLite source URL"
-    );
-
-    // 5. Missing URL fails with exit code 1.
+    // Missing URL fails with exit code 1.
     assert_eq!(release_cli::run("verify", &Env::default()).await, 1);
 
     let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[tokio::test]
-async fn real_estate_energy_class_enforces_single_letter_a_to_g_on_both_engines() {
-    let pg = fresh_database().await;
-    let pg_pool = sqlx::PgPool::connect(&pg.url())
-        .await
-        .expect("connect test PostgreSQL");
-    let pg_db = Db::Postgres(pg_pool);
-
+async fn real_estate_energy_class_enforces_single_letter_a_to_g() {
     let sq_inner = SqliteDb::open_in_memory().expect("open in-memory SQLite");
     sq_inner.migrate().expect("migrate SQLite");
     let sq_db = Db::from(sq_inner);
 
-    for (label, db) in [("postgres", &pg_db), ("sqlite", &sq_db)] {
+    for (label, db) in [("sqlite", &sq_db)] {
         let member_id = insert_member(db, "Jane Doe", false)
             .await
             .expect("insert member");
@@ -1515,6 +1310,5 @@ async fn real_estate_energy_class_enforces_single_letter_a_to_g_on_both_engines(
         }
     }
 
-    pg_db.close().await;
     sq_db.close().await;
 }

@@ -209,11 +209,7 @@ pub async fn sums_by_categories_between<'e>(
     if category_ids.is_empty() {
         return Ok(HashMap::new());
     }
-    let sum = if db.is_sqlite() {
-        "dec_sum(t.amount)"
-    } else {
-        "COALESCE(SUM(t.amount), 0)"
-    };
+    let sum = "dec_sum(t.amount)";
     let sql = format!(
         "SELECT t.category_id, t.native_currency, {sum} AS amount {} WHERE t.category_id = ANY($1) \
          AND a.hidden = false AND t.budget_neutral = false AND t.date BETWEEN $2 AND $3 \

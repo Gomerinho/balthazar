@@ -38,22 +38,6 @@ class CodeqlLanguagesTest(unittest.TestCase):
             ["rust", "python"],
         )
 
-    def test_desktop_subdirectories_select_their_own_languages(self):
-        self.assertEqual(codeql_languages.languages(["desktop/scripts/fetch_runtime.py"]), ["python"])
-        self.assertEqual(codeql_languages.languages(["desktop/ui/index.html"]), ["javascript-typescript"])
-        self.assertEqual(
-            codeql_languages.languages(["desktop/src-tauri/src/main.rs", "desktop/src-tauri/icons/icon.icns"]),
-            [],
-        )
-        self.assertEqual(
-            codeql_languages.languages(["desktop/src-tauri/src/main.rs", "backend-rs/src/main.rs"]),
-            ["rust"],
-        )
-        self.assertEqual(
-            codeql_languages.languages(["desktop/src-tauri/src/main.rs", "desktop/scripts/fetch_runtime.py"]),
-            ["python"],
-        )
-
     def test_frontend_only(self):
         self.assertEqual(
             codeql_languages.languages(["frontend/src/a.ts", ".design-sync/x.json"]),
@@ -116,7 +100,6 @@ class CodeqlLanguagesTest(unittest.TestCase):
             self.run_script(FILES='["frontend/a.ts"]'),
             [{"language": "javascript-typescript", "build-mode": "none"}],
         )
-        self.assertEqual(self.run_script(FILES='["desktop/src-tauri/src/main.rs"]'), [])
         self.assertEqual(self.run_script(FILES='["docs/a.md"]'), [])
         every = [{"language": language, "build-mode": "none"} for language in ALL]
         self.assertEqual(self.run_script(FILES='[".github/workflows/codeql.yml"]'), every)
@@ -128,18 +111,6 @@ class CodeqlWorkflowTest(unittest.TestCase):
         workflow = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))
         triggers = workflow.get("on", workflow.get(True))
         self.assertEqual(triggers["push"]["branches"], ["main", "release/**"])
-
-    def test_init_config_excludes_desktop_tauri_crate(self):
-        workflow = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))
-        init_step = next(
-            step
-            for step in workflow["jobs"]["analyze"]["steps"]
-            if step.get("uses", "").startswith("github/codeql-action/init@")
-        )
-        config = yaml.safe_load(init_step["with"]["config"])
-        self.assertIn("desktop/src-tauri/**", config["paths-ignore"])
-        self.assertIn("backend-rs/tests/**", config["paths-ignore"])
-
 
 if __name__ == "__main__":
     unittest.main()

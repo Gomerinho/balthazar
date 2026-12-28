@@ -72,7 +72,7 @@ const statusOf = (over: Record<string, unknown> = {}) => ({
 describe('Docker wizard intro', () => {
   beforeEach(() => {
     getStatus.mockReset()
-    useAppStore.setState({ demoMode: false, desktopMode: false })
+    useAppStore.setState({ demoMode: false })
   })
 
   it('offers the archive import under the primary action on a fresh instance', async () => {

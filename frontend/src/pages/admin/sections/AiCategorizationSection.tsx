@@ -19,7 +19,6 @@ import { DialogForm } from '@/components/shared/DialogForm'
 import type { AdminAiSettings, AiTestResult } from '@/features/admin/api'
 import { useListAiModels, useTestAi, useUpdateAi } from '@/features/admin/hooks'
 import { extractErrorMessage } from '@/lib/errors'
-import { useAppStore } from '@/stores/app-store'
 
 type ApiKeyRequirement = 'required' | 'optional' | 'none'
 
@@ -28,7 +27,6 @@ interface ProviderSpec {
   label?: string
   labelKey?: string
   baseUrl: string
-  desktopBaseUrl?: string
   model: string
   maxConcurrency: number
   apiKey: ApiKeyRequirement
@@ -40,16 +38,15 @@ const PROVIDERS: readonly ProviderSpec[] = [
   { value: 'gemini', label: 'Google Gemini', baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai', model: 'gemini-flash-latest', maxConcurrency: 4, apiKey: 'required' },
   { value: 'mistral', label: 'Mistral', baseUrl: 'https://api.mistral.ai', model: 'mistral-small-latest', maxConcurrency: 4, apiKey: 'required' },
   { value: 'openrouter', label: 'OpenRouter', baseUrl: 'https://openrouter.ai/api', model: 'anthropic/claude-3.5-haiku', maxConcurrency: 8, apiKey: 'required' },
-  // In Docker the model server is the `ollama` service; the desktop app reaches the one on the Mac.
-  { value: 'ollama', label: 'Ollama', baseUrl: 'http://ollama:11434', desktopBaseUrl: 'http://localhost:11434', model: 'qwen3:0.6b', maxConcurrency: 4, apiKey: 'none' },
+  // In Docker the model server is the `ollama` service.
+  { value: 'ollama', label: 'Ollama', baseUrl: 'http://ollama:11434', model: 'qwen3:0.6b', maxConcurrency: 4, apiKey: 'none' },
   { value: 'custom', labelKey: 'admin.ai.providerCustom', baseUrl: '', model: '', maxConcurrency: 4, apiKey: 'optional' },
 ]
 
 const getProviderSpec = (value: string) => PROVIDERS.find((p) => p.value === value)
 
-function defaultBaseUrlFor(spec: ProviderSpec | undefined, desktopMode: boolean): string {
-  if (!spec) return ''
-  return desktopMode && spec.desktopBaseUrl ? spec.desktopBaseUrl : spec.baseUrl
+function defaultBaseUrlFor(spec: ProviderSpec | undefined): string {
+  return spec?.baseUrl ?? ''
 }
 
 function urlOrigin(raw: string): string | null {
@@ -69,7 +66,7 @@ interface FormValues {
   maxConcurrency: number
 }
 
-function formValuesFromSettings(settings: AdminAiSettings, desktopMode: boolean): FormValues {
+function formValuesFromSettings(settings: AdminAiSettings): FormValues {
   // With no service saved, the stored values are the server's blanks: the first service's own
   // defaults apply, its number of requests at once included.
   const saved = settings.provider !== 'none' ? settings : null
@@ -78,7 +75,7 @@ function formValuesFromSettings(settings: AdminAiSettings, desktopMode: boolean)
   return {
     provider,
     model: saved?.model || spec?.model || '',
-    baseUrl: saved?.baseUrl || defaultBaseUrlFor(spec, desktopMode),
+    baseUrl: saved?.baseUrl || defaultBaseUrlFor(spec),
     apiKey: '',
     maxConcurrency: saved?.maxConcurrency ?? spec?.maxConcurrency ?? 4,
   }
@@ -125,13 +122,12 @@ export function AiCategorizationSection({ settings }: { settings: AdminAiSetting
   const [formOpen, setFormOpen] = useState(false)
   const [confirmRemove, setConfirmRemove] = useState(false)
 
-  const desktopMode = useAppStore((state) => state.desktopMode)
   const isConfigured = settings.provider !== 'none'
   const savedSpec = getProviderSpec(settings.provider)
   const displayedModel = settings.model || savedSpec?.model || ''
   // The form saves the service's own address too; only one the admin changed is worth a line.
   const customAddress =
-    settings.baseUrl && settings.baseUrl !== defaultBaseUrlFor(savedSpec, desktopMode) ? settings.baseUrl : ''
+    settings.baseUrl && settings.baseUrl !== defaultBaseUrlFor(savedSpec) ? settings.baseUrl : ''
 
   function openForm() {
     testAi.reset?.()
@@ -257,13 +253,12 @@ type FieldErrors = Partial<Record<'baseUrl' | 'model' | 'apiKey', string>>
 function ProviderForm({ settings, onClose }: { settings: AdminAiSettings; onClose: () => void }) {
   const { t } = useTranslation()
   const providerLabel = useProviderLabel()
-  const desktopMode = useAppStore((s) => s.desktopMode)
   const update = useUpdateAi()
   const testAi = useTestAi()
   const listModels = useListAiModels()
 
   const isConfigured = settings.provider !== 'none'
-  const [values, setValues] = useState<FormValues>(() => formValuesFromSettings(settings, desktopMode))
+  const [values, setValues] = useState<FormValues>(() => formValuesFromSettings(settings))
   const [errors, setErrors] = useState<FieldErrors>({})
   // The model list last asked for, so leaving a field twice does not ask the service twice.
   const lastModelsKey = useRef<string | null>(null)
@@ -280,13 +275,13 @@ function ProviderForm({ settings, onClose }: { settings: AdminAiSettings; onClos
     if (target.apiKey === 'required') {
       // A saved key may be sent only back to the address it was saved for.
       const savedOrigin = urlOrigin(
-        settings.baseUrl.trim() || defaultBaseUrlFor(getProviderSpec(settings.provider), desktopMode),
+        settings.baseUrl.trim() || defaultBaseUrlFor(getProviderSpec(settings.provider)),
       )
       const kept =
         settings.apiKeyPresent &&
         provider === settings.provider &&
         savedOrigin !== null &&
-        savedOrigin === urlOrigin(baseUrl.trim() || defaultBaseUrlFor(target, desktopMode))
+        savedOrigin === urlOrigin(baseUrl.trim() || defaultBaseUrlFor(target))
       return Boolean(apiKey.trim() || kept)
     }
     if (provider === 'custom') return Boolean(baseUrl.trim())
@@ -313,7 +308,7 @@ function ProviderForm({ settings, onClose }: { settings: AdminAiSettings; onClos
     // A URL or a model typed for one provider is wrong for another: each provider starts from its
     // defaults, and the saved provider from its saved values.
     const saved = next === settings.provider ? settings : null
-    const nextBaseUrl = saved?.baseUrl.trim() || defaultBaseUrlFor(nextSpec, desktopMode)
+    const nextBaseUrl = saved?.baseUrl.trim() || defaultBaseUrlFor(nextSpec)
     setValues({
       provider: next,
       baseUrl: nextBaseUrl,

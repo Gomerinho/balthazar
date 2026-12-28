@@ -16,7 +16,6 @@
 pub mod decimal;
 pub mod dialect;
 pub mod error;
-pub mod export_pg;
 pub mod migrate;
 pub mod seed;
 
@@ -148,12 +147,6 @@ pub(crate) fn try_lock_db_exclusive(db_path: &Path) -> Result<std::fs::File, Sql
         Ok(()) => Ok(file),
         Err(std::fs::TryLockError::WouldBlock) => Err(SqliteError::Locked(db_path.to_path_buf())),
         Err(std::fs::TryLockError::Error(e)) => Err(SqliteError::Io(e)),
-    }
-}
-
-impl SqliteError {
-    pub(crate) fn from_export_migration(err: migrate::SqliteMigrationError) -> Self {
-        Self::Migration(err)
     }
 }
 
@@ -302,7 +295,7 @@ impl SqliteReadPool {
 /// Thread-safe, async-friendly handle to a configured SQLite database.
 ///
 /// Uses `rusqlite` (already bundled with `backend-rs`) so zero extra crates are pulled into the
-/// desktop or server dependency graphs. Blocking SQLite calls execute on Tokio's blocking pool via
+/// dependency graph. Blocking SQLite calls execute on Tokio's blocking pool via
 /// [`SqliteDb::interact`], [`SqliteDb::begin`], and the unified [`crate::db::query`] helpers.
 #[derive(Clone)]
 pub struct SqliteDb {

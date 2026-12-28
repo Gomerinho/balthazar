@@ -537,15 +537,8 @@ async fn failed_worker_start_releases_the_queue_for_the_next_import() {
     store_session(&app, BANK, owner, "stored-session").await;
     let db = &app.state.db;
     // Refuse only the transition to RUNNING. The QUEUED write has already committed.
-    let trigger = if db.is_sqlite() {
-        "CREATE TRIGGER refuse_start BEFORE UPDATE ON sidecar_session \
-         WHEN NEW.sync_status = 'RUNNING' BEGIN SELECT RAISE(ABORT, 'start failed'); END;"
-    } else {
-        "CREATE FUNCTION refuse_start() RETURNS trigger LANGUAGE plpgsql AS \
-         $$ BEGIN RAISE EXCEPTION 'start failed'; END $$; \
-         CREATE TRIGGER refuse_start BEFORE UPDATE ON sidecar_session \
-         FOR EACH ROW WHEN (NEW.sync_status = 'RUNNING') EXECUTE FUNCTION refuse_start();"
-    };
+    let trigger = "CREATE TRIGGER refuse_start BEFORE UPDATE ON sidecar_session \
+         WHEN NEW.sync_status = 'RUNNING' BEGIN SELECT RAISE(ABORT, 'start failed'); END;";
     db.execute_batch(trigger).await.unwrap();
     assert_eq!(client.post("/api/sofidy/sync").send().await.status, 202);
     settle(&app).await;
@@ -555,13 +548,7 @@ async fn failed_worker_start_releases_the_queue_for_the_next_import() {
     assert_eq!(failed["isActive"], true);
     assert!(sidecar.received_requests().await.unwrap().is_empty());
 
-    db.execute_batch(if db.is_sqlite() {
-        "DROP TRIGGER refuse_start"
-    } else {
-        "DROP TRIGGER refuse_start ON sidecar_session"
-    })
-    .await
-    .unwrap();
+    db.execute_batch("DROP TRIGGER refuse_start").await.unwrap();
     answer(
         &sidecar,
         "/positions",

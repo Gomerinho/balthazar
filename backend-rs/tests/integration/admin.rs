@@ -1177,19 +1177,6 @@ async fn resets_another_members_mfa_but_never_their_own() {
 
 async fn install_abort_trigger(db: &picsou::db::Db, event: &str, table: &str, name: &str) {
     match db {
-        picsou::db::Db::Postgres(pool) => {
-            let fn_name = format!("{name}_fn");
-            sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
-                "CREATE OR REPLACE FUNCTION {fn_name}() RETURNS trigger AS $$ \
-                 BEGIN RAISE EXCEPTION 'injected failure'; END; \
-                 $$ LANGUAGE plpgsql; \
-                 CREATE TRIGGER {name} BEFORE {event} ON {table} \
-                 FOR EACH ROW EXECUTE FUNCTION {fn_name}();"
-            )))
-            .execute(pool)
-            .await
-            .expect("install pg trigger");
-        }
         picsou::db::Db::Sqlite(sq) => {
             let sql = format!(
                 "CREATE TRIGGER {name} BEFORE {event} ON {table} \
@@ -1204,18 +1191,8 @@ async fn install_abort_trigger(db: &picsou::db::Db, event: &str, table: &str, na
     }
 }
 
-async fn drop_trigger(db: &picsou::db::Db, table: &str, name: &str) {
+async fn drop_trigger(db: &picsou::db::Db, _table: &str, name: &str) {
     match db {
-        picsou::db::Db::Postgres(pool) => {
-            let fn_name = format!("{name}_fn");
-            sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
-                "DROP TRIGGER IF EXISTS {name} ON {table}; \
-                 DROP FUNCTION IF EXISTS {fn_name}();"
-            )))
-            .execute(pool)
-            .await
-            .expect("drop pg trigger");
-        }
         picsou::db::Db::Sqlite(sq) => {
             let sql = format!("DROP TRIGGER IF EXISTS {name};");
             sq.with_conn(move |conn| {

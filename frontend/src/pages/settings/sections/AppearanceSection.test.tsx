@@ -22,7 +22,7 @@ describe('AppearanceSection', () => {
   beforeEach(() => {
     storage.clear()
     i18n.changeLanguage.mockClear()
-    useAppStore.setState({ desktopMode: false, dateFormat: 'locale', christmasMode: 'snowing' })
+    useAppStore.setState({ dateFormat: 'locale', christmasMode: 'snowing' })
   })
 
   afterEach(() => {
@@ -49,16 +49,6 @@ describe('AppearanceSection', () => {
 
     fireEvent.click(within(group('settings.dateFormat')).getByRole('radio', { name: 'settings.dateFormatIso' }))
     expect(useAppStore.getState().dateFormat).toBe('iso')
-  })
-
-  it('offers advanced mode in the desktop app only', () => {
-    const { rerender } = render(<AppearanceSection />)
-    expect(screen.queryByRole('switch', { name: 'desktop.advancedMode.title' })).not.toBeInTheDocument()
-
-    useAppStore.setState({ desktopMode: true, advancedMode: false })
-    rerender(<AppearanceSection />)
-    fireEvent.click(screen.getByRole('switch', { name: 'desktop.advancedMode.title' }))
-    expect(useAppStore.getState().advancedMode).toBe(true)
   })
 
   it('removes the Christmas mode and brings it back, snow included', () => {

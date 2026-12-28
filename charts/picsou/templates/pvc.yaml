@@ -36,8 +36,3 @@ spec:
 {{- end }}
 {{- end }}
 
-{{- $pg := .Values.postgresql }}
-{{- if and $pg.enabled $pg.persistence.enabled (not $pg.persistence.existingClaim) }}
----
-{{ include "picsou.pvc" (dict "ctx" $ "component" "postgresql" "name" (printf "%s-data" (include "picsou.postgresql.fullname" .)) "p" $pg.persistence) }}
-{{- end }}

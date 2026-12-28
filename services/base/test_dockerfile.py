@@ -68,7 +68,7 @@ class SharedBaseRuntimeTest(unittest.TestCase):
     def test_requirements_pins_opentelemetry_api_explicitly(self):
         # fastapi 0.165.0 requires opentelemetry-api>=1.44.0 with no upper bound;
         # opentelemetry-api 1.46.0 broke fastapi's _logs.get_logger() call on fresh
-        # installs (desktop bundle and uncached Docker builds). Keep it pinned.
+        # installs (uncached Docker builds). Keep it pinned.
         requirements = Path(__file__).with_name("requirements.txt").read_text(encoding="utf-8")
         match = re.search(r"^opentelemetry-api==(\S+)$", requirements, re.MULTILINE)
         self.assertIsNotNone(match, "requirements.txt must pin opentelemetry-api explicitly")

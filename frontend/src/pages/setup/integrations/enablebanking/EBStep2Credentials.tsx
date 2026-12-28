@@ -6,9 +6,7 @@ import { CheckboxInput } from '@astryxdesign/core/CheckboxInput'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { enableBankingConfigSchema } from '@/features/setup/schemas'
 import { useSetupFlowStore } from '@/stores/setup-flow-store'
-import { useAppStore } from '@/stores/app-store'
 import { useWriteEnableBankingConfig } from '@/features/setup/hooks'
-import { defaultEnableBankingRedirectUri } from '@/features/desktop/enable-banking'
 import { formatApiError } from '@/lib/errors'
 import { SetupHeader } from '../../components/SetupHeader'
 import { EBStepActions, EBSubstepShell } from './EBSubstepShell'
@@ -27,7 +25,6 @@ export function EBStep2Credentials({ onNext, onBack }: Props) {
   const { t } = useTranslation()
   const draft = useSetupFlowStore((s) => s.ebDraft)
   const updateEbDraft = useSetupFlowStore((s) => s.updateEbDraft)
-  const desktopMode = useAppStore((s) => s.desktopMode)
   const writeConfig = useWriteEnableBankingConfig()
   const formRef = useRef<HTMLFormElement>(null)
 
@@ -36,7 +33,7 @@ export function EBStep2Credentials({ onNext, onBack }: Props) {
   const [submitted, setSubmitted] = useState(false)
   const [serverError, setServerError] = useState<string | null>(null)
 
-  const defaultRedirect = defaultEnableBankingRedirectUri(desktopMode)
+  const defaultRedirect = `${window.location.origin}/sync/callback`
   const redirectUri = draft.redirectUri || defaultRedirect
 
   // Keep the address in the draft so the previous step shows the same one on the way back.

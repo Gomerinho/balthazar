@@ -31,24 +31,8 @@ export interface SetupStatus {
   sso?: SetupSsoInfo
   /** ISO 4217 code of the instance's converted totals. Absent from a backend older than #849. */
   referenceCurrency?: string
-  desktopMode?: boolean
-  desktopLockEnabled?: boolean
-  /** The account the desktop password lock opens. Only the app's own window receives it. */
-  desktopUsername?: string
-  legacyPostgresDetected?: boolean
   /** Absent when there is nothing to say about an archive import. */
   archiveImport?: ArchiveImportStatus
-}
-
-export interface DesktopQuickStartRequest {
-  displayName?: string
-}
-
-export interface DesktopQuickStartResponse {
-  username: string
-  role: 'ADMIN' | 'MEMBER'
-  memberId: number
-  displayName: string
 }
 
 export interface SetupAdminRequest {
@@ -154,8 +138,7 @@ export const setupApi = {
 
   /**
    * Stages an encrypted archive; the server then restarts to apply it (202). The passphrase
-   * travels in the multipart body only and is never kept. `withCredentials` sends the desktop
-   * window's gate cookie, which the loopback-only desktop setup routes require.
+   * travels in the multipart body only and is never kept.
    */
   importArchive: (
     file: File,
@@ -168,7 +151,6 @@ export const setupApi = {
     form.append('archive', file, file.name)
     return setupClient
       .post<ArchiveImportAccepted>('/import-archive', form, {
-        withCredentials: true,
         signal,
         // Let the browser write the multipart boundary.
         headers: { 'Content-Type': undefined },
@@ -177,11 +159,4 @@ export const setupApi = {
       .then(r => r.data)
   },
 
-  desktopQuickStart: (body: DesktopQuickStartRequest) =>
-    setupClient
-      .post<DesktopQuickStartResponse>('/desktop-quick-start', body, { withCredentials: true })
-      .then(r => ({
-        ...r.data,
-        role: r.data.role as 'ADMIN' | 'MEMBER',
-      })),
 }

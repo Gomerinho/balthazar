@@ -11,7 +11,6 @@ import { CardHeader } from '@/components/shared/CardHeader'
 import { useMfaStatus } from '@/features/mfa/hooks'
 import { ssoErrorMessage } from '@/features/sso/errors'
 import { useSignInMethods } from '@/features/sso/hooks'
-import { useAppStore } from '@/stores/app-store'
 import { ActionRow } from './ActionRow'
 import { MfaDisableDialog } from './MfaDisableDialog'
 import { MfaEnrollDialog } from './MfaEnrollDialog'
@@ -125,10 +124,6 @@ export function SecuritySection() {
 function TwoFactorCard() {
   const { t } = useTranslation()
   const { data: status, isLoading } = useMfaStatus()
-  const desktopMode = useAppStore((s) => s.desktopMode)
-  const desktopLockEnabled = useAppStore((s) => s.desktopLockEnabled)
-  // On the desktop app the code guards the lock's password: there is none to guard without it.
-  const requiresDesktopLock = desktopMode && !desktopLockEnabled
   const [enrollOpen, setEnrollOpen] = useState(false)
   const [disableOpen, setDisableOpen] = useState(false)
   const [regenerateOpen, setRegenerateOpen] = useState(false)
@@ -151,7 +146,7 @@ function TwoFactorCard() {
             }
             description={enabled
               ? t('settings.mfaRecoveryCodesRemaining', { count: status?.remainingRecoveryCodes ?? 0 })
-              : requiresDesktopLock ? t('desktop.lock.mfaRequiresLock') : undefined}
+              : undefined}
           >
             {enabled ? (
               <>
@@ -176,7 +171,6 @@ function TwoFactorCard() {
                 label={t('settings.mfaEnable')}
                 variant="primary"
                 size="sm"
-                isDisabled={requiresDesktopLock}
                 onClick={() => setEnrollOpen(true)}
                 className="picsou-touch-hit"
               />
@@ -185,7 +179,7 @@ function TwoFactorCard() {
         </div>
       )}
 
-      <MfaEnrollDialog open={enrollOpen && !requiresDesktopLock} onOpenChange={setEnrollOpen} />
+      <MfaEnrollDialog open={enrollOpen} onOpenChange={setEnrollOpen} />
       <MfaDisableDialog open={disableOpen} onOpenChange={setDisableOpen} />
       <RecoveryCodesDialog open={regenerateOpen} onOpenChange={setRegenerateOpen} />
     </Card>

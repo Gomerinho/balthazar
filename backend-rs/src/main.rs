@@ -172,6 +172,7 @@ mod tests {
             ("JWT_SECRET", "0123456789abcdef0123456789abcdef"),
             ("CRYPTO_ENCRYPTION_KEY", "0123456789abcdef0123456789abcdef"),
             ("SERVER_PORT", "18081"),
+            ("DATABASE_URL", "sqlite::memory:"),
         ])
     }
 

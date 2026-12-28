@@ -14,7 +14,7 @@ body:
     id: version
     attributes:
       label: Picsou version
-      description: Release version, Docker image tag (for example `1.3.0` or `nightly`), or Desktop app version.
+      description: Release version or Docker image tag (for example `1.3.0` or `nightly`).
       placeholder: "1.3.0"
     validations:
       required: true
@@ -26,7 +26,6 @@ body:
       options:
         - Docker
         - Helm
-        - Desktop
         - Other
     validations:
       required: true

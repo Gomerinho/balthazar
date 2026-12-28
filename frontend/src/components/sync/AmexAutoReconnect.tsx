@@ -16,7 +16,7 @@ import { extractErrorMessage } from "@/lib/errors"
 
 /**
  * Opt-in "automatic reconnection" of the AMEX session. Shown on an install that reports
- * `autoReconnect` (server/Docker, never the desktop app), to a connected member or to one whose
+ * `autoReconnect` (one with the remote browser), to a connected member or to one whose
  * session lapsed but still holds a stored login (a relogin that needs a code or failed
  * temporarily keeps it), so the member can always opt out. The stored password is write-only:
  * the API never returns it, so the form always starts empty. Hiding the card unmounts the form,

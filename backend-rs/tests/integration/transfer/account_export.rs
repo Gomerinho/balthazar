@@ -79,7 +79,7 @@ async fn restore(app: &TestApp, member_id: i64) -> Value {
                 row["member_id"] = json!(member_id);
             }
         }
-        if app.state.db.is_sqlite() {
+        {
             for row in rows.as_array().unwrap() {
                 let obj = row.as_object().unwrap();
                 let cols: Vec<String> = obj.keys().map(|k| format!("\"{k}\"")).collect();
@@ -109,14 +109,6 @@ async fn restore(app: &TestApp, member_id: i64) -> Value {
                     .await
                     .unwrap_or_else(|e| panic!("restore {table}: {e}"));
             }
-        } else {
-            picsou::db::query(&format!(
-                "INSERT INTO \"{table}\" SELECT * FROM jsonb_populate_recordset(NULL::\"{table}\", $1)"
-            ))
-            .bind(&rows)
-            .execute(&app.state.db)
-            .await
-            .unwrap_or_else(|e| panic!("restore {table}: {e}"));
         }
         dump[table] = rows;
     }

@@ -1,5 +1,5 @@
 {{- if gt (float64 .Values.app.replicaCount) 1.0 }}
-{{- fail "app.replicaCount must be 0 or 1: Flyway, secret initialization and the ReadWriteOnce /data volume do not support multiple app replicas" }}
+{{- fail "app.replicaCount must be 0 or 1: the SQLite database, secret initialization and the ReadWriteOnce /data volume do not support multiple app replicas" }}
 {{- end }}
 {{- if and (not .Values.app.persistence.enabled) (not .Values.secrets.existingSecret) (not (and .Values.secrets.jwtSecret .Values.secrets.cryptoEncryptionKey)) }}
 {{- fail "app.persistence.enabled=false requires both secrets.jwtSecret and secrets.cryptoEncryptionKey, or secrets.existingSecret containing jwt-secret and crypto-encryption-key" }}
@@ -16,8 +16,8 @@ metadata:
     {{- include "picsou.componentLabels" (dict "ctx" $ "component" "app") | nindent 4 }}
 spec:
   replicas: {{ .Values.app.replicaCount }}
-  # Flyway migrations and the ReadWriteOnce /data volume rule out two app
-  # versions running at the same time.
+  # The SQLite database on the ReadWriteOnce /data volume rules out two app
+  # processes running at the same time.
   strategy:
     type: Recreate
   selector:

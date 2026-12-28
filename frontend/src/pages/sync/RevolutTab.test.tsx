@@ -75,7 +75,7 @@ describe('RevolutTab', () => {
 
   it('offers sign-in as the primary action, never a quick sync, to a connected member in remote-browser mode', async () => {
     apiGet.mockResolvedValue({
-      data: { connected: true, lastSyncedAt: '2026-11-21T12:00:00Z', webviewLoginSupported: true, remoteLogin: true },
+      data: { connected: true, lastSyncedAt: '2026-11-21T12:00:00Z', webviewLoginSupported: true },
     })
     renderTab()
 
@@ -88,7 +88,7 @@ describe('RevolutTab', () => {
 
   it('swaps the remote browser for the fetching state once signed in, while the accounts are read', async () => {
     apiGet.mockImplementation((url: string) => {
-      if (url === '/revolut/status') return Promise.resolve({ data: { ...DISCONNECTED, webviewLoginSupported: true, remoteLogin: true } })
+      if (url === '/revolut/status') return Promise.resolve({ data: { ...DISCONNECTED, webviewLoginSupported: true } })
       if (url === '/revolut/webview/status/rv-revo-3') return Promise.resolve({ data: { status: 'FETCHING' } })
       return Promise.reject(new Error(`unexpected ${url}`))
     })
@@ -133,7 +133,7 @@ describe('RevolutTab', () => {
     await waitFor(() => expect(screen.queryByLabelText('sync.remoteView.screen')).toBeNull())
   })
 
-  it('uses the 1-click native WebView flow on Desktop and cancels cleanly', async () => {
+  it('starts the sign-in and cancels cleanly', async () => {
     apiGet.mockResolvedValue({ data: { ...DISCONNECTED, webviewLoginSupported: true } })
     apiPost.mockImplementation((url: string) => {
       if (url === '/revolut/webview/start') return Promise.resolve({ data: { processId: 'wv-revo-1', status: 'WAITING_LOGIN' } })
@@ -156,7 +156,7 @@ describe('RevolutTab', () => {
     expect(await screen.findByText('sync.revolut.webview.connect')).toBeInTheDocument()
   })
 
-  it('polls WebView status on Desktop and auto-confirms discovered accounts', async () => {
+  it('polls the sign-in status and auto-confirms discovered accounts', async () => {
     let statusCalls = 0
     apiGet.mockImplementation((url: string) => {
       if (url === '/revolut/status') {
@@ -220,7 +220,7 @@ describe('RevolutTab', () => {
     expect(await screen.findByText('sync.revolut.syncSuccess')).toBeInTheDocument()
   })
 
-  it('returns to the WebView connect card after forgetting a connected Desktop session', async () => {
+  it('returns to the sign-in card after forgetting a connected session', async () => {
     let connected = true
     apiGet.mockImplementation((url: string) => {
       if (url === '/revolut/status') {
@@ -241,9 +241,7 @@ describe('RevolutTab', () => {
     })
 
     renderTab()
-    expect(await screen.findByText('sync.revolut.connected')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'sync.revolut.sync' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'sync.revolut.webview.reconnect' })).toBeInTheDocument()
+    await screen.findByRole('button', { name: 'sync.revolut.forget' })
 
     fireEvent.click(screen.getByRole('button', { name: 'sync.revolut.forget' }))
     expect(apiDelete).not.toHaveBeenCalled()
@@ -251,11 +249,8 @@ describe('RevolutTab', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'sync.revolut.forget' }))
 
     await waitFor(() => expect(apiDelete).toHaveBeenCalledWith('/revolut/session'))
-    await waitFor(() => expect(screen.queryByText('sync.revolut.connected')).toBeNull())
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'sync.revolut.forget' })).toBeNull())
     expect(screen.getByRole('button', { name: 'sync.revolut.webview.connect' })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'sync.revolut.sync' })).toBeNull()
-    expect(screen.queryByRole('button', { name: 'sync.revolut.webview.reconnect' })).toBeNull()
-    expect(screen.queryByRole('button', { name: 'sync.revolut.forget' })).toBeNull()
   })
 
   it('lets a connected remote-browser member forget the session even though no quick sync exists', async () => {
@@ -263,7 +258,7 @@ describe('RevolutTab', () => {
     apiGet.mockImplementation((url: string) => {
       if (url === '/revolut/status') {
         return Promise.resolve({
-          data: { connected, lastSyncedAt: null, webviewLoginSupported: true, remoteLogin: true },
+          data: { connected, lastSyncedAt: null, webviewLoginSupported: true },
         })
       }
       return Promise.reject(new Error(`unexpected ${url}`))
@@ -315,7 +310,7 @@ describe('RevolutTab', () => {
     })
 
     renderTab()
-    fireEvent.click(await screen.findByRole('button', { name: 'sync.revolut.webview.reconnect' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'sync.revolut.webview.connect' }))
     expect(await screen.findByText('sync.revolut.webview.waiting')).toBeInTheDocument()
 
     expect(
@@ -364,7 +359,7 @@ describe('RevolutTab', () => {
       })
 
     renderTab()
-    fireEvent.click(await screen.findByRole('button', { name: 'sync.revolut.webview.reconnect' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'sync.revolut.webview.connect' }))
 
     expect(await screen.findByText('sync.revolut.errors.authAttemptExpired')).toBeInTheDocument()
     expect(screen.queryByText('Revolut sign-in attempt expired')).toBeNull()
@@ -426,7 +421,7 @@ describe('RevolutTab', () => {
     })
 
     renderTab()
-    fireEvent.click(await screen.findByRole('button', { name: 'sync.revolut.webview.reconnect' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'sync.revolut.webview.connect' }))
 
     expect(
       await screen.findByText('sync.revolut.errors.sessionExpired', {}, { timeout: 5000 }),

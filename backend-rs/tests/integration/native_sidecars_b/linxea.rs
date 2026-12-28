@@ -943,6 +943,7 @@ async fn the_registry_serves_linxea_under_both_names() {
     let config = picsou::config::Config::load(&picsou::config::Env::from_map([
         ("JWT_SECRET", picsou::testing::JWT_SECRET),
         ("CRYPTO_ENCRYPTION_KEY", picsou::testing::CRYPTO_KEY),
+        ("DATABASE_URL", "sqlite::memory:"),
     ]))
     .expect("config");
     let registry = NativeSidecars::from_config(&config);

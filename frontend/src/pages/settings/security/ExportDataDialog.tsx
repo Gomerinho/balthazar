@@ -12,7 +12,6 @@ import { useMfaStatus } from '@/features/mfa/hooks'
 import { formatSsoApiError } from '@/features/sso/errors'
 import { useSignInMethods } from '@/features/sso/hooks'
 import { formatApiError, getErrorStatus } from '@/lib/errors'
-import { useAppStore } from '@/stores/app-store'
 import { ReauthPanel } from './ReauthPanel'
 import { SecurityDialog } from './SecurityDialog'
 import { CodeField, PasswordField } from '@/components/shared/AuthFields'
@@ -23,11 +22,6 @@ import { CodeField, PasswordField } from '@/components/shared/AuthFields'
  * balance snapshots (off by default — they can dwarf the rest of the
  * archive). A password-less account confirms through the IdP instead
  * (ReauthPanel), and the resulting proof cookie authorizes the export.
- * The desktop app without its password lock first asks for nothing: the
- * account it signs in itself has no password to type, and the backend
- * accepts the app's own window for it. Any other account is refused there,
- * and the dialog then asks for its credentials.
- *
  * On success the browser starts downloading a ZIP and the dialog closes.
  * Each opening starts from empty fields (SecurityDialog).
  */
@@ -62,9 +56,7 @@ function ExportDataForm({ resumed, close }: { resumed: boolean; close: () => voi
   const [reauthConfirmed, setReauthConfirmed] = useState(resumed)
   const [reauthExpired, setReauthExpired] = useState(false)
   const passwordless = signInMethods.data?.hasPassword === false
-  const desktopUnlocked = useAppStore((s) => s.desktopMode && !s.desktopLockEnabled)
-  const [windowRefused, setWindowRefused] = useState(false)
-  const asksCredentials = !passwordless && !(desktopUnlocked && !windowRefused)
+  const asksCredentials = !passwordless
   const usesCode = mfaStatus?.enabled === true
   const ready = !asksCredentials || (usesCode ? totpCode.length === 6 : password.length > 0)
   // The button is never greyed out: a press says under each field what is missing.
@@ -99,9 +91,6 @@ function ExportDataForm({ resumed, close }: { resumed: boolean; close: () => voi
         // The ZIP endpoint answers with a Blob, so only the status is readable: the proof expired.
         setReauthConfirmed(false)
         setReauthExpired(true)
-      } else if (status === 401 && !asksCredentials) {
-        // Not the account the app signs in itself: its password or code is asked after all.
-        setWindowRefused(true)
       } else if (status === 401) setError(t('settings.exportInvalidCredentials'))
       else if (status === 429) setError(t('settings.exportRateLimited'))
       else setError(formatApiError(err, t))

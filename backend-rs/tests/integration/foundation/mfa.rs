@@ -225,10 +225,11 @@ async fn a_second_factor_presented_twice_at_the_same_instant_is_accepted_once() 
     let app = TestApp::with_admin().await;
     let (secret, codes) = enroll(&app, &app.login_admin().await).await;
     app.clock.advance(Duration::from_secs(30));
-    let user = picsou::auth::users::find_primary_active(&app.state.db)
-        .await
-        .expect("read the admin")
-        .expect("the admin exists");
+    let user =
+        picsou::auth::users::find_by_username(&app.state.db, picsou::testing::ADMIN_USERNAME)
+            .await
+            .expect("read the admin")
+            .expect("the admin exists");
     let accepted = |a: bool, b: bool| usize::from(a) + usize::from(b);
 
     let totp = code(&app, &secret);
@@ -487,19 +488,6 @@ async fn regenerate_and_disable() {
 
 async fn install_abort_trigger(db: &picsou::db::Db, event: &str, table: &str, name: &str) {
     match db {
-        picsou::db::Db::Postgres(pool) => {
-            let fn_name = format!("{name}_fn");
-            sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
-                "CREATE OR REPLACE FUNCTION {fn_name}() RETURNS trigger AS $$ \
-                 BEGIN RAISE EXCEPTION 'injected failure'; END; \
-                 $$ LANGUAGE plpgsql; \
-                 CREATE TRIGGER {name} BEFORE {event} ON {table} \
-                 FOR EACH ROW EXECUTE FUNCTION {fn_name}();"
-            )))
-            .execute(pool)
-            .await
-            .expect("install pg trigger");
-        }
         picsou::db::Db::Sqlite(sq) => {
             let sql = format!(
                 "CREATE TRIGGER {name} BEFORE {event} ON {table} \
@@ -514,18 +502,8 @@ async fn install_abort_trigger(db: &picsou::db::Db, event: &str, table: &str, na
     }
 }
 
-async fn drop_trigger(db: &picsou::db::Db, table: &str, name: &str) {
+async fn drop_trigger(db: &picsou::db::Db, _table: &str, name: &str) {
     match db {
-        picsou::db::Db::Postgres(pool) => {
-            let fn_name = format!("{name}_fn");
-            sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
-                "DROP TRIGGER IF EXISTS {name} ON {table}; \
-                 DROP FUNCTION IF EXISTS {fn_name}();"
-            )))
-            .execute(pool)
-            .await
-            .expect("drop pg trigger");
-        }
         picsou::db::Db::Sqlite(sq) => {
             let sql = format!("DROP TRIGGER IF EXISTS {name};");
             sq.with_conn(move |conn| {

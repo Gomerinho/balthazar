@@ -225,6 +225,7 @@ async fn a_cleartext_sidecar_url_across_a_network_refuses_to_start() {
     let config = picsou::config::Config::load(&picsou::config::Env::from_map([
         ("JWT_SECRET", picsou::testing::JWT_SECRET),
         ("CRYPTO_ENCRYPTION_KEY", picsou::testing::CRYPTO_KEY),
+        ("DATABASE_URL", "sqlite::memory:"),
         ("BOURSE_DIRECT_AUTH_URL", "http://sidecar.example.com:8001"),
     ]))
     .expect("config");

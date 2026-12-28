@@ -6,7 +6,6 @@
 .env.*
 backend-rs/target/
 backend-rs/.cargo/
-desktop/
 frontend/node_modules/
 frontend/dist/
 frontend/.vite/

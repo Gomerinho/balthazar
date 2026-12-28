@@ -878,27 +878,19 @@ async fn a_category_corrected_by_hand_during_a_sync_is_kept() {
     .execute(&mut busy)
     .await
     .unwrap();
-    let sqlite = app.state.db.is_sqlite();
-    let corrected = tokio::sync::Notify::new();
     let (synced, by_hand, ()) = tokio::join!(
         sync(&app, &client),
         async {
             app.wait_for_blocked(1).await;
-            let response = client
+            client
                 .put(&path)
                 .json(&json!({"categoryId": gifts}))
                 .send()
-                .await;
-            corrected.notify_one();
-            response
+                .await
         },
         async {
-            if sqlite {
-                // One writer: the member's request waits for this one too.
-                tokio::time::sleep(Duration::from_millis(300)).await;
-            } else {
-                corrected.notified().await;
-            }
+            // One writer: the member's request waits for this one too.
+            tokio::time::sleep(Duration::from_millis(300)).await;
             busy.commit().await.unwrap();
         },
     );

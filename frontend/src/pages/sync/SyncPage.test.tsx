@@ -7,7 +7,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import en from '@/i18n/locales/en.json'
 import { LinkProvider } from '@astryxdesign/core/Link'
 import { RouterLink } from '@/components/layout/RouterLink'
-import { useAppStore } from '@/stores/app-store'
 
 const { translate, ibkrTabLoaded } = vi.hoisted(() => ({
   translate: { current: (key: string) => key },
@@ -203,48 +202,6 @@ describe('SyncPage back control', () => {
 
     renderAt({ pathname: '/sync', state: { from: '/settings?tab=sync' } })
     expect(backLink()).toHaveAttribute('href', '/settings?tab=sync')
-  })
-})
-
-describe('SyncPage inside the desktop app', () => {
-  const info = { app: { desktop: 'true', 'desktop-unavailable': 'louve-auth' } }
-  const answerInfo = () =>
-    vi
-      .spyOn(globalThis, 'fetch')
-      .mockResolvedValue(new Response(JSON.stringify(info), { status: 200 }))
-
-  afterEach(() => {
-    useAppStore.setState({ desktopMode: false })
-    vi.restoreAllMocks()
-  })
-
-  it('says a bank the app does not ship is unavailable instead of offering its login', async () => {
-    useAppStore.setState({ desktopMode: true })
-    answerInfo()
-
-    renderAt('/sync?tab=louve')
-
-    expect(await screen.findByText('desktop.unavailableDetail')).toBeInTheDocument()
-    expect(screen.queryByText('louve-panel')).not.toBeInTheDocument()
-  })
-
-  it('marks that bank in the list', async () => {
-    useAppStore.setState({ desktopMode: true })
-    answerInfo()
-
-    renderAt('/sync')
-
-    const row = screen.getByRole('link', { name: 'sync.louve.title' }).closest('li')!
-    expect(await within(row).findByText('desktop.unavailable')).toBeInTheDocument()
-  })
-
-  it('does not ask which banks are missing outside the desktop app', async () => {
-    const fetchSpy = answerInfo()
-
-    renderAt('/sync?tab=louve')
-
-    expect(await screen.findByText('louve-panel')).toBeInTheDocument()
-    expect(fetchSpy).not.toHaveBeenCalled()
   })
 })
 

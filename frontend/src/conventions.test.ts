@@ -82,7 +82,6 @@ describe('frontend conventions', () => {
   it('calls fetch() only in the lib or for the actuator probes that must bypass /api', () => {
     const allowed = new Set([
       'components/shared/ConnectionGuard.tsx', // /actuator/health: must answer while the API client is offline
-      'features/desktop/hooks.ts', // /actuator/info: outside /api, no auth, no interceptors
     ])
     expect(
       offending((file, content) => !file.startsWith('lib/') && !allowed.has(file) && callsFetch(content)),

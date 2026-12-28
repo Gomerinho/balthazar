@@ -248,21 +248,12 @@ async fn sidecar_url(state: &AppState, name: &str) -> String {
     configured
 }
 
-fn is_desktop_runtime(config: &crate::config::Config) -> bool {
-    config.desktop_mode || config.desktop.trim().eq_ignore_ascii_case("true")
-}
-
 /// Evaluates a sidecar `/health` JSON body against the expected shared Docker base image.
-/// Native Desktop WebView bridges answer `{"status": "ok", "webview": true}` instead of a
-/// Docker base image and are never flagged as `SIDECAR_OUTDATED`.
 fn health_issue(
     body: Option<&Value>,
     name: &'static str,
     expected: &'static str,
 ) -> Option<SidecarIssue> {
-    if body.and_then(|v| v.get("webview")).and_then(Value::as_bool) == Some(true) {
-        return None;
-    }
     let base = body
         .and_then(|v| {
             v.get("base")
@@ -362,13 +353,6 @@ pub async fn instance_status(
     } else {
         state.config.app_version.trim().to_owned()
     };
-    if is_desktop_runtime(&state.config) {
-        return Ok(axum::Json(InstanceStatusResponse {
-            current_version: current,
-            update: None,
-            issues: Vec::new(),
-        }));
-    }
     let (update, issues) = tokio::join!(
         tokio::time::timeout(OVERALL_DEADLINE, release_update(&state, &current)),
         tokio::time::timeout(OVERALL_DEADLINE, probe_in_use(&state)),
@@ -437,22 +421,5 @@ mod tests {
             );
         }
         assert!(parse_release(&json!({})).is_none());
-    }
-
-    #[test]
-    fn native_webview_health_is_never_flagged_as_outdated() {
-        let webview_ok = json!({ "status": "ok", "webview": true });
-        assert!(health_issue(Some(&webview_ok), "bnp-auth", BASE_CAMOUFOX).is_none());
-        assert!(health_issue(Some(&webview_ok), "amex-auth", BASE_PYTHON).is_none());
-        assert!(health_issue(Some(&webview_ok), "revolut-auth", BASE_PYTHON).is_none());
-
-        let docker_ok = json!({ "status": "ok", "base": "sidecar-camoufox" });
-        assert!(health_issue(Some(&docker_ok), "bnp-auth", BASE_CAMOUFOX).is_none());
-
-        let docker_old = json!({ "status": "ok" });
-        let issue = health_issue(Some(&docker_old), "bnp-auth", BASE_CAMOUFOX).unwrap();
-        assert_eq!(issue.sidecar, "bnp-auth");
-        assert!(matches!(issue.code, IssueCode::SidecarOutdated));
-        assert_eq!(issue.expected_base, Some(BASE_CAMOUFOX));
     }
 }

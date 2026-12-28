@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Single-quoted command strings are expanded by the shell inside the db container, on purpose.
+# Single-quoted command strings are expanded by the shell inside the container, on purpose.
 # shellcheck disable=SC2016
 set -Eeuo pipefail
 umask 077
@@ -62,28 +62,21 @@ exec 9>"$backup_dir/.deploy.lock"
 flock -n 9 || { echo 'Another deployment is already running for this backup directory.' >&2; exit 1; }
 
 work_dir=$(mktemp -d "$backup_dir/.deploy-XXXXXXXX")
-clone_db="picsou_deploy_$(od -An -N8 -tx1 /dev/urandom | tr -d '[:space:]')"
-clone_created=0
 backup_file=
 backup_complete=0
+restart_app=0
 compose_base=(docker compose --project-directory "$script_dir" -f "$compose_file" "${compose_flags[@]}")
 docker_compose() {
-    env -u POSTGRES_DB -u POSTGRES_USER -u POSTGRES_PASSWORD \
-        -u SPRING_DATASOURCE_URL -u SPRING_DATASOURCE_USERNAME -u SPRING_DATASOURCE_PASSWORD \
-        "${compose_base[@]}" "$@"
+    "${compose_base[@]}" "$@"
 }
 # Invoked through the EXIT trap: SC2329 (shellcheck >= 0.10) / SC2317 (older runners).
 # shellcheck disable=SC2317,SC2329
 cleanup() {
     local status=$?
     trap - EXIT INT TERM
-    if (( clone_created )); then
-        if ! docker_compose exec -T -e "DEPLOY_CLONE_DB=$clone_db" db sh -ceu \
-            'export PGPASSWORD="$POSTGRES_PASSWORD"; dropdb --if-exists --force --username="$POSTGRES_USER" "$DEPLOY_CLONE_DB"' \
-            >/dev/null 2>&1; then
-            echo 'Warning: temporary clone database cleanup failed.' >&2
-            (( status != 0 )) || status=1
-        fi
+    # Nothing has touched the live database yet: put the previous app back in service.
+    if (( restart_app )); then
+        docker_compose start app >/dev/null 2>&1 || echo 'Warning: the previous app did not restart.' >&2
     fi
     if [[ -n "$backup_file" ]] && (( ! backup_complete )); then
         rm -f -- "$backup_file"
@@ -101,48 +94,15 @@ single_container() {
 
 # Bind the run to the stack being upgraded. A forgotten -p or COMPOSE_PROJECT_NAME would
 # otherwise create, back up and migrate an empty database in another Compose project.
-existing_db=$(docker_compose ps -aq db)
 existing_app=$(docker_compose ps -aq app)
+running_app=$(docker_compose ps -q --status running app)
 running_proxy=$(docker_compose ps -q --status running proxy)
-if (( ! fresh )) && ! { single_container "$existing_db" && single_container "$existing_app"; }; then
-    echo 'No existing db and app container in the addressed Compose project.' >&2
+if (( ! fresh )) && ! single_container "$existing_app"; then
+    echo 'No existing app container in the addressed Compose project.' >&2
     echo 'Pass the production project name (-p or COMPOSE_PROJECT_NAME) and the same Compose flags,' >&2
     echo 'or put --fresh first for a first installation.' >&2
     exit 1
 fi
-
-# Start the database before reading its authoritative runtime configuration.
-docker_compose up -d --no-deps --no-recreate db
-db_container=$(docker_compose ps -q db)
-single_container "$db_container" || { echo 'Could not identify the running db container.' >&2; exit 1; }
-project_name=$(docker inspect --format '{{index .Config.Labels "com.docker.compose.project"}}' "$db_container")
-printf 'Compose project: %s; database container: %s\n' "$project_name" "$db_container"
-ready=0
-for _ in {1..30}; do
-    if docker_compose exec -T db pg_isready -q; then
-        ready=1
-        break
-    fi
-    sleep 2
-done
-(( ready )) || { echo 'Database did not become ready within 60 seconds.' >&2; exit 1; }
-
-if ! db_name=$(docker_compose exec -T db sh -ceu 'test -n "$POSTGRES_DB"; printf "%s" "$POSTGRES_DB"'); then
-    echo 'Could not read database name from the running database service.' >&2
-    exit 1
-fi
-if ! db_user=$(docker_compose exec -T db sh -ceu 'test -n "$POSTGRES_USER"; printf "%s" "$POSTGRES_USER"'); then
-    echo 'Could not read database user from the running database service.' >&2
-    exit 1
-fi
-if ! db_password=$(docker_compose exec -T db sh -ceu 'test -n "$POSTGRES_PASSWORD"; printf "%s" "$POSTGRES_PASSWORD"'); then
-    echo 'Could not read database password from the running database service.' >&2
-    exit 1
-fi
-[[ -n "$db_name" && -n "$db_user" && -n "$db_password" ]] || {
-    echo 'Database configuration from the running database service is incomplete.' >&2
-    exit 1
-}
 
 # Resolve mutable references once, then pin every later Compose invocation.
 if [[ ! "$image" =~ ^sha256:[0-9a-fA-F]{64}$ ]]; then
@@ -159,32 +119,46 @@ if ! docker image inspect "$candidate_image" >/dev/null 2>&1; then
     exit 1
 fi
 
-# Measure the database and the free space for the dump (host) and the restored clone (PGDATA).
-db_size_kib=$(docker_compose exec -T db sh -ceu \
-    'export PGPASSWORD="$POSTGRES_PASSWORD"; psql -At -v ON_ERROR_STOP=1 --username="$POSTGRES_USER" --dbname="$POSTGRES_DB" -c "SELECT pg_database_size(current_database()) / 1024"')
-db_free_kib=$(docker_compose exec -T db sh -ceu \
-    'df -Pk "${PGDATA:-/var/lib/postgresql/data}" | tail -n 1 | tr -s " " | cut -d " " -f 4')
+printf 'services:\n  data-permissions:\n    image: "%s"\n  app:\n    image: "%s"\n' \
+    "$candidate_image" "$candidate_image" > "$work_dir/override.yml"
+compose_pinned=(docker compose --project-directory "$script_dir" -f "$compose_file" "${compose_flags[@]}" -f "$work_dir/override.yml")
+docker_pinned() {
+    "${compose_pinned[@]}" "$@"
+}
+# A root shell of the candidate image on the /data volume.
+data_shell() {
+    docker_pinned run --pull never --rm --no-deps -T --entrypoint sh data-permissions -ceu "$1"
+}
+
+# A live WAL database cannot be copied safely: stop the app before reading its files.
+if [[ -n "$running_app" ]]; then
+    restart_app=1
+    docker_compose stop app
+fi
+
+database_kib=$(data_shell 'if [ -f /data/picsou.db ]; then du -ck /data/picsou.db* | tail -n 1 | cut -f 1; else echo 0; fi')
+[[ "$database_kib" =~ ^[0-9]+$ ]] || { echo 'Could not measure the database size.' >&2; exit 1; }
+if (( ! fresh && database_kib == 0 )); then
+    echo 'No /data/picsou.db in the addressed project volume: nothing to upgrade.' >&2
+    exit 1
+fi
 host_free_kib=$(df -Pk -- "$backup_dir" | tail -n 1 | tr -s ' ' | cut -d ' ' -f 4)
-for value in "$db_size_kib" "$db_free_kib" "$host_free_kib"; do
-    [[ "$value" =~ ^[0-9]+$ ]] || { echo 'Could not measure database size or free disk space.' >&2; exit 1; }
-done
-# Require twice the database size plus 256 MiB on each side: migrations rewrite tables and
-# write WAL in the clone, and a dump is not guaranteed to be smaller than the database.
-required_kib=$(( db_size_kib * 2 + 262144 ))
-if (( host_free_kib < required_kib || db_free_kib < required_kib )); then
-    printf 'Not enough free disk space: database %d MiB, %d MiB required on each side, free %d MiB for the backup, %d MiB for the clone.\n' \
-        $(( db_size_kib / 1024 )) $(( required_kib / 1024 )) $(( host_free_kib / 1024 )) $(( db_free_kib / 1024 )) >&2
+required_kib=$(( database_kib + 262144 ))
+if (( host_free_kib < required_kib )); then
+    printf 'Not enough free disk space for the backup: %d MiB required, %d MiB free.\n' \
+        $(( required_kib / 1024 )) $(( host_free_kib / 1024 )) >&2
     exit 1
 fi
 
 stamp=$(date -u +%Y%m%dT%H%M%SZ)
-backup_file="$backup_dir/picsou-${stamp}-$$.dump"
-docker_compose exec -T db sh -ceu \
-    'export PGPASSWORD="$POSTGRES_PASSWORD"; exec pg_dump --format=custom --no-owner --no-privileges --username="$POSTGRES_USER" --dbname="$POSTGRES_DB"' \
-    > "$backup_file"
-chmod 0600 "$backup_file"
-backup_complete=1
-printf 'Backup retained: %s\n' "$backup_file"
+if (( database_kib > 0 )); then
+    backup_file="$backup_dir/picsou-${stamp}-$$.tar"
+    data_shell 'cd /data && exec tar -cf - picsou.db*' > "$backup_file"
+    chmod 0600 "$backup_file"
+    tar -tf "$backup_file" >/dev/null
+    backup_complete=1
+    printf 'Backup retained: %s\n' "$backup_file"
+fi
 
 # Record the rollback input before anything changes.
 if single_container "$existing_app"; then
@@ -195,57 +169,20 @@ if single_container "$existing_app"; then
     printf 'Previous app image: %s\n' "$previous_image"
 fi
 
-# Emit literal YAML scalars. JSON strings are valid YAML; doubling dollars
-# prevents Compose interpolation while preserving the actual database password.
-write_override() {
-    local database=$1
-    DEPLOY_DB_VALUE="$database" DEPLOY_USER_VALUE="$db_user" \
-        DEPLOY_PASSWORD_VALUE="$db_password" DEPLOY_IMAGE_VALUE="$candidate_image" \
-        OVERRIDE_PATH="$work_dir/override.yml" python3 -c 'import json, os
+# Rehearse against a disposable copy, inside a container that is removed afterwards.
+if (( database_kib > 0 )); then
+    data_shell 'mkdir /tmp/rehearsal && cp /data/picsou.db* /tmp/rehearsal/
+export DATABASE_URL=sqlite:///tmp/rehearsal/picsou.db
+picsou migrate && picsou verify'
+fi
 
-def scalar(name):
-    return json.dumps(os.environ[name].replace("$", "$$"))
-
-with open(os.environ["OVERRIDE_PATH"], "w", encoding="utf-8") as out:
-    out.write("services:\n  data-permissions:\n    image: " + scalar("DEPLOY_IMAGE_VALUE") + "\n")
-    out.write("  app:\n    image: " + scalar("DEPLOY_IMAGE_VALUE") + "\n    environment:\n")
-    out.write("      SPRING_DATASOURCE_URL: " + json.dumps("jdbc:postgresql://db:5432/" + os.environ["DEPLOY_DB_VALUE"].replace("$", "$$") + "?sslmode=prefer") + "\n")
-    out.write("      SPRING_DATASOURCE_USERNAME: " + scalar("DEPLOY_USER_VALUE") + "\n")
-    out.write("      SPRING_DATASOURCE_PASSWORD: " + scalar("DEPLOY_PASSWORD_VALUE") + "\n")
-    out.write("      POSTGRES_PASSWORD: " + scalar("DEPLOY_PASSWORD_VALUE") + "\n")'
-    chmod 0600 "$work_dir/override.yml"
-}
-write_override "$db_name"
-compose_pinned=(docker compose --project-directory "$script_dir" -f "$compose_file" "${compose_flags[@]}" -f "$work_dir/override.yml")
-docker_pinned() {
-    env -u POSTGRES_DB -u POSTGRES_USER -u POSTGRES_PASSWORD \
-        -u SPRING_DATASOURCE_URL -u SPRING_DATASOURCE_USERNAME -u SPRING_DATASOURCE_PASSWORD \
-        "${compose_pinned[@]}" "$@"
-}
-run_migration_cli() {
-    local operation=$1
-    docker_pinned run --pull never --rm --no-deps --entrypoint picsou app "$operation"
-}
-
-# Rehearse against a disposable clone restored from the complete custom dump.
-docker_compose exec -T -e "DEPLOY_CLONE_DB=$clone_db" db sh -ceu \
-    'export PGPASSWORD="$POSTGRES_PASSWORD"; createdb --username="$POSTGRES_USER" --template=template0 "$DEPLOY_CLONE_DB"'
-clone_created=1
-docker_compose exec -T -e "DEPLOY_CLONE_DB=$clone_db" db sh -ceu \
-    'export PGPASSWORD="$POSTGRES_PASSWORD"; exec pg_restore --exit-on-error --no-owner --no-privileges --username="$POSTGRES_USER" --dbname="$DEPLOY_CLONE_DB"' \
-    < "$backup_file"
-write_override "$clone_db"
-run_migration_cli migrate
-run_migration_cli verify
-
-# Change the live schema only after clone rehearsal succeeds.
-write_override "$db_name"
-run_migration_cli migrate
-run_migration_cli verify
-
-# The app runs as uid 1000 and `up --no-deps` skips the data-permissions service, so hand /data
-# over to it here, with the candidate image, before the app is recreated.
+# Change the live database only after the rehearsal succeeds. The app runs as uid 1000 and
+# `run --no-deps` skips the data-permissions service, so hand /data over to it first.
+restart_app=0
 docker_pinned run --pull never --rm --no-deps data-permissions
+for operation in migrate verify; do
+    docker_pinned run --pull never --rm --no-deps --entrypoint picsou app "$operation"
+done
 
 docker_pinned up -d --no-deps --pull never --no-build app
 

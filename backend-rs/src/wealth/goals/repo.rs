@@ -43,7 +43,7 @@ struct GoalRow {
     id: i64,
     member_id: i64,
     name: String,
-    #[sqlx(rename = "type")]
+    #[db(rename = "type")]
     goal_type: String,
     target_amount: Option<Decimal>,
     deadline: Option<NaiveDate>,

@@ -2,7 +2,6 @@ import '@testing-library/jest-dom/vitest'
 import { render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation, type InitialEntry } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { useAppStore } from '@/stores/app-store'
 
 vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => undefined, removeItem: () => undefined })
 
@@ -26,7 +25,6 @@ function renderAt(entry: InitialEntry) {
 
 describe('AdminPage, now an address of Settings', () => {
   beforeEach(() => {
-    useAppStore.setState({ desktopMode: false, advancedMode: false })
   })
 
   it('sends each former tab to the Settings section it became', () => {
@@ -42,14 +40,5 @@ describe('AdminPage, now an address of Settings', () => {
   it('keeps where Back returns to, from the page that linked here', () => {
     renderAt({ pathname: '/admin', search: '?tab=ai', state: { from: '/budget/categorize' } })
     expect(screen.getByTestId('landing')).toHaveTextContent('/settings?tab=ai from /budget/categorize')
-  })
-
-  // Administration's sections wait for advanced mode in the desktop app: a link here asked for them.
-  it('turns advanced mode on in the desktop app before it redirects', () => {
-    useAppStore.setState({ desktopMode: true, advancedMode: false })
-    renderAt('/admin?tab=integrations')
-
-    expect(useAppStore.getState().advancedMode).toBe(true)
-    expect(screen.getByTestId('landing')).toHaveTextContent('/settings?tab=integrations')
   })
 })

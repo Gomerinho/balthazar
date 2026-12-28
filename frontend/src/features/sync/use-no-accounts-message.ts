@@ -1,4 +1,3 @@
-import { selectIsAdvancedMode, useAppStore } from '@/stores/app-store'
 import { useAuthStore } from '@/stores/auth-store'
 
 export type NoAccountsMessageKey = 'sync.banks.noAccountsError' | 'sync.banks.noAccountsShort'
@@ -12,6 +11,5 @@ export type NoAccountsMessageKey = 'sync.banks.noAccountsError' | 'sync.banks.no
  */
 export function useNoAccountsMessageKey(): NoAccountsMessageKey {
   const isAdmin = useAuthStore((s) => s.user?.role) === 'ADMIN'
-  const isAdvancedMode = useAppStore(selectIsAdvancedMode)
-  return isAdmin && isAdvancedMode ? 'sync.banks.noAccountsError' : 'sync.banks.noAccountsShort'
+  return isAdmin ? 'sync.banks.noAccountsError' : 'sync.banks.noAccountsShort'
 }

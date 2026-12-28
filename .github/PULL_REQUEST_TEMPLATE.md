@@ -19,7 +19,7 @@
 
 <!-- Bank connectors only, delete it otherwise. By you or any customer of the bank (CONTRIBUTING.md, rule 9). Answer "yes", "no" or "not tried". Never an amount, a date, a name, an account number, a log or a screenshot. If nobody could run it, write only that. -->
 
-- Commit, and Docker or desktop:
+- Commit, and Docker or Helm:
 - Sign-in works, second factor included:
 - Every account is there, with the balance the bank shows:
 - The latest transactions or positions match the bank's site:

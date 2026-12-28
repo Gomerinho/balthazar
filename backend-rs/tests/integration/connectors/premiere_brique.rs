@@ -1515,15 +1515,10 @@ async fn a_renewal_survives_rollback_of_the_account_write() {
     let db = &app.state.db;
     // Force a rollback after the accounts were written, in the same transaction
     // as the SUCCESS transition. A replacement cookie is already valid by then.
-    db.execute_batch(if db.is_sqlite() {
+    db.execute_batch(
         "CREATE TRIGGER refuse_commit BEFORE UPDATE ON sidecar_session \
-         WHEN NEW.sync_status = 'SUCCESS' BEGIN SELECT RAISE(ABORT, 'commit failed'); END;"
-    } else {
-        "CREATE FUNCTION refuse_commit() RETURNS trigger LANGUAGE plpgsql AS \
-         $$ BEGIN RAISE EXCEPTION 'commit failed'; END $$; \
-         CREATE TRIGGER refuse_commit BEFORE UPDATE ON sidecar_session \
-         FOR EACH ROW WHEN (NEW.sync_status = 'SUCCESS') EXECUTE FUNCTION refuse_commit();"
-    })
+         WHEN NEW.sync_status = 'SUCCESS' BEGIN SELECT RAISE(ABORT, 'commit failed'); END;",
+    )
     .await
     .unwrap();
     let mut body = snapshot(vec![], "41", None);
@@ -1536,13 +1531,9 @@ async fn a_renewal_survives_rollback_of_the_account_write() {
         super::support::count(&app, "SELECT count(*) FROM account").await,
         0
     );
-    db.execute_batch(if db.is_sqlite() {
-        "DROP TRIGGER refuse_commit"
-    } else {
-        "DROP TRIGGER refuse_commit ON sidecar_session"
-    })
-    .await
-    .unwrap();
+    db.execute_batch("DROP TRIGGER refuse_commit")
+        .await
+        .unwrap();
     sidecar.reset().await;
     answer(&sidecar, "/portfolio", snapshot(vec![], "42", None)).await;
     assert_eq!(sync(&app, &client).await["syncStatus"], "SUCCESS");

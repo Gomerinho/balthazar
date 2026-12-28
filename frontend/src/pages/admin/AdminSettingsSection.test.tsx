@@ -1,7 +1,6 @@
 import '@testing-library/jest-dom/vitest'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { useAppStore } from '@/stores/app-store'
 
 vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => undefined, removeItem: () => undefined })
 
@@ -24,7 +23,6 @@ const SETTINGS = { security: {}, enableBanking: {}, ai: {}, telemetry: {}, syncS
 
 describe('AdminSettingsSection', () => {
   beforeEach(() => {
-    useAppStore.setState({ desktopMode: false, advancedMode: false })
     hooks.useAdminSettings.mockReturnValue({ data: SETTINGS, isLoading: false, isError: false, refetch: vi.fn() })
   })
 
@@ -46,14 +44,6 @@ describe('AdminSettingsSection', () => {
     rerender(<AdminSettingsSection section="diagnostics" />)
     expect(screen.getByText('bank calls')).toBeInTheDocument()
     expect(screen.getByText('telemetry')).toBeInTheDocument()
-  })
-
-  it('leaves the sign-in policy out of the desktop app, which has one member', () => {
-    useAppStore.setState({ desktopMode: true, advancedMode: true })
-    render(<AdminSettingsSection section="members" />)
-
-    expect(screen.getByText('members')).toBeInTheDocument()
-    expect(screen.queryByText('sign-in policy')).not.toBeInTheDocument()
   })
 
   it('offers a retry when the settings fail to load', () => {

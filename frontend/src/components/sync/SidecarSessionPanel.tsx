@@ -137,7 +137,7 @@ export interface SidecarSessionPanelProps {
    */
   successSummary?: ReactNode
   /**
-   * Picsou Desktop native OS WebView login actions. Activated only when the backend
+   * Remote-browser login actions. Activated only when the backend
    * advertises `status.webviewLoginSupported === true`.
    */
   webview?: SidecarWebviewActions

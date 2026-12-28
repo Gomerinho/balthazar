@@ -20,7 +20,6 @@ import {
 } from "@/features/sync/hooks"
 import { extractTypedErrorCode } from "@/lib/connector-report"
 import { useSidecarErrors, formatCountdown, isLostRequest } from "@/features/sync/sidecar-errors"
-import { useAppStore } from "@/stores/app-store"
 
 /**
  * `KEYPAD` shows the bank's virtual keypad in place of the form: the user reads
@@ -78,7 +77,6 @@ interface LbpPanelProps {
 
 export function LbpPanel({ onConnected }: LbpPanelProps = {}) {
   const { t } = useTranslation()
-  const desktopMode = useAppStore((s) => s.desktopMode)
   const [authState, setAuthState] = useState<AuthState>("IDLE")
   // `null` means untouched: fall back to the remembered identifier, if any.
   const [customerId, setCustomerId] = useState<string | null>(null)
@@ -438,7 +436,7 @@ export function LbpPanel({ onConnected }: LbpPanelProps = {}) {
           <CheckboxInput
             id="lbp-remember-identifier"
             label={t("sync.lbp.rememberIdentifier")}
-            description={desktopMode ? t("sync.lbp.rememberIdentifierHintDesktop") : t("sync.lbp.rememberIdentifierHint")}
+            description={t("sync.lbp.rememberIdentifierHint")}
             value={rememberValue}
             onChange={setRememberIdentifier}
           />

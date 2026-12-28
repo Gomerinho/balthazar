@@ -12,9 +12,6 @@ no workflow file.
                                run; $FILES lists the paths the `sidecar` filter matched.
                                $DRAFT is 'true' on a draft pull request, which drops the
                                DRAFT_SKIPPED jobs and the sidecar matrix.
-  sidecars.py --desktop        the desktop app's runtime pins, read from the Docker files
-                               (PostgreSQL major, Python, Playwright) and the sidecar list
-                               with a `desktop` flag. Nothing is copied, so nothing drifts.
 """
 
 import json
@@ -89,52 +86,15 @@ def select(every, files):
     ]
 
 
-# Camoufox sidecars need a headful browser (Xvfb in Docker): not in the desktop app v1.
-DESKTOP_EXCLUDED_BASES = {"camoufox"}
-# amex-auth and revolut-auth are on the python base but need Firefox, Xvnc and POSIX process groups.
-# The desktop app serves AMEX and Revolut natively through its WebView bridge
-# (`webview_bank::PROVIDED_SERVICES`), so it never bundles or runs these sidecars, and the macOS and
-# Windows runs skip them.
-DESKTOP_EXCLUDED_SERVICES = {"amex-auth", "revolut-auth"}
-
-
-def desktop_served(sidecar):
-    return sidecar["base"] not in DESKTOP_EXCLUDED_BASES and sidecar["service"] not in DESKTOP_EXCLUDED_SERVICES
-
-
-def _pin(path, pattern):
-    match = re.search(pattern, (ROOT / path).read_text(encoding="utf-8"))
-    if not match:
-        sys.exit(f"{path} no longer matches {pattern}: update sidecars.py --desktop")
-    return match.group(1)
-
-
-def desktop_manifest():
-    """What the desktop build bundles, so it follows the Docker release without a copy."""
-    return {
-        "postgres": _pin("docker/docker-compose.yml", r"(?m)^    image: postgres:(\d+)\b"),
-        "python": _pin("services/base/Dockerfile", r"(?m)^FROM python:(\d+\.\d+)-\S+ AS python$"),
-        "playwright": _pin("services/base/requirements-chromium.txt", r"(?m)^playwright==(\S+)$"),
-        "sidecars": [
-            {"service": s["service"], "base": s["base"], "desktop": desktop_served(s)}
-            for s in inventory()
-        ],
-    }
-
-
-# The slow jobs a draft pull request skips: image builds, browsers, and the macOS and
-# Windows runners. Marking the draft ready for review starts the full run.
+# The slow jobs a draft pull request skips: image builds and browsers. Marking the draft ready for review starts the full run.
 DRAFT_SKIPPED = {
-    "compose-sidecar-build", "desktop", "desktop-macos", "desktop-windows", "e2e",
-    "release-deployment", "sidecar",
+    "compose-sidecar-build", "e2e", "release-deployment", "sidecar",
 }
 
 
 def main(args):
     if not args:
         print(json.dumps(inventory()))
-    elif args == ["--desktop"]:
-        print(json.dumps(desktop_manifest()))
     elif args == ["--publish"]:
         print(json.dumps(publish_matrix(os.environ["GITHUB_REPOSITORY"])))
     elif args == ["--select"]:

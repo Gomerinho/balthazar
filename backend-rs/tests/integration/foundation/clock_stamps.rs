@@ -87,10 +87,11 @@ async fn mfa_enrollment_and_use_stamp_the_app_clock() {
     );
 
     app.clock.advance(Duration::from_secs(30));
-    let user = picsou::auth::users::find_primary_active(&app.state.db)
-        .await
-        .unwrap()
-        .unwrap();
+    let user =
+        picsou::auth::users::find_by_username(&app.state.db, picsou::testing::ADMIN_USERNAME)
+            .await
+            .unwrap()
+            .unwrap();
     let next = picsou::setup_auth::mfa::current_code(&app.state, &secret).unwrap();
     assert!(
         picsou::setup_auth::mfa::verify_totp(&app.state, &user, &next)

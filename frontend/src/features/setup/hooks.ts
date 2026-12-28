@@ -1,16 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { useQuery, useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query'
+import { useQuery, useMutation } from '@tanstack/react-query'
 import { useInvalidatingMutation } from '@/hooks/use-invalidating-mutation'
-import { SESSION_PROBE_KEY } from '@/lib/constants'
 import { useAppStore } from '@/stores/app-store'
-import { useAuthStore } from '@/stores/auth-store'
 import { setupApi } from './api'
 import { waitForArchiveImport, type ArchiveImportOutcome } from './archive-import'
 import type {
   AcknowledgedIntegration,
   ArchiveImportAccepted,
   ArchiveImportStatus,
-  DesktopQuickStartRequest,
   EnableBankingConfigRequest,
   EnableBankingImportRequest,
   SetupAdminRequest,
@@ -21,35 +18,9 @@ export const SETUP_STATUS_KEY = ['setup', 'status'] as const
 
 export const SETUP_STATUS_STALE_TIME = 5_000
 
-export async function fetchSetupStatus(queryClient?: QueryClient) {
-  const wasDesktopMode = useAppStore.getState().desktopMode
+export async function fetchSetupStatus() {
   const status = await setupApi.getStatus()
-  const app = useAppStore.getState()
-  if (status.referenceCurrency) app.setReferenceCurrency(status.referenceCurrency)
-  app.setDesktopStatus(
-    Boolean(status.desktopMode),
-    Boolean(status.desktopLockEnabled),
-    Boolean(status.legacyPostgresDetected),
-  )
-  // If setup/status previously failed while a parallel session-probe cached a 401 before
-  // desktopMode was known, clear or invalidate that stale error once on first Desktop
-  // discovery so an unlocked Desktop session reaches autologin instead of sticking on /login.
-  if (
-    queryClient &&
-    !wasDesktopMode &&
-    status.desktopMode &&
-    !status.desktopLockEnabled &&
-    !status.needsSetup &&
-    !useAuthStore.getState().isAuthenticated &&
-    queryClient.getQueryState(SESSION_PROBE_KEY)?.status === 'error'
-  ) {
-    const query = queryClient.getQueryCache().find({ queryKey: SESSION_PROBE_KEY, exact: true })
-    if (query && query.getObserversCount() > 0) {
-      void queryClient.invalidateQueries({ queryKey: SESSION_PROBE_KEY, exact: true })
-    } else {
-      queryClient.removeQueries({ queryKey: SESSION_PROBE_KEY, exact: true })
-    }
-  }
+  if (status.referenceCurrency) useAppStore.getState().setReferenceCurrency(status.referenceCurrency)
   return status
 }
 
@@ -59,10 +30,9 @@ export async function fetchSetupStatus(queryClient?: QueryClient) {
  * before the user can re-submit.
  */
 export function useSetupStatus(enabled = true) {
-  const queryClient = useQueryClient()
   return useQuery({
     queryKey: SETUP_STATUS_KEY,
-    queryFn: () => fetchSetupStatus(queryClient),
+    queryFn: fetchSetupStatus,
     enabled,
     staleTime: SETUP_STATUS_STALE_TIME,
     retry: (failureCount, error) => {
@@ -142,18 +112,6 @@ export function useCompleteSetup() {
     mutationFn: () => setupApi.complete(),
     invalidates: [SETUP_STATUS_KEY],
     awaitRefresh: true,
-  })
-}
-
-export function useDesktopQuickStart() {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: (body: DesktopQuickStartRequest) => setupApi.desktopQuickStart(body),
-    onSuccess: async (user) => {
-      useAuthStore.getState().login(user)
-      useAppStore.getState().setDesktopStatus(true, false)
-      await queryClient.invalidateQueries({ queryKey: SETUP_STATUS_KEY })
-    },
   })
 }
 

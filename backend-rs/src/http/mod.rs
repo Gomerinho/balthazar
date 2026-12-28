@@ -63,152 +63,6 @@ fn header_str(headers: &HeaderMap, name: header::HeaderName) -> Option<&str> {
     headers.get(name).and_then(|v| v.to_str().ok())
 }
 
-/// Validates a `Host` header (or HTTP/2 `:authority`) for Desktop Mode to block DNS rebinding.
-///
-/// Only `127.0.0.1`, `localhost`, or `[::1]` are accepted; when `expected_port != 0`, the effective
-/// port (explicit `:port`, or 80 when omitted) must match `expected_port`.
-pub fn is_allowed_desktop_host(raw: &str, expected_port: u16) -> bool {
-    if raw.is_empty()
-        || raw.bytes().any(|b| {
-            b.is_ascii_control()
-                || b.is_ascii_whitespace()
-                || matches!(b, b'@' | b'/' | b'?' | b'#')
-        })
-    {
-        return false;
-    }
-    let (host, port_str) = if let Some(rest) = raw.strip_prefix('[') {
-        let Some((inner, after)) = rest.split_once(']') else {
-            return false;
-        };
-        if inner != "::1" {
-            return false;
-        }
-        if after.is_empty() {
-            ("[::1]", None)
-        } else if let Some(port) = after.strip_prefix(':') {
-            ("[::1]", Some(port))
-        } else {
-            return false;
-        }
-    } else if let Some((h, p)) = raw.split_once(':') {
-        // Reject unbracketed IPv6 or extra colons.
-        if p.contains(':') {
-            return false;
-        }
-        (h, Some(p))
-    } else {
-        (raw, None)
-    };
-
-    let host_ok = host == "127.0.0.1" || host == "[::1]" || host.eq_ignore_ascii_case("localhost");
-    if !host_ok {
-        return false;
-    }
-
-    let parsed_port = match port_str {
-        None => None,
-        Some(p) => {
-            if p.is_empty()
-                || p.len() > 5
-                || p.starts_with('0')
-                || !p.bytes().all(|b| b.is_ascii_digit())
-            {
-                return false;
-            }
-            let Ok(num) = p.parse::<u16>() else {
-                return false;
-            };
-            if num == 0 {
-                return false;
-            }
-            Some(num)
-        }
-    };
-
-    if expected_port != 0 {
-        parsed_port.unwrap_or(80) == expected_port
-    } else {
-        true
-    }
-}
-
-/// Global Desktop Mode Host allowlist middleware (runs on every request before routing).
-async fn desktop_host_guard(
-    State(state): State<AppState>,
-    request: Request,
-    next: Next,
-) -> Response {
-    if !state.config.desktop_mode {
-        return next.run(request).await;
-    }
-    let mut host_headers = request.headers().get_all(header::HOST).iter();
-    let candidate = match (host_headers.next(), host_headers.next()) {
-        (Some(val), None) => val.to_str().ok(),
-        (Some(_), Some(_)) => None,
-        (None, _) => request.uri().authority().map(http::uri::Authority::as_str),
-    };
-    if !candidate.is_some_and(|h| is_allowed_desktop_host(h, state.config.server_port)) {
-        return Problem::with_detail(
-            StatusCode::FORBIDDEN,
-            "Host header is not allowed in Desktop Mode.",
-        )
-        .into_response();
-    }
-    next.run(request).await
-}
-
-fn is_setup_path(path: &str) -> bool {
-    path.starts_with("/api/setup/") || path == "/api/setup"
-}
-
-/// Desktop Mode guard for setup mutations: every state-changing request under `/api/setup/`
-/// requires a loopback peer and client IP plus a valid Desktop session gate. `GET /api/setup/status`
-/// stays open.
-async fn desktop_setup_guard(
-    State(state): State<AppState>,
-    request: Request,
-    next: Next,
-) -> Response {
-    if !state.config.desktop_mode {
-        return next.run(request).await;
-    }
-    let state_changing = matches!(
-        *request.method(),
-        Method::POST | Method::PUT | Method::PATCH | Method::DELETE
-    );
-    if !state_changing {
-        return next.run(request).await;
-    }
-    let path = decoded_path(request.uri().path());
-    if !is_setup_path(&path) {
-        return next.run(request).await;
-    }
-    let peer_loopback = request
-        .extensions()
-        .get::<client_ip::PeerIp>()
-        .is_some_and(client_ip::PeerIp::is_loopback);
-    let client_loopback = request
-        .extensions()
-        .get::<client_ip::ClientIp>()
-        .is_some_and(client_ip::ClientIp::is_loopback);
-    if !peer_loopback || !client_loopback {
-        return Problem::with_detail(
-            StatusCode::FORBIDDEN,
-            "Desktop endpoints are restricted to local loopback connections.",
-        )
-        .into_response();
-    }
-    if !crate::setup_auth::desktop::has_valid_desktop_gate(request.headers(), &state) {
-        return Problem::with_detail(
-            StatusCode::FORBIDDEN,
-            "Desktop session authorization required.",
-        )
-        .into_response();
-    }
-    next.run(request).await
-}
-
 /// Wraps `Limited` so `anonymous_body_limit` can tell when a streaming body tripped the 1 MiB
 /// cap even if the inner extractor turned the body error into a 400.
 struct TrackedLimited {
@@ -487,27 +341,20 @@ const CREDENTIAL_COOKIES: &[&str] = &[
     cookies::REFRESH,
     cookies::MFA_CHALLENGE,
     cookies::PERSISTENT,
-    crate::setup_auth::desktop::DESKTOP_GATE_COOKIE,
 ];
 
-fn is_desktop_ambient_endpoint(path: &str) -> bool {
-    path == "/api/auth/desktop-autologin" || is_setup_path(path)
-}
-
 /// CrossSiteCookieRequestMatcher: a state-changing, cookie-authenticated request from another
-/// origin is refused, unless that origin is on the CORS allow-list. In Desktop Mode, the
-/// loopback auto-login and quick-start endpoints are also guarded even without credential cookies.
+/// origin is refused, unless that origin is on the CORS allow-list.
 async fn cross_site_guard(State(state): State<AppState>, request: Request, next: Next) -> Response {
     let state_changing = matches!(
         *request.method(),
         Method::POST | Method::PUT | Method::PATCH | Method::DELETE
     );
     let path = decoded_path(request.uri().path());
-    let desktop_ambient = state.config.desktop_mode && is_desktop_ambient_endpoint(&path);
     let has_credential_cookie = CREDENTIAL_COOKIES
         .iter()
         .any(|c| cookies::read(request.headers(), c).is_some());
-    if !state_changing || (!has_credential_cookie && !desktop_ambient) {
+    if !state_changing || !has_credential_cookie {
         return next.run(request).await;
     }
     let sec_fetch_site = header_str(
@@ -526,27 +373,21 @@ async fn cross_site_guard(State(state): State<AppState>, request: Request, next:
             (None, _) => false,
         }
     };
-    let cross = if desktop_ambient {
-        sec_fetch_cross || origin_cross
-    } else if sec_fetch_site.is_some() {
+    let cross = if sec_fetch_site.is_some() {
         sec_fetch_cross
     } else {
         origin_cross
     };
     if cross {
-        let allow_listed = if desktop_ambient {
-            false
-        } else {
-            match header_str(request.headers(), header::ORIGIN) {
-                // /oauth2 as well: a frontend served from an allow-listed origin posts its SSO
-                // start, its SSO callback and the consent form there.
-                Some(origin) if path.starts_with("/api/") || path.starts_with("/oauth2/") => {
-                    cors_origins(&state)
-                        .await
-                        .is_some_and(|list| origin_allowed(&list, origin))
-                }
-                _ => false,
+        let allow_listed = match header_str(request.headers(), header::ORIGIN) {
+            // /oauth2 as well: a frontend served from an allow-listed origin posts its SSO
+            // start, its SSO callback and the consent form there.
+            Some(origin) if path.starts_with("/api/") || path.starts_with("/oauth2/") => {
+                cors_origins(&state)
+                    .await
+                    .is_some_and(|list| origin_allowed(&list, origin))
             }
+            _ => false,
         };
         if !allow_listed {
             return raw::response(StatusCode::FORBIDDEN, raw::CROSS_SITE);
@@ -569,7 +410,6 @@ const SECURITY_CHAIN_ENDPOINTS: &[&str] = &[
 fn allowed_during_setup(path: &str) -> bool {
     path.starts_with("/api/setup/")
         || path == "/api/setup"
-        || path == "/api/auth/desktop-bootstrap"
         || path.starts_with("/oauth2/sso/")
         || SECURITY_CHAIN_ENDPOINTS.contains(&path)
         || matches!(
@@ -705,8 +545,6 @@ pub fn build(routes: crate::routes::Routes, state: AppState) -> Router {
         .layer(from_fn(catch_panics))
         .layer(from_fn_with_state(state.clone(), cors))
         .layer(from_fn(anonymous_body_limit))
-        .layer(from_fn_with_state(state.clone(), desktop_setup_guard))
-        .layer(from_fn_with_state(state.clone(), desktop_host_guard))
         // Wrap every early return, but resolve the public scheme first for HSTS.
         .layer(from_fn_with_state(state.clone(), security_headers))
         .layer(from_fn_with_state(state.clone(), client_ip::resolve))
@@ -872,56 +710,6 @@ mod tests {
         let response = app.call(request).await.expect("the router answers");
 
         assert_eq!(response.status(), StatusCode::INTERNAL_SERVER_ERROR);
-    }
-
-    #[test]
-    fn desktop_host_allowlist_accepts_loopback_and_rejects_rebinding() {
-        // Exact port match.
-        assert!(is_allowed_desktop_host("127.0.0.1:8080", 8080));
-        assert!(is_allowed_desktop_host("localhost:8080", 8080));
-        assert!(is_allowed_desktop_host("LOCALHOST:8080", 8080));
-        assert!(is_allowed_desktop_host("[::1]:8080", 8080));
-
-        // Port 80 omitted.
-        assert!(is_allowed_desktop_host("127.0.0.1", 80));
-        assert!(is_allowed_desktop_host("localhost", 80));
-        assert!(is_allowed_desktop_host("[::1]", 80));
-
-        // Wildcard expected_port=0 accepts any valid loopback port.
-        assert!(is_allowed_desktop_host("127.0.0.1:54321", 0));
-        assert!(is_allowed_desktop_host("localhost", 0));
-        assert!(is_allowed_desktop_host("[::1]:1234", 0));
-
-        // Port mismatch rejected when expected_port != 0.
-        assert!(!is_allowed_desktop_host("127.0.0.1:9999", 8080));
-        assert!(!is_allowed_desktop_host("localhost", 8080));
-        assert!(!is_allowed_desktop_host("[::1]", 8080));
-        assert!(!is_allowed_desktop_host("127.0.0.1:08080", 8080));
-        assert!(!is_allowed_desktop_host("127.0.0.1:0", 0));
-        assert!(!is_allowed_desktop_host("127.0.0.1:", 8080));
-
-        // DNS rebinding / spoofing / non-loopback hosts rejected.
-        for bad in [
-            "",
-            "evil.example:8080",
-            "127.0.0.1.evil.example:8080",
-            "localhost.evil.example:8080",
-            "evil.localhost:8080",
-            "127.0.0.2:8080",
-            "0.0.0.0:8080",
-            "[::]:8080",
-            "[::ffff:127.0.0.1]:8080",
-            "::1:8080",
-            "127.0.0.1@evil.example:8080",
-            "localhost:8080/api",
-            " 127.0.0.1:8080",
-            "127.0.0.1:8080 ",
-        ] {
-            assert!(
-                !is_allowed_desktop_host(bad, 8080),
-                "expected {bad:?} to be rejected"
-            );
-        }
     }
 
     #[test]

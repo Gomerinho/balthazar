@@ -51,14 +51,13 @@ describe('connector-report helpers', () => {
       connectorId: 'bourso',
       errorCode: 'UPSTREAM_FORMAT_CHANGED',
       appVersion: '1.4.0-rc.1',
-      runtime: 'desktop',
     })
     const parsed = new URL(report.url)
     expect(`${parsed.origin}${parsed.pathname}`).toBe(PICSOU_NEW_ISSUE_URL)
     expect(Array.from(parsed.searchParams.keys()).sort()).toEqual(['body', 'title'])
     expect(parsed.searchParams.get('title')).toBe('Broken bank connector: bourso (UPSTREAM_FORMAT_CHANGED)')
     expect(parsed.searchParams.get('body')).toBe(
-      '- Connector: bourso\n- Error code: UPSTREAM_FORMAT_CHANGED\n- App version: 1.4.0-rc.1\n- Runtime: desktop',
+      '- Connector: bourso\n- Error code: UPSTREAM_FORMAT_CHANGED\n- App version: 1.4.0-rc.1\n- Runtime: web',
     )
   })
 
@@ -68,7 +67,6 @@ describe('connector-report helpers', () => {
         connectorId: 'amundi',
         errorCode: 'INTERNAL_ERROR',
         appVersion: invalid,
-        runtime: 'web',
       })
       expect(report.appVersion).toBe('unknown')
       expect(report.body).toContain('- App version: unknown')
@@ -86,7 +84,6 @@ describe('connector-report helpers', () => {
       connectorId: 'revolut',
       errorCode: rawBankError,
       appVersion: '1.4.0',
-      runtime: 'web',
     })
     for (const forbidden of FORBIDDEN_PII) {
       expect(report.url).not.toContain(forbidden)
@@ -109,11 +106,10 @@ describe('ReportConnectorIssueButton', () => {
     apiGet.mockReset()
     apiPost.mockReset()
     apiDelete.mockReset()
-    useAppStore.setState({ demoMode: false, demoEverything: false, desktopMode: false })
+    useAppStore.setState({ demoMode: false, demoEverything: false })
   })
 
   it('previews the exact prefilled text and keeps the dialog open on link click', () => {
-    useAppStore.setState({ desktopMode: true })
 
     render(<ReportConnectorIssueButton connectorId="amundi" errorCode="UPSTREAM_FORMAT_CHANGED" />)
 
@@ -131,10 +127,10 @@ describe('ReportConnectorIssueButton', () => {
     expect(parsed.searchParams.get('title')).toBe(titlePreview)
     expect(parsed.searchParams.get('body')).toBe(bodyPreview)
     expect(bodyPreview).toBe(
-      '- Connector: amundi\n- Error code: UPSTREAM_FORMAT_CHANGED\n- App version: 1.4.0\n- Runtime: desktop',
+      '- Connector: amundi\n- Error code: UPSTREAM_FORMAT_CHANGED\n- App version: 1.4.0\n- Runtime: web',
     )
 
-    // Leaving the dialog open avoids unmounting the anchor before the browser or WebView navigates.
+    // Leaving the dialog open avoids unmounting the anchor before the browser navigates.
     link.addEventListener('click', (e) => e.preventDefault())
     fireEvent.click(link)
     expect(screen.getByRole('dialog')).toBeInTheDocument()

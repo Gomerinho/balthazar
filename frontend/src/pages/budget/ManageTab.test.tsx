@@ -96,7 +96,7 @@ beforeAll(() => {
 
 beforeEach(() => {
   useAuthStore.setState({ user: { username: 'sam', role: 'MEMBER', memberId: 2, displayName: 'Sam' }, isAuthenticated: true })
-  useAppStore.setState({ desktopMode: false, advancedMode: false, dateFormat: 'iso' })
+  useAppStore.setState({ dateFormat: 'iso' })
   state.rules = [SAMPLE_RULE]
   state.categories = [GROCERIES, BAKERY, TRANSPORT, SALARY]
   state.settings = SETTINGS

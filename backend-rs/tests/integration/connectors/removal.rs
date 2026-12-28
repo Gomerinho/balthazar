@@ -337,13 +337,7 @@ async fn disconnecting_while_a_login_stores_its_session_removes_that_session() {
         .await
         .unwrap();
     let storing = async {
-        if app.state.db.is_sqlite() {
-            tokio::time::sleep(Duration::from_millis(50)).await;
-        } else {
-            tokio::time::timeout(DEADLINE, blocks_another(&mut login))
-                .await
-                .expect("the removal waits for the login");
-        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
         login.commit().await.unwrap();
     };
     let removing = client.delete("/api/bourso/session").send();
@@ -545,14 +539,8 @@ async fn deleting_the_last_account_waits_for_a_sync_that_is_writing_it() {
             .await
             .unwrap();
         let writing = async {
-            if app.state.db.is_sqlite() {
-                // One writer at a time there: the deletion cannot start before the commit.
-                tokio::time::sleep(Duration::from_millis(50)).await;
-            } else {
-                tokio::time::timeout(DEADLINE, blocks_another(&mut sync))
-                    .await
-                    .expect("the deletion waits for the sync");
-            }
+            // One writer at a time there: the deletion cannot start before the commit.
+            tokio::time::sleep(Duration::from_millis(50)).await;
             picsou::db::query("UPDATE account SET current_balance = 60 WHERE id = $1")
                 .bind(account)
                 .execute(&mut sync)
@@ -792,13 +780,7 @@ async fn a_token_sync_waits_for_the_removal_of_its_connection_and_writes_nothing
             .await
             .unwrap();
         let removing = async {
-            if app.state.db.is_sqlite() {
-                tokio::time::sleep(Duration::from_millis(50)).await;
-            } else {
-                tokio::time::timeout(DEADLINE, blocks_another(&mut removal))
-                    .await
-                    .expect("the sync waits for the removal");
-            }
+            tokio::time::sleep(Duration::from_millis(50)).await;
             picsou::db::query("UPDATE account SET current_balance = 7 WHERE id = $1")
                 .bind(account)
                 .execute(&mut removal)
@@ -820,27 +802,5 @@ async fn a_token_sync_waits_for_the_removal_of_its_connection_and_writes_nothing
         );
         let written = "SELECT count(*) FROM account WHERE current_balance <> 7";
         assert_eq!(count(&app, written).await, 0, "{token:?}");
-    }
-}
-
-/// Returns once another transaction waits for a lock this one holds.
-async fn blocks_another(tx: &mut picsou::db::DbTx<'_>) {
-    loop {
-        // Each poll must see the backends as they are now.
-        picsou::db::query("SELECT pg_stat_clear_snapshot()")
-            .execute(&mut *tx)
-            .await
-            .unwrap();
-        let blocked: bool = picsou::db::query_scalar(
-            "SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE datname = current_database() \
-             AND pg_backend_pid() = ANY(pg_blocking_pids(pid)))",
-        )
-        .fetch_one(&mut *tx)
-        .await
-        .unwrap();
-        if blocked {
-            return;
-        }
-        tokio::time::sleep(Duration::from_millis(10)).await;
     }
 }

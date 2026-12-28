@@ -626,27 +626,26 @@ async fn the_scheduler_entry_reports_queued_or_not_connected() {
 }
 
 #[tokio::test]
-async fn desktop_webview_keeps_the_bridge_paths_and_drives_full_sync() {
-    // Docker mode (PICSOU_DESKTOP unset) also advertises the login: see amex_remote.rs.
+async fn remote_login_drives_full_sync() {
+    // The login is advertised: see amex_remote.rs.
     let sidecar = MockServer::start().await;
     let web_app = app_with_sidecar(URL, &sidecar).await;
     let (web_client, _) = admin(&web_app).await;
     assert_eq!(status(&web_client).await["webviewLoginSupported"], true);
 
-    // Desktop mode (PICSOU_DESKTOP=true): status advertises webviewLoginSupported = true.
-    let desktop_app = picsou::testing::TestApp::builder()
+    // Status advertises webviewLoginSupported = true.
+    let app_remote = picsou::testing::TestApp::builder()
         .with_admin()
         .env(URL, sidecar.uri())
-        .env("PICSOU_DESKTOP", "true")
         .spawn()
         .await;
-    let (client, member_id) = admin(&desktop_app).await;
-    let (other, _) = member(&desktop_app, "other-amex").await;
+    let (client, member_id) = admin(&app_remote).await;
+    let (other, _) = member(&app_remote, "other-amex").await;
     assert_eq!(status(&client).await["webviewLoginSupported"], true);
 
     answer(
         &sidecar,
-        "/webview/start",
+        "/remote/start",
         json!({ "processId": "wv-amex-1", "status": "WAITING_LOGIN" }),
     )
     .await;
@@ -654,7 +653,7 @@ async fn desktop_webview_keeps_the_bridge_paths_and_drives_full_sync() {
     assert_eq!(started.status, 200, "{}", started.text());
     assert_eq!(started.header("cache-control"), Some("no-store"));
     assert_eq!(started.json()["processId"], "wv-amex-1");
-    assert!(started.json().get("remoteView").is_none());
+    assert!(started.json().get("remoteView").is_some());
 
     // Another member cannot poll or cancel the attempt.
     assert_eq!(
@@ -675,7 +674,7 @@ async fn desktop_webview_keeps_the_bridge_paths_and_drives_full_sync() {
     );
 
     Mock::given(method("GET"))
-        .and(path("/webview/status/wv-amex-1"))
+        .and(path("/remote/status/wv-amex-1"))
         .respond_with(
             ResponseTemplate::new(200).set_body_json(json!({ "status": "WAITING_LOGIN" })),
         )
@@ -692,7 +691,7 @@ async fn desktop_webview_keeps_the_bridge_paths_and_drives_full_sync() {
     );
 
     Mock::given(method("GET"))
-        .and(path("/webview/status/wv-amex-1"))
+        .and(path("/remote/status/wv-amex-1"))
         .respond_with(ResponseTemplate::new(200).set_body_json(json!({
             "status": "DONE",
             "sessionState": "amex-desktop-jar-1"
@@ -718,19 +717,15 @@ async fn desktop_webview_keeps_the_bridge_paths_and_drives_full_sync() {
     assert_eq!(done_json["status"], "SYNCING");
     assert!(done_json.get("sessionState").is_none());
 
-    settle(&desktop_app).await;
+    settle(&app_remote).await;
     let final_st = status(&client).await;
     assert_eq!(final_st["isActive"], true);
     assert_eq!(final_st["syncStatus"], "SUCCESS");
     assert_eq!(final_st["webviewLoginSupported"], true);
 
-    let row = session_of(&desktop_app, BANK, member_id).await.unwrap();
+    let row = session_of(&app_remote, BANK, member_id).await.unwrap();
     assert_eq!(
-        desktop_app
-            .state
-            .crypto
-            .decrypt(&row.session_state)
-            .unwrap(),
+        app_remote.state.crypto.decrypt(&row.session_state).unwrap(),
         "amex-desktop-jar-1"
     );
 
@@ -738,13 +733,13 @@ async fn desktop_webview_keeps_the_bridge_paths_and_drives_full_sync() {
     sidecar.reset().await;
     answer(
         &sidecar,
-        "/webview/start",
+        "/remote/start",
         json!({ "processId": "wv-amex-2", "status": "WAITING_LOGIN" }),
     )
     .await;
     answer(
         &sidecar,
-        "/webview/cancel/wv-amex-2",
+        "/remote/cancel/wv-amex-2",
         json!({ "cancelled": true }),
     )
     .await;
@@ -773,13 +768,13 @@ async fn webview_status_poll_racing_a_disconnect_returns_expired_not_syncing() {
     let sidecar = MockServer::start().await;
     answer(
         &sidecar,
-        "/webview/start",
+        "/remote/start",
         json!({ "processId": "wv-amex-disconnect", "status": "WAITING_LOGIN" }),
     )
     .await;
     let in_flight = std::sync::Arc::new(tokio::sync::Notify::new());
     Mock::given(method("GET"))
-        .and(path("/webview/status/wv-amex-disconnect"))
+        .and(path("/remote/status/wv-amex-disconnect"))
         .respond_with(super::support::DelayedNotify {
             in_flight: in_flight.clone(),
             delay: std::time::Duration::from_millis(300),
@@ -790,7 +785,6 @@ async fn webview_status_poll_racing_a_disconnect_returns_expired_not_syncing() {
     let app = picsou::testing::TestApp::builder()
         .with_admin()
         .env(URL, sidecar.uri())
-        .env("PICSOU_DESKTOP", "true")
         .spawn()
         .await;
     let (client, member_id) = admin(&app).await;
@@ -823,7 +817,7 @@ async fn start_webview_racing_a_disconnect_cancels_the_opened_bank_window() {
     let sidecar = MockServer::start().await;
     let in_flight = std::sync::Arc::new(tokio::sync::Notify::new());
     Mock::given(method("POST"))
-        .and(path("/webview/start"))
+        .and(path("/remote/start"))
         .respond_with(super::support::DelayedNotify {
             in_flight: in_flight.clone(),
             delay: std::time::Duration::from_millis(300),
@@ -832,7 +826,7 @@ async fn start_webview_racing_a_disconnect_cancels_the_opened_bank_window() {
         .mount(&sidecar)
         .await;
     Mock::given(method("POST"))
-        .and(path("/webview/cancel/wv-amex-race-cancel"))
+        .and(path("/remote/cancel/wv-amex-race-cancel"))
         .respond_with(ResponseTemplate::new(200).set_body_json(json!({ "cancelled": true })))
         .expect(1)
         .mount(&sidecar)
@@ -840,7 +834,6 @@ async fn start_webview_racing_a_disconnect_cancels_the_opened_bank_window() {
     let app = picsou::testing::TestApp::builder()
         .with_admin()
         .env(URL, sidecar.uri())
-        .env("PICSOU_DESKTOP", "true")
         .spawn()
         .await;
     let (client, _) = admin(&app).await;
@@ -862,12 +855,12 @@ async fn start_webview_racing_a_disconnect_cancels_the_opened_bank_window() {
     sidecar.reset().await;
     answer(
         &sidecar,
-        "/webview/start",
+        "/remote/start",
         json!({ "processId": "wv-amex-open-cancel", "status": "WAITING_LOGIN" }),
     )
     .await;
     Mock::given(method("POST"))
-        .and(path("/webview/cancel/wv-amex-open-cancel"))
+        .and(path("/remote/cancel/wv-amex-open-cancel"))
         .respond_with(ResponseTemplate::new(200).set_body_json(json!({ "cancelled": true })))
         .expect(1)
         .mount(&sidecar)

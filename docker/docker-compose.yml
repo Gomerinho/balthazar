@@ -1,3 +1,6 @@
+# Picsou with its embedded SQLite database, everything persisted in the `picsou_data` volume.
+# Browser-based connectors, the `tls` proxy and Ollama are opt-in: set COMPOSE_PROFILES
+# (e.g. `tr`, `all-connectors`, `tls`, `ollama`) in docker/.env.
 services:
   app:
     # Pre-built image published to GHCR by .github/workflows/docker.yml.
@@ -31,17 +34,11 @@ services:
       - path: .env
         required: false
     volumes:
-      # /data holds auto-generated secrets, Enable Banking keys, and the
-      # wizard's crypto key. Mounted named volume so they persist across
-      # container replacement and are shared with the db when it needs them.
+      # /data holds the SQLite database (picsou.db, WAL mode), the auto-generated
+      # secrets and the Enable Banking keys. The container runs as uid 1000.
       - picsou_data:/data
     environment:
-      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/${POSTGRES_DB:-picsou}?sslmode=prefer
-      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-picsou}
-      # Match the database service fallback. The backend reads
-      # SPRING_DATASOURCE_PASSWORD, then POSTGRES_PASSWORD, so this is also the
-      # datasource password unless SPRING_DATASOURCE_PASSWORD is set.
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-picsou}
+      DATABASE_URL: sqlite:///data/picsou.db
       SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-prod}
       # Opt-in anonymous telemetry: empty DSN = feature fully inactive (docs/features/telemetry.md)
       APP_TELEMETRY_DSN: ${APP_TELEMETRY_DSN:-}
@@ -61,13 +58,10 @@ services:
       start_period: 15s
       retries: 3
     depends_on:
-      db:
-        condition: service_healthy
       data-permissions:
         condition: service_completed_successfully
     networks:
       default:
-      db-net:
       fortuneo-auth-net:
       amex-auth-net:
       revolut-auth-net:
@@ -520,30 +514,6 @@ services:
     environment:
       APP_SIDECAR_API_KEY: ${APP_SIDECAR_API_KEY:-}
 
-  db:
-    # 16.16-alpine, multi-arch index.
-    image: postgres:16-alpine@sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93
-    restart: unless-stopped
-    env_file:
-      - path: .env
-        required: false
-    environment:
-      POSTGRES_DB: ${POSTGRES_DB:-picsou}
-      POSTGRES_USER: ${POSTGRES_USER:-picsou}
-      # Both app and database receive the supplied password, or 'picsou' when
-      # POSTGRES_PASSWORD is unset or empty. The app never generates one.
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-picsou}
-    volumes:
-      - pgdata:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", 'pg_isready -h 127.0.0.1 -U "$${POSTGRES_USER:-picsou}" -d "$${POSTGRES_DB:-picsou}"']
-      interval: 5s
-      timeout: 5s
-      retries: 20
-      start_period: 10s
-    networks:
-      - db-net
-
   ollama:
     image: ollama/ollama:0.40.25@sha256:d77166071334b4e4f1047054cbf9492e444b2d34dcd4b4dea571ef3aeeed896d
     restart: unless-stopped
@@ -552,7 +522,6 @@ services:
       - ollama_models:/root/.ollama
 
 volumes:
-  pgdata:
   picsou_data:
   ollama_models:
   revolut_profiles:
@@ -561,9 +530,6 @@ volumes:
   caddy_config:
 
 networks:
-  db-net:
-    driver: bridge
-    internal: true
   tls-proxy:
     driver: bridge
     internal: true

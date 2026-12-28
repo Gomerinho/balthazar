@@ -93,7 +93,7 @@ function rejectRefreshSubscribers(error: unknown) {
 // silently calling /auth/refresh would replay bad credentials or loop. Network errors on these
 // paths also skip global offline detection.
 const UNAUTHENTICATED_AUTH_PATH =
-  /^\/?auth\/(?:(?:login|refresh|logout|desktop-bootstrap|desktop-autologin|mfa\/verify|sso)(?:$|[/?#])|activate\/)/
+  /^\/?auth\/(?:(?:login|refresh|logout|mfa\/verify|sso)(?:$|[/?#])|activate\/)/
 
 // Authenticated /auth/* endpoints whose 401 can mean a rejected current credential without a
 // REAUTH_FAILED code (POST /auth/change-password returns 401 BadCredentials on wrong password).
@@ -218,48 +218,26 @@ api.interceptors.response.use(
       originalRequest._retry = true
       isRefreshing = true
 
-      let refreshed = false
       try {
         await api.post('/auth/refresh')
-        refreshed = true
       } catch (refreshError) {
-        const { desktopMode, desktopLockEnabled } = useAppStore.getState()
-        if (desktopMode && !desktopLockEnabled) {
-          try {
-            const res = await api.post<{
-              username: string
-              role: string
-              memberId: number
-              displayName: string
-            }>('/auth/desktop-autologin')
-            useAuthStore.getState().login({
-              ...res.data,
-              role: res.data.role as 'ADMIN' | 'MEMBER',
-            })
-            refreshed = true
-          } catch {
-            // Fall through to normal logout/login flow if lock was enabled server-side.
+        // Refresh failed: the session is dead. Clear the JS-side auth flag
+        // (sessionStorage) before redirecting, otherwise PublicOnly on /login
+        // sees `isAuthenticated=true` and bounces back to "/", which fires
+        // /family/members → 401 → refresh → 401 → redirect → … infinite loop.
+        try {
+          if (getErrorCode(refreshError) === 'SSO_REVALIDATE') markSsoRevalidate()
+          useAuthStore.getState().logout()
+          if (window.location.pathname !== '/login') {
+            window.location.href =
+              '/login?redirect=' +
+              encodeURIComponent(window.location.pathname + window.location.search)
           }
+        } finally {
+          isRefreshing = false
+          rejectRefreshSubscribers(refreshError)
         }
-        if (!refreshed) {
-          // Refresh failed: the session is dead. Clear the JS-side auth flag
-          // (sessionStorage) before redirecting, otherwise PublicOnly on /login
-          // sees `isAuthenticated=true` and bounces back to "/", which fires
-          // /family/members → 401 → refresh → 401 → redirect → … infinite loop.
-          try {
-            if (getErrorCode(refreshError) === 'SSO_REVALIDATE') markSsoRevalidate()
-            useAuthStore.getState().logout()
-            if (window.location.pathname !== '/login') {
-              window.location.href =
-                '/login?redirect=' +
-                encodeURIComponent(window.location.pathname + window.location.search)
-            }
-          } finally {
-            isRefreshing = false
-            rejectRefreshSubscribers(refreshError)
-          }
-          return Promise.reject(error)
-        }
+        return Promise.reject(error)
       } finally {
         isRefreshing = false
       }

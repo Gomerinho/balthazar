@@ -72,7 +72,7 @@ describe('AmexPanel', () => {
     expect(screen.queryByText('sync.amex.webview.connect')).toBeNull()
   })
 
-  it('uses the 1-click native WebView flow on Desktop and cancels cleanly', async () => {
+  it('starts the sign-in and cancels cleanly', async () => {
     apiGet.mockResolvedValue({ data: { ...DISCONNECTED, webviewLoginSupported: true } })
     apiPost.mockImplementation((url: string) => {
       if (url === '/amex/webview/start') return Promise.resolve({ data: { processId: 'wv-amex-1', status: 'WAITING_LOGIN' } })
@@ -95,7 +95,7 @@ describe('AmexPanel', () => {
     expect(await screen.findByText('sync.amex.webview.connect')).toBeInTheDocument()
   })
 
-  it('polls WebView status on Desktop and transitions smoothly into syncing', async () => {
+  it('polls the sign-in status and transitions smoothly into syncing', async () => {
     let statusCalls = 0
     apiGet.mockImplementation((url: string) => {
       if (url === '/amex/status') {

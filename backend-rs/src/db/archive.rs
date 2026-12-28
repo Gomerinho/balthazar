@@ -1,12 +1,11 @@
 //! Encrypted portable archive of a Picsou instance (`picsou export-archive <out>` and
-//! `picsou import-archive <in> [--replace]`), the way to move data between the Docker and the
-//! desktop install (issue #865).
+//! `picsou import-archive <in> [--replace]`), the way to move data between installs
+//! (issue #865).
 //!
 //! The archive is a zip (`manifest.json`, `picsou.db`, `secrets/crypto_key` and, when the
 //! instance has one, `keys/enablebanking-private.pem`) sealed as a whole:
 //! `b"PICSOUA1" | salt (32) | nonce (12) | AES-256-GCM(zip)`, the key being
-//! PBKDF2-HMAC-SHA256(passphrase, salt, 600 000). The JWT secret, the sidecar key, the PostgreSQL
-//! password, logs and backups never enter it.
+//! PBKDF2-HMAC-SHA256(passphrase, salt, 600 000). The JWT secret, the sidecar key, logs and backups never enter it.
 //!
 //! Messages carry paths, table names and counts only: never the passphrase, a key or SQL text.
 //! Key material and the plaintext zip live in `Zeroizing` buffers.
@@ -22,15 +21,12 @@ use aes_gcm::{Aes256Gcm, Nonce};
 use rand::RngExt;
 use rusqlite::{Connection, OpenFlags};
 use serde::{Deserialize, Serialize};
-use sqlx::{Connection as _, PgConnection, PgPool};
 use zeroize::Zeroizing;
 
-use super::sqlite::export_pg::{ExportError, export_pg_to_sqlite_verified};
 use super::sqlite::migrate::{HISTORY_TABLE, migrations};
 use super::sqlite::{SqliteDb, SqliteError};
-use super::{archive_pg, connect_options, flyway, schema};
 use crate::clock::{Clock, SystemClock};
-use crate::config::{Config, Datasource, Env};
+use crate::config::{Config, Env};
 use crate::crypto::encryption::CryptoEncryption;
 use crate::crypto::secrets::crypto_key_file;
 
@@ -95,10 +91,6 @@ pub enum ArchiveError {
     TargetNotEmpty(PathBuf),
     #[error("the target database is open by a running Picsou: stop the app first ({0})")]
     InUse(PathBuf),
-    #[error(
-        "target database already holds data (pass --replace to overwrite it; PostgreSQL data is not backed up, only the key files move to backups/)"
-    )]
-    DatabaseNotEmpty,
     #[error("no place for the encryption key: set PICSOU_SECRETS_DIR on the target")]
     NoKeyDestination,
     #[error(
@@ -128,8 +120,6 @@ pub enum ArchiveError {
     Sqlite(#[from] SqliteError),
     #[error("SQLite driver error: {0}")]
     Rusqlite(#[from] rusqlite::Error),
-    #[error("PostgreSQL export failed: {0}")]
-    Export(#[from] ExportError),
     #[error(
         "{primary}; rollback was incomplete (restore manually from the retained backup paths): {}",
         failures.join("; ")
@@ -138,29 +128,7 @@ pub enum ArchiveError {
         primary: Box<ArchiveError>,
         failures: Vec<String>,
     },
-    /// The driver error is kept for its SQLSTATE only: its text can quote a value.
-    #[error("PostgreSQL import failed on [{table}]")]
-    Import { table: String, source: sqlx::Error },
-    #[error("a value of [{table}.{column}] cannot be converted for PostgreSQL")]
-    Convert { table: String, column: String },
-    /// `COMMIT` itself returned an error: the rows may or may not be in the database. `keys`
-    /// names the key files (filled in by the caller, which knows the paths).
-    ///
-    /// The keys change right before `COMMIT`, so this is also the state a `SIGKILL` or an OOM kill
-    /// during the `COMMIT` round trip leaves behind, without an error message: the imported key is
-    /// in place and PostgreSQL holds either the old or the imported rows. The only kill windows
-    /// are that round trip and the key placement just before it (a kill between the two moves
-    /// leaves no key file; the old key is in `backups/`). A kill at any earlier point leaves the
-    /// keys and the rows as they were.
-    #[error(
-        "the PostgreSQL commit result is unknown (the connection failed while committing), so the imported rows may or may not be stored; the archived key was kept in place and was NOT rolled back{keys}: check which rows the database holds, then keep the key that matches them"
-    )]
-    CommitUnknown { keys: String },
-    #[error("PostgreSQL migration failed: {0}")]
-    Migrate(#[from] flyway::MigrationError),
-    #[error(
-        "no data folder to stage an import in: use a file-backed SQLite database or set PICSOU_SECRETS_DIR"
-    )]
+    #[error("no data folder to stage an import in: use a file-backed SQLite database")]
     StagingUnavailable,
 }
 
@@ -187,7 +155,7 @@ impl ArchiveError {
             Self::NewerFormat(_) | Self::NewerSchema(_) => "ARCHIVE_TOO_NEW",
             Self::KeyOverridden => "KEY_OVERRIDDEN",
             Self::NoKeyDestination | Self::StagingUnavailable => "IMPORT_UNAVAILABLE",
-            Self::TargetNotEmpty(_) | Self::DatabaseNotEmpty => "TARGET_NOT_EMPTY",
+            Self::TargetNotEmpty(_) => "TARGET_NOT_EMPTY",
             Self::Verification(_) => "VERIFICATION_FAILED",
             Self::TooLarge { .. } => "ARCHIVE_TOO_LARGE",
             _ => "ARCHIVE_FAILED",
@@ -247,7 +215,6 @@ pub struct ImportReport {
 }
 
 pub enum ExportSource<'a> {
-    Postgres(&'a PgPool),
     Sqlite(&'a Path),
 }
 
@@ -853,27 +820,6 @@ fn publish_archive(staged: &Path, output: &Path, sealed: &[u8]) -> Result<(), Ar
     }
 }
 
-async fn lock_import_shared(pool: &PgPool) -> Result<PgConnection, ArchiveError> {
-    let mut conn = PgConnection::connect_with(&pool.connect_options())
-        .await
-        .map_err(pg_err("<connection>"))?;
-    sqlx::query("SELECT pg_advisory_lock_shared($1)")
-        .bind(ARCHIVE_IMPORT_LOCK)
-        .execute(&mut conn)
-        .await
-        .map_err(pg_err("<lock>"))?;
-    Ok(conn)
-}
-
-/// Releases the shared lock; closing the connection would release it anyway.
-async fn unlock_import_shared(mut conn: PgConnection) {
-    let _ = sqlx::query("SELECT pg_advisory_unlock_shared($1)")
-        .bind(ARCHIVE_IMPORT_LOCK)
-        .execute(&mut conn)
-        .await;
-    let _ = conn.close().await;
-}
-
 /// Writes a sealed archive of the instance to `output`, which must not exist.
 pub async fn export_archive(
     source: ExportSource<'_>,
@@ -888,52 +834,24 @@ pub async fn export_archive(
     // For SQLite exports, hold the shared database lock across key reads and the snapshot so a
     // concurrent import cannot swap the database and keys between reads. Filesystems that cannot
     // create or lock `<db>.lock` continue without it.
-    let sqlite_lock = match source {
-        ExportSource::Postgres(_) => None,
-        ExportSource::Sqlite(path) => {
-            if !path.exists() && !super::sqlite::db_lock_path(path).exists() {
-                return Err(ArchiveError::SourceMissing(path.to_path_buf()));
-            }
-            let lock = super::sqlite::try_lock_db_shared(path)?;
-            if !path.exists() {
-                return Err(ArchiveError::SourceMissing(path.to_path_buf()));
-            }
-            lock
-        }
-    };
-    // PostgreSQL: take the import interlock shared BEFORE reading the keys and hold it through
-    // the snapshot, so the keys and the rows come from the same side of an import. It sits on a
-    // dedicated connection (not a pool slot, which the snapshot also needs). See
-    // [`ARCHIVE_IMPORT_LOCK`] for what it covers.
-    let pg_lock = match source {
-        ExportSource::Postgres(pool) => Some(lock_import_shared(pool).await?),
-        ExportSource::Sqlite(_) => None,
-    };
+    let ExportSource::Sqlite(path) = source;
+    if !path.exists() && !super::sqlite::db_lock_path(path).exists() {
+        return Err(ArchiveError::SourceMissing(path.to_path_buf()));
+    }
+    let sqlite_lock = super::sqlite::try_lock_db_shared(path)?;
+    if !path.exists() {
+        return Err(ArchiveError::SourceMissing(path.to_path_buf()));
+    }
     let crypto_key = crypto_key_for_export(env)?;
     let enablebanking_key = enablebanking_key_for_export(env)?;
     let parent = parent_of(output);
     ensure_dir(parent)?;
     let scratch = Scratch::create(parent, ".picsou-archive")?;
     let snapshot = scratch.0.join(DB_ENTRY);
-    let source_engine = match source {
-        ExportSource::Postgres(pool) => {
-            export_pg_to_sqlite_verified(pool, &snapshot)
-                .await
-                .map_err(|err| match err {
-                    ExportError::SchemaMismatch(msg) => ArchiveError::SchemaMismatch(msg),
-                    other => ArchiveError::Export(other),
-                })?;
-            SourceEngine::Postgres
-        }
-        ExportSource::Sqlite(path) => {
-            snapshot_sqlite(path, &snapshot).await?;
-            SourceEngine::Sqlite
-        }
-    };
+    let ExportSource::Sqlite(path) = source;
+    snapshot_sqlite(path, &snapshot).await?;
+    let source_engine = SourceEngine::Sqlite;
     drop(sqlite_lock);
-    if let Some(lock) = pg_lock {
-        unlock_import_shared(lock).await;
-    }
     let snapshot_bytes = std::fs::metadata(&snapshot)
         .map_err(io_err("cannot read the snapshot"))?
         .len();
@@ -1204,33 +1122,6 @@ impl Placement {
         self.record_placed(dest)
     }
 
-    /// Where the new and the old key files are, for a message that lets the user pick one.
-    fn describe_keys(&self) -> String {
-        let new: Vec<String> = self
-            .placed
-            .iter()
-            .map(|(path, _)| path.display().to_string())
-            .collect();
-        let old: Vec<String> = self
-            .moved
-            .iter()
-            .map(|(original, backup)| format!("{} (was {})", backup.display(), original.display()))
-            .collect();
-        format!(
-            " (imported key in place: {}; previous key in backups: {})",
-            if new.is_empty() {
-                "none".into()
-            } else {
-                new.join(", ")
-            },
-            if old.is_empty() {
-                "none".into()
-            } else {
-                old.join(", ")
-            },
-        )
-    }
-
     /// Undoes everything recorded in `placed` and `moved`. A file is removed only while it is still
     /// the one this import placed; a file another import put there since stays, and so does the
     /// previous file in its backup. Returns human-readable descriptions (including exact retained
@@ -1439,7 +1330,6 @@ fn reject_symlink(path: &Path) -> Result<(), ArchiveError> {
 #[derive(Clone, Copy)]
 pub enum ImportTarget<'a> {
     Sqlite(&'a Path),
-    Postgres(&'a Datasource),
 }
 
 /// An archive that passed every check that needs no access to the target's database.
@@ -1537,18 +1427,6 @@ impl Prepared {
     }
 }
 
-/// Settles the key files after a failed PostgreSQL load. An unknown commit result keeps both
-/// keys where they are (the rows may be committed, and only the new key decrypts them); every
-/// other error is a confirmed rollback and restores the old keys.
-fn settle_failed_load(placement: &mut Placement, err: ArchiveError) -> ArchiveError {
-    match err {
-        ArchiveError::CommitUnknown { .. } => ArchiveError::CommitUnknown {
-            keys: placement.describe_keys(),
-        },
-        other => roll_back(placement, other),
-    }
-}
-
 /// Undoes `placement` after `err`, and keeps both errors when the undo itself fails.
 fn roll_back(placement: &mut Placement, err: ArchiveError) -> ArchiveError {
     let failures = placement.rollback();
@@ -1580,30 +1458,20 @@ pub async fn import_archive(
     .await
 }
 
-/// Restores an archive into a SQLite file or a PostgreSQL database.
+/// Restores an archive into a SQLite file.
 ///
 /// Nothing of the target is touched before the passphrase, the format, the migration, the key,
 /// the row counts and the schema of the archived database are accepted: it is written to a
 /// staging directory and verified there. A target that holds users is refused unless `replace`.
 /// The target's `jwt_secret` is left alone.
 ///
-/// SQLite: once verified, an exclusive lock on `<db_path>.lock` (shared with [`SqliteDb::open`])
-/// is held across the final target checks, placement, and any rollback, so the server cannot
-/// open the database mid-import and another import cannot race with it. A target that a running
-/// Picsou or an external SQLite connection has open is refused. The old database and keys move to
+/// Once verified, an exclusive lock on `<db_path>.lock` (shared with [`SqliteDb::open`]) is held
+/// across the final target checks, placement, and any rollback, so the server cannot open the
+/// database mid-import and another import cannot race with it. A target that a running Picsou or
+/// an external SQLite connection has open is refused. The old database and keys move to
 /// `<db dir>/backups/<unix-secs>-before-import/`, the staged database is renamed into place, and
 /// the keys are written; if any step fails, what was placed is removed and what was moved comes
 /// back.
-///
-/// PostgreSQL: the target is migrated with Flyway, then every table is reloaded in one
-/// transaction. The keys are placed after the rows are loaded and checked, right before `COMMIT`
-/// (the old ones go to `backups/` beside `PICSOU_SECRETS_DIR`), and put back when the transaction
-/// is confirmed rolled back, which avoids a commit followed by a failed key write (data the key
-/// cannot decrypt). Restoring the keys is attempted, not guaranteed: when it fails the error
-/// names the retained backup paths. When `COMMIT` itself fails the outcome is unknown and both
-/// keys are kept ([`ArchiveError::CommitUnknown`]). Imports on one database are serialized by a
-/// PostgreSQL advisory lock ([`ARCHIVE_IMPORT_LOCK`]). The PostgreSQL data itself has no backup
-/// copy.
 pub async fn import_archive_into(
     archive: &Path,
     target: ImportTarget<'_>,
@@ -1622,7 +1490,6 @@ async fn place(
 ) -> Result<ImportReport, ArchiveError> {
     match target {
         ImportTarget::Sqlite(db_path) => import_sqlite(prepared, db_path, replace).await,
-        ImportTarget::Postgres(datasource) => import_postgres(prepared, datasource, replace).await,
     }
 }
 
@@ -1723,18 +1590,15 @@ async fn place_in_staging(
 /// Applies the import staged by the previous run, if any, to the target `config` names, before
 /// the server opens its database. The setup was empty when it was staged; the target is checked
 /// again, so an account created since then makes the import fail (`TARGET_NOT_EMPTY`) instead
-/// of overwriting data. On SQLite the old, empty files go to `backups/`; on PostgreSQL the key
-/// files do.
+/// of overwriting data. The old, empty files go to `backups/`.
 ///
 /// Done: the staging folder is retired (renamed out of `import-pending`, then removed) and the
 /// key just placed is the one to use.
 /// Failed: the rollback completed, so the previous data stays; the staging folder moves to
 /// `backups/<unix-secs>-failed-import/` and the outcome carries a stable code.
-/// An unreachable PostgreSQL, an unknown `COMMIT` result ([`ArchiveError::CommitUnknown`]) and a
-/// rollback that could not finish ([`ArchiveError::RollbackIncomplete`]) are neither: the staging
+/// A rollback that could not finish ([`ArchiveError::RollbackIncomplete`]) is neither: the staging
 /// and any key already placed are kept and the start fails with the error, which names the key
-/// files. The next start tries again; after an unknown commit that already stored the rows it
-/// reports `TARGET_NOT_EMPTY` and sets the staging aside, with the imported key in place.
+/// files.
 pub async fn apply_pending(
     config: &crate::config::Config,
     now: chrono::DateTime<chrono::Utc>,
@@ -1758,7 +1622,6 @@ pub async fn apply_pending(
         crate::config::DatabaseConfig::Sqlite(crate::config::SqliteTarget::File(path)) => {
             ImportTarget::Sqlite(path)
         }
-        crate::config::DatabaseConfig::Postgres(datasource) => ImportTarget::Postgres(datasource),
         crate::config::DatabaseConfig::Sqlite(crate::config::SqliteTarget::InMemory) => {
             return Ok(None);
         }
@@ -1784,7 +1647,7 @@ pub async fn apply_pending(
 /// Done: the staging leaves the pending namespace first (a rename), then is deleted as far as it
 /// can be, so a folder that cannot be deleted never makes the next start apply the import again
 /// and report a false failure.
-/// An unreachable PostgreSQL, an unknown `COMMIT` result and an incomplete rollback are errors:
+/// An incomplete rollback is an error:
 /// the start stops, the staging and any key already placed stay where they are, and the error
 /// names what to reconcile. Any other error is a confirmed rollback: the previous data is kept
 /// and the staging is set aside.
@@ -1807,12 +1670,7 @@ fn settle_applied(
                 rows: report.rows,
             }))
         }
-        Err(ArchiveError::Import { table, source }) if table == "<connection>" => {
-            Err(ArchiveError::Import { table, source })
-        }
-        Err(
-            error @ (ArchiveError::CommitUnknown { .. } | ArchiveError::RollbackIncomplete { .. }),
-        ) => {
+        Err(error @ ArchiveError::RollbackIncomplete { .. }) => {
             tracing::error!(
                 "The staged archive import left the database or the keys in an unknown state, the start is stopped: {error}"
             );
@@ -1938,91 +1796,7 @@ async fn import_sqlite(
     }
 }
 
-pub(super) fn pg_err(table: &str) -> impl FnOnce(sqlx::Error) -> ArchiveError {
-    let table = table.to_owned();
-    move |source| ArchiveError::Import { table, source }
-}
-
-async fn import_postgres(
-    prepared: &Prepared,
-    datasource: &Datasource,
-    replace: bool,
-) -> Result<ImportReport, ArchiveError> {
-    // The key lives in `PICSOU_SECRETS_DIR`: staging and backups go beside that directory.
-    let secrets = parent_of(&prepared.key_dest);
-    let home = parent_of(secrets).to_path_buf();
-    ensure_dir(&home)?;
-    let staging = Scratch::create(&home, ".picsou-import")?;
-    let staged = staging.0.join(DB_ENTRY);
-    write_private(&staged, &prepared.contents.database)?;
-    verify_staged(&staged, &prepared.contents.manifest).await?;
-
-    let mut conn = PgConnection::connect_with(&connect_options(datasource))
-        .await
-        .map_err(pg_err("<connection>"))?;
-    let outcome = load_postgres(prepared, &mut conn, &staged, &home, replace).await;
-    let _ = conn.close().await;
-    outcome
-}
-
-/// Serializes PostgreSQL imports, and keeps exports from reading the key mid-import. Imports take
-/// it exclusively before the empty-target check and hold it until the load and the key
-/// placement or rollback are done; exports take it shared before reading the keys and hold it
-/// through the snapshot. It is a session lock, so a closed connection releases it.
-///
-/// The key files live on one host and the lock lives in one database: this covers the supported
-/// setup (one host, one database). Two hosts sharing one database but not their secrets
-/// directory are not protected.
-pub const ARCHIVE_IMPORT_LOCK: i64 = 0x5049_4353_4152_4348; // "PICSARCH"
-
-async fn load_postgres(
-    prepared: &Prepared,
-    conn: &mut PgConnection,
-    staged: &Path,
-    home: &Path,
-    replace: bool,
-) -> Result<ImportReport, ArchiveError> {
-    sqlx::query("SELECT pg_advisory_lock($1)")
-        .bind(ARCHIVE_IMPORT_LOCK)
-        .execute(&mut *conn)
-        .await
-        .map_err(pg_err("<lock>"))?;
-    let outcome = load_postgres_locked(prepared, conn, staged, home, replace).await;
-    // A failed unlock is harmless: the caller closes the connection, which drops the lock.
-    let _ = sqlx::query("SELECT pg_advisory_unlock($1)")
-        .bind(ARCHIVE_IMPORT_LOCK)
-        .execute(&mut *conn)
-        .await;
-    outcome
-}
-
-async fn load_postgres_locked(
-    prepared: &Prepared,
-    conn: &mut PgConnection,
-    staged: &Path,
-    home: &Path,
-    replace: bool,
-) -> Result<ImportReport, ArchiveError> {
-    if !replace && archive_pg::holds_data(conn).await? {
-        return Err(ArchiveError::DatabaseNotEmpty);
-    }
-    flyway::migrate(conn).await?;
-    schema::check(conn).await?;
-    prepared.reject_symlinks()?;
-
-    let mut placement = Placement::new(home.join("backups"), SystemClock.now().timestamp());
-    // The keys change only once the rows are loaded and checked, right before `COMMIT`: a load or
-    // constraint failure (or a kill during the long load) never touches them.
-    let outcome = archive_pg::load(conn, staged, || {
-        prepared.move_keys_aside(&mut placement)?;
-        prepared.place_keys(&mut placement)
-    })
-    .await;
-    match outcome {
-        Ok(rows) => Ok(prepared.report(rows, &placement)),
-        Err(err) => Err(settle_failed_load(&mut placement, err)),
-    }
-}
+// "PICSARCH"
 
 #[cfg(test)]
 mod tests {
@@ -2138,28 +1912,17 @@ mod tests {
     }
 
     #[test]
-    fn an_unknown_commit_or_an_incomplete_rollback_stops_the_start_and_keeps_the_staging() {
+    fn an_incomplete_rollback_stops_the_start_and_keeps_the_staging() {
         let dir = Scratch::create(&std::env::temp_dir(), "picsou-archive-settle").expect("dir");
         let staging = staged(&dir.0);
-        let unknown = ArchiveError::CommitUnknown {
-            keys: " (keys)".into(),
-        };
         let incomplete = ArchiveError::RollbackIncomplete {
             primary: Box::new(corrupt("x")),
             failures: vec!["a key".into()],
         };
-        for (what, error) in [
-            ("unknown commit", unknown),
-            ("incomplete rollback", incomplete),
-        ] {
-            let outcome = settle_applied(&dir.0, &staging, the_time(), Err(error));
-            assert!(outcome.is_err(), "{what}: the start must stop");
-            assert!(
-                staging.join(STAGED_ARCHIVE).is_file(),
-                "{what}: staging kept"
-            );
-            assert!(!dir.0.join("backups").exists(), "{what}: nothing set aside");
-        }
+        let outcome = settle_applied(&dir.0, &staging, the_time(), Err(incomplete));
+        assert!(outcome.is_err(), "the start must stop");
+        assert!(staging.join(STAGED_ARCHIVE).is_file(), "staging kept");
+        assert!(!dir.0.join("backups").exists(), "nothing set aside");
     }
 
     #[test]
@@ -2845,43 +2608,5 @@ mod tests {
         move_file_no_clobber(&from, &free).expect("a free destination");
         assert!(!from.exists());
         assert_eq!(std::fs::read(&free).expect("moved"), b"payload");
-    }
-
-    #[test]
-    fn an_unknown_commit_keeps_both_keys_and_a_confirmed_failure_restores() {
-        let dir = Scratch::create(&std::env::temp_dir(), "picsou-archive-commit").expect("dir");
-        let key_path = dir.0.join("secrets").join("crypto_key");
-        std::fs::create_dir_all(key_path.parent().expect("parent")).expect("secrets");
-        std::fs::write(&key_path, b"old").expect("old key");
-
-        let mut placement = Placement::new(dir.0.join("backups"), 1_790_000_000);
-        placement.move_aside(&key_path).expect("move aside");
-        placement.place(&key_path, b"new").expect("place");
-        let backup = placement.moved[0].1.clone();
-
-        let err = settle_failed_load(
-            &mut placement,
-            ArchiveError::CommitUnknown {
-                keys: String::new(),
-            },
-        );
-        let message = err.to_string();
-        assert!(
-            matches!(err, ArchiveError::CommitUnknown { .. }),
-            "{message}"
-        );
-        assert!(message.contains("unknown"), "{message}");
-        assert!(
-            message.contains(&key_path.display().to_string()),
-            "{message}"
-        );
-        assert!(message.contains(&backup.display().to_string()), "{message}");
-        assert_eq!(std::fs::read(&key_path).expect("new key kept"), b"new");
-        assert_eq!(std::fs::read(&backup).expect("old key kept"), b"old");
-
-        let err = settle_failed_load(&mut placement, ArchiveError::DatabaseNotEmpty);
-        assert!(matches!(err, ArchiveError::DatabaseNotEmpty), "{err}");
-        assert_eq!(std::fs::read(&key_path).expect("old key restored"), b"old");
-        assert!(!backup.exists());
     }
 }

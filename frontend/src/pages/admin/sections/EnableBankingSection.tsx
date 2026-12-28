@@ -21,12 +21,7 @@ import {
   useImportEnableBankingPrivateKey,
   useUpdateEnableBanking,
 } from '@/features/admin/hooks'
-import {
-  DESKTOP_ENABLE_BANKING_REDIRECT_URI,
-  isDesktopEnableBankingMode,
-} from '@/features/desktop/enable-banking'
 import { extractErrorMessage } from '@/lib/errors'
-import { useAppStore } from '@/stores/app-store'
 
 // Where an administrator signs in to Enable Banking; the first-run wizard opens the same page.
 const ENABLE_BANKING_SIGN_IN = 'https://enablebanking.com/sign-in/'
@@ -89,7 +84,6 @@ const sameValues = (a: ApplicationValues, b: ApplicationValues) =>
 function ApplicationStep({ settings }: { settings: AdminEnableBankingSettings }) {
   const { t } = useTranslation()
   const update = useUpdateEnableBanking()
-  const desktopMode = isDesktopEnableBankingMode(useAppStore((s) => s.desktopMode))
 
   const stored = { applicationId: settings.applicationId, redirectUri: settings.redirectUri }
   // What the server holds, against which the fields are dirty.
@@ -156,9 +150,8 @@ function ApplicationStep({ settings }: { settings: AdminEnableBankingSettings })
       <div className="sm:max-w-md">
         <TextInput
           label={t('admin.enableBanking.app.redirectUri')}
-          // On the desktop app the address is fixed and never loads: the window catches it.
-          description={t(desktopMode ? 'setup.enablebanking.redirect.desktopNote' : 'admin.enableBanking.app.redirectUriHint')}
-          placeholder={desktopMode ? DESKTOP_ENABLE_BANKING_REDIRECT_URI : 'https://picsou.example.com/sync/callback'}
+          description={t('admin.enableBanking.app.redirectUriHint')}
+          placeholder="https://picsou.example.com/sync/callback"
           value={values.redirectUri}
           onChange={(redirectUri) => setValues((prev) => ({ ...prev, redirectUri }))}
           status={uriInvalid ? { type: 'error', message: t('admin.enableBanking.app.redirectUriInvalid') } : undefined}

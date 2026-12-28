@@ -6,7 +6,7 @@ side of getting a change merged.
 ## Prerequisites
 
 GNU Make, Docker, Rust stable with `rustfmt` and `clippy`, [Bun](https://bun.sh), and Python 3
-(for `make new-migration`, `make changelog`, `make desktop`, `make integration-backend SHARD=i/n`,
+(for `make new-migration`, `make changelog`, `make integration-backend SHARD=i/n`,
 `make test-repo` (with PyYAML) and the maintainers' release flow).
 
 ## Commands
@@ -20,15 +20,11 @@ the help does not carry:
 - `make new-connector NAME=example-savings` creates an isolated draft with
   [shared connector components and synthetic tests](docs/features/bank-sync.md#starting-an-employee-savings-connector).
   It does not register a bank or enable background imports.
-- `make dev` keeps its PostgreSQL container `picsou-db` between runs and generates the `JWT_SECRET` and
-  `CRYPTO_ENCRYPTION_KEY` once, stored in it, so every checkout decrypts the same data. A
-  `picsou-db` created by hand holds none: export the ones you ran it with. Exported values win.
-- `make test-backend` needs PostgreSQL 16 at `127.0.0.1:55432`, user `picsou`, trust
-  authentication: `make test-db` starts one in memory.
+- `make dev` keeps its SQLite database and generated secrets in `backend-rs/.local/`. Exported
+  values win.
 - `make test-e2e` starts its own Vite: stop `make dev` (port 5173) and any `vite preview` (port 4173) first.
 - After a `bun.lock` change run `make deps`: it is not in `make help`, and the other frontend targets
   (`make test-frontend`, `make test-e2e`) only install when `frontend/node_modules` is missing.
-- `make desktop`: see [desktop-app.md](docs/features/desktop-app.md).
 - `make changelog`, `make prepare-release` and `make release` are for maintainers (see [Releases](#releases)).
 
 To run a bank connector's sidecar against `make dev`, see `backend-rs/src/sidecars.tsv` for its port and
@@ -96,7 +92,7 @@ Documentation lives in `docs/` and is written in **English**:
 - **Version numbers.** Every release bumps the patch number (`1.3.2`, `1.3.3`, …). A minor bump
   happens only for a very large update, decided by the maintainer.
 - **Migrations** take the next free `V<n>` on up-to-date `main` (`make new-migration NAME=x`
-  computes both PostgreSQL and SQLite versions). If another pull request merges first, renumber
+  computes it). If another pull request merges first, renumber
   your unmerged file.
 - **Changelog**: [`changelog.d/`](changelog.d/README.md) fragments, not lines in `CHANGELOG.md`.
 - **Dependencies.** Dependabot's minor and patch groups for `bun`, `cargo` and Docker merge by themselves
@@ -113,16 +109,14 @@ Documentation lives in `docs/` and is written in **English**:
   3. Pull `main` and run `make release VERSION=x.y.z` (`HEAD` must be on `origin/main`). Pushing
      the tag runs CI to publish the Docker images and the Helm chart.
   4. Publish the GitHub Release for that tag using the `CHANGELOG.md` section as the release
-     notes. Publishing the GitHub Release starts the desktop installers workflow.
+     notes.
 - **Channels.** A release is the stable channel (`latest` and `stable`), about one every week or two. Between
   releases, publish a nightly when `main` has something worth trying: Actions > **Publish nightly** >
-  **Run workflow** points `nightly` at the newest green commit of `main`, then builds the desktop app from it
-  (about 30 minutes) into the `nightly` prerelease. Stable installs are never offered it
+  **Run workflow** points `nightly` at the newest green commit of `main`. Stable installs are never offered it
   ([why](docs/decisions/2026-12-23-stable-and-nightly-channels.md)).
 - **Maintenance branches (`release/x.y`).** Cut from a release tag only for a security or
   data-loss fix to an already published version. A maintenance branch never contains a migration
-  (a fix that needs one ships forward from `main`), and its GitHub Release is not marked latest
-  (the desktop updater reads `releases/latest`). `make release` only tags `main`: tag the
+  (a fix that needs one ships forward from `main`), and its GitHub Release is not marked latest. `make release` only tags `main`: tag the
   maintenance branch with `git tag x.y.z` and `git push origin refs/tags/x.y.z`, then publish its
   GitHub Release with "Set as the latest release" unchecked.
 
@@ -161,7 +155,7 @@ the checklist below.
    fails without it). Tests must not depend on the date or the time of day: `clippy.toml` and
    `layer-guardrails.test.ts` refuse the real clock, see [testing](docs/conventions/testing.md).
 6. **Migrations.** Take the next free `V<n>` on up-to-date `main` (`make new-migration NAME=<slug>`
-   computes it for PostgreSQL and SQLite). Another open pull request may take the same number:
+   computes it). Another open pull request may take the same number:
    whichever merges second renumbers its own **unmerged** files (and anything that names them)
    after syncing with `main`, keeping their order and numbering them after the latest version on
    `main`. CI refuses an edit, rename or deletion of a migration already on `main`

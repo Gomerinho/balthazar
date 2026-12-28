@@ -6,24 +6,22 @@ SIDECARS := $(patsubst services/%/Dockerfile,%,$(wildcard services/*-auth/Docker
 REMOTE   ?= origin
 PYTHON   ?= $(if $(shell command -v python3 2>/dev/null),python3,python)
 
-.PHONY: check test-db warm help docs-index changelog prepare-release dev db dev-backend dev-frontend format deps test test-backend lint-backend unit-backend integration-backend \
-        test-frontend lint-frontend unit-frontend test-e2e test-sidecars test-sidecar-base test-sidecar test-repo build desktop release \
+.PHONY: check warm help docs-index changelog prepare-release dev dev-backend dev-frontend format deps test test-backend lint-backend unit-backend integration-backend \
+        test-frontend lint-frontend unit-frontend test-e2e test-sidecars test-sidecar-base test-sidecar test-repo build release \
         new-migration new-connector
 
 help:
-	@echo "make dev                       PostgreSQL in Docker, backend on :8080, Vite on :5173"
+	@echo "make dev                       backend on :8080 with SQLite, Vite on :5173"
 	@echo "make format                    Prettier on the frontend sources"
 	@echo "make new-connector NAME=x      generate an offline savings connector starter in connector-starters/"
-	@echo "make new-migration NAME=x      scaffold the next PostgreSQL + SQLite migration (REMOTE=origin, or REMOTE=upstream from a fork; DRY_RUN=1, NO_FETCH=1)"
-	@echo "make check [TEST=name]         web server only, the everyday loop: fmt, clippy, unit and SQLite tests"
+	@echo "make new-migration NAME=x      scaffold the next migration (REMOTE=origin, or REMOTE=upstream from a fork; DRY_RUN=1, NO_FETCH=1)"
+	@echo "make check [TEST=name]         the everyday loop: fmt, clippy, unit and integration tests"
 	@echo "make warm                      clone this machine's last backend build into a new worktree (seconds)"
-	@echo "make test-db                   the test PostgreSQL on 127.0.0.1:55432, in memory (Docker or Podman)"
 	@echo "make test                      backend, frontend (unit and e2e), every sidecar"
-	@echo "make test-backend [TEST=name]  backend: fmt, clippy, tests (PostgreSQL 16 on 127.0.0.1:55432, trust), then on SQLite"
+	@echo "make test-backend [TEST=name]  backend: fmt, clippy, unit and integration tests"
 	@echo "make lint-backend              cargo fmt --check and clippy"
 	@echo "make unit-backend [TEST=name]  the backend's unit and doc tests"
-	@echo "make integration-backend [DB=sqlite] [TEST=name] [SHARD=i/n]  the integration tests, filtered or one shard"
-	@echo "make desktop                   the desktop app bundle (Rust, Tauri CLI, bun)"
+	@echo "make integration-backend [TEST=name] [SHARD=i/n]  the integration tests, filtered or one shard"
 	@echo "make test-frontend             lint, typecheck, Vitest"
 	@echo "make lint-frontend             ESLint (zero warnings) and TypeScript"
 	@echo "make unit-frontend [SHARD=i/n] Vitest, optionally one shard (VITEST_JSON=file writes a JSON report)"
@@ -39,46 +37,18 @@ help:
 
 # --- dev ---------------------------------------------------------------------
 
-dev: db
+# The dev database and secrets live in backend-rs/.local/ (gitignored): the data is encrypted
+# with CRYPTO_ENCRYPTION_KEY, so keep both together. Values already in the environment win.
+DEV_DATA := backend-rs/.local
+
+dev:
 	$(MAKE) -j2 dev-backend dev-frontend
 
-# Reuses the container across runs; its data stays until `docker rm -f picsou-db`.
-# The probe logs in with the backend's dev credentials (backend-rs/src/config.rs) over TCP on the
-# container's address: the socket and localhost trust any user, and pg_isready also
-# answers while the first-boot init still runs on the socket.
-# The container also holds the backend's dev secrets, generated when it is created:
-# every checkout that uses this database gets the CRYPTO_ENCRYPTION_KEY its data was
-# encrypted with, and recreating the container renews the key with the data.
-db:
-	@docker start picsou-db 2>/dev/null || { \
-	  jwt=$$(openssl rand -base64 48) && key=$$(openssl rand -base64 32) || exit 1; \
-	  docker run -d --name picsou-db -p 127.0.0.1:5432:5432 \
-	    -e POSTGRES_DB=picsou -e POSTGRES_USER=picsou -e POSTGRES_PASSWORD=picsou \
-	    -e PICSOU_DEV_JWT_SECRET="$$jwt" -e PICSOU_DEV_CRYPTO_ENCRYPTION_KEY="$$key" postgres:16-alpine; \
-	}
-	@for i in $$(seq 30); do \
-	  err=$$(docker exec -e PGPASSWORD=picsou picsou-db sh -c 'psql -h "$$(hostname -i | cut -d" " -f1)" -U picsou -d picsou -Atqc "select 1"' 2>&1) && exit 0; \
-	  sleep 1; \
-	done; \
-	echo "picsou-db does not accept user picsou, password picsou on database picsou: $$err"; \
-	echo "If it was created with other settings, 'docker rm -f picsou-db' recreates it (its data is lost)."; \
-	exit 1
-
-# Values already in the environment win over the ones picsou-db holds.
 dev-backend:
-	@JWT_SECRET="$${JWT_SECRET:-$$(docker exec picsou-db printenv PICSOU_DEV_JWT_SECRET 2>/dev/null)}"; \
-	CRYPTO_ENCRYPTION_KEY="$${CRYPTO_ENCRYPTION_KEY:-$$(docker exec picsou-db printenv PICSOU_DEV_CRYPTO_ENCRYPTION_KEY 2>/dev/null)}"; \
-	if [ -z "$$JWT_SECRET" ] || [ -z "$$CRYPTO_ENCRYPTION_KEY" ]; then \
-	  state=$$(docker container inspect -f '{{.State.Running}}' picsou-db 2>/dev/null); \
-	  if [ -z "$$state" ]; then echo "picsou-db does not exist: run 'make db' first."; exit 1; fi; \
-	  if [ "$$state" != true ]; then echo "picsou-db is stopped: run 'make db' first."; exit 1; fi; \
-	  echo "picsou-db holds no dev secrets: 'make db' adds them only when it creates the container."; \
-	  echo "Export the JWT_SECRET and CRYPTO_ENCRYPTION_KEY its data was encrypted with, or"; \
-	  echo "'docker rm -f picsou-db' and 'make db' to start over (its data is lost)."; \
-	  exit 1; \
-	fi; \
-	export JWT_SECRET CRYPTO_ENCRYPTION_KEY; \
-	cd backend-rs && SPRING_PROFILES_ACTIVE=dev exec cargo run
+	@mkdir -p $(DEV_DATA)/secrets
+	cd backend-rs && SPRING_PROFILES_ACTIVE=dev \
+	  DATABASE_URL="$${DATABASE_URL:-sqlite://$(CURDIR)/$(DEV_DATA)/picsou.db}" \
+	  PICSOU_SECRETS_DIR="$${PICSOU_SECRETS_DIR:-$(CURDIR)/$(DEV_DATA)/secrets}" exec cargo run
 
 dev-frontend: | frontend/node_modules
 	cd frontend && bun run dev
@@ -96,7 +66,7 @@ new-connector:
 
 # --- migrations --------------------------------------------------------------
 
-# Scaffolds the next free PostgreSQL V<n>__<name>.sql and SQLite V<m>__<name>.sql (counting
+# Scaffolds the next free migration (counting
 # $(REMOTE)/main, every open $(REMOTE)/release/* branch, and the working tree) and registers the
 # SQLite migration in backend-rs/src/db/sqlite/migrate.rs. Pass DRY_RUN=1 to preview or NO_FETCH=1
 # to skip git fetch.
@@ -108,31 +78,16 @@ new-migration:
 
 test: test-backend test-frontend test-e2e test-sidecars
 
-# The web server alone, on the engine it runs on here; a few of its tests compare SQLite with
-# PostgreSQL. `make test-backend` runs the whole suite on both. `save` keeps the build for the
-# next worktree.
-check: warm test-db
+# `save` keeps the build for the next worktree.
+check: warm
 	$(MAKE) --no-print-directory lint-backend
-	cd backend-rs && PICSOU_TEST_DB=sqlite cargo test --locked --lib --bins --test integration $(TEST)
+	cd backend-rs && cargo test --locked --lib --bins --test integration $(TEST)
 	@backend-rs/scripts/target-cache save
 
 warm:
 	@backend-rs/scripts/target-cache seed
 
-# Its data is disposable, so it lives in memory and skips every disk sync.
-test-db: ENGINE = $(shell docker info > /dev/null 2>&1 && echo docker || echo podman)
-test-db:
-	@$(ENGINE) start picsou-test-db 2> /dev/null || $(ENGINE) run -d --name picsou-test-db -p 127.0.0.1:55432:5432 \
-	  --tmpfs /var/lib/postgresql/data -e POSTGRES_USER=picsou -e POSTGRES_HOST_AUTH_METHOD=trust \
-	  docker.io/library/postgres:16-alpine -c fsync=off -c synchronous_commit=off -c full_page_writes=off
-	@for i in $$(seq 30); do $(ENGINE) exec picsou-test-db pg_isready -qh 127.0.0.1 -U picsou && exit 0; sleep 1; done; exit 1
-
-# The suite creates and drops its own databases on PostgreSQL 16 at 127.0.0.1:55432 with trust
-# authentication (backend-rs/README.md), then the integration tests run again on embedded SQLite,
-# the engine of the desktop app and of docker/compose.sqlite.yml. TEST filters the test names.
-test-backend: lint-backend unit-backend
-	$(MAKE) --no-print-directory integration-backend DB=
-	$(MAKE) --no-print-directory integration-backend DB=sqlite
+test-backend: lint-backend unit-backend integration-backend
 
 lint-backend:
 	cd backend-rs && cargo fmt --check && cargo clippy --locked --all-targets -- -D warnings
@@ -140,14 +95,14 @@ lint-backend:
 unit-backend:
 	cd backend-rs && cargo test --locked --lib --bins $(TEST) && cargo test --locked --doc $(TEST)
 
-# DB=sqlite runs on embedded SQLite, PostgreSQL otherwise. CI runs one shard per job and checks
+# CI runs one shard per job and checks
 # their outputs together ran every test once: SHARD=k/n keeps every nth test of the binary's
 # sorted list, from the kth, so a new test needs no entry anywhere. A failed listing or an empty
 # selection stops the recipe: `--exact` with no name would run every test.
 integration-backend:
 	cd backend-rs && $(if $(SHARD),list=$$(cargo test --locked --test integration $(TEST) -- --list --format terse) \
 	  && tests=$$(printf '%s\n' "$$list" | python3 ../.github/scripts/backend_shards.py select $(SHARD)) &&) \
-	  $(if $(DB),PICSOU_TEST_DB=$(DB) )cargo test --locked --test integration $(if $(SHARD),-- --exact $$tests,$(TEST))
+	  cargo test --locked --test integration $(if $(SHARD),-- --exact $$tests,$(TEST))
 
 test-frontend: lint-frontend unit-frontend
 
@@ -203,15 +158,6 @@ test-sidecar:
 
 # --- build and release -------------------------------------------------------
 
-# The desktop app for this machine (#587): the SPA, PostgreSQL and pg_dump of the Docker release's
-# major and the sidecars (desktop/scripts/fetch_runtime.py), then the Tauri bundles, whose shell
-# links backend-rs. Needs Rust, the Tauri CLI (cargo install tauri-cli --version '^2') and, on
-# Linux, the WebKitGTK 4.1 headers.
-desktop:
-	cd frontend && bun install --frozen-lockfile && bun run build
-	python3 desktop/scripts/fetch_runtime.py
-	cd desktop/src-tauri && cargo tauri build
-
 # Every image Compose builds (app, sidecars and their bases), or only SERVICES, resolved
 # without a profile as a user's install does (the bases are build-only services).
 build:
@@ -239,7 +185,6 @@ release:
 	  || { echo "usage: make release VERSION=x.y.z (no leading v)"; exit 1; }
 	@grep -q '^## \[$(VERSION)\]' CHANGELOG.md \
 	  || { echo "CHANGELOG.md has no '## [$(VERSION)]' section"; exit 1; }
-	@$(PYTHON) .github/scripts/desktop_release.py check-versions "$(VERSION)"
 	@test -z "$$(git status --porcelain)" || { echo "the working tree has uncommitted changes"; exit 1; }
 	git fetch $(REMOTE) main
 	@git merge-base --is-ancestor HEAD FETCH_HEAD || { echo "HEAD is not on $(REMOTE)/main"; exit 1; }

@@ -4,7 +4,6 @@ import { act, render, screen, fireEvent, waitFor, within } from '@testing-librar
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { CategorizeTab } from './CategorizeTab'
 import { useAuthStore } from '@/stores/auth-store'
-import { useAppStore } from '@/stores/app-store'
 import type { AiJobStatus } from '@/types/api'
 
 const mocks = vi.hoisted(() => ({
@@ -143,7 +142,6 @@ function lastFiledNotice(): [string, ToastOptions] {
 
 function resetEach() {
   useAuthStore.setState({ user: { username: 'alice', role: 'ADMIN', memberId: 1, displayName: 'Alice' }, isAuthenticated: true })
-  useAppStore.setState({ desktopMode: false, advancedMode: false })
   state.settings = { aiAvailable: false }
   state.txs = []
   state.categories = [TRANSPORT]
@@ -325,7 +323,6 @@ describe('CategorizeTab — Automate menu', () => {
   // and the menu offered nothing until a second setting elsewhere was turned on.
   it('offers "Categorize with AI" as soon as a provider is configured, with no switch to turn on', async () => {
     state.txs = [tx()]
-    useAppStore.setState({ desktopMode: false, advancedMode: true })
 
     const { rerender } = renderTab()
     openAutomateMenu()
@@ -357,7 +354,6 @@ describe('CategorizeTab — Automate menu', () => {
 describe('CategorizeTab — AI progress + resume', () => {
   beforeEach(() => {
     useAuthStore.setState({ user: { username: 'alice', role: 'ADMIN', memberId: 1, displayName: 'Alice' }, isAuthenticated: true })
-    useAppStore.setState({ desktopMode: false, advancedMode: false })
     state.settings = { aiAvailable: true }
     state.txs = []
     state.categories = []
@@ -401,53 +397,34 @@ describe('CategorizeTab — AI progress + resume', () => {
   })
 })
 
-describe('CategorizeTab — Desktop advanced mode prompt', () => {
+describe('CategorizeTab — AI menu entries', () => {
   beforeEach(() => {
     useAuthStore.setState({
       user: { username: 'camille', role: 'ADMIN', memberId: 1, displayName: 'Camille' },
       isAuthenticated: true,
     })
-    useAppStore.setState({ desktopMode: true, advancedMode: false })
     state.settings = { aiAvailable: false }
     state.txs = [tx()]
     state.categories = [TRANSPORT]
     state.aiData = null
   })
 
-  it('offers to enable advanced mode on Desktop when admin AI is not set up, then enables it and opens the AI section of Settings', async () => {
-    renderTabWithRoutes()
-    openAutomateMenu()
-
-    const item = await screen.findByRole('menuitem', { name: /budget\.categorize\.enableAdvancedMode/ })
-    expect(item).toBeInTheDocument()
-    expect(item).toHaveTextContent('budget.categorize.enableAdvancedModeHint')
-    expect(screen.queryByRole('menuitem', { name: 'budget.categorize.configureAi' })).not.toBeInTheDocument()
-
-    fireEvent.click(item)
-
-    expect(useAppStore.getState().advancedMode).toBe(true)
-    expect(await screen.findByTestId('location')).toHaveTextContent('/settings?tab=ai')
-  })
-
-  it('offers the AI action instead of the advanced mode prompt once a provider is set up', async () => {
+  it('offers the AI action once a provider is set up', async () => {
     state.settings = { aiAvailable: true }
     renderTab()
     openAutomateMenu()
 
     expect(await screen.findByRole('menuitem', { name: 'budget.categorize.categorizeAi' })).toBeInTheDocument()
-    expect(screen.queryByRole('menuitem', { name: /budget\.categorize\.enableAdvancedMode/ })).not.toBeInTheDocument()
   })
 
-  it('shows Configure AI instead of the advanced mode prompt when advanced mode is on', async () => {
-    useAppStore.setState({ desktopMode: true, advancedMode: true })
+  it('offers an administrator Configure AI', async () => {
     renderTab()
     openAutomateMenu()
 
     expect(await screen.findByRole('menuitem', { name: 'budget.categorize.configureAi' })).toBeInTheDocument()
-    expect(screen.queryByRole('menuitem', { name: /budget\.categorize\.enableAdvancedMode/ })).not.toBeInTheDocument()
   })
 
-  it('hides the advanced mode prompt for non-admin members', async () => {
+  it('offers non-admin members no AI setup', async () => {
     useAuthStore.setState({
       user: { username: 'sam', role: 'MEMBER', memberId: 2, displayName: 'Sam' },
       isAuthenticated: true,
@@ -456,7 +433,7 @@ describe('CategorizeTab — Desktop advanced mode prompt', () => {
     openAutomateMenu()
 
     expect(await screen.findByRole('menuitem', { name: 'budget.categorize.recategorize' })).toBeInTheDocument()
-    expect(screen.queryByRole('menuitem', { name: /budget\.categorize\.enableAdvancedMode/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('menuitem', { name: 'budget.categorize.configureAi' })).not.toBeInTheDocument()
   })
 })
 
@@ -466,7 +443,6 @@ describe('CategorizeTab — Manage rules shortcut', () => {
       user: { username: 'sam', role: 'MEMBER', memberId: 2, displayName: 'Sam' },
       isAuthenticated: true,
     })
-    useAppStore.setState({ desktopMode: false, advancedMode: false })
     state.settings = { aiAvailable: false }
     state.txs = [tx()]
     state.categories = [TRANSPORT]

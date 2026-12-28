@@ -487,55 +487,6 @@ async fn forgetting_succeeds_when_the_sidecar_refuses_the_profile_deletion() {
 }
 
 #[tokio::test]
-async fn desktop_keeps_the_webview_paths_and_has_no_remote_view_or_profile_calls() {
-    let sidecar = MockServer::start().await;
-    let app = picsou::testing::TestApp::builder()
-        .with_admin()
-        .env(URL, sidecar.uri())
-        .env("PICSOU_DESKTOP", "true")
-        .spawn()
-        .await;
-    let (client, member_id) = admin(&app).await;
-    Mock::given(method("POST"))
-        .and(path("/webview/start"))
-        .and(body_json(json!({ "memberId": member_id.to_string() })))
-        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
-            "processId": "wv-1", "status": "WAITING_LOGIN"
-        })))
-        .expect(1)
-        .mount(&sidecar)
-        .await;
-    let started = client
-        .post("/api/revolut/webview/start")
-        .json(&json!({ "viewport": { "width": 412, "height": 860 } }))
-        .send()
-        .await;
-    assert_eq!(started.status, 200, "{}", started.text());
-    assert_eq!(
-        started.json(),
-        json!({ "processId": "wv-1", "status": "WAITING_LOGIN" })
-    );
-    let status = client.get("/api/revolut/status").send().await.json();
-    assert!(status.get("remoteLogin").is_none(), "{status}");
-
-    assert_eq!(
-        client.delete("/api/revolut/session").send().await.status,
-        204
-    );
-    assert!(
-        sidecar
-            .received_requests()
-            .await
-            .expect("requests")
-            .iter()
-            .all(|r| !r.url.path().starts_with("/remote")),
-        "Desktop talks to /webview only"
-    );
-    let refused = view(&app, &client, "wv-1").await.expect_err("404");
-    assert_eq!(refused_with(refused), 404);
-}
-
-#[tokio::test]
 async fn the_view_relays_bytes_both_ways_and_presents_the_sidecar_key() {
     let sidecar = fake_sidecar("remote-6").await;
     let app = docker_app(&sidecar.url).await;
@@ -688,26 +639,4 @@ async fn reconcile_keeps_the_members_with_a_revolut_session_and_nobody_else() {
         vec![json!({ "keep": [format!("member-{admin_id}")] })]
     );
     assert_ne!(admin_id, without_session);
-}
-
-#[tokio::test]
-async fn desktop_never_calls_reconcile() {
-    let sidecar = MockServer::start().await;
-    let app = picsou::testing::TestApp::builder()
-        .with_admin()
-        .env(URL, sidecar.uri())
-        .env("PICSOU_DESKTOP", "true")
-        .spawn()
-        .await;
-    assert_eq!(
-        picsou::connectors::revolut::reconcile_remote_profiles(&app.state).await,
-        None
-    );
-    assert!(
-        sidecar
-            .received_requests()
-            .await
-            .expect("requests")
-            .is_empty()
-    );
 }

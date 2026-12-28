@@ -400,9 +400,6 @@ async fn an_out_of_range_eur_total_refuses_add() {
 #[tokio::test]
 async fn an_overflowing_eur_product_refuses_add_even_with_an_in_range_quantity() {
     // Only SQLite can store a cached quote this large.
-    if !picsou::testing::is_sqlite_test_db() {
-        return;
-    }
     let server = MockServer::start().await;
     binance_quantity(&server, "100000000000", "0").await;
     let app = app_with(&server).await;
@@ -420,9 +417,6 @@ async fn an_overflowing_eur_product_refuses_add_even_with_an_in_range_quantity()
 #[tokio::test]
 async fn a_legacy_position_with_an_overflowing_valuation_keeps_its_quantity_readable() {
     // Only SQLite could have accepted this legacy position.
-    if !picsou::testing::is_sqlite_test_db() {
-        return;
-    }
     let server = MockServer::start().await;
     meria_status_ok(&server).await;
     meria(&server, "/wallets", envelope(json!([]))).await;

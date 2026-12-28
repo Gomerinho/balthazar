@@ -4,7 +4,6 @@ import { chooseSelectorOption, openSelector } from '@/test/astryx-selector'
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import type { AdminAiModelsRequest, AdminAiRequest, AiModelsResult } from '@/features/admin/api'
-import { useAppStore } from '@/stores/app-store'
 import { AiCategorizationSection } from './AiCategorizationSection'
 
 // Mutable state the mocked hooks read, so each test can vary returned data.
@@ -143,7 +142,6 @@ describe('AiCategorizationSection', () => {
     state.updateError = null
     state.listModelsFn = vi.fn().mockResolvedValue({ ok: true, models: [] })
     state.listModelsReset = vi.fn()
-    useAppStore.setState({ desktopMode: false })
     toast.success.mockClear()
   })
 
@@ -232,24 +230,6 @@ describe('AiCategorizationSection', () => {
       expect(model()).toHaveValue(c.model)
       expect(concurrency()).toHaveValue(String(c.maxConcurrency))
     }
-  })
-
-  it('pre-fills Ollama with http://localhost:11434 in desktop mode', async () => {
-    useAppStore.setState({ desktopMode: true })
-    render(<AiCategorizationSection settings={DEFAULT_SETTINGS} />)
-    fireEvent.click(screen.getByRole('button', { name: 'admin.ai.addProvider' }))
-
-    await choose('ollama')
-
-    expect(baseUrl()).toHaveValue('http://localhost:11434')
-    await waitFor(() => {
-      expect(screen.queryByText('admin.ai.modelsLoading')).not.toBeInTheDocument()
-    })
-    expect(state.listModelsFn).toHaveBeenCalledWith({
-      provider: 'ollama',
-      baseUrl: 'http://localhost:11434',
-      apiKey: '',
-    })
   })
 
   it('starts each provider from its default base URL, even after the URL was edited', async () => {

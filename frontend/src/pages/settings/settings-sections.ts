@@ -39,27 +39,12 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
 ]
 
 export interface SectionAccess {
-  /** Advanced mode, which the web app is always in: the desktop app hides the jargon until asked. */
-  isAdvancedMode: boolean
   isAdmin: boolean
-  /**
-   * The desktop app without its password lock. Its sign-in methods, two-factor and devices then
-   * have nothing to act on, so Security holds only the lock, an administrator's to set.
-   */
-  desktopUnlocked?: boolean
 }
 
-/**
- * The sections this member may open: Applications and Administration wait for advanced mode, and
- * Security, on the desktop app without its lock, is left out for a member who could not set it.
- */
+/** The sections this member may open: Administration is for administrators. */
 export function visibleSections(access: SectionAccess): SettingsSection[] {
-  return SETTINGS_SECTIONS.filter((section) => {
-    if (section.admin) return access.isAdmin && access.isAdvancedMode
-    if (section.id === 'api') return access.isAdvancedMode
-    if (section.id === 'security') return !access.desktopUnlocked || access.isAdmin || access.isAdvancedMode
-    return true
-  })
+  return SETTINGS_SECTIONS.filter((section) => !section.admin || access.isAdmin)
 }
 
 /** The re-authentications an export asks for: they return to Space and system, where it is. */

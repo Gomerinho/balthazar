@@ -1,9 +1,7 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
-import { isInsideDesktopShell } from '@/features/desktop/shell'
 import { useLoginWithRememberMe } from '@/features/mfa/hooks'
-import { useSetupStatus } from '@/features/setup/hooks'
 import { ssoErrorMessage } from '@/features/sso/errors'
 import { useSsoInfo } from '@/features/sso/hooks'
 import { submitSsoStart } from '@/features/sso/start'
@@ -25,8 +23,7 @@ import { SsoProgressScreen } from './SsoProgressScreen'
 export function LoginPage() {
   const { t } = useTranslation()
   const [searchParams] = useSearchParams()
-  // `null` until typed in: the locked desktop app then names its own account.
-  const [typedUsername, setUsername] = useState<string | null>(null)
+  const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [rememberMe, setRememberMe] = useState(false)
   const [showPw, setShowPw] = useState(false)
@@ -39,31 +36,6 @@ export function LoginPage() {
   const [ssoRedirecting, setSsoRedirecting] = useState(false)
   const loginMutation = useLoginWithRememberMe()
   const demoMode = useAppStore(s => s.demoMode)
-  const storeDesktopMode = useAppStore(s => s.desktopMode)
-  const storeDesktopLockEnabled = useAppStore(s => s.desktopLockEnabled)
-  const setupStatus = useSetupStatus(!demoMode)
-  const desktopMode =
-    setupStatus.data !== undefined ? Boolean(setupStatus.data.desktopMode) : storeDesktopMode
-  const desktopLockEnabled =
-    setupStatus.data !== undefined
-      ? Boolean(setupStatus.data.desktopLockEnabled)
-      : storeDesktopLockEnabled
-  // Without a password lock nobody can type a password. In a browser the way forward is to turn
-  // the lock on in the app; inside the app the automatic sign-in failed and a restart retries it.
-  const desktopUnlocked = !demoMode && desktopMode && !desktopLockEnabled
-  const insideDesktopShell = isInsideDesktopShell()
-  const showDesktopLockNotice = desktopUnlocked && !insideDesktopShell
-  const showDesktopRestartNotice = desktopUnlocked && insideDesktopShell
-  // Quick start derived the local username from the space name: its owner never chose it, so
-  // the form fills it in and only the password is left to type.
-  const desktopUsername = setupStatus.data?.desktopUsername
-  const username = typedUsername ?? desktopUsername ?? ''
-  const passwordInput = useRef<HTMLInputElement>(null)
-  // The name can arrive after someone started typing one: their field keeps the cursor.
-  const usernameUntouched = typedUsername === null
-  useEffect(() => {
-    if (desktopUsername && usernameUntouched) passwordInput.current?.focus()
-  }, [desktopUsername, usernameUntouched])
   const navigate = useNavigate()
   const redirect = safeRedirect(searchParams.get('redirect'))
   const ssoInfo = useSsoInfo(!demoMode)
@@ -137,7 +109,7 @@ export function LoginPage() {
       const status = getErrorStatus(err)
       const ax = err as { response?: unknown; message?: string }
       if (!ax.response) {
-        setError(desktopMode ? t('auth.networkErrorDesktop') : t('auth.networkError'))
+        setError(t('auth.networkError'))
       } else if (status === 401) {
         setError(t('auth.error'))
       } else {
@@ -150,17 +122,6 @@ export function LoginPage() {
 
   return (
     <PublicPage>
-      {(showDesktopLockNotice || showDesktopRestartNotice) && (
-        <Banner
-          role="status"
-          status="info"
-          title={showDesktopRestartNotice ? t('desktop.autologinFailed.title') : t('desktop.oauthLogin.title')}
-          description={
-            showDesktopRestartNotice ? t('desktop.autologinFailed.description') : t('desktop.oauthLogin.description')
-          }
-        />
-      )}
-
       <PublicCard title={t('auth.login')} subtitle={t('auth.loginTagline')}>
         {!demoMode && ssoInfo.isError && (
           <Banner
@@ -197,7 +158,6 @@ export function LoginPage() {
           />
           <div className="flex flex-col gap-2">
             <PasswordField
-              ref={passwordInput}
               label={t('auth.password')}
               value={password}
               onChange={setPassword}

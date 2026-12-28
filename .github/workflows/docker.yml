@@ -303,12 +303,10 @@ jobs:
             ${{ matrix.versioned && format('APP_VERSION={0}', needs.base.outputs.app-version) || '' }}
             ${{ matrix.base && format('SIDECAR_BASE={0}', needs.base.outputs[matrix.base]) || '' }}
           # Only app and demo keep a layer cache; sidecars inherit their digest-pinned base
-          # and add only 2-3 tiny layers. App also imports release-smoke (built earlier
-          # in ci.yml) to avoid a cold amd64 build after dependency bumps. Only main
+          # and add only 2-3 tiny layers. Only main
           # writes: a tag reads main's layers, and nothing else may overwrite them.
           cache-from: |
             ${{ !matrix.base && format('type=registry,ref={0}-{1}', needs.base.outputs.buildcache, matrix.name) || '' }}
-            ${{ matrix.name == 'app' && format('type=registry,ref={0}-release-smoke', needs.base.outputs.buildcache) || '' }}
           cache-to: >-
             ${{ !matrix.base && github.ref == 'refs/heads/main'
             && format('type=registry,ref={0}-{1},mode=max,ignore-error=true', needs.base.outputs.buildcache, matrix.name) || '' }}
@@ -407,7 +405,6 @@ jobs:
           helm template picsou charts/picsou \
             --set ingress.enabled=true \
             --set httpRoute.enabled=true --set 'httpRoute.parentRefs[0].name=gateway' \
-            --set postgresql.enabled=false --set externalDatabase.host=db \
             --set secrets.existingSecret=picsou --set app.enableBanking.existingSecret=eb \
             --set 'networkPolicy.appIngressFrom[0].podSelector.matchLabels.app=ingress' > /dev/null
       - name: Test chart storage and upgrade safety

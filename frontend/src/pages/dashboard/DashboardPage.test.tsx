@@ -437,7 +437,7 @@ describe('DashboardPage loading and errors', () => {
           <MemoryRouter><DashboardPage /></MemoryRouter>
         </QueryClientProvider>,
       )
-      fireEvent.click(screen.getByRole('button', { name: 'desktop.emptyDashboard.cta' }))
+      fireEvent.click(screen.getByRole('button', { name: 'dashboard.emptyState.cta' }))
       fireEvent.change(await screen.findByLabelText('Account name'), { target: { value: 'Savings' } })
       vi.setSystemTime(new Date(NOW.getTime() + 10 * 60_000))
       act(() => { window.dispatchEvent(new Event('visibilitychange')) })
@@ -485,7 +485,7 @@ describe('DashboardPage lazy modals', () => {
     renderDashboard()
     expect(addAccountModalSpy).not.toHaveBeenCalled()
 
-    fireEvent.click(screen.getByRole('button', { name: 'desktop.emptyDashboard.cta' }))
+    fireEvent.click(screen.getByRole('button', { name: 'dashboard.emptyState.cta' }))
     expect(await screen.findByTestId('add-account-modal')).toHaveAttribute('data-open', 'true')
   })
 })

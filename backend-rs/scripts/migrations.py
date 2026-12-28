@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Scaffold paired PostgreSQL and SQLite database migrations."""
+"""Scaffold SQLite database migrations."""
 
 from __future__ import annotations
 
@@ -11,7 +11,6 @@ import subprocess
 import sys
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-PG_MIGRATIONS_REL = Path("backend-rs/migrations")
 SQLITE_MIGRATIONS_REL = Path("backend-rs/src/db/sqlite/migrations")
 SQLITE_MIGRATE_RS_REL = Path("backend-rs/src/db/sqlite/migrate.rs")
 
@@ -82,17 +81,14 @@ def _versions_in_dir(directory: Path) -> set[int]:
     return {v for e in directory.iterdir() if e.is_file() and (v := parse_leading_version(e.name)) is not None}
 
 
-def compute_next_versions(repo_root: Path, remote: str, *, fetch: bool = True) -> tuple[int, int, list[str]]:
-    """Compute the next free (pg_version, sqlite_version) across main, release/* and local tree."""
+def compute_next_version(repo_root: Path, remote: str, *, fetch: bool = True) -> tuple[int, list[str]]:
+    """Compute the next free version across main, release/* and the local tree."""
     refs = list_target_refs(repo_root, remote, fetch=fetch)
-    pg_versions: set[int] = set()
-    sqlite_versions: set[int] = {1}  # V1 is the frozen baseline in schema.sql
+    versions: set[int] = {1}  # V1 is the frozen baseline in schema.sql
     for ref in refs:
-        pg_versions |= _versions_in_ref(repo_root, ref, PG_MIGRATIONS_REL)
-        sqlite_versions |= _versions_in_ref(repo_root, ref, SQLITE_MIGRATIONS_REL)
-    pg_versions |= _versions_in_dir(repo_root / PG_MIGRATIONS_REL)
-    sqlite_versions |= _versions_in_dir(repo_root / SQLITE_MIGRATIONS_REL)
-    return (max(pg_versions) if pg_versions else 0) + 1, max(sqlite_versions) + 1, refs
+        versions |= _versions_in_ref(repo_root, ref, SQLITE_MIGRATIONS_REL)
+    versions |= _versions_in_dir(repo_root / SQLITE_MIGRATIONS_REL)
+    return max(versions) + 1, refs
 
 
 def register_sqlite_migration(migrate_rs: str, sqlite_version: int, name: str) -> str:
@@ -139,14 +135,12 @@ def cmd_new(
     repo_root: Path, name: str, *, remote: str = "origin", dry_run: bool = False, fetch: bool = True
 ) -> int:
     validate_name(name)
-    next_pg, next_sqlite, refs = compute_next_versions(repo_root, remote, fetch=fetch)
-    pg_path = repo_root / PG_MIGRATIONS_REL / f"V{next_pg}__{name}.sql"
+    next_sqlite, refs = compute_next_version(repo_root, remote, fetch=fetch)
     sqlite_path = repo_root / SQLITE_MIGRATIONS_REL / f"V{next_sqlite}__{name}.sql"
     migrate_rs_path = repo_root / SQLITE_MIGRATE_RS_REL
 
-    for path in (pg_path, sqlite_path):
-        if path.exists():
-            raise MigrationToolError(f"file already exists: {path.relative_to(repo_root)}")
+    if sqlite_path.exists():
+        raise MigrationToolError(f"file already exists: {sqlite_path.relative_to(repo_root)}")
     if not migrate_rs_path.is_file():
         raise MigrationToolError(f"missing SQLite migrator: {SQLITE_MIGRATE_RS_REL}")
 
@@ -154,23 +148,16 @@ def cmd_new(
 
     short_refs = ", ".join(r.removeprefix("refs/remotes/") for r in refs)
     print(f"Checked refs: {short_refs} + working tree")
-    print(f"Next PostgreSQL migration: V{next_pg}__{name}.sql")
-    print(f"Next SQLite migration:     V{next_sqlite}__{name}.sql")
+    print(f"Next migration: V{next_sqlite}__{name}.sql")
     if dry_run:
-        print(f"Dry run — no files written:\n  create {pg_path.relative_to(repo_root)}\n"
+        print(f"Dry run — no files written:\n"
               f"  create {sqlite_path.relative_to(repo_root)}\n  update {migrate_rs_path.relative_to(repo_root)}")
         return 0
 
-    pg_path.write_text(
-        f"-- TODO: describe V{next_pg}__{name} (SQLite counterpart: backend-rs/src/db/sqlite/migrations/V{next_sqlite}__{name}.sql).\n"
-        "-- Write PostgreSQL DDL/DML below, then update backend-rs/src/db/schema.tsv and run `make test-backend`.\n",
-        encoding="utf-8",
-        newline="\n",
-    )
     sqlite_path.write_text(
-        f"-- TODO: describe V{next_sqlite}__{name} (PostgreSQL V{next_pg}__{name}).\n"
+        f"-- TODO: describe V{next_sqlite}__{name}.\n"
         "-- Write SQLite DDL/DML below (use TEXT for NUMERIC columns; switch migrate.rs to\n"
-        "-- MigrationMode::TableRebuild if rebuilding a table), then run `make test-backend`.\n",
+        "-- MigrationMode::TableRebuild if rebuilding a table), then run `make check`.\n",
         encoding="utf-8",
         newline="\n",
     )
@@ -179,12 +166,10 @@ def cmd_new(
         subprocess.run([rustfmt, "--edition", "2024", str(migrate_rs_path)], check=False)
 
     print(
-        f"Created {pg_path.relative_to(repo_root)}\n"
         f"Created {sqlite_path.relative_to(repo_root)}\n"
         f"Updated {migrate_rs_path.relative_to(repo_root)}\n"
-        "Next: edit both SQL files (switch MigrationMode::TableRebuild if needed), "
-        "update backend-rs/src/db/schema.tsv (PICSOU_WRITE_SCHEMA=1 cargo test the_expected_schema), "
-        "and run `make test-backend`."
+        "Next: edit the SQL file (switch MigrationMode::TableRebuild if needed), "
+        "update backend-rs/src/db/schema.tsv by hand, and run `make check`."
     )
     return 0
 
@@ -192,7 +177,7 @@ def cmd_new(
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Picsou database migration helper.")
     sub = parser.add_subparsers(dest="command", required=True)
-    new_p = sub.add_parser("new", help="Scaffold the next paired PostgreSQL + SQLite migration.")
+    new_p = sub.add_parser("new", help="Scaffold the next SQLite migration.")
     new_p.add_argument("name", help="Migration description in snake_case.")
     new_p.add_argument("--remote", default="origin", help="Git remote to inspect (default: origin).")
     new_p.add_argument("--dry-run", action="store_true", help="Print planned versions/files without writing.")

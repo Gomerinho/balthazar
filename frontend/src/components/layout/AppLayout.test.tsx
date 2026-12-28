@@ -9,7 +9,6 @@ import { AppLayout } from './AppLayout'
 vi.mock('./AppSidebar', () => ({ AppSidebar: () => null }))
 vi.mock('./MobileBottomNav', () => ({ MobileBottomNav: () => null }))
 vi.mock('@/components/shared/DegradedModeBanner', () => ({ DegradedModeBanner: () => null }))
-vi.mock('@/components/shared/DesktopUpdateBanner', () => ({ DesktopUpdateBanner: () => null }))
 vi.mock('@/components/shared/TelemetryRuntime', () => ({ TelemetryRuntime: () => null }))
 vi.mock('@/components/shared/TelemetryConsentDialog', () => ({ TelemetryConsentDialog: () => null }))
 vi.mock('@/components/shared/InstanceStatusDialog', () => ({ InstanceStatusDialog: () => null }))

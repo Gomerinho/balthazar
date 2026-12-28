@@ -18,7 +18,6 @@ import { useSharingSettings, useUpdateSharingSettings } from '@/features/family/
 import { useGoals } from '@/features/goals/hooks'
 import { formatApiError } from '@/lib/errors'
 import { useAuthStore } from '@/stores/auth-store'
-import { selectIsAdvancedMode, useAppStore } from '@/stores/app-store'
 import { visibleSections } from './settings-sections'
 
 type Level = SharingSettings['sharingLevel']
@@ -34,11 +33,9 @@ const LEVELS: Level[] = ['NONE', 'ALL', 'MANUAL']
 export function FamilySettingsPage() {
   const { t } = useTranslation()
   const isAdmin = useAuthStore((s) => s.user?.role === 'ADMIN')
-  const isAdvancedMode = useAppStore(selectIsAdvancedMode)
-  const desktopUnlocked = useAppStore((s) => s.desktopMode && !s.desktopLockEnabled)
   const navigate = useNavigate()
-  // Offered only where the section opens: the desktop app keeps it behind advanced mode.
-  const canManageMembers = visibleSections({ isAdmin, isAdvancedMode, desktopUnlocked }).some((s) => s.id === 'members')
+  // Offered only where the section opens.
+  const canManageMembers = visibleSections({ isAdmin }).some((s) => s.id === 'members')
 
   return (
     <div className="flex flex-col space-y-6">

@@ -70,7 +70,7 @@ export function startBootPrefetch(
   void queryClient
     .prefetchQuery({
       queryKey: SETUP_STATUS_KEY,
-      queryFn: () => fetchSetupStatus(queryClient),
+      queryFn: fetchSetupStatus,
       staleTime: SETUP_STATUS_STALE_TIME,
     })
     .then(() => {
@@ -87,7 +87,7 @@ export function startBootPrefetch(
     void queryClient
       .prefetchQuery({
         queryKey: authKeys.sessionProbe,
-        queryFn: () => probeSession(queryClient),
+        queryFn: probeSession,
         staleTime: Infinity,
         gcTime: SESSION_PROBE_GC_TIME,
         retry: false,

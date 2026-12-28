@@ -18,18 +18,17 @@ vi.stubGlobal('sessionStorage', memoryStorage())
 
 const getStatus = vi.hoisted(() => vi.fn())
 const refresh = vi.hoisted(() => vi.fn())
-const desktopAutologin = vi.hoisted(() => vi.fn())
 
 vi.mock('@/features/setup/api', () => ({
   setupApi: { getStatus },
 }))
 vi.mock('@/features/auth/api', () => ({
-  authApi: { refresh, desktopAutologin },
+  authApi: { refresh },
 }))
 
 const { shouldPrefetchSession, startBootPrefetch } = await import('./boot-prefetch')
-const { authKeys, probeSession } = await import('@/features/auth/hooks')
-const { SETUP_STATUS_KEY, fetchSetupStatus } = await import('@/features/setup/hooks')
+const { authKeys } = await import('@/features/auth/hooks')
+const { SETUP_STATUS_KEY } = await import('@/features/setup/hooks')
 const { useAppStore } = await import('@/stores/app-store')
 const { useAuthStore } = await import('@/stores/auth-store')
 
@@ -63,11 +62,10 @@ describe('startBootPrefetch', () => {
 
   beforeEach(() => {
     queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-    useAppStore.setState({ demoMode: false, desktopMode: false, desktopLockEnabled: false })
+    useAppStore.setState({ demoMode: false })
     useAuthStore.setState({ isAuthenticated: false, user: null })
     getStatus.mockReset()
     refresh.mockReset()
-    desktopAutologin.mockReset()
   })
 
   afterEach(() => {
@@ -164,8 +162,7 @@ describe('startBootPrefetch', () => {
     expect(prefetchRoutePath).toHaveBeenCalledWith('/budget/transactions')
   })
 
-  it('evicts cached transient errors on both setup/status and sessionProbe, without calling desktopAutologin on 503', async () => {
-    useAppStore.setState({ desktopMode: true, desktopLockEnabled: false })
+  it('evicts cached transient errors on both setup/status and sessionProbe on 503', async () => {
     getStatus.mockRejectedValue(new Error('Network Error'))
     refresh.mockRejectedValue({
       response: { status: 503, data: { code: 'setup_required' } },
@@ -179,7 +176,6 @@ describe('startBootPrefetch', () => {
       expect(queryClient.getQueryState(SETUP_STATUS_KEY)).toBeUndefined()
       expect(queryClient.getQueryState(authKeys.sessionProbe)).toBeUndefined()
     })
-    expect(desktopAutologin).not.toHaveBeenCalled()
   })
 
   it('keeps an explicit 401 session refusal cached so RequireAuth does not fire a second refresh', async () => {
@@ -197,70 +193,6 @@ describe('startBootPrefetch', () => {
     await vi.waitFor(() => {
       expect(queryClient.getQueryState(authKeys.sessionProbe)?.status).toBe('error')
     })
-    expect(desktopAutologin).not.toHaveBeenCalled()
-  })
-
-  it('waits for an in-flight setup/status before deciding on desktop autologin when refresh returns 401', async () => {
-    let resolveStatus!: (value: unknown) => void
-    getStatus.mockImplementation(
-      () => new Promise((resolve) => { resolveStatus = resolve }),
-    )
-    refresh.mockRejectedValue({ response: { status: 401 } })
-    desktopAutologin.mockResolvedValue({ username: 'camille', role: 'ADMIN' })
-
-    const statusPromise = queryClient.prefetchQuery({
-      queryKey: SETUP_STATUS_KEY,
-      queryFn: () => fetchSetupStatus(queryClient),
-    })
-    const probePromise = probeSession(queryClient)
-
-    await vi.waitFor(() => expect(refresh).toHaveBeenCalledTimes(1))
-    expect(desktopAutologin).not.toHaveBeenCalled()
-
-    resolveStatus({
-      state: 'COMPLETE',
-      needsSetup: false,
-      integrations: {},
-      sso: { enabled: false, providerName: '', adminBootstrap: false },
-      referenceCurrency: 'EUR',
-      desktopMode: true,
-      desktopLockEnabled: false,
-    })
-
-    const [user] = await Promise.all([probePromise, statusPromise])
-    expect(user).toEqual({ username: 'camille', role: 'ADMIN' })
-    expect(desktopAutologin).toHaveBeenCalledTimes(1)
-  })
-
-  it('clears a cached 401 session probe once setup/status recovers and discovers unlocked Desktop mode', async () => {
-    // 1. setup/status fails transiently while the parallel session probe gets 401.
-    getStatus.mockRejectedValueOnce(new Error('Network Error'))
-    refresh.mockRejectedValue({ response: { status: 401 } })
-    desktopAutologin.mockResolvedValue({ username: 'camille', role: 'ADMIN' })
-
-    startBootPrefetch(queryClient, { pathname: '/', search: '' }, vi.fn().mockResolvedValue({}))
-
-    await vi.waitFor(() => {
-      expect(queryClient.getQueryState(authKeys.sessionProbe)?.status).toBe('error')
-    })
-    expect(desktopAutologin).not.toHaveBeenCalled()
-
-    // 2. Later, setup/status succeeds with unlocked Desktop mode: stale 401 must be cleared.
-    getStatus.mockResolvedValueOnce({
-      state: 'COMPLETE',
-      needsSetup: false,
-      integrations: {},
-      sso: { enabled: false, providerName: '', adminBootstrap: false },
-      referenceCurrency: 'EUR',
-      desktopMode: true,
-      desktopLockEnabled: false,
-    })
-    await fetchSetupStatus(queryClient)
-
-    expect(queryClient.getQueryState(authKeys.sessionProbe)).toBeUndefined()
-    const user = await probeSession(queryClient)
-    expect(user).toEqual({ username: 'camille', role: 'ADMIN' })
-    expect(desktopAutologin).toHaveBeenCalledTimes(1)
   })
 
   it('does not evict transient boot-prefetch errors while a mounted observer is subscribed', async () => {

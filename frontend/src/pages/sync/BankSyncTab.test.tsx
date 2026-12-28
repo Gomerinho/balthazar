@@ -274,7 +274,7 @@ describe('Wise Jars copy across locales (#761)', () => {
   )
 })
 
-describe('BankSyncTab Enable Banking auth launch (desktop vs web)', () => {
+describe('BankSyncTab Enable Banking auth launch ', () => {
   const AUTH_LINK = 'https://tilisy.enablebanking.com/auth/session-123'
   const originalLocation = window.location
   let assignedHref: string | null = null
@@ -299,15 +299,8 @@ describe('BankSyncTab Enable Banking auth launch (desktop vs web)', () => {
     })
   }
 
-  function clearTauriGlobals() {
-    delete (window as Window & { isTauri?: boolean }).isTauri
-    delete (window as Window & { __TAURI__?: unknown }).__TAURI__
-  }
-
   beforeEach(() => {
     stubLocation()
-    clearTauriGlobals()
-    useAppStore.setState({ desktopMode: false })
     apiGet.mockReset()
     apiPost.mockReset()
     apiDelete.mockReset()
@@ -324,8 +317,6 @@ describe('BankSyncTab Enable Banking auth launch (desktop vs web)', () => {
   })
 
   afterEach(() => {
-    clearTauriGlobals()
-    useAppStore.setState({ desktopMode: false })
     Object.defineProperty(window, 'location', {
       configurable: true,
       writable: true,
@@ -333,93 +324,7 @@ describe('BankSyncTab Enable Banking auth launch (desktop vs web)', () => {
     })
   })
 
-  it('invokes the Tauri command on desktop without leaving the main window and completes the callback', async () => {
-    const invoke = vi.fn().mockResolvedValue({
-      status: 'callback',
-      query: 'code=eb-code-42&state=eb-state-99',
-    })
-    useAppStore.setState({ desktopMode: true })
-    ;(window as Window & { isTauri?: boolean; __TAURI__?: unknown }).isTauri = true
-    ;(window as Window & { __TAURI__?: unknown }).__TAURI__ = { core: { invoke } }
-
-    apiPost.mockImplementation((url: string) => {
-      if (url === '/sync/initiate') return Promise.resolve({ data: { requisitionId: 'req-1', authLink: AUTH_LINK } })
-      if (url === '/sync/complete') return Promise.resolve({ data: [] })
-      return Promise.reject(new Error(`Unexpected POST ${url}`))
-    })
-
-    renderTab()
-    const searchInput = await screen.findByPlaceholderText('sync.banks.searchPlaceholder')
-    fireEvent.change(searchInput, { target: { value: 'BNP' } })
-    const connectBtn = await screen.findByRole('button', { name: 'sync.banks.connect' })
-    fireEvent.click(connectBtn)
-
-    await waitFor(() => {
-      expect(invoke).toHaveBeenCalledWith('open_enable_banking_auth', { authLink: AUTH_LINK })
-    })
-    expect(assignedHref).toBeNull()
-    await waitFor(() => {
-      expect(apiPost).toHaveBeenCalledWith('/sync/complete', {
-        code: 'eb-code-42',
-        state: 'eb-state-99',
-      })
-    })
-  })
-
-  it('re-enables Sync cleanly when the user closes the desktop auth window without completing', async () => {
-    const authWindow = deferred<{ status: 'cancelled' }>()
-    const invoke = vi.fn().mockReturnValue(authWindow.promise)
-    useAppStore.setState({ desktopMode: true })
-    ;(window as Window & { isTauri?: boolean; __TAURI__?: unknown }).isTauri = true
-    ;(window as Window & { __TAURI__?: unknown }).__TAURI__ = { core: { invoke } }
-
-    apiPost.mockImplementation((url: string) => {
-      if (url === '/sync/1/reconnect') return Promise.resolve({ data: { requisitionId: 'req-2', authLink: AUTH_LINK } })
-      return Promise.reject(new Error(`Unexpected POST ${url}`))
-    })
-
-    renderTab()
-    await screen.findByText('Bank A')
-    fireEvent.click(reconnectButton('Bank A'))
-
-    await waitFor(() => {
-      expect(invoke).toHaveBeenCalledWith('open_enable_banking_auth', { authLink: AUTH_LINK })
-      off(reconnectButton('Bank A'))
-    })
-    expect(assignedHref).toBeNull()
-
-    await act(async () => authWindow.resolve({ status: 'cancelled' }))
-    await waitFor(() => {
-      on(reconnectButton('Bank A'))
-    })
-    expect(apiPost).not.toHaveBeenCalledWith('/sync/complete', expect.anything())
-  })
-
-  it('surfaces an OAuth error returned by the desktop callback query', async () => {
-    const invoke = vi.fn().mockResolvedValue({
-      status: 'callback',
-      query: 'error=access_denied&error_description=Bank+cancelled',
-    })
-    useAppStore.setState({ desktopMode: true })
-    ;(window as Window & { isTauri?: boolean; __TAURI__?: unknown }).isTauri = true
-    ;(window as Window & { __TAURI__?: unknown }).__TAURI__ = { core: { invoke } }
-
-    apiPost.mockImplementation((url: string) => {
-      if (url === '/sync/initiate') return Promise.resolve({ data: { requisitionId: 'req-1', authLink: AUTH_LINK } })
-      return Promise.reject(new Error(`Unexpected POST ${url}`))
-    })
-
-    renderTab()
-    const searchInput = await screen.findByPlaceholderText('sync.banks.searchPlaceholder')
-    fireEvent.change(searchInput, { target: { value: 'BNP' } })
-    const connectBtn = await screen.findByRole('button', { name: 'sync.banks.connect' })
-    fireEvent.click(connectBtn)
-
-    expect(await screen.findByRole('alert')).toHaveTextContent('common.labelColon Bank cancelled')
-    expect(apiPost).not.toHaveBeenCalledWith('/sync/complete', expect.anything())
-  })
-
-  it('keeps window.location navigation unchanged outside desktop', async () => {
+  it('sends the window to the bank sign-in page', async () => {
     apiPost.mockImplementation((url: string) => {
       if (url === '/sync/initiate') return Promise.resolve({ data: { requisitionId: 'req-1', authLink: AUTH_LINK } })
       return Promise.reject(new Error(`Unexpected POST ${url}`))
@@ -465,7 +370,7 @@ describe('BankSyncTab authorized empty session (#752)', () => {
   }
 
   beforeEach(() => {
-    useAppStore.setState({ demoMode: false, desktopMode: false })
+    useAppStore.setState({ demoMode: false })
     apiGet.mockReset()
     apiPost.mockReset()
     apiDelete.mockReset()

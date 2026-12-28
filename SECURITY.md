@@ -60,7 +60,7 @@ multi-tenant in the SaaS sense.
   proxy or hosting provider)
 - Defending one *administrator* member from another administrator on the same
   instance — admins can reset passwords and 2FA for other members by design
-- Side-channel attacks against the Rust backend, PostgreSQL, SQLite, or the host OS
+- Side-channel attacks against the Rust backend, SQLite, or the host OS
 
 ## Security Measures
 
@@ -78,7 +78,7 @@ multi-tenant in the SaaS sense.
 | Rate limiting                      | Per-IP limits on login (5/15 min), MFA challenge, sync endpoints, GDPR export, and password reset                       |
 | Encryption at rest                 | AES-256-GCM for crypto-exchange API secrets, bank session tokens, and Finary credentials; key required at startup       |
 | SQL injection                      | Every value is a bound parameter; no SQL text is built from request data                                                |
-| XSS                                | React escapes text. The Rust router sets CSP and other security headers even on early responses from Desktop checks, the anonymous body limit and CORS. |
+| XSS                                | React escapes text. The Rust router sets CSP and other security headers even on early responses from the anonymous body limit and CORS. |
 | HTTP caches                        | API responses default to `no-store`. MCP event streams also forbid storage. Static assets and logos keep their own cache policies. |
 | CSRF                               | `SameSite=Lax` cookies + cross-site check on cookie-authenticated state-changing requests (`Sec-Fetch-Site`/`Origin`)   |
 | Secrets                            | All credentials via environment variables or the wizard's `app_setting` store (encrypted); never in source code        |
@@ -105,8 +105,6 @@ multi-tenant in the SaaS sense.
       and out of backups that travel off-host.
 - [ ] Do not expose the app on the public internet without a reverse proxy
       with TLS (Caddy, Traefik, or Nginx).
-- [ ] Restrict PostgreSQL access to the Docker network (default in
-      `docker/docker-compose.yml`).
 - [ ] Regularly update Docker images and dependencies (`docker compose -f docker/docker-compose.yml pull`
       + `up -d`).
 - [ ] Review `setup_audit` periodically to spot unexpected configuration

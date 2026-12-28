@@ -79,13 +79,6 @@ impl Failure {
         }
     }
 
-    pub fn busy() -> Self {
-        Self::transient(
-            "busy",
-            "Another Louve Invest operation is running. Try again in a moment.",
-        )
-    }
-
     pub fn kind(&self) -> Option<&Kind> {
         match self {
             Self::Sync { kind, .. } => Some(kind),
@@ -107,19 +100,9 @@ impl From<AppError> for Failure {
     }
 }
 
-/// PessimisticLockingFailureException: a row lock not obtained within lock_timeout (55P03) or a
-/// deadlock (40P01) is a temporary contention, not a failure of the connection.
 impl From<sqlx::Error> for Failure {
     fn from(error: sqlx::Error) -> Self {
-        let contended = error
-            .as_database_error()
-            .and_then(|e| e.code())
-            .is_some_and(|code| code == "55P03" || code == "40P01");
-        if contended {
-            Self::busy()
-        } else {
-            Self::App(error.into())
-        }
+        Self::App(error.into())
     }
 }
 

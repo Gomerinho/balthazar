@@ -3,14 +3,12 @@ import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
 import { Button } from '@astryxdesign/core/Button'
 import { HelloGreeting } from './HelloGreeting'
-import { DesktopWelcomeStep } from './DesktopWelcomeStep'
 import { ImportArchiveEntry } from './components/ImportArchiveEntry'
 import { useSetupStatus } from '@/features/setup/hooks'
 
 /**
- * Step 0 of the wizard — the signature moment. On Desktop Mode, skips straight
- * to the 1-step local welcome card. On Web/Docker, cycles through 12 locales
- * before fading in the welcome hero.
+ * Step 0 of the wizard — the signature moment. Cycles through 12 locales before
+ * fading in the welcome hero.
  */
 export function SetupStepIntro() {
   const { t } = useTranslation()
@@ -20,10 +18,6 @@ export function SetupStepIntro() {
 
   if (isLoading) {
     return null
-  }
-
-  if (setupStatus?.desktopMode) {
-    return <DesktopWelcomeStep legacyPostgresDetected={Boolean(setupStatus.legacyPostgresDetected)} />
   }
 
   return (

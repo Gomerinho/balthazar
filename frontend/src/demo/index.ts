@@ -1866,18 +1866,6 @@ handlers.set(key('POST', '/bnp/auth/complete'), () => {
   demoBnpAuthenticated = true
   return demoBnpStatus()
 })
-handlers.set(key('POST', '/bnp/webview/start'), () => ({
-  processId: 'demo',
-  status: 'WAITING_LOGIN',
-}))
-handlers.set(key('GET', '/bnp/webview/status/:processId'), () => {
-  demoBnpAuthenticated = true
-  demoBnpSynced = true
-  return { status: 'SYNCING', session: demoBnpStatus() }
-})
-handlers.set(key('POST', '/bnp/webview/cancel/:processId'), () => ({
-  cancelled: true,
-}))
 handlers.set(key('POST', '/bnp/sync'), () => {
   demoBnpAuthenticated = true
   demoBnpSynced = true
@@ -2318,9 +2306,6 @@ handlers.set(key('DELETE', '/admin/enablebanking/call-log'), () => {
   return null
 })
 
-// Desktop Mode lock (not active in web demo)
-handlers.set(key('GET', '/desktop/lock'), () => ({ enabled: false }))
-handlers.set(key('PUT', '/desktop/lock'), () => ({ enabled: false }))
 
 // Finary - configured
 // Settings — security: 2FA starts off (on with everything on) and can be walked through; one

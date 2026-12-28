@@ -72,7 +72,7 @@ impl RiskProfile {
 pub struct Profile {
     pub birth_date: Option<NaiveDate>,
     pub marginal_tax_rate: Option<Decimal>,
-    #[sqlx(skip)]
+    #[db(skip)]
     pub household_status: Option<HouseholdStatus>,
     pub tax_household_parts: Option<Decimal>,
     pub dependents: Option<i16>,
@@ -81,7 +81,7 @@ pub struct Profile {
     pub withholding_tax_rate: Option<Decimal>,
     pub monthly_savings_capacity: Option<Decimal>,
     pub target_retirement_age: Option<i16>,
-    #[sqlx(skip)]
+    #[db(skip)]
     pub risk_profile: Option<RiskProfile>,
 }
 
@@ -174,7 +174,7 @@ pub async fn profile_for(state: &AppState, member_id: i64) -> Result<Profile, sq
 
 #[derive(crate::db::DbFromRow)]
 struct ProfileRow {
-    #[sqlx(flatten)]
+    #[db(flatten)]
     profile: Profile,
     household_status: Option<String>,
     risk_profile: Option<String>,

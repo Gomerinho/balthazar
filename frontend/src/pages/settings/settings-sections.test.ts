@@ -2,14 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { settingsPath } from './settings-paths'
 import { adminRedirectTarget, requestedSection, visibleSections } from './settings-sections'
 
-const MEMBER = { isAdvancedMode: true, isAdmin: false }
-const ADMIN = { isAdvancedMode: true, isAdmin: true }
-// The desktop app before advanced mode is turned on.
-const PLAIN_DESKTOP_ADMIN = { isAdvancedMode: false, isAdmin: true }
-
-// The desktop app without its password lock, before advanced mode.
-const UNLOCKED_DESKTOP_MEMBER = { isAdvancedMode: false, isAdmin: false, desktopUnlocked: true }
-const UNLOCKED_DESKTOP_ADMIN = { ...UNLOCKED_DESKTOP_MEMBER, isAdmin: true }
+const MEMBER = { isAdmin: false }
+const ADMIN = { isAdmin: true }
 
 const ids = (access: Parameters<typeof visibleSections>[0]) => visibleSections(access).map((section) => section.id)
 const params = (query: string) => new URLSearchParams(query)
@@ -20,20 +14,9 @@ describe('settings sections', () => {
     expect(ids(ADMIN)).toEqual([...ids(MEMBER), 'members', 'integrations', 'ai', 'diagnostics'])
   })
 
-  it('keeps Applications and Administration for advanced mode', () => {
-    expect(ids(PLAIN_DESKTOP_ADMIN)).toEqual(['appearance', 'profile', 'security', 'sync', 'budget', 'system'])
-  })
-
-  it('leaves Security out on the unlocked desktop app for a member who cannot set the lock', () => {
-    expect(ids(UNLOCKED_DESKTOP_MEMBER)).toEqual(['appearance', 'profile', 'sync', 'budget', 'system'])
-    expect(ids(UNLOCKED_DESKTOP_ADMIN)).toContain('security')
-    expect(ids({ ...UNLOCKED_DESKTOP_MEMBER, isAdvancedMode: true })).toContain('security')
-  })
-
   it('opens the section an address names, when this member may open it', () => {
     expect(requestedSection(params('tab=budget'), MEMBER)).toBe('budget')
     expect(requestedSection(params('tab=members'), MEMBER)).toBeNull()
-    expect(requestedSection(params('tab=api'), PLAIN_DESKTOP_ADMIN)).toBeNull()
     expect(requestedSection(params('tab=nowhere'), ADMIN)).toBeNull()
     expect(requestedSection(params(''), ADMIN)).toBeNull()
   })

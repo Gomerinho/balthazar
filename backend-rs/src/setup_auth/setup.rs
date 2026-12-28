@@ -126,43 +126,15 @@ struct StatusResponse {
     integrations: Integrations,
     sso: SsoInfo,
     reference_currency: &'static str,
-    desktop_mode: Option<bool>,
-    desktop_lock_enabled: Option<bool>,
-    /// The account the desktop password lock opens, for the app's own window only.
-    desktop_username: Option<String>,
-    #[serde(skip_serializing_if = "std::ops::Not::not")]
-    legacy_postgres_detected: bool,
     /// An archive import staged from the first screen: `pending`, `done` or `failed` with a code.
     archive_import: Option<super::archive::ImportStatus>,
 }
 
-/// The username the locked desktop app signs in with. Quick start derives it from the space
-/// name, so its owner never chose it and the login form has to name it. Only a request carrying
-/// the gate cookie of the app's window gets it: a browser on the same machine does not.
-async fn desktop_username(
-    state: &AppState,
-    headers: &HeaderMap,
-    lock_enabled: bool,
-) -> AppResult<Option<String>> {
-    if !lock_enabled || !super::desktop::has_valid_desktop_gate(headers, state) {
-        return Ok(None);
-    }
-    Ok(users::find_primary_active(&state.db)
-        .await?
-        .map(|user| user.username))
-}
-
-pub async fn status(
-    State(state): State<AppState>,
-    headers: HeaderMap,
-) -> AppResult<axum::Json<impl Serialize>> {
+pub async fn status(State(state): State<AppState>) -> AppResult<axum::Json<impl Serialize>> {
     let mut keys: Vec<String> = Vec::with_capacity(INTEGRATIONS.len() + 2);
     keys.push(settings::SETUP_STATE.to_owned());
     for name in INTEGRATIONS {
         keys.push(integration_key(name));
-    }
-    if state.config.desktop_mode {
-        keys.push(settings::DESKTOP_LOCK_ENABLED.to_owned());
     }
     let values = settings::read_many(&state.db, &keys).await?;
 
@@ -178,21 +150,7 @@ pub async fn status(
         flags.push((*name, on));
     }
     let sso = &state.config.sso;
-    let (desktop_mode, desktop_lock_enabled, desktop_username) = if state.config.desktop_mode {
-        let lock_enabled = values
-            .get(settings::DESKTOP_LOCK_ENABLED)
-            .is_some_and(|v| settings::parse_bool(v));
-        (
-            Some(true),
-            Some(lock_enabled),
-            desktop_username(&state, &headers, lock_enabled).await?,
-        )
-    } else {
-        (None, None, None)
-    };
     let needs_setup = current != SetupState::Complete;
-    let legacy_postgres_detected =
-        needs_setup && state.config.desktop_mode && state.config.desktop_legacy_postgres;
     Ok(axum::Json(StatusResponse {
         state: current,
         needs_setup,
@@ -203,10 +161,6 @@ pub async fn status(
             admin_bootstrap: sso.admin_group_configured(),
         },
         reference_currency: REFERENCE_CURRENCY,
-        desktop_mode,
-        desktop_lock_enabled,
-        desktop_username,
-        legacy_postgres_detected,
         archive_import: super::archive::status(&state, !needs_setup),
     }))
 }
@@ -374,11 +328,6 @@ pub async fn seed_admin(
     avatar_color: Option<&str>,
 ) -> AppResult<users::AppUser> {
     let mut tx = state.db.begin().await?;
-    if !crate::db::DbExec::is_sqlite(&&state.db) {
-        crate::db::query("SET TRANSACTION ISOLATION LEVEL SERIALIZABLE")
-            .execute(&mut tx)
-            .await?;
-    }
     let user = seed_admin_on(
         &mut tx.as_handle(),
         username,

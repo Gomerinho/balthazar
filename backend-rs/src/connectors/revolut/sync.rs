@@ -37,8 +37,6 @@ const PROVIDER: &str = "Revolut";
 const SOURCE: &str = "revolut";
 const SERVICE: &str = "revolut-auth";
 const WEBVIEW_TIMEOUT: Duration = Duration::from_secs(30);
-/// The Desktop WebView closes after 5 minutes.
-const WEBVIEW_ATTEMPT_SECONDS: i64 = 360;
 /// The sidecar keeps a remote-browser attempt 10 minutes (the member may leave to read a code).
 const REMOTE_ATTEMPT_SECONDS: i64 = 660;
 /// Once the sidecar reports `FETCHING`, its 600 s attempt TTL is suspended while its `complete`
@@ -48,33 +46,19 @@ const REMOTE_FETCHING_ATTEMPT_SECONDS: i64 = 960;
 const SIGN_IN_UNAVAILABLE: &str = "Revolut sign-in is not available on this install.";
 const NEEDS_SIGN_IN: &str = "Sign in to Revolut from the Sync page to refresh";
 
-/// Picsou Desktop: the interactive login runs in the app's own WebView, through the Tauri bridge.
-fn is_desktop(state: &AppState) -> bool {
-    state.config.desktop.eq_ignore_ascii_case("true")
-}
-
-/// Server and Docker installs: the sidecar runs a real Firefox on a VNC display the browser views.
+/// the sidecar runs a real Firefox on a VNC display the browser views.
 fn remote_browser_available(state: &AppState) -> bool {
     let base = state.connectors.base_url(SERVICE);
     !base.is_empty() && !is_native_url(base)
 }
 
-/// Server and Docker installs: the member signs in through the remote browser.
+/// the member signs in through the remote browser.
 pub fn remote_login(state: &AppState) -> bool {
-    remote_browser_available(state) && !is_desktop(state)
+    remote_browser_available(state)
 }
 
 pub fn webview_supported(state: &AppState) -> bool {
-    is_desktop(state) || remote_browser_available(state)
-}
-
-/// The sidecar path prefix of the interactive login: the Tauri bridge or the remote browser.
-fn webview_prefix(state: &AppState) -> &'static str {
-    if is_desktop(state) {
-        "/webview"
-    } else {
-        "/remote"
-    }
+    remote_browser_available(state)
 }
 
 /// The sidecar keeps one Firefox profile per member, so the trusted-device cookie survives logins.
@@ -200,7 +184,7 @@ pub struct WebviewStartResponse {
     pub process_id: String,
     pub status: String,
     /// True when the login runs in the sidecar's browser, which the client views over the
-    /// WebSocket; absent on Desktop.
+    /// WebSocket.
     pub remote_view: Option<bool>,
 }
 
@@ -263,7 +247,7 @@ static EXCHANGED_FROM_EUR: LazyLock<Regex> = LazyLock::new(|| {
 pub struct StatusResponse {
     pub connected: bool,
     pub last_synced_at: Option<DateTime<Utc>>,
-    /// Present and `true` only on Picsou Desktop where native OS WebView login is available.
+    /// Present and `true` when the remote-browser sign-in is available.
     pub webview_login_supported: Option<bool>,
     /// Present and `true` only on server and Docker installs, where the member signs in through
     /// the remote browser.
@@ -321,7 +305,7 @@ fn friendly(code: &str) -> &str {
 pub async fn discover(state: &AppState, member_id: i64) {
     let progress = &state.connectors.seams.revolut_progress;
     let outcome = JobError::caught(async {
-        // Without a sidecar or a Desktop bridge there is no login, so nothing to ask for.
+        // Without a sidecar or a remote browser there is no login, so nothing to ask for.
         if !webview_supported(state) {
             return Err(JobError::Sync(SyncError::uncoded(SIGN_IN_UNAVAILABLE)));
         }
@@ -857,10 +841,10 @@ fn map_bridge_call_error(err: CallError) -> AppError {
 }
 
 /// The checks before the browser is wired to the sidecar's display: the remote browser exists
-/// (not Desktop) and the attempt is the member's own and still open. Every refusal is a 404, so
+/// and the attempt is the member's own and still open. Every refusal is a 404, so
 /// another member's id is indistinguishable from an unknown one.
 pub fn authorize_remote_view(state: &AppState, process_id: &str, member_id: i64) -> AppResult<()> {
-    if is_desktop(state) || !remote_browser_available(state) {
+    if !remote_browser_available(state) {
         return Err(AppError::NotFound(
             "Revolut remote browser is not available".to_owned(),
         ));
@@ -889,17 +873,11 @@ pub async fn start_webview(
     require_webview(state)?;
     let logins = webview_logins(state);
     let generation = logins.generation(member_id);
-    let desktop = is_desktop(state);
-    let body = if desktop {
-        json!({ "memberId": member_id.to_string() })
-    } else {
-        let mut body = json!({ "profileKey": profile_key(member_id) });
-        if let Some(viewport) = viewport {
-            body["viewport"] = json!(viewport);
-        }
-        body
-    };
-    let path = format!("{}/start", webview_prefix(state));
+    let mut body = json!({ "profileKey": profile_key(member_id) });
+    if let Some(viewport) = viewport {
+        body["viewport"] = json!(viewport);
+    }
+    let path = "/remote/start".to_owned();
     let http = SidecarHttp::new(state, SERVICE, PROVIDER);
     let raw = http
         .send(Method::POST, &path, Some(&body), WEBVIEW_TIMEOUT)
@@ -932,12 +910,7 @@ pub async fn start_webview(
                     process_id.clone(),
                     PendingWebview {
                         member_id,
-                        deadline: now
-                            + chrono::Duration::seconds(if desktop {
-                                WEBVIEW_ATTEMPT_SECONDS
-                            } else {
-                                REMOTE_ATTEMPT_SECONDS
-                            }),
+                        deadline: now + chrono::Duration::seconds(REMOTE_ATTEMPT_SECONDS),
                         generation,
                         harvest_extended: false,
                     },
@@ -954,7 +927,7 @@ pub async fn start_webview(
     Ok(WebviewStartResponse {
         process_id,
         status,
-        remote_view: (!desktop).then_some(true),
+        remote_view: Some(true),
     })
 }
 
@@ -963,7 +936,7 @@ async fn cancel_bridge_webview(state: &AppState, process_id: &str) {
         return;
     }
     let http = SidecarHttp::new(state, SERVICE, PROVIDER);
-    let path = format!("{}/cancel/{process_id}", webview_prefix(state));
+    let path = format!("/remote/cancel/{process_id}");
     let _ = http
         .send::<Value>(Method::POST, &path, Some(&json!({})), WEBVIEW_TIMEOUT)
         .await;
@@ -979,7 +952,7 @@ pub async fn poll_webview_status(
     let logins = webview_logins(state);
     let current = logins.owned_attempt(process_id, member_id, state.clock.now())?;
     let http = SidecarHttp::new(state, SERVICE, PROVIDER);
-    let path = format!("{}/status/{process_id}", webview_prefix(state));
+    let path = format!("/remote/status/{process_id}");
     let raw = http
         .send::<()>(Method::GET, &path, None, WEBVIEW_TIMEOUT)
         .await
@@ -1119,9 +1092,9 @@ pub async fn cancel_webview(
 }
 
 /// `connected` once the member has completed a sidecar sync (the revolut_session row) or, with no
-/// interactive login available, already has Revolut wallets from a past sync. With a Desktop or
-/// remote-browser login only the session row counts so forgetting the connection returns the tab to the WebView connect card while keeping
-/// previously imported wallets.
+/// interactive login available, already has Revolut wallets from a past sync. With a
+/// remote-browser login only the session row counts, so forgetting the connection returns the tab
+/// to the connect card while keeping previously imported wallets.
 pub async fn get_status(state: &AppState, member_id: i64) -> AppResult<StatusResponse> {
     let session = find_session(&state.db, member_id).await?;
     let webview = webview_supported(state);
@@ -1173,7 +1146,7 @@ pub async fn disconnect(state: &AppState, member_id: i64) -> AppResult<()> {
 /// cookie) once the connection is removed. The connection is removed whatever the sidecar
 /// answers, so a failure is only logged; [`reconcile_remote_profiles`] retries it later.
 async fn forget_remote_profile(state: &AppState, member_id: i64) {
-    if is_desktop(state) || !remote_browser_available(state) {
+    if !remote_browser_available(state) {
         return;
     }
     let http = SidecarHttp::new(state, SERVICE, PROVIDER);
@@ -1197,12 +1170,12 @@ async fn forget_remote_profile(state: &AppState, member_id: i64) {
 /// Idempotent retry of every failed [`forget_remote_profile`]: tells the sidecar which profiles
 /// to keep (one per member that still has a Revolut session) and it deletes the others, except the
 /// ones a login is using or has just touched. Returns how many it deleted, or `None` when it did
-/// not run (Desktop, no remote browser) or failed, which is logged without the sidecar's text.
+/// not run (no remote browser) or failed, which is logged without the sidecar's text.
 ///
 /// The keep list comes from the database only: when that query fails nothing is sent, because an
 /// empty list by mistake would delete every member's profile.
 pub async fn reconcile_remote_profiles(state: &AppState) -> Option<u64> {
-    if is_desktop(state) || !remote_browser_available(state) {
+    if !remote_browser_available(state) {
         return None;
     }
     let members: Vec<i64> = match crate::db::query_scalar("SELECT member_id FROM revolut_session")
@@ -1267,7 +1240,7 @@ fn call_error_kind(error: &CallError) -> &'static str {
     }
 }
 
-/// The daily scheduler's entry: a sign-in is always interactive (Desktop WebView or remote
+/// The daily scheduler's entry: a sign-in is always interactive (remote
 /// browser) and the sidecar serves its harvest once, right after it, so a scheduled call would
 /// only be refused and never reaches it. A connected member is asked to sign in again.
 pub async fn resync_reporting(state: &AppState, member_id: i64) -> SourceSyncResult {

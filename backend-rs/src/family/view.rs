@@ -202,13 +202,8 @@ async fn contributions_by_goal(
     if goal_ids.is_empty() {
         return Ok(HashMap::new());
     }
-    let sum_sql = if conn.is_sqlite() {
-        "SELECT goal_id, member_id, dec_sum(amount) AS amount FROM goal_manual_contribution \
-         WHERE goal_id = ANY($1) AND member_id IS NOT NULL GROUP BY goal_id, member_id"
-    } else {
-        "SELECT goal_id, member_id, SUM(amount) FROM goal_manual_contribution \
-         WHERE goal_id = ANY($1) AND member_id IS NOT NULL GROUP BY goal_id, member_id"
-    };
+    let sum_sql = "SELECT goal_id, member_id, dec_sum(amount) AS amount FROM goal_manual_contribution \
+         WHERE goal_id = ANY($1) AND member_id IS NOT NULL GROUP BY goal_id, member_id";
     let mut totals: HashMap<i64, HashMap<i64, Decimal>> = HashMap::new();
     for (goal_id, member_id, amount) in db::query_as::<(i64, i64, Decimal)>(sum_sql)
         .bind(goal_ids)

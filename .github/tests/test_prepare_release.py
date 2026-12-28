@@ -12,8 +12,8 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / ".github/scripts"))
 import prepare_release as release  # noqa: E402
 
-FILES = ("CHANGELOG.md", "frontend/package.json", "frontend/src/lib/whats-new-latest.ts", "frontend/src/lib/whats-new-archive.ts",
-         "desktop/src-tauri/Cargo.toml", "desktop/src-tauri/Cargo.lock", "backend-rs/Cargo.toml", "backend-rs/Cargo.lock")
+FILES = ("CHANGELOG.md", "frontend/package.json", "frontend/src/lib/whats-new-latest.ts", "frontend/src/lib/whats-new-archive.ts", "backend-rs/Cargo.toml",
+         "backend-rs/Cargo.lock")
 
 
 class PrepareReleaseTest(unittest.TestCase):

@@ -28,12 +28,9 @@ pub fn register(routes: &mut Routes) {
         .put("/api/family/sharing", update_settings);
 }
 
-#[derive(
-    Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, sqlx::Type, crate::db::DbEnum,
-)]
-#[sqlx(type_name = "sharing_level")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, crate::db::DbEnum)]
 #[serde(rename_all = "UPPERCASE")]
-#[sqlx(rename_all = "UPPERCASE")]
+#[db(rename_all = "UPPERCASE")]
 pub enum SharingLevel {
     All,
     None,

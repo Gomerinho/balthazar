@@ -443,6 +443,7 @@ fn an_unknown_timezone_fails_startup() {
         ("JWT_SECRET", picsou::testing::JWT_SECRET),
         ("CRYPTO_ENCRYPTION_KEY", picsou::testing::CRYPTO_KEY),
         ("APP_TIMEZONE", "Mars/Olympus"),
+        ("DATABASE_URL", "sqlite::memory:"),
     ]);
     let error = picsou::config::Config::load(&env).unwrap_err().to_string();
     assert_eq!(
@@ -455,6 +456,7 @@ fn an_unknown_timezone_fails_startup() {
 fn a_short_jwt_secret_fails_startup() {
     let env = picsou::config::Env::from_map([
         ("JWT_SECRET", "short"),
+        ("DATABASE_URL", "sqlite::memory:"),
         ("CRYPTO_ENCRYPTION_KEY", picsou::testing::CRYPTO_KEY),
     ]);
     assert!(picsou::config::Config::load(&env).is_err());
@@ -463,7 +465,10 @@ fn a_short_jwt_secret_fails_startup() {
 #[test]
 fn secrets_are_generated_once_with_private_permissions() {
     let dir = std::env::temp_dir().join(format!("picsou-secrets-{}", uuid::Uuid::new_v4()));
-    let env = picsou::config::Env::from_map([("PICSOU_SECRETS_DIR", dir.display().to_string())]);
+    let env = picsou::config::Env::from_map([
+        ("PICSOU_SECRETS_DIR", dir.display().to_string()),
+        ("DATABASE_URL", "sqlite::memory:".to_owned()),
+    ]);
     let first = picsou::config::Config::load(&env).unwrap();
     let second = picsou::config::Config::load(&env).unwrap();
     assert_eq!(first.jwt.secret, second.jwt.secret);
@@ -477,30 +482,6 @@ fn secrets_are_generated_once_with_private_permissions() {
         assert_eq!(mode(&dir.join("jwt_secret")), 0o600);
         assert_eq!(mode(&dir.join("crypto_key")), 0o600);
     }
-    assert!(
-        !dir.join("postgres_password").exists(),
-        "the database password is never generated"
-    );
-    std::fs::write(dir.join("postgres_password"), "from-file\n").unwrap();
-    assert_eq!(
-        picsou::config::Config::load(&env)
-            .unwrap()
-            .datasource
-            .password,
-        "from-file"
-    );
-    let explicit = picsou::config::Env::from_map([
-        ("PICSOU_SECRETS_DIR", dir.display().to_string()),
-        ("SPRING_DATASOURCE_PASSWORD", String::new()),
-        ("POSTGRES_PASSWORD", "from-env".to_owned()),
-    ]);
-    assert_eq!(
-        picsou::config::Config::load(&explicit)
-            .unwrap()
-            .datasource
-            .password,
-        "from-env"
-    );
     let _ = std::fs::remove_dir_all(dir);
 }
 

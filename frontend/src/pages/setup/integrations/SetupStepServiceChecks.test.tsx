@@ -8,7 +8,6 @@ import type { ReactNode } from 'react'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { setupApi } from '@/features/setup/api'
 import en from '@/i18n/locales/en.json'
-import { useAppStore } from '@/stores/app-store'
 import { useSetupFlowStore } from '@/stores/setup-flow-store'
 import { SetupStepBoursoBank } from './SetupStepBoursoBank'
 import { SetupStepCrypto } from './SetupStepCrypto'
@@ -32,7 +31,6 @@ beforeAll(async () => {
 
 beforeEach(() => {
   useSetupFlowStore.getState().reset()
-  useAppStore.setState({ desktopMode: false })
 })
 
 afterEach(() => {

@@ -33,14 +33,10 @@ function Choice({ label, hint, children }: { label: string; hint?: ReactNode; ch
  */
 export function AppearanceSection() {
   const { t, i18n } = useTranslation()
-  const desktopMode = useAppStore((s) => s.desktopMode)
-  const advancedMode = useAppStore((s) => s.advancedMode)
-  const setAdvancedMode = useAppStore((s) => s.setAdvancedMode)
   const dateFormat = useAppStore((s) => s.dateFormat)
   const setDateFormat = useAppStore((s) => s.setDateFormat)
   const christmasMode = useAppStore((s) => s.christmasMode)
   const setChristmasMode = useAppStore((s) => s.setChristmasMode)
-  const advancedHintId = useId()
   const christmasHintId = useId()
 
   const [theme, setTheme] = useState<Theme>(getStoredTheme)
@@ -102,23 +98,6 @@ export function AppearanceSection() {
         </div>
       </Card>
 
-      {desktopMode && (
-        <Card padding={5}>
-          <div className="flex items-start justify-between gap-4">
-            <div className="flex min-w-0 flex-col gap-1">
-              <Text weight="medium">{t('desktop.advancedMode.title')}</Text>
-              <Text id={advancedHintId} type="supporting" color="secondary">{t('desktop.advancedMode.description')}</Text>
-            </div>
-            <Switch
-              label={t('desktop.advancedMode.title')}
-              isLabelHidden
-              aria-describedby={advancedHintId}
-              value={advancedMode}
-              onChange={setAdvancedMode}
-            />
-          </div>
-        </Card>
-      )}
     </div>
   )
 }

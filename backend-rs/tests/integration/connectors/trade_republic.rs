@@ -1529,19 +1529,10 @@ async fn csv_replay_recognizes_a_retained_leg_if_its_account_is_deleted_mid_impo
     let db = &app.state.db;
     let delete = "UPDATE account SET deleted_at = updated_at WHERE id = \
                   (SELECT account_id FROM \"transaction\" WHERE external_id = 'old_inv')";
-    let trigger = if db.is_sqlite() {
-        format!(
-            "CREATE TRIGGER remove_titres AFTER INSERT ON \"transaction\" \
+    let trigger = format!(
+        "CREATE TRIGGER remove_titres AFTER INSERT ON \"transaction\" \
              WHEN NEW.external_id = 'interest_cash' BEGIN {delete}; END;"
-        )
-    } else {
-        format!(
-            "CREATE FUNCTION remove_titres() RETURNS trigger LANGUAGE plpgsql AS \
-             $$ BEGIN {delete}; RETURN NEW; END $$; \
-             CREATE TRIGGER remove_titres AFTER INSERT ON \"transaction\" \
-             FOR EACH ROW WHEN (NEW.external_id = 'interest_cash') EXECUTE FUNCTION remove_titres();"
-        )
-    };
+    );
     db.execute_batch(&trigger).await.unwrap();
     let cash = "2024-03-02T10:00:00Z,2024-03-02,DEFAULT,CASH,INTEREST,,,,,,1.10,0,0,EUR,,,,Interest,interest";
     let mut batch = vec![cash; 256];
@@ -2192,44 +2183,10 @@ async fn sync_zeroes_legacy_duplicate_pea_accounts_preserving_past_snapshots_and
     .execute(&mut edit)
     .await
     .unwrap();
-    let status = if app.state.db.is_sqlite() {
+    let status = {
         // SQLite serializes writers before cleanup can read the row.
         edit.commit().await.unwrap();
         sync(&app, &client).await
-    } else {
-        let finish_edit = async {
-            // Release the row only once this writer actually blocks the sync.
-            tokio::time::timeout(Duration::from_secs(10), async {
-                loop {
-                    // Each poll must see new backends even if sync started after this transaction.
-                    picsou::db::query("SELECT pg_stat_clear_snapshot()")
-                        .execute(&mut edit)
-                        .await
-                        .unwrap();
-                    let blocked: bool = picsou::db::query_scalar(
-                        "SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE datname = current_database() \
-                         AND pg_backend_pid() = ANY(pg_blocking_pids(pid)))",
-                    )
-                    .fetch_one(&mut edit)
-                    .await
-                    .unwrap();
-                    if blocked {
-                        break;
-                    }
-                    tokio::time::sleep(Duration::from_millis(10)).await;
-                }
-            }).await.expect("sync must wait for the pending edit");
-            // Sync has passed the earlier duplicates in id order. Deleting a cleared one
-            // must still be able to lock it, even while the session is held by sync.
-            picsou::db::query("SELECT id FROM account WHERE id = $1 FOR UPDATE NOWAIT")
-                .bind(pea2_id)
-                .execute(&mut edit)
-                .await
-                .expect("an empty duplicate needs no cleanup lock");
-            edit.commit().await.unwrap();
-        };
-        let (status, ()) = tokio::join!(sync(&app, &client), finish_edit);
-        status
     };
     assert_eq!(status["syncStatus"], "SUCCESS", "{status}");
     let kept: (bool, Option<String>, Decimal) = picsou::db::query_as(

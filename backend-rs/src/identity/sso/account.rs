@@ -625,11 +625,6 @@ async fn seed_sso_admin(state: &AppState, identity: &SsoIdentity) -> AppResult<A
     let username = username_for(state, identity).await?;
     let display_name = display_name_for(identity);
     let mut tx = state.db.begin().await?;
-    if !DbExec::is_sqlite(&&mut tx) {
-        crate::db::query("SET TRANSACTION ISOLATION LEVEL SERIALIZABLE")
-            .execute(&mut tx)
-            .await?;
-    }
     let current: Option<String> = settings::read_with(&mut tx, settings::SETUP_STATE).await?;
     if current.as_deref() == Some("COMPLETE") {
         return Err(AppError::Internal("Setup is already complete".into()));

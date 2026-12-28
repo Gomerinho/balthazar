@@ -104,43 +104,8 @@ describe('DataExportCard', () => {
     Object.values(api).forEach(fn => fn.mockReset())
     api.download.mockResolvedValue({ blob: new Blob(['zip']), filename: 'picsou-export.zip' })
     api.getMfaStatus.mockResolvedValue({ enabled: false, enrolledAt: null, remainingRecoveryCodes: 0 })
-    useAppStore.setState({ desktopMode: false, desktopLockEnabled: false, demoMode: false })
+    useAppStore.setState({ demoMode: false })
     useAuthStore.setState({ user: { username: 'm', role: 'MEMBER', memberId: 2, displayName: 'M' }, isAuthenticated: true })
-  })
-
-  it('asks for nothing on the desktop app without its lock', async () => {
-    useAppStore.setState({ desktopMode: true, desktopLockEnabled: false })
-    renderCard('/settings', WITH_PASSWORD)
-
-    fireEvent.click(exportRow())
-    const dialog = await screen.findByRole('dialog')
-    const download = await within(dialog).findByRole('button', { name: en.settings.exportDownload })
-    expect(within(dialog).queryByLabelText(en.settings.currentPassword)).not.toBeInTheDocument()
-    fireEvent.click(download)
-
-    await waitFor(() => expect(api.download).toHaveBeenCalledWith({ includeBalanceSnapshots: false }))
-  })
-
-  it('asks for the password after all when the unlocked desktop app refuses the account', async () => {
-    useAppStore.setState({ desktopMode: true, desktopLockEnabled: false })
-    api.download.mockRejectedValueOnce(apiError(401))
-    renderCard('/settings', WITH_PASSWORD)
-
-    fireEvent.click(exportRow())
-    const dialog = await screen.findByRole('dialog')
-    fireEvent.click(await within(dialog).findByRole('button', { name: en.settings.exportDownload }))
-
-    const password = await within(dialog).findByLabelText(en.settings.currentPassword)
-    expect(within(dialog).queryByText(en.settings.exportInvalidCredentials)).not.toBeInTheDocument()
-    fireEvent.change(password, { target: { value: 'my-own-password' } })
-    fireEvent.click(within(dialog).getByRole('button', { name: en.settings.exportDownload }))
-
-    await waitFor(() =>
-      expect(api.download).toHaveBeenLastCalledWith({
-        reAuth: { password: 'my-own-password' },
-        includeBalanceSnapshots: false,
-      }),
-    )
   })
 
   it('reopens the export confirmed after the IdP round trip and downloads with the proof alone', async () => {

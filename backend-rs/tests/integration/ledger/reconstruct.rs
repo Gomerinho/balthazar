@@ -4147,30 +4147,7 @@ async fn waiting_sweep_sees_movements_committed_by_concurrent_member_lock_holder
     let sweep_task =
         tokio::spawn(async move { reconstruct_accounts(&state, member, &[account_id]).await });
 
-    if !app.state.db.is_sqlite() {
-        // Wait deterministically until the sweep is actively blocked on PostgreSQL's row lock.
-        let deadline = tokio::time::Instant::now() + std::time::Duration::from_secs(5);
-        loop {
-            let waiting: bool = picsou::db::query_scalar(
-                "SELECT EXISTS( \
-                    SELECT 1 FROM pg_locks l \
-                    JOIN pg_stat_activity a ON a.pid = l.pid \
-                    WHERE NOT l.granted AND a.datname = current_database() \
-                )",
-            )
-            .fetch_one(&app.state.db)
-            .await
-            .unwrap();
-            if waiting {
-                break;
-            }
-            assert!(
-                tokio::time::Instant::now() < deadline,
-                "timed out waiting for sweep to block on family_member FOR UPDATE"
-            );
-            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
-        }
-    } else {
+    {
         tokio::time::sleep(std::time::Duration::from_millis(20)).await;
     }
 

@@ -20,7 +20,7 @@ type Picked = Parameters<typeof BankWizard>[0]['institution']
 /** The dialog holds the picked bank; this stands in for it. */
 function ControlledBankWizard() {
   const [institution, setInstitution] = useState<Picked>(null)
-  return <BankWizard institution={institution} onInstitution={setInstitution} onDone={vi.fn()} onBack={vi.fn()} />
+  return <BankWizard institution={institution} onInstitution={setInstitution} onBack={vi.fn()} />
 }
 
 describe('BankWizard OAuth redirect scheme guard', () => {

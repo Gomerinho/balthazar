@@ -81,8 +81,7 @@ const defaultSleep = (ms: number) => new Promise<void>(resolve => setTimeout(res
 
 /**
  * Polls `GET /api/setup/status` until the restarted server reports the outcome of the import.
- * Network errors are tolerated: Docker restarts in-process and the desktop app relaunches its
- * whole window, so the server is unreachable for a while.
+ * Network errors are tolerated: the server restarts in-process, so it is unreachable for a while.
  *
  * Returns `null` when `signal` aborts.
  */

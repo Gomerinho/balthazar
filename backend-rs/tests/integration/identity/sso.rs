@@ -649,19 +649,6 @@ async fn activation_binds_the_invitation_and_leaves_no_password() {
 
 async fn install_abort_insert_trigger(db: &picsou::db::Db, table: &str, name: &str) {
     match db {
-        picsou::db::Db::Postgres(pool) => {
-            let fn_name = format!("{name}_fn");
-            sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
-                "CREATE OR REPLACE FUNCTION {fn_name}() RETURNS trigger AS $$ \
-                 BEGIN RAISE EXCEPTION 'injected failure'; END; \
-                 $$ LANGUAGE plpgsql; \
-                 CREATE TRIGGER {name} BEFORE INSERT ON {table} \
-                 FOR EACH ROW EXECUTE FUNCTION {fn_name}();"
-            )))
-            .execute(pool)
-            .await
-            .expect("install pg trigger");
-        }
         picsou::db::Db::Sqlite(sq) => {
             let sql = format!(
                 "CREATE TRIGGER {name} BEFORE INSERT ON {table} \
@@ -676,18 +663,8 @@ async fn install_abort_insert_trigger(db: &picsou::db::Db, table: &str, name: &s
     }
 }
 
-async fn drop_trigger(db: &picsou::db::Db, table: &str, name: &str) {
+async fn drop_trigger(db: &picsou::db::Db, _table: &str, name: &str) {
     match db {
-        picsou::db::Db::Postgres(pool) => {
-            let fn_name = format!("{name}_fn");
-            sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
-                "DROP TRIGGER IF EXISTS {name} ON {table}; \
-                 DROP FUNCTION IF EXISTS {fn_name}();"
-            )))
-            .execute(pool)
-            .await
-            .expect("drop pg trigger");
-        }
         picsou::db::Db::Sqlite(sq) => {
             let sql = format!("DROP TRIGGER IF EXISTS {name};");
             sq.with_conn(move |conn| {

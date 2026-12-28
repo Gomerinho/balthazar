@@ -75,13 +75,12 @@ const PROFILE_RECHECK_INITIAL_AGE_DAYS: i64 = 31;
 const ISIN_CURSOR_KEY: &str = "isin_repair.cursor";
 const ISIN_HISTORY_REWRITE_PREFIX: &str = "isin_history.rewrite_done.";
 /// The migrations that shipped in 1.3.1 with pricing by ISIN (#701): the holding's ISIN (#699),
-/// PostgreSQL V156 and its SQLite twin V3.
-const ISIN_PRICING_MIGRATION_PG: &str = "156";
-const ISIN_PRICING_MIGRATION_SQLITE: &str = "3";
+/// The SQLite migration that shipped with it.
+const ISIN_PRICING_MIGRATION: &str = "3";
 /// The day this instance started pricing by ISIN (`YYYY-MM-DD`), stored at the first run of
 /// `rewrite_isin_history` and never moved: only days before it are examined, so days valued by ISIN
 /// since #701 are never moved, even on an account that is never flagged done. It is the day the
-/// migration that shipped with #701 was applied (`ISIN_PRICING_MIGRATION_*`), or the day of the
+/// migration that shipped with #701 was applied (`ISIN_PRICING_MIGRATION`), or the day of the
 /// first run when that is later or unknown: an instance that ran 1.3.1 or 1.3.2 keeps the days it
 /// valued by ISIN before it got #705.
 pub const ISIN_HISTORY_CUTOFF_KEY: &str = "isin_history.rewrite_cutoff";
@@ -213,11 +212,7 @@ pub async fn schedule_security_profile_recheck(state: &AppState) -> AppResult<u6
         return Ok(0);
     }
 
-    let sum_pred = if state.db.is_sqlite() {
-        "dec_cmp(dec_sum(s.percent), '99') < 0"
-    } else {
-        "SUM(s.percent) < 99"
-    };
+    let sum_pred = "dec_cmp(dec_sum(s.percent), '99') < 0";
     let select_sql = format!(
         "SELECT id, refreshed_at \
            FROM security_profile \
@@ -551,11 +546,7 @@ pub async fn rewrite_isin_history(
     state: &AppState,
     settings: &dyn AppSettings,
 ) -> AppResult<usize> {
-    let positive = if state.db.is_sqlite() {
-        "dec_cmp(h.quantity, '0') > 0"
-    } else {
-        "h.quantity > 0"
-    };
+    let positive = "dec_cmp(h.quantity, '0') > 0";
     let lines: Vec<IsinLine> = crate::db::query_as(&format!(
         "SELECT h.account_id, h.ticker, h.isin, h.quantity FROM account_holding h \
          JOIN account a ON a.id = h.account_id \
@@ -642,20 +633,11 @@ async fn rewrite_cutoff(state: &AppState, settings: &dyn AppSettings) -> AppResu
 }
 
 /// When this instance applied the migration that shipped with pricing by ISIN, from the migration
-/// history: Flyway's `installed_on` (a local timestamp in the session zone) on PostgreSQL,
-/// `applied_at` (UTC) on SQLite.
+/// history (`applied_at`, UTC).
 async fn isin_pricing_installed_at(db: &Db) -> AppResult<Option<DateTime<Utc>>> {
-    let sql = if db.is_sqlite() {
-        format!(
-            "SELECT applied_at FROM picsou_sqlite_migrations WHERE version = '{ISIN_PRICING_MIGRATION_SQLITE}'"
-        )
-    } else {
-        format!(
-            "SELECT to_char(installed_on AT TIME ZONE current_setting('TimeZone') AT TIME ZONE 'UTC', \
-             'YYYY-MM-DD\"T\"HH24:MI:SS.US\"Z\"') FROM flyway_schema_history \
-             WHERE version = '{ISIN_PRICING_MIGRATION_PG}' AND success"
-        )
-    };
+    let sql = format!(
+        "SELECT applied_at FROM picsou_sqlite_migrations WHERE version = '{ISIN_PRICING_MIGRATION}'"
+    );
     let Some(raw) = crate::db::query_scalar::<String>(&sql)
         .fetch_optional(db)
         .await?

@@ -293,8 +293,8 @@ describe('api-client SSO revalidation flag', () => {
   })
 
   it.each([
-    ['get', '/desktop/lock'],
-    ['put', '/desktop/lock'],
+    ['get', '/auth/mfa/status'],
+    ['put', '/auth/password'],
   ])('refreshes an expired session for %s %s and retries it', async (method, url) => {
     const calls: string[] = []
     let refreshed = false
@@ -314,7 +314,6 @@ describe('api-client SSO revalidation flag', () => {
     ['put', '/auth/password'],
     ['delete', '/auth/password'],
     ['delete', '/auth/identities/7'],
-    ['put', '/desktop/lock'],
   ])('hands a refused re-authentication on %s %s straight to the caller, without a refresh', async (method, url) => {
     const calls: string[] = []
     api.defaults.adapter = async (config) => {
@@ -333,7 +332,7 @@ describe('api-client 401 refresh path matching and connectivity detection', () =
 
   beforeEach(() => {
     sessionStorage.clear()
-    useAppStore.setState({ demoMode: false, desktopMode: false, desktopLockEnabled: false })
+    useAppStore.setState({ demoMode: false })
     useConnectivityStore.setState({ isConnected: true, isChecking: false })
     original = window.location
     Object.defineProperty(window, 'location', {
@@ -345,7 +344,7 @@ describe('api-client 401 refresh path matching and connectivity detection', () =
 
   afterEach(() => {
     useAuthStore.getState().logout()
-    useAppStore.setState({ demoMode: false, desktopMode: false, desktopLockEnabled: false })
+    useAppStore.setState({ demoMode: false })
     useConnectivityStore.setState({ isConnected: true, isChecking: false })
     Object.defineProperty(window, 'location', { value: original, configurable: true })
   })
@@ -399,8 +398,6 @@ describe('api-client 401 refresh path matching and connectivity detection', () =
     ['post', '/auth/login'],
     ['post', '/auth/refresh'],
     ['post', '/auth/logout'],
-    ['get', '/auth/desktop-bootstrap'],
-    ['post', '/auth/desktop-autologin'],
     ['post', '/auth/mfa/verify'],
     ['get', '/auth/sso'],
     ['get', '/auth/sso?check=1'],
@@ -456,7 +453,7 @@ describe('api-client 401 refresh queue', () => {
 
   beforeEach(() => {
     sessionStorage.clear()
-    useAppStore.setState({ demoMode: false, desktopMode: false, desktopLockEnabled: false })
+    useAppStore.setState({ demoMode: false })
     original = window.location
     Object.defineProperty(window, 'location', {
       value: { assign: vi.fn(), href: 'http://localhost/login', pathname: '/login', search: '' },
@@ -467,7 +464,7 @@ describe('api-client 401 refresh queue', () => {
 
   afterEach(() => {
     useAuthStore.getState().logout()
-    useAppStore.setState({ demoMode: false, desktopMode: false, desktopLockEnabled: false })
+    useAppStore.setState({ demoMode: false })
     Object.defineProperty(window, 'location', { value: original, configurable: true })
   })
 
@@ -537,58 +534,6 @@ describe('api-client 401 refresh queue', () => {
     expect(secondResult.status).toBe('rejected')
     expect(calls.filter((c) => c === 'post /auth/refresh')).toHaveLength(1)
     expect(calls.filter((c) => c === 'get /dashboard')).toHaveLength(2)
-  })
-
-  it('replays queued requests after desktop-autologin fallback succeeds and rejects them if it fails', async () => {
-    useAppStore.setState({ demoMode: false, desktopMode: true, desktopLockEnabled: false })
-    const refreshGate = deferred()
-    let autologgedIn = false
-
-    api.defaults.adapter = async (config) => {
-      if (config.url === '/auth/refresh') {
-        await refreshGate.promise
-        return Promise.reject({ config, response: { status: 401, data: {} } })
-      }
-      if (config.url === '/auth/desktop-autologin') {
-        autologgedIn = true
-        return {
-          data: { username: 'jane', role: 'ADMIN', memberId: 1, displayName: 'Jane Doe' },
-          status: 200,
-          statusText: 'OK',
-          headers: {},
-          config,
-        }
-      }
-      if (!autologgedIn) return Promise.reject({ config, response: { status: 401, data: {} } })
-      return { data: { url: config.url }, status: 200, statusText: 'OK', headers: {}, config }
-    }
-
-    const first = api.get('/accounts')
-    const second = api.get('/dashboard')
-    await Promise.resolve()
-    await Promise.resolve()
-    refreshGate.release()
-
-    await expect(Promise.all([first, second])).resolves.toEqual([
-      expect.objectContaining({ data: { url: '/accounts' } }),
-      expect.objectContaining({ data: { url: '/dashboard' } }),
-    ])
-
-    const secondGate = deferred()
-    api.defaults.adapter = async (config) => {
-      if (config.url === '/auth/refresh') await secondGate.promise
-      return Promise.reject({ config, response: { status: 401, data: {} } })
-    }
-
-    const third = api.get('/accounts')
-    const fourth = api.get('/dashboard')
-    await Promise.resolve()
-    await Promise.resolve()
-    secondGate.release()
-
-    const [thirdResult, fourthResult] = await Promise.allSettled([third, fourth])
-    expect(thirdResult.status).toBe('rejected')
-    expect(fourthResult.status).toBe('rejected')
   })
 
   it('clears isRefreshing before replaying the first request so a concurrent new 401 does not hang', async () => {

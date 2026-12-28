@@ -6,11 +6,6 @@ import { Link } from '@astryxdesign/core/Link'
 import { Text } from '@astryxdesign/core/Text'
 import { CopyValue } from '@/components/shared/CopyValue'
 import { useSetupFlowStore } from '@/stores/setup-flow-store'
-import { useAppStore } from '@/stores/app-store'
-import {
-  defaultEnableBankingRedirectUri,
-  isDesktopEnableBankingMode,
-} from '@/features/desktop/enable-banking'
 import { SetupHeader } from '../../components/SetupHeader'
 import { EBStepActions, EBSubstepShell } from './EBSubstepShell'
 
@@ -29,8 +24,7 @@ interface Props {
 export function EBStep4Redirect({ onNext, onBack }: Props) {
   const { t } = useTranslation()
   const draft = useSetupFlowStore((s) => s.ebDraft)
-  const desktopMode = isDesktopEnableBankingMode(useAppStore((s) => s.desktopMode))
-  const redirectUri = draft.redirectUri || defaultEnableBankingRedirectUri(desktopMode)
+  const redirectUri = draft.redirectUri || `${window.location.origin}/sync/callback`
 
   return (
     <EBSubstepShell current={2} total={5}>
@@ -39,7 +33,6 @@ export function EBStep4Redirect({ onNext, onBack }: Props) {
       <div className="flex flex-col gap-2">
         <Text weight="medium">{t('setup.enablebanking.redirect.uriLabel')}</Text>
         <CopyValue value={redirectUri} copyLabel={t('setup.enablebanking.redirect.copy')} />
-        {desktopMode && <Text type="supporting" color="secondary">{t('setup.enablebanking.redirect.desktopNote')}</Text>}
       </div>
 
       <Card padding={4}>

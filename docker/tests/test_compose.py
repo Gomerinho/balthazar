@@ -5,8 +5,6 @@ import unittest
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 COMPOSE_FILE = Path(__file__).resolve().parents[1] / "docker-compose.yml"
-SQLITE_COMPOSE_FILE = Path(__file__).resolve().parents[1] / "compose.sqlite.yml"
-PEER_LOANS_COMPOSE_FILE = Path(__file__).resolve().parents[1] / "docker-compose.peer-loans-test.yml"
 SIDECAR_BASE_DOCKERFILE = REPO_ROOT / "services" / "base" / "Dockerfile"
 DEMO_DOCKERFILE = Path(__file__).resolve().parents[1] / "Dockerfile.demo"
 
@@ -47,28 +45,6 @@ class CaddyTlsConfigTest(unittest.TestCase):
         self.assertIn("{$PICSOU_DOMAIN:picsou.localhost} {", caddyfile)
 
 
-class ComposePasswordTest(unittest.TestCase):
-    @staticmethod
-    def compose_password_for(service):
-        password_match = re.search(r"(?m)^      POSTGRES_PASSWORD: (.+)$", service_block(service))
-        if password_match is None:
-            raise AssertionError(f"POSTGRES_PASSWORD not set for Compose service {service!r}")
-        return password_match.group(1)
-
-    def test_compose_app_and_database_receive_the_same_password_expression(self):
-        self.assertEqual(
-            self.compose_password_for("app"),
-            self.compose_password_for("db"),
-        )
-
-    def test_compose_password_fallback_covers_unset_and_empty_values(self):
-        expression = self.compose_password_for("app")
-        self.assertEqual(expression, "${POSTGRES_PASSWORD:-picsou}")
-        for configured_password in (None, ""):
-            resolved = configured_password or expression.partition(":-")[2].removesuffix("}")
-            self.assertEqual(resolved, "picsou")
-
-
 class ComposeDataPermissionsTest(unittest.TestCase):
     def test_app_waits_for_the_one_shot_data_permissions_service(self):
         app = service_block("app")
@@ -82,32 +58,6 @@ class ComposeDataPermissionsTest(unittest.TestCase):
         self.assertRegex(block, r"entrypoint: \[\"chown\", \"-R\", \"1000:1000\", \"/data\"\]")
 
 
-class ComposeDatabaseIsolationTest(unittest.TestCase):
-    def test_db_net_is_declared_as_internal_bridge(self):
-        networks = top_level_block("networks")
-        match = re.search(r"(?ms)^  db-net:\n(.*?)(?=^  [a-z][a-z0-9-]*:\n|\Z)", networks)
-        self.assertIsNotNone(match, "Top-level db-net network not declared")
-        db_net = match.group(1)
-        self.assertRegex(db_net, r"(?m)^    driver: bridge$")
-        self.assertRegex(db_net, r"(?m)^    internal: true$")
-
-    def test_only_app_and_db_attach_to_db_net_and_db_leaves_default(self):
-        db = service_block("db")
-        match = re.search(r"(?ms)^    networks:\n(.*?)(?=^    [a-z][a-z0-9_-]*:|\Z)", db)
-        self.assertIsNotNone(match, "db service must declare explicit networks")
-        db_networks = re.findall(r"(?m)^      (?:- )?([a-z][a-z0-9-]*):?$", match.group(1))
-        self.assertEqual(db_networks, ["db-net"])
-
-        app = service_block("app")
-        self.assertRegex(app, r"(?m)^      db-net:$")
-
-        for name in service_names():
-            if name in {"app", "db"}:
-                continue
-            with self.subTest(service=name):
-                self.assertNotIn("db-net", service_block(name))
-
-
 class ComposeRemoteBrowserNetworkIsolationTest(unittest.TestCase):
     """amex-auth and revolut-auth run member-driven browsers: each API stays on a network shared with the app only."""
 
@@ -119,7 +69,7 @@ class ComposeRemoteBrowserNetworkIsolationTest(unittest.TestCase):
         return re.findall(r"(?m)^      (?:- )?([a-z][a-z0-9-]*):?$", match.group(1))
 
     def test_remote_browsers_have_a_private_api_network_and_an_egress_network(self):
-        for compose_file in (COMPOSE_FILE, SQLITE_COMPOSE_FILE):
+        for compose_file in (COMPOSE_FILE,):
             for bank in self.REMOTE_BROWSERS:
                 with self.subTest(compose_file=compose_file.name, bank=bank):
                     self.assertEqual(
@@ -128,7 +78,7 @@ class ComposeRemoteBrowserNetworkIsolationTest(unittest.TestCase):
                     self.assertIn(f"{bank}-auth-net", self._networks_of("app", compose_file))
 
     def test_the_remote_browser_networks_are_declared_like_the_fortuneo_ones(self):
-        for compose_file in (COMPOSE_FILE, SQLITE_COMPOSE_FILE):
+        for compose_file in (COMPOSE_FILE,):
             networks = top_level_block("networks", compose_file)
             for bank in self.REMOTE_BROWSERS:
                 for name, internal in ((f"{bank}-auth-net", True), (f"{bank}-egress", False)):
@@ -140,7 +90,7 @@ class ComposeRemoteBrowserNetworkIsolationTest(unittest.TestCase):
 
     def test_remote_browser_sidecars_get_more_shared_memory_than_the_docker_default(self):
         # Firefox crashes on the 64 MB /dev/shm default.
-        for compose_file in (COMPOSE_FILE, SQLITE_COMPOSE_FILE):
+        for compose_file in (COMPOSE_FILE,):
             for name in ("amex-auth", "revolut-auth"):
                 with self.subTest(compose_file=compose_file.name, service=name):
                     block = service_block(name, compose_file)
@@ -148,7 +98,7 @@ class ComposeRemoteBrowserNetworkIsolationTest(unittest.TestCase):
                     self.assertIn("SIDECAR_BASE: sidecar-python", block)
 
     def test_no_other_sidecar_joins_the_remote_browser_networks(self):
-        for compose_file in (COMPOSE_FILE, SQLITE_COMPOSE_FILE):
+        for compose_file in (COMPOSE_FILE,):
             for name in service_names(compose_file):
                 if name in {"app", "amex-auth", "revolut-auth"}:
                     continue
@@ -158,40 +108,16 @@ class ComposeRemoteBrowserNetworkIsolationTest(unittest.TestCase):
                     self.assertNotIn("revolut-", block)
 
     def test_each_remote_browser_only_joins_its_own_networks(self):
-        for compose_file in (COMPOSE_FILE, SQLITE_COMPOSE_FILE):
+        for compose_file in (COMPOSE_FILE,):
             for bank, other in (("amex", "revolut"), ("revolut", "amex")):
                 with self.subTest(compose_file=compose_file.name, bank=bank):
                     for network in self._networks_of(f"{bank}-auth", compose_file):
                         self.assertNotIn(other, network)
 
 
-class ComposeDatabaseHealthcheckTest(unittest.TestCase):
-    def test_db_defines_pg_isready_healthcheck_and_app_waits_for_healthy(self):
-        db = service_block("db")
-        self.assertRegex(
-            db,
-            r'(?ms)^    healthcheck:\n.*?pg_isready -h 127\.0\.0\.1 -U "\$\$\{POSTGRES_USER:-picsou\}" -d "\$\$\{POSTGRES_DB:-picsou\}"',
-        )
-        app = service_block("app")
-        self.assertRegex(app, r"(?m)^      db:\n        condition: service_healthy$")
-        self.assertNotIn("condition: service_started", app)
-
-    def test_every_compose_pg_isready_healthcheck_probes_tcp_loopback(self):
-        checked = []
-        for compose_file in sorted(COMPOSE_FILE.parent.glob("*.yml")):
-            text = compose_file.read_text(encoding="utf-8")
-            if "pg_isready" not in text:
-                continue
-            checked.append(compose_file.name)
-            with self.subTest(compose_file=compose_file.name):
-                db = service_block("db", compose_file)
-                self.assertRegex(db, r"(?ms)^    healthcheck:\n.*?pg_isready\b[^\n]*-h 127\.0\.0\.1\b")
-        self.assertEqual(checked, [PEER_LOANS_COMPOSE_FILE.name, COMPOSE_FILE.name])
-
-
 class ComposeHardeningTest(unittest.TestCase):
-    def test_every_camoufox_sidecar_sets_init_true_in_both_compose_files(self):
-        for compose_file in (COMPOSE_FILE, SQLITE_COMPOSE_FILE):
+    def test_every_camoufox_sidecar_sets_init_true_in_the_compose_file(self):
+        for compose_file in (COMPOSE_FILE,):
             with self.subTest(compose_file=compose_file.name):
                 camoufox_services = [
                     name
@@ -205,7 +131,7 @@ class ComposeHardeningTest(unittest.TestCase):
                         self.assertRegex(service_block(name, compose_file), r"(?m)^    init: true$")
 
     def test_app_and_sidecars_apply_capability_drop_no_new_privileges_and_memory_limits(self):
-        for compose_file in (COMPOSE_FILE, SQLITE_COMPOSE_FILE):
+        for compose_file in (COMPOSE_FILE,):
             with self.subTest(compose_file=compose_file.name):
                 app = service_block("app", compose_file)
                 self.assertRegex(app, r"(?m)^    mem_limit: 512m$")
@@ -226,9 +152,9 @@ class ComposeHardeningTest(unittest.TestCase):
                         self.assertRegex(block, r'(?m)^    cap_drop: \["ALL"\]$')
                         self.assertRegex(block, r'(?m)^    security_opt: \["no-new-privileges:true"\]$')
 
-        # data-permissions (chown), db (gosu), and proxy (Caddy binds 80/443)
+        # data-permissions (chown) and proxy (Caddy binds 80/443)
         # must keep their default Linux capabilities.
-        for excluded in ("data-permissions", "db", "proxy"):
+        for excluded in ("data-permissions", "proxy"):
             with self.subTest(excluded=excluded):
                 self.assertNotIn("cap_drop", service_block(excluded))
 
@@ -299,7 +225,7 @@ class ImageSupplyChainTest(unittest.TestCase):
     def test_one_variable_picks_the_version_of_the_app_and_every_connector(self):
         # The app and its connectors speak one version's protocol: a hard-coded tag would leave
         # one of them behind when an install moves to another channel.
-        for compose_file in (COMPOSE_FILE, SQLITE_COMPOSE_FILE):
+        for compose_file in (COMPOSE_FILE,):
             images = re.findall(
                 r"(?m)^    image:\s*(ghcr\.io/cloeille/picsou-finance\S*)$", compose_file.read_text(encoding="utf-8"))
             self.assertGreater(len(images), 10, compose_file.name)
@@ -314,7 +240,7 @@ class ImageSupplyChainTest(unittest.TestCase):
             for match in re.finditer(r"(?m)^    image:\s*(\S+)\s*$", compose)
             if not match.group(1).startswith("ghcr.io/cloeille/picsou-finance")
         ]
-        self.assertEqual(len(third_party), 3, f"Unexpected third-party image count: {third_party}")
+        self.assertEqual(len(third_party), 2, f"Unexpected third-party image count: {third_party}")
         for image in third_party:
             with self.subTest(image=image):
                 match = self.DIGEST_RE.fullmatch(image)

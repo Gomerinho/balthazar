@@ -24,7 +24,7 @@ pub struct SessionStatusResponse {
     pub last_sync_completed_at: Option<DateTime<Utc>>,
     pub last_successful_sync_at: Option<DateTime<Utc>>,
     pub last_sync_error: Option<SidecarErrorCode>,
-    /// Present and `true` only on Picsou Desktop for connectors with native OS WebView login.
+    /// Present and `true` for connectors that offer the remote-browser sign-in.
     pub webview_login_supported: Option<bool>,
     /// AMEX on server and Docker installs only: whether the member stored a login that lets the
     /// sync log in again by itself. Never the login or the password.

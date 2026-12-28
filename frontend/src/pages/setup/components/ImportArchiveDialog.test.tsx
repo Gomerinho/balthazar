@@ -60,7 +60,7 @@ function renderDialog(props: Partial<React.ComponentProps<typeof ImportArchiveDi
     <QueryClientProvider client={qc}>
       <MemoryRouter initialEntries={['/setup']}>
         <Routes>
-          <Route path="/setup" element={<ImportArchiveDialog open onOpenChange={onOpenChange} desktop={false} {...props} />} />
+          <Route path="/setup" element={<ImportArchiveDialog open onOpenChange={onOpenChange} {...props} />} />
           <Route path="/login" element={<div>login-page</div>} />
         </Routes>
       </MemoryRouter>
@@ -100,11 +100,6 @@ describe('ImportArchiveDialog', () => {
     expect(screen.getByText('You then sign in again with the account you used before.')).toBeInTheDocument()
     expect(screen.getByText('The server restarts to apply the archive, which takes a few moments.')).toBeInTheDocument()
     expect(dialog().querySelector('input[type="file"]')).toHaveAttribute('accept', '.picsou-archive')
-  })
-
-  it('tells the desktop app restarts its window', () => {
-    renderDialog({ desktop: true })
-    expect(screen.getByText(/the window closes, then reopens on its own/)).toBeInTheDocument()
   })
 
   it('shows the chosen file name', () => {

@@ -5,9 +5,6 @@
 //! anything. It runs every check that needs no access to the target, stages the decrypted
 //! archive in `<data dir>/import-pending/` and asks `run` to stop with `Exit::Restart`; the next
 //! start applies it (`db::archive::apply_pending`).
-//!
-//! In Desktop Mode `http::desktop_setup_guard` already requires the loopback peer and the gate of
-//! the app's own window for every POST under `/api/setup/`, before the body is read.
 
 use std::time::Duration;
 
@@ -98,8 +95,7 @@ fn refused(error: ArchiveError) -> AppError {
         ArchiveError::KeyOverridden
         | ArchiveError::NoKeyDestination
         | ArchiveError::StagingUnavailable
-        | ArchiveError::TargetNotEmpty(_)
-        | ArchiveError::DatabaseNotEmpty => StatusCode::CONFLICT,
+        | ArchiveError::TargetNotEmpty(_) => StatusCode::CONFLICT,
         other => return AppError::Internal(format!("archive import: {other}")),
     };
     AppError::coded(status, error.code(), error.to_string())

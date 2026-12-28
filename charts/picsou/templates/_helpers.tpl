@@ -100,79 +100,9 @@ Image reference. Call with (dict "ctx" $ "image" .Values.app.image).
 {{- end -}}
 {{- end }}
 
-{{/* Secret holding sidecar-api-key, postgres-password and the optional app secrets. */}}
+{{/* Secret holding sidecar-api-key and the optional app secrets. */}}
 {{- define "picsou.secretName" -}}
 {{- .Values.secrets.existingSecret | default (include "picsou.fullname" .) }}
-{{- end }}
-
-{{- define "picsou.postgresql.fullname" -}}
-{{- printf "%s-postgresql" (include "picsou.fullname" .) }}
-{{- end }}
-
-{{- define "picsou.database.host" -}}
-{{- if .Values.postgresql.enabled }}
-{{- include "picsou.postgresql.fullname" . }}
-{{- else }}
-{{- required "externalDatabase.host is required when postgresql.enabled=false" .Values.externalDatabase.host }}
-{{- end }}
-{{- end }}
-
-{{- define "picsou.database.port" -}}
-{{- if .Values.postgresql.enabled }}5432{{ else }}{{ .Values.externalDatabase.port }}{{ end }}
-{{- end }}
-
-{{- define "picsou.database.name" -}}
-{{- if .Values.postgresql.enabled }}{{ .Values.postgresql.database }}{{ else }}{{ .Values.externalDatabase.database }}{{ end }}
-{{- end }}
-
-{{- define "picsou.database.username" -}}
-{{- if .Values.postgresql.enabled }}{{ .Values.postgresql.username }}{{ else }}{{ .Values.externalDatabase.username }}{{ end }}
-{{- end }}
-
-{{- define "picsou.database.passwordSecret" -}}
-{{- if and (not .Values.postgresql.enabled) (not .Values.externalDatabase.existingSecret) (not .Values.secrets.existingSecret) (not .Values.secrets.postgresPassword) }}
-{{- fail "external database requires externalDatabase.existingSecret, secrets.existingSecret or secrets.postgresPassword when postgresql.enabled=false" }}
-{{- end }}
-{{- if and (not .Values.postgresql.enabled) .Values.externalDatabase.existingSecret }}
-{{- .Values.externalDatabase.existingSecret }}
-{{- else }}
-{{- include "picsou.secretName" . }}
-{{- end }}
-{{- end }}
-
-{{- define "picsou.database.passwordKey" -}}
-{{- if and (not .Values.postgresql.enabled) .Values.externalDatabase.existingSecret }}
-{{- .Values.externalDatabase.passwordKey }}
-{{- else }}postgres-password{{ end }}
-{{- end }}
-
-{{- define "picsou.database.jdbcUrl" -}}
-{{- $params := ternary "sslmode=prefer" .Values.externalDatabase.jdbcParams .Values.postgresql.enabled }}
-{{- printf "jdbc:postgresql://%s:%s/%s" (include "picsou.database.host" .) (include "picsou.database.port" .) (include "picsou.database.name" .) }}
-{{- with $params }}?{{ . }}{{ end }}
-{{- end }}
-
-{{/* Shared datasource defaults. Explicit user entries replace defaults by name. */}}
-{{- define "picsou.database.env" -}}
-{{- $overrides := deepCopy (.Values.app.env | default dict) }}
-{{- range .Values.app.extraEnv }}
-{{- $_ := set $overrides .name true }}
-{{- end }}
-{{- if not (hasKey $overrides "SPRING_DATASOURCE_URL") }}
-- name: SPRING_DATASOURCE_URL
-  value: {{ include "picsou.database.jdbcUrl" . | quote }}
-{{- end }}
-{{- if not (hasKey $overrides "SPRING_DATASOURCE_USERNAME") }}
-- name: SPRING_DATASOURCE_USERNAME
-  value: {{ include "picsou.database.username" . | quote }}
-{{- end }}
-{{- if not (hasKey $overrides "POSTGRES_PASSWORD") }}
-- name: POSTGRES_PASSWORD
-  valueFrom:
-    secretKeyRef:
-      name: {{ include "picsou.database.passwordSecret" . }}
-      key: {{ include "picsou.database.passwordKey" . }}
-{{- end }}
 {{- end }}
 
 {{/* extraEnv wins over env; reject duplicates within extraEnv for server-side apply. */}}
@@ -214,7 +144,8 @@ Image reference. Call with (dict "ctx" $ "image" .Values.app.image).
 
 {{- define "picsou.app.defaultEnv" -}}
 {{- $secret := include "picsou.secretName" . }}
-{{- include "picsou.database.env" . | nindent 0 }}
+- name: DATABASE_URL
+  value: sqlite:///data/picsou.db
 - name: APP_SIDECAR_API_KEY
   valueFrom:
     secretKeyRef:

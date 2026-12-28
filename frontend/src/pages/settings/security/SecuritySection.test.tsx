@@ -65,7 +65,6 @@ vi.mock('@/features/mfa/api', () => ({
 }))
 
 const { SecuritySection } = await import('./SecuritySection')
-const { useAppStore } = await import('@/stores/app-store')
 
 const IDENTITY = {
   id: 7,
@@ -129,7 +128,6 @@ describe('SecuritySection', () => {
   beforeEach(() => {
     Object.values(api).forEach(fn => fn.mockReset())
     api.getMfaStatus.mockResolvedValue({ enabled: false, enrolledAt: null, remainingRecoveryCodes: 0 })
-    useAppStore.setState({ desktopMode: false, desktopLockEnabled: false })
   })
 
   it.each([

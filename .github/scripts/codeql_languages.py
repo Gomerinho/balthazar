@@ -23,11 +23,6 @@ PREFIXES = {
     "backend-rs/scripts/": ["python"],
     "backend-rs/contract/": ["javascript-typescript"],
     "backend-rs/": ["rust"],
-    "desktop/scripts/": ["python"],
-    "desktop/ui/": ["javascript-typescript"],
-    # desktop/src-tauri requires Linux WebKitGTK/GTK/AppIndicator dev packages and a
-    # pre-created desktop/runtime/ folder for tauri-build, so CodeQL excludes it in codeql.yml.
-    "desktop/src-tauri/": [],
     "frontend/": ["javascript-typescript"],
     ".design-sync/": ["javascript-typescript"],
     "services/": ["python"],

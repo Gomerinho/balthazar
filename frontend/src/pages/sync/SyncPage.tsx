@@ -1,7 +1,6 @@
 import { Suspense, useEffect, useMemo, useState, type ComponentType, type LazyExoticComponent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useLocation, useNavigate, useSearchParams } from 'react-router'
-import { Badge } from '@astryxdesign/core/Badge'
 import { Card } from '@astryxdesign/core/Card'
 import { Heading } from '@astryxdesign/core/Heading'
 import { List, ListItem } from '@astryxdesign/core/List'
@@ -11,7 +10,6 @@ import { TextInput } from '@astryxdesign/core/TextInput'
 import { CaretRight, MagnifyingGlass } from '@phosphor-icons/react'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { lazyWithRetry } from '@/lib/chunk-reload'
-import { useDesktopUnavailable } from '@/features/desktop/hooks'
 import {
   CONNECTOR_CATALOG,
   SYNC_CATEGORIES,
@@ -99,7 +97,6 @@ export function SyncPage() {
 function ConnectionList() {
   const { t } = useTranslation()
   const [query, setQuery] = useState('')
-  const desktopUnavailable = useDesktopUnavailable()
 
   const groups = useMemo(
     () =>
@@ -143,11 +140,7 @@ function ConnectionList() {
                   header={<Heading level={2}>{t(`sync.categories.${category}`)}</Heading>}
                 >
                   {entries.map((connector) => (
-                    <ConnectorRow
-                      key={connector.id}
-                      connector={connector}
-                      unavailable={desktopUnavailable(connector.id)}
-                    />
+                    <ConnectorRow key={connector.id} connector={connector} />
                   ))}
                 </List>
               </Card>
@@ -163,7 +156,7 @@ function ConnectionList() {
   )
 }
 
-function ConnectorRow({ connector, unavailable }: { connector: SyncConnectorEntry; unavailable: boolean }) {
+function ConnectorRow({ connector }: { connector: SyncConnectorEntry }) {
   const { t } = useTranslation()
   const Logo = connector.icon
   return (
@@ -179,12 +172,7 @@ function ConnectorRow({ connector, unavailable }: { connector: SyncConnectorEntr
         </span>
       }
       // The caret says the row opens a page: unlike an account row, it has no figure to show.
-      endContent={
-        <span className="flex items-center gap-2">
-          {unavailable && <Badge label={t('desktop.unavailable')} />}
-          <CaretRight className="size-4 text-muted-foreground" aria-hidden="true" />
-        </span>
-      }
+      endContent={<CaretRight className="size-4 text-muted-foreground" aria-hidden="true" />}
     />
   )
 }
@@ -192,24 +180,16 @@ function ConnectorRow({ connector, unavailable }: { connector: SyncConnectorEntr
 function ConnectorPage({ entry }: { entry: SyncConnectorEntry }) {
   const { t } = useTranslation()
   const navigate = useNavigate()
-  const desktopUnavailable = useDesktopUnavailable()
   const Panel = entry.id === 'banks' ? null : PANELS[entry.id]
 
   return (
     <div className="space-y-6">
       <PageHeader title={t(entry.labelKey)} back={{ to: '/sync' }} />
-      {desktopUnavailable(entry.id) ? (
-        // A bank the desktop app does not ship: say so instead of offering a login that cannot work.
-        <Card padding={5}>
-          <Text color="secondary">{t('desktop.unavailableDetail')}</Text>
-        </Card>
-      ) : (
-        <Suspense fallback={<PanelFallback />}>
-          {!Panel ? <BankSyncTab onOpenWiseJars={() => navigate(connectorPath('wise'))} />
-            : SIGN_IN_PANELS.has(entry.id) ? <Card padding={5} className="max-w-2xl"><Panel /></Card>
-              : <Panel />}
-        </Suspense>
-      )}
+      <Suspense fallback={<PanelFallback />}>
+        {!Panel ? <BankSyncTab onOpenWiseJars={() => navigate(connectorPath('wise'))} />
+          : SIGN_IN_PANELS.has(entry.id) ? <Card padding={5} className="max-w-2xl"><Panel /></Card>
+            : <Panel />}
+      </Suspense>
     </div>
   )
 }

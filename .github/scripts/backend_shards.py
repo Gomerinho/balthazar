@@ -30,7 +30,7 @@ def select(listing, shard):
 
 
 def legs(arguments):
-    """`postgres=3 sqlite=2` as {engine: shards}."""
+    """`sqlite=2` as {engine: shards}."""
     expected = {}
     for argument in arguments:
         engine, _, shards = argument.partition("=")

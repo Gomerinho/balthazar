@@ -57,11 +57,6 @@ const { consumeSsoRevalidate, markSsoRevalidate, rememberSsoPreference, ssoRemem
 const SSO_ENABLED = { data: { enabled: true, providerName: 'SSO' }, isSuccess: true, isError: false }
 const SSO_DISABLED = { data: { enabled: false, providerName: 'SSO' }, isSuccess: true, isError: false }
 
-// The notice is a status region; the Sign in button holds another, empty one for its busy state.
-function noticeTitled(title: string) {
-  return screen.getByText(title).closest('[role="status"]')
-}
-
 function renderLogin(entry = '/login', opts: { strict?: boolean } = {}) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const ui = () => {
@@ -87,8 +82,6 @@ describe('LoginPage SSO', () => {
         state: 'COMPLETE',
         needsSetup: false,
         integrations: {},
-        desktopMode: false,
-        desktopLockEnabled: false,
       },
     })
     submitSsoStart.mockReset()
@@ -96,7 +89,7 @@ describe('LoginPage SSO', () => {
     loginMutation.isPending = false
     sessionStorage.clear()
     localStorage.clear()
-    useAppStore.setState({ demoMode: false, desktopMode: false, desktopLockEnabled: false })
+    useAppStore.setState({ demoMode: false })
   })
 
   it('shows the SSO button with a divider when SSO is enabled', () => {
@@ -259,165 +252,6 @@ describe('LoginPage SSO', () => {
       expect(screen.getByLabelText('Username')).toBeInTheDocument()
     })
   })
-
-  describe('Desktop unlocked OAuth/MCP guidance', () => {
-    it('shows the Desktop password lock guidance when desktopMode is true and desktopLockEnabled is false', () => {
-      useSsoInfo.mockReturnValue(SSO_DISABLED)
-      useSetupStatus.mockReturnValue({
-        data: {
-          state: 'COMPLETE',
-          needsSetup: false,
-          integrations: {},
-          desktopMode: true,
-          desktopLockEnabled: false,
-        },
-      })
-
-      renderLogin('/login?redirect=%2Foauth2%2Fauthorize%3Fclient_id%3Dmcp-client')
-
-      const notice = noticeTitled(en.desktop.oauthLogin.title)
-      expect(notice).toHaveTextContent(en.desktop.oauthLogin.title)
-      expect(notice).toHaveTextContent(en.desktop.oauthLogin.description)
-      expect(useSetupStatus).toHaveBeenCalledWith(true)
-    })
-
-    it('hides the Desktop notice when desktopLockEnabled is true', () => {
-      useSsoInfo.mockReturnValue(SSO_DISABLED)
-      useSetupStatus.mockReturnValue({
-        data: {
-          state: 'COMPLETE',
-          needsSetup: false,
-          integrations: {},
-          desktopMode: true,
-          desktopLockEnabled: true,
-        },
-      })
-
-      renderLogin('/login?redirect=%2Foauth2%2Fauthorize%3Fclient_id%3Dmcp-client')
-
-      expect(screen.queryByText(en.desktop.oauthLogin.title)).not.toBeInTheDocument()
-    })
-
-    it('names the local account on a locked desktop, leaving the password to type', () => {
-      useSsoInfo.mockReturnValue(SSO_DISABLED)
-      useSetupStatus.mockReturnValue({
-        data: {
-          state: 'COMPLETE',
-          needsSetup: false,
-          integrations: {},
-          desktopMode: true,
-          desktopLockEnabled: true,
-          desktopUsername: 'my-space',
-        },
-      })
-
-      renderLogin('/login')
-
-      const username = screen.getByLabelText(en.auth.username)
-      expect(username).toHaveValue('my-space')
-      expect(username).not.toHaveAttribute('placeholder')
-      expect(screen.getByLabelText(en.auth.password)).toHaveFocus()
-    })
-
-    it('keeps the cursor where the member is typing when the account name arrives late', () => {
-      useSsoInfo.mockReturnValue(SSO_DISABLED)
-      const status = { state: 'COMPLETE', needsSetup: false, integrations: {}, desktopMode: true, desktopLockEnabled: true }
-      useSetupStatus.mockReturnValue({ data: undefined })
-      const { rerenderSame } = renderLogin('/login')
-      const username = screen.getByLabelText(en.auth.username)
-      username.focus()
-      fireEvent.change(username, { target: { value: 'other' } })
-
-      useSetupStatus.mockReturnValue({ data: { ...status, desktopUsername: 'my-space' } })
-      rerenderSame()
-
-      expect(username).toHaveValue('other')
-      expect(username).toHaveFocus()
-    })
-
-    it('leaves the username empty when the desktop app does not name the account', () => {
-      useSsoInfo.mockReturnValue(SSO_DISABLED)
-      useSetupStatus.mockReturnValue({
-        data: {
-          state: 'COMPLETE',
-          needsSetup: false,
-          integrations: {},
-          desktopMode: true,
-          desktopLockEnabled: true,
-        },
-      })
-
-      renderLogin('/login')
-
-      expect(screen.getByLabelText(en.auth.username)).toHaveValue('')
-    })
-
-    it('hides the Desktop notice outside Desktop Mode', () => {
-      useSsoInfo.mockReturnValue(SSO_DISABLED)
-      useSetupStatus.mockReturnValue({
-        data: {
-          state: 'COMPLETE',
-          needsSetup: false,
-          integrations: {},
-          desktopMode: false,
-          desktopLockEnabled: false,
-        },
-      })
-
-      renderLogin('/login?redirect=%2Foauth2%2Fauthorize%3Fclient_id%3Dmcp-client')
-
-      expect(screen.queryByText(en.desktop.oauthLogin.title)).not.toBeInTheDocument()
-    })
-
-    it('asks for a restart instead when the page runs inside the Desktop window', () => {
-      // Tauri defines window.isTauri on every page its WebView loads.
-      Object.defineProperty(window, 'isTauri', { value: true, configurable: true })
-      try {
-        useSsoInfo.mockReturnValue(SSO_DISABLED)
-        useSetupStatus.mockReturnValue({
-          data: {
-            state: 'COMPLETE',
-            needsSetup: false,
-            integrations: {},
-            desktopMode: true,
-            desktopLockEnabled: false,
-          },
-        })
-
-        renderLogin('/login')
-
-        const notice = noticeTitled(en.desktop.autologinFailed.title)
-        expect(notice).toHaveTextContent(en.desktop.autologinFailed.title)
-        expect(notice).toHaveTextContent(en.desktop.autologinFailed.description)
-        expect(screen.queryByText(en.desktop.oauthLogin.title)).not.toBeInTheDocument()
-      } finally {
-        delete (window as Window & { isTauri?: boolean }).isTauri
-      }
-    })
-
-    it('shows no Desktop notice inside the Desktop window once the lock is enabled', () => {
-      Object.defineProperty(window, 'isTauri', { value: true, configurable: true })
-      try {
-        useSsoInfo.mockReturnValue(SSO_DISABLED)
-        useSetupStatus.mockReturnValue({
-          data: {
-            state: 'COMPLETE',
-            needsSetup: false,
-            integrations: {},
-            desktopMode: true,
-            desktopLockEnabled: true,
-          },
-        })
-
-        renderLogin('/login')
-
-        expect(screen.queryByText(en.desktop.autologinFailed.title)).not.toBeInTheDocument()
-        expect(screen.queryByText(en.desktop.oauthLogin.title)).not.toBeInTheDocument()
-      } finally {
-        delete (window as Window & { isTauri?: boolean }).isTauri
-      }
-    })
-  })
 })
 
 describe('LoginPage form', () => {
@@ -428,7 +262,7 @@ describe('LoginPage form', () => {
     useSetupStatus.mockReturnValue({ data: { state: 'COMPLETE', needsSetup: false, integrations: {} } })
     loginMutation.mutateAsync.mockReset()
     loginMutation.isPending = false
-    useAppStore.setState({ demoMode: false, desktopMode: false, desktopLockEnabled: false })
+    useAppStore.setState({ demoMode: false })
   })
 
   it('says under each empty field what is missing, and sends nothing', () => {

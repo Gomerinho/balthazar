@@ -1052,30 +1052,21 @@ async fn a_row_filed_by_hand_while_the_rules_run_keeps_the_members_category() {
         .execute(&mut busy)
         .await
         .unwrap();
-    let sqlite = c.app.state.db.is_sqlite();
-    let filed = tokio::sync::Notify::new();
     let (run, by_hand, ()) = tokio::join!(
         c.client
             .post("/api/categorization-rules/recategorize")
             .send(),
         async {
             c.app.wait_for_blocked(1).await;
-            let response = c
-                .client
+            c.client
                 .put(&format!("/api/transactions/{present}/category"))
                 .json(&json!({"categoryId": gifts}))
                 .send()
-                .await;
-            filed.notify_one();
-            response
+                .await
         },
         async {
-            if sqlite {
-                // One writer: the member's request waits for this one too.
-                tokio::time::sleep(std::time::Duration::from_millis(300)).await;
-            } else {
-                filed.notified().await;
-            }
+            // One writer: the member's request waits for this one too.
+            tokio::time::sleep(std::time::Duration::from_millis(300)).await;
             busy.commit().await.unwrap();
         },
     );

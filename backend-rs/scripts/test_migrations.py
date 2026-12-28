@@ -52,8 +52,6 @@ def _make_git_fixture(tmp: Path) -> tuple[Path, Path]:
     _git(tmp, "init", "--bare", "--initial-branch=main", str(remote))
     _git(tmp, "clone", str(remote), str(work))
 
-    _write(work / "backend-rs/migrations/V1__init_schema.sql", "CREATE TABLE t (id INT);\n")
-    _write(work / "backend-rs/migrations/V155__base_feature.sql", "ALTER TABLE t ADD COLUMN a INT;\n")
     _write(work / "backend-rs/src/db/sqlite/migrations/README.md", "# SQLite migrations\n")
     _write(work / "backend-rs/src/db/sqlite/migrations/V2__real_estate_energy_class_check.sql", "-- v2\n")
     _write(work / "backend-rs/src/db/sqlite/migrate.rs", SAMPLE_MIGRATE_RS)
@@ -61,10 +59,9 @@ def _make_git_fixture(tmp: Path) -> tuple[Path, Path]:
     _git(work, "commit", "-m", "init main")
     _git(work, "push", "-u", "origin", "main")
 
-    for branch, pg, sq in [("release/1.3.1", "V156__patch_change.sql", "V3__patch_change.sql"),
-                           ("release/1.4.0", "V157__minor_change.sql", "V4__account_tracked_isin.sql")]:
+    for branch, sq in [("release/1.3.1", "V3__patch_change.sql"),
+                           ("release/1.4.0", "V4__account_tracked_isin.sql")]:
         _git(work, "checkout", "-b", branch, "main")
-        _write(work / "backend-rs/migrations" / pg, "-- migration\n")
         _write(work / "backend-rs/src/db/sqlite/migrations" / sq, "-- sqlite migration\n")
         _git(work, "add", ".")
         _git(work, "commit", "-m", f"migration on {branch}")
@@ -94,9 +91,9 @@ class VersionComputationTests(unittest.TestCase):
     def test_counts_main_and_every_release_branch_regardless_of_current_branch(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:
             _, work = _make_git_fixture(Path(tmpdir))
-            _git(work, "checkout", "release/1.3.1")  # only V156/V3 locally; release/1.4.0 has V157/V4
-            next_pg, next_sqlite, refs = migrations.compute_next_versions(work, "origin", fetch=True)
-            self.assertEqual((next_pg, next_sqlite), (158, 5))
+            _git(work, "checkout", "release/1.3.1")  # only V3 locally; release/1.4.0 has V4
+            next_sqlite, refs = migrations.compute_next_version(work, "origin", fetch=True)
+            self.assertEqual(next_sqlite, 5)
             self.assertEqual(
                 set(refs),
                 {"refs/remotes/origin/main", "refs/remotes/origin/release/1.3.1", "refs/remotes/origin/release/1.4.0"},
@@ -107,20 +104,19 @@ class VersionComputationTests(unittest.TestCase):
             remote, work = _make_git_fixture(Path(tmpdir))
             _git(remote, "branch", "-D", "release/1.4.0")
             _git(work, "checkout", "release/1.3.1")
-            next_pg, next_sqlite, refs = migrations.compute_next_versions(work, "origin", fetch=True)
-            self.assertEqual((next_pg, next_sqlite), (157, 4))
+            next_sqlite, refs = migrations.compute_next_version(work, "origin", fetch=True)
+            self.assertEqual(next_sqlite, 4)
             self.assertNotIn("refs/remotes/origin/release/1.4.0", refs)
 
-            _write(work / "backend-rs/migrations/V157__local_draft.sql", "-- draft\n")
             _write(work / "backend-rs/src/db/sqlite/migrations/V4__local_draft.sql", "-- draft\n")
-            next_pg, next_sqlite, _ = migrations.compute_next_versions(work, "origin", fetch=False)
-            self.assertEqual((next_pg, next_sqlite), (158, 5))
+            next_sqlite, _ = migrations.compute_next_version(work, "origin", fetch=False)
+            self.assertEqual(next_sqlite, 5)
 
     def test_missing_remote_main_fails_clearly(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:
             _, work = _make_git_fixture(Path(tmpdir))
             with self.assertRaises(migrations.MigrationToolError) as ctx:
-                migrations.compute_next_versions(work, "upstream", fetch=False)
+                migrations.compute_next_version(work, "upstream", fetch=False)
             self.assertIn("upstream/main", str(ctx.exception))
 
 
@@ -133,22 +129,17 @@ class NewMigrationScaffoldTests(unittest.TestCase):
             with mock.patch("sys.stdout", buf):
                 rc = migrations.cmd_new(work, "portfolio_notes", remote="origin", dry_run=True, fetch=True)
             self.assertEqual(rc, 0)
-            self.assertIn("V158__portfolio_notes.sql", buf.getvalue())
             self.assertIn("V5__portfolio_notes.sql", buf.getvalue())
-            self.assertFalse((work / "backend-rs/migrations/V158__portfolio_notes.sql").exists())
             self.assertFalse((work / "backend-rs/src/db/sqlite/migrations/V5__portfolio_notes.sql").exists())
             self.assertEqual((work / migrations.SQLITE_MIGRATE_RS_REL).read_text(encoding="utf-8"), before)
 
-    def test_creates_both_stubs_and_registers_sqlite_migration(self) -> None:
+    def test_creates_the_stub_and_registers_sqlite_migration(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:
             _, work = _make_git_fixture(Path(tmpdir))
             with mock.patch("sys.stdout", io.StringIO()), mock.patch("shutil.which", return_value=None):
                 self.assertEqual(migrations.cmd_new(work, "portfolio_notes", remote="origin", fetch=True), 0)
-            pg_file = work / "backend-rs/migrations/V158__portfolio_notes.sql"
             sq_file = work / "backend-rs/src/db/sqlite/migrations/V5__portfolio_notes.sql"
-            self.assertIn("V5__portfolio_notes.sql", pg_file.read_text(encoding="utf-8"))
-            self.assertIn("V158__portfolio_notes", sq_file.read_text(encoding="utf-8"))
-            self.assertNotIn(b"\r\n", pg_file.read_bytes())
+            self.assertIn("V5__portfolio_notes", sq_file.read_text(encoding="utf-8"))
             self.assertNotIn(b"\r\n", sq_file.read_bytes())
 
             migrate_rs = (work / migrations.SQLITE_MIGRATE_RS_REL).read_text(encoding="utf-8")

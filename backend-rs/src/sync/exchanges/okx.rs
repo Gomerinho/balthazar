@@ -627,6 +627,7 @@ mod tests {
         let config = Config::load(&Env::from_map([
             ("JWT_SECRET", "0123456789abcdef0123456789abcdef"),
             ("CRYPTO_ENCRYPTION_KEY", "0123456789abcdef0123456789abcdef"),
+            ("DATABASE_URL", "sqlite::memory:"),
         ]))
         .unwrap();
         let hosts: Vec<_> = REGIONS

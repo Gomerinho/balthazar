@@ -581,14 +581,8 @@ async fn a_day_whose_second_ticker_history_is_missing_is_left_whole_for_the_retr
 async fn days_since_this_instance_started_pricing_by_isin_are_left_alone() {
     let app = TestApp::with_admin().await;
     let pea = pea_683(&app).await;
-    let history = if app.state.db.is_sqlite() {
-        "UPDATE picsou_sqlite_migrations SET applied_at = '2026-01-11T09:00:00.000000Z' \
-         WHERE version = '3'"
-    } else {
-        "UPDATE flyway_schema_history SET installed_on = \
-         TIMESTAMPTZ '2026-01-11 09:00:00+00' AT TIME ZONE current_setting('TimeZone') \
-         WHERE version = '156'"
-    };
+    let history = "UPDATE picsou_sqlite_migrations SET applied_at = '2026-01-11T09:00:00.000000Z' \
+         WHERE version = '3'";
     let done = picsou::db::query(history)
         .execute(&app.state.db)
         .await

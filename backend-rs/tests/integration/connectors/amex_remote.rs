@@ -376,30 +376,6 @@ async fn clearing_the_session_succeeds_when_the_sidecar_is_down() {
 }
 
 #[tokio::test]
-async fn desktop_never_calls_remote_paths_on_clear_and_has_no_view() {
-    let sidecar = MockServer::start().await;
-    let app = picsou::testing::TestApp::builder()
-        .with_admin()
-        .env(URL, sidecar.uri())
-        .env("PICSOU_DESKTOP", "true")
-        .spawn()
-        .await;
-    let (client, _) = admin(&app).await;
-    assert_eq!(client.delete("/api/amex/session").send().await.status, 204);
-    assert!(
-        sidecar
-            .received_requests()
-            .await
-            .expect("requests")
-            .iter()
-            .all(|r| !r.url.path().starts_with("/remote")),
-        "Desktop talks to /webview only"
-    );
-    let refused = view(&app, &client, "remote-5").await.expect_err("404");
-    assert_eq!(refused_with(refused), 404);
-}
-
-#[tokio::test]
 async fn the_view_relays_bytes_both_ways_and_presents_the_sidecar_key() {
     let sidecar = fake_sidecar("remote-6").await;
     let app = docker_app(&sidecar.url).await;
@@ -779,28 +755,6 @@ async fn reconcile_failures_are_logged_without_the_sidecar_address() {
 }
 
 #[tokio::test]
-async fn desktop_never_calls_reconcile() {
-    let sidecar = MockServer::start().await;
-    let app = picsou::testing::TestApp::builder()
-        .with_admin()
-        .env(URL, sidecar.uri())
-        .env("PICSOU_DESKTOP", "true")
-        .spawn()
-        .await;
-    assert_eq!(
-        picsou::connectors::amex::reconcile_remote_profiles(&app.state).await,
-        None
-    );
-    assert!(
-        sidecar
-            .received_requests()
-            .await
-            .expect("requests")
-            .is_empty()
-    );
-}
-
-#[tokio::test]
 async fn the_view_handshake_is_rate_limited_per_client() {
     let sidecar = fake_sidecar("remote-10").await;
     let app = docker_app(&sidecar.url).await;
@@ -1028,32 +982,6 @@ async fn enabling_refuses_a_login_or_password_the_sidecar_cannot_type() {
         .send()
         .await;
     assert_eq!(printable.status, 200, "{}", printable.text());
-}
-
-#[tokio::test]
-async fn desktop_has_no_auto_reconnect() {
-    let sidecar = MockServer::start().await;
-    let app = picsou::testing::TestApp::builder()
-        .with_admin()
-        .env(URL, sidecar.uri())
-        .env("PICSOU_DESKTOP", "true")
-        .spawn()
-        .await;
-    let (client, member_id) = admin(&app).await;
-    super::support::store_session(&app, BANK, member_id, "old").await;
-
-    let status = client.get("/api/amex/status").send().await.json();
-    assert!(status.get("autoReconnect").is_none(), "{status}");
-    assert_eq!(enable(&client).await.status, 404);
-    assert_eq!(
-        client
-            .delete("/api/amex/auto-reconnect")
-            .send()
-            .await
-            .status,
-        404
-    );
-    assert!(stored(&app, member_id).await.is_none());
 }
 
 #[tokio::test]
@@ -1562,78 +1490,6 @@ async fn credentials_stored_while_a_relogin_is_pending_survive_its_refusal() {
         plain,
         json!({ "login": "replacement-user", "password": "replacement-pass" })
     );
-}
-
-/// Credential writes lock the member row, then the session row. The manual-login completion
-/// used to read the session first and then needed the member for the reinsert's foreign key,
-/// so it crossed a PUT/DELETE holding the member and waiting for the session: a deadlock on
-/// PostgreSQL. SQLite serializes writers behind one gate and has no row locks to cross.
-#[tokio::test]
-async fn manual_login_completion_takes_the_member_lock_before_the_session() {
-    if picsou::testing::is_sqlite_test_db() {
-        return;
-    }
-    let sidecar = MockServer::start().await;
-    let app = docker_app(&sidecar.uri()).await;
-    let (client, member_id) = admin(&app).await;
-    store_session(&app, BANK, member_id, "old").await;
-    assert_eq!(enable(&client).await.status, 200);
-    answer(
-        &sidecar,
-        "/remote/start",
-        json!({ "processId": "remote-order", "status": "WAITING_LOGIN" }),
-    )
-    .await;
-    Mock::given(method("GET"))
-        .and(path("/remote/status/remote-order"))
-        .respond_with(
-            ResponseTemplate::new(200)
-                .set_body_json(json!({ "status": "DONE", "sessionState": "new" })),
-        )
-        .mount(&sidecar)
-        .await;
-    answer(&sidecar, "/accounts", card_accounts()).await;
-    assert_eq!(
-        client.post("/api/amex/webview/start").send().await.status,
-        200
-    );
-
-    // A credential write in flight: it holds the member and is about to take the session.
-    let mut tx = app.state.db.begin().await.unwrap();
-    let _: i64 = picsou::db::query_scalar("SELECT id FROM family_member WHERE id = $1 FOR UPDATE")
-        .bind(member_id)
-        .fetch_one(&mut tx)
-        .await
-        .unwrap();
-    let poller = client.clone();
-    let completion = tokio::spawn(async move {
-        poller
-            .get("/api/amex/webview/status/remote-order")
-            .send()
-            .await
-    });
-    tokio::time::sleep(std::time::Duration::from_millis(500)).await;
-    assert!(!completion.is_finished(), "completion waits for the member");
-
-    let locked = tokio::time::timeout(
-        std::time::Duration::from_secs(5),
-        picsou::db::query_scalar::<i64>(
-            "SELECT id FROM sidecar_session WHERE bank = 'AMEX' AND member_id = $1 FOR UPDATE",
-        )
-        .bind(member_id)
-        .fetch_one(&mut tx),
-    )
-    .await
-    .expect("the session is not held by a completion waiting on the member");
-    locked.expect("session lock: no deadlock");
-    tx.commit().await.unwrap();
-
-    let done = tokio::time::timeout(std::time::Duration::from_secs(10), completion)
-        .await
-        .expect("completion ends once the member is free")
-        .unwrap();
-    assert_eq!(done.status, 200, "{}", done.text());
-    settle(&app).await;
 }
 
 async fn forgetting_profile(sidecar: &MockServer) -> Arc<Mutex<Vec<std::time::Instant>>> {

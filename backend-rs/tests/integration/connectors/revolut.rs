@@ -470,18 +470,6 @@ async fn assert_scheduled_resync_asks_for_sign_in(
 }
 
 #[tokio::test]
-async fn desktop_resync_reporting_asks_a_connected_member_to_sign_in_and_never_calls_the_sidecar() {
-    let sidecar = MockServer::start().await;
-    let app = picsou::testing::TestApp::builder()
-        .with_admin()
-        .env(URL, sidecar.uri())
-        .env("PICSOU_DESKTOP", "true")
-        .spawn()
-        .await;
-    assert_scheduled_resync_asks_for_sign_in(&app, &sidecar).await;
-}
-
-#[tokio::test]
 async fn remote_resync_reporting_asks_a_connected_member_to_sign_in_and_never_calls_the_sidecar() {
     let sidecar = MockServer::start().await;
     let app = app_with_sidecar(URL, &sidecar).await;
@@ -531,8 +519,6 @@ async fn sync_takes_an_absent_or_empty_body_and_asks_the_sidecar_for_the_member_
     }
 }
 
-const FORGET_CREDENTIALS_PG: &str =
-    include_str!("../../../migrations/V178__revolut_forget_stored_credentials.sql");
 const FORGET_CREDENTIALS_SQLITE: &str =
     include_str!("../../../src/db/sqlite/migrations/V25__revolut_forget_stored_credentials.sql");
 
@@ -553,11 +539,7 @@ async fn the_forget_credentials_migration_clears_every_remembered_row_and_keeps_
         2
     );
 
-    let script = if picsou::testing::is_sqlite_test_db() {
-        FORGET_CREDENTIALS_SQLITE
-    } else {
-        FORGET_CREDENTIALS_PG
-    };
+    let script = FORGET_CREDENTIALS_SQLITE;
     picsou::db::query(script)
         .execute(&app.state.db)
         .await
@@ -603,7 +585,7 @@ async fn rate_limit_stops_the_sixth_sync_and_members_are_isolated() {
 }
 
 #[tokio::test]
-async fn webview_endpoints_need_a_sidecar_and_drive_full_sync_on_desktop() {
+async fn webview_endpoints_need_a_sidecar_and_drive_full_sync() {
     // A native (in-process) sidecar and not Desktop: no interactive login, so status omits
     // webviewLoginSupported and the routes 404.
     let sidecar = MockServer::start().await;
@@ -624,15 +606,14 @@ async fn webview_endpoints_need_a_sidecar_and_drive_full_sync_on_desktop() {
         404
     );
 
-    // Desktop mode (PICSOU_DESKTOP=true): status advertises webviewLoginSupported = true.
-    let desktop_app = picsou::testing::TestApp::builder()
+    // Status advertises webviewLoginSupported = true.
+    let app_remote = picsou::testing::TestApp::builder()
         .with_admin()
         .env(URL, sidecar.uri())
-        .env("PICSOU_DESKTOP", "true")
         .spawn()
         .await;
-    let (client, _) = admin(&desktop_app).await;
-    let (other, _) = member(&desktop_app, "other-revolut").await;
+    let (client, _) = admin(&app_remote).await;
+    let (other, _) = member(&app_remote, "other-revolut").await;
     assert_eq!(
         client.get("/api/revolut/status").send().await.json()["webviewLoginSupported"],
         true
@@ -640,7 +621,7 @@ async fn webview_endpoints_need_a_sidecar_and_drive_full_sync_on_desktop() {
 
     answer(
         &sidecar,
-        "/webview/start",
+        "/remote/start",
         json!({ "processId": "wv-revo-1", "status": "WAITING_LOGIN" }),
     )
     .await;
@@ -668,7 +649,7 @@ async fn webview_endpoints_need_a_sidecar_and_drive_full_sync_on_desktop() {
     );
 
     Mock::given(method("GET"))
-        .and(path("/webview/status/wv-revo-1"))
+        .and(path("/remote/status/wv-revo-1"))
         .respond_with(
             ResponseTemplate::new(200).set_body_json(json!({ "status": "WAITING_LOGIN" })),
         )
@@ -685,7 +666,7 @@ async fn webview_endpoints_need_a_sidecar_and_drive_full_sync_on_desktop() {
     );
 
     Mock::given(method("GET"))
-        .and(path("/webview/status/wv-revo-1"))
+        .and(path("/remote/status/wv-revo-1"))
         .respond_with(ResponseTemplate::new(200).set_body_json(json!({ "status": "DONE" })))
         .mount(&sidecar)
         .await;
@@ -716,7 +697,7 @@ async fn webview_endpoints_need_a_sidecar_and_drive_full_sync_on_desktop() {
     assert_eq!(done_json["session"]["connected"], true);
     assert_eq!(done_json["session"]["webviewLoginSupported"], true);
 
-    settle(&desktop_app).await;
+    settle(&app_remote).await;
     let progress = client.get("/api/revolut/sync/progress").send().await.json();
     assert_eq!(progress["done"], true);
     assert_eq!(progress["discovered"].as_array().unwrap().len(), 1);
@@ -732,19 +713,19 @@ async fn webview_endpoints_need_a_sidecar_and_drive_full_sync_on_desktop() {
         .send()
         .await;
     assert_eq!(confirm.status, 204, "{}", confirm.text());
-    assert_eq!(count(&desktop_app, "SELECT count(*) FROM account").await, 1);
+    assert_eq!(count(&app_remote, "SELECT count(*) FROM account").await, 1);
 
     // Cancel flow removes pending login and calls bridge cancel.
     sidecar.reset().await;
     answer(
         &sidecar,
-        "/webview/start",
+        "/remote/start",
         json!({ "processId": "wv-revo-2", "status": "WAITING_LOGIN" }),
     )
     .await;
     answer(
         &sidecar,
-        "/webview/cancel/wv-revo-2",
+        "/remote/cancel/wv-revo-2",
         json!({ "cancelled": true }),
     )
     .await;
@@ -775,7 +756,7 @@ async fn webview_endpoints_need_a_sidecar_and_drive_full_sync_on_desktop() {
     sidecar.reset().await;
     let member_id: i64 =
         picsou::db::query_scalar("SELECT member_id FROM app_user WHERE username = 'admin'")
-            .fetch_one(&desktop_app.state.db)
+            .fetch_one(&app_remote.state.db)
             .await
             .unwrap();
     Mock::given(method("DELETE"))
@@ -794,13 +775,13 @@ async fn webview_status_poll_racing_a_disconnect_returns_expired_not_syncing() {
     let sidecar = MockServer::start().await;
     answer(
         &sidecar,
-        "/webview/start",
+        "/remote/start",
         json!({ "processId": "wv-revo-disconnect", "status": "WAITING_LOGIN" }),
     )
     .await;
     let in_flight = std::sync::Arc::new(tokio::sync::Notify::new());
     Mock::given(method("GET"))
-        .and(path("/webview/status/wv-revo-disconnect"))
+        .and(path("/remote/status/wv-revo-disconnect"))
         .respond_with(super::support::DelayedNotify {
             in_flight: in_flight.clone(),
             delay: std::time::Duration::from_millis(300),
@@ -811,7 +792,6 @@ async fn webview_status_poll_racing_a_disconnect_returns_expired_not_syncing() {
     let app = picsou::testing::TestApp::builder()
         .with_admin()
         .env(URL, sidecar.uri())
-        .env("PICSOU_DESKTOP", "true")
         .spawn()
         .await;
     let (client, _) = admin(&app).await;
@@ -851,7 +831,7 @@ async fn start_webview_racing_a_disconnect_cancels_the_opened_bank_window() {
     let sidecar = MockServer::start().await;
     let in_flight = std::sync::Arc::new(tokio::sync::Notify::new());
     Mock::given(method("POST"))
-        .and(path("/webview/start"))
+        .and(path("/remote/start"))
         .respond_with(super::support::DelayedNotify {
             in_flight: in_flight.clone(),
             delay: std::time::Duration::from_millis(300),
@@ -860,7 +840,7 @@ async fn start_webview_racing_a_disconnect_cancels_the_opened_bank_window() {
         .mount(&sidecar)
         .await;
     Mock::given(method("POST"))
-        .and(path("/webview/cancel/wv-revo-race-cancel"))
+        .and(path("/remote/cancel/wv-revo-race-cancel"))
         .respond_with(ResponseTemplate::new(200).set_body_json(json!({ "cancelled": true })))
         .expect(1)
         .mount(&sidecar)
@@ -868,7 +848,6 @@ async fn start_webview_racing_a_disconnect_cancels_the_opened_bank_window() {
     let app = picsou::testing::TestApp::builder()
         .with_admin()
         .env(URL, sidecar.uri())
-        .env("PICSOU_DESKTOP", "true")
         .spawn()
         .await;
     let (client, _) = admin(&app).await;
@@ -890,12 +869,12 @@ async fn start_webview_racing_a_disconnect_cancels_the_opened_bank_window() {
     sidecar.reset().await;
     answer(
         &sidecar,
-        "/webview/start",
+        "/remote/start",
         json!({ "processId": "wv-revo-open-cancel", "status": "WAITING_LOGIN" }),
     )
     .await;
     Mock::given(method("POST"))
-        .and(path("/webview/cancel/wv-revo-open-cancel"))
+        .and(path("/remote/cancel/wv-revo-open-cancel"))
         .respond_with(ResponseTemplate::new(200).set_body_json(json!({ "cancelled": true })))
         .expect(1)
         .mount(&sidecar)
@@ -916,16 +895,16 @@ async fn start_webview_racing_a_disconnect_cancels_the_opened_bank_window() {
 }
 
 #[tokio::test]
-async fn desktop_status_is_disconnected_after_forget_even_with_imported_wallets() {
+async fn status_is_disconnected_after_forget_even_with_imported_wallets() {
     let sidecar = MockServer::start().await;
     answer(
         &sidecar,
-        "/webview/start",
+        "/remote/start",
         json!({ "processId": "wv-revo-forget", "status": "WAITING_LOGIN" }),
     )
     .await;
     Mock::given(method("GET"))
-        .and(path("/webview/status/wv-revo-forget"))
+        .and(path("/remote/status/wv-revo-forget"))
         .respond_with(ResponseTemplate::new(200).set_body_json(json!({ "status": "DONE" })))
         .mount(&sidecar)
         .await;
@@ -948,7 +927,6 @@ async fn desktop_status_is_disconnected_after_forget_even_with_imported_wallets(
     let app = picsou::testing::TestApp::builder()
         .with_admin()
         .env(URL, sidecar.uri())
-        .env("PICSOU_DESKTOP", "true")
         .spawn()
         .await;
     let (client, member_id) = admin(&app).await;
@@ -996,14 +974,15 @@ async fn desktop_status_is_disconnected_after_forget_even_with_imported_wallets(
         client.delete("/api/revolut/session").send().await.status,
         204
     );
-    // Imported wallets stay, but Desktop status must drop back to disconnected.
+    // Imported wallets stay, but the status must drop back to disconnected.
     assert_eq!(count(&app, "SELECT count(*) FROM account").await, 1);
     let after = client.get("/api/revolut/status").send().await.json();
     assert_eq!(
         after,
         json!({
             "connected": false,
-            "webviewLoginSupported": true
+            "webviewLoginSupported": true,
+            "remoteLogin": true
         })
     );
 }

@@ -70,25 +70,15 @@ describe('WhatsNewDialog', () => {
       warnings: [],
     })
     useAuthStore.setState({ user: ADMIN, isAuthenticated: true })
-    useAppStore.setState({ demoMode: false, desktopMode: false })
+    useAppStore.setState({ demoMode: false })
   })
 
-  it('shows Docker update instructions and command outside Desktop Mode', async () => {
-    useAppStore.setState({ desktopMode: false })
+  it('shows Docker update instructions and command', async () => {
     renderDialog()
 
     expect(await screen.findByText('whatsNew.updateAvailable')).toBeInTheDocument()
     expect(screen.getByText('whatsNew.updateInstructions')).toBeInTheDocument()
     expect(screen.getByText(PICSOU_UPDATE_COMMAND)).toBeInTheDocument()
-  })
-
-  it('hides Docker update instructions and command in Desktop Mode', async () => {
-    useAppStore.setState({ desktopMode: true })
-    renderDialog()
-
-    expect(await screen.findByText('whatsNew.updateAvailable')).toBeInTheDocument()
-    expect(screen.queryByText('whatsNew.updateInstructions')).not.toBeInTheDocument()
-    expect(screen.queryByText(PICSOU_UPDATE_COMMAND)).not.toBeInTheDocument()
   })
 
   it('links every release to its GitHub release page', async () => {

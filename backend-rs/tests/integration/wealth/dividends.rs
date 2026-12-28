@@ -532,25 +532,11 @@ async fn classify_recent_rolls_back_all_updates_when_one_update_fails() {
         ids.push(id);
     }
     let (first, second) = (ids[0], ids[1]);
-    if f.app.state.db.is_sqlite() {
-        f.sql(&format!(
-            "CREATE TRIGGER trg_fail_second_tx BEFORE UPDATE ON \"transaction\" \
+    f.sql(&format!(
+        "CREATE TRIGGER trg_fail_second_tx BEFORE UPDATE ON \"transaction\" \
              WHEN NEW.id = {second} BEGIN SELECT RAISE(ABORT, 'simulated failure'); END"
-        ))
-        .await;
-    } else {
-        f.sql(&format!(
-            "CREATE OR REPLACE FUNCTION fail_second_tx() RETURNS trigger AS $$ \
-             BEGIN IF NEW.id = {second} THEN RAISE EXCEPTION 'simulated failure'; END IF; \
-             RETURN NEW; END; $$ LANGUAGE plpgsql"
-        ))
-        .await;
-        f.sql(
-            "CREATE TRIGGER trg_fail_second_tx BEFORE UPDATE ON \"transaction\" \
-             FOR EACH ROW EXECUTE FUNCTION fail_second_tx()",
-        )
-        .await;
-    }
+    ))
+    .await;
 
     let classifier = f.app.state.ledger.dividends.clone();
     let err = classifier

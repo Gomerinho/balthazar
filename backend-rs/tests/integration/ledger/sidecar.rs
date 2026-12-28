@@ -6,35 +6,25 @@ use picsou::testing::TestApp;
 use regex::Regex;
 
 async fn constraint_definition(db: &Db, name: &str) -> String {
-    if db.is_sqlite() {
-        let ddls: Vec<String> = picsou::db::query_scalar(
-            "SELECT sql FROM sqlite_master WHERE type = 'table' AND sql LIKE $1",
-        )
-        .bind(format!("%CONSTRAINT {name} %"))
-        .fetch_all(db)
-        .await
-        .unwrap();
-        let prefix = format!("CONSTRAINT {name} ");
-        for ddl in ddls {
-            for line in ddl.lines() {
-                if let Some(pos) = line.find(&prefix) {
-                    return line[pos + prefix.len()..]
-                        .trim()
-                        .trim_end_matches(',')
-                        .to_owned();
-                }
+    let ddls: Vec<String> = picsou::db::query_scalar(
+        "SELECT sql FROM sqlite_master WHERE type = 'table' AND sql LIKE $1",
+    )
+    .bind(format!("%CONSTRAINT {name} %"))
+    .fetch_all(db)
+    .await
+    .unwrap();
+    let prefix = format!("CONSTRAINT {name} ");
+    for ddl in ddls {
+        for line in ddl.lines() {
+            if let Some(pos) = line.find(&prefix) {
+                return line[pos + prefix.len()..]
+                    .trim()
+                    .trim_end_matches(',')
+                    .to_owned();
             }
         }
-        panic!("{name} exists in sqlite_master");
     }
-    picsou::db::query_scalar(
-        "SELECT pg_get_constraintdef(c.oid) FROM pg_constraint c WHERE c.conname = $1",
-    )
-    .bind(name)
-    .fetch_optional(db)
-    .await
-    .unwrap()
-    .unwrap_or_else(|| panic!("{name} exists"))
+    panic!("{name} exists in sqlite_master");
 }
 
 fn quoted(text: &str) -> BTreeSet<String> {
@@ -48,11 +38,8 @@ fn quoted(text: &str) -> BTreeSet<String> {
 /// The codes each bank branch of ck_sidecar_session_last_sync_error quotes.
 async fn allowed_by_check(db: &Db) -> BTreeMap<String, BTreeSet<String>> {
     let definition = constraint_definition(db, "ck_sidecar_session_last_sync_error").await;
-    let branch = if db.is_sqlite() {
-        Regex::new(r"\(bank = '([A-Z_]+)'\) AND \(last_sync_error IN \(([^)]+)\)\)").unwrap()
-    } else {
-        Regex::new(r"bank\)::text = '([A-Z_]+)'::text\) AND .*?ARRAY\[(.*?)\]").unwrap()
-    };
+    let branch =
+        Regex::new(r"\(bank = '([A-Z_]+)'\) AND \(last_sync_error IN \(([^)]+)\)\)").unwrap();
     let mut allowed = BTreeMap::new();
     for c in branch.captures_iter(&definition) {
         let previous = allowed.insert(c[1].to_owned(), quoted(&c[2]));

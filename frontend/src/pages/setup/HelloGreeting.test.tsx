@@ -112,7 +112,6 @@ describe('HelloGreeting', () => {
       state: 'PENDING_ADMIN',
       needsSetup: true,
       integrations: {},
-      desktopMode: false,
     })
 
     render(

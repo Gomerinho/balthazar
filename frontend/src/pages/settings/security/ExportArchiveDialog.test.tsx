@@ -86,7 +86,7 @@ beforeEach(() => {
   api.getSignInMethods.mockResolvedValue(WITH_PASSWORD)
   api.getMfaStatus.mockResolvedValue({ enabled: false, enrolledAt: null, remainingRecoveryCodes: 0 })
   api.downloadArchive.mockResolvedValue({ blob: new Blob(['x']), filename: 'picsou-2026-11-28.picsou-archive' })
-  useAppStore.setState({ demoMode: false, desktopMode: false, desktopLockEnabled: false })
+  useAppStore.setState({ demoMode: false })
   useAuthStore.setState({ user: { username: 'admin', role: 'ADMIN', memberId: 1, displayName: 'Admin' }, isAuthenticated: true })
 })
 afterEach(cleanup)
@@ -196,31 +196,6 @@ describe('ExportArchiveDialog', () => {
     expect(within(dialog()).queryByLabelText(en.settings.currentPassword)).not.toBeInTheDocument()
     fireEvent.click(downloadButton())
     await waitFor(() => expect(api.downloadArchive).toHaveBeenCalledWith({ passphrase: PASSPHRASE }))
-  })
-
-  it('asks for nothing on the desktop app without its lock, the window standing for the proof', async () => {
-    useAppStore.setState({ desktopMode: true, desktopLockEnabled: false })
-    renderDialog()
-    await fillPassphrases()
-    expect(within(dialog()).queryByLabelText(en.settings.currentPassword)).not.toBeInTheDocument()
-    fireEvent.click(downloadButton())
-    await waitFor(() => expect(api.downloadArchive).toHaveBeenCalledWith({ passphrase: PASSPHRASE }))
-  })
-
-  it('points a quick-start account without a known password to the lock when the window is refused', async () => {
-    useAppStore.setState({ desktopMode: true, desktopLockEnabled: false })
-    api.downloadArchive.mockRejectedValueOnce(apiError(401, 'REAUTH_FAILED'))
-    renderDialog()
-    await fillPassphrases()
-    fireEvent.click(downloadButton())
-
-    const hint = await within(dialog()).findByText(en.settings.archive.needsLock)
-    expect(hint).toBeInTheDocument()
-    expect(en.settings.archive.needsLock).toContain('app lock')
-    // No error toast about credentials: nothing was typed yet.
-    expect(within(dialog()).queryByText(en.settings.exportInvalidCredentials)).not.toBeInTheDocument()
-    // The password is asked after all, for an account that does have one.
-    expect(within(dialog()).getByLabelText(en.settings.currentPassword)).toBeInTheDocument()
   })
 
   it('never keeps or shows the passphrase after closing', async () => {

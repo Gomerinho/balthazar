@@ -68,7 +68,6 @@ pub mod policies {
         BNP_AUTH = "bnpAuthBuckets": [3 / 15];
         BNP_KEYPAD = "bnpKeypadBuckets": [5 / 15];
         BNP_COMPLETE = "bnpCompleteBuckets": [10 / 15];
-        BNP_WEBVIEW = "bnpWebviewBuckets": [10 / 15];
         BRICKS_AUTH = "bricksAuthBuckets": [5 / 15];
         BRICKS_COMPLETE = "bricksCompleteBuckets": [10 / 15];
         BANQUE_POPULAIRE_AUTH = "banquePopulaireAuthBuckets": [3 / 15];
@@ -108,8 +107,6 @@ pub mod policies {
         YOMONI_REQUEST = "yomoniRequestBuckets": [6 / 1];
         WISE_REQUEST = "wiseRequestBuckets": [6 / 1];
         SETUP = "setupBuckets": [10 / 1];
-        DESKTOP_AUTOLOGIN = "desktopAutologinBuckets": [20 / 1];
-        DESKTOP_LOCK = "desktopLockBuckets": [5 / 15];
         MFA_VERIFY = "mfaVerifyBuckets": [5 / 15];
         MFA_VERIFY_IP = "mfaVerifyIpBuckets": [20 / 15];
         MFA_ENROLL = "mfaEnrollBuckets": [10 / 60];

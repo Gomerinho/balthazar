@@ -509,16 +509,10 @@ async fn check_failed_write(rotate: bool) {
         .await
         .unwrap();
     // Reject the final write after the account and holdings have been staged.
-    let drop_trigger = if db.is_sqlite() {
+    let drop_trigger = {
         picsou::db::query("CREATE TRIGGER reject_snapshot BEFORE INSERT ON balance_snapshot BEGIN SELECT RAISE(ABORT, 'snapshot rejected'); END")
             .execute(db).await.unwrap();
         "DROP TRIGGER reject_snapshot"
-    } else {
-        picsou::db::query("CREATE FUNCTION fail_snapshot() RETURNS trigger AS $$ BEGIN RAISE EXCEPTION 'snapshot rejected'; END; $$ LANGUAGE plpgsql")
-            .execute(db).await.unwrap();
-        picsou::db::query("CREATE TRIGGER reject_snapshot BEFORE INSERT ON balance_snapshot FOR EACH ROW EXECUTE FUNCTION fail_snapshot()")
-            .execute(db).await.unwrap();
-        "DROP TRIGGER reject_snapshot ON balance_snapshot"
     };
     if rotate {
         y.stub_grant(
