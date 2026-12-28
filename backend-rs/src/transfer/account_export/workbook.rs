@@ -329,7 +329,7 @@ async fn readable_account(
     conn: &mut DbHandle<'_>,
     id: i64,
     member_id: i64,
-) -> sqlx::Result<Option<Account>> {
+) -> crate::db::Result<Option<Account>> {
     if access::is_readable(&mut *conn, id, member_id).await? {
         accounts::find_by_id(&mut *conn, id).await
     } else {

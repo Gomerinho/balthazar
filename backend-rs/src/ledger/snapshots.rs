@@ -18,7 +18,7 @@ pub async fn find_by_account_and_date<'e>(
     db: impl DbExec<'e>,
     account_id: i64,
     date: NaiveDate,
-) -> sqlx::Result<Option<BalanceSnapshot>> {
+) -> crate::db::Result<Option<BalanceSnapshot>> {
     crate::db::query_as(&select("s.account_id = ?1 AND s.date = ?2"))
         .bind(account_id)
         .bind(date)
@@ -32,7 +32,7 @@ pub async fn find_by_accounts_and_date<'e>(
     db: impl DbExec<'e>,
     account_ids: &[i64],
     date: NaiveDate,
-) -> sqlx::Result<HashMap<i64, BalanceSnapshot>> {
+) -> crate::db::Result<HashMap<i64, BalanceSnapshot>> {
     if account_ids.is_empty() {
         return Ok(HashMap::new());
     }
@@ -49,7 +49,7 @@ pub async fn find_by_accounts_and_date<'e>(
 pub async fn find_by_account<'e>(
     db: impl DbExec<'e>,
     account_id: i64,
-) -> sqlx::Result<Vec<BalanceSnapshot>> {
+) -> crate::db::Result<Vec<BalanceSnapshot>> {
     crate::db::query_as(&format!("{} ORDER BY s.date", select("s.account_id = ?1")))
         .bind(account_id)
         .fetch_all(db)
@@ -61,7 +61,7 @@ pub async fn find_by_account<'e>(
 pub async fn find_by_accounts<'e>(
     db: impl DbExec<'e>,
     account_ids: &[i64],
-) -> sqlx::Result<Vec<BalanceSnapshot>> {
+) -> crate::db::Result<Vec<BalanceSnapshot>> {
     if account_ids.is_empty() {
         return Ok(Vec::new());
     }
@@ -80,7 +80,7 @@ pub async fn find_by_account_between<'e>(
     account_id: i64,
     from: NaiveDate,
     to: NaiveDate,
-) -> sqlx::Result<Vec<BalanceSnapshot>> {
+) -> crate::db::Result<Vec<BalanceSnapshot>> {
     crate::db::query_as(&format!(
         "{} ORDER BY s.date",
         select("s.account_id = ?1 AND s.date BETWEEN ?2 AND ?3")
@@ -98,7 +98,7 @@ pub async fn find_recent_by_account<'e>(
     db: impl DbExec<'e>,
     account_id: i64,
     from: NaiveDate,
-) -> sqlx::Result<Vec<BalanceSnapshot>> {
+) -> crate::db::Result<Vec<BalanceSnapshot>> {
     crate::db::query_as(&format!(
         "{} ORDER BY s.date",
         select("s.account_id = ?1 AND s.date >= ?2 AND s.carried_back = FALSE")
@@ -112,7 +112,7 @@ pub async fn find_recent_by_account<'e>(
 pub async fn find_latest_by_account<'e>(
     db: impl DbExec<'e>,
     account_id: i64,
-) -> sqlx::Result<Option<BalanceSnapshot>> {
+) -> crate::db::Result<Option<BalanceSnapshot>> {
     crate::db::query_as(&format!(
         "{} ORDER BY s.date DESC LIMIT 1",
         select("s.account_id = ?1")
@@ -128,7 +128,7 @@ pub async fn find_latest_on_or_before<'e>(
     account_id: i64,
     date: NaiveDate,
     source: Option<SnapshotSource>,
-) -> sqlx::Result<Option<BalanceSnapshot>> {
+) -> crate::db::Result<Option<BalanceSnapshot>> {
     Ok(
         find_latest_on_or_before_many(db, &[account_id], date, source)
             .await?
@@ -144,7 +144,7 @@ pub async fn find_latest_on_or_before_many<'e>(
     account_ids: &[i64],
     date: NaiveDate,
     source: Option<SnapshotSource>,
-) -> sqlx::Result<Vec<BalanceSnapshot>> {
+) -> crate::db::Result<Vec<BalanceSnapshot>> {
     if account_ids.is_empty() {
         return Ok(Vec::new());
     }
@@ -178,7 +178,7 @@ pub async fn latest_before<'e>(
     db: impl DbExec<'e>,
     ids: &[i64],
     from: NaiveDate,
-) -> sqlx::Result<Vec<SnapshotPoint>> {
+) -> crate::db::Result<Vec<SnapshotPoint>> {
     if ids.is_empty() {
         return Ok(Vec::new());
     }
@@ -210,7 +210,7 @@ pub async fn forward_fill_data<'e>(
     db: impl DbExec<'e>,
     from: NaiveDate,
     account_ids: Option<&[i64]>,
-) -> sqlx::Result<Vec<SnapshotPoint>> {
+) -> crate::db::Result<Vec<SnapshotPoint>> {
     // Two statements, not `(?2 IS NULL OR account_id IN ...)`: the disjunction keeps SQLite off the
     // (account_id, date) index.
     match account_ids {
@@ -243,7 +243,7 @@ pub async fn update_derived_balance<'e>(
     db: impl DbExec<'e>,
     id: i64,
     balance: Decimal,
-) -> sqlx::Result<bool> {
+) -> crate::db::Result<bool> {
     let done = crate::db::query(crate::db::sql!(
         "UPDATE balance_snapshot SET balance = ?2 WHERE id = ?1 AND source = 'DERIVED'"
     ))
@@ -251,7 +251,7 @@ pub async fn update_derived_balance<'e>(
     .bind(balance)
     .execute(db)
     .await?;
-    Ok(done.rows_affected() == 1)
+    Ok(done == 1)
 }
 
 /// Writes balance and invested amount over the day's row if there is one and it is DERIVED: a
@@ -262,7 +262,7 @@ pub async fn update_derived_amounts<'e>(
     date: NaiveDate,
     balance: Decimal,
     invested_amount: Decimal,
-) -> sqlx::Result<()> {
+) -> crate::db::Result<()> {
     crate::db::query(crate::db::sql!(
         "UPDATE balance_snapshot SET balance = ?3, invested_amount = ?4 \
          WHERE account_id = ?1 AND date = ?2 AND source = 'DERIVED'"
@@ -282,7 +282,7 @@ pub async fn update_amounts<'e>(
     id: i64,
     balance: Decimal,
     invested_amount: Decimal,
-) -> sqlx::Result<BalanceSnapshot> {
+) -> crate::db::Result<BalanceSnapshot> {
     crate::db::query_as(&format!(
         "UPDATE balance_snapshot SET balance = ?2, invested_amount = ?3 WHERE id = ?1 \
          RETURNING {SNAPSHOT_RETURNING}"
@@ -324,7 +324,7 @@ pub async fn insert<'e>(
     db: impl DbExec<'e>,
     snapshot: &NewSnapshot,
     now: DateTime<Utc>,
-) -> sqlx::Result<BalanceSnapshot> {
+) -> crate::db::Result<BalanceSnapshot> {
     crate::db::query_as(&format!(
         "INSERT INTO balance_snapshot (account_id, date, balance, invested_amount, created_at, source, \
          native_balance, statement_entered_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8) \
@@ -348,8 +348,8 @@ pub async fn insert_if_absent<'e>(
     db: impl DbExec<'e>,
     snapshot: &NewSnapshot,
     now: DateTime<Utc>,
-) -> sqlx::Result<u64> {
-    Ok(crate::db::query(
+) -> crate::db::Result<u64> {
+    crate::db::query(
         crate::db::sql!("INSERT INTO balance_snapshot (account_id, date, balance, invested_amount, created_at, source, \
          native_balance, statement_entered_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8) \
          ON CONFLICT (account_id, date) DO NOTHING"),
@@ -363,8 +363,7 @@ pub async fn insert_if_absent<'e>(
     .bind(snapshot.native_balance)
     .bind(snapshot.statement_entered_at)
     .execute(db)
-    .await?
-    .rows_affected())
+    .await
 }
 
 /// Inserts a batch of snapshots only where no row exists for `(account_id, date)`.
@@ -374,7 +373,7 @@ pub async fn insert_if_absent_batch(
     conn: &mut DbHandle<'_>,
     snapshots: &[NewSnapshot],
     now: DateTime<Utc>,
-) -> sqlx::Result<u64> {
+) -> crate::db::Result<u64> {
     use std::fmt::Write as _;
 
     if snapshots.is_empty() {
@@ -420,7 +419,7 @@ pub async fn insert_if_absent_batch(
                 .bind(snapshot.native_balance)
                 .bind(snapshot.statement_entered_at);
         }
-        written += query.execute(&mut *conn).await?.rows_affected();
+        written += query.execute(&mut *conn).await?;
     }
     Ok(written)
 }
@@ -433,7 +432,7 @@ pub async fn record_anew<'e>(
     account_id: i64,
     date: NaiveDate,
     now: DateTime<Utc>,
-) -> sqlx::Result<()> {
+) -> crate::db::Result<()> {
     crate::db::query(crate::db::sql!(
         "UPDATE balance_snapshot SET created_at = ?3 \
          WHERE account_id = ?1 AND date = ?2 AND source = 'DERIVED'"
@@ -452,7 +451,7 @@ pub async fn set_native_balance<'e>(
     id: i64,
     native_balance: Decimal,
     entered_at: DateTime<Utc>,
-) -> sqlx::Result<BalanceSnapshot> {
+) -> crate::db::Result<BalanceSnapshot> {
     crate::db::query_as(&format!(
         "UPDATE balance_snapshot SET native_balance = ?2, statement_entered_at = ?3 WHERE id = ?1 \
          RETURNING {SNAPSHOT_RETURNING}"
@@ -465,7 +464,7 @@ pub async fn set_native_balance<'e>(
 }
 
 /// Marks a statement as the balance its account was added with.
-pub async fn mark_opening<'e>(db: impl DbExec<'e>, id: i64) -> sqlx::Result<()> {
+pub async fn mark_opening<'e>(db: impl DbExec<'e>, id: i64) -> crate::db::Result<()> {
     crate::db::query(crate::db::sql!(
         "UPDATE balance_snapshot SET opening = 'GIVEN' WHERE id = ?1"
     ))
@@ -476,7 +475,7 @@ pub async fn mark_opening<'e>(db: impl DbExec<'e>, id: i64) -> sqlx::Result<()> 
 }
 
 /// The member typed another figure over the statement. Any but the opening stays as it is.
-pub async fn mark_corrected<'e>(db: impl DbExec<'e>, id: i64) -> sqlx::Result<()> {
+pub async fn mark_corrected<'e>(db: impl DbExec<'e>, id: i64) -> crate::db::Result<()> {
     crate::db::query(crate::db::sql!(
         "UPDATE balance_snapshot SET opening = 'CORRECTED' WHERE id = ?1 AND opening IS NOT NULL"
     ))
@@ -495,7 +494,7 @@ pub async fn open<'e>(
     invested_amount: Decimal,
     native: Decimal,
     now: DateTime<Utc>,
-) -> sqlx::Result<()> {
+) -> crate::db::Result<()> {
     crate::db::query(
         crate::db::sql!("INSERT INTO balance_snapshot (account_id, date, balance, invested_amount, created_at, source, \
          native_balance, statement_entered_at, opening) VALUES (?1, ?2, ?3, ?4, ?5, 'MANUAL', ?6, ?7, 'GIVEN') \
@@ -522,7 +521,7 @@ pub async fn open<'e>(
 pub async fn find_openings<'e>(
     db: impl DbExec<'e>,
     account_id: i64,
-) -> sqlx::Result<Vec<BalanceSnapshot>> {
+) -> crate::db::Result<Vec<BalanceSnapshot>> {
     crate::db::query_as(&format!(
         "SELECT {SNAPSHOT_COLUMNS} FROM balance_snapshot s \
          WHERE s.account_id = ?1 AND s.opening IS NOT NULL ORDER BY s.date"
@@ -542,7 +541,7 @@ pub async fn forget_opening(
     account_id: i64,
     today: NaiveDate,
     keep: bool,
-) -> sqlx::Result<()> {
+) -> crate::db::Result<()> {
     let forgotten: Vec<NaiveDate> = crate::db::query_scalar(crate::db::sql!(
         "UPDATE balance_snapshot SET source = 'DERIVED', native_balance = NULL, \
          statement_entered_at = CASE WHEN ?2 THEN statement_entered_at END, opening = NULL \
@@ -573,7 +572,7 @@ pub async fn forget_opening(
 
 /// For an account that is valued or follows a schedule from now on: the balance it was added with is
 /// a point, and one the member typed since a statement like any other.
-pub async fn close_opening<'e>(db: impl DbExec<'e>, account_id: i64) -> sqlx::Result<()> {
+pub async fn close_opening<'e>(db: impl DbExec<'e>, account_id: i64) -> crate::db::Result<()> {
     crate::db::query(
         crate::db::sql!("UPDATE balance_snapshot SET \
          source = CASE WHEN opening = 'GIVEN' THEN 'DERIVED' ELSE source END, \
@@ -587,7 +586,7 @@ pub async fn close_opening<'e>(db: impl DbExec<'e>, account_id: i64) -> sqlx::Re
     Ok(())
 }
 
-pub async fn delete<'e>(db: impl DbExec<'e>, id: i64) -> sqlx::Result<()> {
+pub async fn delete<'e>(db: impl DbExec<'e>, id: i64) -> crate::db::Result<()> {
     crate::db::query(crate::db::sql!(
         "DELETE FROM balance_snapshot WHERE id = ?1"
     ))
@@ -599,14 +598,14 @@ pub async fn delete<'e>(db: impl DbExec<'e>, id: i64) -> sqlx::Result<()> {
 
 /// Deletes a point only while it is DERIVED: one a statement the member typed meanwhile turned
 /// MANUAL in place (`accounts::service`) stays. Whether it was deleted.
-pub async fn delete_derived<'e>(db: impl DbExec<'e>, id: i64) -> sqlx::Result<bool> {
+pub async fn delete_derived<'e>(db: impl DbExec<'e>, id: i64) -> crate::db::Result<bool> {
     let done = crate::db::query(crate::db::sql!(
         "DELETE FROM balance_snapshot WHERE id = ?1 AND source = 'DERIVED'"
     ))
     .bind(id)
     .execute(db)
     .await?;
-    Ok(done.rows_affected() == 1)
+    Ok(done == 1)
 }
 
 /// AccountService.upsertSnapshot(account, balance, invested, date): updates the day's row in
@@ -619,7 +618,7 @@ pub async fn upsert(
     invested_amount: Decimal,
     date: NaiveDate,
     now: DateTime<Utc>,
-) -> sqlx::Result<BalanceSnapshot> {
+) -> crate::db::Result<BalanceSnapshot> {
     // One atomic statement: a sync and the daily snapshot job writing the same day no longer
     // collide on balance_snapshot_account_id_date_key.
     crate::db::query_as(&format!(

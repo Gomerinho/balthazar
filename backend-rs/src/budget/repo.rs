@@ -104,7 +104,7 @@ pub async fn member_between<'e>(
     member_id: i64,
     from: NaiveDate,
     to: NaiveDate,
-) -> sqlx::Result<Vec<Transaction>> {
+) -> crate::db::Result<Vec<Transaction>> {
     crate::db::query_as(&member_range(TX))
         .bind(member_id)
         .bind(from)
@@ -146,7 +146,7 @@ pub(super) async fn movements(
     from: NaiveDate,
     to: NaiveDate,
     selection: Selection,
-) -> sqlx::Result<(Vec<Movement>, Refs)> {
+) -> crate::db::Result<(Vec<Movement>, Refs)> {
     const FIELDS: &str =
         "t.account_id, t.date, t.amount, t.native_currency, t.category_id, t.external_id";
     let sql = match selection {
@@ -192,7 +192,7 @@ pub async fn sum_by_categories_between<'e>(
     category_ids: &[i64],
     from: NaiveDate,
     to: NaiveDate,
-) -> sqlx::Result<Decimal> {
+) -> crate::db::Result<Decimal> {
     let sums = sums_by_categories_between(db, prices, today, category_ids, from, to).await?;
     Ok(sums.values().copied().sum())
 }
@@ -205,7 +205,7 @@ pub async fn sums_by_categories_between<'e>(
     category_ids: &[i64],
     from: NaiveDate,
     to: NaiveDate,
-) -> sqlx::Result<HashMap<i64, Decimal>> {
+) -> crate::db::Result<HashMap<i64, Decimal>> {
     if category_ids.is_empty() {
         return Ok(HashMap::new());
     }
@@ -242,7 +242,7 @@ pub async fn member_in_categories_between<'e>(
     category_ids: &[i64],
     from: NaiveDate,
     to: NaiveDate,
-) -> sqlx::Result<Vec<Transaction>> {
+) -> crate::db::Result<Vec<Transaction>> {
     crate::db::query_as::<Transaction>(&format!(
         "SELECT {TX} {} WHERE a.member_id = ?1 AND a.hidden = false AND t.budget_neutral = false \
          AND t.category_id IN (SELECT value FROM json_each(?2)) AND t.date BETWEEN ?3 AND ?4 ORDER BY t.date DESC, t.id DESC",
@@ -262,7 +262,7 @@ pub async fn member_in_categories_between<'e>(
 pub async fn uncategorized<'e>(
     db: impl DbExec<'e>,
     member_id: i64,
-) -> sqlx::Result<Vec<Transaction>> {
+) -> crate::db::Result<Vec<Transaction>> {
     crate::db::query_as::<Transaction>(&format!(
         "SELECT {TX} {} WHERE a.member_id = ?1 AND a.hidden = false AND t.category_id IS NULL \
          AND t.budget_neutral = false ORDER BY t.date DESC, t.id DESC",
@@ -275,7 +275,10 @@ pub async fn uncategorized<'e>(
 
 /// findChangeable: rows on visible accounts a new rule could change (no category, or one not set
 /// by hand).
-pub async fn changeable<'e>(db: impl DbExec<'e>, member_id: i64) -> sqlx::Result<Vec<Transaction>> {
+pub async fn changeable<'e>(
+    db: impl DbExec<'e>,
+    member_id: i64,
+) -> crate::db::Result<Vec<Transaction>> {
     crate::db::query_as::<Transaction>(&format!(
         "SELECT {TX} {} WHERE a.member_id = ?1 AND a.hidden = false \
          AND (t.category_id IS NULL OR t.category_manual = false) \
@@ -295,7 +298,7 @@ pub async fn search<'e>(
     to: NaiveDate,
     account_id: Option<i64>,
     category_id: Option<i64>,
-) -> sqlx::Result<Vec<Transaction>> {
+) -> crate::db::Result<Vec<Transaction>> {
     crate::db::query_as::<Transaction>(&format!(
         "SELECT {TX} {} WHERE a.member_id = ?1 AND t.budget_neutral = false AND t.date BETWEEN ?2 AND ?3 \
          AND ((?4 IS NULL AND a.hidden = false) OR t.account_id = ?4) \
@@ -316,7 +319,7 @@ pub async fn recent_categorized<'e>(
     db: impl DbExec<'e>,
     member_id: i64,
     limit: i64,
-) -> sqlx::Result<Vec<Transaction>> {
+) -> crate::db::Result<Vec<Transaction>> {
     crate::db::query_as::<Transaction>(&format!(
         "SELECT {TX} {} WHERE a.member_id = ?1 AND t.category_id IS NOT NULL AND t.merchant_label IS NOT NULL \
          AND t.budget_neutral = false ORDER BY t.date DESC, t.id DESC LIMIT ?2",
@@ -329,7 +332,10 @@ pub async fn recent_categorized<'e>(
 }
 
 /// Writes what the categorization pipeline sets on a stored row.
-pub async fn save_categorization<'e>(db: impl DbExec<'e>, tx: &Transaction) -> sqlx::Result<()> {
+pub async fn save_categorization<'e>(
+    db: impl DbExec<'e>,
+    tx: &Transaction,
+) -> crate::db::Result<()> {
     crate::db::query(crate::db::sql!(
         "UPDATE \"transaction\" SET merchant_label = ?2, merchant_brand_id = ?3, category_id = ?4, \
          category_manual = ?5, ai_suggested_category_id = ?6, ai_confidence = ?7 WHERE id = ?1"
@@ -352,7 +358,7 @@ pub async fn save_categorization<'e>(db: impl DbExec<'e>, tx: &Transaction) -> s
 pub async fn save_automatic_categorization<'e>(
     db: impl DbExec<'e>,
     tx: &Transaction,
-) -> sqlx::Result<bool> {
+) -> crate::db::Result<bool> {
     let saved = crate::db::query(crate::db::sql!(
         "UPDATE \"transaction\" SET merchant_label = ?2, merchant_brand_id = ?3, category_id = ?4, \
          ai_suggested_category_id = ?5, ai_confidence = ?6 \
@@ -366,14 +372,14 @@ pub async fn save_automatic_categorization<'e>(
     .bind(tx.ai_confidence)
     .execute(db)
     .await?;
-    Ok(saved.rows_affected() > 0)
+    Ok(saved > 0)
 }
 
 /// Categories by id, whoever owns them (a transaction's category is read through its id).
 pub async fn categories_by_ids<'e>(
     db: impl DbExec<'e>,
     ids: &[i64],
-) -> sqlx::Result<HashMap<i64, Category>> {
+) -> crate::db::Result<HashMap<i64, Category>> {
     let rows: Vec<Category> = crate::db::query_as::<Category>(&format!(
         "SELECT {CATEGORY} FROM category c WHERE c.id IN (SELECT value FROM json_each(?1))"
     ))
@@ -388,7 +394,7 @@ pub async fn children<'e>(
     db: impl DbExec<'e>,
     member_id: i64,
     parent_id: i64,
-) -> sqlx::Result<Vec<Category>> {
+) -> crate::db::Result<Vec<Category>> {
     crate::db::query_as::<Category>(&format!(
         "SELECT {CATEGORY} FROM category c WHERE c.member_id = ?1 AND c.parent_id = ?2 ORDER BY c.sort_order, c.id"
     ))
@@ -407,7 +413,7 @@ pub struct Refs {
 }
 
 impl Refs {
-    pub async fn load(db: &Db, rows: &[Transaction]) -> sqlx::Result<Self> {
+    pub async fn load(db: &Db, rows: &[Transaction]) -> crate::db::Result<Self> {
         Self::from_ids(
             db,
             rows.iter().map(|t| t.account_id).collect(),
@@ -420,7 +426,7 @@ impl Refs {
         db: &Db,
         mut account_ids: Vec<i64>,
         mut category_ids: Vec<i64>,
-    ) -> sqlx::Result<Self> {
+    ) -> crate::db::Result<Self> {
         account_ids.sort_unstable();
         account_ids.dedup();
         category_ids.sort_unstable();
@@ -475,7 +481,7 @@ pub async fn member_rows_by_ids<'e>(
     db: impl DbExec<'e>,
     ids: &[i64],
     member_id: i64,
-) -> sqlx::Result<Vec<Transaction>> {
+) -> crate::db::Result<Vec<Transaction>> {
     crate::db::query_as::<Transaction>(&format!(
         "SELECT {TX} FROM \"transaction\" t WHERE t.id IN (SELECT value FROM json_each(?1)) \
          AND EXISTS (SELECT 1 FROM account a WHERE a.id = t.account_id AND a.member_id = ?2 AND a.deleted_at IS NULL) \
@@ -487,7 +493,7 @@ pub async fn member_rows_by_ids<'e>(
     .await
 }
 
-/// The value of a NUMERIC(p, scale) column as JDBC reads it: sqlx decodes a zero without its
+/// The value of a NUMERIC(p, scale) column as JDBC reads it: SQLite reads a zero without its
 /// scale (0.00 comes back as 0).
 pub fn column_scale(value: Decimal, scale: u32) -> Decimal {
     let mut v = value;

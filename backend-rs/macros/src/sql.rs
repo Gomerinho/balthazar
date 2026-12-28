@@ -24,7 +24,7 @@ pub fn broken_schema() -> Option<String> {
     SCHEMA.with(|schema| schema.as_ref().err().cloned())
 }
 
-/// An empty database at the latest migration, with the functions `db::sqlite` registers. Only
+/// An empty database at the latest migration, with the functions `db::functions` registers. Only
 /// their names and arities matter: nothing runs but the migrations.
 fn open() -> Result<Connection, String> {
     let conn = Connection::open_in_memory().map_err(|e| e.to_string())?;
@@ -43,7 +43,7 @@ fn open() -> Result<Connection, String> {
 /// (version, description, path) of the baseline, then of every `V<n>__<slug>.sql` by number.
 pub fn scripts() -> Result<Vec<(u32, String, String)>, String> {
     let root = std::env::var("CARGO_MANIFEST_DIR").map_err(|e| e.to_string())?;
-    let dir = PathBuf::from(root).join("src/db/sqlite");
+    let dir = PathBuf::from(root).join("src/db");
     let baseline = dir.join("schema.sql").to_string_lossy().into_owned();
     let mut scripts = vec![(1, "baseline schema".to_owned(), baseline)];
     for entry in std::fs::read_dir(dir.join("migrations")).map_err(|e| e.to_string())? {

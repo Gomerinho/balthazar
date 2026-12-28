@@ -73,7 +73,7 @@ pub enum JobError {
     #[error(transparent)]
     Sync(#[from] SyncError),
     #[error("database error: {0}")]
-    Db(#[from] sqlx::Error),
+    Db(#[from] crate::db::Error),
     #[error(transparent)]
     App(#[from] AppError),
 }

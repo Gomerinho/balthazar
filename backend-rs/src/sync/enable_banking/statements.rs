@@ -622,8 +622,7 @@ pub(super) async fn tag_settlements(
             .bind(transfer.id)
             .bind(row.category_id)
             .execute(&mut *conn)
-            .await?
-            .rows_affected();
+            .await?;
             found[index] &= written > 0;
             changed |= written > 0;
         }

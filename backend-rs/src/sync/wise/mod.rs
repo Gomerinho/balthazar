@@ -98,7 +98,7 @@ pub async fn delete_connection<'e>(
     state: &AppState,
     db: impl crate::db::DbExec<'e>,
     member_id: i64,
-) -> sqlx::Result<bool> {
+) -> crate::db::Result<bool> {
     service::delete_connection(state, db, member_id).await
 }
 
@@ -106,7 +106,7 @@ pub async fn delete_connection<'e>(
 pub async fn find_connection<'e>(
     db: impl crate::db::DbExec<'e>,
     member_id: i64,
-) -> sqlx::Result<Option<WiseConnection>> {
+) -> crate::db::Result<Option<WiseConnection>> {
     store::find_by_member(db, member_id).await
 }
 

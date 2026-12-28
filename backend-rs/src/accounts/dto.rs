@@ -497,7 +497,7 @@ pub async fn scpi_position_of(
     db: impl DbExec<'_>,
     account_id: i64,
     member_id: i64,
-) -> sqlx::Result<Option<ScpiPosition>> {
+) -> db::Result<Option<ScpiPosition>> {
     db::query_as(&format!(
         "SELECT {SCPI_COLUMNS} FROM scpi_position WHERE account_id = ?1 AND member_id = ?2"
     ))
@@ -511,7 +511,7 @@ pub async fn scpi_position_of(
 async fn scpi_positions_of(
     db: impl DbExec<'_>,
     account_ids: &[i64],
-) -> sqlx::Result<HashMap<(i64, i64), ScpiPosition>> {
+) -> db::Result<HashMap<(i64, i64), ScpiPosition>> {
     if account_ids.is_empty() {
         return Ok(HashMap::new());
     }
@@ -611,7 +611,7 @@ fn fix_real_estate(mut m: RealEstateMetadata) -> RealEstateMetadata {
 pub async fn real_estate_of(
     db: impl DbExec<'_>,
     account_id: i64,
-) -> sqlx::Result<Option<RealEstateMetadata>> {
+) -> db::Result<Option<RealEstateMetadata>> {
     db::query_as(&format!(
         "SELECT {REAL_ESTATE_COLUMNS} FROM real_estate_metadata WHERE account_id = ?1"
     ))
@@ -624,7 +624,7 @@ pub async fn real_estate_of(
 async fn real_estate_of_accounts(
     db: impl DbExec<'_>,
     account_ids: &[i64],
-) -> sqlx::Result<HashMap<i64, RealEstateMetadata>> {
+) -> db::Result<HashMap<i64, RealEstateMetadata>> {
     if account_ids.is_empty() {
         return Ok(HashMap::new());
     }
@@ -642,10 +642,7 @@ async fn real_estate_of_accounts(
 }
 
 /// When the property was last valued (property_valuation), or None.
-pub async fn last_valued_at(
-    db: impl DbExec<'_>,
-    account_id: i64,
-) -> sqlx::Result<Option<NaiveDate>> {
+pub async fn last_valued_at(db: impl DbExec<'_>, account_id: i64) -> db::Result<Option<NaiveDate>> {
     db::query_scalar(
         db::sql!("SELECT valued_at FROM property_valuation WHERE account_id = ?1 ORDER BY valued_at DESC LIMIT 1"),
     )
@@ -657,7 +654,7 @@ pub async fn last_valued_at(
 async fn last_valued_at_of_accounts(
     db: impl DbExec<'_>,
     account_ids: &[i64],
-) -> sqlx::Result<HashMap<i64, NaiveDate>> {
+) -> db::Result<HashMap<i64, NaiveDate>> {
     if account_ids.is_empty() {
         return Ok(HashMap::new());
     }
@@ -687,7 +684,7 @@ struct SavingsConfigRow {
 async fn savings_config_of(
     db: impl DbExec<'_>,
     account_id: i64,
-) -> sqlx::Result<Option<SavingsConfigDto>> {
+) -> db::Result<Option<SavingsConfigDto>> {
     db::query_as(db::sql!(
         "SELECT product AS product, annual_rate, rate_basis AS rate_basis, tax_rate_pct, ceiling \
          FROM savings_interest_config WHERE account_id = ?1"
@@ -708,7 +705,7 @@ async fn savings_config_of(
 async fn savings_configs_of_accounts(
     db: impl DbExec<'_>,
     account_ids: &[i64],
-) -> sqlx::Result<HashMap<i64, SavingsConfigDto>> {
+) -> db::Result<HashMap<i64, SavingsConfigDto>> {
     if account_ids.is_empty() {
         return Ok(HashMap::new());
     }

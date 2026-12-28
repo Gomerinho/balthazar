@@ -61,7 +61,7 @@ pub async fn leave_paypal_copies_out_of_budget(
     from: NaiveDate,
     today: NaiveDate,
     may_give_back: impl Fn(&Transaction) -> bool,
-) -> sqlx::Result<Pass> {
+) -> crate::db::Result<Pass> {
     let (paypal, others): (Vec<_>, Vec<_>) =
         accounts::find_visible_by_member(&mut *conn, member_id)
             .await?
@@ -137,11 +137,7 @@ pub async fn leave_paypal_copies_out_of_budget(
         ),
     ] {
         if !ids.is_empty() {
-            changed += crate::db::query(sql)
-                .bind(&ids)
-                .execute(&mut tx)
-                .await?
-                .rows_affected();
+            changed += crate::db::query(sql).bind(&ids).execute(&mut tx).await?;
         }
     }
     tx.commit().await?;
@@ -157,7 +153,7 @@ pub async fn leave_all_paypal_copies_out_of_budget(
     db: &Db,
     member_id: i64,
     today: NaiveDate,
-) -> sqlx::Result<Pass> {
+) -> crate::db::Result<Pass> {
     let from = NaiveDate::from_ymd_opt(1970, 1, 1).unwrap_or(today);
     leave_paypal_copies_out_of_budget(&mut db.pool_handle(), member_id, from, today, |_| true).await
 }

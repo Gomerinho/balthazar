@@ -311,9 +311,8 @@ pub async fn start(mut config: Config, clock: Arc<dyn Clock>) -> anyhow::Result<
     if matches!(import, Some(db::archive::ImportOutcome::Done { .. })) {
         config.reload_crypto_key()?;
     }
-    let db = db::db_connect(&config).await?;
-    let db::Db::Sqlite(sq) = &db;
-    let sq = sq.clone();
+    let db = db::connect(&config.database).await?;
+    let sq = db.clone();
     let applied = tokio::task::spawn_blocking(move || -> anyhow::Result<usize> {
         let applied = sq.migrate()?;
         sq.ensure_seeded()?;

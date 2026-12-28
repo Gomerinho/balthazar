@@ -200,10 +200,10 @@ impl IntoResponse for AppError {
     }
 }
 
-impl From<sqlx::Error> for AppError {
-    fn from(error: sqlx::Error) -> Self {
+impl From<crate::db::Error> for AppError {
+    fn from(error: crate::db::Error) -> Self {
         match error {
-            sqlx::Error::PoolTimedOut => Self::Coded {
+            crate::db::Error::Busy => Self::Coded {
                 status: StatusCode::SERVICE_UNAVAILABLE,
                 code: "DB_BUSY".to_owned(),
                 detail: "Database is temporarily busy. Please try again.".to_owned(),

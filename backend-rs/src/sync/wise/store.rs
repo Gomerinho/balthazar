@@ -22,7 +22,7 @@ const COLUMNS: &str = "id, member_id, api_token, status, last_synced_at";
 pub(super) async fn find_by_member<'e>(
     db: impl DbExec<'e>,
     member_id: i64,
-) -> sqlx::Result<Option<WiseConnection>> {
+) -> db::Result<Option<WiseConnection>> {
     db::query_as(&format!(
         "SELECT {COLUMNS} FROM wise_connection WHERE member_id = ?1"
     ))
@@ -37,7 +37,7 @@ pub(super) async fn save_token<'e>(
     member_id: i64,
     encrypted_token: &str,
     now: DateTime<Utc>,
-) -> sqlx::Result<()> {
+) -> db::Result<()> {
     db::query(
         db::sql!("INSERT INTO wise_connection (member_id, api_token, status, last_synced_at, created_at, updated_at) \
          VALUES (?1, ?2, 'CONNECTED', ?3, ?3, ?3) \
@@ -53,7 +53,7 @@ pub(super) async fn save_token<'e>(
 }
 
 /// Whether the connection a sync writes for is still there; false when it was removed meanwhile.
-pub(super) async fn exists<'e>(db: impl DbExec<'e>, connection_id: i64) -> sqlx::Result<bool> {
+pub(super) async fn exists<'e>(db: impl DbExec<'e>, connection_id: i64) -> db::Result<bool> {
     let found: Option<i64> =
         db::query_scalar(db::sql!("SELECT id FROM wise_connection WHERE id = ?1"))
             .bind(connection_id)
@@ -66,7 +66,7 @@ pub(super) async fn mark_synced<'e>(
     db: impl DbExec<'e>,
     connection_id: i64,
     now: DateTime<Utc>,
-) -> sqlx::Result<()> {
+) -> db::Result<()> {
     db::query(
         db::sql!("UPDATE wise_connection SET status = 'CONNECTED', last_synced_at = ?2, updated_at = ?2 WHERE id = ?1"),
     )
@@ -93,7 +93,7 @@ pub(super) async fn mark<'e>(
     .execute(db)
     .await;
     match updated {
-        Ok(done) if done.rows_affected() == 0 => {
+        Ok(0) => {
             tracing::error!(
                 "Cannot mark Wise connection {connection_id} as {status}: row not found"
             );
@@ -105,13 +105,10 @@ pub(super) async fn mark<'e>(
     }
 }
 
-pub(super) async fn delete_by_member<'e>(
-    db: impl DbExec<'e>,
-    member_id: i64,
-) -> sqlx::Result<bool> {
+pub(super) async fn delete_by_member<'e>(db: impl DbExec<'e>, member_id: i64) -> db::Result<bool> {
     let deleted = db::query(db::sql!("DELETE FROM wise_connection WHERE member_id = ?1"))
         .bind(member_id)
         .execute(db)
         .await?;
-    Ok(deleted.rows_affected() > 0)
+    Ok(deleted > 0)
 }

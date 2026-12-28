@@ -332,7 +332,7 @@ pub async fn clear_session(state: &AppState, member_id: i64) -> AppResult<bool> 
     template().clear(state, member_id).await
 }
 
-pub async fn recover_interrupted_syncs(state: &AppState) -> sqlx::Result<u64> {
+pub async fn recover_interrupted_syncs(state: &AppState) -> crate::db::Result<u64> {
     template().recover_interrupted(state).await
 }
 
@@ -764,7 +764,7 @@ async fn stored_operations(
     conn: &mut DbHandle<'_>,
     external_id: &str,
     member_id: i64,
-) -> sqlx::Result<Vec<(String, NaiveDate)>> {
+) -> crate::db::Result<Vec<(String, NaiveDate)>> {
     let Some(account) =
         crate::ledger::accounts::find_by_external_id_and_member(&mut *conn, external_id, member_id)
             .await?

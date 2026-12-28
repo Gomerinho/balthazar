@@ -158,7 +158,7 @@ fn respond(p: Profile, today: NaiveDate) -> ProfileResponse {
 }
 
 /// The member's stored profile, or an empty one; reading never creates a row.
-pub async fn profile_for(state: &AppState, member_id: i64) -> Result<Profile, sqlx::Error> {
+pub async fn profile_for(state: &AppState, member_id: i64) -> Result<Profile, crate::db::Error> {
     let row: Option<ProfileRow> = crate::db::query_as(
         crate::db::sql!("SELECT birth_date, marginal_tax_rate, household_status, tax_household_parts, dependents, \
          annual_gross_income, monthly_net_before_tax, withholding_tax_rate, monthly_savings_capacity, \

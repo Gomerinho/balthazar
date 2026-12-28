@@ -1,4 +1,4 @@
-//! sqlx decodes a numeric zero as Decimal::ZERO and drops its scale, where JDBC keeps the
+//! SQLite reads a numeric zero as Decimal::ZERO and drops its scale, where JDBC keeps the
 //! column's (`0E-8` from numeric(20,8)). Rows read for a response get the column scale back.
 
 use rust_decimal::Decimal;

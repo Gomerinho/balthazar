@@ -76,16 +76,16 @@ pub struct DividendSource {
 pub async fn sources_by_ticker(
     db: &Db,
     tickers: &[String],
-) -> sqlx::Result<HashMap<String, DividendSource>> {
+) -> crate::db::Result<HashMap<String, DividendSource>> {
     sources_by_ticker_on(&mut db.pool_handle(), tickers).await
 }
 
 /// findAllWithEventsByTickerIn executed on an existing [`DbHandle`] (avoiding re-entrant `&Db`
-/// calls when the caller already holds a `DbConn` or `DbTx`).
+/// calls when the caller already holds a `DbTx`).
 pub async fn sources_by_ticker_on(
     conn: &mut DbHandle<'_>,
     tickers: &[String],
-) -> sqlx::Result<HashMap<String, DividendSource>> {
+) -> crate::db::Result<HashMap<String, DividendSource>> {
     let upper: Vec<String> = tickers
         .iter()
         .filter(|t| !t.trim().is_empty())

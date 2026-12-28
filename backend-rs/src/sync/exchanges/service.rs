@@ -16,7 +16,7 @@ use super::port::{self, ExchangePort, FetchError};
 use super::store::{self, SessionDraft};
 use crate::AppState;
 use crate::connectors::sidecar::removals::SignIn;
-use crate::db::{AsDbHandle, DbExec};
+use crate::db::DbExec;
 use crate::error::{AppError, AppResult};
 use crate::ledger::accounts::{self, NewAccount};
 use crate::ledger::decimal::{HALF_UP, set_scale};
@@ -281,8 +281,8 @@ impl From<FetchError> for Failure {
     }
 }
 
-impl From<sqlx::Error> for Failure {
-    fn from(error: sqlx::Error) -> Self {
+impl From<crate::db::Error> for Failure {
+    fn from(error: crate::db::Error) -> Self {
         Self::Generic(format!("database: {error}"))
     }
 }
@@ -619,7 +619,7 @@ async fn apply(
     // A coin sold or withdrawn is absent from the answer, and upsert never removes anything.
     let keep: Vec<String> = quantities.keys().cloned().collect();
     holdings::prune_holdings(&mut *conn, account.id, &keep).await?;
-    store::replace_positions(&mut conn.as_handle(), account.id, positions, now).await?;
+    store::replace_positions(conn, account.id, positions, now).await?;
     if !nothing_priced {
         let ctx = SnapshotContext {
             prices: &*state.ledger.prices,
@@ -670,7 +670,7 @@ pub async fn delete_connection<'e>(
     db: impl DbExec<'e>,
     exchange_type: &str,
     member_id: i64,
-) -> sqlx::Result<bool> {
+) -> crate::db::Result<bool> {
     if let Some(exchange) = ExchangeType::parse(exchange_type) {
         let removals = &state.connectors.removals;
         removals.record(exchange.as_str(), member_id).await;

@@ -69,7 +69,7 @@ pub async fn import(
     ctx: &CategorizationContext,
     provider: SidecarProvider,
     now: DateTime<Utc>,
-) -> sqlx::Result<usize> {
+) -> crate::db::Result<usize> {
     if rows.is_empty() || currency_of(None, account) != EUR {
         return Ok(0);
     }

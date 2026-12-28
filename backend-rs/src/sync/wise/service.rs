@@ -1,6 +1,5 @@
 //! WiseSyncService: connect, sync, status, disconnect and the scheduler entry point.
 
-use crate::db::AsDbHandle;
 use crate::db::DbHandle;
 use chrono::{DateTime, NaiveDate, Utc};
 use serde::Serialize;
@@ -107,7 +106,7 @@ pub(super) async fn delete_connection<'e>(
     state: &AppState,
     db: impl crate::db::DbExec<'e>,
     member_id: i64,
-) -> sqlx::Result<bool> {
+) -> crate::db::Result<bool> {
     let removals = &state.connectors.removals;
     removals.record(SOURCE, member_id).await;
     let deleted = store::delete_by_member(db, member_id).await?;
@@ -226,7 +225,11 @@ async fn try_sync(
 /// The EUR rate of each jar's currency and what its account reads as stored, asked before the
 /// write transaction opens: inside it, a rate provider that is slow to answer would keep
 /// SQLite's only writer.
-async fn prefetch_rates(state: &AppState, jars: &[WiseJar], member_id: i64) -> sqlx::Result<()> {
+async fn prefetch_rates(
+    state: &AppState,
+    jars: &[WiseJar],
+    member_id: i64,
+) -> crate::db::Result<()> {
     let mut needs = PriceNeeds::default();
     let mut conn = state.db.pool_handle();
     for jar in jars {

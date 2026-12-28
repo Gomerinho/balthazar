@@ -59,7 +59,7 @@ async fn current_total(
     conn: &mut DbHandle<'_>,
     ctx: &Ctx<'_>,
     goal: &Goal,
-) -> sqlx::Result<Decimal> {
+) -> crate::db::Result<Decimal> {
     let shares = access::shares_for(&mut *conn, &goal.accounts, goal.member_id).await?;
     let mut total = Decimal::ZERO;
     for account in &goal.accounts {
@@ -129,7 +129,7 @@ async fn avg_monthly_contribution(
     conn: &mut DbHandle<'_>,
     ctx: &Ctx<'_>,
     goal: &Goal,
-) -> sqlx::Result<Option<Decimal>> {
+) -> crate::db::Result<Option<Decimal>> {
     let since = ctx
         .today
         .checked_sub_months(Months::new(3))
@@ -176,7 +176,7 @@ async fn is_on_track(
     ctx: &Ctx<'_>,
     goal: &Goal,
     monthly_needed: Decimal,
-) -> sqlx::Result<bool> {
+) -> crate::db::Result<bool> {
     if monthly_needed <= Decimal::ZERO || ctx.created_month(goal) >= ctx.current_month() {
         return Ok(true);
     }
@@ -202,7 +202,7 @@ pub async fn actual_for_month(
     ctx: &Ctx<'_>,
     goal: &Goal,
     ym: YearMonth,
-) -> sqlx::Result<Option<Decimal>> {
+) -> crate::db::Result<Option<Decimal>> {
     Ok(MonthActuals::load(conn, ctx, goal).await?.of(ym))
 }
 
@@ -221,7 +221,7 @@ impl<'g> MonthActuals<'g> {
         conn: &mut DbHandle<'_>,
         ctx: &Ctx<'_>,
         goal: &'g Goal,
-    ) -> sqlx::Result<Self> {
+    ) -> crate::db::Result<Self> {
         let current = ctx.current_month();
         let shares = access::shares_for(&mut *conn, &goal.accounts, goal.member_id).await?;
         let ids: Vec<i64> = goal.accounts.iter().map(|a| a.id).collect();
@@ -261,7 +261,7 @@ impl<'g> MonthActuals<'g> {
 async fn allocation_responses(
     conn: &mut DbHandle<'_>,
     goal: &Goal,
-) -> sqlx::Result<Vec<GoalAllocationResponse>> {
+) -> crate::db::Result<Vec<GoalAllocationResponse>> {
     if goal.allocations.is_empty() {
         return Ok(Vec::new());
     }

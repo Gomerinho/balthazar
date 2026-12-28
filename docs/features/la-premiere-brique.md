@@ -419,7 +419,7 @@ loan. One browser runs at a time.
 - `backend-rs/src/ledger/crowdfunding_loans.rs` — the loans and schedules, on
   `backend-rs/migrations/V173__crowdfunding_loan.sql` / SQLite `V20__crowdfunding_loan.sql`
 - `backend-rs/src/accounts/crowdfunding_loans.rs` — the loans' read API under `/api/accounts/{id}`
-- `backend-rs/migrations/V170__premiere_brique_sidecar_session.sql`, `backend-rs/src/db/sqlite/migrations/V17__premiere_brique_sidecar_session.sql`
+- `backend-rs/migrations/V170__premiere_brique_sidecar_session.sql`, `backend-rs/src/db/migrations/V17__premiere_brique_sidecar_session.sql`
 - `frontend/src/components/sync/PremiereBriquePanel.tsx` — the shared sidecar panel, no second factor
 - `frontend/src/components/crowdfunding/` — the loans account's positions, finished loans, upcoming
   instalments and loan sheet

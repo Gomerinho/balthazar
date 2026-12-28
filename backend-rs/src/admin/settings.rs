@@ -225,7 +225,7 @@ impl AiConfig {
     }
 }
 
-async fn read_or_empty(state: &AppState, key: &str) -> Result<String, sqlx::Error> {
+async fn read_or_empty(state: &AppState, key: &str) -> Result<String, crate::db::Error> {
     Ok(settings::read(state, key).await?.unwrap_or_default())
 }
 
@@ -251,7 +251,7 @@ pub async fn ai_config(state: &AppState) -> AppResult<Option<AiConfig>> {
 }
 
 /// The AI job concurrency: 4 by default, clamped to 1..16.
-pub async fn ai_max_concurrency(state: &AppState) -> Result<i32, sqlx::Error> {
+pub async fn ai_max_concurrency(state: &AppState) -> Result<i32, crate::db::Error> {
     let value = settings::read(state, AI_MAX_CONCURRENCY)
         .await?
         .map_or(4, |v| v.trim().parse::<i32>().unwrap_or(4));
@@ -263,7 +263,7 @@ fn integration_key(name: &str) -> String {
 }
 
 /// IntegrationsService.isEnabled: the stored wizard flag.
-pub async fn integration_enabled(state: &AppState, key: &str) -> Result<bool, sqlx::Error> {
+pub async fn integration_enabled(state: &AppState, key: &str) -> Result<bool, crate::db::Error> {
     Ok(settings::read(state, &integration_key(key))
         .await?
         .is_some_and(|v| settings::parse_bool(&v)))
@@ -274,7 +274,7 @@ async fn count(
     sql: &str,
     bind: Option<&str>,
     member: Option<i64>,
-) -> Result<i64, sqlx::Error> {
+) -> Result<i64, crate::db::Error> {
     let mut query = crate::db::query_scalar::<i64>(sql);
     if let Some(b) = bind {
         query = query.bind(b.to_owned());

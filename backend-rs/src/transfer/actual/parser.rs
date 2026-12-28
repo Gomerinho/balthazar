@@ -402,7 +402,7 @@ struct TransactionRow {
 
 fn read_database(database: &Path) -> Result<ParsedBudget, Rejected> {
     let outcome = (|| -> ReadResult<ParsedBudget> {
-        crate::db::sqlite::initialize_library();
+        crate::db::initialize_library();
         let connection = Connection::open_with_flags(
             database,
             OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX,

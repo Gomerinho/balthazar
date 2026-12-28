@@ -11,7 +11,7 @@ use serde::Serialize;
 
 use super::model::{Cadence, DividendEvent, sources_by_ticker_on};
 use crate::AppState;
-use crate::db::{AsDbHandle, DbFromRow, DbHandle};
+use crate::db::{DbFromRow, DbHandle};
 use crate::error::AppResult;
 use crate::ledger::access;
 use crate::ledger::decimal::{HALF_UP, divide};
@@ -201,7 +201,7 @@ async fn holding_lines(
     let mut tickers: Vec<String> = held.iter().map(|h| h.ticker.clone()).collect();
     tickers.extend(held.iter().filter_map(&followed_by).cloned());
     let by_ticker = sources_by_ticker_on(&mut *conn, &tickers).await?;
-    let cash_dates = dividend_cash_dates(&mut conn.as_handle(), lag_accounts, today).await?;
+    let cash_dates = dividend_cash_dates(conn, lag_accounts, today).await?;
 
     let mut lines = Vec::new();
     for holding in &held {

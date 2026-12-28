@@ -145,7 +145,7 @@ pub async fn issue(
     trusted_for_2fa: bool,
     user_agent: Option<&str>,
     remote_addr: &str,
-) -> Result<Issued, sqlx::Error> {
+) -> Result<Issued, crate::db::Error> {
     let series = Uuid::new_v4();
     let token = generate_token();
     let now = state.clock.now();
@@ -177,7 +177,7 @@ pub async fn issue(
 pub async fn validate_and_rotate(
     state: &AppState,
     cookie: &str,
-) -> Result<Option<Issued>, sqlx::Error> {
+) -> Result<Option<Issued>, crate::db::Error> {
     let Some((series, token)) = parse_cookie(cookie) else {
         return Ok(None);
     };
@@ -242,7 +242,7 @@ pub async fn validate_and_rotate(
 pub async fn find_by_series<'e>(
     db: impl DbExec<'e>,
     series: Uuid,
-) -> Result<Option<PersistentSession>, sqlx::Error> {
+) -> Result<Option<PersistentSession>, crate::db::Error> {
     crate::db::query_as(&format!(
         "SELECT {COLUMNS} FROM persistent_session WHERE series_id = ?1"
     ))
@@ -254,7 +254,7 @@ pub async fn find_by_series<'e>(
 pub async fn list_active_for_user<'e>(
     db: impl DbExec<'e>,
     user_id: i64,
-) -> Result<Vec<PersistentSession>, sqlx::Error> {
+) -> Result<Vec<PersistentSession>, crate::db::Error> {
     crate::db::query_as(&format!(
         "SELECT {COLUMNS} FROM persistent_session WHERE user_id = ?1 AND revoked_at IS NULL ORDER BY last_used_at DESC"
     ))
@@ -263,35 +263,37 @@ pub async fn list_active_for_user<'e>(
     .await
 }
 
-pub async fn revoke_all_for_user(state: &AppState, user_id: i64) -> Result<u64, sqlx::Error> {
-    Ok(crate::db::query(crate::db::sql!(
+pub async fn revoke_all_for_user(state: &AppState, user_id: i64) -> Result<u64, crate::db::Error> {
+    crate::db::query(crate::db::sql!(
         "UPDATE persistent_session SET revoked_at = ?1 WHERE user_id = ?2 AND revoked_at IS NULL"
     ))
     .bind(state.clock.now())
     .bind(user_id)
     .execute(&state.db)
-    .await?
-    .rows_affected())
+    .await
 }
 
 pub async fn revoke_all_for_user_except(
     state: &AppState,
     user_id: i64,
     except_id: i64,
-) -> Result<u64, sqlx::Error> {
-    Ok(crate::db::query(
+) -> Result<u64, crate::db::Error> {
+    crate::db::query(
         crate::db::sql!("UPDATE persistent_session SET revoked_at = ?1 WHERE user_id = ?2 AND id <> ?3 AND revoked_at IS NULL"),
     )
     .bind(state.clock.now())
     .bind(user_id)
     .bind(except_id)
     .execute(&state.db)
-    .await?
-    .rows_affected())
+    .await
 }
 
 /// Revokes the owner's session; false when it does not exist or belongs to someone else.
-pub async fn revoke(state: &AppState, session_id: i64, owner_id: i64) -> Result<bool, sqlx::Error> {
+pub async fn revoke(
+    state: &AppState,
+    session_id: i64,
+    owner_id: i64,
+) -> Result<bool, crate::db::Error> {
     let found: Option<(i64, Option<DateTime<Utc>>)> = crate::db::query_as(crate::db::sql!(
         "SELECT user_id, revoked_at FROM persistent_session WHERE id = ?1"
     ))
@@ -315,7 +317,7 @@ pub async fn revoke(state: &AppState, session_id: i64, owner_id: i64) -> Result<
     }
 }
 
-pub async fn revoke_by_series(state: &AppState, series: Uuid) -> Result<(), sqlx::Error> {
+pub async fn revoke_by_series(state: &AppState, series: Uuid) -> Result<(), crate::db::Error> {
     crate::db::query(crate::db::sql!(
         "UPDATE persistent_session SET revoked_at = ?1 WHERE series_id = ?2 AND revoked_at IS NULL"
     ))
@@ -328,14 +330,14 @@ pub async fn revoke_by_series(state: &AppState, series: Uuid) -> Result<(), sqlx
 
 /// Revokes the active persistent session whose secret matches `cookie` (current token or
 /// previous token within the rotation grace window). A forged secret is ignored.
-pub async fn revoke_by_cookie(state: &AppState, cookie: &str) -> Result<(), sqlx::Error> {
+pub async fn revoke_by_cookie(state: &AppState, cookie: &str) -> Result<(), crate::db::Error> {
     if let Some(session) = find_verified_active(state, cookie).await? {
         revoke_by_series(state, session.series_id).await?;
     }
     Ok(())
 }
 
-pub async fn is_series_active(state: &AppState, series: Uuid) -> Result<bool, sqlx::Error> {
+pub async fn is_series_active(state: &AppState, series: Uuid) -> Result<bool, crate::db::Error> {
     let now = state.clock.now();
     Ok(find_by_series(&state.db, series)
         .await?
@@ -347,7 +349,7 @@ pub async fn is_series_active(state: &AppState, series: Uuid) -> Result<bool, sq
 pub async fn find_verified_active(
     state: &AppState,
     cookie: &str,
-) -> Result<Option<PersistentSession>, sqlx::Error> {
+) -> Result<Option<PersistentSession>, crate::db::Error> {
     let Some((series, token)) = parse_cookie(cookie) else {
         return Ok(None);
     };
@@ -360,7 +362,10 @@ pub async fn find_verified_active(
 
 /// The cookie's owner, without checking the token: only for "is this left-over cookie the
 /// signing-in user's?" decisions, never to grant access.
-pub async fn owner_user_id(state: &AppState, cookie: &str) -> Result<Option<i64>, sqlx::Error> {
+pub async fn owner_user_id(
+    state: &AppState,
+    cookie: &str,
+) -> Result<Option<i64>, crate::db::Error> {
     let Some(series) = series_from_cookie(cookie) else {
         return Ok(None);
     };
@@ -371,7 +376,7 @@ pub async fn is_trusted_device_for(
     state: &AppState,
     user_id: i64,
     cookie: &str,
-) -> Result<bool, sqlx::Error> {
+) -> Result<bool, crate::db::Error> {
     Ok(find_verified_active(state, cookie)
         .await?
         .is_some_and(|s| s.user_id == user_id && s.trusted_for_2fa))

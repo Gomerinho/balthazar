@@ -10,7 +10,6 @@ use rust_decimal::Decimal;
 use super::csv::{self, DecimalStyle};
 use super::{ImportResult, OUT_OF_RANGE, RowError, fit_numeric_20_8};
 use crate::AppState;
-use crate::db::AsDbHandle;
 use crate::error::AppResult;
 use crate::ledger::holding_compute::{self, KIND_CRYPTO_WITHDRAWAL};
 use crate::ledger::model::{Account, NewTransaction, TransactionType};

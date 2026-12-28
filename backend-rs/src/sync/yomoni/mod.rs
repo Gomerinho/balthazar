@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::AppState;
 use crate::auth::Auth;
-use crate::db::{self, AsDbHandle, DbFromRow, DbHandle};
+use crate::db::{self, DbFromRow, DbHandle};
 use crate::error::{AppError, AppResult, Problem};
 use crate::http::client_ip::ClientIp;
 use crate::http::json::{Errors, Json, Validate};
@@ -149,7 +149,7 @@ async fn mark_status(
     .bind(uuid::Uuid::new_v4().to_string())
     .execute(db)
     .await?;
-    if res.rows_affected() != 1 {
+    if res != 1 {
         return Err(superseded_sync());
     }
     Ok(())
@@ -369,7 +369,7 @@ async fn refresh_and_import(
         .bind(state.clock.now())
         .execute(&state.db)
         .await?;
-        if saved.rows_affected() != 1 {
+        if saved != 1 {
             return Err(superseded_sync());
         }
         // Both failure reporting and import must now target this revision.
@@ -403,7 +403,7 @@ async fn commit_connect(
     .bind(attempt)
     .execute(&mut tx)
     .await?;
-    if claimed.rows_affected() != 1 {
+    if claimed != 1 {
         return Err(AppError::status(
             StatusCode::CONFLICT,
             "The Yomoni sign-in was cancelled or replaced.",
@@ -461,7 +461,7 @@ async fn commit_resync(
     .bind(expected_revision)
     .execute(&mut tx)
     .await?;
-    if claimed.rows_affected() != 1 {
+    if claimed != 1 {
         return Err(superseded_sync());
     }
     let imported = write_portfolio(state, &mut tx.as_handle(), member_id, portfolio, now).await?;
@@ -579,7 +579,7 @@ async fn write_contract(
 }
 
 /// Removes the member's stored Yomoni refresh token; imported accounts stay.
-pub async fn delete_connection(db: &mut DbHandle<'_>, member_id: i64) -> sqlx::Result<bool> {
+pub async fn delete_connection(db: &mut DbHandle<'_>, member_id: i64) -> db::Result<bool> {
     db::query(db::sql!(
         "DELETE FROM yomoni_connect_attempt WHERE member_id = ?1"
     ))
@@ -592,7 +592,6 @@ pub async fn delete_connection(db: &mut DbHandle<'_>, member_id: i64) -> sqlx::R
     .bind(member_id)
     .execute(db)
     .await?
-    .rows_affected()
         > 0;
     if deleted {
         tracing::info!("Yomoni connection cleared for member {member_id}");

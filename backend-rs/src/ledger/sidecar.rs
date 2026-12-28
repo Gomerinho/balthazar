@@ -9,7 +9,7 @@ use chrono::NaiveDate;
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 
-use crate::ledger::model::UnknownVariant;
+use crate::db::UnknownVariant;
 
 /// Stable failure codes the connector sidecars return in their `detail` field, persisted on each
 /// `*_session.last_sync_error` column. Variant names are the persisted and wire values: never

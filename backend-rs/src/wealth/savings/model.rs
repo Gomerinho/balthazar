@@ -2,42 +2,26 @@
 
 use chrono::{DateTime, Utc};
 use rust_decimal::Decimal;
-use serde::{Deserialize, Serialize};
 
 use crate::db::{DbExec, DbFromRow};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, crate::db::DbEnum)]
-#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
-#[db(rename_all = "SCREAMING_SNAKE_CASE")]
-pub enum SavingsProduct {
-    LivretA,
-    Ldds,
-    Lep,
-    Commercial,
-}
+crate::db::string_enum!(SavingsProduct {
+    LivretA = "LIVRET_A",
+    Ldds = "LDDS",
+    Lep = "LEP",
+    Commercial = "COMMERCIAL",
+});
 
 impl SavingsProduct {
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Self::LivretA => "LIVRET_A",
-            Self::Ldds => "LDDS",
-            Self::Lep => "LEP",
-            Self::Commercial => "COMMERCIAL",
-        }
-    }
-
     pub fn is_regulated(self) -> bool {
         self != Self::Commercial
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, crate::db::DbEnum)]
-#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
-#[db(rename_all = "SCREAMING_SNAKE_CASE")]
-pub enum RateBasis {
-    Gross,
-    Net,
-}
+crate::db::string_enum!(RateBasis {
+    Gross = "GROSS",
+    Net = "NET",
+});
 
 /// The official rates and ceilings of the regulated books (service-public.fr, 2025-02 and 2026).
 pub struct RegulatedRates;
@@ -65,7 +49,7 @@ pub struct SavingsConfig {
 pub async fn find_by_account(
     db: impl DbExec<'_>,
     account_id: i64,
-) -> sqlx::Result<Option<SavingsConfig>> {
+) -> crate::db::Result<Option<SavingsConfig>> {
     crate::db::query_as::<SavingsConfig>(crate::db::sql!(
         "SELECT account_id, product, annual_rate, rate_basis, tax_rate_pct, ceiling \
          FROM savings_interest_config WHERE account_id = ?1"
@@ -76,7 +60,7 @@ pub async fn find_by_account(
 }
 
 /// The account ids among ids that have a config.
-pub async fn configured_accounts(db: impl DbExec<'_>, ids: &[i64]) -> sqlx::Result<Vec<i64>> {
+pub async fn configured_accounts(db: impl DbExec<'_>, ids: &[i64]) -> crate::db::Result<Vec<i64>> {
     crate::db::query_scalar::<i64>(crate::db::sql!(
         "SELECT account_id FROM savings_interest_config WHERE account_id IN (SELECT value FROM json_each(?1))"
     ))
@@ -89,7 +73,7 @@ pub async fn upsert(
     db: impl DbExec<'_>,
     config: &SavingsConfig,
     at: DateTime<Utc>,
-) -> sqlx::Result<()> {
+) -> crate::db::Result<()> {
     crate::db::query(
         crate::db::sql!("INSERT INTO savings_interest_config (account_id, product, annual_rate, rate_basis, tax_rate_pct, ceiling, created_at, updated_at) \
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?7) \
@@ -111,7 +95,10 @@ pub async fn upsert(
 
 /// insertIfAbsent: a concurrent or earlier configuration wins without raising. True when a
 /// row was created.
-pub async fn insert_if_absent(db: impl DbExec<'_>, config: &SavingsConfig) -> sqlx::Result<bool> {
+pub async fn insert_if_absent(
+    db: impl DbExec<'_>,
+    config: &SavingsConfig,
+) -> crate::db::Result<bool> {
     let result = crate::db::query(
         crate::db::sql!("INSERT INTO savings_interest_config (account_id, product, annual_rate, rate_basis, ceiling) \
          VALUES (?1, ?2, ?3, ?4, ?5) ON CONFLICT (account_id) DO NOTHING"),
@@ -123,10 +110,10 @@ pub async fn insert_if_absent(db: impl DbExec<'_>, config: &SavingsConfig) -> sq
     .bind(config.ceiling)
     .execute(db)
     .await?;
-    Ok(result.rows_affected() > 0)
+    Ok(result > 0)
 }
 
-pub async fn delete_by_account(db: impl DbExec<'_>, account_id: i64) -> sqlx::Result<()> {
+pub async fn delete_by_account(db: impl DbExec<'_>, account_id: i64) -> crate::db::Result<()> {
     crate::db::query(crate::db::sql!(
         "DELETE FROM savings_interest_config WHERE account_id = ?1"
     ))

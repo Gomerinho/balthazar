@@ -389,7 +389,7 @@ pub struct KnowledgeBase {
 
 impl KnowledgeBase {
     /// Loads every brand and alias row.
-    pub async fn load<'c, E>(db: E) -> Result<KnowledgeBase, sqlx::Error>
+    pub async fn load<'c, E>(db: E) -> Result<KnowledgeBase, crate::db::Error>
     where
         E: crate::db::DbExec<'c> + Copy,
     {
@@ -408,7 +408,9 @@ impl KnowledgeBase {
     }
 
     /// Loads every brand and alias row on an existing connection/transaction handle.
-    pub async fn load_on(conn: &mut crate::db::DbHandle<'_>) -> Result<KnowledgeBase, sqlx::Error> {
+    pub async fn load_on(
+        conn: &mut crate::db::DbHandle<'_>,
+    ) -> Result<KnowledgeBase, crate::db::Error> {
         let brands = crate::db::query_as::<MerchantBrand>(crate::db::sql!(
             "SELECT id, slug, display_name, default_category_slug, color, monogram, logo_domain \
              FROM merchant_brand ORDER BY id"

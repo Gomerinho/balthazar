@@ -87,7 +87,10 @@ const SELECT: &str = "SELECT u.id, u.username, u.password_hash, u.role, u.is_act
     u.token_version, u.activation_token, u.activation_token_expires, u.member_id, m.display_name, m.avatar_color, \
     m.is_managed FROM app_user u JOIN family_member m ON m.id = u.member_id";
 
-pub async fn find_by_id<'e>(db: impl DbExec<'e>, id: i64) -> Result<Option<AppUser>, sqlx::Error> {
+pub async fn find_by_id<'e>(
+    db: impl DbExec<'e>,
+    id: i64,
+) -> Result<Option<AppUser>, crate::db::Error> {
     let sql = format!("{SELECT} WHERE u.id = ?1");
     Ok(crate::db::query_as::<Row>(&sql)
         .bind(id)
@@ -99,7 +102,7 @@ pub async fn find_by_id<'e>(db: impl DbExec<'e>, id: i64) -> Result<Option<AppUs
 pub async fn find_by_username<'e>(
     db: impl DbExec<'e>,
     username: &str,
-) -> Result<Option<AppUser>, sqlx::Error> {
+) -> Result<Option<AppUser>, crate::db::Error> {
     let sql = format!("{SELECT} WHERE u.username = ?1");
     Ok(crate::db::query_as::<Row>(&sql)
         .bind(username)
@@ -111,7 +114,7 @@ pub async fn find_by_username<'e>(
 pub async fn find_by_member_id<'e>(
     db: impl DbExec<'e>,
     member_id: i64,
-) -> Result<Option<AppUser>, sqlx::Error> {
+) -> Result<Option<AppUser>, crate::db::Error> {
     let sql = format!("{SELECT} WHERE u.member_id = ?1");
     Ok(crate::db::query_as::<Row>(&sql)
         .bind(member_id)
@@ -123,7 +126,7 @@ pub async fn find_by_member_id<'e>(
 pub async fn find_by_activation_token<'e>(
     db: impl DbExec<'e>,
     token: &str,
-) -> Result<Option<AppUser>, sqlx::Error> {
+) -> Result<Option<AppUser>, crate::db::Error> {
     let sql = format!("{SELECT} WHERE u.activation_token = ?1");
     Ok(crate::db::query_as::<Row>(&sql)
         .bind(token)
@@ -135,7 +138,7 @@ pub async fn find_by_activation_token<'e>(
 pub async fn exists_by_username<'e>(
     db: impl DbExec<'e>,
     username: &str,
-) -> Result<bool, sqlx::Error> {
+) -> Result<bool, crate::db::Error> {
     crate::db::query_scalar(crate::db::sql!(
         "SELECT EXISTS (SELECT 1 FROM app_user WHERE username = ?1)"
     ))
@@ -144,7 +147,7 @@ pub async fn exists_by_username<'e>(
     .await
 }
 
-pub async fn count<'e>(db: impl DbExec<'e>) -> Result<i64, sqlx::Error> {
+pub async fn count<'e>(db: impl DbExec<'e>) -> Result<i64, crate::db::Error> {
     crate::db::query_scalar(crate::db::sql!("SELECT count(*) FROM app_user"))
         .fetch_one(db)
         .await

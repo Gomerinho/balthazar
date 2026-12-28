@@ -4,7 +4,6 @@
 use std::collections::HashSet;
 use std::sync::LazyLock;
 
-use crate::db::AsDbHandle;
 use crate::db::DbHandle;
 use axum::extract::{RawQuery, State};
 use http::StatusCode;
@@ -28,21 +27,18 @@ pub fn register(routes: &mut Routes) {
         .put("/api/family/sharing", update_settings);
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, crate::db::DbEnum)]
-#[serde(rename_all = "UPPERCASE")]
-#[db(rename_all = "UPPERCASE")]
-pub enum SharingLevel {
-    All,
-    None,
-    Manual,
-}
+crate::db::string_enum!(SharingLevel {
+    All = "ALL",
+    None = "NONE",
+    Manual = "MANUAL",
+});
 
 /// The member's level for a resource type; NONE without a row.
 pub async fn level<'e>(
     db: impl DbExec<'e>,
     member_id: i64,
     resource_type: &str,
-) -> sqlx::Result<SharingLevel> {
+) -> db::Result<SharingLevel> {
     let level: Option<SharingLevel> = db::query_scalar(db::sql!(
         "SELECT sharing_level FROM sharing_settings WHERE member_id = ?1 AND resource_type = ?2"
     ))
@@ -58,7 +54,7 @@ pub async fn shared_ids<'e>(
     db: impl DbExec<'e>,
     member_id: i64,
     resource_type: &str,
-) -> sqlx::Result<Vec<i64>> {
+) -> db::Result<Vec<i64>> {
     db::query_scalar(
         db::sql!("SELECT resource_id FROM shared_resource WHERE owner_member_id = ?1 AND resource_type = ?2 ORDER BY id"),
     )
@@ -73,7 +69,7 @@ pub async fn is_shared<'e>(
     member_id: i64,
     resource_type: &str,
     resource_id: i64,
-) -> sqlx::Result<bool> {
+) -> db::Result<bool> {
     db::query_scalar(
         db::sql!("SELECT EXISTS (SELECT 1 FROM shared_resource WHERE owner_member_id = ?1 AND resource_type = ?2 AND resource_id = ?3)"),
     )

@@ -3,7 +3,6 @@
 
 use std::collections::{HashMap, HashSet};
 
-use crate::db::AsDbHandle;
 use crate::db::{DbExec, DbHandle};
 use chrono::{DateTime, Days, NaiveDate, Utc};
 use rust_decimal::Decimal;
@@ -58,13 +57,13 @@ impl From<SyncError> for Failure {
     }
 }
 
-impl From<sqlx::Error> for Failure {
-    fn from(error: sqlx::Error) -> Self {
+impl From<crate::db::Error> for Failure {
+    fn from(error: crate::db::Error) -> Self {
         Self::Other(format!("database: {error}"))
     }
 }
 
-async fn member_exists(state: &AppState, member_id: i64) -> sqlx::Result<bool> {
+async fn member_exists(state: &AppState, member_id: i64) -> crate::db::Result<bool> {
     crate::db::query_scalar(crate::db::sql!(
         "SELECT EXISTS(SELECT 1 FROM family_member WHERE id = ?1)"
     ))

@@ -58,7 +58,7 @@ deps frontend/node_modules: ## install the frontend packages (after a bun.lock c
 warm: ## clone this machine's last backend build into a new worktree
 	@backend-rs/scripts/target-cache seed
 
-MIGRATIONS := backend-rs/src/db/sqlite/migrations
+MIGRATIONS := backend-rs/src/db/migrations
 new-migration: ## NAME=x, the next SQLite migration, empty
 	@echo "$(NAME)" | grep -Eqx '[a-z][a-z0-9_]*' || { echo "usage: make new-migration NAME=snake_case"; exit 1; }
 	@last=$$(ls $(MIGRATIONS) | sed -nE 's/^V([0-9]+)__.*\.sql$$/\1/p' | sort -n | tail -1); \

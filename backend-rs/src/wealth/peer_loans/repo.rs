@@ -15,7 +15,7 @@ const REPAYMENT_COLUMNS: &str =
 pub async fn find_terms<'e>(
     db: impl DbExec<'e>,
     account_id: i64,
-) -> sqlx::Result<Option<PeerLoanTerms>> {
+) -> crate::db::Result<Option<PeerLoanTerms>> {
     let terms: Option<PeerLoanTerms> = crate::db::query_as::<PeerLoanTerms>(&format!(
         "SELECT {TERMS_COLUMNS} FROM peer_loan_terms WHERE account_id = ?1"
     ))
@@ -25,7 +25,7 @@ pub async fn find_terms<'e>(
     Ok(terms.map(with_column_scale))
 }
 
-/// sqlx decodes a NUMERIC zero without its scale; JDBC keeps the column's (0.000000).
+/// SQLite reads a NUMERIC zero without its scale; JDBC keeps the column's (0.000000).
 fn with_column_scale(mut terms: PeerLoanTerms) -> PeerLoanTerms {
     terms.annual_rate = terms.annual_rate.map(|rate| {
         if rate.is_zero() {
@@ -40,7 +40,7 @@ fn with_column_scale(mut terms: PeerLoanTerms) -> PeerLoanTerms {
 pub async fn lending_transaction_linked<'e>(
     db: impl DbExec<'e>,
     transaction_id: i64,
-) -> sqlx::Result<bool> {
+) -> crate::db::Result<bool> {
     crate::db::query_scalar::<bool>(crate::db::sql!(
         "SELECT EXISTS (SELECT 1 FROM peer_loan_terms WHERE lending_transaction_id = ?1)"
     ))
@@ -54,7 +54,7 @@ pub async fn save_terms<'e>(
     db: impl DbExec<'e>,
     terms: &PeerLoanTerms,
     now: DateTime<Utc>,
-) -> sqlx::Result<i64> {
+) -> crate::db::Result<i64> {
     let sql = if terms.id == 0 {
         "INSERT INTO peer_loan_terms (account_id, counterparty_id, principal, lent_at, expected_back, \
          annual_rate, rate_period, planned_monthly_amount, planned_months, linked_account_id, \
@@ -90,7 +90,7 @@ pub async fn save_terms<'e>(
 pub async fn repayments<'e>(
     db: impl DbExec<'e>,
     account_id: i64,
-) -> sqlx::Result<Vec<PeerLoanRepayment>> {
+) -> crate::db::Result<Vec<PeerLoanRepayment>> {
     crate::db::query_as::<PeerLoanRepayment>(&format!(
         "SELECT {REPAYMENT_COLUMNS} FROM peer_loan_repayment WHERE account_id = ?1 ORDER BY paid_on, id"
     ))
@@ -103,7 +103,7 @@ pub async fn find_repayment<'e>(
     db: impl DbExec<'e>,
     id: i64,
     account_id: i64,
-) -> sqlx::Result<Option<PeerLoanRepayment>> {
+) -> crate::db::Result<Option<PeerLoanRepayment>> {
     crate::db::query_as::<PeerLoanRepayment>(&format!(
         "SELECT {REPAYMENT_COLUMNS} FROM peer_loan_repayment WHERE id = ?1 AND account_id = ?2"
     ))
@@ -116,7 +116,7 @@ pub async fn find_repayment<'e>(
 pub async fn cash_transaction_linked<'e>(
     db: impl DbExec<'e>,
     transaction_id: i64,
-) -> sqlx::Result<bool> {
+) -> crate::db::Result<bool> {
     crate::db::query_scalar::<bool>(crate::db::sql!(
         "SELECT EXISTS (SELECT 1 FROM peer_loan_repayment WHERE cash_transaction_id = ?1)"
     ))
@@ -130,7 +130,7 @@ pub async fn insert_repayment<'e>(
     db: impl DbExec<'e>,
     repayment: &PeerLoanRepayment,
     now: DateTime<Utc>,
-) -> sqlx::Result<i64> {
+) -> crate::db::Result<i64> {
     crate::db::query_scalar::<i64>(
         crate::db::sql!("INSERT INTO peer_loan_repayment (account_id, paid_on, amount, kind, note, cash_transaction_id, \
          cash_leg_owned, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?8) RETURNING id"),
@@ -151,7 +151,7 @@ pub async fn update_repayment<'e>(
     db: impl DbExec<'e>,
     repayment: &PeerLoanRepayment,
     now: DateTime<Utc>,
-) -> sqlx::Result<()> {
+) -> crate::db::Result<()> {
     crate::db::query(crate::db::sql!(
         "UPDATE peer_loan_repayment SET paid_on = ?2, amount = ?3, kind = ?4, note = ?5, \
          cash_transaction_id = ?6, cash_leg_owned = ?7, updated_at = ?8 WHERE id = ?1"
@@ -169,7 +169,7 @@ pub async fn update_repayment<'e>(
     .map(|_| ())
 }
 
-pub async fn delete_repayment<'e>(db: impl DbExec<'e>, id: i64) -> sqlx::Result<()> {
+pub async fn delete_repayment<'e>(db: impl DbExec<'e>, id: i64) -> crate::db::Result<()> {
     crate::db::query(crate::db::sql!(
         "DELETE FROM peer_loan_repayment WHERE id = ?1"
     ))
@@ -188,7 +188,7 @@ pub async fn counterparty_id(
     member_id: i64,
     name: &str,
     now: DateTime<Utc>,
-) -> sqlx::Result<i64> {
+) -> crate::db::Result<i64> {
     let target = name.to_lowercase();
     let rows: Vec<(i64, String)> = crate::db::query_as(crate::db::sql!(
         "SELECT id, name FROM peer_counterparty WHERE member_id = ?1 ORDER BY id"

@@ -70,17 +70,11 @@ fn invalid(message: impl Into<String>) -> ConfigError {
     ConfigError::Invalid(message.into())
 }
 
-/// Target for the embedded SQLite engine.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum SqliteTarget {
-    File(PathBuf),
-    InMemory,
-}
-
-/// Database configuration (`DATABASE_URL` or `SPRING_DATASOURCE_URL`).
+/// Where the database is (`DATABASE_URL` or `SPRING_DATASOURCE_URL`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum DatabaseConfig {
-    Sqlite(SqliteTarget),
+    File(PathBuf),
+    InMemory,
 }
 
 impl DatabaseConfig {
@@ -89,7 +83,6 @@ impl DatabaseConfig {
     /// password.
     pub fn parse(url: &str) -> Result<Self, ConfigError> {
         parse_sqlite_url(url.trim())?
-            .map(Self::Sqlite)
             .ok_or_else(|| {
                 invalid("DATABASE_URL must be a SQLite URL (sqlite:///path/to/picsou.db); no other database is supported")
             })
@@ -104,7 +97,7 @@ fn is_windows_drive_path(path: &str) -> bool {
         && (bytes[2] == b'/' || bytes[2] == b'\\')
 }
 
-fn parse_sqlite_url(raw: &str) -> Result<Option<SqliteTarget>, ConfigError> {
+fn parse_sqlite_url(raw: &str) -> Result<Option<DatabaseConfig>, ConfigError> {
     let rest = if let Some(r) = raw.strip_prefix("jdbc:sqlite:") {
         r
     } else if let Some(r) = raw.strip_prefix("sqlite:") {
@@ -116,7 +109,7 @@ fn parse_sqlite_url(raw: &str) -> Result<Option<SqliteTarget>, ConfigError> {
     // Strip RFC 3986 query (`?...`) and fragment (`#...`) before decoding the file path.
     let without_query_or_frag = rest.split(['?', '#']).next().unwrap_or_default();
     if without_query_or_frag == ":memory:" || without_query_or_frag == "//:memory:" {
-        return Ok(Some(SqliteTarget::InMemory));
+        return Ok(Some(DatabaseConfig::InMemory));
     }
 
     // Handle `sqlite:///abs/path.db`, standard 3-slash Windows URIs `sqlite:///C:/Users/...`,
@@ -156,7 +149,7 @@ fn parse_sqlite_url(raw: &str) -> Result<Option<SqliteTarget>, ConfigError> {
         decoded
     };
 
-    Ok(Some(SqliteTarget::File(PathBuf::from(normalized))))
+    Ok(Some(DatabaseConfig::File(PathBuf::from(normalized))))
 }
 
 #[derive(Debug, Clone)]
@@ -330,10 +323,8 @@ impl Config {
     /// folder. None for an in-memory database.
     pub fn data_dir(&self) -> Option<PathBuf> {
         let dir = match &self.database {
-            DatabaseConfig::Sqlite(SqliteTarget::File(path)) => {
-                path.parent().map(Path::to_path_buf)
-            }
-            DatabaseConfig::Sqlite(SqliteTarget::InMemory) => None,
+            DatabaseConfig::File(path) => path.parent().map(Path::to_path_buf),
+            DatabaseConfig::InMemory => None,
         };
         dir.map(|d| {
             if d.as_os_str().is_empty() {

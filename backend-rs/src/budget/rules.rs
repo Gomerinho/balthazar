@@ -124,7 +124,7 @@ pub async fn insert_rule<'e>(
     db: impl DbExec<'e>,
     rule: &NewRule<'_>,
     now: DateTime<Utc>,
-) -> sqlx::Result<CategorizationRule> {
+) -> crate::db::Result<CategorizationRule> {
     crate::db::query_as::<CategorizationRule>(&format!(
         "INSERT INTO categorization_rule (member_id, match_type, pattern, category_id, priority, source, created_at) \
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7) RETURNING {RULE_COLUMNS}"

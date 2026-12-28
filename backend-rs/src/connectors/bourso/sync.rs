@@ -579,7 +579,7 @@ pub async fn clear_session(state: &AppState, member_id: i64) -> AppResult<bool> 
     Ok(removed)
 }
 
-pub async fn recover_interrupted_syncs(state: &AppState) -> sqlx::Result<u64> {
+pub async fn recover_interrupted_syncs(state: &AppState) -> crate::db::Result<u64> {
     template().recover_interrupted(state).await
 }
 
@@ -1024,7 +1024,7 @@ async fn find_target(
     conn: &mut DbHandle<'_>,
     data: &PreparedAccount,
     member_id: i64,
-) -> sqlx::Result<Option<Option<Account>>> {
+) -> crate::db::Result<Option<Option<Account>>> {
     let verified = is_verified_iban(data.iban.as_deref());
     let mut existing =
         accounts::find_by_external_id_and_member(&mut *conn, &data.external_id, member_id).await?;

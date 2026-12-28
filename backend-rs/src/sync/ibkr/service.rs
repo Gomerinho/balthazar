@@ -1,7 +1,6 @@
 //! IbkrSyncService: stores the encrypted Flex credentials, pulls the open positions and maps
 //! them onto one COMPTE_TITRES account per IBKR account, holdings replaced wholesale.
 
-use crate::db::AsDbHandle;
 use crate::db::DbHandle;
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::sync::{Arc, Mutex, PoisonError};
@@ -961,7 +960,7 @@ async fn fetch_trade_history(
             Option<connection::TradeProgress>,
             Vec<NaiveDate>,
         );
-        let found: sqlx::Result<Found> = async {
+        let found: crate::db::Result<Found> = async {
             let account =
                 accounts::find_by_external_id_and_member(&mut conn, &external_id, member_id)
                     .await?

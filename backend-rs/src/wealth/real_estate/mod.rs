@@ -209,7 +209,7 @@ impl PropertyDetails {
         conn: &mut DbHandle<'_>,
         properties: &[Account],
         readable: &[Account],
-    ) -> sqlx::Result<Self> {
+    ) -> crate::db::Result<Self> {
         let mut details = Self::default();
         if properties.is_empty() {
             return Ok(details);

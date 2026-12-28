@@ -13,7 +13,7 @@ use crate::db::{self, DbExec, DbHandle};
 pub type CashByDay = BTreeMap<NaiveDate, Decimal>;
 
 /// The stored cash of an account, IBKR's own table included; empty when none is known.
-pub async fn of_account<'e>(db: impl DbExec<'e>, account_id: i64) -> sqlx::Result<CashByDay> {
+pub async fn of_account<'e>(db: impl DbExec<'e>, account_id: i64) -> db::Result<CashByDay> {
     let rows: Vec<(NaiveDate, Decimal)> = db::query_as(db::sql!(
         "SELECT date, cash_eur FROM account_cash_history WHERE account_id = ?1 \
          UNION ALL SELECT date, cash_eur FROM ibkr_cash_history WHERE account_id = ?1"
@@ -29,7 +29,7 @@ pub async fn of_account<'e>(db: impl DbExec<'e>, account_id: i64) -> sqlx::Resul
 pub async fn of_accounts<'e>(
     db: impl DbExec<'e>,
     account_ids: &[i64],
-) -> sqlx::Result<HashMap<i64, CashByDay>> {
+) -> db::Result<HashMap<i64, CashByDay>> {
     if account_ids.is_empty() {
         return Ok(HashMap::new());
     }
@@ -82,7 +82,7 @@ pub fn keeping(after: &CashByDay, before: &CashByDay, kept: &[NaiveDate]) -> Cas
 }
 
 /// Stores `read` over the account's days from its first one, as [`merged`] does.
-pub async fn store(conn: &mut DbHandle<'_>, account_id: i64, read: &CashByDay) -> sqlx::Result<()> {
+pub async fn store(conn: &mut DbHandle<'_>, account_id: i64, read: &CashByDay) -> db::Result<()> {
     let Some(first) = read.keys().next() else {
         return Ok(());
     };

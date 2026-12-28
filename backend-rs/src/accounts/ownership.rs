@@ -2,7 +2,6 @@
 
 use std::collections::HashSet;
 
-use crate::db::AsDbHandle;
 use crate::db::DbHandle;
 use axum::extract::State;
 use axum::http::StatusCode;

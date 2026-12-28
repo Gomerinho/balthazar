@@ -118,10 +118,10 @@ impl fmt::Debug for SidecarSession {
 }
 
 impl TryFrom<Row> for SidecarSession {
-    type Error = sqlx::Error;
+    type Error = db::Error;
 
     fn try_from(row: Row) -> Result<Self, Self::Error> {
-        let decode = |e: String| sqlx::Error::Decode(e.into());
+        let decode = |e: String| db::Error::Decode(e.into());
         Ok(Self {
             id: row.id,
             bank: row
@@ -296,7 +296,7 @@ const COLUMNS: &str = "id, bank, member_id, session_state, encrypted_credentials
     last_validated_at, is_active, sync_status, last_sync_started_at, last_sync_completed_at, last_successful_sync_at, last_sync_error, \
     last_sync_life_ambiguous, created_at, updated_at";
 
-fn decode(row: Option<Row>) -> sqlx::Result<Option<SidecarSession>> {
+fn decode(row: Option<Row>) -> db::Result<Option<SidecarSession>> {
     row.map(SidecarSession::try_from).transpose()
 }
 
@@ -304,7 +304,7 @@ pub async fn find<'e>(
     db: impl DbExec<'e>,
     bank: SidecarBank,
     member_id: i64,
-) -> sqlx::Result<Option<SidecarSession>> {
+) -> db::Result<Option<SidecarSession>> {
     let sql = format!("SELECT {COLUMNS} FROM sidecar_session WHERE bank = ?1 AND member_id = ?2");
     decode(
         db::query_as(&sql)
@@ -320,7 +320,7 @@ pub async fn find_by_id<'e>(
     db: impl DbExec<'e>,
     id: i64,
     member_id: i64,
-) -> sqlx::Result<Option<SidecarSession>> {
+) -> db::Result<Option<SidecarSession>> {
     let sql = format!("SELECT {COLUMNS} FROM sidecar_session WHERE id = ?1 AND member_id = ?2");
     decode(
         db::query_as(&sql)
@@ -335,7 +335,7 @@ pub async fn insert<'e>(
     db: impl DbExec<'e>,
     session: &NewSession,
     now: DateTime<Utc>,
-) -> sqlx::Result<SidecarSession> {
+) -> db::Result<SidecarSession> {
     let sql = format!(
         "INSERT INTO sidecar_session (bank, member_id, session_state, encrypted_credentials, unsupported_contracts, \
          region, last_validated_at, is_active, sync_status, last_sync_life_ambiguous, created_at, updated_at) \
@@ -360,7 +360,7 @@ pub async fn save<'e>(
     db: impl DbExec<'e>,
     session: &SidecarSession,
     now: DateTime<Utc>,
-) -> sqlx::Result<()> {
+) -> db::Result<()> {
     db::query(
         db::sql!("UPDATE sidecar_session SET session_state = ?2, encrypted_credentials = ?3, unsupported_contracts = ?4, \
          last_validated_at = ?5, is_active = ?6, sync_status = ?7, last_sync_started_at = ?8, \
@@ -386,7 +386,7 @@ pub async fn save<'e>(
     Ok(())
 }
 
-pub async fn delete<'e>(db: impl DbExec<'e>, id: i64) -> sqlx::Result<()> {
+pub async fn delete<'e>(db: impl DbExec<'e>, id: i64) -> db::Result<()> {
     db::query(db::sql!("DELETE FROM sidecar_session WHERE id = ?1"))
         .bind(id)
         .execute(db)
@@ -399,7 +399,7 @@ pub async fn delete_of_member<'e>(
     db: impl DbExec<'e>,
     bank: SidecarBank,
     member_id: i64,
-) -> sqlx::Result<bool> {
+) -> db::Result<bool> {
     let deleted = db::query(db::sql!(
         "DELETE FROM sidecar_session WHERE bank = ?1 AND member_id = ?2"
     ))
@@ -407,7 +407,7 @@ pub async fn delete_of_member<'e>(
     .bind(member_id)
     .execute(db)
     .await?;
-    Ok(deleted.rows_affected() > 0)
+    Ok(deleted > 0)
 }
 
 /// markInterruptedSyncsFailed: every QUEUED or RUNNING row of the bank becomes an INTERNAL_ERROR
@@ -416,16 +416,15 @@ pub async fn mark_interrupted_failed<'e>(
     db: impl DbExec<'e>,
     bank: SidecarBank,
     completed_at: DateTime<Utc>,
-) -> sqlx::Result<u64> {
-    Ok(db::query(
+) -> db::Result<u64> {
+    db::query(
         db::sql!("UPDATE sidecar_session SET sync_status = 'FAILED', last_sync_completed_at = ?2, \
          last_sync_error = 'INTERNAL_ERROR' WHERE bank = ?1 AND sync_status IN ('QUEUED', 'RUNNING')"),
     )
     .bind(bank.as_str())
     .bind(completed_at)
     .execute(db)
-    .await?
-    .rows_affected())
+    .await
 }
 
 /// markInterruptedSyncsFailedBefore: only rows not touched since `stale_before`, since a live job
@@ -435,8 +434,8 @@ pub async fn mark_interrupted_failed_before<'e>(
     bank: SidecarBank,
     completed_at: DateTime<Utc>,
     stale_before: DateTime<Utc>,
-) -> sqlx::Result<u64> {
-    Ok(db::query(
+) -> db::Result<u64> {
+    db::query(
         db::sql!("UPDATE sidecar_session SET sync_status = 'FAILED', last_sync_completed_at = ?2, \
          last_sync_error = 'INTERNAL_ERROR' WHERE bank = ?1 AND sync_status IN ('QUEUED', 'RUNNING') \
          AND updated_at < ?3"),
@@ -445,6 +444,5 @@ pub async fn mark_interrupted_failed_before<'e>(
     .bind(completed_at)
     .bind(stale_before)
     .execute(db)
-    .await?
-    .rows_affected())
+    .await
 }

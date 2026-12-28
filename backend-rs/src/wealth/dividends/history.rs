@@ -9,7 +9,7 @@ use chrono::{DateTime, NaiveDate, Utc};
 use rust_decimal::Decimal;
 
 use crate::AppState;
-use crate::db::{AsDbHandle, DbFromRow, DbHandle};
+use crate::db::{DbFromRow, DbHandle};
 use crate::error::AppResult;
 use crate::ledger::decimal::{HALF_UP, set_scale};
 use crate::ledger::instrument::is_isin;
@@ -410,7 +410,7 @@ async fn write_events(
     keep_future_declared: bool,
     today: NaiveDate,
     now: DateTime<Utc>,
-) -> sqlx::Result<()> {
+) -> crate::db::Result<()> {
     let stored: Vec<(NaiveDate, bool)> = crate::db::query_as::<(NaiveDate, bool)>(crate::db::sql!(
         "SELECT ex_date, declared FROM dividend_event WHERE source_id = ?1"
     ))

@@ -183,8 +183,7 @@ pub async fn delete(
     .bind(auth.user.member_id)
     .bind(state.clock.now())
     .execute(&state.db)
-    .await?
-    .rows_affected();
+    .await?;
     if revoked == 0 {
         return Err(AppError::status(
             StatusCode::NOT_FOUND,

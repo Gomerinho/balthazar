@@ -13,7 +13,6 @@ use serde_with::skip_serializing_none;
 
 use crate::AppState;
 use crate::auth::{password, users};
-use crate::db::AsDbHandle;
 use crate::error::{AppError, AppResult, Problem};
 use crate::http::client_ip::ClientIp;
 use crate::http::json::{Errors, Json, Path, Validate, null_as_false};
@@ -268,8 +267,7 @@ pub(crate) async fn seed_admin_on(
     )
     .bind(settings::SETUP_STATE)
     .execute(&mut *tx)
-    .await?
-    .rows_affected();
+    .await?;
     if claimed == 0 && current == SetupState::PendingAdmin {
         tracing::warn!(
             "Setup: concurrent admin-seeding attempt lost the setup-state CAS (state={current:?})"

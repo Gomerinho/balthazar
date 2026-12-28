@@ -12,7 +12,6 @@ use super::{
     FrozenRates, Purpose, Replay, counted_cash, currency_needs, is_drawn, is_redrawable, securities,
 };
 use crate::AppState;
-use crate::db::AsDbHandle;
 use crate::error::AppResult;
 use crate::ledger::model::{Account, BalanceSnapshot};
 use crate::ledger::snapshots::{self, NewSnapshot};

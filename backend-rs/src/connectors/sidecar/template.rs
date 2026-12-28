@@ -7,7 +7,6 @@ use std::fmt;
 use std::sync::Arc;
 use std::time::Duration;
 
-use crate::db::AsDbHandle;
 use crate::db::DbHandle;
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
@@ -542,7 +541,7 @@ impl<S: SyncStrategy> SyncTemplate<S> {
 
     /// Browser-backed jobs cannot survive a restart: persisted QUEUED/RUNNING states become a
     /// retryable failure instead of leaving the UI polling forever.
-    pub async fn recover_interrupted(&self, state: &AppState) -> sqlx::Result<u64> {
+    pub async fn recover_interrupted(&self, state: &AppState) -> crate::db::Result<u64> {
         let recovered =
             session::mark_interrupted_failed(&state.db, self.bank, state.clock.now()).await?;
         if recovered > 0 {

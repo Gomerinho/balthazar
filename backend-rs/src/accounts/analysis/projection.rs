@@ -175,7 +175,7 @@ pub async fn project(
     member_id: i64,
     requested_years: i64,
     today: NaiveDate,
-) -> sqlx::Result<ProjectionResponse> {
+) -> db::Result<ProjectionResponse> {
     let years = requested_years.clamp(MIN_YEARS, MAX_YEARS);
     let mut mix = [Decimal::ZERO; 5];
     mix[index(WealthTier::SafetyNet)] = pyramid.safety_net.value_eur;
@@ -220,7 +220,7 @@ fn index(tier: WealthTier) -> usize {
 
 /// The member's recurring plans, each resolved to the tier its account feeds and weighted by
 /// the member's share of that account.
-async fn plans_for(conn: &mut DbHandle<'_>, member_id: i64) -> sqlx::Result<Vec<Plan>> {
+async fn plans_for(conn: &mut DbHandle<'_>, member_id: i64) -> db::Result<Vec<Plan>> {
     type GoalRow = (
         i64,
         Decimal,

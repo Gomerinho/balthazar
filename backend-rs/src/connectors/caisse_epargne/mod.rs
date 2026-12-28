@@ -126,6 +126,6 @@ async fn clear(State(state): State<AppState>, auth: Auth) -> AppResult<Response>
 }
 
 /// Turns this bank's persisted in-flight syncs into retryable failures at startup.
-pub async fn recover_interrupted_syncs(state: &AppState) -> sqlx::Result<u64> {
+pub async fn recover_interrupted_syncs(state: &AppState) -> crate::db::Result<u64> {
     bpce::recover_interrupted(state, &BANK).await
 }

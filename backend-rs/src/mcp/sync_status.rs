@@ -42,7 +42,11 @@ pub async fn describe(state: &AppState, member_id: i64) -> String {
     lines.join("\n")
 }
 
-fn push_reader(lines: &mut Vec<String>, source: &str, result: Result<Vec<String>, sqlx::Error>) {
+fn push_reader(
+    lines: &mut Vec<String>,
+    source: &str,
+    result: Result<Vec<String>, crate::db::Error>,
+) {
     match result {
         Ok(produced) if produced.is_empty() => {
             lines.push(line(source, "NOT_CONNECTED", None, false, None));
@@ -61,7 +65,7 @@ fn push_reader(lines: &mut Vec<String>, source: &str, result: Result<Vec<String>
     }
 }
 
-async fn revolut(state: &AppState, member_id: i64) -> Result<Vec<String>, sqlx::Error> {
+async fn revolut(state: &AppState, member_id: i64) -> Result<Vec<String>, crate::db::Error> {
     let row: Option<(Option<DateTime<Utc>>,)> = crate::db::query_as(crate::db::sql!(
         "SELECT last_synced_at FROM revolut_session WHERE member_id = ?1 ORDER BY id LIMIT 1"
     ))
@@ -89,7 +93,7 @@ type RequisitionRow = (
 );
 type BrokerSessionRow = (bool, String, Option<DateTime<Utc>>, Option<String>);
 
-async fn banking(state: &AppState, member_id: i64) -> Result<Vec<String>, sqlx::Error> {
+async fn banking(state: &AppState, member_id: i64) -> Result<Vec<String>, crate::db::Error> {
     let rows: Vec<RequisitionRow> = crate::db::query_as(crate::db::sql!(
         "SELECT institution_name, institution_id, status, error_code, last_synced_at \
              FROM requisition WHERE member_id = ?1 ORDER BY id"
@@ -131,7 +135,7 @@ async fn sidecar_broker(
     state: &AppState,
     bank: SidecarBank,
     member_id: i64,
-) -> Result<Vec<String>, sqlx::Error> {
+) -> Result<Vec<String>, crate::db::Error> {
     let row: Option<BrokerSessionRow> = crate::db::query_as(crate::db::sql!(
         "SELECT is_active, sync_status, last_successful_sync_at, last_sync_error \
          FROM sidecar_session WHERE bank = ?1 AND member_id = ?2"
@@ -152,7 +156,7 @@ async fn sidecar_broker(
     )])
 }
 
-async fn lbp_broker(state: &AppState, member_id: i64) -> Result<Vec<String>, sqlx::Error> {
+async fn lbp_broker(state: &AppState, member_id: i64) -> Result<Vec<String>, crate::db::Error> {
     let row: Option<BrokerSessionRow> = crate::db::query_as(crate::db::sql!(
         "SELECT is_active, sync_status, last_successful_sync_at, last_sync_error \
          FROM lbp_session WHERE member_id = ?1"
@@ -172,7 +176,7 @@ async fn lbp_broker(state: &AppState, member_id: i64) -> Result<Vec<String>, sql
     )])
 }
 
-async fn ibkr(state: &AppState, member_id: i64) -> Result<Vec<String>, sqlx::Error> {
+async fn ibkr(state: &AppState, member_id: i64) -> Result<Vec<String>, crate::db::Error> {
     let row: Option<(String, Option<DateTime<Utc>>)> = crate::db::query_as(crate::db::sql!(
         "SELECT status, last_synced_at FROM ibkr_connection WHERE member_id = ?1"
     ))
@@ -195,7 +199,7 @@ async fn ibkr(state: &AppState, member_id: i64) -> Result<Vec<String>, sqlx::Err
         .collect())
 }
 
-async fn simplefin(state: &AppState, member_id: i64) -> Result<Vec<String>, sqlx::Error> {
+async fn simplefin(state: &AppState, member_id: i64) -> Result<Vec<String>, crate::db::Error> {
     let row: Option<(String, Option<DateTime<Utc>>)> = crate::db::query_as(crate::db::sql!(
         "SELECT status, last_synced_at FROM simplefin_connection WHERE member_id = ?1"
     ))
@@ -215,7 +219,7 @@ async fn simplefin(state: &AppState, member_id: i64) -> Result<Vec<String>, sqlx
         .collect())
 }
 
-async fn wise(state: &AppState, member_id: i64) -> Result<Vec<String>, sqlx::Error> {
+async fn wise(state: &AppState, member_id: i64) -> Result<Vec<String>, crate::db::Error> {
     let row: Option<(String, Option<DateTime<Utc>>)> = crate::db::query_as(crate::db::sql!(
         "SELECT status, last_synced_at FROM wise_connection WHERE member_id = ?1"
     ))
@@ -238,7 +242,7 @@ async fn wise(state: &AppState, member_id: i64) -> Result<Vec<String>, sqlx::Err
         .collect())
 }
 
-async fn yomoni(state: &AppState, member_id: i64) -> Result<Vec<String>, sqlx::Error> {
+async fn yomoni(state: &AppState, member_id: i64) -> Result<Vec<String>, crate::db::Error> {
     let row: Option<(String, Option<DateTime<Utc>>)> = crate::db::query_as(crate::db::sql!(
         "SELECT status, last_synced_at FROM yomoni_connection WHERE member_id = ?1"
     ))
@@ -261,7 +265,7 @@ async fn yomoni(state: &AppState, member_id: i64) -> Result<Vec<String>, sqlx::E
         .collect())
 }
 
-async fn exchanges(state: &AppState, member_id: i64) -> Result<Vec<String>, sqlx::Error> {
+async fn exchanges(state: &AppState, member_id: i64) -> Result<Vec<String>, crate::db::Error> {
     let rows: Vec<(String, String, Option<DateTime<Utc>>)> = crate::db::query_as(crate::db::sql!(
         "SELECT exchange_type, status, last_synced_at FROM crypto_exchange_session \
          WHERE member_id = ?1 ORDER BY id"
@@ -291,7 +295,7 @@ async fn exchanges(state: &AppState, member_id: i64) -> Result<Vec<String>, sqlx
         .collect())
 }
 
-async fn wallets(state: &AppState, member_id: i64) -> Result<Vec<String>, sqlx::Error> {
+async fn wallets(state: &AppState, member_id: i64) -> Result<Vec<String>, crate::db::Error> {
     let rows: Vec<(String, Option<DateTime<Utc>>)> = crate::db::query_as(crate::db::sql!(
         "SELECT chain, last_synced_at FROM wallet_address WHERE member_id = ?1 ORDER BY id"
     ))
@@ -312,7 +316,7 @@ async fn wallets(state: &AppState, member_id: i64) -> Result<Vec<String>, sqlx::
         .collect())
 }
 
-async fn finary(state: &AppState, member_id: i64) -> Result<Vec<String>, sqlx::Error> {
+async fn finary(state: &AppState, member_id: i64) -> Result<Vec<String>, crate::db::Error> {
     let row: Option<(String, Option<DateTime<Utc>>)> = crate::db::query_as(crate::db::sql!(
         "SELECT status, last_synced_at FROM finary_session WHERE member_id = ?1 ORDER BY id LIMIT 1"
     ))
@@ -335,7 +339,7 @@ async fn finary(state: &AppState, member_id: i64) -> Result<Vec<String>, sqlx::E
         .collect())
 }
 
-async fn degiro(state: &AppState, member_id: i64) -> Result<Vec<String>, sqlx::Error> {
+async fn degiro(state: &AppState, member_id: i64) -> Result<Vec<String>, crate::db::Error> {
     let row: Option<(String, Option<DateTime<Utc>>, Option<String>)> =
         crate::db::query_as(crate::db::sql!(
             "SELECT status, last_synced_at, last_error FROM degiro_session WHERE member_id = ?1"

@@ -39,7 +39,7 @@ pub fn base(display_name: &str) -> String {
 }
 
 /// The base, or the base with ".2", ".3", ... when taken; every candidate fits the column.
-pub async fn derive(conn: &mut DbHandle<'_>, display_name: &str) -> sqlx::Result<String> {
+pub async fn derive(conn: &mut DbHandle<'_>, display_name: &str) -> crate::db::Result<String> {
     let base = base(display_name);
     let mut candidate = base.clone();
     let mut n: u64 = 2;

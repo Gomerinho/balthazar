@@ -55,8 +55,8 @@ impl WiseError {
     }
 }
 
-impl From<sqlx::Error> for WiseError {
-    fn from(error: sqlx::Error) -> Self {
+impl From<crate::db::Error> for WiseError {
+    fn from(error: crate::db::Error) -> Self {
         Self::App(error.into())
     }
 }

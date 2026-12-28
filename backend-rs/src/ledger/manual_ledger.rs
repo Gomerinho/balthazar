@@ -189,7 +189,7 @@ pub async fn counted_days(
     conn: &mut DbHandle<'_>,
     account_id: i64,
     zone: Tz,
-) -> sqlx::Result<HashMap<NaiveDate, DateTime<Utc>>> {
+) -> crate::db::Result<HashMap<NaiveDate, DateTime<Utc>>> {
     let stored = snapshots::find_by_account(conn, account_id).await?;
     let counted = stored.into_iter().filter_map(|s| {
         // None on a point a bank gave, which became a statement when its account was taken over.
@@ -383,7 +383,7 @@ pub async fn record_today(
     balance_eur: Decimal,
     today: NaiveDate,
     now: DateTime<Utc>,
-) -> sqlx::Result<usize> {
+) -> crate::db::Result<usize> {
     let typed = |s: &BalanceSnapshot| s.source == SnapshotSource::Manual && s.date == today;
     if stored.iter().any(typed) {
         return Ok(0);

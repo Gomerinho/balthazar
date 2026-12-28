@@ -45,27 +45,11 @@ pub fn register(routes: &mut Routes) {
         .post("/api/recurring/{id}/undo", undo);
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, crate::db::DbEnum)]
-#[db(rename_all = "SCREAMING_SNAKE_CASE")]
-#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
-pub enum RecurringStatus {
-    Suggested,
-    Confirmed,
-    Ignored,
-}
-
-impl std::str::FromStr for RecurringStatus {
-    type Err = ();
-
-    fn from_str(value: &str) -> Result<Self, ()> {
-        match value {
-            "SUGGESTED" => Ok(Self::Suggested),
-            "CONFIRMED" => Ok(Self::Confirmed),
-            "IGNORED" => Ok(Self::Ignored),
-            _ => Err(()),
-        }
-    }
-}
+crate::db::string_enum!(RecurringStatus {
+    Suggested = "SUGGESTED",
+    Confirmed = "CONFIRMED",
+    Ignored = "IGNORED",
+});
 
 /// RecurringCadence.next: one period later, calendar-aware for months and years.
 pub fn next(cadence: RecurringCadence, from: NaiveDate) -> NaiveDate {
@@ -134,7 +118,7 @@ pub async fn series_of_member<'e>(
     db: impl DbExec<'e>,
     member_id: i64,
     status: Option<RecurringStatus>,
-) -> sqlx::Result<Vec<Series>> {
+) -> crate::db::Result<Vec<Series>> {
     crate::db::query_as::<Series>(&format!(
         "{SELECT} WHERE s.member_id = ?1 AND (?2 IS NULL OR s.status = ?2) AND {COUNTED} ORDER BY s.next_due_date ASC NULLS LAST"
     ))
@@ -152,7 +136,7 @@ pub async fn series_of_member<'e>(
 pub async fn find_by_label<'e>(
     db: impl DbExec<'e>,
     member_id: i64,
-) -> sqlx::Result<HashMap<String, Series>> {
+) -> crate::db::Result<HashMap<String, Series>> {
     let rows: Vec<Series> =
         crate::db::query_as::<Series>(&format!("{SELECT} WHERE s.member_id = ?1 ORDER BY s.id"))
             .bind(member_id)
@@ -212,7 +196,7 @@ async fn find_series<'e>(db: impl DbExec<'e>, id: i64, member_id: i64) -> AppRes
 
 /// Lets the detection bring the series up to date again: a payment came that the member's edit did not
 /// know.
-pub async fn end_edit<'e>(db: impl DbExec<'e>, id: i64) -> sqlx::Result<()> {
+pub async fn end_edit<'e>(db: impl DbExec<'e>, id: i64) -> crate::db::Result<()> {
     crate::db::query(crate::db::sql!(
         "UPDATE recurring_series SET edited = FALSE WHERE id = ?1"
     ))
@@ -228,7 +212,7 @@ pub async fn save<'e>(
     member_id: i64,
     s: &Series,
     now: DateTime<Utc>,
-) -> sqlx::Result<i64> {
+) -> crate::db::Result<i64> {
     let sql = if s.id == 0 {
         "INSERT INTO recurring_series (member_id, label, counterparty, expected_amount, cadence, next_due_date, \
          last_seen_date, category_id, status, confidence, amount_min, amount_max, is_variable, previous_amount, \
@@ -805,7 +789,7 @@ pub async fn delete(
     .bind(auth.member_id)
     .execute(&state.db)
     .await?;
-    if deleted.rows_affected() == 0 {
+    if deleted == 0 {
         return Err(series_not_found());
     }
     Ok(StatusCode::NO_CONTENT)

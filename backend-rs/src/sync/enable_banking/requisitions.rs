@@ -6,15 +6,12 @@ use serde::Serialize;
 use crate::db::{self, DbExec, DbFromRow};
 use crate::error::AppError;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, crate::db::DbEnum)]
-#[db(rename_all = "SCREAMING_SNAKE_CASE")]
-#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
-pub enum RequisitionStatus {
-    Created,
-    Linked,
-    Expired,
-    Failed,
-}
+crate::db::string_enum!(RequisitionStatus {
+    Created = "CREATED",
+    Linked = "LINKED",
+    Expired = "EXPIRED",
+    Failed = "FAILED",
+});
 
 /// The row, and the JSON GET /api/sync/status lists (member and oauth_state are @JsonIgnore).
 #[serde_with::skip_serializing_none]
@@ -63,7 +60,7 @@ pub fn not_found() -> AppError {
 pub async fn find_all_by_member<'e>(
     db: impl DbExec<'e>,
     member_id: i64,
-) -> sqlx::Result<Vec<Requisition>> {
+) -> db::Result<Vec<Requisition>> {
     db::query_as(&format!(
         "SELECT {COLUMNS} FROM requisition WHERE member_id = ?1 ORDER BY updated_at ASC, id ASC"
     ))
@@ -76,7 +73,7 @@ pub async fn find_by_id_and_member<'e>(
     db: impl DbExec<'e>,
     id: i64,
     member_id: i64,
-) -> sqlx::Result<Option<Requisition>> {
+) -> db::Result<Option<Requisition>> {
     db::query_as(&format!(
         "SELECT {COLUMNS} FROM requisition WHERE id = ?1 AND member_id = ?2"
     ))
@@ -91,7 +88,7 @@ pub async fn find_by_status_and_member<'e>(
     db: impl DbExec<'e>,
     status: RequisitionStatus,
     member_id: i64,
-) -> sqlx::Result<Vec<Requisition>> {
+) -> db::Result<Vec<Requisition>> {
     db::query_as(&format!(
         "SELECT {COLUMNS} FROM requisition WHERE status = ?1 AND member_id = ?2 \
          ORDER BY created_at DESC, id DESC"
@@ -112,7 +109,7 @@ pub async fn find_retryable_failed_by_member<'e>(
     db: impl DbExec<'e>,
     member_id: i64,
     failed_before: DateTime<Utc>,
-) -> sqlx::Result<Vec<Requisition>> {
+) -> db::Result<Vec<Requisition>> {
     db::query_as(&format!(
         "SELECT {COLUMNS} FROM requisition WHERE status = 'FAILED' AND member_id = ?1 \
          AND (error_code IS NULL OR error_code <> ?2) AND updated_at < ?3 \
@@ -130,7 +127,7 @@ pub async fn find_by_status_member_and_institution<'e>(
     status: RequisitionStatus,
     member_id: i64,
     institution_id: &str,
-) -> sqlx::Result<Vec<Requisition>> {
+) -> db::Result<Vec<Requisition>> {
     db::query_as(&format!(
         "SELECT {COLUMNS} FROM requisition WHERE status = ?1 AND member_id = ?2 AND institution_id = ?3 \
          ORDER BY created_at DESC, id DESC"
@@ -147,7 +144,7 @@ pub async fn find_by_status_member_and_institution<'e>(
 pub async fn find_by_oauth_state<'e>(
     db: impl DbExec<'e>,
     oauth_state: &str,
-) -> sqlx::Result<Option<Requisition>> {
+) -> db::Result<Option<Requisition>> {
     db::query_as(&format!(
         "SELECT {COLUMNS} FROM requisition WHERE oauth_state = ?1"
     ))
@@ -160,7 +157,7 @@ pub async fn insert<'e>(
     db: impl DbExec<'e>,
     new: &NewRequisition<'_>,
     now: DateTime<Utc>,
-) -> sqlx::Result<Requisition> {
+) -> db::Result<Requisition> {
     db::query_as(&format!(
         "INSERT INTO requisition (member_id, requisition_id, institution_id, institution_name, logo_url, status, \
          auth_link, oauth_state, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, 'CREATED', ?6, ?7, ?8, ?8) \
@@ -179,11 +176,7 @@ pub async fn insert<'e>(
 }
 
 /// Writes every mutable column back (JPA save of a loaded entity).
-pub async fn save<'e>(
-    db: impl DbExec<'e>,
-    r: &Requisition,
-    now: DateTime<Utc>,
-) -> sqlx::Result<()> {
+pub async fn save<'e>(db: impl DbExec<'e>, r: &Requisition, now: DateTime<Utc>) -> db::Result<()> {
     db::query(
         db::sql!("UPDATE requisition SET requisition_id = ?2, institution_id = ?3, institution_name = ?4, logo_url = ?5, \
          logo_backfill_attempted_at = ?6, status = ?7, error_code = ?8, auth_link = ?9, oauth_state = ?10, \
@@ -206,7 +199,7 @@ pub async fn save<'e>(
     Ok(())
 }
 
-pub async fn delete<'e>(db: impl DbExec<'e>, id: i64) -> sqlx::Result<()> {
+pub async fn delete<'e>(db: impl DbExec<'e>, id: i64) -> db::Result<()> {
     db::query(db::sql!("DELETE FROM requisition WHERE id = ?1"))
         .bind(id)
         .execute(db)
@@ -233,7 +226,7 @@ pub async fn checkpoint_session<'e>(
     .bind(now)
     .execute(db)
     .await?;
-    if updated.rows_affected() == 0 {
+    if updated == 0 {
         return Err(not_found());
     }
     Ok(())
@@ -256,7 +249,7 @@ pub async fn mark_failed<'e>(
     .bind(now)
     .execute(db)
     .await?;
-    if updated.rows_affected() == 0 {
+    if updated == 0 {
         return Err(not_found());
     }
     Ok(())

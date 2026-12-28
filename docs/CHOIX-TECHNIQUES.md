@@ -38,21 +38,20 @@
 | shadcn et ses 25 composants, `radix-ui`, `cva`, `input-otp`, `tw-animate-css` | 17 n'étaient plus appelés, les 7 autres sont passés à Astryx |
 | `@sentry/react`, `tower`, `crc32fast`, `fancy-regex` | Plus aucun usage |
 | Traducteur PostgreSQL → SQLite, verrous de ligne, `schema.tsv`, `migrations.py` | Le SQL s'écrit pour SQLite. La compilation trouve les migrations et vérifie les requêtes |
+| `sqlx` et la couche qui l'imitait | `rusqlite` seul, avec une fine couche asynchrone : les requêtes gardent leur forme, vérifiée à la compilation |
 | Connexion unique (SSO) et sa réauthentification | Tu te connectes avec un mot de passe |
 | Fragments de changelog, modèles de tickets, index de documentation | Utiles à plusieurs, pas seul |
 
 ## Ce qui reste à changer, dans l'ordre
 
-1. **Remplacer la couche qui imite `sqlx`** (`db/query.rs`, `row.rs`, `args.rs`) par `rusqlite` seul. Le SQL est
-   déjà celui de SQLite ; il reste l'enveloppe et le type d'erreur de `sqlx`.
-2. **Finir l'interface.** Il reste un dialogue Radix (la connexion à distance d'AMEX et Revolut), à remplacer avec
+1. **Finir l'interface.** Il reste un dialogue Radix (la connexion à distance d'AMEX et Revolut), à remplacer avec
    un vrai compte sous la main.
-3. **Découper la crate.** Un seul bloc fixe le temps de compilation : environ 8 s après une modification, et
+2. **Découper la crate.** Un seul bloc fixe le temps de compilation : environ 8 s après une modification, et
    plus d'une minute à froid.
-4. **Réduire Python.** D'abord un vérificateur de types, puis passer en Rust les banques qui n'ont plus besoin
+3. **Réduire Python.** D'abord un vérificateur de types, puis passer en Rust les banques qui n'ont plus besoin
    d'un navigateur. Chaque passage se vérifie avec un vrai compte, une banque à la fois.
-5. **Alléger ce qui sert un foyer** (membres, partage, invitations), si l'usage reste individuel.
-6. **Mettre à jour** `reqwest` 0.13, `rusqlite` 0.44, `quick-xml` 0.43, Astryx 0.7.36. Camoufox 0.5 demande un essai
+4. **Alléger ce qui sert un foyer** (membres, partage, invitations), si l'usage reste individuel.
+5. **Mettre à jour** `reqwest` 0.13, `rusqlite` 0.44, `quick-xml` 0.43, Astryx 0.7.36. Camoufox 0.5 demande un essai
    sur BNP, Bricks et La Première Brique.
 
 ## Gardé après examen

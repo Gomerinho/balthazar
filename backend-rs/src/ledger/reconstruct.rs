@@ -6,7 +6,7 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
-use crate::db::{AsDbHandle, DbHandle};
+use crate::db::DbHandle;
 use chrono::{DateTime, Days, NaiveDate, Utc};
 use chrono_tz::Tz;
 use http::StatusCode;
@@ -873,7 +873,7 @@ async fn currency_needs(
     conn: &mut DbHandle<'_>,
     member_id: i64,
     account_ids: Option<&[i64]>,
-) -> sqlx::Result<PriceNeeds> {
+) -> crate::db::Result<PriceNeeds> {
     // Only account types the sweep can actually reconstruct: an excluded account must not add
     // provider work to the FX prefetch.
     let eligible_types: Vec<String> = AccountType::ALL
@@ -2473,7 +2473,7 @@ async fn manual_dates(
     account_id: i64,
     from: NaiveDate,
     to: NaiveDate,
-) -> sqlx::Result<HashSet<NaiveDate>> {
+) -> crate::db::Result<HashSet<NaiveDate>> {
     Ok(
         snapshots::find_by_account_between(conn, account_id, from, to)
             .await?
@@ -2560,7 +2560,7 @@ async fn existing_dates(
     account_id: i64,
     from: NaiveDate,
     to: NaiveDate,
-) -> sqlx::Result<HashSet<NaiveDate>> {
+) -> crate::db::Result<HashSet<NaiveDate>> {
     Ok(
         snapshots::find_by_account_between(conn, account_id, from, to)
             .await?

@@ -111,7 +111,7 @@ pub async fn holdings_of(
     crypto_logos: &dyn crate::accounts::positions::CryptoLogoRead,
     account: &Account,
     today: NaiveDate,
-) -> sqlx::Result<Vec<HoldingResponse>> {
+) -> db::Result<Vec<HoldingResponse>> {
     let lines = by_price_desc(&mut *conn, account.id).await?;
     let quotes = valuation::quotes_for(prices, account, &lines, today).await;
     let logos = logos_for(&mut *conn, crypto_logos, account, &lines).await?;
@@ -282,7 +282,7 @@ pub async fn owned_holdings_batch(
 
 /// By price, highest first, unpriced lines before them, then by ticker. Sorted in Rust: SQLite
 /// stores amounts as text and would order them as such.
-async fn by_price_desc(db: impl DbExec<'_>, account_id: i64) -> sqlx::Result<Vec<AccountHolding>> {
+async fn by_price_desc(db: impl DbExec<'_>, account_id: i64) -> db::Result<Vec<AccountHolding>> {
     let mut rows: Vec<AccountHolding> = db::query_as(&format!(
         "SELECT {HOLDING_COLUMNS} FROM account_holding h WHERE h.account_id = ?1 \
          ORDER BY h.ticker"
@@ -298,7 +298,7 @@ async fn by_price_desc(db: impl DbExec<'_>, account_id: i64) -> sqlx::Result<Vec
 async fn by_price_desc_for_accounts(
     db: impl DbExec<'_>,
     account_ids: &[i64],
-) -> sqlx::Result<HashMap<i64, Vec<AccountHolding>>> {
+) -> db::Result<HashMap<i64, Vec<AccountHolding>>> {
     if account_ids.is_empty() {
         return Ok(HashMap::new());
     }
@@ -347,7 +347,7 @@ async fn logos_for(
     crypto_logos: &dyn crate::accounts::positions::CryptoLogoRead,
     account: &Account,
     lines: &[AccountHolding],
-) -> sqlx::Result<HashMap<String, LogoUrls>> {
+) -> db::Result<HashMap<String, LogoUrls>> {
     let tickers: BTreeSet<String> = valuation::tickers_of(lines);
     if tickers.is_empty() {
         return Ok(HashMap::new());
@@ -376,7 +376,7 @@ async fn logos_for(
 async fn coin_names(
     db: impl DbExec<'_>,
     tickers: &BTreeSet<String>,
-) -> sqlx::Result<HashMap<String, String>> {
+) -> db::Result<HashMap<String, String>> {
     if tickers.is_empty() {
         return Ok(HashMap::new());
     }
@@ -394,7 +394,7 @@ async fn coin_names_for(
     conn: &mut DbHandle<'_>,
     account: &Account,
     lines: &[AccountHolding],
-) -> sqlx::Result<HashMap<String, String>> {
+) -> db::Result<HashMap<String, String>> {
     if account.account_type != AccountType::Crypto {
         return Ok(HashMap::new());
     }

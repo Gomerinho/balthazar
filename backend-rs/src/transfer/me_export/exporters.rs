@@ -350,29 +350,27 @@ pub const EXPORTERS: [Exporter; 15] = [
     Exporter::Table(&WALLET_ADDRESSES),
 ];
 
-fn decode(row: &DbRow, columns: &[(&str, Kind)]) -> Result<Vec<Cell>, sqlx::Error> {
+fn decode(row: &DbRow, columns: &[(&str, Kind)]) -> Result<Vec<Cell>, crate::db::Error> {
     columns
         .iter()
         .enumerate()
         .map(|(i, (_, kind))| {
             Ok(match kind {
-                Int => row.try_get::<Option<i64>, _>(i)?.map(Cell::Int),
-                Text => row.try_get::<Option<String>, _>(i)?.map(Cell::Text),
-                Bool => row.try_get::<Option<bool>, _>(i)?.map(Cell::Bool),
-                // Read as text: sqlx turns a numeric zero into a Decimal of scale 0, and the
+                Int => row.try_get::<Option<i64>>(i)?.map(Cell::Int),
+                Text => row.try_get::<Option<String>>(i)?.map(Cell::Text),
+                Bool => row.try_get::<Option<bool>>(i)?.map(Cell::Bool),
+                // Read as text: SQLite turns a numeric zero into a Decimal of scale 0, and the
                 // export writes the column's scale (0E-8, 0.00000000) as Java does.
-                Dec => match row.try_get::<Option<String>, _>(i)? {
+                Dec => match row.try_get::<Option<String>>(i)? {
                     Some(s) => Some(Cell::Dec(
                         Decimal::from_str_exact(&s)
-                            .map_err(|e| sqlx::Error::Decode(Box::new(e)))?,
+                            .map_err(|e| crate::db::Error::Decode(Box::new(e)))?,
                     )),
                     None => None,
                 },
-                Date => row
-                    .try_get::<Option<chrono::NaiveDate>, _>(i)?
-                    .map(Cell::Date),
+                Date => row.try_get::<Option<chrono::NaiveDate>>(i)?.map(Cell::Date),
                 Instant => row
-                    .try_get::<Option<chrono::DateTime<chrono::Utc>>, _>(i)?
+                    .try_get::<Option<chrono::DateTime<chrono::Utc>>>(i)?
                     .map(Cell::Instant),
             }
             .unwrap_or(Cell::Null))
@@ -385,7 +383,7 @@ async fn query(
     sql: &str,
     columns: &[(&str, Kind)],
     key: i64,
-) -> Result<Vec<Vec<Cell>>, sqlx::Error> {
+) -> Result<Vec<Vec<Cell>>, crate::db::Error> {
     let rows = crate::db::query(sql)
         .bind(key)
         .fetch_all(&mut *conn)
@@ -394,7 +392,10 @@ async fn query(
 }
 
 /// AccountRepository.findAllByMemberIdOrderByCreatedAtAsc: the live accounts.
-pub async fn account_ids(conn: &mut DbHandle<'_>, member_id: i64) -> Result<Vec<i64>, sqlx::Error> {
+pub async fn account_ids(
+    conn: &mut DbHandle<'_>,
+    member_id: i64,
+) -> Result<Vec<i64>, crate::db::Error> {
     crate::db::query_scalar(crate::db::sql!(
         "SELECT id FROM account WHERE member_id = ?1 AND deleted_at IS NULL ORDER BY created_at, id"
     ))
@@ -408,7 +409,7 @@ pub async fn keys(
     conn: &mut DbHandle<'_>,
     table: &Table,
     who: &Exporting,
-) -> Result<Vec<i64>, sqlx::Error> {
+) -> Result<Vec<i64>, crate::db::Error> {
     Ok(match table.scope {
         Scope::Member => vec![who.member_id],
         Scope::PerAccount => account_ids(conn, who.member_id).await?,
@@ -419,7 +420,7 @@ pub async fn rows(
     conn: &mut DbHandle<'_>,
     table: &Table,
     key: i64,
-) -> Result<Vec<Vec<Cell>>, sqlx::Error> {
+) -> Result<Vec<Vec<Cell>>, crate::db::Error> {
     query(conn, table.sql, table.columns, key).await
 }
 
@@ -452,7 +453,10 @@ const PROFILE_COLUMNS: [(&str, Kind); 11] = [
 ];
 
 /// The user (no password hash, no activation token) and their own member row.
-pub async fn profile(conn: &mut DbHandle<'_>, who: &Exporting) -> Result<Vec<Cell>, sqlx::Error> {
+pub async fn profile(
+    conn: &mut DbHandle<'_>,
+    who: &Exporting,
+) -> Result<Vec<Cell>, crate::db::Error> {
     let mut rows = query(
         conn,
         "SELECT u.id, u.username, u.role, u.is_activated, u.acknowledged_warning, u.created_at, u.updated_at, \
@@ -462,7 +466,7 @@ pub async fn profile(conn: &mut DbHandle<'_>, who: &Exporting) -> Result<Vec<Cel
         who.user_id,
     )
     .await?;
-    rows.pop().ok_or(sqlx::Error::RowNotFound)
+    rows.pop().ok_or(crate::db::Error::RowNotFound)
 }
 
 pub type Named<'a> = Vec<(&'static str, &'a Cell)>;
@@ -504,7 +508,10 @@ pub const GOAL_COLUMNS: [(&str, Kind); 11] = [
     ("updated_at", Instant),
 ];
 
-pub async fn goals(conn: &mut DbHandle<'_>, member_id: i64) -> Result<Vec<Vec<Cell>>, sqlx::Error> {
+pub async fn goals(
+    conn: &mut DbHandle<'_>,
+    member_id: i64,
+) -> Result<Vec<Vec<Cell>>, crate::db::Error> {
     query(
         conn,
         "SELECT id, name, type, target_amount, deadline, monthly_amount, expected_return, \
@@ -519,7 +526,7 @@ pub async fn goals(conn: &mut DbHandle<'_>, member_id: i64) -> Result<Vec<Vec<Ce
 pub async fn goal_account_ids(
     conn: &mut DbHandle<'_>,
     goal_id: i64,
-) -> Result<Vec<i64>, sqlx::Error> {
+) -> Result<Vec<i64>, crate::db::Error> {
     crate::db::query_scalar(crate::db::sql!(
         "SELECT ga.account_id FROM goal_account ga \
          JOIN account a ON a.id = ga.account_id AND a.deleted_at IS NULL \
@@ -569,6 +576,6 @@ pub async fn goal_children(
     conn: &mut DbHandle<'_>,
     child: &GoalChild,
     goal_id: i64,
-) -> Result<Vec<Vec<Cell>>, sqlx::Error> {
+) -> Result<Vec<Vec<Cell>>, crate::db::Error> {
     query(conn, child.sql, child.columns, goal_id).await
 }

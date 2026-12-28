@@ -10,7 +10,7 @@ use rust_decimal::Decimal;
 use unicode_normalization::UnicodeNormalization;
 
 use super::Provider;
-use crate::db::{AsDbHandle, DbExec, DbFromRow, DbHandle};
+use crate::db::{DbExec, DbFromRow, DbHandle};
 use crate::error::{AppError, AppResult};
 use crate::ledger::accounts::{self, NewAccount};
 use crate::ledger::decimal::{HALF_UP, set_scale};
@@ -141,7 +141,7 @@ async fn fund_row(
     fund_code: &str,
     label: Option<&str>,
     now: DateTime<Utc>,
-) -> sqlx::Result<FundRow> {
+) -> crate::db::Result<FundRow> {
     let label = label
         .map(str::trim)
         .filter(|l| !l.is_empty())
@@ -167,7 +167,7 @@ async fn record(
     outcome: Outcome,
     seen_at: Option<DateTime<Utc>>,
     synced_at: DateTime<Utc>,
-) -> sqlx::Result<()> {
+) -> crate::db::Result<()> {
     crate::db::query(
         crate::db::sql!("UPDATE scpi_provider_fund SET last_outcome = ?2, last_seen_at = COALESCE(?3, last_seen_at), \
          last_synced_at = ?4, updated_at = ?4 WHERE id = ?1"),
@@ -240,15 +240,7 @@ pub async fn reconcile(
         record(&mut *conn, row.id, outcome, Some(synced_at), synced_at).await?;
         outcomes.push((fund.fund_code.clone(), outcome));
     }
-    report_missing(
-        &mut conn.as_handle(),
-        member_id,
-        provider,
-        &listed,
-        synced_at,
-        &mut outcomes,
-    )
-    .await?;
+    report_missing(conn, member_id, provider, &listed, synced_at, &mut outcomes).await?;
     Ok(outcomes)
 }
 

@@ -18,7 +18,7 @@ use super::seams::PropertyValuer;
 use super::validation::{Check, ValidJson, ValidateAt};
 use crate::AppState;
 use crate::auth::Auth;
-use crate::db::{self, AsDbHandle, DbExec, DbHandle};
+use crate::db::{self, DbExec, DbHandle};
 use crate::error::{AppError, AppResult};
 use crate::http::json::Path;
 use crate::ledger::model::{AccountType, Debt, ValuationMode};
@@ -287,7 +287,7 @@ async fn save_real_estate(
     db: impl DbExec<'_>,
     m: &RealEstateMetadata,
     at: DateTime<Utc>,
-) -> sqlx::Result<()> {
+) -> db::Result<()> {
     db::query(
         db::sql!("INSERT INTO real_estate_metadata (account_id, member_id, purchase_price, purchase_date, agency_fees, \
          notary_fees, works_cost, property_type, category, description, address, postal_code, city, country, \
@@ -624,7 +624,7 @@ async fn tombstone(
     provider: &str,
     code: Option<&str>,
     at: DateTime<Utc>,
-) -> sqlx::Result<()> {
+) -> db::Result<()> {
     let Some(code) = code.filter(|c| !c.trim().is_empty()) else {
         return Ok(());
     };
@@ -648,7 +648,7 @@ async fn clear_tombstone(
     provider: &str,
     code: &str,
     at: DateTime<Utc>,
-) -> sqlx::Result<()> {
+) -> db::Result<()> {
     if code.trim().is_empty() {
         return Ok(());
     }
@@ -671,7 +671,7 @@ pub async fn detach_scpi_funds(
     account_id: i64,
     member_id: i64,
     at: DateTime<Utc>,
-) -> sqlx::Result<()> {
+) -> db::Result<()> {
     let Some(p) = scpi_position_of(&mut *conn, account_id, member_id).await? else {
         return Ok(());
     };
@@ -717,7 +717,7 @@ async fn relink(
     previous: Option<&str>,
     next: Option<&str>,
     at: DateTime<Utc>,
-) -> sqlx::Result<()> {
+) -> db::Result<()> {
     if let Some(prev) = previous
         && Some(prev) != next
     {
@@ -816,7 +816,7 @@ pub async fn update_scpi(
     Ok(axum::Json(ScpiPositionResponse::from_position(&p, value)))
 }
 
-async fn save_scpi(db: impl DbExec<'_>, p: &ScpiPosition, at: DateTime<Utc>) -> sqlx::Result<()> {
+async fn save_scpi(db: impl DbExec<'_>, p: &ScpiPosition, at: DateTime<Utc>) -> db::Result<()> {
     db::query(
         db::sql!("INSERT INTO scpi_position (account_id, member_id, isin, management_company, share_count, \
          subscription_price_eur, withdrawal_price_eur, dividend_policy, jouissance_date, valuation_status, \

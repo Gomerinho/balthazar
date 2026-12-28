@@ -25,7 +25,7 @@ pub fn is_crypto_withdrawal(tx: &Transaction) -> bool {
 pub async fn position_rows<'e>(
     db: impl crate::db::DbExec<'e>,
     account_id: i64,
-) -> sqlx::Result<Vec<Transaction>> {
+) -> crate::db::Result<Vec<Transaction>> {
     let mut rows = transactions::find_by_account_and_tx_types(
         db,
         account_id,
@@ -109,7 +109,7 @@ pub fn net_positions(trades: &[Transaction]) -> BTreeMap<String, NetPosition> {
         .collect()
 }
 
-async fn delete_holding<'e>(db: impl crate::db::DbExec<'e>, id: i64) -> sqlx::Result<()> {
+async fn delete_holding<'e>(db: impl crate::db::DbExec<'e>, id: i64) -> crate::db::Result<()> {
     crate::db::query(crate::db::sql!("DELETE FROM account_holding WHERE id = ?1"))
         .bind(id)
         .execute(db)
@@ -125,7 +125,7 @@ pub async fn recompute_holdings(
     conn: &mut DbHandle<'_>,
     account_id: i64,
     now: DateTime<Utc>,
-) -> sqlx::Result<()> {
+) -> crate::db::Result<()> {
     let trades = position_rows(&mut *conn, account_id).await?;
     let positions = net_positions(&trades);
     let existing: HashMap<String, _> = holdings::find_by_account(&mut *conn, account_id)

@@ -3,7 +3,6 @@
 
 use std::collections::{BTreeMap, HashMap};
 
-use crate::db::AsDbHandle;
 use crate::db::DbHandle;
 use async_trait::async_trait;
 use chrono::{DateTime, Months, NaiveDate, Utc};
@@ -309,7 +308,7 @@ async fn transactions_window_start(
     state: &AppState,
     member_id: i64,
     today: NaiveDate,
-) -> sqlx::Result<NaiveDate> {
+) -> crate::db::Result<NaiveDate> {
     let member_accounts = accounts::find_all_by_member(&state.db, member_id).await?;
     let of_provider = |a: &&Account| a.provider.as_deref() == Some(PROVIDER);
     // Found by its id: the conversion can change the provider too.
@@ -453,7 +452,7 @@ pub async fn clear_session(state: &AppState, member_id: i64) -> AppResult<bool> 
 }
 
 /// Persisted in-flight syncs cannot survive a restart: they become retryable failures.
-pub async fn recover_interrupted_syncs(state: &AppState) -> sqlx::Result<u64> {
+pub async fn recover_interrupted_syncs(state: &AppState) -> crate::db::Result<u64> {
     template().recover_interrupted(state).await
 }
 

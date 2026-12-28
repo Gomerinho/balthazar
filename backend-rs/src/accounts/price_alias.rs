@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::AppState;
 use crate::auth::Auth;
-use crate::db::{self, AsDbHandle, DbExec, DbFromRow};
+use crate::db::{self, DbExec, DbFromRow};
 use crate::error::{AppError, AppResult};
 use crate::http::json::{Errors, Json, Path, Validate};
 use crate::ledger::access;
@@ -38,7 +38,7 @@ const COLUMNS: &str = "id, ticker, target";
 pub async fn aliases_of<'e>(
     db: impl DbExec<'e>,
     member_id: i64,
-) -> sqlx::Result<HashMap<String, String>> {
+) -> db::Result<HashMap<String, String>> {
     let rows: Vec<PriceAlias> = db::query_as(&format!(
         "SELECT {COLUMNS} FROM price_alias WHERE member_id = ?1 ORDER BY id"
     ))
@@ -56,14 +56,14 @@ pub async fn target_of<'e>(
     db: impl DbExec<'e>,
     member_id: i64,
     ticker: &str,
-) -> sqlx::Result<Option<String>> {
+) -> db::Result<Option<String>> {
     Ok(find(db, member_id, &java_trim(ticker).to_uppercase())
         .await?
         .map(|a| a.target.to_uppercase()))
 }
 
 /// Every instrument some alias follows, upper-cased and deduplicated, for the price backfill.
-pub async fn all_targets<'e>(db: impl DbExec<'e>) -> sqlx::Result<Vec<String>> {
+pub async fn all_targets<'e>(db: impl DbExec<'e>) -> db::Result<Vec<String>> {
     let targets: Vec<String> = db::query_scalar(db::sql!(
         "SELECT DISTINCT target FROM price_alias ORDER BY target"
     ))
@@ -129,7 +129,7 @@ async fn find<'e>(
     db: impl DbExec<'e>,
     member_id: i64,
     ticker: &str,
-) -> sqlx::Result<Option<PriceAlias>> {
+) -> db::Result<Option<PriceAlias>> {
     db::query_as(&format!(
         "SELECT {COLUMNS} FROM price_alias WHERE member_id = ?1 AND ticker = ?2"
     ))
@@ -180,7 +180,7 @@ impl Validate for PriceAliasRequest {
 
 /// Whether the account holds a line under `ticker` (upper-cased): what a co-owner may read the
 /// owner's alias of.
-pub async fn holds<'e>(db: impl DbExec<'e>, account_id: i64, ticker: &str) -> sqlx::Result<bool> {
+pub async fn holds<'e>(db: impl DbExec<'e>, account_id: i64, ticker: &str) -> db::Result<bool> {
     db::query_scalar::<bool>(db::sql!(
         "SELECT EXISTS (SELECT 1 FROM account_holding WHERE account_id = ?1 AND upper(ticker) = ?2)"
     ))

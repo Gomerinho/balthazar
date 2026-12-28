@@ -10,7 +10,7 @@ DATABASE_URL=sqlite:///data/picsou.db JWT_SECRET=... CRYPTO_ENCRYPTION_KEY=... \
   SPA_LOCATION=../frontend/dist ./target/release/picsou
 ```
 
-It reads the environment variables the Java backend read, with the same defaults except `DATABASE_URL`, which is required and must be a `sqlite:` URL (`src/config.rs`; `SPRING_PROFILES_ACTIVE=dev` gives the dev profile's). `PICSOU_SECRETS_DIR` generates and keeps `jwt_secret` and `crypto_key`. At start it applies the pending migrations of `src/db/sqlite/migrations` (embedded at build time), seeds `APP_USERNAME`/`APP_PASSWORD_HASH` when set, then serves until SIGINT or SIGTERM. `LOGGING_FILE_NAME` or `LOGGING_FILE_PATH` adds a rolling log file (10 MB, seven kept); `RUST_LOG` sets levels.
+It reads the environment variables the Java backend read, with the same defaults except `DATABASE_URL`, which is required and must be a `sqlite:` URL (`src/config.rs`; `SPRING_PROFILES_ACTIVE=dev` gives the dev profile's). `PICSOU_SECRETS_DIR` generates and keeps `jwt_secret` and `crypto_key`. At start it applies the pending migrations of `src/db/migrations` (embedded at build time), seeds `APP_USERNAME`/`APP_PASSWORD_HASH` when set, then serves until SIGINT or SIGTERM. `LOGGING_FILE_NAME` or `LOGGING_FILE_PATH` adds a rolling log file (10 MB, seven kept); `RUST_LOG` sets levels.
 
 ## Check
 

@@ -141,7 +141,7 @@ impl InstrumentLogos {
     ///
     /// Every write is one statement after the requests it follows: no transaction is open while
     /// Yahoo is asked.
-    pub async fn resolve_pending(&self) -> sqlx::Result<usize> {
+    pub async fn resolve_pending(&self) -> db::Result<usize> {
         let due = self.due().await?;
         let mut stored = 0;
         let mut parqet_answers = true;
@@ -249,11 +249,11 @@ impl InstrumentLogos {
     ///
     /// A ticker with an ISIN Parqet has not answered for is due again after the same delay,
     /// whatever Yahoo answered.
-    pub async fn due_tickers(&self) -> sqlx::Result<Vec<String>> {
+    pub async fn due_tickers(&self) -> db::Result<Vec<String>> {
         Ok(self.due().await?.into_iter().map(|d| d.ticker).collect())
     }
 
-    async fn due(&self) -> sqlx::Result<Vec<Due>> {
+    async fn due(&self) -> db::Result<Vec<Due>> {
         let in_crypto_accounts =
             upper(holdings::distinct_tickers(&self.db, Some((AccountType::Crypto, false))).await?);
         let mut candidates = upper(holdings::distinct_tickers(&self.db, None).await?);
@@ -501,11 +501,7 @@ impl InstrumentLogos {
     }
 
     /// What was stored stays, with the date of this attempt.
-    async fn keep(
-        &self,
-        ticker: &str,
-        isin_answered_at: Option<DateTime<Utc>>,
-    ) -> sqlx::Result<()> {
+    async fn keep(&self, ticker: &str, isin_answered_at: Option<DateTime<Utc>>) -> db::Result<()> {
         db::query(db::sql!(
             "UPDATE instrument_logo SET attempted_at = ?2, isin_answered_at = ?3 WHERE ticker = ?1"
         ))
@@ -525,7 +521,7 @@ impl InstrumentLogos {
         status: &str,
         mark: Option<&Mark>,
         isin_answered_at: Option<DateTime<Utc>>,
-    ) -> sqlx::Result<()> {
+    ) -> db::Result<()> {
         let now = self.clock.now();
         let dark = mark.and_then(|mark| mark.dark.as_ref());
         db::query(db::sql!(

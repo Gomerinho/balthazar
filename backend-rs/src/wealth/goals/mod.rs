@@ -20,7 +20,7 @@ use self::progress::Ctx;
 use self::repo::{Allocation, Goal, MonthTable, goal_not_found};
 use crate::AppState;
 use crate::auth::Auth;
-use crate::db::{AsDbHandle, DbHandle};
+use crate::db::DbHandle;
 use crate::error::{AppError, AppResult};
 use crate::http::json::{Errors, Json, Lang, Path, read_json};
 use crate::ledger::{accounts, holdings};

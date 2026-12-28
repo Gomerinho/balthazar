@@ -194,7 +194,7 @@ pub async fn recover_interrupted_syncs(state: &AppState) -> anyhow::Result<()> {
     Ok(())
 }
 
-fn recovery_failed(bank: &str, error: sqlx::Error) -> anyhow::Error {
+fn recovery_failed(bank: &str, error: crate::db::Error) -> anyhow::Error {
     tracing::error!("{bank} sync recovery failed; aborting application startup: {error}");
     anyhow::anyhow!("{bank} sync recovery failed: {error}")
 }

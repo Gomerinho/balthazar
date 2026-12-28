@@ -14,7 +14,7 @@ const REPAYMENT_COLUMNS: &str = "r.id, r.account_id, r.paid_on, r.amount, r.kind
 pub async fn debt_of_account<'e>(
     db: impl DbExec<'e>,
     account_id: i64,
-) -> sqlx::Result<Option<Debt>> {
+) -> crate::db::Result<Option<Debt>> {
     crate::db::query_as(&format!(
         "SELECT {DEBT_COLUMNS} FROM debt WHERE account_id = ?1"
     ))
@@ -26,7 +26,7 @@ pub async fn debt_of_account<'e>(
 pub async fn debts_of_accounts<'e>(
     db: impl DbExec<'e>,
     account_ids: &[i64],
-) -> sqlx::Result<Vec<Debt>> {
+) -> crate::db::Result<Vec<Debt>> {
     if account_ids.is_empty() {
         return Ok(Vec::new());
     }
@@ -38,7 +38,10 @@ pub async fn debts_of_accounts<'e>(
     .await
 }
 
-pub async fn debts_of_member<'e>(db: impl DbExec<'e>, member_id: i64) -> sqlx::Result<Vec<Debt>> {
+pub async fn debts_of_member<'e>(
+    db: impl DbExec<'e>,
+    member_id: i64,
+) -> crate::db::Result<Vec<Debt>> {
     crate::db::query_as(&format!(
         "SELECT {DEBT_COLUMNS} FROM debt WHERE member_id = ?1 ORDER BY id"
     ))
@@ -48,7 +51,10 @@ pub async fn debts_of_member<'e>(db: impl DbExec<'e>, member_id: i64) -> sqlx::R
 }
 
 /// Debts whose repayments are debited from the account.
-pub async fn debts_linked_to<'e>(db: impl DbExec<'e>, account_id: i64) -> sqlx::Result<Vec<Debt>> {
+pub async fn debts_linked_to<'e>(
+    db: impl DbExec<'e>,
+    account_id: i64,
+) -> crate::db::Result<Vec<Debt>> {
     crate::db::query_as(&format!(
         "SELECT {DEBT_COLUMNS} FROM debt WHERE linked_account_id = ?1 ORDER BY id"
     ))
@@ -60,7 +66,7 @@ pub async fn debts_linked_to<'e>(db: impl DbExec<'e>, account_id: i64) -> sqlx::
 pub async fn peer_loan_terms_of_account<'e>(
     db: impl DbExec<'e>,
     account_id: i64,
-) -> sqlx::Result<Option<PeerLoanTerms>> {
+) -> crate::db::Result<Option<PeerLoanTerms>> {
     crate::db::query_as(&format!(
         "SELECT {TERMS_COLUMNS} FROM peer_loan_terms t WHERE t.account_id = ?1"
     ))
@@ -73,7 +79,7 @@ pub async fn peer_loan_terms_of_account<'e>(
 pub async fn peer_loan_terms_of_member<'e>(
     db: impl DbExec<'e>,
     member_id: i64,
-) -> sqlx::Result<Vec<PeerLoanTerms>> {
+) -> crate::db::Result<Vec<PeerLoanTerms>> {
     crate::db::query_as(&format!(
         "SELECT {TERMS_COLUMNS} FROM peer_loan_terms t JOIN account a ON a.id = t.account_id \
          WHERE a.member_id = ?1 AND a.deleted_at IS NULL ORDER BY t.lent_at, t.id"
@@ -87,7 +93,7 @@ pub async fn peer_loan_terms_of_member<'e>(
 pub async fn peer_loan_repayments_of_account<'e>(
     db: impl DbExec<'e>,
     account_id: i64,
-) -> sqlx::Result<Vec<PeerLoanRepayment>> {
+) -> crate::db::Result<Vec<PeerLoanRepayment>> {
     crate::db::query_as(&format!(
         "SELECT {REPAYMENT_COLUMNS} FROM peer_loan_repayment r WHERE r.account_id = ?1 ORDER BY r.paid_on, r.id"
     ))
@@ -99,7 +105,7 @@ pub async fn peer_loan_repayments_of_account<'e>(
 pub async fn peer_loan_terms_of_accounts<'e>(
     db: impl DbExec<'e>,
     account_ids: &[i64],
-) -> sqlx::Result<Vec<PeerLoanTerms>> {
+) -> crate::db::Result<Vec<PeerLoanTerms>> {
     if account_ids.is_empty() {
         return Ok(Vec::new());
     }
@@ -114,7 +120,7 @@ pub async fn peer_loan_terms_of_accounts<'e>(
 pub async fn peer_loan_repayments_of_accounts<'e>(
     db: impl DbExec<'e>,
     account_ids: &[i64],
-) -> sqlx::Result<Vec<PeerLoanRepayment>> {
+) -> crate::db::Result<Vec<PeerLoanRepayment>> {
     if account_ids.is_empty() {
         return Ok(Vec::new());
     }

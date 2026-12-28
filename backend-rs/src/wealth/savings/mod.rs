@@ -238,7 +238,7 @@ pub async fn configure_if_missing(
     db: impl DbExec<'_>,
     account: &Account,
     account_type: AccountType,
-) -> sqlx::Result<bool> {
+) -> crate::db::Result<bool> {
     let (product, rate, ceiling) = match account_type {
         AccountType::LivretA => (
             SavingsProduct::LivretA,

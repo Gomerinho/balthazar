@@ -24,7 +24,7 @@ pub trait AccountResponses: Send + Sync {
         prices: &dyn PriceRead,
         account: &Account,
         today: NaiveDate,
-    ) -> sqlx::Result<Value>;
+    ) -> crate::db::Result<Value>;
 }
 
 /// AccountResponse.from with the live EUR balance. The type-specific sections (real estate,
@@ -39,7 +39,7 @@ impl AccountResponses for LedgerAccountResponses {
         prices: &dyn PriceRead,
         account: &Account,
         today: NaiveDate,
-    ) -> sqlx::Result<Value> {
+    ) -> crate::db::Result<Value> {
         let balance_eur = valuation::live_balance_eur(conn, prices, account, today).await?;
         Ok(
             serde_json::to_value(AccountResponse::from(account, balance_eur))

@@ -15,7 +15,7 @@ use super::repo::{self, Refs};
 use super::rules::{NewRule, insert_rule, rule_matches};
 use crate::AppState;
 use crate::auth::Auth;
-use crate::db::{AsDbHandle, DbFromRow, DbHandle};
+use crate::db::{DbFromRow, DbHandle};
 use crate::error::{AppError, AppResult};
 use crate::http::json::{Errors, Json, Path, Validate};
 use crate::ledger::manual_transactions::{PeerLoanLink, PeerLoanLinkKind, TransactionResponse};

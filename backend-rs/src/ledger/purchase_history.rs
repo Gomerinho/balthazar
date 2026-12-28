@@ -21,7 +21,7 @@ use super::decimal::{HALF_UP, set_scale};
 use super::model::{Account, AccountType, Debt, SnapshotSource};
 use super::prices::{PriceNeeds, PriceRead};
 use super::{liabilities, loans, manual_ledger};
-use crate::db::{AsDbHandle, Db, DbExec, DbHandle};
+use crate::db::{Db, DbExec, DbHandle};
 
 /// The native amounts to carry back for a property: its purchase price on its purchase date.
 pub fn property_points(
@@ -66,7 +66,7 @@ pub async fn refresh(
     account: &Account,
     today: NaiveDate,
     now: DateTime<Utc>,
-) -> sqlx::Result<u64> {
+) -> crate::db::Result<u64> {
     if !matches!(
         account.account_type,
         AccountType::RealEstate | AccountType::Loan
@@ -110,7 +110,7 @@ pub async fn fill_missing(
     account: &Account,
     today: NaiveDate,
     now: DateTime<Utc>,
-) -> sqlx::Result<u64> {
+) -> crate::db::Result<u64> {
     if !matches!(
         account.account_type,
         AccountType::RealEstate | AccountType::Loan
@@ -141,7 +141,7 @@ pub async fn fill_missing(
 pub async fn loans_financing(
     conn: &mut DbHandle<'_>,
     property_id: i64,
-) -> sqlx::Result<Vec<Account>> {
+) -> crate::db::Result<Vec<Account>> {
     let ids: Vec<i64> = crate::db::query_scalar(crate::db::sql!(
         "SELECT account_id FROM debt WHERE linked_account_id = ?1"
     ))
@@ -156,7 +156,10 @@ pub async fn loans_financing(
 
 /// Whether the loan finances a property without a purchase date or price: carried back alone, the
 /// debt would weigh on days the property is missing from.
-async fn financed_property_is_undated(conn: &mut DbHandle<'_>, loan_id: i64) -> sqlx::Result<bool> {
+async fn financed_property_is_undated(
+    conn: &mut DbHandle<'_>,
+    loan_id: i64,
+) -> crate::db::Result<bool> {
     let property: Option<(Option<NaiveDate>, Option<Decimal>)> =
         crate::db::query_as(crate::db::sql!(
             "SELECT m.purchase_date, m.purchase_price FROM debt d \
@@ -184,7 +187,7 @@ async fn rewrite(
     points: &BTreeMap<NaiveDate, Decimal>,
     today: NaiveDate,
     now: DateTime<Utc>,
-) -> sqlx::Result<u64> {
+) -> crate::db::Result<u64> {
     // Any other row (typed, synced, imported, rebuilt or daily) is where the account's own history
     // starts.
     let first: Option<NaiveDate> = crate::db::query_scalar(crate::db::sql!(
@@ -258,7 +261,7 @@ async fn rewrite(
                 .bind(SnapshotSource::Derived)
                 .bind(true);
         }
-        written += query.execute(&mut *conn).await?.rows_affected();
+        written += query.execute(&mut *conn).await?;
     }
     Ok(written)
 }
@@ -274,29 +277,27 @@ fn stored_balance(amount: Decimal, rate: Decimal) -> Option<Decimal> {
 
 /// Deletes the account's carried-back points; a carried-back day the member has typed a statement
 /// over since is theirs, and kept.
-pub async fn forget(conn: &mut DbHandle<'_>, account_id: i64) -> sqlx::Result<u64> {
-    Ok(crate::db::query(crate::db::sql!(
+pub async fn forget(conn: &mut DbHandle<'_>, account_id: i64) -> crate::db::Result<u64> {
+    crate::db::query(crate::db::sql!(
         "DELETE FROM balance_snapshot WHERE account_id = ?1 AND carried_back = ?2 \
          AND source = 'DERIVED'"
     ))
     .bind(account_id)
     .bind(true)
     .execute(&mut *conn)
-    .await?
-    .rows_affected())
+    .await
 }
 
 /// Deletes the carried-back points of accounts that are no longer a property or a loan: a sync sets
 /// its own type back over the member's, and a loan's points would read as cash.
-pub async fn forget_retyped<'e>(db: impl DbExec<'e>) -> sqlx::Result<u64> {
-    Ok(crate::db::query(crate::db::sql!(
+pub async fn forget_retyped<'e>(db: impl DbExec<'e>) -> crate::db::Result<u64> {
+    crate::db::query(crate::db::sql!(
         "DELETE FROM balance_snapshot WHERE carried_back = ?1 AND source = 'DERIVED' \
          AND account_id IN (SELECT id FROM account WHERE type NOT IN ('REAL_ESTATE', 'LOAN'))"
     ))
     .bind(true)
     .execute(db)
-    .await?
-    .rows_affected())
+    .await
 }
 
 /// Whether two stored currencies are the same one: blank reads as EUR, as a rebuild reads it.

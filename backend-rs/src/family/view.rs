@@ -87,7 +87,7 @@ const GOAL_COLUMNS: &str = "id, member_id, name, target_amount";
 async fn shared_by_one(
     conn: &mut DbHandle<'_>,
     owner: i64,
-) -> sqlx::Result<(Vec<Account>, Vec<GoalRow>)> {
+) -> db::Result<(Vec<Account>, Vec<GoalRow>)> {
     let levels: HashMap<_, _> = db::query_as::<(String, SharingLevel)>(db::sql!(
         "SELECT resource_type, sharing_level FROM sharing_settings WHERE member_id = ?1"
     ))
@@ -126,7 +126,7 @@ async fn shared_by_one(
 
 /// MANUAL also permits an explicitly shared hidden account. Match both resource and
 /// owner so stale ids cannot expose another member's data.
-async fn shared_accounts(conn: &mut DbHandle<'_>, owners: &[i64]) -> sqlx::Result<Vec<Account>> {
+async fn shared_accounts(conn: &mut DbHandle<'_>, owners: &[i64]) -> db::Result<Vec<Account>> {
     db::query_as(&format!(
         "SELECT {ACCOUNT_COLUMNS} FROM account a \
          JOIN sharing_settings s ON s.member_id = a.member_id AND s.resource_type = 'ACCOUNT' \
@@ -138,7 +138,7 @@ async fn shared_accounts(conn: &mut DbHandle<'_>, owners: &[i64]) -> sqlx::Resul
     )).bind(owners).fetch_all(conn).await
 }
 
-async fn shared_goals(conn: &mut DbHandle<'_>, owners: &[i64]) -> sqlx::Result<Vec<GoalRow>> {
+async fn shared_goals(conn: &mut DbHandle<'_>, owners: &[i64]) -> db::Result<Vec<GoalRow>> {
     db::query_as(
         db::sql!("SELECT g.id, g.member_id, g.name, g.target_amount FROM goal g \
          JOIN sharing_settings s ON s.member_id = g.member_id AND s.resource_type = 'GOAL' \
@@ -153,7 +153,7 @@ async fn shared_goals(conn: &mut DbHandle<'_>, owners: &[i64]) -> sqlx::Result<V
 async fn goal_accounts(
     conn: &mut DbHandle<'_>,
     goal_ids: &[i64],
-) -> sqlx::Result<HashMap<i64, Vec<Account>>> {
+) -> db::Result<HashMap<i64, Vec<Account>>> {
     let links: Vec<(i64, i64)> = db::query_as(
         db::sql!("SELECT goal_id, account_id FROM goal_account WHERE goal_id IN (SELECT value FROM json_each(?1)) ORDER BY goal_id, account_id"),
     )
@@ -185,7 +185,7 @@ async fn contributions_of(
     conn: &mut DbHandle<'_>,
     goal_id: i64,
     all_members: &[FamilyMember],
-) -> sqlx::Result<Vec<ContributionInfo>> {
+) -> db::Result<Vec<ContributionInfo>> {
     Ok(contributions_by_goal(conn, &[goal_id], all_members)
         .await?
         .remove(&goal_id)
@@ -197,7 +197,7 @@ async fn contributions_by_goal(
     conn: &mut DbHandle<'_>,
     goal_ids: &[i64],
     all_members: &[FamilyMember],
-) -> sqlx::Result<HashMap<i64, Vec<ContributionInfo>>> {
+) -> db::Result<HashMap<i64, Vec<ContributionInfo>>> {
     if goal_ids.is_empty() {
         return Ok(HashMap::new());
     }
@@ -236,7 +236,7 @@ async fn signed_live_balances(
     prices: &dyn crate::ledger::prices::PriceRead,
     accounts: &[Account],
     today: chrono::NaiveDate,
-) -> sqlx::Result<HashMap<i64, Decimal>> {
+) -> db::Result<HashMap<i64, Decimal>> {
     let batch = valuation::ValuationBatch::load(conn, accounts).await?;
     valuation::prefetch_batch(prices, accounts, &batch, today).await;
     let mut out = HashMap::with_capacity(accounts.len());
@@ -362,7 +362,7 @@ pub async fn dashboard(
 }
 
 /// Whether the owner shares this goal with the family.
-async fn goal_visible(conn: &mut DbHandle<'_>, goal: &GoalRow) -> sqlx::Result<bool> {
+async fn goal_visible(conn: &mut DbHandle<'_>, goal: &GoalRow) -> db::Result<bool> {
     Ok(
         match sharing::level(&mut *conn, goal.member_id, GOAL).await? {
             SharingLevel::None => false,

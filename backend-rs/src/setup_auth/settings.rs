@@ -17,11 +17,14 @@ pub const ENABLEBANKING_KEY_ID: &str = "enablebanking.key-id";
 pub const ENABLEBANKING_REDIRECT_URI: &str = "enablebanking.redirect-uri";
 pub const BOURSO_AUTH_URL: &str = "bourso-auth.url";
 
-pub async fn read(state: &AppState, key: &str) -> Result<Option<String>, sqlx::Error> {
+pub async fn read(state: &AppState, key: &str) -> Result<Option<String>, crate::db::Error> {
     read_with(&state.db, key).await
 }
 
-pub async fn read_with<'e>(db: impl DbExec<'e>, key: &str) -> Result<Option<String>, sqlx::Error> {
+pub async fn read_with<'e>(
+    db: impl DbExec<'e>,
+    key: &str,
+) -> Result<Option<String>, crate::db::Error> {
     crate::db::query_scalar(crate::db::sql!(
         "SELECT value FROM app_setting WHERE setting_key = ?1"
     ))
@@ -33,7 +36,7 @@ pub async fn read_with<'e>(db: impl DbExec<'e>, key: &str) -> Result<Option<Stri
 pub async fn read_many<'e>(
     db: impl DbExec<'e>,
     keys: &[String],
-) -> Result<HashMap<String, String>, sqlx::Error> {
+) -> Result<HashMap<String, String>, crate::db::Error> {
     if keys.is_empty() {
         return Ok(HashMap::new());
     }
@@ -51,7 +54,7 @@ pub async fn upsert<'e>(
     key: &str,
     value: &str,
     at: DateTime<Utc>,
-) -> Result<(), sqlx::Error> {
+) -> Result<(), crate::db::Error> {
     crate::db::query(
         crate::db::sql!("INSERT INTO app_setting (setting_key, value, created_at, updated_at) VALUES (?1, ?2, ?3, ?3) \
          ON CONFLICT (setting_key) DO UPDATE SET value = EXCLUDED.value, updated_at = EXCLUDED.updated_at"),
@@ -137,7 +140,11 @@ pub async fn security_values(state: &AppState) -> Option<SecurityValues> {
 
 /// Writes one of the cached security keys and invalidates the copy, even when the write fails
 /// (it may have committed before the error).
-pub async fn upsert_security(state: &AppState, key: &str, value: &str) -> Result<(), sqlx::Error> {
+pub async fn upsert_security(
+    state: &AppState,
+    key: &str,
+    value: &str,
+) -> Result<(), crate::db::Error> {
     debug_assert!(key == CORS_ALLOWED_ORIGINS || key == SECURE_COOKIES);
     let written = upsert(&state.db, key, value, state.clock.now()).await;
     state.security_settings.invalidate();

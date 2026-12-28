@@ -17,7 +17,7 @@ use super::query::Params;
 use super::validation::{Check, ValidJson, ValidateAt};
 use crate::AppState;
 use crate::auth::Auth;
-use crate::db::{self, AsDbHandle, DbExec, DbHandle};
+use crate::db::{self, DbExec, DbHandle};
 use crate::error::{AppError, AppResult};
 use crate::http::json::{Errors, Json, Path, Validate, null_as_false};
 use crate::ledger::instrument::normalize_isin;
@@ -952,7 +952,7 @@ async fn mark_typed(
     snapshot_id: i64,
     native: Decimal,
     now: DateTime<Utc>,
-) -> sqlx::Result<BalanceSnapshot> {
+) -> db::Result<BalanceSnapshot> {
     snapshots::mark_corrected(&mut *conn, snapshot_id).await?;
     mark_manual(conn, snapshot_id, native, now).await
 }
@@ -962,7 +962,7 @@ async fn mark_manual(
     snapshot_id: i64,
     native: Decimal,
     now: DateTime<Utc>,
-) -> sqlx::Result<BalanceSnapshot> {
+) -> db::Result<BalanceSnapshot> {
     db::query(db::sql!(
         "UPDATE balance_snapshot SET source = 'MANUAL' WHERE id = ?1"
     ))
@@ -983,7 +983,7 @@ async fn update_pocket_wallet_side(
     parent_id: i64,
     pocket_external_id: &str,
     name: &str,
-) -> sqlx::Result<()> {
+) -> db::Result<()> {
     // The raw form of a prefixed id, for wallet-side descriptions that end in the raw id.
     let raw_id = pocket_external_id
         .strip_prefix(crate::ledger::providers::REVOLUT_ID_PREFIX)
@@ -1303,7 +1303,7 @@ pub async fn get_transactions(
 async fn category_names(
     db: impl DbExec<'_>,
     rows: &[crate::ledger::model::Transaction],
-) -> sqlx::Result<HashMap<i64, String>> {
+) -> db::Result<HashMap<i64, String>> {
     // A few categories cover thousands of rows: bind each id once.
     let ids: Vec<i64> = rows
         .iter()
@@ -1327,7 +1327,7 @@ async fn category_names(
 async fn peer_loan_links(
     conn: &mut DbHandle<'_>,
     ids: &[i64],
-) -> sqlx::Result<HashMap<i64, PeerLoanLink>> {
+) -> db::Result<HashMap<i64, PeerLoanLink>> {
     let mut links = HashMap::new();
     if ids.is_empty() {
         return Ok(links);
