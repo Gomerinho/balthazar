@@ -13,12 +13,15 @@ help: ## this list
 dev: ## the app: backend on :8080 with its own SQLite database, Vite on :5173
 	@$(MAKE) --no-print-directory -j2 dev-backend dev-frontend
 
+# Not `cargo run`: the save holds cargo's lock for a moment, and the app must not wait for it.
 # The database is encrypted with a key kept in secrets/: move or delete both together.
 dev-backend: warm
 	@mkdir -p $(DATA)/secrets
-	cd backend-rs && SPRING_PROFILES_ACTIVE=dev \
+	cd backend-rs && cargo build --target-dir target
+	@backend-rs/scripts/target-cache save > /dev/null 2>&1 & \
+	  cd backend-rs && SPRING_PROFILES_ACTIVE=dev \
 	  DATABASE_URL="$${DATABASE_URL:-sqlite://$(DATA)/picsou.db}" \
-	  PICSOU_SECRETS_DIR="$${PICSOU_SECRETS_DIR:-$(DATA)/secrets}" exec cargo run
+	  PICSOU_SECRETS_DIR="$${PICSOU_SECRETS_DIR:-$(DATA)/secrets}" exec target/debug/picsou
 
 dev-frontend: | frontend/node_modules
 	cd frontend && $(BUN) run dev

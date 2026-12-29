@@ -14,7 +14,7 @@ to debug information, and in the tests to bcrypt, PBKDF2, real pauses and replay
 - **No debug information** in dev builds, and **one target folder per checkout**
   (`backend-rs/.cargo/config.toml`).
 - **`scripts/target-cache`** clones the last build copy-on-write into a new worktree, without our
-  own crates' outputs. `make check` saves it.
+  own crates' outputs. `make check` and `make dev` save it.
 - **`scripts/rustc-fast`**, a rustc wrapper, keeps the incremental cache valid under another path
   (constant working directory, relative output folder) and allows two rustc of this crate at once
   on the machine, for memory.
@@ -50,3 +50,23 @@ upstream, so splitting the crate is open again (`docs/CHOIX-TECHNIQUES.md`). Thr
   every `pub` item for an API, so it could not report dead code; it now does.
 - **axum without its default `tower-log`**, which turned on `tracing/log` and doubled the code of each log call.
 - **No `--all-targets`**: there is no test target to check.
+
+## Update of 2026-12-29
+
+The first `cargo build` of a new worktree still compiled the whole crate. The shared cache was saved only by
+`make check`, whose clippy run never fills the build's incremental cache, and each save replaced the cache with
+one worktree's folder: the newest build in it dated from the previous version.
+
+- **`make dev` saves too**, in the background, once the build succeeds. It then starts the binary itself:
+  `cargo run` would wait for the lock the save holds.
+- **A clone takes the newest incremental folder of each crate**, from the worktree or from the shared cache, so
+  a clippy run no longer drops a build, nor the reverse.
+- **Stale incremental folders are left out**: the last two of each crate are kept for builds, two for clippy,
+  none older than 30 days. The compiled dependencies (`build/`) are not pruned; they grow when one changes.
+
+| from the shared cache alone | before | after |
+|---|---|---|
+| first `cargo build` of a new worktree | 142 s | 15 s |
+| the same, with one source file changed | not measured | 29 s |
+| first clippy of a new worktree | 10 s | 10 s |
+| incremental folders in the cache | 31 GB | 4.2 GB, same after each save |
