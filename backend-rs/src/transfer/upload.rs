@@ -15,7 +15,6 @@ pub const MAX_UPLOAD_BYTES: usize = 10 * 1024 * 1024;
 #[derive(Debug, Clone)]
 pub struct Upload {
     pub filename: Option<String>,
-    pub content_type: Option<String>,
     pub bytes: Bytes,
 }
 
@@ -105,7 +104,6 @@ impl<S: Send + Sync> FromRequest<S> for MultipartForm {
             };
             let name = field.name().unwrap_or_default().to_owned();
             let filename = field.file_name().map(str::to_owned);
-            let part_type = field.content_type().map(str::to_owned);
             let bytes = field.bytes().await.map_err(|e| {
                 if e.status() == StatusCode::PAYLOAD_TOO_LARGE {
                     too_large()
@@ -121,7 +119,6 @@ impl<S: Send + Sync> FromRequest<S> for MultipartForm {
                 Some(filename) => {
                     form.files.entry(name).or_insert(Upload {
                         filename: Some(filename),
-                        content_type: part_type,
                         bytes,
                     });
                 }

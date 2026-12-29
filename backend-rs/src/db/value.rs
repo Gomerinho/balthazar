@@ -290,6 +290,7 @@ macro_rules! string_enum {
         }
 
         impl $name {
+            #[allow(dead_code, reason = "not every enum has its values listed")]
             pub const ALL: &'static [$name] = &[$($name::$variant),+];
 
             pub fn as_str(self) -> &'static str {

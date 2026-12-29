@@ -7,11 +7,6 @@ use crate::config::{DatabaseConfig, Env};
 use crate::db::Db;
 use crate::db::archive::{self, ArchiveError, ExportSource, ImportTarget};
 
-/// Runs `migrate` or `verify` against the configured database; returns the exit code.
-pub async fn run(command: &str, env: &Env) -> i32 {
-    run_with_args(command, &[], env).await
-}
-
 /// Runs `migrate`, `verify`, `export-archive <out>`, or `import-archive <in> [--replace]` against
 /// the same database the server reads (`DATABASE_URL` or `SPRING_DATASOURCE_URL`); returns the
 /// exit code.

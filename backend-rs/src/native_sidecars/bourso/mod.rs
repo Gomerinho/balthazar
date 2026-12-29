@@ -32,9 +32,7 @@ use self::html::html_unescape;
 use self::virtual_pad::{encode_password, extract_challenge, parse_virtual_pad};
 use crate::clock::{Clock, SystemClock};
 use crate::native_sidecars::common;
-use crate::native_sidecars::{
-    NativeCallResult, NativeError, NativeResponse, method_not_allowed, not_found,
-};
+use crate::native_sidecars::{NativeError, NativeResponse, method_not_allowed, not_found};
 
 pub const DEFAULT_BASE_URL: &str = "https://clients.boursobank.com";
 pub const DEFAULT_COOKIE_DOMAIN: &str = ".boursobank.com";
@@ -145,21 +143,7 @@ impl Default for BoursoConfig {
     }
 }
 
-impl BoursoConfig {
-    /// Build a test configuration pointing at a custom base URL (e.g. a `wiremock::MockServer`).
-    pub fn with_base_url(base_url: impl Into<String>) -> Self {
-        let base_url = base_url.into().trim_end_matches('/').to_owned();
-        let bootstrap_cookie_domain = Url::parse(&base_url)
-            .ok()
-            .and_then(|u| u.host_str().map(str::to_owned))
-            .unwrap_or_else(|| DEFAULT_COOKIE_DOMAIN.to_owned());
-        Self {
-            base_url,
-            bootstrap_cookie_domain,
-            ..Self::default()
-        }
-    }
-}
+impl BoursoConfig {}
 
 // ─── Wire contract types ────────────────────────────────────────────────────
 
@@ -847,21 +831,12 @@ impl NativeBourso {
         Self::with_config(BoursoConfig::default())
     }
 
-    pub fn with_base_url(base_url: impl Into<String>) -> Self {
-        Self::with_config(BoursoConfig::with_base_url(base_url))
-    }
-
     pub fn with_config(config: BoursoConfig) -> Self {
         Self {
             config,
             pending: Arc::new(Mutex::new(PendingMap::default())),
             qr_codes: QrCodes::default(),
         }
-    }
-
-    /// Number of parked MFA login attempts (for lifecycle tests & observability).
-    pub async fn pending_len(&self) -> usize {
-        self.pending.lock().await.states.len()
     }
 
     /// Reclaim expired parked login attempts.
@@ -871,19 +846,6 @@ impl NativeBourso {
         guard
             .states
             .retain(|_, state| state.created_at.elapsed() < ttl);
-    }
-
-    /// Drop every parked login attempt (shutdown cleanup).
-    pub async fn close_all_pending(&self) {
-        self.pending.lock().await.states.clear();
-    }
-
-    /// Main dispatch entry point returning `Result<Value, (StatusCode, String)>`.
-    pub async fn call(&self, method: Method, path: &str, body: Option<Value>) -> NativeCallResult {
-        self.call_raw(method, path, body)
-            .await
-            .map(|resp| resp.body)
-            .map_err(NativeError::into_tuple)
     }
 
     /// Structured dispatch entry point returning `Result<NativeResponse, NativeError>`.
@@ -1646,20 +1608,6 @@ impl NativeBourso {
             .await
             .map_err(|_| "IBAN body read failed".to_owned())?;
         Ok(parse_iban_page(&text))
-    }
-
-    pub async fn fetch_operations_for_href(
-        &self,
-        session_state: &str,
-        account_href: &str,
-        today: Option<NaiveDate>,
-    ) -> Result<(Vec<MovementTransaction>, bool), String> {
-        let session = SessionClient::new(&self.config).map_err(|e| e.detail)?;
-        session
-            .cookies
-            .restore_json(session_state)
-            .map_err(|e| e.detail)?;
-        self.fetch_operations(&session, account_href, today).await
     }
 
     async fn fetch_operations(

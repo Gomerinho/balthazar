@@ -80,11 +80,6 @@ impl Routes {
         self.route(Method::DELETE, path, handler)
     }
 
-    /// Every registered (method, path), in registration order.
-    pub fn list(&self) -> &[(Method, String)] {
-        &self.list
-    }
-
     pub fn into_parts(self) -> (Router<AppState>, Vec<PermitRule>) {
         (self.router, self.permits)
     }

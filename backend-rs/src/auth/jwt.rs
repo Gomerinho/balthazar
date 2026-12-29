@@ -136,10 +136,6 @@ impl Jwt {
         })
     }
 
-    pub fn config(&self) -> &JwtConfig {
-        &self.config
-    }
-
     pub fn sign(&self, claims: &Claims) -> String {
         let header = Header {
             typ: None,

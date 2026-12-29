@@ -656,14 +656,6 @@ pub fn parse_cash_balances(cash_funds_rows: &[Value]) -> Vec<CashBalanceOutput> 
         .collect()
 }
 
-pub fn parse_cash_eur(cash_funds_rows: &[Value]) -> Decimal {
-    parse_cash_balances(cash_funds_rows)
-        .into_iter()
-        .find(|b| b.currency == "EUR")
-        .map(|b| b.amount)
-        .unwrap_or(Decimal::ZERO)
-}
-
 pub fn is_real_product_id(product_id: Option<&Value>) -> bool {
     let Some(val) = product_id else {
         return false;

@@ -15,7 +15,7 @@ It reads the environment variables the Java backend read, with the same defaults
 ## Check
 
 ```sh
-cargo fmt --check && cargo clippy --all-targets -- -D warnings
+cargo fmt --check && cargo clippy -- -D warnings
 ```
 
 ## Layout

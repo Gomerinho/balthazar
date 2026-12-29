@@ -63,26 +63,6 @@ async fn pair_then_give_back(
     Ok(changed)
 }
 
-/// Pairs the transfer legs of the member's visible accounts booked from `from` to `to`, categorises
-/// them virement-interne in one transaction and returns the number of rows it recategorised.
-/// A second run changes nothing: a leg already in a TRANSFER category keeps it.
-///
-/// Rows up to MAX_DAY_GAP days past either end of the window are loaded only as rivals that make a
-/// group ambiguous: a pair is taken only when both legs sit inside it and `may_pair` accepts them.
-pub async fn pair_between(
-    db: &Db,
-    member_id: i64,
-    from: NaiveDate,
-    to: NaiveDate,
-    may_pair: impl Fn(&Transaction, &Transaction) -> bool,
-    now: DateTime<Utc>,
-) -> crate::db::Result<usize> {
-    let mut tx = db.begin().await?;
-    let changed = pair_on(&mut tx, member_id, from, to, may_pair, now).await?;
-    tx.commit().await?;
-    Ok(changed)
-}
-
 /// [`pair_between`] in the caller's transaction.
 async fn pair_on(
     tx: &mut DbTx<'_>,

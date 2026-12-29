@@ -1,7 +1,7 @@
 //! The exchange port's vocabulary (CryptoExchangePort, ExchangeType) and the rows and
 //! responses of the exchange connections.
 
-use chrono::{DateTime, NaiveDate, Utc};
+use chrono::{DateTime, Utc};
 use rust_decimal::Decimal;
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::Value;
@@ -84,12 +84,6 @@ impl Product {
             Self::Lending => "LENDING",
         }
     }
-
-    pub fn parse(name: &str) -> Option<Self> {
-        [Self::Spot, Self::Staking, Self::Lending]
-            .into_iter()
-            .find(|p| p.as_str() == name)
-    }
 }
 
 /// An API key with the credentials the adapter requires; secret and passphrase are None exactly
@@ -135,7 +129,6 @@ impl ExchangePosition {
 #[derive(Debug, Clone, DbFromRow)]
 pub struct SessionRow {
     pub id: i64,
-    pub member_id: i64,
     pub exchange_type: String,
     pub api_key: String,
     pub api_secret: Option<String>,
@@ -143,16 +136,6 @@ pub struct SessionRow {
     pub region: Option<String>,
     pub status: String,
     pub last_synced_at: Option<DateTime<Utc>>,
-}
-
-/// A crypto_exchange_position row.
-#[derive(Debug, Clone, DbFromRow)]
-pub struct PositionRow {
-    pub product: String,
-    pub ticker: String,
-    pub quantity: Decimal,
-    pub principal: Option<Decimal>,
-    pub interest: Option<Decimal>,
 }
 
 /// CryptoExchangeSyncService.ExchangeStatusResponse.
@@ -165,34 +148,4 @@ pub struct ExchangeStatusResponse {
     pub status: String,
     pub last_synced_at: Option<DateTime<Utc>>,
     pub region: Option<String>,
-}
-
-/// ExchangePositionResponse: one line of an exchange account's per-product breakdown.
-#[skip_serializing_none]
-#[derive(Debug, Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ExchangePositionResponse {
-    pub product: String,
-    pub ticker: String,
-    pub logo_url: Option<String>,
-    #[serde(with = "rust_decimal::serde::arbitrary_precision")]
-    pub quantity: Decimal,
-    #[serde(with = "rust_decimal::serde::arbitrary_precision_option")]
-    pub principal: Option<Decimal>,
-    #[serde(with = "rust_decimal::serde::arbitrary_precision_option")]
-    pub interest: Option<Decimal>,
-    #[serde(with = "rust_decimal::serde::arbitrary_precision_option")]
-    pub average_buy_in: Option<Decimal>,
-    #[serde(with = "rust_decimal::serde::arbitrary_precision_option")]
-    pub current_price_eur: Option<Decimal>,
-    #[serde(with = "rust_decimal::serde::arbitrary_precision_option")]
-    pub current_value_eur: Option<Decimal>,
-    #[serde(with = "rust_decimal::serde::arbitrary_precision_option")]
-    pub cost_basis_eur: Option<Decimal>,
-    #[serde(with = "rust_decimal::serde::arbitrary_precision_option")]
-    pub pnl_eur: Option<Decimal>,
-    #[serde(with = "rust_decimal::serde::arbitrary_precision_option")]
-    pub pnl_percent: Option<Decimal>,
-    pub price_as_of: Option<NaiveDate>,
-    pub price_stale: bool,
 }

@@ -32,7 +32,7 @@ use crate::ledger::sidecar::SourceSyncResult;
 use crate::routes::Routes;
 
 pub use response::{AccountResponses, LedgerAccountResponses};
-pub use service::{ConnectionStatus, PROVIDER, SOURCE};
+pub use service::SOURCE;
 
 pub fn register(routes: &mut Routes) {
     routes
@@ -117,11 +117,6 @@ pub async fn delete_connection<'e>(
     member_id: i64,
 ) -> AppResult<bool> {
     service::delete_connection(state, db, member_id).await
-}
-
-/// SimplefinSyncService.getConnectionStatus, also read by the MCP sync status.
-pub async fn connection_status(state: &AppState, member_id: i64) -> AppResult<ConnectionStatus> {
-    service::connection_status(state, member_id).await
 }
 
 #[derive(Debug, Deserialize)]

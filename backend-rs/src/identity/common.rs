@@ -2,37 +2,12 @@
 //! messages, redirects.
 
 use axum::extract::{FromRequest, Request};
-use axum::http::{HeaderMap, StatusCode, header};
+use axum::http::{StatusCode, header};
 use serde::de::DeserializeOwned;
 
-use crate::AppState;
 use crate::error::AppError;
-use crate::http::client_ip::{ClientIp, RequestOrigin};
+use crate::http::client_ip::RequestOrigin;
 use crate::http::json::{Errors, Lang, read_json};
-use crate::setup_auth::audit::{self, AuditContext};
-
-pub fn user_agent(headers: &HeaderMap) -> Option<&str> {
-    headers
-        .get(header::USER_AGENT)
-        .and_then(|v| v.to_str().ok())
-}
-
-/// SetupAuditService.record with the request's client address and user agent.
-pub async fn audit(
-    state: &AppState,
-    event: &str,
-    actor: Option<&str>,
-    ip: &ClientIp,
-    headers: &HeaderMap,
-    details: Option<&str>,
-) {
-    let ip = ip.as_java_string();
-    let ctx = AuditContext {
-        ip: &ip,
-        user_agent: user_agent(headers),
-    };
-    audit::record(state, event, actor, &ctx, details).await;
-}
 
 /// A JSON body whose validation needs more than the body (the clock for @Future and @Past):
 /// the handler validates it with errors().

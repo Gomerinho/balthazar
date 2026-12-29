@@ -75,20 +75,6 @@ pub async fn peer_loan_terms_of_account<'e>(
     .await
 }
 
-/// The member's peer loans, oldest loan first.
-pub async fn peer_loan_terms_of_member<'e>(
-    db: impl DbExec<'e>,
-    member_id: i64,
-) -> crate::db::Result<Vec<PeerLoanTerms>> {
-    crate::db::query_as(&format!(
-        "SELECT {TERMS_COLUMNS} FROM peer_loan_terms t JOIN account a ON a.id = t.account_id \
-         WHERE a.member_id = ?1 AND a.deleted_at IS NULL ORDER BY t.lent_at, t.id"
-    ))
-    .bind(member_id)
-    .fetch_all(db)
-    .await
-}
-
 /// The account's repayment ledger in the order the calculator replays it.
 pub async fn peer_loan_repayments_of_account<'e>(
     db: impl DbExec<'e>,

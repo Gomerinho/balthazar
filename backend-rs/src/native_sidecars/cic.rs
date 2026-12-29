@@ -1064,22 +1064,6 @@ fn category_group(category: &str) -> Option<&'static str> {
     }
 }
 
-pub fn categories_read(page: &str) -> Vec<&'static str> {
-    let visible = visible_html(page);
-    let mut found = HashSet::new();
-    for cap in TABLE_RE.captures_iter(&visible) {
-        found.insert(category_of_table(&cap["body"]));
-    }
-    let mut out = Vec::new();
-    if found.contains(CHECKING_CATEGORY) {
-        out.push("CHECKING");
-    }
-    if found.contains(SAVINGS_CATEGORY) {
-        out.push("SAVINGS");
-    }
-    out
-}
-
 fn unparsed_container_has_account_data(remainder: &str) -> bool {
     let mut pos = 0;
     while pos < remainder.len() {
@@ -1107,13 +1091,6 @@ fn unparsed_container_has_account_data(remainder: &str) -> bool {
         pos = next_pos;
     }
     false
-}
-
-pub fn parse_accounts(
-    page: &str,
-) -> Result<(Vec<ParsedAccount>, Vec<String>), AccountsFormatError> {
-    let (accounts, skipped, _) = parse_accounts_listing(page)?;
-    Ok((accounts, skipped))
 }
 
 pub type AccountsListing = (Vec<ParsedAccount>, Vec<String>, Vec<&'static str>);

@@ -63,7 +63,6 @@ const MIN_GEOCODE_SCORE: Decimal = Decimal::from_parts(4, 0, 0, false, 1); // 0.
 pub struct FullMetadata {
     pub id: i64,
     pub member_id: i64,
-    pub account_id: i64,
     pub purchase_price: Decimal,
     pub agency_fees: Option<Decimal>,
     pub notary_fees: Option<Decimal>,
@@ -399,7 +398,7 @@ async fn load_metadata<'e>(
     account_id: i64,
 ) -> crate::db::Result<Option<FullMetadata>> {
     crate::db::query_as::<FullMetadata>(crate::db::sql!(
-        "SELECT id, member_id, account_id, purchase_price, agency_fees, notary_fees, works_cost, \
+        "SELECT id, member_id, purchase_price, agency_fees, notary_fees, works_cost, \
          property_type, address, postal_code, city, country, insee_code, latitude, longitude, \
          surface_area, land_area, construction_year, rooms, bathrooms, floor_number, floors_total, \
          has_elevator, garage_count, parking_count, has_garden, has_terrace, has_balcony, \

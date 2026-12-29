@@ -15,8 +15,6 @@ use serde::Serialize;
 
 use crate::AppState;
 use crate::auth::Auth;
-use crate::clock::AppClock;
-use crate::config::Config;
 use crate::db::DbFromRow;
 use crate::error::AppResult;
 use crate::http::json::Path;
@@ -34,14 +32,6 @@ pub fn register(routes: &mut Routes) {
         .get("/api/real-estate/summary", summary)
         .get("/api/real-estate/{accountId}/valuations", valuations)
         .get("/api/geocode", geocode);
-}
-
-pub struct State {}
-
-impl State {
-    pub fn new(_config: &Config, _http: &reqwest::Client, _clock: &AppClock) -> Self {
-        Self {}
-    }
 }
 
 fn scale(value: Decimal) -> Decimal {

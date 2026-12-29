@@ -19,8 +19,7 @@ use serde::Deserialize;
 
 pub use csv::ImportResult;
 pub use sync::{
-    AuthInitResponse, SessionStatusResponse, mask_phone, recover_interrupted_syncs,
-    resync_reporting,
+    AuthInitResponse, SessionStatusResponse, recover_interrupted_syncs, resync_reporting,
 };
 
 use super::sidecar::web::consume;
@@ -72,11 +71,6 @@ impl Runtime {
     }
     pub fn ws_url(&self) -> String {
         self.ws_url.read().expect("ws url lock").clone()
-    }
-
-    /// Points the portfolio read at another WebSocket server (a local stub in tests).
-    pub fn set_ws_url(&self, url: impl Into<String>) {
-        *self.ws_url.write().expect("ws url lock") = url.into();
     }
 }
 

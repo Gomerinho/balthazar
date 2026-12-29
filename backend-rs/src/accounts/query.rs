@@ -37,11 +37,6 @@ impl Params {
         self.first(name).map(str::to_owned)
     }
 
-    /// A String parameter without a default: present even when empty.
-    pub fn required_string(&self, name: &str) -> Result<String, AppError> {
-        self.string(name).ok_or_else(|| Self::missing(name))
-    }
-
     /// A boolean with a defaultValue: an empty value takes the default, as Spring does.
     pub fn boolean(&self, name: &str, default: bool) -> Result<bool, AppError> {
         match self.first(name) {

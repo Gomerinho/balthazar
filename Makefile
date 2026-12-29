@@ -29,7 +29,7 @@ check: warm ## everything there is to run before a commit
 	@backend-rs/scripts/target-cache save
 
 check-backend: ## rustfmt and clippy
-	cd backend-rs && cargo fmt --check && cargo clippy --locked --all-targets -- -D warnings
+	cd backend-rs && cargo fmt --check && cargo clippy --locked -- -D warnings
 
 check-frontend: | frontend/node_modules ## oxlint (with types), oxfmt, compiled theme
 	cd frontend && $(BUN) run check

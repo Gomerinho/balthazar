@@ -40,18 +40,6 @@ pub async fn ownerships_of_accounts<'e>(
     .await
 }
 
-pub async fn ownerships_of_member<'e>(
-    db: impl DbExec<'e>,
-    member_id: i64,
-) -> crate::db::Result<Vec<AccountOwnership>> {
-    crate::db::query_as(
-        crate::db::sql!("SELECT id, account_id, member_id, share_percent FROM account_ownership WHERE member_id = ?1 ORDER BY id"),
-    )
-    .bind(member_id)
-    .fetch_all(db)
-    .await
-}
-
 /// The accounts the member holds a share of through ownership rows (deleted ones included).
 pub async fn co_owned_account_ids<'e>(
     db: impl DbExec<'e>,
@@ -99,17 +87,6 @@ pub async fn readable_accounts(
     result.extend(accounts::find_by_ids(&mut *conn, &extra).await?);
     result.sort_by(|a, b| a.created_at.cmp(&b.created_at).then(a.id.cmp(&b.id)));
     Ok(result)
-}
-
-pub async fn readable_account_ids(
-    conn: &mut DbHandle<'_>,
-    member_id: i64,
-) -> crate::db::Result<Vec<i64>> {
-    Ok(readable_accounts(conn, member_id)
-        .await?
-        .into_iter()
-        .map(|a| a.id)
-        .collect())
 }
 
 /// The member's percentage of the account, in [0, 100]. No ownership rows means the owning

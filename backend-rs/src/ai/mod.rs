@@ -49,11 +49,6 @@ impl DynamicCategorizer {
         }
     }
 
-    pub fn with_timeout(mut self, timeout: Duration) -> Self {
-        self.timeout = timeout;
-        self
-    }
-
     async fn read_settings(&self) -> Result<HashMap<String, String>, crate::db::Error> {
         let keys: &[&str] = &[
             AI_PROVIDER,

@@ -107,10 +107,6 @@ pub enum ArchiveError {
     Verification(String),
     #[error("{what} is larger than {}", format_size_limit(*limit))]
     TooLarge { what: &'static str, limit: u64 },
-    #[error(
-        "the database migration history does not match this binary ({0}): run `picsou migrate` with the same version first"
-    )]
-    SchemaMismatch(String),
     #[error("{context}: {source}")]
     Io {
         context: &'static str,
@@ -211,7 +207,6 @@ pub struct ImportReport {
     pub tables: usize,
     pub rows: u64,
     pub backup_dir: Option<PathBuf>,
-    pub enablebanking_key: bool,
 }
 
 pub enum ExportSource<'a> {
@@ -293,31 +288,6 @@ pub fn seal(plain: &[u8], passphrase: &str) -> Result<Vec<u8>, ArchiveError> {
         .map_err(|_| corrupt("encryption failed"))?;
     header.extend_from_slice(&ciphertext);
     Ok(header)
-}
-
-/// Opens a sealed archive. A wrong passphrase and a modified byte are the same error.
-pub fn open(file: &[u8], passphrase: &str) -> Result<Zeroizing<Vec<u8>>, ArchiveError> {
-    let header_len = MAGIC.len() + SALT_BYTES + NONCE_BYTES;
-    if file.len() < header_len || &file[..MAGIC.len()] != MAGIC {
-        return Err(ArchiveError::NotAnArchive);
-    }
-    if file.len() < header_len + TAG_BYTES {
-        return Err(ArchiveError::Decrypt);
-    }
-    let (header, ciphertext) = file.split_at(header_len);
-    let cipher = derive_cipher(passphrase, &header[MAGIC.len()..MAGIC.len() + SALT_BYTES])?;
-    let nonce =
-        Nonce::try_from(&header[MAGIC.len() + SALT_BYTES..]).map_err(|_| ArchiveError::Decrypt)?;
-    cipher
-        .decrypt(
-            &nonce,
-            Payload {
-                msg: ciphertext,
-                aad: header,
-            },
-        )
-        .map(Zeroizing::new)
-        .map_err(|_| ArchiveError::Decrypt)
 }
 
 /// As [`open`], on a sealed archive it owns: the ciphertext is decrypted where it lies, so the
@@ -1421,7 +1391,6 @@ impl Prepared {
             tables: self.contents.manifest.table_counts.len(),
             rows,
             backup_dir: placement.backup_dir.clone(),
-            enablebanking_key: self.enablebanking_dest.is_some(),
         }
     }
 }
@@ -1437,24 +1406,6 @@ fn roll_back(placement: &mut Placement, err: ArchiveError) -> ArchiveError {
             failures,
         }
     }
-}
-
-/// Restores an archive into the SQLite database file `db_path` (see [`import_archive_into`]).
-pub async fn import_archive(
-    archive: &Path,
-    db_path: &Path,
-    passphrase: &str,
-    replace: bool,
-    env: &Env,
-) -> Result<ImportReport, ArchiveError> {
-    import_archive_into(
-        archive,
-        ImportTarget::Sqlite(db_path),
-        passphrase,
-        replace,
-        env,
-    )
-    .await
 }
 
 /// Restores an archive into a SQLite file.

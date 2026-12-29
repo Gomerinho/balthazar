@@ -1,14 +1,47 @@
+//! The Picsou backend: one binary that serves the API and the frontend, on an embedded SQLite database.
+
+mod accounts;
+mod actuator;
+mod admin;
+mod ai;
+mod app;
+mod auth;
+mod budget;
+mod clock;
+mod config;
+mod connectors;
+mod crypto;
+mod db;
+mod error;
+mod family;
+mod http;
+mod identity;
+mod jobs;
+mod ledger;
+mod logging;
+mod market;
+mod mcp;
+mod native_sidecars;
+mod routes;
+mod setup_auth;
+mod single_flight;
+mod sync;
+mod transfer;
+mod wealth;
+mod wiring;
+
 use std::net::SocketAddr;
 use std::time::{Duration, Instant};
 
-use picsou::config::{Config, Env};
+use crate::app::{AppState, Inner};
+use crate::config::{Config, Env};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
 const HEALTHCHECK_TIMEOUT: Duration = Duration::from_secs(2);
 
 #[tokio::main]
 async fn main() {
-    let _ = picsou::PROCESS_START.set(Instant::now());
+    let _ = app::PROCESS_START.set(Instant::now());
     // `picsou healthcheck [--port <PORT>]` and database maintenance subcommands
     // (`picsou migrate|verify|export-sqlite|export-archive|import-archive`).
     if let Some(command) = std::env::args().nth(1) {
@@ -17,15 +50,15 @@ async fn main() {
         let code = if command == "healthcheck" {
             run_healthcheck(&args, &env).await
         } else {
-            picsou::db::release_cli::run_with_args(&command, &args, &env).await
+            crate::db::release_cli::run_with_args(&command, &args, &env).await
         };
         std::process::exit(code);
     }
     let env = Env::from_process();
-    picsou::logging::init(Config::log_file_of(&env).as_deref());
+    crate::logging::init(Config::log_file_of(&env).as_deref());
     let result = serve_until_stopped(&env, |config, addr| async move {
         match bind(addr).await {
-            Ok(listener) => picsou::serve(config, listener).await,
+            Ok(listener) => app::serve(config, listener).await,
             Err(e) => Err(anyhow::anyhow!("cannot listen on {addr}: {e}")),
         }
     })
@@ -44,14 +77,14 @@ async fn main() {
 async fn serve_until_stopped<F, Fut>(env: &Env, mut serve: F) -> Result<(), String>
 where
     F: FnMut(Config, SocketAddr) -> Fut,
-    Fut: std::future::Future<Output = anyhow::Result<picsou::Exit>>,
+    Fut: std::future::Future<Output = anyhow::Result<app::Exit>>,
 {
     loop {
         let config = Config::load(env).map_err(|e| format!("Application failed to start: {e}"))?;
         let addr = SocketAddr::new(config.server_address, config.server_port);
         match serve(config, addr).await {
-            Ok(picsou::Exit::Restart) => tracing::info!("Restarting to apply the staged archive"),
-            Ok(picsou::Exit::Stopped) => return Ok(()),
+            Ok(app::Exit::Restart) => tracing::info!("Restarting to apply the staged archive"),
+            Ok(app::Exit::Stopped) => return Ok(()),
             Err(e) => return Err(format!("Application failed to start: {e:#}")),
         }
     }

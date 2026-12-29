@@ -87,7 +87,6 @@ pub struct Form {
     pub action: String,
     pub method: String,
     pub name: String,
-    pub id: String,
     pub fields: HashMap<String, String>,
     pub buttons: HashMap<String, String>,
 }
@@ -140,7 +139,6 @@ pub fn parse_forms(page: &str) -> Vec<Form> {
                 .map(|m| m.to_ascii_lowercase())
                 .unwrap_or_else(|| "get".to_owned()),
             name: attrs.get("name").cloned().unwrap_or_default(),
-            id: attrs.get("id").cloned().unwrap_or_default(),
             fields: HashMap::new(),
             buttons: HashMap::new(),
         };

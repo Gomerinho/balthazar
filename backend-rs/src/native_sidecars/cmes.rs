@@ -28,7 +28,6 @@ use super::{NativeSidecar, NativeSidecarError};
 
 pub const DEFAULT_BASE_URL: &str = "https://www.creditmutuel-ere.fr";
 pub const LOGIN_PATH: &str = "/fr/identification/authentification.html";
-pub const SAVER_SPACE: &str = "/fr/epargnants/espace-client/epargne-salariale";
 pub const SITUATION_PATH: &str = "/fr/epargnants/espace-client/epargne-salariale/mon-epargne/situation-financiere-detaillee/index.html";
 pub const DASHBOARD_PATH: &str =
     "/fr/epargnants/espace-client/epargne-salariale/tableau-de-bord/index.html";

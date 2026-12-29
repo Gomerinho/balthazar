@@ -13,10 +13,9 @@ use axum::http::StatusCode;
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 
-use self::model::{RateBasis, RegulatedRates, SavingsConfig, SavingsProduct};
+use self::model::{RateBasis, SavingsConfig, SavingsProduct};
 use crate::AppState;
 use crate::auth::Auth;
-use crate::db::DbExec;
 use crate::error::{AppError, AppResult};
 use crate::http::json::{Errors, Json, Path, Validate};
 use crate::ledger::accounts;
@@ -229,44 +228,4 @@ pub async fn projection(
         )
         .await?,
     ))
-}
-
-/// SavingsAutoConfigService.configureIfMissing, for the bank syncs: a regulated livret
-/// (LIVRET_A, LDDS, LEP) gets its legal rate and ceiling once, never over a saved config. True
-/// when a row was created. Safe inside the sync's transaction: a conflict does not abort it.
-pub async fn configure_if_missing(
-    db: impl DbExec<'_>,
-    account: &Account,
-    account_type: AccountType,
-) -> crate::db::Result<bool> {
-    let (product, rate, ceiling) = match account_type {
-        AccountType::LivretA => (
-            SavingsProduct::LivretA,
-            RegulatedRates::LIVRET_A,
-            RegulatedRates::LIVRET_A_CEILING,
-        ),
-        AccountType::Ldds => (
-            SavingsProduct::Ldds,
-            RegulatedRates::LDDS,
-            RegulatedRates::LDDS_CEILING,
-        ),
-        AccountType::Lep => (
-            SavingsProduct::Lep,
-            RegulatedRates::LEP,
-            RegulatedRates::LEP_CEILING,
-        ),
-        _ => return Ok(false),
-    };
-    model::insert_if_absent(
-        db,
-        &SavingsConfig {
-            account_id: account.id,
-            product,
-            annual_rate: rate.parse().expect("a rate literal"),
-            rate_basis: RateBasis::Net,
-            tax_rate_pct: None,
-            ceiling: Some(ceiling.parse().expect("a ceiling literal")),
-        },
-    )
-    .await
 }

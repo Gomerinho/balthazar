@@ -424,21 +424,6 @@ impl SidecarBank {
         }
     }
 
-    /// Whether this bank's sessions live in `sidecar_session`; La Banque Postale keeps its own
-    /// `lbp_session` table.
-    pub fn stored_in_sidecar_session(self) -> bool {
-        self != SidecarBank::Lbp
-    }
-
-    /// The codes this bank's sidecar declares, in `SidecarErrorCode` order (as Java's EnumSet).
-    pub fn codes(self) -> Vec<SidecarErrorCode> {
-        SidecarErrorCode::ALL
-            .iter()
-            .copied()
-            .filter(|code| self.declares(*code))
-            .collect()
-    }
-
     pub fn declares(self, code: SidecarErrorCode) -> bool {
         self.messages()
             .iter()

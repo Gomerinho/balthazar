@@ -404,11 +404,7 @@ impl CryptoLogoRead for CoinGeckoLogos {
 }
 
 #[async_trait]
-impl CryptoLogos for CoinGeckoLogos {
-    async fn logo_urls(&self, tickers: &BTreeSet<String>) -> HashMap<String, String> {
-        self.0.logo_urls(tickers).await
-    }
-}
+impl CryptoLogos for CoinGeckoLogos {}
 
 // ---------------------------------------------------------------------------
 // Shared Enable Banking bank logo resolver (T5 -> T2, T6)

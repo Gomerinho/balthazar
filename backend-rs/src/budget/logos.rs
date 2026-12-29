@@ -166,11 +166,6 @@ impl LogoCache {
             },
         );
     }
-
-    /// Drops every cached fetch.
-    pub fn clear(&self) {
-        self.0.lock().unwrap_or_else(|e| e.into_inner()).clear();
-    }
 }
 
 /// MerchantLogoService.getLogo: served from memory within the TTL, else fetched once.

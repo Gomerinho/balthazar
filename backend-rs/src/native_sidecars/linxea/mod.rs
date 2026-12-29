@@ -294,38 +294,6 @@ impl Default for LinxeaConfig {
 }
 
 impl LinxeaConfig {
-    /// Every base on one mock server: `/idp`, `/api` and the SPA at its root.
-    pub fn for_mock_server(base_url: &str) -> Self {
-        let base = base_url.trim_end_matches('/');
-        let host = Url::parse(base)
-            .ok()
-            .and_then(|u| u.host_str().map(str::to_owned))
-            .unwrap_or_default();
-        Self {
-            idp_base: format!("{base}/idp"),
-            api_base: format!("{base}/api"),
-            spa_origin: base.to_owned(),
-            trusted_hosts: [host].into(),
-            allow_http: true,
-            ..Self::default()
-        }
-    }
-
-    pub fn with_clock(mut self, clock: Arc<dyn Clock>) -> Self {
-        self.clock = clock;
-        self
-    }
-
-    pub fn with_operations_budget(mut self, budget: Duration) -> Self {
-        self.operations_budget = budget;
-        self
-    }
-
-    pub fn with_portfolio_deadline(mut self, deadline: Duration) -> Self {
-        self.portfolio_deadline = deadline;
-        self
-    }
-
     fn redirect_uri(&self) -> String {
         format!("{}{REDIRECT_PATH}", self.spa_origin)
     }

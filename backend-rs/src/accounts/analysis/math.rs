@@ -31,5 +31,3 @@ pub fn percent_of(value: Decimal, total: Decimal) -> Decimal {
 pub fn rounded_int(value: Decimal) -> i64 {
     set_scale(value, 0, HALF_UP).to_i64().unwrap_or_default()
 }
-
-pub use crate::ledger::decimal::jmul;

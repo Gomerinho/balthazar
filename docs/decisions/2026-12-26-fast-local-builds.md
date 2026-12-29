@@ -40,3 +40,13 @@ to debug information, and in the tests to bcrypt, PBKDF2, real pauses and replay
 - The wrapper sets `RUSTC_BOOTSTRAP=1` for our crates, for one unstable flag. The release image
   does not use it (`.dockerignore`).
 - The clone needs btrfs, XFS or APFS; elsewhere the first build stays cold.
+
+## Update of 2026-12-28
+
+The tests are gone, and with them `FAST_TESTS` and the SQLite template. The fork no longer merges from
+upstream, so splitting the crate is open again (`docs/CHOIX-TECHNIQUES.md`). Three cheaper steps came first:
+
+- **One binary, no library.** The compiler wrote out the metadata of a library nobody linked to. It also took
+  every `pub` item for an API, so it could not report dead code; it now does.
+- **axum without its default `tower-log`**, which turned on `tracing/log` and doubled the code of each log call.
+- **No `--all-targets`**: there is no test target to check.

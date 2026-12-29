@@ -479,11 +479,6 @@ impl KnowledgeBase {
     pub fn find_by_id(&self, id: i64) -> Option<&MerchantBrand> {
         self.by_id.get(&id)
     }
-
-    /// Number of brands loaded.
-    pub fn brand_count(&self) -> usize {
-        self.by_id.len()
-    }
 }
 
 /// True when needle occurs in haystack delimited by spaces or the string ends, so "paul" does

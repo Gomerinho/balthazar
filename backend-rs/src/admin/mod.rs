@@ -87,19 +87,6 @@ fn cap_body(body: &str) -> String {
 }
 
 impl EnableBankingCallLog {
-    /// One response the connector received, whatever its status. Request bodies are not kept:
-    /// the responses are what diagnose a sync.
-    pub fn record(
-        &self,
-        timestamp: DateTime<Utc>,
-        method: &str,
-        url: &str,
-        response_status: u16,
-        response_body: &str,
-    ) {
-        self.record_for(None, timestamp, method, url, response_status, response_body);
-    }
-
     pub fn record_for(
         &self,
         member_id: Option<i64>,
@@ -122,10 +109,6 @@ impl EnableBankingCallLog {
         );
     }
 
-    pub fn log(&self, entry: CallEntry) {
-        self.log_for(None, entry);
-    }
-
     pub fn log_for(&self, member_id: Option<i64>, entry: CallEntry) {
         let mut buffer = self.0.lock().unwrap_or_else(|e| e.into_inner());
         buffer.body_chars += body_chars(&entry);
@@ -137,18 +120,6 @@ impl EnableBankingCallLog {
                 buffer.body_chars -= body_chars(&oldest.entry);
             }
         }
-    }
-
-    /// Newest first.
-    pub fn entries(&self) -> Vec<CallEntry> {
-        self.0
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .entries
-            .iter()
-            .rev()
-            .map(|rec| rec.entry.clone())
-            .collect()
     }
 
     /// Newest first, keeping only unscoped calls and entries whose member is in `allowed_members`.

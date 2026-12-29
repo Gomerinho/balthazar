@@ -30,13 +30,6 @@ impl JobsState {
     }
 }
 
-/// Runs the full startup sequence (sync DB recovery/gates followed by background maintenance).
-/// Production boot calls `startup::on_startup_sync` before HTTP bind and spawns
-/// `startup::run_background_maintenance` inside `spawn_schedulers`.
-pub async fn on_startup(state: &AppState) -> anyhow::Result<()> {
-    startup::on_startup(state).await
-}
-
 /// Handle returned by `spawn_schedulers` so server shutdown cleanly stops all background jobs.
 pub struct SchedulerHandle {
     tasks: JoinSet<()>,

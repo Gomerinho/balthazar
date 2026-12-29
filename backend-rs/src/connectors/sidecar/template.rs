@@ -204,20 +204,6 @@ impl<S: SyncStrategy> SyncTemplate<S> {
         self
     }
 
-    /// Runs the jobs on a pool other than the single worker.
-    pub fn with_pool(mut self, pool: Pool) -> Self {
-        self.pool = pool;
-        self
-    }
-
-    pub fn bank(&self) -> SidecarBank {
-        self.bank
-    }
-
-    pub fn strategy(&self) -> &S {
-        &self.strategy
-    }
-
     pub async fn find(
         &self,
         state: &AppState,

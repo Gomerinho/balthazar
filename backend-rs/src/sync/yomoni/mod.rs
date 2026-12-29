@@ -29,7 +29,6 @@ use client::{AuthFlow, CODE_REAUTH_REQUIRED, Snapshot};
 pub const SOURCE: &str = "yomoni";
 /// Stamped on every imported Yomoni contract.
 pub const PROVIDER: &str = "Yomoni";
-pub const STATUS_CONNECTED: &str = "CONNECTED";
 pub const STATUS_ERROR: &str = "ERROR";
 pub const STATUS_REAUTH_REQUIRED: &str = "REAUTH_REQUIRED";
 

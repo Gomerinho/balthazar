@@ -485,17 +485,6 @@ pub(crate) fn collapse_whitespace(value: &str) -> String {
     out
 }
 
-/// The stored dedup key: the bank's id (hashed past 128 characters), else a content fingerprint.
-/// A row without a currency falls back to its account's, as `currency_of` does at import.
-pub fn dedup_key(data: &TransactionData, account_currency: &str) -> String {
-    let effective = data
-        .currency
-        .as_deref()
-        .filter(|c| !java_is_blank(c))
-        .unwrap_or(account_currency);
-    dedup_key_for(data, &normalized_currency(effective))
-}
-
 fn dedup_key_for(data: &TransactionData, currency: &str) -> String {
     if let Some(id) = clean_external_id(data.external_id.as_deref()) {
         return bounded_external_transaction_id(id);

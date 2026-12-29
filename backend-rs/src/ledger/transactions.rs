@@ -59,23 +59,6 @@ pub async fn find_by_id_and_member<'e>(
     .await
 }
 
-pub async fn find_by_ids_and_member<'e>(
-    db: impl DbExec<'e>,
-    ids: &[i64],
-    member_id: i64,
-) -> crate::db::Result<Vec<Transaction>> {
-    crate::db::query_as(&format!(
-        "{} ORDER BY t.id",
-        select(
-            "t.id IN (SELECT value FROM json_each(?1)) AND EXISTS (SELECT 1 FROM account a WHERE a.id = t.account_id AND a.member_id = ?2 AND a.deleted_at IS NULL)"
-        )
-    ))
-    .bind(ids)
-    .bind(member_id)
-    .fetch_all(db)
-    .await
-}
-
 /// The account's ledger, newest first (ties by id, newest first).
 pub async fn find_by_account_newest_first<'e>(
     db: impl DbExec<'e>,
@@ -231,20 +214,6 @@ pub async fn latest_synced_date<'e>(
     .await
 }
 
-pub async fn exists_by_account_and_external_id<'e>(
-    db: impl DbExec<'e>,
-    account_id: i64,
-    external_id: &str,
-) -> crate::db::Result<bool> {
-    crate::db::query_scalar(crate::db::sql!(
-        "SELECT EXISTS(SELECT 1 FROM \"transaction\" WHERE account_id = ?1 AND external_id = ?2)"
-    ))
-    .bind(account_id)
-    .bind(external_id)
-    .fetch_one(db)
-    .await
-}
-
 pub async fn find_by_account_and_external_id<'e>(
     db: impl DbExec<'e>,
     account_id: i64,
@@ -255,17 +224,6 @@ pub async fn find_by_account_and_external_id<'e>(
         .bind(external_id)
         .fetch_optional(db)
         .await
-}
-
-/// The sum of every row of the account (zero without any).
-pub async fn sum_amount<'e>(db: impl DbExec<'e>, account_id: i64) -> crate::db::Result<Decimal> {
-    let sum = "COALESCE(dec_sum(amount), '0') AS amount";
-    crate::db::query_scalar(&format!(
-        "SELECT {sum} FROM \"transaction\" WHERE account_id = ?1"
-    ))
-    .bind(account_id)
-    .fetch_one(db)
-    .await
 }
 
 /// The sum of every row of the account, grouped by `native_currency`.
@@ -280,26 +238,6 @@ pub async fn sum_amount_by_currency<'e>(
     ))
     .bind(account_id)
     .fetch_all(db)
-    .await
-}
-
-/// The sum of the rows booked after a statement typed on date at entered_at: later days, and
-/// the same day's rows created after it.
-pub async fn sum_amount_after_statement<'e>(
-    db: impl DbExec<'e>,
-    account_id: i64,
-    date: NaiveDate,
-    entered_at: DateTime<Utc>,
-) -> crate::db::Result<Decimal> {
-    let sum = "COALESCE(dec_sum(amount), '0') AS amount";
-    crate::db::query_scalar(&format!(
-        "SELECT {sum} FROM \"transaction\" WHERE account_id = ?1 \
-         AND (date > ?2 OR (date = ?2 AND created_at > ?3))"
-    ))
-    .bind(account_id)
-    .bind(date)
-    .bind(entered_at)
-    .fetch_one(db)
     .await
 }
 
@@ -339,22 +277,6 @@ pub async fn sum_synced_after<'e>(
     .bind(account_id)
     .bind(instant)
     .fetch_all(db)
-    .await
-}
-
-/// The sum of the rows dated after date.
-pub async fn sum_amount_after<'e>(
-    db: impl DbExec<'e>,
-    account_id: i64,
-    date: NaiveDate,
-) -> crate::db::Result<Decimal> {
-    let sum = "COALESCE(dec_sum(amount), '0') AS amount";
-    crate::db::query_scalar(&format!(
-        "SELECT {sum} FROM \"transaction\" WHERE account_id = ?1 AND date > ?2"
-    ))
-    .bind(account_id)
-    .bind(date)
-    .fetch_one(db)
     .await
 }
 

@@ -11,7 +11,6 @@ pub mod service;
 mod statements;
 mod wire;
 
-pub use balances::AccountData;
 pub use hooks::Hooks;
 pub use service::{resync_all_reporting, retry_failed_reporting};
 

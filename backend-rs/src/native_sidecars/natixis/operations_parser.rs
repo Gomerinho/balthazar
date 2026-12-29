@@ -121,14 +121,6 @@ pub fn detail_path(
     Ok(format!("{prefix}{key}"))
 }
 
-/// The finished operations Picsou reads, using production `https://nie.api.natixis.com` origin.
-pub fn finished_demands(
-    transactions: &Value,
-    employee_id: &str,
-) -> Result<Vec<FinishedDemand>, SavingsFormatError> {
-    finished_demands_with_origin(transactions, employee_id, DEFAULT_API_ORIGIN)
-}
-
 /// Like [`finished_demands`], with an explicit allowed API origin (for wiremock tests).
 ///
 /// The rest is skipped, and so is a canceled demand that has no detail link.

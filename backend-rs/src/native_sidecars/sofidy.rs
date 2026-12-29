@@ -378,7 +378,7 @@ impl NativeSofidy {
         }
 
         let snapshot = parse_portfolio(&html).map_err(|exc| {
-            tracing::warn!("Sofidy payload rejected (code={})", exc.code);
+            tracing::warn!("Sofidy payload rejected ({}): {}", exc.code, exc.message);
             NativeSidecarError::new(StatusCode::BAD_GATEWAY, exc.code)
         })?;
         Ok(serde_json::to_value(snapshot).expect("serialize Sofidy snapshot"))
@@ -605,7 +605,7 @@ fn check_totals(table: &str, holdings: &[HoldingPayload]) -> Result<Decimal, Pos
     if diff.is_none_or(|d| d > Decimal::new(1, 2)) {
         return Err(PositionsFormatError::new(
             "PORTFOLIO_INCOMPLETE",
-            format!("funds total {computed} but the page declares {declared}"),
+            "the funds do not add up to the total the page declares",
         ));
     }
     Ok(declared)
