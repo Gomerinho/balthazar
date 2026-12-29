@@ -26,9 +26,10 @@ use zeroize::Zeroizing;
 use super::migrate::{HISTORY_TABLE, migrations};
 use super::{Db, lock};
 use crate::clock::{Clock, SystemClock};
-use crate::config::{Config, Env};
+use crate::config::Config;
 use crate::crypto::encryption::CryptoEncryption;
 use crate::crypto::secrets::crypto_key_file;
+use crate::env::Env;
 
 pub const FORMAT_VERSION: u32 = 1;
 pub const PASSPHRASE_VARIABLE: &str = "PICSOU_ARCHIVE_PASSPHRASE";

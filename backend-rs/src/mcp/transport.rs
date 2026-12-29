@@ -17,10 +17,11 @@ use uuid::Uuid;
 
 use crate::AppState;
 use crate::auth::Auth;
+use crate::config::ProtocolMode;
 use crate::error::Problem;
 use crate::http::not_found;
 use crate::mcp::protocol::{self, ERR_INVALID_REQUEST, IncomingMessage, JsonRpcResponse};
-use crate::mcp::{ProtocolMode, TransportKind, parse_keep_alive};
+use crate::mcp::{TransportKind, parse_keep_alive};
 
 const HEADER_SESSION_ID: &str = "mcp-session-id";
 const HEADER_PROTOCOL_VERSION: &str = "mcp-protocol-version";

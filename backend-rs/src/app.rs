@@ -76,12 +76,6 @@ impl Deref for AppState {
     }
 }
 
-pub fn http_client_builder() -> reqwest::ClientBuilder {
-    reqwest::Client::builder()
-        .user_agent(concat!("picsou/", env!("CARGO_PKG_VERSION")))
-        .connect_timeout(std::time::Duration::from_secs(10))
-}
-
 impl AppState {
     pub(crate) fn downgrade(&self) -> Weak<Inner> {
         Arc::downgrade(&self.0)
@@ -95,7 +89,7 @@ impl AppState {
         let clock = AppClock::new(clock, config.timezone);
         let connectors = crate::connectors::Connectors::new(&config, db.clone())?;
         let crypto = CryptoEncryption::new(&config.crypto_key)?;
-        let http = http_client_builder().build()?;
+        let http = crate::http::http_client_builder().build()?;
         let market = crate::market::Market::new(&config, &db, &http, &clock);
         let wealth = crate::wealth::Wealth::new(&config, &db, &http, &clock);
         let jobs = crate::jobs::JobsState::new(db.clone(), clock.clone());

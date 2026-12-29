@@ -12,10 +12,9 @@ use super::{ImportResult, OUT_OF_RANGE, RowError, fit_numeric_20_8};
 use crate::AppState;
 use crate::error::AppResult;
 use crate::ledger::holding_compute::{self, KIND_CRYPTO_WITHDRAWAL};
-use crate::ledger::model::{Account, NewTransaction, TransactionType};
+use crate::ledger::model::{Account, KIND_REWARD, NewTransaction, TransactionType};
 use crate::ledger::sync_values::java_trim;
 use crate::ledger::{accounts, transactions};
-use crate::sync::wallets::KIND_REWARD;
 
 pub const DELIMITER: char = ',';
 

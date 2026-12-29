@@ -3,9 +3,10 @@
 
 use std::path::Path;
 
-use crate::config::{DatabaseConfig, Env};
+use crate::config::DatabaseConfig;
 use crate::db::Db;
 use crate::db::archive::{self, ArchiveError, ExportSource, ImportTarget};
+use crate::env::Env;
 
 /// Runs `migrate`, `verify`, `export-archive <out>`, or `import-archive <in> [--replace]` against
 /// the same database the server reads (`DATABASE_URL` or `SPRING_DATASOURCE_URL`); returns the

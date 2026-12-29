@@ -17,6 +17,7 @@ use serde_json::{Value, json};
 use super::adapter::{self, GENERIC_FAILURE, RevolutAccountData, RevolutTxn};
 use super::progress::DiscoveredRevolutAccount;
 use crate::AppState;
+use crate::config::is_native_url;
 use crate::connectors::sidecar::jobs::Pool;
 use crate::connectors::sidecar::remote_view::{self, Viewport};
 use crate::connectors::sidecar::{CallError, JobError, SidecarHttp, SyncError};
@@ -30,7 +31,6 @@ use crate::ledger::sidecar::{SourceSyncResult, SyncStatus};
 use crate::ledger::sidecar_import;
 use crate::ledger::sync_values::clean;
 use crate::ledger::valuation::{self, SnapshotContext};
-use crate::native_sidecars::is_native_url;
 
 const PROVIDER: &str = "Revolut";
 /// The `external_account_id` prefix stored on every Revolut account (#1447): source identity is

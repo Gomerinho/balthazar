@@ -22,6 +22,8 @@ pub const BANQUE_POPULAIRE: &str = "Banque Populaire";
 /// The externalAccountId prefix of Banque Populaire accounts.
 pub const BANQUE_POPULAIRE_ID_PREFIX: &str = "bp_";
 pub const PREMIERE_BRIQUE: &str = "La Première Brique";
+/// Starts the external id of every account imported from a Trade Republic CSV file.
+pub const TRADE_REPUBLIC_CSV_ID_PREFIX: &str = "tr_csv_";
 
 /// The affirmative allow-list of sidecar banks that get a per-job history sweep, as
 /// `external_account_id` prefixes. Source identity is the prefix (or the requisition id for
@@ -85,7 +87,8 @@ pub const NATIXIS_FUND_CODE_PREFIX: &str = "NATIXIS-";
 pub const CMES_FUND_CODE_PREFIX: &str = "CMES-";
 /// The ticker of a Linxea support without an ISIN (the euro fund).
 pub const LINXEA_FUND_CODE_PREFIX: &str = "LINXEA-";
-/// The prefix of La Première Brique's loan and subscription lines.
+/// The prefix of La Première Brique's loan and subscription lines; [`is_fund_code`] keeps them away
+/// from any quote.
 pub const PREMIERE_BRIQUE_LINE_PREFIX: &str = "LPB-";
 
 /// A Natixis, CMES, or Linxea fund code, or a La Première Brique loan: no market quotes it, so

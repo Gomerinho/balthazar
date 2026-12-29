@@ -3,9 +3,7 @@
 # reference. Never add one.
 accounts/analysis/mod.rs routes
 accounts/classification.rs routes
-accounts/crowdfunding_loans.rs connectors
 accounts/crowdfunding_loans.rs routes
-accounts/dto.rs connectors
 accounts/history_gaps.rs routes
 accounts/holdings.rs routes
 accounts/institution_logo.rs routes
@@ -15,13 +13,10 @@ accounts/positions.rs routes
 accounts/price_alias.rs routes
 accounts/realized_pnl.rs routes
 accounts/security.rs routes
-accounts/tracked_fund.rs connectors
 actuator.rs routes
 admin/archive.rs routes
 admin/mod.rs routes
-ai/mod.rs admin
 ai/mod.rs routes
-ai/provider.rs admin
 auth/layer.rs identity
 auth/layer.rs setup_auth
 budget/allocation.rs routes
@@ -35,8 +30,6 @@ budget/mod.rs routes
 budget/recurring.rs routes
 budget/rules.rs routes
 budget/settings.rs routes
-config.rs http
-config.rs mcp
 connectors/amex/mod.rs routes
 connectors/amundi/mod.rs routes
 connectors/banque_populaire/mod.rs routes
@@ -52,14 +45,12 @@ connectors/degiro/mod.rs routes
 connectors/fortuneo/mod.rs routes
 connectors/lbp/mod.rs routes
 connectors/linxea/mod.rs routes
-connectors/mod.rs app
 connectors/mod.rs routes
 connectors/natixis/mod.rs routes
 connectors/premiere_brique/mod.rs routes
 connectors/revolut/mod.rs routes
 connectors/sofidy/mod.rs routes
 connectors/trade_republic/mod.rs routes
-crypto/secrets.rs config
 family/members.rs routes
 family/mod.rs routes
 family/sharing.rs routes
@@ -69,13 +60,11 @@ http/mod.rs routes
 http/mod.rs setup_auth
 identity/mod.rs routes
 jobs/mod.rs routes
-ledger/manual_transactions.rs sync
 ledger/mod.rs routes
 market/mod.rs routes
 mcp/mod.rs routes
 setup_auth/archive.rs routes
 setup_auth/mod.rs routes
-setup_auth/setup.rs native_sidecars
 sync/enable_banking/mod.rs routes
 sync/exchanges/mod.rs routes
 sync/finary/mod.rs routes

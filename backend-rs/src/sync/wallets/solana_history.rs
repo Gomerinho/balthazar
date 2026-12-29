@@ -15,7 +15,7 @@ use super::history::{self, Movement};
 use super::rpc;
 use super::solana::{self, SPL_TOKEN_PROGRAM_ID};
 use crate::AppState;
-use crate::ledger::model::Transaction;
+use crate::ledger::model::{KIND_REWARD, Transaction};
 
 const PAGE: usize = 1_000;
 const MAX_PAGES: usize = 20;
@@ -665,7 +665,7 @@ impl Wallet<'_> {
                     network: "Solana",
                     fee_only: fee.is_some_and(|fee| quantity == -fee),
                     kind: if effect.reward && ticker == "SOL" && quantity > Decimal::ZERO {
-                        Some(history::KIND_REWARD)
+                        Some(KIND_REWARD)
                     } else {
                         history::kind_of(quantity)
                     },

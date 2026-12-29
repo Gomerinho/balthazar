@@ -16,6 +16,7 @@ use zeroize::Zeroizing;
 
 use super::history::{self, PreparedTransaction};
 use crate::AppState;
+use crate::config::is_native_url;
 use crate::connectors::sidecar::cookie_renewal::account_renewal;
 use crate::connectors::sidecar::remote_view::{self, Viewport};
 use crate::connectors::sidecar::session;
@@ -32,7 +33,6 @@ use crate::ledger::model::AccountType;
 use crate::ledger::sidecar::{SidecarBank, SidecarErrorCode, SourceSyncResult};
 use crate::ledger::sync_values::{clean, limit};
 use crate::ledger::valuation::{self, SnapshotContext};
-use crate::native_sidecars::is_native_url;
 
 const BANK: SidecarBank = SidecarBank::Amex;
 const PROVIDER: &str = "American Express";

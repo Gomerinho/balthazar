@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use crate::db::DbHandle;
 use async_trait::async_trait;
-use chrono::NaiveDateTime;
+use chrono::{DateTime, NaiveDateTime, Utc};
 use rust_decimal::Decimal;
 
 use crate::AppState;
@@ -289,5 +289,23 @@ impl Default for Seams {
             institution_logos: Arc::default(),
             analysis: Default::default(),
         }
+    }
+}
+
+/// SecurityIdentityService.record (track T2): remembers which ISIN a ticker came from.
+#[async_trait]
+pub trait SecurityIdentities: Send + Sync {
+    /// Never fails the caller: reference data the next sync supplies again.
+    async fn record(&self, isin_by_ticker: &BTreeMap<String, String>, now: DateTime<Utc>);
+
+    /// Same as [`record`], reusing an already-open connection/transaction handle so callers inside
+    /// a write transaction never deadlock on SQLite's single-writer gate.
+    async fn record_on(
+        &self,
+        _conn: &mut DbHandle<'_>,
+        isin_by_ticker: &BTreeMap<String, String>,
+        now: DateTime<Utc>,
+    ) {
+        self.record(isin_by_ticker, now).await;
     }
 }

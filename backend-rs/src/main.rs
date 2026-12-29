@@ -12,6 +12,7 @@ mod config;
 mod connectors;
 mod crypto;
 mod db;
+mod env;
 mod error;
 mod family;
 mod http;
@@ -34,7 +35,8 @@ use std::net::SocketAddr;
 use std::time::{Duration, Instant};
 
 use crate::app::{AppState, Inner};
-use crate::config::{Config, Env};
+use crate::config::Config;
+use crate::env::Env;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
 const HEALTHCHECK_TIMEOUT: Duration = Duration::from_secs(2);

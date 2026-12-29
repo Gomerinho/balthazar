@@ -10,7 +10,7 @@ use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use rand::RngExt;
 
-use crate::config::Env;
+use crate::env::Env;
 
 const LOCK_WAIT: Duration = Duration::from_secs(10);
 

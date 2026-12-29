@@ -8,13 +8,14 @@
 mod parser;
 mod prompt;
 pub(crate) mod provider;
+pub(crate) mod settings;
 
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
 use crate::db::Db;
 
-use crate::admin::settings::{
+use crate::ai::settings::{
     AI_API_KEY, AI_BASE_URL, AI_MAX_CONCURRENCY, AI_MODEL, AI_PROVIDER, AiConfig, AiProvider,
 };
 use crate::budget::ai_job::{

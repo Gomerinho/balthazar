@@ -231,12 +231,6 @@ impl NativeSidecars {
     }
 }
 
-/// Returns `true` if `url` asks for in-process native dispatch (`"native"` or `"native://..."`).
-pub fn is_native_url(url: &str) -> bool {
-    let trimmed = url.trim();
-    trimmed.eq_ignore_ascii_case("native") || trimmed.to_ascii_lowercase().starts_with("native://")
-}
-
 /// Extracts the target service name from `"native"` or `"native://<target>"`.
 pub fn native_target<'a>(default_service: &'a str, url: &'a str) -> Option<&'a str> {
     let trimmed = url.trim();

@@ -12,7 +12,6 @@ use serde::Serialize;
 use crate::AppState;
 use crate::accounts::query::Params;
 use crate::auth::Auth;
-use crate::connectors::premiere_brique;
 use crate::error::{AppError, AppResult};
 use crate::http::json::Path;
 use crate::ledger::accounts;
@@ -187,10 +186,12 @@ fn view(line: &InstalmentRecord, loan_late: bool, today: NaiveDate) -> Instalmen
     }
 }
 
-/// The ticker its platform's connector gives the loan's line in the account.
+/// The ticker its platform's import gives the loan's line in the account.
 fn line_ticker(provider: Provider, product: Product, project_key: &str) -> String {
     match provider {
-        Provider::PremiereBrique => premiere_brique::line_ticker(product.as_str(), project_key),
+        Provider::PremiereBrique => {
+            crowdfunding_loans::premiere_brique_line_ticker(product.as_str(), project_key)
+        }
     }
 }
 

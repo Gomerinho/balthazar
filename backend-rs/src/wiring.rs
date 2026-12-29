@@ -19,7 +19,7 @@ use crate::accounts::positions::CryptoLogoRead;
 use crate::accounts::seams::{
     BankLogos as AccountBankLogos, ConnectionKind, ConnectionRef, ConnectionRemoval,
     DashboardGoals, IntradayPrices, IsinResolver as AccountIsinResolver, PropertyValuer,
-    RemovalLock, RemovedConnection,
+    RemovalLock, RemovedConnection, SecurityIdentities as AccountSecurityIdentities,
 };
 use crate::accounts::security::{
     AmbiguousSectorCollision as AccountAmbiguousSectorCollision,
@@ -33,8 +33,7 @@ use crate::connectors::seams::{
     AccountResponses as ConnectorAccountResponses, BankLogos as ConnectorBankLogos,
     IsinResolver as ConnectorIsinResolver, PriceBackfill, RecordedSecurityIdentities,
     SavingsAutoConfig, ScpiFundOutcome as ConnectorScpiOutcome, ScpiFunds as ConnectorScpiFunds,
-    ScpiProvider as ConnectorScpiProvider, SecurityIdentities as ConnectorSecurityIdentities,
-    SymbolCatalog, SyncedFund as ConnectorSyncedFund,
+    ScpiProvider as ConnectorScpiProvider, SymbolCatalog, SyncedFund as ConnectorSyncedFund,
 };
 use crate::connectors::sidecar::session;
 use crate::error::{AppError, AppResult};
