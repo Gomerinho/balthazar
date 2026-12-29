@@ -11,8 +11,8 @@
     "theme": "astryx theme build src/astryx/theme.ts"
   },
   "dependencies": {
-    "@astryxdesign/core": "0.7.30",
-    "@astryxdesign/theme-neutral": "0.7.30",
+    "@astryxdesign/core": "0.7.36",
+    "@astryxdesign/theme-neutral": "0.7.36",
     "@fontsource-variable/hubot-sans": "^5.3.1",
     "@fontsource-variable/libre-franklin": "^5.3.1",
     "@hookform/resolvers": "^7.0.24",
@@ -37,7 +37,7 @@
     "zustand": "^5.1.0"
   },
   "devDependencies": {
-    "@astryxdesign/cli": "0.7.30",
+    "@astryxdesign/cli": "0.7.36",
     "@tailwindcss/vite": "^4.3.5",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
