@@ -13,10 +13,10 @@ Output: {"elements": [{role, id, name, autocomplete, invalid, x, y, w, h, text_l
 import json
 import sys
 
-import gi
+import gi  # ty: ignore[import-not-found]  # Debian's python3-gi, outside the image's Python
 
 gi.require_version("Atspi", "2.0")
-from gi.repository import Atspi  # noqa: E402
+from gi.repository import Atspi  # noqa: E402  # ty: ignore[import-not-found]  # same
 
 ROLES = {"entry", "password text", "push button", "radio button", "alert"}
 MAX_DEPTH = 60

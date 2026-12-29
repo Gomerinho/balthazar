@@ -40,8 +40,8 @@ check-backend: check-layers ## layers, rustfmt and clippy
 check-frontend: | frontend/node_modules ## oxlint (with types), oxfmt, compiled theme
 	cd frontend && $(BUN) run check
 
-check-services: ## the Python sidecars parse
-	python3 -m compileall -q services
+check-services: ## the Python sidecars type check (ty, needs uv)
+	@services/check.sh
 
 # Reads the Rust sources: neither the backend nor its database has to be built. Run from
 # backend-rs, for its cargo settings and so that it prints paths as clippy does.

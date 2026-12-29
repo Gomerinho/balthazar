@@ -38,7 +38,7 @@ import time
 import uuid
 from dataclasses import dataclass
 from datetime import date, timedelta
-from typing import Any
+from typing import TYPE_CHECKING, Any, cast
 from urllib.parse import parse_qs, parse_qsl, urlsplit
 
 from fastapi import HTTPException
@@ -46,6 +46,9 @@ from picsou_sidecar import CURSOR_MAX_SECONDS, PendingStore
 from picsou_sidecar.renewal import renewal_or_raise, renewed_cookies
 
 import parsers
+
+if TYPE_CHECKING:
+    from playwright.async_api import Browser
 
 log = logging.getLogger("bnp-auth")
 
@@ -226,7 +229,7 @@ def fail(status: int, detail: str, stage: str | None = None) -> HTTPException:
     exc = HTTPException(status_code=status, detail=detail)
     if stage is not None:
         log.warning("BNP attempt stopped: %s (stage=%s)", detail, stage)
-        exc.stage = stage  # type: ignore[attr-defined]
+        exc.stage = stage  # ty: ignore[missing-attribute]  # read back with getattr by whoever catches it
     return exc
 
 
@@ -356,7 +359,7 @@ class Guard:
                 self.brand_hosts_seen.append(host)
                 log.info("BNP page uses another host of the bank's own domain: %s", host[:100])
             return
-        if VENDORS.get(vendor) == ALLOW:
+        if vendor is not None and VENDORS.get(vendor) == ALLOW:
             if vendor not in self.vendors_seen and len(self.vendors_seen) < MAX_LOGGED_HOSTS:
                 self.vendors_seen.append(vendor)
                 log.info("BNP page loads sub-resources from the vendor %s", vendor.lstrip("."))
@@ -432,7 +435,8 @@ async def launch(brand: Brand) -> dict[str, Any]:
         # the host policy. UNVERIFIED: whether the bank accepts a login without that beacon.
         camoufox = AsyncCamoufox(headless=False, humanize=CURSOR_MAX_SECONDS, os="linux", locale="fr-FR", block_webrtc=True)
         state["camoufox"] = camoufox
-        state["browser"] = await camoufox.__aenter__()
+        # No persistent_context: Camoufox returns a Browser.
+        state["browser"] = cast("Browser", await camoufox.__aenter__())
         context = await state["browser"].new_context(timezone_id="Europe/Paris", service_workers="block")
         state["context"] = context
         guard = Guard(brand.hosts)
@@ -706,6 +710,7 @@ async def log_session_stop(state: dict[str, Any], stage: str, phase: str, landin
     brand: Brand = state["brand"]
     page = state.get("page")
     try:
+        assert page is not None  # no page: reported as host=<none>, below
         url = page.url
         where = f"{shallow_url(url)} kind={classify_url(url, brand)}"
     except Exception:

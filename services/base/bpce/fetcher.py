@@ -494,6 +494,7 @@ async def _fetch_loan_details(
                 if not isinstance(entity_code, str) or not entity_code.isascii() or not entity_code.isalnum():
                     unavailable_loan(account, UpstreamFormatChanged.code, product)
                     continue
+                assert home_loan_base_url is not None  # a HOME loan comes from a site with that app
                 url = home_loan_base_url + HOME_LOAN_DETAIL_PATH + urllib.parse.quote(
                     f"{entity_code}-{contract_id}", safe=""
                 )

@@ -40,12 +40,14 @@ class AccountRead:
 
         async def home_loan_token() -> str:
             app = self.site.home_loan
+            assert app is not None  # every site that reads accounts declares one
             return await self._token(
                 authorize_url=app.authorize_url, token_url=app.token_url, chain=app.chain,
             )
 
         async def per_detail(contract_id: str, entity_code: str) -> dict:
             # An insurer refusal only affects this PER, not the bank session.
+            assert self.site.per is not None  # as above
             chain = self.site.per.chain
             for _ in range(2):
                 try:
@@ -72,6 +74,8 @@ class AccountRead:
         except fetcher.TokenRefused:
             # A revoked bearer gets one replay. A rejected SSO grant goes straight to the user.
             self.cache.evict(self.state)
+            assert self.site.personal_loan is not None  # as above
+            assert self.site.home_loan is not None and self.site.per is not None
             for chain in (self.site.personal_loan, self.site.home_loan.chain, self.site.per.chain):
                 self.cache.evict(self.state, chain=chain)
             return await self.fetch_once()

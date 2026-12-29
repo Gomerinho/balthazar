@@ -25,6 +25,7 @@ frontend/.vite/
 # Python services
 __pycache__/
 *.py[cod]
+services/.venv/
 
 # IDE
 .idea/

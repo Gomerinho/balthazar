@@ -23,7 +23,7 @@ import json
 from collections.abc import Callable
 from datetime import date, datetime
 from decimal import Decimal
-from typing import Any, Literal
+from typing import Any, Literal, cast
 from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
 
@@ -239,9 +239,9 @@ async def _teardown(
 ) -> None:
     try:
         for resource, close in (
-            (context, lambda: context.close()),
-            (browser, lambda: browser.close()),
-            (camoufox, lambda: camoufox.__aexit__(None, None, None)),
+            (context, lambda: cast(BrowserContext, context).close()),
+            (browser, lambda: cast(Browser, browser).close()),
+            (camoufox, lambda: cast(AsyncCamoufox, camoufox).__aexit__(None, None, None)),
         ):
             if resource is None:
                 continue
@@ -440,7 +440,7 @@ class _Guard:
 async def _guard_requests(context: BrowserContext) -> None:
     guard = _Guard(context)
     # Kept on the context so an export can register the URL LPB pushes ([`_download_export`]).
-    context.lpb_guard = guard  # type: ignore[attr-defined]
+    context.lpb_guard = guard  # ty: ignore[missing-attribute]  # Playwright's object carries it to the download
     await context.route("**/*", guard.route)
     context.on("requestfinished", guard.observe)
     context.on("requestfailed", guard.observe)
@@ -461,7 +461,8 @@ async def _open(
     browser: Browser | None = None
     context: BrowserContext | None = None
     try:
-        browser = await camoufox.__aenter__()
+        # No persistent_context: Camoufox returns a Browser.
+        browser = cast(Browser, await camoufox.__aenter__())
         # Cookies only, as bricks-auth: LPB keeps its session in cookies.
         context = await browser.new_context(
             timezone_id="Europe/Paris",

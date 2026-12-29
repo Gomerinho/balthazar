@@ -21,7 +21,7 @@ import asyncio
 import json
 import time
 import uuid
-from typing import Any
+from typing import Any, cast
 from urllib.parse import quote, urlsplit
 from decimal import Decimal
 
@@ -177,9 +177,9 @@ async def _teardown(
 ) -> None:
     try:
         for resource, close in (
-            (context, lambda: context.close()),
-            (browser, lambda: browser.close()),
-            (camoufox, lambda: camoufox.__aexit__(None, None, None)),
+            (context, lambda: cast(BrowserContext, context).close()),
+            (browser, lambda: cast(Browser, browser).close()),
+            (camoufox, lambda: cast(AsyncCamoufox, camoufox).__aexit__(None, None, None)),
         ):
             if resource is None:
                 continue
@@ -245,7 +245,8 @@ async def _open(
         # Headful under the container's Xvfb (entrypoint.sh), like the other Camoufox
         # sidecars; Camoufox sets a consistent Firefox user agent and fingerprint itself.
         camoufox = AsyncCamoufox(headless=False, os="linux", locale="fr-FR", block_webrtc=True)
-        browser = await camoufox.__aenter__()
+        # No persistent_context: Camoufox returns a Browser.
+        browser = cast(Browser, await camoufox.__aenter__())
         # Cookies only: restoring `origins` (localStorage) makes Playwright intercept a
         # throwaway page with bypassServiceWorker, which Camoufox's Firefox refuses while
         # service workers are blocked. Bricks keeps its session in cookies.

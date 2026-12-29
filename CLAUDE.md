@@ -7,8 +7,8 @@ only, French and English. No automated tests, by choice of the maintainer: do no
 ## Checks
 
 - `make check` runs everything there is: backend layers, rustfmt, clippy, oxlint with types, oxfmt,
-  generated types up to date. `make fix` formats.
-  One side only: `make check-backend`, `make check-frontend`.
+  generated types up to date, the Python sidecars type checked by ty (needs `uv`). `make fix` formats.
+  One side only: `make check-backend`, `make check-frontend`, `make check-services`.
 - Nothing else catches a mistake: run the app (`make dev`) and use the screen or call the route you
   changed, its failure case included, before you say it works. Say what you did not try.
 - A new SQLite migration (`make new-migration NAME=x`) runs on a copy of a database with data in it.
