@@ -46,7 +46,7 @@ use tokio::sync::OnceCell;
 use self::merchants::KnowledgeBase;
 use self::prices::{PriceRead, RecordedPrices};
 use self::transfers::{DividendClassifier, NoDividendClassifier};
-use crate::routes::Routes;
+use crate::http::routes::Routes;
 
 pub fn register(_routes: &mut Routes) {}
 

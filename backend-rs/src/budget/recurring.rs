@@ -19,10 +19,10 @@ use crate::auth::Auth;
 use crate::db::{DbExec, DbFromRow, DbTx};
 use crate::error::{AppError, AppResult};
 use crate::http::json::{Errors, Json, Path, Validate};
+use crate::http::routes::Routes;
 use crate::ledger::accounts;
 use crate::ledger::model::{AccountType, Category, RecurringCadence};
 use crate::ledger::sync_values::java_trim;
-use crate::routes::Routes;
 
 /// How far back the activity feed looks for auto-confirms and price steps.
 const ACTIVITY_LOOKBACK_DAYS: u64 = 60;

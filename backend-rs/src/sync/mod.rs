@@ -15,7 +15,7 @@ use std::sync::{Arc, RwLock};
 
 use crate::db::Db;
 
-use crate::routes::Routes;
+use crate::http::routes::Routes;
 
 pub fn register(routes: &mut Routes) {
     enable_banking::register(routes);

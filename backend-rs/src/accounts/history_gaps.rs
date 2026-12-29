@@ -7,9 +7,9 @@ use crate::AppState;
 use crate::auth::Auth;
 use crate::error::AppResult;
 use crate::http::json::Path;
+use crate::http::routes::Routes;
 use crate::ledger::access;
 use crate::ledger::reconstruct::{UnpricedLine, unpriced_lines};
-use crate::routes::Routes;
 
 pub fn register(routes: &mut Routes) {
     routes.get("/api/accounts/{id}/history-gaps", history_gaps);

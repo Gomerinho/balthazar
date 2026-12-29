@@ -29,6 +29,7 @@ use crate::error::{AppError, AppResult};
 use crate::http::client_ip::ClientIp;
 use crate::http::json::{Errors, Json, Validate};
 use crate::http::rate_limit::policies;
+use crate::http::routes::Routes;
 use crate::ledger::accounts::{self, NewAccount};
 use crate::ledger::decimal::HALF_UP;
 use crate::ledger::holding_dedup::{HoldingAgg, vwap_merge};
@@ -37,7 +38,6 @@ use crate::ledger::prices::PriceNeeds;
 use crate::ledger::sidecar::{SourceSyncResult, SyncStatus};
 use crate::ledger::valuation::{self, SnapshotContext};
 use crate::ledger::{holdings, members};
-use crate::routes::Routes;
 
 const EXTERNAL_ACCOUNT_ID: &str = "degiro-portfolio";
 const PROVIDER: &str = "DEGIRO";

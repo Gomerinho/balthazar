@@ -4,6 +4,7 @@ use http::StatusCode;
 use serde::Deserialize;
 
 use crate::AppState;
+use crate::auth::users;
 use crate::auth::{AppUser, password};
 use crate::error::{AppError, AppResult, Problem};
 use crate::ledger::sync_values::java_is_blank;
@@ -37,7 +38,7 @@ pub(crate) async fn verify(
     let Some(re_auth) = re_auth else {
         return Err(failed("re-auth payload missing"));
     };
-    if mfa::is_enabled(&state.db, user.id).await? {
+    if users::mfa_enabled(&state.db, user.id).await? {
         let Some(code) = present(re_auth.totp_code.as_deref()) else {
             return Err(failed("totp required"));
         };

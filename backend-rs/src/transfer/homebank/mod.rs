@@ -28,7 +28,7 @@ use crate::clock::AppClock;
 use crate::error::{AppError, AppResult};
 use crate::http::client_ip::ClientIp;
 use crate::http::json::Json;
-use crate::routes::Routes;
+use crate::http::routes::Routes;
 use crate::transfer::import_rate_limit;
 use crate::transfer::preview_store::PreviewStore;
 use crate::transfer::upload::{MAX_UPLOAD_BYTES, MultipartForm};

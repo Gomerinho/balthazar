@@ -137,7 +137,7 @@ pub async fn disconnect(State(state): State<AppState>, auth: Auth) -> AppResult<
 /// Administration > Security list, else ALLOWED_ORIGINS), both sides in normal form.
 async fn allowed_origin(state: &AppState, origin: Option<&str>) -> Option<String> {
     let wanted = normalize(origin?)?;
-    let allowed = crate::http::cors_origins(state).await?;
+    let allowed = crate::auth::settings::cors_origins(state).await?;
     allowed
         .iter()
         .any(|a| normalize(a).as_deref() == Some(wanted.as_str()))

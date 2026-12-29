@@ -15,8 +15,8 @@ use crate::auth::Auth;
 use crate::db::{self, DbExec};
 use crate::error::AppResult;
 use crate::http::json::Path;
+use crate::http::routes::Routes;
 use crate::ledger::sync_values::java_is_blank;
-use crate::routes::Routes;
 
 pub fn register(routes: &mut Routes) {
     routes.get("/api/securities/{ticker}/insight", insight);

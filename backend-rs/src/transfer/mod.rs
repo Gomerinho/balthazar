@@ -19,9 +19,9 @@ use crate::clock::AppClock;
 use crate::error::{AppError, AppResult, Problem};
 use crate::http::client_ip::ClientIp;
 use crate::http::rate_limit::policies;
+use crate::http::routes::Routes;
 use crate::ledger::instrument::TickerResult;
 use crate::ledger::sync_values::java_trim;
-use crate::routes::Routes;
 
 pub fn register(routes: &mut Routes) {
     csv_import::register(routes);

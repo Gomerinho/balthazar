@@ -35,9 +35,9 @@ use self::sidecar::pending::PendingLogins;
 use self::sidecar::removals::Removals;
 use crate::AppState;
 use crate::config::Config;
+use crate::http::routes::Routes;
 use crate::ledger::sidecar::SidecarBank;
 use crate::native_sidecars::NativeSidecars;
-use crate::routes::Routes;
 
 pub fn register(routes: &mut Routes) {
     amex::register(routes);

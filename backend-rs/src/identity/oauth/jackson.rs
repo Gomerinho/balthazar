@@ -184,12 +184,6 @@ pub fn parse_attributes(raw: &str) -> Option<(PrincipalSnapshot, AuthorizationRe
     ))
 }
 
-pub fn token_metadata_invalidated(raw: Option<&str>) -> bool {
-    raw.and_then(|r| serde_json::from_str::<Value>(r).ok())
-        .and_then(|v| v.get("metadata.token.invalidated").and_then(Value::as_bool))
-        .unwrap_or(false)
-}
-
 pub fn code_metadata(invalidated: bool) -> String {
     json!({"@class": UNMODIFIABLE_MAP, "metadata.token.invalidated": invalidated}).to_string()
 }

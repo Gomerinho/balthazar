@@ -716,7 +716,7 @@ pub async fn token(
         return Ok(invalid_grant());
     }
     let now = state.clock.now();
-    if jackson::token_metadata_invalidated(found.authorization_code_metadata.as_deref()) {
+    if layer::token_metadata_invalidated(found.authorization_code_metadata.as_deref()) {
         // A replayed code revokes what it minted.
         if let Some(meta) = &found.access_token_metadata {
             crate::db::query(crate::db::sql!(

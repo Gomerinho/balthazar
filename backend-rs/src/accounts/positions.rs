@@ -15,9 +15,9 @@ use crate::auth::Auth;
 use crate::db::{self, DbFromRow};
 use crate::error::AppResult;
 use crate::http::json::Path;
+use crate::http::routes::Routes;
 use crate::ledger::valuation::position_valuation;
 use crate::ledger::{accounts, holdings};
-use crate::routes::Routes;
 
 pub fn register(routes: &mut Routes) {
     routes.get("/api/accounts/{id}/positions", positions);

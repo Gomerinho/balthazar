@@ -8,43 +8,19 @@ use axum::extract::{Request, State};
 use axum::http::{HeaderMap, HeaderValue, Method, StatusCode, header};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
+use serde_json::Value;
 
 use crate::AppState;
 use crate::auth::cookies::{self, Cookies};
 use crate::auth::jwt::TokenType;
-use crate::auth::{AuthMethod, MCP_AUDIENCE, Principal, Role, access_key, persistent, users};
+use crate::auth::{
+    AuthMethod, MCP_AUDIENCE, Principal, Role, access_key, persistent, settings, users,
+};
 use crate::error::{Problem, raw};
 use crate::http::client_ip::RequestOrigin;
 use crate::http::rate_limit::policies;
+use crate::http::routes::{PermitRule, pattern_matches};
 use crate::http::{decoded_path, is_backend_path};
-
-/// A route anyone may call, in Spring's pattern syntax: * is one path segment, ** any rest.
-#[derive(Debug, Clone)]
-pub struct PermitRule {
-    pub method: Option<Method>,
-    pub pattern: String,
-}
-
-impl PermitRule {
-    pub fn matches(&self, method: &Method, path: &str) -> bool {
-        self.method.as_ref().is_none_or(|m| m == method) && pattern_matches(&self.pattern, path)
-    }
-}
-
-pub fn pattern_matches(pattern: &str, path: &str) -> bool {
-    let pattern: Vec<&str> = pattern.trim_start_matches('/').split('/').collect();
-    let path: Vec<&str> = path.trim_start_matches('/').split('/').collect();
-    fn walk(p: &[&str], s: &[&str]) -> bool {
-        match (p.first(), s.first()) {
-            (None, None) => true,
-            (Some(&"**"), _) => p.len() == 1 || (0..=s.len()).any(|i| walk(&p[1..], &s[i..])),
-            (Some(&"*"), Some(seg)) => !seg.is_empty() && walk(&p[1..], &s[1..]),
-            (Some(a), Some(b)) => a == b && walk(&p[1..], &s[1..]),
-            _ => false,
-        }
-    }
-    walk(&pattern, &path)
-}
 
 #[derive(Clone)]
 pub struct SecurityState {
@@ -55,6 +31,13 @@ pub struct SecurityState {
 fn bearer(headers: &HeaderMap) -> Option<String> {
     let value = headers.get(header::AUTHORIZATION)?.to_str().ok()?;
     value.strip_prefix("Bearer ").map(|t| t.trim().to_owned())
+}
+
+/// Whether an `oauth2_authorization` metadata column marks its token as revoked.
+pub fn token_metadata_invalidated(raw: Option<&str>) -> bool {
+    raw.and_then(|r| serde_json::from_str::<Value>(r).ok())
+        .and_then(|v| v.get("metadata.token.invalidated").and_then(Value::as_bool))
+        .unwrap_or(false)
 }
 
 /// Verifies that an OAuth2-issued JWT (`type=mcp`, or `type=access` minted by the authorization
@@ -72,9 +55,7 @@ async fn oauth_access_token_active(state: &AppState, principal_name: &str, token
     .fetch_optional(&state.db)
     .await;
     match row {
-        Ok(Some(metadata)) => {
-            !crate::identity::oauth::jackson::token_metadata_invalidated(metadata.as_deref())
-        }
+        Ok(Some(metadata)) => !token_metadata_invalidated(metadata.as_deref()),
         Ok(None) => false,
         Err(err) => {
             tracing::warn!(
@@ -160,11 +141,7 @@ async fn restore_from_persistent(
             return None;
         }
     };
-    if !session.trusted_for_2fa
-        && crate::setup_auth::mfa::is_enabled(&state.db, user.id)
-            .await
-            .unwrap_or(true)
-    {
+    if !session.trusted_for_2fa && users::mfa_enabled(&state.db, user.id).await.unwrap_or(true) {
         cookies.clear_persistent();
         return None;
     }
@@ -269,7 +246,7 @@ pub async fn secure(
     next: Next,
 ) -> Response {
     let state = &security.app;
-    let secure_cookies = crate::setup_auth::settings::secure_cookies(state).await;
+    let secure_cookies = settings::secure_cookies(state).await;
     let mut cookies = Cookies::new(secure_cookies);
     let path = decoded_path(request.uri().path());
     let principal = match authenticate(state, &path, request.headers(), &mut cookies).await {

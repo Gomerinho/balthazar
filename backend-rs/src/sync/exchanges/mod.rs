@@ -30,7 +30,7 @@ use crate::AppState;
 use crate::auth::Auth;
 use crate::error::AppResult;
 use crate::http::json::{Errors, Json, Path, Validate};
-use crate::routes::Routes;
+use crate::http::routes::Routes;
 
 pub fn register(routes: &mut Routes) {
     routes

@@ -5,7 +5,7 @@ pub mod sharing;
 pub mod username;
 pub mod view;
 
-use crate::routes::Routes;
+use crate::http::routes::Routes;
 
 pub fn register(routes: &mut Routes) {
     members::register(routes);

@@ -20,7 +20,7 @@ use crate::error::AppResult;
 use crate::http::client_ip::ClientIp;
 use crate::http::json::Path;
 use crate::http::rate_limit::policies;
-use crate::routes::Routes;
+use crate::http::routes::Routes;
 
 /// A present logo is kept a day, a miss an hour.
 const HIT_TTL_SECONDS: i64 = 86_400;

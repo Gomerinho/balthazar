@@ -16,9 +16,9 @@ use crate::auth::Auth;
 use crate::db::DbExec;
 use crate::error::AppResult;
 use crate::http::json::{Errors, Json, Validate};
+use crate::http::routes::Routes;
 use crate::ledger::categorize::budget_settings_of_member;
 use crate::ledger::model::{AiCategorizationMode, BudgetSettings};
-use crate::routes::Routes;
 
 pub fn register(routes: &mut Routes) {
     routes

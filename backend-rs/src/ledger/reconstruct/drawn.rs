@@ -12,11 +12,11 @@ use super::{
     FrozenRates, Purpose, Replay, counted_cash, currency_needs, is_drawn, is_redrawable, securities,
 };
 use crate::AppState;
+use crate::auth::settings;
 use crate::error::AppResult;
 use crate::ledger::model::{Account, BalanceSnapshot};
 use crate::ledger::snapshots::{self, NewSnapshot};
 use crate::ledger::{accounts, members, transactions};
-use crate::setup_auth::settings;
 
 /// Set once every account was read without an error.
 const DONE: &str = "history.closed_holdings_corrected";

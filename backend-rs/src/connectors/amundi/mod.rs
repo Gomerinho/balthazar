@@ -23,9 +23,9 @@ use crate::error::AppResult;
 use crate::http::client_ip::ClientIp;
 use crate::http::json::{Errors, Json, Validate};
 use crate::http::rate_limit::policies;
+use crate::http::routes::Routes;
 use crate::ledger::providers::AMUNDI as PROVIDER;
 use crate::ledger::sidecar::{SidecarBank, SidecarErrorCode, SourceSyncResult};
-use crate::routes::Routes;
 
 const BANK: SidecarBank = SidecarBank::Amundi;
 const ACCOUNT_COLOR: &str = "#8b5cf6";

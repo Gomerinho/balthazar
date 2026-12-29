@@ -158,3 +158,22 @@ pub async fn secure_cookies(state: &AppState) -> bool {
         None => state.config.secure_cookies,
     }
 }
+
+/// The API origin policy (DynamicCorsConfigurationSource): the setup wizard's origins, else
+/// ALLOWED_ORIGINS; wildcard entries are dropped. None means no cross-origin access.
+pub async fn cors_origins(state: &AppState) -> Option<Vec<String>> {
+    let parse = |csv: &str| -> Vec<String> {
+        csv.split(',')
+            .map(str::trim)
+            .filter(|o| !o.is_empty() && !o.contains('*'))
+            .map(str::to_owned)
+            .collect()
+    };
+    let stored = security_values(state)
+        .await
+        .and_then(|v| v.cors_allowed_origins)
+        .map(|v| parse(&v))
+        .filter(|l| !l.is_empty());
+    let origins = stored.unwrap_or_else(|| parse(&state.config.cors_allowed_origins));
+    (!origins.is_empty()).then_some(origins)
+}

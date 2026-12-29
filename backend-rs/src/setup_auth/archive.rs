@@ -20,7 +20,7 @@ use crate::db::archive::{self, ArchiveError, ImportOutcome};
 use crate::error::{AppError, AppResult};
 use crate::http::client_ip::ClientIp;
 use crate::http::rate_limit::policies;
-use crate::routes::Routes;
+use crate::http::routes::Routes;
 use crate::setup_auth::audit;
 use crate::setup_auth::setup::{self, SetupState};
 

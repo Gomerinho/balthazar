@@ -36,6 +36,7 @@ use crate::error::{AppError, AppResult};
 use crate::http::client_ip::ClientIp;
 use crate::http::json::{Errors, Json, Validate};
 use crate::http::rate_limit::policies;
+use crate::http::routes::Routes;
 use crate::ledger::accounts;
 use crate::ledger::decimal::{HALF_UP, divide};
 use crate::ledger::members;
@@ -44,7 +45,6 @@ use crate::ledger::providers::NATIXIS as PROVIDER;
 use crate::ledger::sidecar::{SidecarBank, SidecarErrorCode, SourceSyncResult};
 use crate::ledger::sync_values::{clean, limit};
 use crate::ledger::transactions;
-use crate::routes::Routes;
 
 const BANK: SidecarBank = SidecarBank::Natixis;
 const EXTERNAL_ID_PREFIX: &str = "natixis_";

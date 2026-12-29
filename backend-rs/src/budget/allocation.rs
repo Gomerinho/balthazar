@@ -16,11 +16,11 @@ use super::{jdec, settings};
 use crate::AppState;
 use crate::auth::Auth;
 use crate::error::AppResult;
+use crate::http::routes::Routes;
 use crate::ledger::accounts;
 use crate::ledger::decimal::{HALF_UP, divide};
 use crate::ledger::model::{Account, AssetClass};
 use crate::ledger::valuation;
-use crate::routes::Routes;
 
 pub fn register(routes: &mut Routes) {
     routes.get("/api/allocation", allocation);

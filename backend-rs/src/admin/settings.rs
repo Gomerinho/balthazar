@@ -13,12 +13,12 @@ use crate::ai::settings::{
     AI_API_KEY, AI_BASE_URL, AI_MAX_CONCURRENCY, AI_MODEL, AI_PROVIDER, AiConfig, AiProvider,
 };
 use crate::auth::Auth;
+use crate::auth::settings;
 use crate::crypto::CryptoEncryption;
 use crate::error::{AppError, AppResult, Problem};
 use crate::http::json::{Errors, Json, Path, Validate, null_as_false};
 use crate::jobs::catch_up;
 use crate::setup_auth::enable_banking::{self, EnableBankingSettings};
-use crate::setup_auth::settings;
 use crate::setup_auth::setup::INTEGRATIONS;
 
 async fn read_or_empty(state: &AppState, key: &str) -> Result<String, crate::db::Error> {

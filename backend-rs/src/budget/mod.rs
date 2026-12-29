@@ -22,7 +22,7 @@ pub mod settings;
 
 use std::sync::{Arc, RwLock};
 
-use crate::routes::Routes;
+use crate::http::routes::Routes;
 
 pub fn register(routes: &mut Routes) {
     envelopes::register(routes);

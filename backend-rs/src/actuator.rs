@@ -7,7 +7,7 @@ use axum::response::{IntoResponse, Response};
 use serde_json::{Map, Value, json};
 
 use crate::AppState;
-use crate::routes::Routes;
+use crate::http::routes::Routes;
 
 const ACTUATOR_V3: &str = "application/vnd.spring-boot.actuator.v3+json";
 

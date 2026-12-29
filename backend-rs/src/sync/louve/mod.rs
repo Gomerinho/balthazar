@@ -25,7 +25,7 @@ use crate::db::Db;
 pub use registry::{AppSettingTable, ClientSettings};
 pub use service::resync_reporting;
 
-use crate::routes::Routes;
+use crate::http::routes::Routes;
 
 pub fn register(routes: &mut Routes) {
     routes

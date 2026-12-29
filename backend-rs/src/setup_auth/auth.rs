@@ -13,13 +13,14 @@ use uuid::Uuid;
 use crate::AppState;
 use crate::auth::cookies::{self, Cookies};
 use crate::auth::jwt::TokenType;
+use crate::auth::settings;
 use crate::auth::{AppUser, Auth, Role, password, persistent, users};
 use crate::error::{AppError, AppResult, Problem};
 use crate::http::client_ip::ClientIp;
 use crate::http::json::{Errors, Json, Path, Validate, null_as_false};
 use crate::http::rate_limit::policies;
 use crate::setup_auth::audit::{self, AuditContext};
-use crate::setup_auth::{mfa, settings};
+use crate::setup_auth::mfa;
 
 static USERNAME: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"^[a-zA-Z0-9._-]+$").expect("static regex"));
@@ -219,7 +220,7 @@ pub async fn login(
         .into_response());
     }
     let mut jar = cookie_jar(&state).await;
-    if mfa::is_enabled(&state.db, user.id).await? {
+    if users::mfa_enabled(&state.db, user.id).await? {
         let trusted = match cookies::read(&headers, cookies::PERSISTENT) {
             Some(cookie) => persistent::is_trusted_device_for(&state, user.id, &cookie).await?,
             None => false,

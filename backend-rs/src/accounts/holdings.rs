@@ -19,6 +19,7 @@ use crate::auth::Auth;
 use crate::db::{self, DbExec};
 use crate::error::{AppError, AppResult};
 use crate::http::json::{Errors, Json, Path, Validate};
+use crate::http::routes::Routes;
 use crate::ledger::display_name::display_name_of;
 use crate::ledger::model::{
     Account, AccountHolding, AccountType, HOLDING_COLUMNS, HoldingDraft, WealthTier,
@@ -27,7 +28,6 @@ use crate::ledger::price_alias;
 use crate::ledger::prices::{PriceRead, Quote};
 use crate::ledger::sync_values::java_is_blank;
 use crate::ledger::{accounts, holdings, providers, valuation};
-use crate::routes::Routes;
 
 pub fn register(routes: &mut Routes) {
     routes

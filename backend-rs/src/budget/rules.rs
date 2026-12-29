@@ -15,10 +15,10 @@ use crate::auth::Auth;
 use crate::db::DbExec;
 use crate::error::{AppError, AppResult};
 use crate::http::json::{Errors, Json, Path, Validate};
+use crate::http::routes::Routes;
 use crate::ledger::categorize::{self, Categorizable};
 use crate::ledger::model::{CategorizationRule, Category, RuleMatchType, RuleSource, Transaction};
 use crate::ledger::sync_values::java_trim;
-use crate::routes::Routes;
 
 /// How many matching rows the preview lists.
 const PREVIEW_CAP: usize = 200;

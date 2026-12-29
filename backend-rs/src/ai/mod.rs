@@ -22,7 +22,7 @@ use crate::budget::ai_job::{
     AiCategorizer, CategorizationInput, CategorizationResult, CategoryOption, Example,
 };
 use crate::crypto::CryptoEncryption;
-use crate::routes::Routes;
+use crate::http::routes::Routes;
 
 pub fn register(_routes: &mut Routes) {}
 
@@ -108,7 +108,7 @@ fn elapsed_ms(started: Instant) -> i32 {
 #[async_trait::async_trait]
 impl AiCategorizer for DynamicCategorizer {
     async fn max_concurrency(&self) -> usize {
-        let raw = crate::setup_auth::settings::read_with(&self.db, AI_MAX_CONCURRENCY)
+        let raw = crate::auth::settings::read_with(&self.db, AI_MAX_CONCURRENCY)
             .await
             .ok()
             .flatten();
