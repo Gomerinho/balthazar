@@ -47,5 +47,5 @@ impl From<rusqlite::Error> for Error {
 /// Whether `error` is a UNIQUE or PRIMARY KEY violation.
 pub fn is_unique_violation(error: &Error) -> bool {
     matches!(error, Error::Sqlite(rusqlite::Error::SqliteFailure(e, _))
-        if matches!(e.extended_code, ffi::SQLITE_CONSTRAINT_UNIQUE | ffi::SQLITE_CONSTRAINT_PRIMARYKEY))
+        if matches!(e.extended_code.get(), ffi::SQLITE_CONSTRAINT_UNIQUE | ffi::SQLITE_CONSTRAINT_PRIMARYKEY))
 }
