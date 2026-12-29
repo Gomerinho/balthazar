@@ -144,7 +144,7 @@ pub async fn find_all(
     Ok(axum::Json(out))
 }
 
-/// DashboardService.goalSummaries (track T2's DashboardGoals seam): every goal but the
+/// DashboardService.goalSummaries, behind `accounts`' DashboardGoals: every goal but the
 /// recurring plans, oldest first.
 pub async fn dashboard_summaries(
     state: &AppState,

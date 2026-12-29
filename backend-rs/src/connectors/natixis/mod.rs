@@ -1,4 +1,4 @@
-//! NatixisController and NatixisSyncService (track T6): Natixis Interépargne login (always a code),
+//! NatixisController and NatixisSyncService: Natixis Interépargne login (always a code),
 //! then a queued import of the employee savings plans and their buy/sell operations. The sidecar
 //! may hand back a refreshed session state with each import.
 
@@ -335,7 +335,7 @@ pub async fn recover_interrupted_syncs(state: &AppState) -> crate::db::Result<u6
     recover_before(state, now).await
 }
 
-/// The five-minute sweep (track T8): rows no live job touched for ten minutes.
+/// The five-minute sweep: rows no live job touched for ten minutes.
 pub async fn recover_stale_syncs(state: &AppState) -> crate::db::Result<u64> {
     let stale_before = state.clock.now() - chrono::Duration::minutes(STALE_SYNC_AFTER_MINUTES);
     recover_before(state, stale_before).await
@@ -351,7 +351,7 @@ async fn recover_before(state: &AppState, stale_before: DateTime<Utc>) -> crate:
     Ok(recovered)
 }
 
-/// The daily scheduler's entry (track T8).
+/// The daily scheduler's entry.
 pub async fn resync_reporting(state: &AppState, member_id: i64) -> SourceSyncResult {
     template().resync_reporting(state, member_id).await
 }

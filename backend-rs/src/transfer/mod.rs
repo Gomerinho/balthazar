@@ -1,4 +1,4 @@
-//! Imports and exports (track T7): CSV investment transactions, Actual Budget, HomeBank and
+//! Imports and exports: CSV investment transactions, Actual Budget, HomeBank and
 //! Finary files, the per-account XLSX workbook and the full member export.
 
 pub mod account_export;
@@ -46,8 +46,8 @@ impl Transfer {
         }
     }
 
-    /// Evicts expired import previews across all four two-phase importers (wired into the 60 s
-    /// cleanup scheduler by track T8).
+    /// Evicts expired import previews across all four two-phase importers, from the 60 s cleanup
+    /// scheduler.
     pub fn purge_expired(&self) {
         self.csv.purge_expired();
         self.actual.purge_expired();

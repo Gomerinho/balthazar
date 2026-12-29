@@ -1,6 +1,6 @@
-//! Budgets, cashflow, categories, rules, recurring series, merchants (track T3).
+//! Budgets, cashflow, categories, rules, recurring series, merchants.
 //!
-//! Plug-in points live in `state.budget` ([BudgetState]): the AI categorizer (track T8) and the
+//! Plug-in points live in `state.budget` ([BudgetState]): the AI categorizer and the
 //! merchant logo source. Each starts with what Java does when the provider is absent.
 
 pub mod ai_job;
@@ -37,8 +37,8 @@ pub fn register(routes: &mut Routes) {
     logos::register(routes);
 }
 
-/// A replaceable implementation: the default answers as Java does without the provider, and
-/// the owning track (or a test) swaps in its own with [Seam::set].
+/// A replaceable implementation: the default answers as Java does without the provider, until
+/// [Seam::set] puts another in.
 pub struct Seam<T: ?Sized>(RwLock<Arc<T>>);
 
 impl<T: ?Sized> Seam<T> {
@@ -57,7 +57,7 @@ impl<T: ?Sized> Seam<T> {
 
 /// The budget module's shared state, held by AppState as `state.budget`.
 pub struct BudgetState {
-    /// TransactionCategorizerPort and AiConfigProvider; track T8 replaces the default.
+    /// TransactionCategorizerPort and AiConfigProvider; `ai` is put in by `AppState::new`.
     pub ai: Seam<dyn ai_job::AiCategorizer>,
     /// MerchantLogoPort (DuckDuckGo's icon service by default).
     pub logos: Seam<dyn logos::LogoSource>,

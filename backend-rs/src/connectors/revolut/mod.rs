@@ -1,4 +1,4 @@
-//! RevolutController (track T6): a manual sync is a background discovery the frontend polls for
+//! RevolutController: a manual sync is a background discovery the frontend polls for
 //! live progress (phase, approval countdown, accounts found); the member then picks the accounts
 //! to import and confirms. The scheduler never harvests: a sign-in is always interactive.
 

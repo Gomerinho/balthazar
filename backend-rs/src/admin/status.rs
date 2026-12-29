@@ -16,6 +16,7 @@ use crate::single_flight::SingleFlight;
 
 const PROBE_TIMEOUT: Duration = Duration::from_secs(2);
 const OVERALL_DEADLINE: Duration = Duration::from_secs(3);
+
 /// The one-count-at-a-time flag.
 #[derive(Default)]
 pub struct Cache {

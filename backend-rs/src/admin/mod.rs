@@ -1,5 +1,5 @@
 //! Admin settings, member MFA and identity resets, the Enable Banking call log and the
-//! instance status (track T1). The typed app_setting accessors other modules read live in
+//! instance status. The typed app_setting accessors other modules read live in
 //! settings (AI provider and concurrency, integration flags).
 
 pub mod ai;

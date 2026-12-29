@@ -13,7 +13,7 @@ use crate::error::AppResult;
 use crate::ledger::sidecar::SidecarBank;
 use crate::ledger::valuation::ValuationBatch;
 
-/// GoalService.toProgressResponse over the member's goals (track T4), as the dashboard lists
+/// GoalService.toProgressResponse over the member's goals, as the dashboard lists
 /// them: every goal but RECURRING_INVESTMENT, oldest first, in GoalProgressResponse's JSON.
 #[async_trait]
 pub trait DashboardGoals: Send + Sync {
@@ -36,7 +36,7 @@ pub trait DashboardGoals: Send + Sync {
     }
 }
 
-/// Without the goals track no goal can exist, so there is nothing to summarize.
+/// The default: nothing to summarize.
 pub struct NoGoals;
 
 #[async_trait]
@@ -50,7 +50,7 @@ impl DashboardGoals for NoGoals {
     }
 }
 
-/// BankLogoResolver.logoUrlOrNull: the institution catalog of the bank connector (track T6).
+/// BankLogoResolver.logoUrlOrNull: the Enable Banking institution catalog.
 #[async_trait]
 pub trait BankLogos: Send + Sync {
     async fn logo_url(
@@ -61,7 +61,7 @@ pub trait BankLogos: Send + Sync {
     ) -> Option<String>;
 }
 
-/// No bank connector configured to ask: no logo.
+/// The default: no logo.
 pub struct NoBankLogos;
 
 #[async_trait]
@@ -140,9 +140,9 @@ impl RemovalLock {
     }
 }
 
-/// AccountConnectionService.removeConnection for the connections the sync tracks own (T5/T6):
+/// AccountConnectionService.removeConnection for the connections `sync` and `connectors` own:
 /// clearSession, deleteConnection, removeWallet, removeExchange.
-/// Enable Banking requisitions are removed by T2 itself (a repository delete).
+/// Enable Banking requisitions are removed by `accounts` itself (a repository delete).
 #[async_trait]
 pub trait ConnectionRemoval: Send + Sync {
     /// Whether removing `kind` requires holding a [`RemovalLock`] acquired before `db.begin()`.
@@ -165,7 +165,7 @@ pub trait ConnectionRemoval: Send + Sync {
     ) -> AppResult<RemovedConnection>;
 }
 
-/// No sync track: no session or connection row of theirs can exist, so nothing is removed.
+/// The default: nothing is removed.
 pub struct NoSyncConnections;
 
 #[async_trait]
@@ -181,7 +181,7 @@ impl ConnectionRemoval for NoSyncConnections {
     }
 }
 
-/// PropertyValuationService.estimate once the account and its metadata are checked (track T4):
+/// PropertyValuationService.estimate once the account and its metadata are checked:
 /// the PropertyValuationResponse JSON.
 #[async_trait]
 pub trait PropertyValuer: Send + Sync {
@@ -193,7 +193,7 @@ pub trait PropertyValuer: Send + Sync {
     ) -> AppResult<serde_json::Value>;
 }
 
-/// Every T2 seam, held by AppState as state.accounts.
+/// What `accounts` is given by `wiring` and its own caches, held by AppState as state.accounts.
 pub struct Seams {
     pub goals: Arc<dyn DashboardGoals>,
     pub bank_logos: Arc<dyn BankLogos>,

@@ -336,17 +336,15 @@ pub async fn delete_account_with_impact(
     if let Some(connection) = connection
         && !has_other_live_account(&mut tx.as_handle(), &connection, id, member_id, &links).await?
     {
-        {
-            // A bank connector reads as its own name ("Amundi"), not "Bank(Amundi)".
-            let kind: &dyn std::fmt::Debug = match &connection.kind {
-                ConnectionKind::Bank(bank) => bank,
-                other => other,
-            };
-            tracing::info!(
-                "Removing {kind:?} connection {} -- its last account was deleted",
-                connection.discriminator
-            );
-        }
+        // A bank connector reads as its own name ("Amundi"), not "Bank(Amundi)".
+        let kind: &(dyn std::fmt::Debug + Sync) = match &connection.kind {
+            ConnectionKind::Bank(bank) => bank,
+            other => other,
+        };
+        tracing::info!(
+            "Removing {kind:?} connection {} -- its last account was deleted",
+            connection.discriminator
+        );
         let connection_label = label(&mut tx, &connection, &account, member_id).await?;
         let removed = if connection.kind == ConnectionKind::EnableBanking {
             if let Ok(requisition) = connection.discriminator.parse::<i64>() {

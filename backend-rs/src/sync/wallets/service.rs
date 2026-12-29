@@ -432,8 +432,8 @@ async fn try_prepare(
             "No EUR price available for any asset held in this wallet -- refusing to record a zero balance for {chain}"
         )));
     }
-    // The snapshot written with these balances values the wallet's holdings through the price
-    // seam: asked here, so the write transaction finds the answers in memory and awaits no
+    // The snapshot written with these balances values the wallet's holdings with the ledger's
+    // prices: asked here, so the write transaction finds the answers in memory and awaits no
     // provider while it holds SQLite's only writer.
     let mut needs = PriceNeeds::default();
     needs.account(

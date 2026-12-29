@@ -1,4 +1,4 @@
-//! Family members and the family view (track T2).
+//! Family members and the family view.
 
 pub mod members;
 pub mod sharing;

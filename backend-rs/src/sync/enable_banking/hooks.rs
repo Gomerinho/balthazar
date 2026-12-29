@@ -10,7 +10,7 @@ use crate::AppState;
 use crate::error::AppResult;
 use crate::setup_auth::enable_banking::EnableBankingSettings;
 
-/// EnableBankingConfigProvider: the connection settings (track T1 owns the admin settings).
+/// EnableBankingConfigProvider: the connection settings.
 #[async_trait::async_trait]
 pub trait ConfigSource: Send + Sync {
     async fn application_id(&self, state: &AppState) -> AppResult<Option<String>>;

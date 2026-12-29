@@ -1,6 +1,6 @@
 # backend-rs
 
-The backend: one crate (`picsou`, library and binary). It serves the HTTP contract of the Java backend it replaced in 1.3.0, on embedded SQLite, the only database. Decision: [docs/decisions/2026-11-21-rust-backend.md](../docs/decisions/2026-11-21-rust-backend.md).
+The backend: one crate, one binary (`picsou`). It serves the HTTP contract of the Java backend it replaced in 1.3.0, on embedded SQLite, the only database. Decision: [docs/decisions/2026-11-21-rust-backend.md](../docs/decisions/2026-11-21-rust-backend.md).
 
 ## Build and run
 
@@ -32,14 +32,14 @@ cargo fmt --check && cargo clippy -- -D warnings
 | `src/crypto/` | `CryptoEncryption` (AES-GCM, reads what the Java backend encrypted), secrets bootstrap |
 | `src/setup_auth/` | setup wizard, login, MFA, sessions |
 | `src/routes.rs`, `src/routes/` | every module's routes, the router and its guards: CORS, cross-site, body limit, setup gate |
-| `src/<domain>/` | one module per track (`identity`, `ledger`, `accounts`, ...) |
+| `src/<domain>/` | one module per domain (`identity`, `ledger`, `accounts`, ...) |
 
 ## Adding a domain
 
-Work only in your module directory.
+A new module goes in a layer of [ARCHITECTURE.md](../docs/ARCHITECTURE.md#layers), which `make check` reads.
 
-1. Register routes in `src/<module>/mod.rs`: `routes.get("/api/x/{id}", handler)`, with Spring's path syntax. Anonymous routes also call `routes.permit_all(Some(Method::GET), "/api/x/**")`; everything else requires a signed-in user and `/api/admin/**` the admin role.
-2. Handlers take `State<AppState>`, `Auth` (user, effective `member_id` with the admin override, auth method and scopes), `picsou::http::json::Json<T>` for bodies (implement `Validate` for bean validation) and `picsou::http::json::Path<T>`, and return `AppResult<...>`. Errors are `AppError` variants; never build a problem body by hand.
+1. Register routes in `src/<module>/mod.rs`, add its `register` to `src/routes.rs`: `routes.get("/api/x/{id}", handler)`, with Spring's path syntax. Anonymous routes also call `routes.permit_all(Some(Method::GET), "/api/x/**")`; everything else requires a signed-in user and `/api/admin/**` the admin role.
+2. Handlers take `State<AppState>`, `Auth` (user, effective `member_id` with the admin override, auth method and scopes), `http::json::Json<T>` for bodies (implement `Validate` for bean validation) and `http::json::Path<T>`, and return `AppResult<...>`. Errors are `AppError` variants; never build a problem body by hand.
 3. Response types are `#[serde_with::skip_serializing_none]` + `#[serde(rename_all = "camelCase")]`; money is `rust_decimal::Decimal`, never `f32` or `f64`.
 4. SQL goes through `db::sql!("...")`, checked against the schema at compile time ([conventions](../docs/conventions/database.md)).
 5. Time comes from `state.clock` (`now()`, `today()` in `APP_TIMEZONE`); rate limits from `state.limits` with a policy of `http::rate_limit::policies`; outbound HTTP from `state.http` with base URLs from `state.config`.

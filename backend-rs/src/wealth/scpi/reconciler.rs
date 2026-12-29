@@ -1,7 +1,7 @@
-//! ScpiFundReconciler: the funds a provider sync reports (CORUM, Sofidy, Louve; tracks T5/T6
-//! call it) matched to the member's SCPI accounts: updated when linked, adopted when one
-//! unlinked account carries the fund's name, created otherwise; tombstoned funds are left alone
-//! and the known funds the provider no longer lists are reported missing.
+//! ScpiFundReconciler: the funds a provider sync reports (CORUM, Sofidy, Louve) matched to the
+//! member's SCPI accounts: updated when linked, adopted when one unlinked account carries the
+//! fund's name, created otherwise; tombstoned funds are left alone and the known funds the
+//! provider no longer lists are reported missing.
 
 use std::collections::{BTreeMap, HashSet};
 

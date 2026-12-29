@@ -1,4 +1,4 @@
-//! Goals, savings, peer loans, real estate, SCPI and dividends (track T4).
+//! Goals, savings, peer loans, real estate, SCPI and dividends.
 
 pub mod dividends;
 pub mod goals;

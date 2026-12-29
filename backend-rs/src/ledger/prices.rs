@@ -1,5 +1,5 @@
 //! The read side of PriceService behind PriceRead: quotes with their freshness, FX rates and
-//! toEur. Track T4 implements it over the price providers and their cache; RecordedPrices is
+//! toEur. `market` implements it over the price providers and their cache; RecordedPrices is
 //! the database-only implementation, which answers as Java does when every provider is down.
 
 use std::collections::{BTreeSet, HashMap};

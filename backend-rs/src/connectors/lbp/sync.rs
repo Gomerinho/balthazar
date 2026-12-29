@@ -121,7 +121,7 @@ fn logins(state: &AppState) -> Arc<Logins> {
     state.connectors.jobs.local::<Logins>("lbp-logins")
 }
 
-/// The scheduled sweep of abandoned keypad logins, for track T8 (every minute in Java).
+/// The scheduled sweep of abandoned keypad logins (every minute in Java).
 pub fn evict_expired_pending_logins(state: &AppState) {
     logins(state).evict_expired(state.clock.now());
 }
@@ -1250,7 +1250,7 @@ pub async fn recover_interrupted_syncs(state: &AppState) -> crate::db::Result<u6
     Ok(recovered)
 }
 
-/// MemberSyncService.lbpResyncReporting, for the daily scheduler (track T8): an active session is
+/// MemberSyncService.lbpResyncReporting, for the daily scheduler: an active session is
 /// queued, an inactive one is reported and never retried.
 pub async fn resync_reporting(state: &AppState, member_id: i64) -> SourceSyncResult {
     let result = |status, message: &str| SourceSyncResult {

@@ -165,7 +165,7 @@ fn unsupported_by_member(state: &AppState) -> Arc<UnsupportedByMember> {
         .local::<UnsupportedByMember>("bnp-unsupported")
 }
 
-/// The scheduled sweep of abandoned logins, for track T8 (every minute in Java).
+/// The scheduled sweep of abandoned logins (every minute in Java).
 pub fn evict_expired_pending_logins(state: &AppState) {
     logins(state).evict_expired(state.clock.now());
 }
@@ -1245,7 +1245,7 @@ pub async fn recover_interrupted_syncs(state: &AppState) -> crate::db::Result<u6
     template().recover_interrupted(state).await
 }
 
-/// The daily scheduler's entry (track T8).
+/// The daily scheduler's entry.
 pub async fn resync_reporting(state: &AppState, member_id: i64) -> SourceSyncResult {
     template().resync_reporting(state, member_id).await
 }

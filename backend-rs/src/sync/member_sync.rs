@@ -1,5 +1,5 @@
 //! MemberSyncService: the per-member "sync everything" entry points that the scheduler, the
-//! startup sync and the MCP sync tool run (track T8 schedules them). One source never stops the
+//! startup sync and the MCP sync tool run. One source never stops the
 //! others: each source always yields a result.
 
 use std::collections::HashSet;

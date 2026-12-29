@@ -37,7 +37,7 @@ pub fn register(routes: &mut Routes) {
 
 /// Louve's plug-in state in AppState (state.sync.louve).
 pub struct Hooks {
-    /// The app_setting rows of the client registrations (track T1 owns app_setting).
+    /// The app_setting rows of the client registrations.
     pub settings: Arc<dyn ClientSettings>,
     /// Redirects refused, 2 MB bodies: never state.http, which follows redirects.
     http: reqwest::Client,

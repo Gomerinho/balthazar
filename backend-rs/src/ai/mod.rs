@@ -1,4 +1,4 @@
-//! AI transaction categorization (track T8).
+//! AI transaction categorization.
 //!
 //! Implements Java's `DynamicTransactionCategorizer` + `SpringAiCategorizer` +
 //! `AiChatModelFactory` + `AiConfigProvider` over plain `reqwest::Client`, reading the active

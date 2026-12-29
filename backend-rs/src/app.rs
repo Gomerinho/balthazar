@@ -52,17 +52,17 @@ pub struct Inner {
     /// What accounts calls in the modules above it or that read it (goals, bank logos, sync
     /// connections, property valuation), and its own caches.
     pub accounts: crate::accounts::Seams,
-    /// The import preview stores (track T7).
+    /// The import preview stores.
     pub transfer: crate::transfer::Transfer,
     /// The sync module's own state.
     pub sync: crate::sync::SyncHooks,
     /// The sidecar connectors' base URLs, shared key, sync executors and plug-in points.
     pub connectors: crate::connectors::Connectors,
-    /// Price, FX and instrument data providers with their caches (track T4).
+    /// Price, FX and instrument data providers with their caches.
     pub market: crate::market::Market,
-    /// Process-local scheduler state (track T8).
+    /// Process-local scheduler state.
     pub jobs: crate::jobs::JobsState,
-    /// The MCP server's active sessions (track T8).
+    /// The MCP server's active sessions.
     pub mcp: crate::mcp::Runtime,
 }
 

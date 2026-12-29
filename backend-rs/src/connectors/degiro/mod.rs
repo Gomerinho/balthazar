@@ -1,4 +1,4 @@
-//! DegiroController and DegiroSyncService (track T6): login with an optional TOTP code, then a
+//! DegiroController and DegiroSyncService: login with an optional TOTP code, then a
 //! synchronous portfolio import. The DEGIRO sidecar does not speak the detail-code contract, so
 //! every failure is a SyncException with a fixed message and no code.
 
@@ -857,7 +857,7 @@ async fn resolve_portfolio(
         .checked_add(positions_value)
         .ok_or_else(overflow_error)?;
 
-    // The snapshot written with this portfolio values its holdings through the price seam:
+    // The snapshot written with this portfolio values its holdings with the ledger's prices:
     // asked here, outside any transaction, so the write finds the quotes in memory. The account
     // as stored too, with a ticker or a currency the member may have set.
     let mut needs =
