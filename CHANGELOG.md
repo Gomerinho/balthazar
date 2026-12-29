@@ -27,6 +27,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Choosing a category on a phone.** The keyboard and the notice about the previous operation no longer cover the
+  categories. Every list with a search opens at full height, with its results above the keyboard.
 - **Trade Republic.** An account imported from a CSV file no longer makes the page say that a session expired.
 - **Profile.** "Save" stays off until something changes, also when some fields are empty.
 - **Family.** A shared monthly plan, which has no target, no longer shows a target and a progress bar.

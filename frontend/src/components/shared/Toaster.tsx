@@ -13,6 +13,16 @@ function isShowing(node: HTMLElement): boolean {
 }
 
 /**
+ * Whether a dialog is only a list to pick from: the sheet a Selector or a menu opens on a phone. A
+ * form's own Selector keeps its list in a popover inside the form's dialog, which does not count.
+ */
+function isChoiceSheet(dialog: HTMLDialogElement): boolean {
+  return [...dialog.querySelectorAll('[role="listbox"], [role="menu"]')].some(
+    (list) => list.closest('dialog, [popover]') === dialog,
+  )
+}
+
+/**
  * Keeps the notices' node where they can be seen and pressed.
  *
  * An open Astryx dialog is a modal `<dialog>` in the browser's top layer: it covers anything
@@ -21,6 +31,9 @@ function isShowing(node: HTMLElement): boolean {
  * open, and back once that one closes; as a manual popover it then enters the top layer again,
  * above the modal. React keeps rendering into the same node, so a notice and its timer survive
  * each move. Astryx's own toasts do the same.
+ *
+ * A choice sheet is the exception: on a phone the notice about the last operation filed covered the
+ * categories offered for the next one. The node stays under it, and shows again once it closes.
  */
 function useTopLayerHost(node: HTMLElement) {
   useEffect(() => {
@@ -36,7 +49,7 @@ function useTopLayerHost(node: HTMLElement) {
       for (let i = modals.length - 1; i >= 0; i--) {
         if (!modals[i].isConnected || !modals[i].open) modals.splice(i, 1)
       }
-      const target = modals.at(-1) ?? document.body
+      const target = modals.findLast((dialog) => !isChoiceSheet(dialog)) ?? document.body
       // Leaving the document hides a popover, so a move ends with it shown again, on top.
       if (node.parentNode !== target) target.appendChild(node)
       if (canPop && !isShowing(node)) node.showPopover()

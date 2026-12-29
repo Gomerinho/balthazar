@@ -102,7 +102,8 @@ is `OperationsTab` (`pages/budget/OperationsTab.tsx`, pure helpers in `operation
 Astryx `Selector`, a bottom sheet on a phone). Choosing a category is the whole gesture: the row
 leaves at once and is filed through `useCategorizeMany`; the notice says where it went and offers
 "Undo" (`categoryId: null`, the row comes back) and "Create a rule" (see `budget-rules.md`) for ten
-seconds. A failure brings the row back with an error notice. The focus moves to the next row's field.
+seconds. A failure brings the row back with an error notice. While the next row's sheet is open the
+notices stay under it (`Toaster.tsx`), so they never cover the categories; they show again once it closes. The focus moves to the next row's field.
 No category is preselected and no AI suggestion is shown on the rows. The search appears past three
 rows; "Automate" (`DropdownMenu`) holds Categorize with AI, Recategorize, Manage rules and, for an
 admin, the AI settings.
