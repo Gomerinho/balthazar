@@ -51,8 +51,9 @@
 2. **Accélérer `cargo build` en dev** : `codegen-units = 4096` pour `picsou`. À l'essai, 10 à 17 s au lieu de 19 à
    24 après une modification. Il reste à l'écrire dans `Cargo.toml`
    ([mesures](decisions/2026-12-26-fast-local-builds.md#second-update-of-2026-12-29-the-crate-is-not-split)).
-3. **Réduire Python.** D'abord un vérificateur de types, puis passer en Rust les banques qui n'ont plus besoin
-   d'un navigateur. Chaque passage se vérifie avec un vrai compte, une banque à la fois.
+3. **Réduire Python.** Ajouter un vérificateur de types. Il n'y a plus de sidecar sans navigateur à passer en Rust : le
+   dernier, celui du Crédit Agricole, a été supprimé sans être porté, car rien dans l'application ne l'appelait.
+   Cette banque reste disponible par Enable Banking.
 4. **Alléger ce qui sert un foyer** (membres, partage, invitations), si l'usage reste individuel.
 5. **Mettre à jour** `reqwest` 0.13, `rusqlite` 0.44, `quick-xml` 0.43, Astryx 0.7.36. Camoufox 0.5 demande un essai
    sur BNP, Bricks et La Première Brique.
