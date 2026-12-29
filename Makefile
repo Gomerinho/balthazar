@@ -3,7 +3,7 @@
 BUN  := $(shell command -v bun || echo npx --yes bun@1)
 DATA := $(CURDIR)/backend-rs/.local
 
-.PHONY: help dev dev-backend dev-frontend check check-backend check-frontend check-services \
+.PHONY: help dev dev-backend dev-frontend dev-data check check-backend check-frontend check-services \
         check-types types fix deps warm new-migration deploy
 .DEFAULT_GOAL := help
 
@@ -22,6 +22,10 @@ dev-backend: warm
 	  cd backend-rs && SPRING_PROFILES_ACTIVE=dev \
 	  DATABASE_URL="$${DATABASE_URL:-sqlite://$(DATA)/picsou.db}" \
 	  PICSOU_SECRETS_DIR="$${PICSOU_SECRETS_DIR:-$(DATA)/secrets}" exec target/debug/picsou
+
+dev-data: warm ## fill the empty database of `make dev` with invented data: two members, accounts, budget
+	cd backend-rs && cargo build --target-dir target
+	@backend-rs/scripts/dev-data
 
 dev-frontend: | frontend/node_modules
 	cd frontend && $(BUN) run dev

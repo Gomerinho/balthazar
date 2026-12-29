@@ -1,0 +1,217 @@
+#!/usr/bin/env python3
+"""Creates the development database of this checkout, filled with invented data (`make dev-data`).
+
+It starts the real backend on an empty folder and fills it through the API, so migrations, checks and
+computed figures are the app's own. The folder becomes backend-rs/.local only once complete, and
+never replaces an existing database. DATABASE_URL is ignored: no other database can be written to.
+"""
+
+import contextlib
+import http.cookiejar
+import json
+import os
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.error
+import urllib.request
+from datetime import date, timedelta
+from pathlib import Path
+
+BACKEND = Path(__file__).resolve().parent.parent
+LOCAL = BACKEND / ".local"
+PASSWORD = "balthazar-dev"
+MONTHS = 12
+
+TODAY = date.today()
+# The budget month starts two weeks ago, so that it is half spent whatever the day this runs.
+CYCLE = TODAY - timedelta(days=14)
+CYCLE_DAY = min(CYCLE.day, 28)
+
+
+def month_start(ago):
+    """The first day of the budget month, `ago` months back."""
+    months = CYCLE.year * 12 + CYCLE.month - 1 - ago
+    return date(months // 12, months % 12 + 1, CYCLE_DAY)
+
+
+class Refused(Exception):
+    pass
+
+
+class Api:
+    """One signed-in browser."""
+
+    def __init__(self, base):
+        self.base = base
+        self.opener = urllib.request.build_opener(
+            urllib.request.ProxyHandler({}),
+            urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()),
+        )
+
+    def __call__(self, method, path, body=None):
+        request = urllib.request.Request(
+            f"{self.base}/api{path}",
+            method=method,
+            data=None if body is None else json.dumps(body, default=str).encode(),
+            headers={"Content-Type": "application/json"},
+        )
+        try:
+            with self.opener.open(request, timeout=60) as response:
+                return json.loads(response.read() or b"null")
+        except urllib.error.HTTPError as error:
+            raise Refused(f"{method} {path}: {error.code} {error.read().decode()}") from error
+
+    def login(self, username):
+        self("POST", "/auth/login", {"username": username, "password": PASSWORD})
+
+
+def fill(api, who):
+    """Everything one member owns. Amounts are round, and names say they are invented."""
+    category = {c["name"]: c["id"] for c in api("GET", "/categories")}
+
+    def account(name, kind, balance, color, ago=MONTHS):
+        return api("POST", "/accounts", {
+            "name": f"{name} {who['name']}", "type": kind, "currency": "EUR",
+            "currentBalance": balance, "isManual": True, "color": color, "openedAt": month_start(ago),
+        })["id"]
+
+    # The balances are today's: rows of the days before draw the history without moving them.
+    checking = account("Compte courant", "CHECKING", who["checking"], "#3b82f6")
+    savings = account("Livret A", "LIVRET_A", who["savings"], "#22c55e")
+    shares = account("PEA", "PEA", 0, "#8b5cf6")
+
+    def row(account_id, day, description, amount, label=None, **more):
+        # Never today: the app counts such a row on top of the balance.
+        if day < TODAY:
+            api("POST", f"/accounts/{account_id}/transactions", {
+                "date": day, "description": description, "amount": amount,
+                "categoryId": category[label] if label else None, **more,
+            })
+
+    invested = 0
+    for ago in reversed(range(MONTHS)):
+        start = month_start(ago)
+
+        def day(n):
+            return start + timedelta(days=n)
+
+        row(checking, day(0), "Salaire Entreprise Exemple", who["salary"], "Salaire")
+        row(checking, day(2), "Loyer Agence Exemple", -who["rent"], "Logement")
+        row(checking, day(0), "Virement vers Livret A", -who["saved"], "Épargne")
+        row(savings, day(0), "Virement depuis Compte courant", who["saved"], "Épargne")
+        row(checking, day(4), "Énergie Exemple", -80, "Factures & énergie")
+        row(checking, day(5), "Vidéo Exemple", -10, "Abonnements")
+        row(checking, day(6), "Transports Exemple", -50, "Transport")
+        for n in (1, 8, 15, 22):
+            row(checking, day(n), "Supermarché Exemple", -who["groceries"], "Courses")
+        for n in (7, 12, 20):
+            row(checking, day(n), "Restaurant Exemple", -30 - 10 * (ago % 3), "Restaurants")
+        row(checking, day(9), "Boutique Exemple", -40 - 20 * (ago % 4), "Shopping")
+        row(checking, day(10), "Achat à classer", -20)
+        ticker, name, quantity, price = who["shares"][ago % len(who["shares"])]
+        cost = quantity * price
+        row(checking, day(5), "Virement vers PEA", -cost, "Investissement")
+        row(shares, day(5), name, -cost, "Investissement", txType="BUY", ticker=ticker, name=name,
+            quantity=quantity, pricePerUnit=price, currency="EUR")
+        # A statement at cost, so that the past of the curve needs no market price.
+        invested += cost
+        if day(5) < TODAY:
+            api("POST", f"/accounts/{shares}/history", {"date": day(5), "balance": invested})
+
+    api("PUT", "/budget/settings", {**api("GET", "/budget/settings"), "cycleStartDay": CYCLE_DAY})
+    for name, limit in who["budget"].items():
+        api("POST", "/budgets", {"categoryId": category[name], "monthlyLimit": limit})
+    api("POST", "/recurring/detect")
+    api("POST", "/goals", {
+        "name": f"Épargne de précaution {who['name']}", "type": "SAVINGS_TARGET", "targetAmount": who["savings"] * 2,
+        "deadline": TODAY + timedelta(days=730), "accountIds": [savings],
+    })
+
+
+ALICE = {
+    "name": "Alice", "checking": 3000, "savings": 10000, "salary": 3000, "rent": 900, "saved": 300,
+    "groceries": 100,
+    "shares": [("CW8.PA", "Amundi MSCI World", 2, 500), ("AI.PA", "Air Liquide", 6, 150)],
+    "budget": {"Courses": 500, "Restaurants": 100, "Logement": 1000, "Transport": 100, "Shopping": 100},
+}
+BOB = {
+    "name": "Bob", "checking": 2500, "savings": 4000, "salary": 2000, "rent": 600, "saved": 100,
+    "groceries": 50,
+    "shares": [("ESE.PA", "BNP Paribas Easy S&P 500", 20, 30)],
+    "budget": {"Courses": 150, "Restaurants": 150, "Logement": 700},
+}
+
+
+def wait_ready(backend, api):
+    for _ in range(300):
+        if backend.poll() is not None:
+            raise Refused("the backend stopped")
+        try:
+            return api("GET", "/setup/status")
+        except (urllib.error.URLError, ConnectionError):
+            time.sleep(0.1)
+    raise Refused("the backend did not answer within 30 s")
+
+
+def build(folder, log):
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        port = probe.getsockname()[1]
+    # Nothing is inherited from the shell: a DATABASE_URL or a bank key exported there stays out.
+    # The dead proxy keeps the backend off the network.
+    backend = subprocess.Popen(
+        [BACKEND / "target/debug/picsou"], cwd=folder, stdout=log, stderr=log,
+        env={
+            "SPRING_PROFILES_ACTIVE": "dev", "SERVER_ADDRESS": "127.0.0.1", "SERVER_PORT": str(port),
+            "DATABASE_URL": f"sqlite://{folder}/picsou.db", "PICSOU_SECRETS_DIR": f"{folder}/secrets",
+            "APP_STARTUP_SYNC_ENABLED": "false", "ALL_PROXY": "http://127.0.0.1:9",
+        },
+    )
+    try:
+        admin = Api(f"http://127.0.0.1:{port}")
+        wait_ready(backend, admin)
+        admin("POST", "/setup/admin", {"username": "alice", "password": PASSWORD, "displayName": "Alice"})
+        admin("POST", "/setup/complete")
+        admin.login("alice")
+        member = admin("POST", "/family/members", {"displayName": "Bob", "avatarColor": "#f97316"})
+        link = admin("POST", f"/family/members/{member['id']}/activate")["activationLink"]
+        bob = Api(admin.base)
+        bob("POST", f"/auth{link}", {"password": PASSWORD, "acknowledgedWarning": True})
+        bob.login("bob")
+        fill(admin, ALICE)
+        fill(bob, BOB)
+    finally:
+        backend.terminate()
+        backend.wait(timeout=60)
+
+
+def main():
+    if LOCAL.exists() and any(not path.is_dir() for path in LOCAL.rglob("*")):
+        sys.exit(f"✗ {LOCAL} already holds data: nothing was changed.\n"
+                 "  To start over, stop `make dev` and delete that folder yourself.")
+    # In target/: ignored by git, and on the same disk, so the last step is one rename.
+    with tempfile.TemporaryDirectory(prefix="dev-data.", dir=BACKEND / "target") as temporary:
+        folder = Path(temporary) / "local"
+        (folder / "secrets").mkdir(parents=True)
+        with open(Path(temporary) / "backend.log", "w+") as log:
+            try:
+                build(folder, log)
+            except Refused as error:
+                log.seek(0)
+                sys.exit("".join(log.readlines()[-30:]) + f"✗ {error}")
+        # `make dev` stopped before its first start leaves empty folders. The rename itself refuses
+        # a folder where a database appeared in the meantime.
+        with contextlib.suppress(OSError):
+            (LOCAL / "secrets").rmdir()
+        try:
+            os.rename(folder, LOCAL)
+        except OSError as error:
+            sys.exit(f"✗ {LOCAL} was left as it is: {error.strerror}")
+    print(f"✓ {LOCAL}\n  Run `make dev`, then sign in as alice (admin) or bob, password {PASSWORD}")
+
+
+if __name__ == "__main__":
+    main()
