@@ -7,10 +7,14 @@ same proxy to `chromium.launch(proxy=...)` covers both.
 """
 
 import os
+from typing import TYPE_CHECKING
 from urllib.parse import unquote, urlsplit
 
+if TYPE_CHECKING:  # the `python` image has no Playwright
+    from playwright.async_api import ProxySettings
 
-def proxy_from_env() -> dict[str, str] | None:
+
+def proxy_from_env() -> "ProxySettings | None":
     """Playwright's `proxy` option from HTTPS_PROXY (or HTTP_PROXY), any case,
     with NO_PROXY as the bypass list. None when no proxy is set."""
     raw = next(
@@ -30,7 +34,7 @@ def proxy_from_env() -> dict[str, str] | None:
         return None
     host = f"[{parts.hostname}]" if ":" in parts.hostname else parts.hostname
     server = f"{parts.scheme}://{host}" + (f":{port}" if port else "")
-    proxy = {"server": server}
+    proxy: "ProxySettings" = {"server": server}
     # Playwright wants the credentials apart; a URL with them is refused.
     if parts.username:
         proxy["username"] = unquote(parts.username)

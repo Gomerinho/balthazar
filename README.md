@@ -20,7 +20,7 @@ set HTTPS up *before* the wizard if you use it. That, updates and backups:
 
 ## Work on it
 
-Needs Rust stable, Node, Python 3 and GNU Make. Bun is used when installed, fetched by `npx` if not.
+Needs Rust stable, Node, Python 3, GNU Make and [uv](https://docs.astral.sh/uv/) (`make check` type checks the Python sidecars with it). Bun is used when installed, fetched by `npx` if not.
 
 ```sh
 make dev-data   # once, before the first `make dev`: a database filled with invented data

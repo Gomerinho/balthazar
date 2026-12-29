@@ -1,6 +1,6 @@
 """Keep a verified cookie rotation separate from a later collection error."""
 
-from typing import Literal, get_args
+from typing import Literal, cast, get_args
 
 from fastapi import HTTPException
 from pydantic import BaseModel, ConfigDict
@@ -22,7 +22,7 @@ class RenewalOnly(BaseModel):
 def renewal_or_raise(state: str | None, error: HTTPException) -> RenewalOnly:
     if state is None or error.detail not in get_args(CollectionError) or error.status_code in (401, 403):
         raise error
-    return RenewalOnly(sessionState=state, collectionError=error.detail)
+    return RenewalOnly(sessionState=state, collectionError=cast(CollectionError, error.detail))
 
 
 async def renewed_cookies(context, previous: list[dict], *, in_scope) -> list[dict] | None:

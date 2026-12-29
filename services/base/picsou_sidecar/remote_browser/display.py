@@ -14,6 +14,7 @@ import stat
 import tempfile
 import time
 from asyncio.subprocess import Process
+from typing import Any
 
 from . import firefox_profile
 
@@ -174,8 +175,8 @@ async def _start_accessibility(number: int, socket_dir: str, helpers: list[Proce
     """
     bus_path = os.path.join(socket_dir, "dbus.sock")
     bus_address = f"unix:path={bus_path}"
-    quiet = dict(stdin=asyncio.subprocess.DEVNULL, stdout=asyncio.subprocess.DEVNULL,
-                 stderr=asyncio.subprocess.DEVNULL, start_new_session=True)
+    quiet: dict[str, Any] = dict(stdin=asyncio.subprocess.DEVNULL, stdout=asyncio.subprocess.DEVNULL,
+                                 stderr=asyncio.subprocess.DEVNULL, start_new_session=True)
     env = {"DISPLAY": f":{number}", "DBUS_SESSION_BUS_ADDRESS": bus_address}
     dbus = await asyncio.create_subprocess_exec(
         DBUS_BINARY, "--session", "--nofork", "--nopidfile", f"--address={bus_address}",

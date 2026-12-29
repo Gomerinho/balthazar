@@ -98,7 +98,7 @@ class Attempts(shared.Attempts):
         self.scan = a11y.scan
         self.connect = rfb.connect
 
-    async def start(
+    async def start(  # ty: ignore[incompatible-method-override]  # narrower on purpose: AMEX's routes are its only callers
         self, profile_key: str, width: int, height: int, credentials: tuple[str, str] | None = None,
     ) -> shared.Attempt:
         """Starts an attempt. With `credentials` (login, password) it is a relogin: an accessible display and a typist."""

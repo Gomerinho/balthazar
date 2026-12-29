@@ -105,6 +105,7 @@ SITE = Site(
     ),
 )
 LOAN_CHAIN = SITE.personal_loan
+assert SITE.home_loan is not None and SITE.per is not None  # both declared above
 HOME_LOAN_CHAIN = SITE.home_loan.chain
 PER_CHAIN = SITE.per.chain
 
@@ -155,19 +156,19 @@ class TokenCheckResponse(BaseModel):
 
 
 class InitiateRequest(BaseModel):
-    model_config = ConfigDict(extra="forbid", repr=False)
+    model_config = ConfigDict(extra="forbid")
 
-    customerId: str = Field(min_length=1, max_length=200)
+    customerId: str = Field(min_length=1, max_length=200, repr=False)
 
 
 class KeypadRequest(BaseModel):
-    model_config = ConfigDict(extra="forbid", repr=False)
+    model_config = ConfigDict(extra="forbid")
 
-    processId: str = Field(min_length=1, max_length=200)
+    processId: str = Field(min_length=1, max_length=200, repr=False)
     # The positions the user clicked in the pop-up. The password itself never
     # leaves his browser: it is only ever the page's own script that knows it.
     # StrictInt: a stringified index is a bug on the caller side, not a position.
-    positions: list[StrictInt] = Field(min_length=1, max_length=200)
+    positions: list[StrictInt] = Field(min_length=1, max_length=200, repr=False)
 
 
 class CompleteRequest(BaseModel):

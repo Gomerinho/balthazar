@@ -32,6 +32,7 @@ from playwright.async_api import (
     Browser,
     BrowserContext,
     Error as PlaywrightError,
+    StorageState,
     Playwright,
     Page,
     async_playwright,
@@ -269,7 +270,7 @@ class SessionCollector:
         bare = domain.lstrip(".")
         return bare == self.DOMAIN_SUFFIX or bare.endswith(f".{self.DOMAIN_SUFFIX}")
 
-    def record(self, domain: str, name: str, value: str) -> None:
+    def record(self, domain: str, name: str | None, value: str | None) -> None:
         """Folds one cookie into the jar when it belongs to CORUM."""
         if name and value and self._is_corum(domain):
             self.cookies[name] = value
@@ -355,7 +356,7 @@ USER_AGENT = (
 
 async def _new_browser(
     pw: Playwright,
-    storage_state: dict[str, Any] | None = None,
+    storage_state: StorageState | None = None,
 ) -> tuple[Browser, BrowserContext, SessionCollector]:
     """Opens a browser and returns it ready to use, or raises having released.
 
@@ -435,14 +436,14 @@ async def _new_page(context: BrowserContext) -> Page:
     return page
 
 
-def _encode_session(storage_state: dict[str, Any], cookie: str) -> str:
+def _encode_session(storage_state: StorageState, cookie: str) -> str:
     return json.dumps(
         {"storageState": storage_state, "cookie": cookie},
         separators=(",", ":"),
     )
 
 
-def _decode_session(raw: str) -> tuple[dict[str, Any], str]:
+def _decode_session(raw: str) -> tuple[StorageState, str]:
     try:
         decoded = json.loads(raw)
     except (TypeError, json.JSONDecodeError) as exc:

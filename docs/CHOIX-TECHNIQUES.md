@@ -19,6 +19,7 @@
 | Lint et types du front | oxlint, avec types | Remplace ESLint et `tsc` en une commande |
 | Format du front | oxfmt | Remplace Prettier |
 | Lint du backend | rustfmt, Clippy | Outils standards |
+| Types des sidecars Python | ty (Astral), à version figée dans `services/check.sh`, lancé par `uv` | Environ 2 s, contre 30 s pour pyright et 70 s pour mypy au premier essai, sans Node. Vérifie aussi les fonctions sans annotation |
 | Paquets du front | Bun | Installation rapide |
 | Banques à navigateur | Python, FastAPI, Playwright, Camoufox, Firefox | Seul moyen constaté de passer leur protection anti-robots |
 | Livraison | `make deploy`, Podman | Vérifie, construit ce qui a changé et met en ligne sur ce PC, avec retour arrière automatique |
@@ -51,15 +52,15 @@
 2. **Accélérer `cargo build` en dev** : `codegen-units = 4096` pour `picsou`. À l'essai, 10 à 17 s au lieu de 19 à
    24 après une modification. Il reste à l'écrire dans `Cargo.toml`
    ([mesures](decisions/2026-12-26-fast-local-builds.md#second-update-of-2026-12-29-the-crate-is-not-split)).
-3. **Réduire Python.** Ajouter un vérificateur de types. Il n'y a plus de sidecar sans navigateur à passer en Rust : le
-   dernier, celui du Crédit Agricole, a été supprimé sans être porté, car rien dans l'application ne l'appelait.
-   Cette banque reste disponible par Enable Banking.
-4. **Alléger ce qui sert un foyer** (membres, partage, invitations), si l'usage reste individuel.
-5. **Mettre à jour** `reqwest` 0.13, `rusqlite` 0.44, `quick-xml` 0.43, Astryx 0.7.36. Camoufox 0.5 demande un essai
+3. **Alléger ce qui sert un foyer** (membres, partage, invitations), si l'usage reste individuel.
+4. **Mettre à jour** `reqwest` 0.13, `rusqlite` 0.44, `quick-xml` 0.43, Astryx 0.7.36. Camoufox 0.5 demande un essai
    sur BNP, Bricks et La Première Brique.
 
 ## Gardé après examen
 
+- **Python, pour les seules banques à navigateur** : « Réduire Python » est terminé. Les types sont vérifiés par
+  `make check`. Il n'y a plus de sidecar sans navigateur à passer en Rust : le dernier, celui du Crédit Agricole, a été
+  supprimé sans être porté, car rien dans l'application ne l'appelait. Cette banque reste disponible par Enable Banking.
 - **Une seule crate pour le backend** : la découper ferait gagner quelques secondes, dans les couches hautes seulement.
   À revoir si, ce réglage fait, un `cargo build` après une modification dépasse 30 s ou Clippy 20 s.
 - **React Router, Axios, react-hook-form et Zod** : à jour et sans défaut gênant. Les deux derniers servent dans peu

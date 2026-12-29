@@ -48,30 +48,30 @@ app = create_app(
 
 
 class InitiateRequest(BaseModel):
-    model_config = ConfigDict(extra="forbid", repr=False)
+    model_config = ConfigDict(extra="forbid")
 
-    customerId: str = Field(pattern=r"^[0-9]{7,10}$")
-    brand: str = Field(pattern=r"^(bnp|hellobank)$")
+    customerId: str = Field(pattern=r"^[0-9]{7,10}$", repr=False)
+    brand: str = Field(pattern=r"^(bnp|hellobank)$", repr=False)
 
 
 class KeypadRequest(BaseModel):
-    model_config = ConfigDict(extra="forbid", repr=False)
+    model_config = ConfigDict(extra="forbid")
 
-    processId: str = Field(min_length=1, max_length=200)
-    positions: list[Annotated[StrictInt, Field(ge=0, le=9)]] = Field(min_length=6, max_length=6)
+    processId: str = Field(min_length=1, max_length=200, repr=False)
+    positions: list[Annotated[StrictInt, Field(ge=0, le=9)]] = Field(min_length=6, max_length=6, repr=False)
 
 
 class CompleteRequest(BaseModel):
-    model_config = ConfigDict(extra="forbid", repr=False)
+    model_config = ConfigDict(extra="forbid")
 
-    processId: str = Field(min_length=1, max_length=200)
-    code: str | None = Field(default=None, pattern=r"^[0-9]{4,10}$")
+    processId: str = Field(min_length=1, max_length=200, repr=False)
+    code: str | None = Field(default=None, pattern=r"^[0-9]{4,10}$", repr=False)
 
 
 class AccountsRequest(BaseModel):
-    model_config = ConfigDict(extra="forbid", repr=False)
+    model_config = ConfigDict(extra="forbid")
 
-    sessionState: str = Field(min_length=2, max_length=200_000)
+    sessionState: str = Field(min_length=2, max_length=200_000, repr=False)
 
 
 async def _guarded(step: str, call) -> Any:

@@ -23,6 +23,7 @@ from playwright.async_api import (
     Browser,
     BrowserContext,
     Error as PlaywrightError,
+    StorageState,
     Page,
     Playwright,
     async_playwright,
@@ -349,14 +350,14 @@ async def _app_validation_visible(page: Page) -> bool:
     return prompt is not None
 
 
-def _encode_session(storage_state: dict[str, Any], token: str) -> str:
+def _encode_session(storage_state: StorageState, token: str) -> str:
     return json.dumps(
         {"storageState": storage_state, "token": token},
         separators=(",", ":"),
     )
 
 
-def _decode_session(raw: str) -> tuple[dict[str, Any], str]:
+def _decode_session(raw: str) -> tuple[StorageState, str]:
     try:
         decoded = json.loads(raw)
     except (TypeError, json.JSONDecodeError) as exc:
@@ -395,7 +396,7 @@ USER_AGENT = (
 
 async def _new_browser(
     pw: Playwright,
-    storage_state: dict[str, Any] | None = None,
+    storage_state: StorageState | None = None,
 ) -> tuple[Browser, BrowserContext, TokenCollector]:
     await _acquire_browser_slot()
     try:

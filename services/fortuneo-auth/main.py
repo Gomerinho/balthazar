@@ -28,6 +28,7 @@ from playwright.async_api import (
     Browser,
     BrowserContext,
     Error as PlaywrightError,
+    StorageState,
     Page,
     Playwright,
     Response,
@@ -784,7 +785,7 @@ async def _restore_session_storage_before_load(
 
 
 def _session_state_json(
-    storage_state: dict[str, Any],
+    storage_state: StorageState,
     api_key: str,
     session_storage: dict[str, str],
 ) -> str:
@@ -1097,7 +1098,7 @@ async def complete(req: CompleteRequest) -> dict:
         await _dispose_pending_state(state)
 
 
-def _parse_session_state(raw: str) -> tuple[dict[str, Any], str, dict[str, str]]:
+def _parse_session_state(raw: str) -> tuple[StorageState, str, dict[str, str]]:
     """Split the sessionState envelope into Playwright storage state, apikey,
     and sessionStorage.
 
@@ -2101,6 +2102,8 @@ async def accounts(req: AccountsRequest) -> list[AccountPayload]:
                 cash_pages.append((payload, *cash_page))
 
         for payload, segment, legacy_ca in cash_pages:
+            # Only securities accounts are listed here: they opened the page and have a cash balance.
+            assert legacy_page is not None and payload.cashBalance is not None
             left = CASH_HISTORY_DEADLINE_SECONDS - (time.monotonic() - started_at)
             payload.cashMovements = await _fetch_cash_history(
                 legacy_page, segment, legacy_ca, payload.cashBalance, max(left, 0),

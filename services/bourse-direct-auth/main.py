@@ -22,6 +22,7 @@ from playwright.async_api import (
     Browser,
     BrowserContext,
     Error as PlaywrightError,
+    StorageState,
     Page,
     Playwright,
     TimeoutError as PlaywrightTimeoutError,
@@ -826,7 +827,7 @@ async def _otp_visible(page: Page) -> bool:
 
 
 async def _wait_for_session_state(context: BrowserContext, page: Page) -> str:
-    session_state: dict[str, Any] | None = None
+    session_state: StorageState | None = None
     for _ in range(MFA_RESULT_TIMEOUT_SECONDS * 4):
         state = await context.storage_state()
         if any(cookie.get("name") == "CAPITOL" for cookie in state.get("cookies", [])):

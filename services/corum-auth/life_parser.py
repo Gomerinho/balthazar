@@ -397,7 +397,7 @@ def parse_operations(payload: Any, life_codes: list[str]) -> dict[str, list[dict
     contract alone reports None, and its valuation still syncs.
     """
     wanted = set(life_codes)
-    found: dict[str, list[dict[str, Any]]] = {}
+    found: dict[str, list[dict[str, Any]] | None] = {}
     for contract in _list(payload):
         contract = _dict(contract)
         code = contract.get("contractCode")

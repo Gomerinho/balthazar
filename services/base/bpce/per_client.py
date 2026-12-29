@@ -341,6 +341,7 @@ async def fetch_per_detail(
             body, entity_code=entity_code, insurer_host=insurer_host, product=product
         )
         match = _PRODUCER_ID_RE.fullmatch(producer_id)
+        assert match is not None  # _producer_id only returns an id this pattern accepts
         token_url = _guard_url(site, f"https://{gateway_host}{CLIENT_TOKEN_PATH}/{producer_id}", gateway_host)
         detail_url = _guard_url(
             site,

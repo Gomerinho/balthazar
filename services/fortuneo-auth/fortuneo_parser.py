@@ -737,12 +737,14 @@ def parse_cash_history(html: str) -> list[dict[str, Any]]:
         out, into = _history_amount(debit, "debit"), _history_amount(credit, "credit")
         if (out is None) == (into is None) or (out or 0) > 0 or (into or 0) < 0 or not label:
             raise PortfolioFormatError("Fortuneo cash history row had an unexpected shape")
+        amount = into if out is None else out
+        assert amount is not None  # exactly one of the two columns, checked above
         movements.append({
             "date": _history_iso_date(value_date),
             "operationDate": _history_iso_date(operation_date),
             "label": label[:255],
-            "amount": into if out is None else out,
-            "txType": classify_cash_movement(label, into if out is None else out),
+            "amount": amount,
+            "txType": classify_cash_movement(label, amount),
         })
     return movements
 
@@ -1014,6 +1016,7 @@ def parse_life_insurance_positions(html: str) -> list[dict[str, Any]]:
                     "pnlEur": pnl,
                 })
                 continue
+            assert units is not None  # units and nav come together, both None handled above
             positions.append({
                 "isin": code if _ISIN_PATTERN.match(code) else None,
                 "symbol": code,
