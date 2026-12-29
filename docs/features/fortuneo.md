@@ -70,9 +70,11 @@ code. Pending contexts are single-use, expire quickly and are removed on
 failure. Credentials and one-time codes are never returned by the API, written
 to logs or persisted.
 
-If neither the authenticated page nor the one-time-code form appears before the
-login deadline, the attempt is reported as an upstream availability failure.
-A timeout is not treated as proof that the submitted credentials were invalid.
+When Fortuneo says that the identifier or the password is wrong, the attempt ends
+at once as `INVALID_CREDENTIALS`. If neither that message, the authenticated page
+nor the one-time-code form appears before the login deadline, the attempt is
+reported as an upstream availability failure, and the sidecar logs the messages
+the page showed (digits masked) with the path and status of the login requests.
 
 The login is detected when the SPA's `/oauth-pkce/token` request fires, but the
 SPA writes the tokens the `api.fortuneo.fr` calls need to web storage only once

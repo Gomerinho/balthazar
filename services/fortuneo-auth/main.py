@@ -19,7 +19,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 from typing import Any
 from typing import Literal
-from urllib.parse import parse_qs, quote
+from urllib.parse import parse_qs, quote, urlsplit
 
 from fastapi import HTTPException
 from picsou_sidecar import PendingStore, configure_logging, create_app, otp_field_detail, upstream_unavailable
@@ -30,6 +30,7 @@ from playwright.async_api import (
     Error as PlaywrightError,
     Page,
     Playwright,
+    Response,
     TimeoutError as PlaywrightTimeoutError,
     async_playwright,
 )
@@ -185,6 +186,10 @@ OTP_SUBMIT_BUTTON_SELECTORS = [
     'button:has-text("Suivant")',
     'button[type="submit"]',
 ]
+# Where a page says what went wrong or what it asks for.
+LOGIN_MESSAGE_SELECTOR = '[role="alert"], [role="dialog"], [class*="error" i], [class*="alert" i], h1, h2'
+# "L'identifiant ou le mot de passe ne correspondent à aucun compte existant."
+LOGIN_REJECTED_TEXT = re.compile(r"identifiant ou le mot de passe ne correspond", re.IGNORECASE)
 LOGIN_FORM_TIMEOUT_MS = 15_000
 LOGIN_RESULT_TIMEOUT_SECONDS = 15
 OTP_RESULT_TIMEOUT_SECONDS = 15
@@ -841,16 +846,21 @@ async def _otp_visible(page: Page) -> bool:
         return False
 
 
+async def _login_rejected(page: Page) -> bool:
+    try:
+        return await page.get_by_text(LOGIN_REJECTED_TEXT).first.is_visible()
+    except PlaywrightError:
+        return False
+
+
 async def _wait_for_login_outcome(
     page: Page,
     client_id_holder: dict[str, str | None],
     timeout_seconds: int,
 ) -> str:
-    """Poll for the two known post-submit outcomes. Returns "success",
-    "otp" (the 2FA digit inputs appeared), or "timeout" (neither within the
-    deadline -- most likely rejected credentials, but this sidecar has no
-    confirmed selector for Fortuneo's error message to distinguish that
-    from a slow page).
+    """Poll for the known post-submit outcomes. Returns "success", "otp" (the
+    2FA digit inputs appeared), "rejected" (Fortuneo says the identifier or
+    the password is wrong), or "timeout" (none within the deadline).
 
     Success is keyed off `client_id_holder` (populated by
     `_attach_client_id_capture` when the `/oauth-pkce/token` exchange
@@ -864,6 +874,8 @@ async def _wait_for_login_outcome(
             return "success"
         if await _otp_visible(page):
             return "otp"
+        if await _login_rejected(page):
+            return "rejected"
         await asyncio.sleep(0.25)
     return "timeout"
 
@@ -901,6 +913,34 @@ async def _capture_api_key(
     return client_id_holder["value"]
 
 
+def _note_login_answer(answers: list[str], response: Response) -> None:
+    url = urlsplit(response.url)
+    host = url.hostname or ""
+    if (host == "fortuneo.fr" or host.endswith(".fortuneo.fr")) and (
+        response.request.method == "POST" or response.status >= 400
+    ):
+        path = re.sub(r"\d", "#", url.path)[:80]
+        answers.append(f"{response.request.method} {path} {response.status}")
+
+
+async def _log_login_stall(page: Page, answers: list[str]) -> None:
+    """Say what Fortuneo showed instead of the code form or the dashboard.
+
+    The screen's own wording only: digits are masked, since a client number
+    may be displayed, and form values are never read. Never raises.
+    """
+    try:
+        form_visible = await page.locator(LOGIN_FIELD_SELECTORS[0]).is_visible()
+        texts = await page.locator(LOGIN_MESSAGE_SELECTOR).all_inner_texts()
+        shown = [re.sub(r"\d", "#", " ".join(text.split()))[:200] for text in texts if text.strip()]
+        log.warning(
+            "Fortuneo login stalled (path=%s; login form visible=%s; shown=%s; answers=%s)",
+            urlsplit(page.url).path, form_visible, list(dict.fromkeys(shown))[:8], answers[-12:],
+        )
+    except PlaywrightError:
+        log.warning("Fortuneo login stalled; its page could not be read")
+
+
 @app.post("/initiate", response_model=InitiateResponse)
 async def initiate(req: InitiateRequest) -> dict:
     await _pending.expire()
@@ -914,6 +954,9 @@ async def initiate(req: InitiateRequest) -> dict:
         context = await browser.new_context(locale="fr-FR")
         client_id_holder = _attach_client_id_capture(context)
         page = await context.new_page()
+        # Method, path and status of what the login sent: no query, header or body.
+        answers: list[str] = []
+        page.on("response", lambda response: _note_login_answer(answers, response))
         await page.goto(LOGIN_URL, wait_until="domcontentloaded", timeout=30_000)
 
         # The SPA renders the login form client-side after redirecting through
@@ -926,7 +969,8 @@ async def initiate(req: InitiateRequest) -> dict:
         if login_field is None or password_field is None:
             raise HTTPException(status_code=502, detail="UPSTREAM_FORMAT_CHANGED")
         await _dismiss_cookie_consent(page)
-        await login_field.fill(req.login)
+        # A phone keyboard adds a space after a suggested word.
+        await login_field.fill(req.login.strip())
         await password_field.fill(req.password)
 
         submit = await _first_visible(page, SUBMIT_BUTTON_SELECTORS, LOGIN_FORM_TIMEOUT_MS)
@@ -977,9 +1021,13 @@ async def initiate(req: InitiateRequest) -> dict:
                 "sessionState": session_state,
             }
 
+        if outcome == "rejected":
+            raise HTTPException(status_code=401, detail="INVALID_CREDENTIALS")
+
         # "timeout": neither the dashboard nor the OTP screen appeared. That
         # is not proof that Fortuneo rejected valid credentials, so report an
         # upstream availability failure and let the user retry honestly.
+        await _log_login_stall(page, answers)
         raise HTTPException(status_code=502, detail="UPSTREAM_UNAVAILABLE")
     except HTTPException:
         # Both success paths above return before this point, so a stored
