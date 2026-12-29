@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# `make dev`: the backend and Vite on free ports, so that several checkouts run at the same time.
+#
+# 8080 and 5173, else 8081 and 5174, and so on: the pair moves together. SERVER_PORT, PORT and
+# VITE_API_TARGET win when set. The backend binds its port only once built, maybe minutes later:
+# until `make dev` ends, a lock keeps the pair from another checkout.
+set -eu
+cd "$(dirname "$0")/../.."
+locks=${XDG_CACHE_HOME:-$HOME/.cache}/picsou-dev-ports
+mkdir -p "$locks"
+
+taken() {
+  (exec 3<> "/dev/tcp/127.0.0.1/$1") 2> /dev/null || (exec 3<> "/dev/tcp/::1/$1") 2> /dev/null
+}
+
+# Without flock (macOS), only two starts at the same moment can still collide, with an error.
+reserved() {
+  ! command -v flock > /dev/null || flock --nonblock 9
+}
+
+for name in SERVER_PORT PORT; do
+  if [ -n "${!name:-}" ] && taken "${!name}"; then
+    echo "✗ $name=${!name} is already in use" >&2
+    exit 1
+  fi
+done
+
+for n in {0..99}; do
+  backend=${SERVER_PORT:-$((8080 + n))}
+  vite=${PORT:-$((5173 + n))}
+  # Never closed: make and what it starts inherit it, and the lock ends with the last of them.
+  exec 9> "$locks/$n"
+  if reserved && ! taken "$backend" && ! taken "$vite"; then
+    echo "backend on :$backend, Vite on :$vite"
+    export SERVER_PORT=$backend PORT=$vite VITE_API_TARGET="${VITE_API_TARGET:-http://localhost:$backend}"
+    exec "${MAKE:-make}" --no-print-directory -j2 dev-backend dev-frontend
+  fi
+done
+echo "✗ no free pair of ports from 8080 and 5173" >&2
+exit 1

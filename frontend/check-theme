@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# The compiled theme matches its source. Takes seconds, so it is skipped when everything it reads is
+# what it was at the last success. Any doubt, such as a missing file, runs it.
+set -euo pipefail
+cd "$(dirname "$0")"
+seen=node_modules/.cache/check-theme
+
+# The sources and the generated files, then the locked and the installed versions of what they import.
+state() {
+  find src/astryx -type f -print0 | sort -z | xargs -0 sha256sum &&
+    sha256sum check-theme package.json bun.lock tsconfig.json \
+      node_modules/@astryxdesign/{cli,core,theme-neutral}/package.json \
+      node_modules/@phosphor-icons/react/package.json
+}
+
+now=$(state) || now=
+if [ -n "$now" ] && [ "$now" = "$(cat "$seen" 2> /dev/null)" ]; then
+  echo "theme unchanged since its last check"
+  exit 0
+fi
+node_modules/.bin/astryx theme build src/astryx/theme.ts --check
+# Computed before the check: a file changed meanwhile is checked again.
+[ -z "$now" ] || { mkdir -p "${seen%/*}" && printf '%s\n' "$now" > "$seen"; }

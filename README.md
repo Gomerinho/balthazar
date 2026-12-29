@@ -24,7 +24,7 @@ Needs Rust stable, Node, Python 3 and GNU Make. Bun is used when installed, fetc
 
 ```sh
 make dev-data   # once, before the first `make dev`: a database filled with invented data
-make dev        # backend on :8080, Vite on :5173
+make dev        # backend on :8080, Vite on :5173, or the next free ports
 make check      # every check there is
 make fix        # format, safe lint fixes
 make deploy     # put the commit live on this machine
@@ -33,6 +33,12 @@ make deploy     # put the commit live on this machine
 `make dev-data` creates two members who must never see each other's data, `alice` (admin) and `bob`, both with
 the password `balthazar-dev`. It only ever writes to this checkout's `backend-rs/.local`, and refuses when a
 database is already there: delete that folder to start over. Shares get their price once `make dev` is online.
+
+`make dev` can run in several worktrees at once: each takes the next free pair of ports (8081 and 5174, and so on)
+and Vite prints the address to open. Open that one, such as `https://balthazar-5174.localhost:5174`, not
+`localhost:5174`: browsers share the cookies of `localhost` between all its ports, so signing in to one app there
+signs you out of the others. `SERVER_PORT`, `PORT` and `VITE_API_TARGET` choose the ports yourself. Enable
+Banking only sends you back to `https://localhost:5173`: link such a bank from the worktree that has that port.
 
 | Part | Made of |
 |---|---|
