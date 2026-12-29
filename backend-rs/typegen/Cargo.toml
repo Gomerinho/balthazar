@@ -8,5 +8,7 @@ publish = false
 [workspace]
 
 [dependencies]
+# For the line of a token; `syn` already builds it.
+proc-macro2 = { version = "1", features = ["span-locations"] }
 quote = "1"
 syn = { version = "2", features = ["full"] }

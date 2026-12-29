@@ -2,6 +2,10 @@
 //! serializes, and for each body or query a handler takes. It reads the sources, so the backend does not have to compile.
 //!
 //! `picsou-typegen <backend src> <output> [--check]`
+//!
+//! It also holds the check of the backend's layers (`layers.rs`), which reads the same sources.
+
+mod layers;
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fmt::Write as _;
@@ -53,6 +57,18 @@ struct Sources {
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    if let [command, root, architecture, frozen] = args.as_slice()
+        && command == "layers"
+    {
+        let checked = layers::check(Path::new(root), Path::new(architecture), Path::new(frozen));
+        return match checked {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(errors) => {
+                eprintln!("{errors}");
+                ExitCode::FAILURE
+            }
+        };
+    }
     let (Some(root), Some(output)) = (args.first(), args.get(1)) else {
         eprintln!("usage: picsou-typegen <backend src> <output> [--check]");
         return ExitCode::FAILURE;

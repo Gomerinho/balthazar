@@ -6,7 +6,7 @@ only, French and English. No automated tests, by choice of the maintainer: do no
 
 ## Checks
 
-- `make check` runs everything there is: rustfmt, clippy, oxlint with types, oxfmt,
+- `make check` runs everything there is: backend layers, rustfmt, clippy, oxlint with types, oxfmt,
   generated types up to date. `make fix` formats.
   One side only: `make check-backend`, `make check-frontend`.
 - Nothing else catches a mistake: run the app (`make dev`) and use the screen or call the route you
