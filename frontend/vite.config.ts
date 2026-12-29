@@ -1,4 +1,4 @@
-import { defineConfig } from 'vite'
+import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import basicSsl from '@vitejs/plugin-basic-ssl'
@@ -15,6 +15,28 @@ interface PackageJson {
 const packageJsonPath = path.resolve(import.meta.dirname, 'package.json')
 const packageJson = JSON.parse(fs.readFileSync(packageJsonPath, 'utf8')) as PackageJson
 const appVersion = process.env.VITE_APP_VERSION ?? packageJson.version
+
+// PORT override lets tooling (preview harnesses, `make dev` in parallel worktrees) pick a free
+// port; defaults to the documented 5173.
+const port = Number(process.env.PORT) || 5173
+
+// Browsers share cookies between the ports of a host: signing in to one worktree would sign out the
+// other. Each other port is therefore announced under its own name, which browsers resolve to this
+// machine without any DNS. 5173 stays on `localhost`, where the banks send their callback.
+const ownHostname: Plugin = {
+  name: 'own-hostname',
+  configureServer(server) {
+    const printUrls = server.printUrls.bind(server)
+    server.printUrls = () => {
+      if (server.resolvedUrls && port !== 5173) {
+        server.resolvedUrls.local = server.resolvedUrls.local.map((url) =>
+          url.replace('//localhost:', `//balthazar-${port}.localhost:`),
+        )
+      }
+      printUrls()
+    }
+  },
+}
 
 export default defineConfig(({ command }) => {
   const hasLocalCerts =
@@ -39,6 +61,7 @@ export default defineConfig(({ command }) => {
     plugins: [
       react(),
       tailwindcss(),
+      ownHostname,
       ...(command === 'serve' && !hasLocalCerts && !disableHttps ? [basicSsl()] : []),
     ],
     resolve: {
@@ -83,9 +106,9 @@ export default defineConfig(({ command }) => {
       ],
     },
     server: {
-      // PORT override lets tooling (preview harnesses, parallel worktrees) pick
-      // a free port; defaults to the documented 5173.
-      port: Number(process.env.PORT) || 5173,
+      port,
+      // Never another port than the one announced.
+      strictPort: true,
       https: localHttps,
       proxy: {
         '/api': {

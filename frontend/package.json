@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "check": "oxlint && oxfmt --check && astryx theme build src/astryx/theme.ts --check",
+    "check": "oxlint && oxfmt --check && ./check-theme",
     "fix": "oxlint --fix; oxfmt",
     "theme": "astryx theme build src/astryx/theme.ts"
   },

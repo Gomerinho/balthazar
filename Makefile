@@ -10,8 +10,8 @@ DATA := $(CURDIR)/backend-rs/.local
 help: ## this list
 	@grep -hE '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | sed -E 's/:.*## /\t/' | expand -t 18
 
-dev: ## the app: backend on :8080 with its own SQLite database, Vite on :5173
-	@$(MAKE) --no-print-directory -j2 dev-backend dev-frontend
+dev: ## the app: backend on :8080 with its own SQLite database, Vite on :5173, or the next free ports
+	+@backend-rs/scripts/dev
 
 # Not `cargo run`: the save holds cargo's lock for a moment, and the app must not wait for it.
 # The database is encrypted with a key kept in secrets/: move or delete both together.

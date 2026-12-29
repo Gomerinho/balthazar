@@ -10,7 +10,7 @@ import { picsouIcons } from './icons'
  *
  * This is the source. The app loads the compiled `picsou.js` and `picsou.css` beside it: run
  * `bun run theme` after changing it, and commit the outputs; `make check-frontend` fails while
- * they are stale (`bun run theme:check`).
+ * they are stale (`check-theme`).
  *
  * The accent is pinned in both modes rather than left to the palette's contrast pick: navy on a
  * light page, gold on a dark one, the same as `--primary` in index.css, whose contrast
