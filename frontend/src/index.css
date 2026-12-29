@@ -421,6 +421,22 @@
   overflow: visible;
 }
 
+/* A Selector's sheet with a search opens the phone's keyboard, which Astryx only makes room for in
+   its `tall` sheets; this one hugs its options, so a search that left one option slid it, and the
+   field, under the keys. The sheet keeps its full height instead (its own max-height caps it), with
+   the search and the first options in the upper half. While the search has the focus, the space
+   added at the end lets the last options scroll above the keyboard, about half the screen. The
+   list drops its 300px cap, meant for a popover, so only the sheet scrolls. */
+.astryx-bottom-sheet:has(.astryx-selector-search) {
+  height: 200dvh;
+}
+.astryx-bottom-sheet:has(.astryx-selector-search) [role='listbox'] {
+  max-height: none;
+}
+.astryx-bottom-sheet:has(.astryx-selector-search input:focus) .astryx-section {
+  padding-block-end: 50dvh;
+}
+
 /* Small Astryx controls keep their drawn size but take a 44 px hit area under a coarse pointer,
    the touch minimum: Astryx does it for its segmented controls and info tips, not for its small
    buttons. The element must be positioned (Astryx buttons are) with the room around it free. */

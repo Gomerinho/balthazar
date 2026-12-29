@@ -280,7 +280,8 @@ export function CategorizeTab({ leading }: { leading?: ReactNode }) {
         await categorizeMany([{ id: tx.id, categoryId: target.id }])
       } catch (err) {
         show(tx.id)
-        toast.error(extractErrorMessage(err, t('common.error')))
+        // As long as "Undo": the next row's sheet, often open by now, hides it meanwhile.
+        toast.error(extractErrorMessage(err, t('common.error')), { duration: UNDO_TOAST_MS })
         return
       }
       const label = formatTransactionDisplay(rawLabelOf(tx), lang).title
