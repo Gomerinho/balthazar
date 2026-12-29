@@ -94,8 +94,10 @@ roll_back() {
     podman tag "${old[$unit]}" "localhost/$unit:live"
   done
   if [ -n "$backup" ]; then
-    podman unshare sh -c 'find "$1" -mindepth 1 -delete' sh "$(podman volume inspect --format '{{.Mountpoint}}' "$VOLUME")"
-    podman volume import "$VOLUME" "$backup"
+    # Emptied first: the new version's picsou.db-wal must not be replayed on the old database.
+    podman unshare sh -c 'find "$1" -mindepth 1 -delete' sh "$(podman volume inspect --format '{{.Mountpoint}}' "$VOLUME")" &&
+      podman volume import "$VOLUME" "$backup" ||
+      { echo "✗ the database is not back, so the app stays stopped: restore $backup into $VOLUME" >&2; rm -rf "$logs"; exit 1; }
   fi
   systemctl --user reset-failed "${changed[@]}" 2>/dev/null
   systemctl --user start "${changed[@]}" && echo "✗ the previous version is live again" >&2
