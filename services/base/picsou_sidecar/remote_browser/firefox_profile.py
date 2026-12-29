@@ -31,6 +31,9 @@ user_pref("signon.autofillForms", false);
 user_pref("browser.shell.checkDefaultBrowser", false);
 user_pref("browser.shell.skipDefaultBrowserCheckOnFirstRun", true);
 user_pref("browser.aboutwelcome.enabled", false);
+user_pref("browser.preonboarding.enabled", false);
+user_pref("termsofuse.bypassNotification", true);
+user_pref("toolkit.legacyUserProfileCustomizations.stylesheets", true);
 user_pref("browser.startup.homepage_override.mstone", "ignore");
 user_pref("startup.homepage_welcome_url", "");
 user_pref("startup.homepage_welcome_url.additional", "");
@@ -45,6 +48,9 @@ user_pref("browser.sessionstore.privacy_level", 0);
 user_pref("browser.tabs.warnOnClose", false);
 user_pref("intl.accept_languages", "fr-FR, fr");
 """
+
+# Firefox keeps its window at least 450 px wide: on a phone's screen the page ran past the right edge.
+USER_CHROME_CSS = ":root { min-width: 0 !important; }\n"
 
 
 def lz4_block_decompress(block: bytes, size: int) -> bytes:
@@ -228,7 +234,7 @@ def merge_cookies(root: str, *groups: list[dict[str, Any]]) -> list[dict[str, An
 
 
 def prepare_profile(profile_dir: str) -> None:
-    """Creates the profile, writes user.js, and removes what an earlier run left behind.
+    """Creates the profile, writes user.js and userChrome.css, and removes what an earlier run left behind.
 
     The old session store would show the previous login's dashboard before the
     new one starts; the lock files name a process of an earlier container whose
@@ -239,6 +245,10 @@ def prepare_profile(profile_dir: str) -> None:
     os.chmod(profile_dir, 0o700)
     with open(os.path.join(profile_dir, "user.js"), "w", encoding="utf-8") as handle:
         handle.write(USER_JS)
+    chrome_dir = os.path.join(profile_dir, "chrome")
+    os.makedirs(chrome_dir, mode=0o700, exist_ok=True)
+    with open(os.path.join(chrome_dir, "userChrome.css"), "w", encoding="utf-8") as handle:
+        handle.write(USER_CHROME_CSS)
     shutil.rmtree(os.path.join(profile_dir, "sessionstore-backups"), ignore_errors=True)
     for name in ("sessionstore.jsonlz4", "lock", ".parentlock"):
         try:

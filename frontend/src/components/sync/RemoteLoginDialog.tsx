@@ -4,7 +4,7 @@ import * as DialogPrimitive from '@radix-ui/react-dialog'
 import { X } from '@phosphor-icons/react'
 import { Button } from '@astryxdesign/core/Button'
 import { Icon } from '@astryxdesign/core/Icon'
-import { RemoteBrowserView } from '@/components/sync/RemoteBrowserView'
+import { RemoteBrowserView, type DigitsEntry } from '@/components/sync/RemoteBrowserView'
 import { HEADER_PX } from '@/components/sync/remote-browser-viewport'
 import { useIsTouchDevice } from '@/hooks/use-touch-device'
 import { usePortalContainer } from '@/lib/portal-container'
@@ -13,6 +13,7 @@ interface RemoteLoginDialogProps {
   processId: string
   wsPath: string
   title: string
+  digits?: DigitsEntry
   onCancel: () => void
 }
 
@@ -50,7 +51,13 @@ function useNoPageZoom(coarse: boolean) {
  * hides the remote page. A nested Radix dialog, so it stacks on the "Add account" dialog's focus
  * trap; drawn inside that dialog, as the page behind it is inert.
  */
-export function RemoteLoginDialog({ processId, wsPath, title, onCancel }: RemoteLoginDialogProps) {
+export function RemoteLoginDialog({
+  processId,
+  wsPath,
+  title,
+  digits,
+  onCancel,
+}: RemoteLoginDialogProps) {
   const { t } = useTranslation()
   const coarse = useIsTouchDevice()
   const portalContainer = usePortalContainer()
@@ -98,7 +105,7 @@ export function RemoteLoginDialog({ processId, wsPath, title, onCancel }: Remote
               </span>
             </div>
           )}
-          <RemoteBrowserView processId={processId} wsPath={wsPath} />
+          <RemoteBrowserView processId={processId} wsPath={wsPath} digits={digits} />
         </DialogPrimitive.Content>
       </DialogPrimitive.Portal>
     </DialogPrimitive.Root>

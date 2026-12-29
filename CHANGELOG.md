@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Revolut on a phone.** The sign-in page fits the screen instead of running past its right edge, Firefox's welcome
+  window no longer covers it, and the number pad is one tap away. American Express gets the first two.
+
 ## [1.5.0] — 2026-12-29
 
 ### Added

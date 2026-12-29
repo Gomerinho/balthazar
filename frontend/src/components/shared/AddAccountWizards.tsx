@@ -38,7 +38,7 @@ import { useConnectorError } from '@/features/sync/use-connector-error'
 import { useFinaryImport } from '@/features/sync/use-finary-import'
 import { useRevolutDiscovery, useRevolutWebview } from '@/features/sync/use-revolut-discovery'
 import { RevolutSelectionCard } from '@/components/sync/RevolutSelectionCard'
-import { RemoteLoginDialog } from '@/components/sync/RemoteLoginDialog'
+import { RevolutLoginDialog } from '@/components/sync/RevolutLoginDialog'
 import { revolutPhaseLabel } from '@/features/sync/revolut-phase'
 import { ArrowLeft, CheckCircle, ArrowsClockwise, Bank } from '@phosphor-icons/react'
 
@@ -316,12 +316,7 @@ export function RevolutWizard({ onDone, onBack }: { onDone: () => void; onBack: 
         )}
 
         {showRemoteView && (
-          <RemoteLoginDialog
-            processId={webviewProcessId}
-            wsPath="/api/revolut/webview/view"
-            title={t('sync.revolut.webview.remoteWaiting')}
-            onCancel={cancelWebview}
-          />
+          <RevolutLoginDialog processId={webviewProcessId} onCancel={cancelWebview} />
         )}
 
         {/* Signing in without the remote view: Revolut waits on the member, Picsou on Revolut. */}

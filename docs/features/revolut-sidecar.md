@@ -312,6 +312,13 @@ Unattended: a Revolut session cannot outlive the member's presence, so the sched
   `revolut.com`, `*.revolut.com` and `hcaptcha.com` only: `WebsiteFilter` blocks top-level pages **and
   iframes**, so a sign-in step that embeds another host would show a blocked page (add it to
   `firefox-policies.json`). Signing in with Google is not possible (`accounts.google.com` is blocked).
+- **Never fill the sign-in page for the member.** Digits sent in one burst to a fresh profile were answered with
+  an hCaptcha (seen on 2026-12-29 with a fictional number), and every step shares the URL `/signin`, so Picsou cannot
+  tell a captcha from the passcode screen: fields of its own over a hidden page would leave the member stuck. The page
+  stays visible and each key is forwarded as it is typed. On a phone `RevolutLoginDialog` starts with the bar open on
+  a number pad (`digits`).
+- **Firefox is at least 450 px wide by default**, wider than a phone: the page was cut on the right.
+  `prepare_profile` writes a `userChrome.css` that lifts this minimum, for AMEX too.
 - **The session does not outlive the member.** The access token lives 280 s; the page renews it and
   rotates the cookies in the profile. After Firefox stops every call answers 401, and an idle page is
   signed out in under 10 minutes. So the harvest runs **while Firefox is still open**, then Firefox
