@@ -11,4 +11,4 @@ proc-macro = true
 proc-macro2 = "1"
 quote = "1"
 syn = { version = "2", features = ["full"] }
-rusqlite = { version = "0.43.0", features = ["bundled", "limits", "functions"] }
+rusqlite = { version = "0.44.0", features = ["bundled", "limits", "functions"] }
