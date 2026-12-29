@@ -1908,6 +1908,8 @@
         "noneSelected": "Cochez au moins un compte à importer."
       },
       "webview": {
+        "phoneHint": "Tapez votre numéro, puis votre code, dans le champ du bas. Validez ensuite dans l’appli Revolut et revenez ici.",
+        "phonePlaceholder": "Numéro, puis code",
         "remoteWaiting": "Connectez-vous dans le navigateur ci-dessous.",
         "hint": "Connectez-vous directement sur le portail officiel Revolut dans une fenêtre dédiée. Balthazar ne voit jamais vos identifiants.",
         "connect": "Se connecter sur Revolut",
@@ -2867,6 +2869,8 @@
       "enter": "Entrée",
       "keyboardOpen": "Afficher le clavier",
       "keyboardClose": "Masquer le clavier",
+      "letters": "Clavier avec lettres",
+      "digits": "Clavier numérique",
       "hintDismiss": "Fermer l'astuce",
       "hint": "Vous cherchez votre code dans une autre appli ? Revenez ici, la connexion vous attend.",
       "connecting": "Connexion à l’écran distant…",

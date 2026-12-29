@@ -6,6 +6,8 @@ import {
   ArrowLineRight,
   Backspace,
   Keyboard,
+  Numpad,
+  TextAa,
   X,
   type Icon,
 } from '@phosphor-icons/react'
@@ -63,18 +65,35 @@ interface ControlButton {
   key: number
 }
 
+const TAB_BUTTON: ControlButton = {
+  id: 'tab',
+  icon: ArrowLineRight,
+  labelKey: 'sync.remoteView.tab',
+  key: KEY_TAB,
+}
+
 const CONTROL_BUTTONS: ControlButton[] = [
   { id: 'backspace', icon: Backspace, labelKey: 'sync.remoteView.backspace', key: KEY_BACKSPACE },
-  { id: 'tab', icon: ArrowLineRight, labelKey: 'sync.remoteView.tab', key: KEY_TAB },
+  TAB_BUTTON,
   { id: 'enter', icon: ArrowElbowDownLeft, labelKey: 'sync.remoteView.enter', key: KEY_ENTER },
 ]
 
 type Phase = 'connecting' | 'live' | 'retrying'
 
+/**
+ * For a sign-in that only asks for digits (Revolut: a phone number, then a passcode): a phone starts
+ * with the bar open on its number pad, and `hint` stays until the first key.
+ */
+export interface DigitsEntry {
+  hint: string
+  placeholder: string
+}
+
 interface RemoteBrowserViewProps {
   processId: string
   /** WebSocket path the process id is appended to, e.g. `/api/amex/webview/view`. */
   wsPath: string
+  digits?: DigitsEntry
 }
 
 function keysym(char: string): number {
@@ -131,7 +150,7 @@ function isPasteShortcut(event: KeyboardEvent): boolean {
  *   flipping, so repeated tab switches do not spend the backend's WebSocket rate limit;
  * - retries back off and never run while the page is hidden.
  */
-export function RemoteBrowserView({ processId, wsPath }: RemoteBrowserViewProps) {
+export function RemoteBrowserView({ processId, wsPath, digits }: RemoteBrowserViewProps) {
   const { t } = useTranslation()
   const screenRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
@@ -149,8 +168,11 @@ export function RemoteBrowserView({ processId, wsPath }: RemoteBrowserViewProps)
     setViewport(remoteViewport())
   }
   const [phase, setPhase] = useState<Phase>('connecting')
-  const [barOpen, setBarOpen] = useState(false)
-  const [hintDismissed, setHintDismissed] = useState(hintAlreadySeen)
+  const [barOpen, setBarOpen] = useState(digits !== undefined)
+  const [letters, setLetters] = useState(digits === undefined)
+  const [hintDismissed, setHintDismissed] = useState(
+    () => digits === undefined && hintAlreadySeen(),
+  )
   // Space the soft keyboard takes at the bottom of the window (the visual viewport shrinks, the layout does not).
   const [keyboardInset, setKeyboardInset] = useState(0)
   const showBar = coarse && barOpen
@@ -221,9 +243,9 @@ export function RemoteBrowserView({ processId, wsPath }: RemoteBrowserViewProps)
   }, [coarse])
 
   useEffect(() => {
-    if (!showHint) return
+    if (!showHint || digits !== undefined) return
     rememberHintSeen()
-  }, [showHint])
+  }, [showHint, digits])
 
   useEffect(() => {
     const screen = screenRef.current
@@ -399,6 +421,7 @@ export function RemoteBrowserView({ processId, wsPath }: RemoteBrowserViewProps)
     const onBeforeInput = (event: InputEvent) => {
       if (!event.cancelable || event.isComposing || event.inputType === 'insertCompositionText')
         return
+      setHintDismissed(true)
       const rfb = rfbRef.current
       // Cancel only what a branch handles; anything else lands in the input and `onInput` forwards it.
       if (event.inputType === 'deleteContentBackward') rfb?.sendKey(KEY_BACKSPACE)
@@ -495,6 +518,12 @@ export function RemoteBrowserView({ processId, wsPath }: RemoteBrowserViewProps)
     flushSync(() => setBarOpen(true))
     inputRef.current?.focus()
   }
+  const switchKeyboard = () => {
+    flushSync(() => setLetters(!letters))
+    // iOS only swaps its keyboard when the field takes the focus again, within the tap.
+    inputRef.current?.blur()
+    inputRef.current?.focus()
+  }
   /**
    * Sends what the field holds to the remote page and empties it, so nothing is sent twice. The
    * field is wiped at once, not at the next render: a second input event (or the one Safari fires
@@ -503,6 +532,7 @@ export function RemoteBrowserView({ processId, wsPath }: RemoteBrowserViewProps)
   const forwardLanded = () => {
     const input = inputRef.current
     if (input?.value) {
+      setHintDismissed(true)
       typeText(rfbRef.current, input.value)
       input.value = ''
     }
@@ -551,7 +581,7 @@ export function RemoteBrowserView({ processId, wsPath }: RemoteBrowserViewProps)
         {showHint && (
           <div className="pointer-events-auto flex items-center gap-1 rounded-lg border border-border/60 bg-background/95 py-1 pr-1 pl-3">
             <Text type="supporting" color="secondary">
-              {t('sync.remoteView.hint')}
+              {digits?.hint ?? t('sync.remoteView.hint')}
             </Text>
             <Button
               label={t('sync.remoteView.hintDismiss')}
@@ -581,7 +611,10 @@ export function RemoteBrowserView({ processId, wsPath }: RemoteBrowserViewProps)
                 size="lg"
                 label={t('sync.remoteView.input')}
                 isLabelHidden
-                placeholder={t('sync.remoteView.placeholder')}
+                placeholder={
+                  digits && !letters ? digits.placeholder : t('sync.remoteView.placeholder')
+                }
+                inputMode={letters ? 'text' : 'numeric'}
                 autoComplete="off"
                 autoCapitalize="off"
                 hasAutoCorrect={false}
@@ -621,19 +654,34 @@ export function RemoteBrowserView({ processId, wsPath }: RemoteBrowserViewProps)
                 }}
               />
               {/* Pressing a key must not take the focus from the field: the phone keyboard would close. */}
-              {CONTROL_BUTTONS.map((button) => (
+              {/* A number pad has no key to reach the letters: this button takes Tab's place. */}
+              {digits && (
                 <Button
-                  key={button.id}
-                  label={t(button.labelKey)}
-                  icon={<AstryxIcon icon={button.icon} />}
+                  label={t(letters ? 'sync.remoteView.digits' : 'sync.remoteView.letters')}
+                  icon={<AstryxIcon icon={letters ? Numpad : TextAa} />}
                   isIconOnly
                   variant="secondary"
                   size="lg"
                   className="picsou-touch-hit"
                   onPointerDown={keepFocus}
-                  onClick={() => rfbRef.current?.sendKey(button.key)}
+                  onClick={switchKeyboard}
                 />
-              ))}
+              )}
+              {CONTROL_BUTTONS.filter((button) => !digits || button !== TAB_BUTTON).map(
+                (button) => (
+                  <Button
+                    key={button.id}
+                    label={t(button.labelKey)}
+                    icon={<AstryxIcon icon={button.icon} />}
+                    isIconOnly
+                    variant="secondary"
+                    size="lg"
+                    className="picsou-touch-hit"
+                    onPointerDown={keepFocus}
+                    onClick={() => rfbRef.current?.sendKey(button.key)}
+                  />
+                ),
+              )}
             </div>
           )}
           <Button
