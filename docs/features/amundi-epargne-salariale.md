@@ -60,7 +60,7 @@ listPositionsSalarieDispositifsDto[]          one entry per plan (dispositif)
   rules and retry policy. The repeatable positions read uses the shared retry
   budget. The bank still controls the second factor and session lifetime.
 - `backend-rs/src/connectors/sidecar/savings.rs` implements the shared
-  `SavingsImport` strategy used by the [connector starter](bank-sync.md#starting-an-employee-savings-connector).
+  `SavingsImport` strategy ([adding a bank](bank-sync.md#adding-a-bank-connector)).
   It reads plans, validates them through `PlanRules` and writes each account and
   its holdings in the same transaction as the import result.
 - `backend-rs/src/connectors/sidecar/session.rs` stores the encrypted session
