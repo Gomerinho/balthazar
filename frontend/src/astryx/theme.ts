@@ -86,6 +86,26 @@ export const picsouTheme = defineTheme({
         ':hover': { backgroundColor: 'var(--cta-hover)' },
       },
     },
+    // The neutral theme greys the days of the month and sets the picked ones and the current page
+    // in semibold: `revert-layer` keeps Astryx's own ink and weight. Its selectors are repeated
+    // as they are, so that each one is replaced.
+    'calendar-day': {
+      base: {
+        ':where(:not(:disabled, [aria-disabled="true"], [data-in-range="in-range"], [data-selected="selected"]))':
+          { color: 'revert-layer' },
+        ':hover:where(:not([data-selected="selected"]))': {
+          color: 'revert-layer',
+          fontWeight: 'revert-layer',
+        },
+      },
+      'in-range': {
+        ':where(:not(:disabled, [aria-disabled="true"]))': { fontWeight: 'revert-layer' },
+      },
+      selected: {
+        ':where(:not(:disabled, [aria-disabled="true"]))': { fontWeight: 'revert-layer' },
+      },
+    },
+    'pagination-item': { selected: { fontWeight: 'revert-layer' } },
   },
   icons: picsouIcons,
 })

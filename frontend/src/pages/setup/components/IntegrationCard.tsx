@@ -31,6 +31,8 @@ export function IntegrationCard({
       onChange={onToggle}
       padding={4}
       height="100%"
+      // The mark on the right is the card's indicator: Astryx's own checkbox would double it.
+      renderIndicator={() => null}
     >
       <div className="flex items-start gap-3">
         <Logo className="mt-0.5 size-6 shrink-0 text-foreground" />

@@ -94,6 +94,8 @@ export function PropertyKindField({
                 label={t(`property.kind.${kind}`)}
                 padding={3}
                 height="100%"
+                // The ring shows the pick: a radio would crowd these small cards.
+                renderIndicator={() => null}
               >
                 <span className="flex h-full items-center gap-2">
                   <Icon icon={PROPERTY_KIND_ICONS[kind]} size="sm" color="secondary" />
