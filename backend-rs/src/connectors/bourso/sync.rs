@@ -860,12 +860,12 @@ async fn prepare_positions(
             None => positions.push(resolved),
         }
     }
-    state
-        .connectors
-        .seams
-        .security_identities
-        .record(&isin_by_ticker, state.clock.now())
-        .await;
+    holdings::record_ticker_isins(
+        &mut state.db.pool_handle(),
+        &isin_by_ticker,
+        state.clock.now(),
+    )
+    .await;
     positions.retain(|p| !p.quantity.is_zero());
     Ok(positions)
 }
@@ -879,7 +879,7 @@ async fn resolve_ticker(
 ) -> Result<String, SyncError> {
     let mut ticker = clean(position.symbol.as_deref());
     if let Some(isin) = isin {
-        let resolved = state.connectors.seams.isin.resolve(isin).await;
+        let resolved = state.market.openfigi().resolve(isin).await;
         if !resolved.ticker.trim().is_empty() {
             ticker = Some(resolved.ticker.trim().to_owned());
         }

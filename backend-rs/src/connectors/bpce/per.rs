@@ -266,12 +266,11 @@ async fn resolve(state: &AppState, group: Aggregated) -> Resolved {
     };
     let mut ticker = group.isin.clone();
     let mut verified = false;
-    let seams = &state.connectors.seams;
-    let result = seams.isin.resolve(&group.isin).await;
+    let result = state.market.openfigi().resolve(&group.isin).await;
     let candidate = result.ticker.to_uppercase();
     if candidate != group.isin
         && TICKER.is_match(&candidate)
-        && seams.symbol_catalog.has_quote(&candidate).await
+        && state.market.yahoo().has_quote(&candidate).await
     {
         ticker = candidate;
         verified = true;
@@ -343,12 +342,13 @@ pub async fn apply(
 /// Security identity and market history, once the sync committed. The bank NAVs themselves are
 /// never written as price snapshots.
 pub async fn backfill(state: &AppState, prepared: &Prepared) {
-    let seams = &state.connectors.seams;
     if !prepared.isin_by_ticker.is_empty() {
-        seams
-            .security_identities
-            .record(&prepared.isin_by_ticker, state.clock.now())
-            .await;
+        holdings::record_ticker_isins(
+            &mut state.db.pool_handle(),
+            &prepared.isin_by_ticker,
+            state.clock.now(),
+        )
+        .await;
     }
     if prepared.verified_tickers.is_empty() {
         return;
@@ -358,11 +358,9 @@ pub async fn backfill(state: &AppState, prepared: &Prepared) {
         .today()
         .checked_sub_months(Months::new(12))
         .unwrap_or(NaiveDate::MIN);
-    if let Err(e) = seams
-        .price_backfill
-        .backfill(&prepared.verified_tickers, from)
-        .await
-    {
-        tracing::warn!("BPCE price backfill failed; enrichment will retry on the next sync: {e}");
-    }
+    state
+        .market
+        .prices()
+        .backfill_lines(&prepared.verified_tickers, from)
+        .await;
 }

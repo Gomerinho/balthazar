@@ -1,12 +1,13 @@
 //! AccountHoldingRepository and AccountService.upsertHolding / pruneHoldings.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use crate::db::{self, DbHandle};
 use chrono::{DateTime, Utc};
 use rust_decimal::Decimal;
 
 use super::accounts;
+use super::instrument::is_isin;
 use super::model::{AccountHolding, AccountType, HOLDING_COLUMNS, HOLDING_RETURNING, HoldingDraft};
 use crate::db::DbExec;
 use crate::error::AppResult;
@@ -184,6 +185,24 @@ pub async fn record_ticker_isin<'e>(
     .execute(db)
     .await?;
     Ok(())
+}
+
+/// Records each pair with `record_ticker_isin`, a blank ticker or a text that is no ISIN left out.
+/// Never fails the caller: reference data the next sync supplies again. A caller inside a write
+/// transaction passes it, so SQLite's single writer is not waited for twice.
+pub async fn record_ticker_isins(
+    conn: &mut DbHandle<'_>,
+    isin_by_ticker: &BTreeMap<String, String>,
+    now: DateTime<Utc>,
+) {
+    for (ticker, isin) in isin_by_ticker {
+        if ticker.trim().is_empty() || !is_isin(isin) {
+            continue;
+        }
+        if let Err(e) = record_ticker_isin(&mut *conn, ticker, isin, now).await {
+            tracing::debug!("Could not record ISIN {isin} for {ticker}: {e}");
+        }
+    }
 }
 
 /// Gives each line that has no ISIN its own ticker when that ticker already has the shape of a

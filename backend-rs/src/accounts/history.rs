@@ -419,6 +419,34 @@ struct HoldingData {
     flat_value_eur: Option<Decimal>,
 }
 
+/// PriceService.getIntradayPricesEur / getCryptoIntradayPricesEur: the EUR prices of one series
+/// between two local instants, keyed by local instant. A failed fetch leaves the series empty.
+async fn intraday_prices_eur(
+    state: &AppState,
+    ticker: &str,
+    crypto: bool,
+    from: NaiveDateTime,
+    to: NaiveDateTime,
+) -> BTreeMap<NaiveDateTime, Decimal> {
+    if java_is_blank(ticker) || ticker.eq_ignore_ascii_case("EUR") {
+        return BTreeMap::new();
+    }
+    let series = if crypto {
+        state
+            .market
+            .coingecko()
+            .intraday_prices_eur(&ticker.to_uppercase(), from, to)
+            .await
+    } else {
+        state
+            .market
+            .prices()
+            .intraday_prices_eur(ticker, from, to)
+            .await
+    };
+    series.into_iter().collect()
+}
+
 /// buildIntradayHistory: one point an hour over the last 24 hours.
 pub async fn get_intraday(
     State(state): State<AppState>,
@@ -593,11 +621,11 @@ pub async fn get_intraday(
         holdings_invested.insert(id, invested);
     }
 
-    let intraday = &*state.accounts.intraday;
+    let app = &state;
     let series_prices: HashMap<(String, bool), BTreeMap<NaiveDateTime, Decimal>> =
         stream::iter(all_series)
             .map(|series| async move {
-                let found = intraday.prices_eur(&series.0, series.1, from, now).await;
+                let found = intraday_prices_eur(app, &series.0, series.1, from, now).await;
                 (series, found)
             })
             .buffer_unordered(4)

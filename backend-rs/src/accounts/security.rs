@@ -17,6 +17,7 @@ use crate::error::AppResult;
 use crate::http::json::Path;
 use crate::http::routes::Routes;
 use crate::ledger::sync_values::java_is_blank;
+use crate::market::yahoo::YahooFinance;
 
 pub fn register(routes: &mut Routes) {
     routes.get("/api/securities/{ticker}/insight", insight);
@@ -142,6 +143,7 @@ pub struct InsightCache(Mutex<HashMap<String, Cached>>);
 pub async fn get_insight<'e>(
     db: impl DbExec<'e>,
     seams: &AnalysisSeams,
+    yahoo: &YahooFinance,
     ticker: &str,
     name: Option<&str>,
     isin: Option<&str>,
@@ -164,7 +166,7 @@ pub async fn get_insight<'e>(
     if let Some(cached) = cache_get(&seams.insights, &key, now) {
         return Ok(cached);
     }
-    let mut asset_type = classify(db, seams, &upper).await?;
+    let mut asset_type = classify(db, yahoo, &upper).await?;
     let isin_ref = isin.filter(|i| !java_is_blank(i));
     let raw_isin = isin_ref
         .map(str::to_owned)
@@ -196,10 +198,10 @@ pub async fn get_insight<'e>(
     let mut listing_sector = None;
     if asset_type == "UNKNOWN"
         && let Some(listing_isin) = listing_isin.as_deref()
-        && let Some(listing) = seams.instrument_types.isin_listing(listing_isin).await
+        && let Some((instrument_type, sector)) = yahoo.isin_listing(listing_isin).await
     {
-        asset_type = asset_type_of(&listing.instrument_type);
-        listing_sector = listing.sector;
+        asset_type = asset_type_of(&instrument_type);
+        listing_sector = sector;
     }
     let response = SecurityInsightResponse {
         ticker: Some(upper),
@@ -212,7 +214,7 @@ pub async fn get_insight<'e>(
     // otherwise a transient Yahoo 429 would pin the ticker to UNKNOWN for CACHE_TTL_DAYS.
     let rate_limited_unknown = response.asset_type == "UNKNOWN"
         && response.composition.is_none()
-        && seams.instrument_types.rate_limited();
+        && yahoo.cooldown().active();
     if !rate_limited_unknown {
         cache_put(&seams.insights, key, response.clone(), now);
     }
@@ -262,7 +264,7 @@ fn cache_put(
 /// A coin the crypto registry knows, else the instrument type the quote source reports.
 async fn classify<'e>(
     db: impl DbExec<'e>,
-    seams: &AnalysisSeams,
+    yahoo: &YahooFinance,
     upper: &str,
 ) -> db::Result<&'static str> {
     let coin: bool = db::query_scalar(db::sql!(
@@ -274,7 +276,7 @@ async fn classify<'e>(
     if coin {
         return Ok("CRYPTO");
     }
-    let Some(kind) = seams.instrument_types.instrument_type(upper).await else {
+    let Some(kind) = yahoo.instrument_type(upper).await else {
         return Ok("UNKNOWN");
     };
     Ok(asset_type_of(&kind))
@@ -560,6 +562,7 @@ async fn insight(
     let own = get_insight(
         &state.db,
         &state.accounts.analysis,
+        state.market.yahoo(),
         &ticker,
         query.name.as_deref(),
         isin.as_deref(),
@@ -575,6 +578,7 @@ async fn insight(
     let mut borrowed = get_insight(
         &state.db,
         &state.accounts.analysis,
+        state.market.yahoo(),
         &alias.target,
         None,
         target_isin.as_deref(),

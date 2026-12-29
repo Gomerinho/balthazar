@@ -917,18 +917,18 @@ async fn prepare_positions(
             None => positions.push(line),
         }
     }
-    state
-        .connectors
-        .seams
-        .security_identities
-        .record(&isin_by_ticker, state.clock.now())
-        .await;
+    holdings::record_ticker_isins(
+        &mut state.db.pool_handle(),
+        &isin_by_ticker,
+        state.clock.now(),
+    )
+    .await;
     positions.retain(|p| !p.quantity.is_zero());
     Ok(positions)
 }
 
 async fn resolve_ticker(state: &AppState, isin: &str) -> String {
-    let resolved = state.connectors.seams.isin.resolve(isin).await;
+    let resolved = state.market.openfigi().resolve(isin).await;
     clean(Some(&resolved.ticker))
         .filter(|t| t.encode_utf16().count() <= MAX_TICKER_LENGTH)
         .unwrap_or_else(|| isin.to_owned())

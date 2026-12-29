@@ -27,8 +27,6 @@ pub mod trade_republic;
 
 use std::collections::HashMap;
 
-use crate::db::Db;
-
 use self::seams::Seams;
 use self::sidecar::jobs::Jobs;
 use self::sidecar::pending::PendingLogins;
@@ -85,7 +83,7 @@ pub struct Connectors {
 impl Connectors {
     /// Validates every sidecar URL, so a deployment that would send credentials in cleartext over
     /// a network never starts.
-    pub fn new(config: &Config, db: Db) -> anyhow::Result<Self> {
+    pub fn new(config: &Config) -> anyhow::Result<Self> {
         let mut bases = HashMap::new();
         for (service, url) in &config.sidecars {
             let name = SidecarBank::ALL
@@ -104,7 +102,7 @@ impl Connectors {
                 .redirect(reqwest::redirect::Policy::none())
                 .build()?,
             jobs: Jobs::default(),
-            seams: Seams::new(db),
+            seams: Seams::default(),
             removals: Removals::default(),
             cmes_logins: PendingLogins::default(),
             cic_logins: PendingLogins::default(),

@@ -265,7 +265,7 @@ pub async fn call(
             let lines = crate::accounts::holdings::owned_holdings(
                 &mut conn,
                 &*state.ledger.prices,
-                &*state.accounts.crypto_logos,
+                state.market.coingecko(),
                 id,
                 auth.member_id,
                 state.clock.today(),
@@ -416,7 +416,7 @@ pub async fn call(
             let lines = crate::accounts::holdings::owned_holdings(
                 &mut conn,
                 &*state.ledger.prices,
-                &*state.accounts.crypto_logos,
+                state.market.coingecko(),
                 account_id,
                 auth.member_id,
                 state.clock.today(),

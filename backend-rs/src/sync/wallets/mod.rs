@@ -7,7 +7,6 @@ mod bitcoin_keys;
 mod evm;
 mod evm_history;
 mod history;
-mod prices;
 mod repo;
 mod response;
 mod rpc;
@@ -16,7 +15,7 @@ mod solana;
 mod solana_history;
 
 use std::collections::HashMap;
-use std::sync::{Arc, Mutex, RwLock};
+use std::sync::Mutex;
 
 use axum::extract::{Request, State};
 use axum::http::StatusCode;
@@ -26,7 +25,6 @@ use serde::Serialize;
 use serde_json::Value;
 use tokio::task::JoinHandle;
 
-pub use self::prices::{NoLivePrices, WalletPrices};
 pub use self::response::AccountResponse;
 pub use self::service::{ResyncSummary, remove_wallet, resync_all};
 use crate::AppState;
@@ -44,9 +42,8 @@ pub fn register(routes: &mut Routes) {
         .delete("/api/crypto/wallet/{id}", remove);
 }
 
-/// The wallets' cross-track seam, held in state.sync.wallets.
+/// The wallets' process state, held in state.sync.wallets.
 pub struct Hooks {
-    prices: RwLock<Arc<dyn WalletPrices>>,
     /// The background history imports, by wallet.
     history: Mutex<HashMap<i64, JoinHandle<()>>>,
 }
@@ -54,7 +51,6 @@ pub struct Hooks {
 impl Hooks {
     pub fn new() -> Self {
         Self {
-            prices: RwLock::new(Arc::new(NoLivePrices)),
             history: Mutex::default(),
         }
     }
@@ -66,18 +62,6 @@ impl Hooks {
         runs.retain(|_, run| !run.is_finished());
         runs.entry(wallet_id)
             .or_insert_with(|| tokio::spawn(import));
-    }
-
-    pub fn prices(&self) -> Arc<dyn WalletPrices> {
-        self.prices
-            .read()
-            .unwrap_or_else(|e| e.into_inner())
-            .clone()
-    }
-
-    /// Track T4 plugs PriceService.refreshPrices in here.
-    pub fn set_prices(&self, prices: Arc<dyn WalletPrices>) {
-        *self.prices.write().unwrap_or_else(|e| e.into_inner()) = prices;
     }
 }
 

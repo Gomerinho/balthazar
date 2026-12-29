@@ -87,7 +87,7 @@ impl AppState {
 
     pub fn new(config: Config, db: crate::db::Db, clock: Arc<dyn Clock>) -> anyhow::Result<Self> {
         let clock = AppClock::new(clock, config.timezone);
-        let connectors = crate::connectors::Connectors::new(&config, db.clone())?;
+        let connectors = crate::connectors::Connectors::new(&config)?;
         let crypto = CryptoEncryption::new(&config.crypto_key)?;
         let http = crate::http::http_client_builder().build()?;
         let market = crate::market::Market::new(&config, &db, &http, &clock);

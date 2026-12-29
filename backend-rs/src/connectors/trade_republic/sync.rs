@@ -118,7 +118,7 @@ impl SyncStrategy for Strategy {
         for data in &portfolio.accounts {
             for position in &data.positions {
                 if !tickers.contains_key(&position.isin) {
-                    let resolved = state.connectors.seams.isin.resolve(&position.isin).await;
+                    let resolved = state.market.openfigi().resolve(&position.isin).await;
                     tickers.insert(position.isin.clone(), resolved);
                 }
             }
@@ -591,7 +591,7 @@ pub async fn upsert_account(
     // The snapshot comes after the holdings are replaced: its invested amount is read from them.
     if let Some(tickers) = tickers {
         holdings::delete_by_account(&mut *conn, account.id).await?;
-        write_holdings(state, conn, &account, data, tickers, now).await?;
+        write_holdings(conn, &account, data, tickers, now).await?;
     }
     let ctx = SnapshotContext {
         prices: &*state.ledger.prices,
@@ -604,7 +604,6 @@ pub async fn upsert_account(
 
 /// The positions merged by ticker (VWAP), each with the broker's value at cents per position.
 async fn write_holdings(
-    state: &AppState,
     conn: &mut DbHandle<'_>,
     account: &Account,
     data: &TrAccountData,
@@ -647,12 +646,7 @@ async fn write_holdings(
             None => deduped.push((ticker, agg)),
         }
     }
-    state
-        .connectors
-        .seams
-        .security_identities
-        .record_on(&mut *conn, &isin_by_ticker, now)
-        .await;
+    holdings::record_ticker_isins(&mut *conn, &isin_by_ticker, now).await;
     for (ticker, agg) in deduped {
         // vwap_merge can net two positions to exactly zero: a flat position, not a holding.
         if agg.quantity.is_zero() {

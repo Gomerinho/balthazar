@@ -9,7 +9,6 @@ use chrono::{DateTime, Utc};
 use regex::Regex;
 use rust_decimal::Decimal;
 
-use super::IsinLookup;
 use super::upstream::{FinaryAccount, Position};
 use crate::error::AppResult;
 use crate::ledger::decimal::{HALF_UP, divide};
@@ -18,6 +17,7 @@ use crate::ledger::holdings;
 use crate::ledger::instrument::is_isin;
 use crate::ledger::model::{Account, HoldingDraft, normalize_isin};
 use crate::ledger::sync_values::{java_is_blank, java_trim};
+use crate::market::openfigi::OpenFigi;
 
 pub const TICKER_MAX: usize = 100;
 const NAME_MAX: usize = 255;
@@ -124,7 +124,7 @@ pub fn sanitize_ticker(raw: Option<&str>) -> Option<String> {
 /// (ticker, name) of a position.
 async fn resolve(
     position: &Position,
-    isin_lookup: &dyn IsinLookup,
+    openfigi: &OpenFigi,
 ) -> (Option<String>, Option<String>, Option<String>) {
     if let Some(crypto) = &position.crypto {
         let code = first_non_blank(&[crypto.code.as_deref(), crypto.symbol.as_deref()]);
@@ -141,7 +141,7 @@ async fn resolve(
     if let Some(security) = &position.security {
         let isin = security.isin.as_deref();
         if let Some(isin) = isin.filter(|i| is_isin(i)) {
-            let resolved = isin_lookup.resolve(isin).await;
+            let resolved = openfigi.resolve(isin).await;
             let ticker = first_non_blank(&[Some(resolved.ticker.as_str()), Some(isin)]);
             let name =
                 first_non_blank(&[resolved.name.as_deref(), security.name.as_deref(), ticker]);
@@ -175,7 +175,7 @@ async fn resolve(
 /// Asks for the ticker of every security of the account, before the write transaction opens.
 /// The resolver remembers each answer, so `import` then resolves from memory: asked inside the
 /// transaction, OpenFIGI would keep SQLite's only writer for as long as it takes to answer.
-pub async fn resolve_first(isin_lookup: &dyn IsinLookup, finary: &FinaryAccount) {
+pub async fn resolve_first(openfigi: &OpenFigi, finary: &FinaryAccount) {
     for position in positions(finary) {
         let isin = position
             .security
@@ -185,7 +185,7 @@ pub async fn resolve_first(isin_lookup: &dyn IsinLookup, finary: &FinaryAccount)
         if position.crypto.is_none()
             && let Some(isin) = isin
         {
-            isin_lookup.resolve(isin).await;
+            openfigi.resolve(isin).await;
         }
     }
 }
@@ -215,7 +215,7 @@ struct Line {
 /// holdings; returns how many were written.
 pub async fn import(
     conn: &mut DbHandle<'_>,
-    isin_lookup: &dyn IsinLookup,
+    openfigi: &OpenFigi,
     account: &mut Account,
     finary: &FinaryAccount,
     display_is_eur: bool,
@@ -269,7 +269,7 @@ pub async fn import(
         let Some(quantity) = position.quantity.filter(|q| !q.is_zero()) else {
             continue;
         };
-        let (ticker, name, isin) = resolve(position, isin_lookup).await;
+        let (ticker, name, isin) = resolve(position, openfigi).await;
         let Some(ticker) = ticker else {
             tracing::warn!(
                 "Skipping Finary position without a ticker on account {}",

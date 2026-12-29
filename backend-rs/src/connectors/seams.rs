@@ -1,11 +1,11 @@
 //! The narrow calls the connectors make into services other tracks own. Each default is what
 //! Java does when that side has nothing; the coordinator swaps in the real implementation.
 
-use std::collections::{BTreeMap, BTreeSet, HashSet};
+use std::collections::HashSet;
 use std::fmt;
 use std::sync::Arc;
 
-use crate::db::{Db, DbHandle};
+use crate::db::DbHandle;
 use async_trait::async_trait;
 use chrono::{DateTime, NaiveDate, Utc};
 use rust_decimal::Decimal;
@@ -13,113 +13,9 @@ use serde::Serialize;
 use serde_json::Value;
 
 use crate::AppState;
-use crate::accounts::seams::SecurityIdentities;
 use crate::error::{AppError, AppResult};
 use crate::ledger::model::{Account, AccountType, CardNature};
 use crate::ledger::valuation;
-
-use crate::ledger::instrument::{TickerResult, is_isin};
-use crate::ledger::sync_values::clean;
-
-/// OpenFigiIsinConverter.resolve (track T4): an ISIN to a quotable ticker and display name.
-#[async_trait]
-pub trait IsinResolver: Send + Sync {
-    async fn resolve(&self, isin: &str) -> TickerResult;
-
-    /// resolveIsinOrSymbol: the ISIN wins, the broker's symbol is the fallback, and the broker's
-    /// label is kept unless the lookup knows a name.
-    async fn resolve_isin_or_symbol(
-        &self,
-        isin: Option<&str>,
-        symbol: Option<&str>,
-        provider_name: Option<&str>,
-    ) -> (Option<String>, Option<String>) {
-        match isin.and_then(|i| clean(Some(i))) {
-            None => (symbol.map(str::to_owned), provider_name.map(str::to_owned)),
-            Some(isin) => {
-                let resolved = self.resolve(&isin).await;
-                (
-                    Some(resolved.ticker),
-                    resolved.name.or_else(|| provider_name.map(str::to_owned)),
-                )
-            }
-        }
-    }
-}
-
-/// What OpenFIGI answers when it cannot be reached: the ISIN itself, normalized, and no name.
-#[derive(Debug, Default, Clone, Copy)]
-pub struct UnresolvedIsins;
-
-#[async_trait]
-impl IsinResolver for UnresolvedIsins {
-    async fn resolve(&self, isin: &str) -> TickerResult {
-        TickerResult {
-            ticker: isin.trim().to_uppercase(),
-            name: None,
-        }
-    }
-}
-
-/// SecurityIdentityService's own write on security_profile: a new row seeded with its identity
-/// only, or the ISIN filled in on a row that has none.
-pub struct RecordedSecurityIdentities {
-    db: Db,
-}
-
-impl RecordedSecurityIdentities {
-    pub fn new(db: Db) -> Self {
-        Self { db }
-    }
-
-    async fn upsert_one<'e>(
-        exec: impl crate::db::DbExec<'e>,
-        ticker: &str,
-        isin: &str,
-        now: DateTime<Utc>,
-    ) {
-        let outcome = crate::db::query(
-            crate::db::sql!("INSERT INTO security_profile (ticker, asset_type, isin, status, created_at, updated_at) \
-             VALUES (?1, 'UNKNOWN', ?2, 'NEVER_FETCHED', ?3, ?3) \
-             ON CONFLICT (ticker) DO UPDATE SET isin = EXCLUDED.isin, updated_at = EXCLUDED.updated_at \
-             WHERE security_profile.isin IS NULL"),
-        )
-        .bind(ticker.to_uppercase())
-        .bind(isin)
-        .bind(now)
-        .execute(exec)
-        .await;
-        if let Err(e) = outcome {
-            tracing::debug!("Could not record ISIN {isin} for {ticker}: {e}");
-        }
-    }
-}
-
-#[async_trait]
-impl SecurityIdentities for RecordedSecurityIdentities {
-    async fn record(&self, isin_by_ticker: &BTreeMap<String, String>, now: DateTime<Utc>) {
-        for (ticker, isin) in isin_by_ticker {
-            if ticker.trim().is_empty() || !is_isin(isin) {
-                continue;
-            }
-            Self::upsert_one(&self.db, ticker, isin, now).await;
-        }
-    }
-
-    async fn record_on(
-        &self,
-        conn: &mut DbHandle<'_>,
-        isin_by_ticker: &BTreeMap<String, String>,
-        now: DateTime<Utc>,
-    ) {
-        for (ticker, isin) in isin_by_ticker {
-            if ticker.trim().is_empty() || !is_isin(isin) {
-                continue;
-            }
-            Self::upsert_one(&mut *conn, ticker, isin, now).await;
-        }
-    }
-}
 
 /// AccountService.toResponse (track T2): the AccountResponse a sync endpoint answers with.
 #[async_trait]
@@ -203,46 +99,6 @@ impl AccountResponses for AccountRowResponses {
             card_nature: account.card_nature,
         };
         serde_json::to_value(row).map_err(AppError::internal)
-    }
-}
-
-/// PriceService.backfillHistoricalPrices (track T4): stores the daily prices of `tickers` from
-/// `from` on, and says how many rows it saved.
-#[async_trait]
-pub trait PriceBackfill: Send + Sync {
-    async fn backfill(&self, tickers: &BTreeSet<String>, from: NaiveDate) -> anyhow::Result<usize>;
-}
-
-/// What PriceService saves with no price provider: nothing.
-#[derive(Debug, Default, Clone, Copy)]
-pub struct NoPriceBackfill;
-
-#[async_trait]
-impl PriceBackfill for NoPriceBackfill {
-    async fn backfill(
-        &self,
-        _tickers: &BTreeSet<String>,
-        _from: NaiveDate,
-    ) -> anyhow::Result<usize> {
-        Ok(0)
-    }
-}
-
-/// SymbolCatalogPort.hasQuote (track T4): whether the price source quotes a ticker at all.
-#[async_trait]
-pub trait SymbolCatalog: Send + Sync {
-    /// False on any failure: a negative means "no information", never "this symbol is dead".
-    async fn has_quote(&self, ticker: &str) -> bool;
-}
-
-/// No symbol catalog configured: no ticker is known to be quoted.
-#[derive(Debug, Default, Clone, Copy)]
-pub struct NoSymbolCatalog;
-
-#[async_trait]
-impl SymbolCatalog for NoSymbolCatalog {
-    async fn has_quote(&self, _ticker: &str) -> bool {
-        false
     }
 }
 
@@ -409,11 +265,7 @@ impl SavingsAutoConfig for RegulatedSavingsDefaults {
 
 /// The connectors' plug-in points, held by state.connectors.seams.
 pub struct Seams {
-    pub isin: Arc<dyn IsinResolver>,
-    pub security_identities: Arc<dyn SecurityIdentities>,
     pub accounts: Arc<dyn AccountResponses>,
-    pub price_backfill: Arc<dyn PriceBackfill>,
-    pub symbol_catalog: Arc<dyn SymbolCatalog>,
     pub bank_logos: Arc<dyn BankLogos>,
     pub scpi_funds: Arc<dyn ScpiFunds>,
     /// SyncProgressService of the Revolut discovery (RevolutController).
@@ -421,14 +273,10 @@ pub struct Seams {
     pub savings: Arc<dyn SavingsAutoConfig>,
 }
 
-impl Seams {
-    pub fn new(db: Db) -> Self {
+impl Default for Seams {
+    fn default() -> Self {
         Self {
-            isin: Arc::new(UnresolvedIsins),
-            security_identities: Arc::new(RecordedSecurityIdentities::new(db)),
             accounts: Arc::new(AccountRowResponses),
-            price_backfill: Arc::new(NoPriceBackfill),
-            symbol_catalog: Arc::new(NoSymbolCatalog),
             bank_logos: Arc::new(NoBankLogos),
             scpi_funds: Arc::new(super::corum::scpi_funds::RecordedScpiFunds),
             revolut_progress: Arc::default(),

@@ -265,7 +265,7 @@ pub(super) async fn resolve_tickers(
     for isin in isins {
         let ticker = match held.get(&isin) {
             Some(ticker) => ticker.clone(),
-            None => state.connectors.seams.isin.resolve(&isin).await.ticker,
+            None => state.market.openfigi().resolve(&isin).await.ticker,
         };
         if !ticker.trim().is_empty() {
             tickers.insert(isin, ticker);
@@ -662,12 +662,7 @@ pub async fn import_transactions(
         }
     }
     // Kept for the lines sold out since: no holding says which ISIN prices them.
-    state
-        .connectors
-        .seams
-        .security_identities
-        .record_on(conn, &isin_by_ticker, now)
-        .await;
+    holdings::record_ticker_isins(conn, &isin_by_ticker, now).await;
     if result.non_eur > 0 {
         tracing::warn!("TR CSV import: {} rows not in EUR left out", result.non_eur);
     }

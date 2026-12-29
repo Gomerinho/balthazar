@@ -1,6 +1,5 @@
-//! What the exchange sync needs from tracks still in flight, each with the behavior Java has
-//! when the other side contributes nothing: AccountService.toResponse (T2) and
-//! CryptoLogoService.getLogoUrls (T4).
+//! What the exchange sync needs from the accounts track, with the behavior Java has when that side
+//! contributes nothing: AccountService.toResponse (T2).
 
 use async_trait::async_trait;
 use chrono::{DateTime, NaiveDate, Utc};
@@ -20,17 +19,6 @@ use crate::ledger::valuation;
 pub trait AccountResponder: Send + Sync {
     async fn account_response(&self, state: &AppState, account: &Account) -> AppResult<Value>;
 }
-
-/// CryptoLogoService.getLogoUrls: image URLs keyed by upper-case ticker; a ticker without one
-/// is absent.
-#[async_trait]
-pub trait CryptoLogos: Send + Sync {}
-
-/// No logo provider: every ticker is absent, which the client shows as the ticker itself.
-pub struct NoCryptoLogos;
-
-#[async_trait]
-impl CryptoLogos for NoCryptoLogos {}
 
 /// AccountResponse.from(account, liveBalanceEur) plus the savings config, the only extras
 /// toResponse adds to a CRYPTO account (real estate, SCPI and debt belong to other types).

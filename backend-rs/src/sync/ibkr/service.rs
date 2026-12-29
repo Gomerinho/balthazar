@@ -788,12 +788,10 @@ async fn upsert_account(
             None => merged.push((ticker, next)),
         }
     }
-    state
-        .sync
-        .ibkr
-        .security_identities
-        .record_on(&mut *conn, &isin_by_ticker)
-        .await;
+    // Written in ticker order. The list already holds one ISIN per ticker; in the database the
+    // first recorded for an upper-cased symbol keeps it.
+    let identities: BTreeMap<String, String> = isin_by_ticker.iter().cloned().collect();
+    holdings::record_ticker_isins(&mut *conn, &identities, state.clock.now()).await;
 
     let mut persisted = 0;
     for (ticker, aggregate) in merged {
@@ -1230,21 +1228,11 @@ async fn backfill_trade_prices(state: &AppState, history: &TradeHistory, member_
         by_start.entry(day).or_default().insert(ticker);
     }
     for (from, tickers) in by_start {
-        match state
-            .connectors
-            .seams
-            .price_backfill
-            .backfill(&tickers, from)
-            .await
-        {
-            Ok(saved) => tracing::info!(
-                "IBKR backfilled {saved} price(s) for {} instrument(s) from {from}",
-                tickers.len()
-            ),
-            Err(e) => tracing::warn!(
-                "IBKR price backfill failed; the reconstructed history will be shorter: {e}"
-            ),
-        }
+        let saved = state.market.prices().backfill_lines(&tickers, from).await;
+        tracing::info!(
+            "IBKR backfilled {saved} price(s) for {} instrument(s) from {from}",
+            tickers.len()
+        );
     }
 }
 
@@ -1508,7 +1496,7 @@ struct Security<'a> {
 async fn resolve_security(state: &AppState, security: &Security<'_>) -> Resolved {
     match security.isin.filter(|isin| is_isin(isin)) {
         Some(isin) => {
-            let result = state.sync.ibkr.isin_resolver.resolve(isin).await;
+            let result = state.market.openfigi().resolve(isin).await;
             fall_back_to_symbol(security, result)
         }
         None => Resolved {

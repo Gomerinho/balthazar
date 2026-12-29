@@ -208,16 +208,7 @@ async fn backfill(
         by_start.entry(day).or_default().insert(key);
     }
     for (from, keys) in by_start {
-        if state
-            .connectors
-            .seams
-            .price_backfill
-            .backfill(&keys, from)
-            .await
-            .is_err()
-        {
-            tracing::warn!("Trade Republic price backfill failed; the history will be shorter");
-        }
+        state.market.prices().backfill_lines(&keys, from).await;
     }
     Ok(())
 }

@@ -36,6 +36,7 @@ use crate::ledger::holding_dedup::{HoldingAgg, vwap_merge};
 use crate::ledger::model::{Account, AccountType, HoldingDraft, normalize_isin};
 use crate::ledger::prices::PriceNeeds;
 use crate::ledger::sidecar::{SourceSyncResult, SyncStatus};
+use crate::ledger::sync_values::clean;
 use crate::ledger::valuation::{self, SnapshotContext};
 use crate::ledger::{holdings, members};
 
@@ -550,6 +551,26 @@ struct Portfolio {
     positions: Vec<Position>,
 }
 
+/// resolveIsinOrSymbol: the ISIN wins, the broker's symbol is the fallback, and the broker's
+/// label is kept unless the lookup knows a name.
+async fn resolve_isin_or_symbol(
+    state: &AppState,
+    isin: Option<&str>,
+    symbol: &str,
+    provider_name: &str,
+) -> (Option<String>, Option<String>) {
+    match clean(isin) {
+        None => (Some(symbol.to_owned()), Some(provider_name.to_owned())),
+        Some(isin) => {
+            let resolved = state.market.openfigi().resolve(&isin).await;
+            (
+                Some(resolved.ticker),
+                resolved.name.or_else(|| Some(provider_name.to_owned())),
+            )
+        }
+    }
+}
+
 /// Normalizes a DEGIRO currency tag while preserving the case-sensitive `GBp` pence marker.
 fn normalize_currency(raw: &str) -> String {
     let trimmed = raw.trim();
@@ -773,12 +794,8 @@ async fn resolve_portfolio(
             .current_price
             .map(|price| convert_to_eur(price, currency, &rates))
             .transpose()?;
-        let (ticker, name) = state
-            .connectors
-            .seams
-            .isin
-            .resolve_isin_or_symbol(p.isin.as_deref(), Some(&p.symbol), Some(&p.name))
-            .await;
+        let (ticker, name) =
+            resolve_isin_or_symbol(state, p.isin.as_deref(), &p.symbol, &p.name).await;
         let leg_value = current_price
             .filter(|price| *price > Decimal::ZERO)
             .map(|price| {

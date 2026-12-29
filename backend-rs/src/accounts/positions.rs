@@ -4,7 +4,6 @@
 
 use std::collections::{BTreeSet, HashMap};
 
-use async_trait::async_trait;
 use axum::extract::State;
 use chrono::NaiveDate;
 use rust_decimal::Decimal;
@@ -21,23 +20,6 @@ use crate::ledger::{accounts, holdings};
 
 pub fn register(routes: &mut Routes) {
     routes.get("/api/accounts/{id}/positions", positions);
-}
-
-/// CryptoLogoService.getLogoUrls: a coin's image URL keyed by upper-cased ticker, absent when
-/// the provider has none. Track T4 implements it over CoinGecko and its cache.
-#[async_trait]
-pub trait CryptoLogoRead: Send + Sync {
-    async fn logo_urls(&self, tickers: &BTreeSet<String>) -> HashMap<String, String>;
-}
-
-/// What CryptoLogoService answers with no provider reachable: no mark for any coin.
-pub struct NoCryptoLogos;
-
-#[async_trait]
-impl CryptoLogoRead for NoCryptoLogos {
-    async fn logo_urls(&self, _: &BTreeSet<String>) -> HashMap<String, String> {
-        HashMap::new()
-    }
 }
 
 /// One line of a crypto exchange account's per-product breakdown.
@@ -116,7 +98,7 @@ pub async fn positions(
         .prices
         .quotes(&tickers, true, state.clock.today())
         .await;
-    let logos = state.accounts.crypto_logos.logo_urls(&tickers).await;
+    let logos = state.market.coingecko().logo_urls(&tickers).await;
 
     let lines = rows
         .into_iter()

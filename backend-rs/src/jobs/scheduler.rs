@@ -268,12 +268,12 @@ pub async fn refresh_security_profiles(state: &AppState) -> AppResult<usize> {
     if tickers.is_empty() {
         return Ok(0);
     }
-    let refreshed = state
-        .accounts
-        .analysis
-        .profile_runner
-        .refresh_stale(&state.db, &tickers, SECURITY_PROFILE_BATCH)
-        .await;
+    let refreshed = crate::accounts::analysis::profiles::refresh::refresh_stale(
+        state,
+        &tickers,
+        SECURITY_PROFILE_BATCH,
+    )
+    .await;
     tracing::info!(
         "Security profiles: refreshed {refreshed} of {} known tickers",
         tickers.len()

@@ -1395,7 +1395,7 @@ async fn pre_resolve_isin(
             return Ok(None);
         }
     }
-    Ok(Some(state.accounts.isin.resolve(raw).await))
+    Ok(Some(state.market.openfigi().resolve(raw).await))
 }
 
 /// The prices a manual entry reads, asked before its transaction opens: those of the account
