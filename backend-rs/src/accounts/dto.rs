@@ -11,7 +11,7 @@ use super::jdecimal;
 use super::scale::{column, column_opt};
 use super::tracked_fund;
 use crate::db::{self, DbExec, DbFromRow};
-use crate::error::AppResult;
+use crate::error::{AppError, AppResult};
 use crate::ledger::model::{
     Account, AccountDisplayPref, AccountType, CardNature, Debt, RecurringCadence, ValuationMode,
 };
@@ -777,6 +777,19 @@ pub async fn to_response(
         .await?
         .remove(&account.id);
     Ok(response)
+}
+
+/// The AccountResponse a sync or a savings route answers with: no viewer, and the account's figures at
+/// the scale their columns store.
+pub async fn to_json(
+    conn: &mut DbHandle<'_>,
+    prices: &dyn PriceRead,
+    account: &Account,
+    today: NaiveDate,
+) -> AppResult<serde_json::Value> {
+    let fixed = super::scale::fixed(account.clone());
+    let response = to_response(conn, prices, &fixed, None, None, today).await?;
+    serde_json::to_value(response).map_err(AppError::internal)
 }
 
 /// Batched counterpart of [`to_response`] (viewer-less, no share/display-pref overlays), keyed by

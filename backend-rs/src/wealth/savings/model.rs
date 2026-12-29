@@ -4,6 +4,7 @@ use chrono::{DateTime, Utc};
 use rust_decimal::Decimal;
 
 use crate::db::{DbExec, DbFromRow};
+use crate::ledger::model::AccountType;
 
 crate::db::string_enum!(SavingsProduct {
     LivretA = "LIVRET_A",
@@ -111,6 +112,46 @@ pub async fn insert_if_absent(
     .execute(db)
     .await?;
     Ok(result > 0)
+}
+
+/// SavingsAutoConfigService.configureIfMissing: the legal product, rate (net) and ceiling of a Livret A,
+/// LDDS or LEP a bank sync imported; every other type stays manual. A configuration the user saved is
+/// never overwritten. True when one was created.
+pub async fn configure_if_missing(
+    db: impl DbExec<'_>,
+    account_id: i64,
+    account_type: AccountType,
+) -> crate::db::Result<bool> {
+    let (product, rate, ceiling) = match account_type {
+        AccountType::LivretA => (
+            SavingsProduct::LivretA,
+            RegulatedRates::LIVRET_A,
+            RegulatedRates::LIVRET_A_CEILING,
+        ),
+        AccountType::Ldds => (
+            SavingsProduct::Ldds,
+            RegulatedRates::LDDS,
+            RegulatedRates::LDDS_CEILING,
+        ),
+        AccountType::Lep => (
+            SavingsProduct::Lep,
+            RegulatedRates::LEP,
+            RegulatedRates::LEP_CEILING,
+        ),
+        _ => return Ok(false),
+    };
+    insert_if_absent(
+        db,
+        &SavingsConfig {
+            account_id,
+            product,
+            annual_rate: rate.parse().expect("regulated rate literal"),
+            rate_basis: RateBasis::Net,
+            tax_rate_pct: None,
+            ceiling: Some(ceiling.parse().expect("regulated ceiling literal")),
+        },
+    )
+    .await
 }
 
 pub async fn delete_by_account(db: impl DbExec<'_>, account_id: i64) -> crate::db::Result<()> {

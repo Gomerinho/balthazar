@@ -36,6 +36,12 @@ export interface AccountExportExportRequest {
   labels?: Record<string, unknown> | null
 }
 
+export interface AccountPoint {
+  total: number
+  invested?: number
+  pnl?: number
+}
+
 /** The AccountRequest body. */
 export interface AccountRequest {
   name?: string | null
@@ -63,69 +69,7 @@ export interface AccountRequest {
   trackedIsin?: string | null
 }
 
-export interface AccountRow {
-  id: number
-  name: string
-  type: AccountType
-  provider?: string
-  currency: string
-  currentBalance: number
-  currentBalanceEur: number
-  cashBalance?: number
-  lastSyncedAt?: string
-  isManual: boolean
-  color: string
-  ticker?: string
-  logoUrl?: string
-  logoKey?: string
-  createdAt: string
-  openedAt?: string
-  paymentDueAmount?: number
-  paymentDueDate?: string
-  rewardPoints?: number
-  parentAccountId?: number
-  hidden: boolean
-  listCollapsed: boolean
-  cardNature?: CardNature
-}
-
 export type AccountType = 'LEP' | 'LIVRET_A' | 'LDDS' | 'LIVRET_JEUNE' | 'PEL' | 'CEL' | 'PEA' | 'COMPTE_TITRES' | 'CRYPTO' | 'CHECKING' | 'SAVINGS' | 'REAL_ESTATE' | 'SCPI' | 'LOAN' | 'EMPLOYEE_SAVINGS' | 'ASSURANCE_VIE' | 'PER' | 'CREDIT_CARD' | 'PEER_LOAN' | 'CROWDFUNDING' | 'PRECIOUS_METALS' | 'BROKERAGE' | 'OTHER'
-
-export interface AccountView {
-  id: number
-  name: string
-  type: AccountType
-  provider?: string
-  currency: string
-  currentBalance: number
-  currentBalanceEur: number
-  cashBalance?: number
-  lastSyncedAt?: string
-  isManual: boolean
-  color: string
-  ticker?: string
-  logoUrl?: string
-  logoKey?: string
-  createdAt: string
-  openedAt?: string
-  paymentDueAmount?: number
-  paymentDueDate?: string
-  rewardPoints?: number
-  parentAccountId?: number
-  hidden: boolean
-  listCollapsed: boolean
-  cardNature?: CardNature
-  contract?: ContractView
-  institution?: InstitutionView
-}
-
-/** AccountContractResponse. */
-export interface AccountsAccountContract {
-  paidInEur?: number
-  netInvestedEur?: number
-  scheduledPaymentEur?: number
-  scheduledPaymentCadence?: RecurringCadence
-}
 
 export interface AccountsAccountContractResponse {
   paidInEur?: number
@@ -213,38 +157,9 @@ export interface AccountsAccountResponse {
   dashboardPinned?: boolean
 }
 
-export interface AccountsHistoryAccountPoint {
-  total: number
-  invested?: number
-  pnl?: number
-}
-
-export interface AccountsHistoryNetWorthPoint {
-  date: string
-  total: number
-  invested?: number
-  pnl?: number
-  accounts?: Record<number, AccountsHistoryAccountPoint>
-}
-
-/** InstitutionResponse. */
-export interface AccountsInstitution {
-  name: string
-  hasLogo: boolean
-}
-
 export interface AccountsInstitutionResponse {
   name: string
   hasLogo: boolean
-}
-
-/** SavingsConfigDto. */
-export interface AccountsSavingsConfig {
-  product: string
-  annualRate: number
-  rateBasis: string
-  taxRatePct?: number
-  ceiling?: number
 }
 
 export interface ActivationRequest {
@@ -1007,26 +922,6 @@ export interface ConsentInfoResponse {
   state?: string
 }
 
-/**
- * What the insurer reports about a life-insurance contract as a whole. Each field is null when
- * the provider does not report it. `netInvestedEur` is the contract's cost basis: the gain is
- * the balance minus it, never a sum over the fund lines (see `docs/features/corum-life.md`).
- */
-export interface Contract {
-  /** Gross payments, entry fees included. */
-  paidInEur?: number
-  netInvestedEur?: number
-  scheduledPaymentEur?: number
-  scheduledPaymentCadence?: RecurringCadence
-}
-
-export interface ContractView {
-  paidInEur?: number
-  netInvestedEur?: number
-  scheduledPaymentEur?: number
-  scheduledPaymentCadence?: RecurringCadence
-}
-
 /** ContributionInfo and ContributionBreakdownResponse: the same two fields. */
 export interface ContributionInfo {
   memberName: string
@@ -1184,7 +1079,7 @@ export interface DashboardResponse {
   totalNetWorth: number
   totalLiabilities: number
   totalMonthlyPayment?: number
-  netWorthHistory: AccountsHistoryNetWorthPoint[]
+  netWorthHistory: NetWorthPoint[]
   /** The allocation donut: investments and cash, never a receivable. */
   distribution: DistributionItem[]
   /** Every asset, receivables included: the wealth modes and history build on it. */
@@ -1403,35 +1298,6 @@ export interface ExchangeStatusResponse {
 
 /** ExchangeType, stored and serialized by name. */
 export type ExchangeType = 'BINANCE' | 'KRAKEN' | 'MERIA' | 'OKX'
-
-export interface ExchangesSeamsAccountResponse {
-  id: number
-  name: string
-  type: string
-  provider?: string
-  currency: string
-  currentBalance: number
-  currentBalanceEur: number
-  cashBalance?: number
-  lastSyncedAt?: string
-  isManual: boolean
-  color: string
-  ticker?: string
-  logoUrl?: string
-  logoKey?: string
-  createdAt: string
-  openedAt?: string
-  savingsConfig?: SeamsSavingsConfig
-  paymentDueAmount?: number
-  paymentDueDate?: string
-  rewardPoints?: number
-  parentAccountId?: number
-  hidden: boolean
-  listCollapsed: boolean
-  cardNature?: CardNature
-  contract?: Contract
-  institution?: SeamsInstitution
-}
 
 export interface ExecuteRequest {
   syncToken?: string | null
@@ -1713,6 +1579,17 @@ export interface GoalAllocationResponse {
   monthlyAmount: number
 }
 
+/**
+ * One day of a goal's history. Its figures are plain decimals (`0.00000000`), where the account history
+ * writes them as Java did (`0E-8`); a goal's history is never split by account.
+ */
+export interface GoalHistoryPoint {
+  date: string
+  total: number
+  invested?: number
+  pnl?: number
+}
+
 export interface GoalMonthEntryResponse {
   yearMonth: string
   objective: number
@@ -1738,7 +1615,7 @@ export interface GoalProgressResponse {
   deadline?: string
   createdAt: string
   historyStartMonth?: string
-  /** AccountResponse JSON, from the AccountResponses seam. */
+  /** AccountResponse JSON. */
   accounts: unknown[]
   currentTotal: number
   percentComplete?: number
@@ -1930,43 +1807,6 @@ export interface HookResponse {
 
 export type HouseholdStatus = 'SINGLE' | 'COUPLE'
 
-export interface IbkrAccountContract {
-  paidInEur?: number
-  netInvestedEur?: number
-  scheduledPaymentEur?: number
-  scheduledPaymentCadence?: RecurringCadence
-}
-
-export interface IbkrAccountResponse {
-  id: number
-  name: string
-  type: AccountType
-  provider?: string
-  currency: string
-  currentBalance: number
-  currentBalanceEur: number
-  cashBalance?: number
-  lastSyncedAt?: string
-  isManual: boolean
-  color: string
-  ticker?: string
-  logoUrl?: string
-  logoKey?: string
-  createdAt: string
-  openedAt?: string
-  savingsConfig?: IbkrSavingsConfig
-  paymentDueAmount?: number
-  paymentDueDate?: string
-  rewardPoints?: number
-  parentAccountId?: number
-  hidden: boolean
-  listPosition?: number
-  listCollapsed: boolean
-  cardNature?: CardNature
-  contract?: IbkrAccountContract
-  institution?: IbkrInstitution
-}
-
 export interface IbkrConnectRequest {
   token?: string | null
   queryId?: string | null
@@ -1978,19 +1818,6 @@ export interface IbkrConnectionStatusResponse {
   status?: string
   lastSyncedAt?: string
   maskedToken?: string
-}
-
-export interface IbkrInstitution {
-  name: string
-  hasLogo: boolean
-}
-
-export interface IbkrSavingsConfig {
-  product: string
-  annualRate: number
-  rateBasis: string
-  taxRatePct?: number
-  ceiling?: number
 }
 
 export type ImportAccountAction = 'SKIP' | 'MAP_EXISTING' | 'CREATE_NEW'
@@ -2103,11 +1930,6 @@ export interface InstitutionData {
   country?: string
   /** 'personal' | 'business' — kept as a string so an unknown provider value degrades to no badge. */
   psuType: string
-}
-
-export interface InstitutionView {
-  name: string
-  hasLogo: boolean
 }
 
 export interface InstitutionsQuery {
@@ -2388,6 +2210,14 @@ export interface NetWorthIntradayPoint {
   timestamp: string
   total: number
   invested?: number
+}
+
+export interface NetWorthPoint {
+  date: string
+  total: number
+  invested?: number
+  pnl?: number
+  accounts?: Record<number, AccountPoint>
 }
 
 export type NodeType = 'INCOME' | 'HUB' | 'EXPENSE' | 'SAVINGS' | 'WITHDRAWAL' | 'TRANSFER_IN' | 'TRANSFER_OUT' | 'UNSPENT' | 'SHORTFALL'
@@ -3143,6 +2973,14 @@ export interface SafetyNet {
   score?: number
 }
 
+export interface SavingsConfig {
+  product: string
+  annualRate: number
+  rateBasis: string
+  taxRatePct?: number
+  ceiling?: number
+}
+
 export interface SavingsConfigDto {
   product: string
   annualRate: number
@@ -3239,19 +3077,6 @@ export interface ScpiPositionResponse {
   annualDistributionPerShareEur?: number
   distributionFrequency?: string
   valuationStatus: string
-}
-
-export interface SeamsInstitution {
-  name: string
-  hasLogo: boolean
-}
-
-export interface SeamsSavingsConfig {
-  product: string
-  annualRate: number
-  rateBasis: string
-  taxRatePct?: number
-  ceiling?: number
 }
 
 /** Every security appearing as a contributor, once, so slices need not repeat its name. */
@@ -3416,34 +3241,6 @@ export interface SidecarTransaction {
   currency: string | null
 }
 
-export interface SimplefinAccountResponse {
-  id: number
-  name: string
-  type: AccountType
-  provider?: string
-  currency: string
-  currentBalance: number
-  currentBalanceEur: number
-  cashBalance?: number
-  lastSyncedAt?: string
-  isManual: boolean
-  color: string
-  ticker?: string
-  logoUrl?: string
-  logoKey?: string
-  createdAt: string
-  openedAt?: string
-  paymentDueAmount?: number
-  paymentDueDate?: string
-  rewardPoints?: number
-  parentAccountId?: number
-  hidden: boolean
-  listCollapsed: boolean
-  cardNature?: CardNature
-  contract?: SimplefinContractResponse
-  institution?: SimplefinInstitutionResponse
-}
-
 export interface SimplefinConnectRequest {
   token?: string | null
 }
@@ -3455,19 +3252,6 @@ export interface SimplefinConnectionStatus {
   status?: string
   lastSyncedAt?: string
   maskedToken?: string
-}
-
-export interface SimplefinContractResponse {
-  paidInEur?: number
-  netInvestedEur?: number
-  scheduledPaymentEur?: number
-  scheduledPaymentCadence?: RecurringCadence
-}
-
-/** The bank behind an aggregator account; the domain itself is never exposed. */
-export interface SimplefinInstitutionResponse {
-  name: string
-  hasLogo: boolean
 }
 
 export interface Simulation {
@@ -4123,7 +3907,7 @@ export interface WalletsAccountResponse {
   logoKey?: string
   createdAt: string
   openedAt?: string
-  savingsConfig?: WalletsSavingsConfig
+  savingsConfig?: SavingsConfig
   paymentDueAmount?: number
   paymentDueDate?: string
   rewardPoints?: number
@@ -4149,14 +3933,6 @@ export interface WalletsInstitutionResponse {
   hasLogo: boolean
 }
 
-export interface WalletsSavingsConfig {
-  product: string
-  annualRate: number
-  rateBasis: string
-  taxRatePct?: number
-  ceiling?: number
-}
-
 export interface Warning {
   reason: WarningReason
   count: number
@@ -4164,22 +3940,6 @@ export interface Warning {
 
 /** Rows a re-import leaves in place on an append-only account (one the user created). */
 export type WarningReason = 'KEPT_MISSING' | 'KEPT_MOVED'
-
-/** DashboardResponse.AccountPoint. */
-export interface WealthHistoryAccountPoint {
-  total: number
-  invested?: number
-  pnl?: number
-}
-
-/** DashboardResponse.NetWorthPoint; accounts is set only by a split history. */
-export interface WealthHistoryNetWorthPoint {
-  date: string
-  total: number
-  invested?: number
-  pnl?: number
-  accounts?: Record<number, WealthHistoryAccountPoint>
-}
 
 export interface WealthPyramidResponse {
   totalAssetsEur: number
@@ -4234,35 +3994,6 @@ export interface WebSessionStatusResponse {
 export interface WeightedSlice {
   label: string
   percent: number
-}
-
-export interface WiseAccountsAccountResponse {
-  id: number
-  name: string
-  type: AccountType
-  provider?: string
-  currency: string
-  currentBalance: number
-  currentBalanceEur: number
-  cashBalance?: number
-  lastSyncedAt?: string
-  isManual: boolean
-  color: string
-  ticker?: string
-  logoUrl?: string
-  logoKey?: string
-  createdAt: string
-  openedAt?: string
-  savingsConfig?: AccountsSavingsConfig
-  paymentDueAmount?: number
-  paymentDueDate?: string
-  rewardPoints?: number
-  parentAccountId?: number
-  hidden: boolean
-  listCollapsed: boolean
-  cardNature?: CardNature
-  contract?: AccountsAccountContract
-  institution?: AccountsInstitution
 }
 
 export interface WiseConnectRequest {

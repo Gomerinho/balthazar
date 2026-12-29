@@ -23,6 +23,7 @@ use super::sidecar::removals::SignIn;
 use super::sidecar::web::consume;
 use super::sidecar::{SidecarHttp, SyncError};
 use crate::AppState;
+use crate::accounts::dto;
 use crate::auth::Auth;
 use crate::db::{self, DbExec, DbFromRow};
 use crate::error::{AppError, AppResult};
@@ -492,12 +493,13 @@ pub async fn sync(state: &AppState, member_id: i64) -> AppResult<Value> {
     }
     match refresh(state, member_id, stored).await? {
         Refresh::Imported(account) => {
-            state
-                .connectors
-                .seams
-                .accounts
-                .to_response(state, &account)
-                .await
+            dto::to_json(
+                &mut state.db.pool_handle(),
+                &*state.ledger.prices,
+                &account,
+                state.clock.today(),
+            )
+            .await
         }
         Refresh::Expired => Err(Failure::SessionExpired.into()),
         Refresh::Superseded => {

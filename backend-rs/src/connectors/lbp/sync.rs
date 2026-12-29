@@ -28,6 +28,7 @@ use crate::ledger::sidecar::{SidecarBank, SidecarErrorCode, SourceSyncResult, Sy
 use crate::ledger::sync_values::{clean, java_is_blank, limit};
 use crate::ledger::valuation::{self, SnapshotContext};
 use crate::ledger::{members, transactions};
+use crate::wealth::savings::model::configure_if_missing;
 
 const BANK: SidecarBank = SidecarBank::Lbp;
 pub const PROVIDER: &str = BANK.spec().provider;
@@ -1059,12 +1060,7 @@ async fn upsert_account(
     let ctx = snapshot_context(state);
     valuation::upsert_snapshot(&mut *conn, &ctx, &saved, data.balance, ctx.today).await?;
     // Regulated livrets get a usable savings configuration on first import.
-    state
-        .connectors
-        .seams
-        .savings
-        .configure_if_missing(&mut *conn, saved.id, data.account_type)
-        .await?;
+    configure_if_missing(&mut *conn, saved.id, data.account_type).await?;
     upsert_transactions(state, conn, &saved, &data.transactions).await?;
     Ok(Some(saved))
 }

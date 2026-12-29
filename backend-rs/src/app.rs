@@ -49,19 +49,17 @@ pub struct Inner {
     pub admin: crate::admin::Runtime,
     /// The budget module's plug-in points (AI categorizer, logo source) and job state.
     pub budget: crate::budget::BudgetState,
-    /// Track T2's seams into the other tracks (goals, intraday prices, OpenFIGI, bank logos,
-    /// sync connections, property valuation).
+    /// What accounts calls in the modules above it or that read it (goals, bank logos, sync
+    /// connections, property valuation), and its own caches.
     pub accounts: crate::accounts::Seams,
     /// The import preview stores (track T7).
     pub transfer: crate::transfer::Transfer,
-    /// The sync module's plug-in points (cross-track seams).
+    /// The sync module's own state.
     pub sync: crate::sync::SyncHooks,
-    /// The sidecar connectors' base URLs, shared key, sync executors and cross-track seams.
+    /// The sidecar connectors' base URLs, shared key, sync executors and plug-in points.
     pub connectors: crate::connectors::Connectors,
     /// Price, FX and instrument data providers with their caches (track T4).
     pub market: crate::market::Market,
-    /// The wealth domain's state and cross-track seams (track T4).
-    pub wealth: crate::wealth::Wealth,
     /// Process-local scheduler state (track T8).
     pub jobs: crate::jobs::JobsState,
     /// The MCP server's active sessions (track T8).
@@ -91,11 +89,10 @@ impl AppState {
         let crypto = CryptoEncryption::new(&config.crypto_key)?;
         let http = crate::http::http_client_builder().build()?;
         let market = crate::market::Market::new(&config, &db, &http, &clock);
-        let wealth = crate::wealth::Wealth::new(&config, &db, &http, &clock);
         let jobs = crate::jobs::JobsState::new(db.clone(), clock.clone());
         let mut ledger = crate::ledger::Ledger::new(db.clone());
         ledger.prices = market.price_read();
-        ledger.dividends = wealth.dividends.classifier();
+        ledger.dividends = crate::wealth::dividends::classifier();
         let budget = crate::budget::BudgetState::default();
         budget.ai.set(Arc::new(crate::ai::DynamicCategorizer::new(
             db.clone(),
@@ -112,7 +109,6 @@ impl AppState {
             config,
             ledger,
             market,
-            wealth,
             jobs,
             budget,
             accounts: crate::accounts::Seams::default(),

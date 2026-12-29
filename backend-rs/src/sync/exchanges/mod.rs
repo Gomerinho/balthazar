@@ -7,11 +7,8 @@ mod meria;
 pub mod model;
 mod okx;
 pub mod port;
-pub mod seams;
 pub mod service;
 mod store;
-
-use std::sync::Arc;
 
 use axum::extract::State;
 use axum::http::StatusCode;
@@ -25,7 +22,6 @@ pub use service::{
 };
 
 use self::model::ExchangeType;
-use self::seams::{AccountResponder, LedgerAccountResponder};
 use crate::AppState;
 use crate::auth::Auth;
 use crate::error::AppResult;
@@ -40,20 +36,17 @@ pub fn register(routes: &mut Routes) {
         .delete("/api/crypto/exchange/{id}", remove);
 }
 
-/// The exchange sync's cross-track seams, held as state.sync.exchanges.
+/// The exchange sync's own state, held as state.sync.exchanges.
 pub struct Hooks {
     /// OKX's own client: it refuses redirects, so the signed headers never leave the selected
     /// regional host, and it never retries.
     okx_http: reqwest::Client,
-    /// AccountService.toResponse (track T2).
-    pub accounts: Arc<dyn AccountResponder>,
 }
 
 impl Hooks {
     pub fn new() -> Self {
         Self {
             okx_http: okx::http_client(),
-            accounts: Arc::new(LedgerAccountResponder),
         }
     }
 }

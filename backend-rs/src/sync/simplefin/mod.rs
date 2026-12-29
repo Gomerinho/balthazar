@@ -10,11 +10,9 @@ pub(crate) mod currency;
 mod holdings;
 mod java_uri;
 mod json;
-pub mod response;
 mod service;
 mod urls;
 
-use std::sync::Arc;
 use std::time::Duration;
 
 use axum::extract::State;
@@ -31,7 +29,6 @@ use crate::http::rate_limit::policies;
 use crate::http::routes::Routes;
 use crate::ledger::sidecar::SourceSyncResult;
 
-pub use response::{AccountResponses, LedgerAccountResponses};
 pub use service::SOURCE;
 
 pub fn register(routes: &mut Routes) {
@@ -77,8 +74,6 @@ impl From<SyncError> for AppError {
 
 /// The SimpleFIN plug-in state, held as state.sync.simplefin.
 pub struct Hooks {
-    /// AccountService.toResponse, owned by the accounts track.
-    pub accounts: Arc<dyn AccountResponses>,
     /// Redirects refused: the next URL would be the remote server's choice.
     http: reqwest::Client,
 }
@@ -97,10 +92,7 @@ impl Hooks {
             .timeout(Duration::from_secs(30))
             .build()
             .expect("the HTTP client's TLS backend initializes");
-        Self {
-            accounts: Arc::new(LedgerAccountResponses),
-            http,
-        }
+        Self { http }
     }
 }
 

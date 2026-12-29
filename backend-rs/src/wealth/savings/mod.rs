@@ -5,9 +5,6 @@ pub mod detector;
 pub mod interest;
 pub mod model;
 
-use std::sync::{Arc, OnceLock};
-
-use async_trait::async_trait;
 use axum::extract::State as AxumState;
 use axum::http::StatusCode;
 use rust_decimal::Decimal;
@@ -15,6 +12,7 @@ use serde::{Deserialize, Serialize};
 
 use self::model::{RateBasis, SavingsConfig, SavingsProduct};
 use crate::AppState;
+use crate::accounts::dto;
 use crate::auth::Auth;
 use crate::error::{AppError, AppResult};
 use crate::http::json::{Errors, Json, Path, Validate};
@@ -27,66 +25,6 @@ pub fn register(routes: &mut Routes) {
     routes.put("/api/accounts/{id}/savings-config", upsert_config);
     routes.delete("/api/accounts/{id}/savings-config", delete_config);
     routes.get("/api/accounts/{id}/savings-interest", projection);
-}
-
-/// AccountService.toResponse(account) (track T2): one account's AccountResponse JSON, as its
-/// owner sees it. The savings-config upsert and every GoalProgressResponse embed it.
-#[async_trait]
-pub trait AccountResponses: Send + Sync {
-    async fn to_response(
-        &self,
-        state: &AppState,
-        account: &Account,
-    ) -> AppResult<serde_json::Value>;
-
-    async fn to_response_on(
-        &self,
-        state: &AppState,
-        _conn: &mut crate::db::DbHandle<'_>,
-        account: &Account,
-    ) -> AppResult<serde_json::Value> {
-        self.to_response(state, account).await
-    }
-
-    async fn to_responses_on(
-        &self,
-        state: &AppState,
-        conn: &mut crate::db::DbHandle<'_>,
-        accounts: &[Account],
-        _preloaded_batch: Option<&crate::ledger::valuation::ValuationBatch>,
-    ) -> AppResult<std::collections::HashMap<i64, (serde_json::Value, Option<rust_decimal::Decimal>)>>
-    {
-        let mut out = std::collections::HashMap::with_capacity(accounts.len());
-        for account in accounts {
-            if out.contains_key(&account.id) {
-                continue;
-            }
-            let value = self.to_response_on(state, &mut *conn, account).await?;
-            out.insert(account.id, (value, None));
-        }
-        Ok(out)
-    }
-}
-
-/// The savings domain's state: the AccountResponses seam, wired once at start (until then the
-/// endpoints that embed an AccountResponse answer 501 before writing anything).
-#[derive(Default)]
-pub struct State {
-    account_responses: OnceLock<Arc<dyn AccountResponses>>,
-}
-
-impl State {
-    /// Plugs in track T2's AccountService.toResponse; false when one was already wired.
-    pub fn wire_account_responses(&self, responses: Arc<dyn AccountResponses>) -> bool {
-        self.account_responses.set(responses).is_ok()
-    }
-
-    pub fn account_responses(&self) -> AppResult<&dyn AccountResponses> {
-        self.account_responses
-            .get()
-            .map(|r| &**r)
-            .ok_or(AppError::NotImplemented)
-    }
 }
 
 /// SavingsSuggestionResponse.
@@ -166,7 +104,6 @@ async fn upsert_config(
             "savings config without a product or a rate",
         ));
     };
-    let responder = state.wealth.savings.account_responses()?;
     model::upsert(
         &mut tx,
         &SavingsConfig {
@@ -194,7 +131,16 @@ async fn upsert_config(
     .execute(&mut tx)
     .await?;
     tx.commit().await?;
-    Ok(axum::Json(responder.to_response(&state, &account).await?))
+    let mut conn = state.db.pool_handle();
+    Ok(axum::Json(
+        dto::to_json(
+            &mut conn,
+            &*state.ledger.prices,
+            &account,
+            state.clock.today(),
+        )
+        .await?,
+    ))
 }
 
 /// Idempotent once the account is the member's own.

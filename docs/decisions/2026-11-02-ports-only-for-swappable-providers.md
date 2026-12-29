@@ -1,7 +1,7 @@
 # ADR: Ports only for swappable providers
 
 > Date: 2026-11-02
-> Status: ✅ Active
+> Status: ✅ Active (amended 2026-12-29: a second case)
 
 ## Context
 
@@ -41,3 +41,20 @@ Adding a second provider to a connector now means extracting the interface at th
 ## Supersedes
 
 Partially supersedes [Ports & Adapters](./2026-01-01-ports-and-adapters.md): the rule that services depend only on port interfaces now applies where a port exists.
+
+## Amendment (2026-12-29): a trait may also invert a dependency
+
+The backend is now one Rust crate whose modules have layers ([ARCHITECTURE.md](../ARCHITECTURE.md#layers)),
+checked by `make check-layers`. A trait earns its place in two cases, and says which in one line:
+
+1. **Two real implementations.** `EtfCompositionProvider` and the like. A default that
+   only answers "nothing" or "not wired" is not an implementation.
+2. **The direct call would break the layers**: it would name a higher layer, or close a cycle between
+   two modules of one layer. The trait lives with the caller and `wiring.rs` plugs the other side in.
+   Today: `DashboardGoals` and `PropertyValuer` (`wealth` reads `accounts`), `ConnectionRemoval` and both
+   `BankLogos` (`sync` is above `accounts`, and already names `connectors`), `ledger::PriceRead` and
+   `ledger::transfers::DividendClassifier` (`ledger` is below `market` and `wealth`).
+
+Everything else is a direct call, with one type for one thing: no default that reproduces what the other
+side does, and no copy of its records.
+

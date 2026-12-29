@@ -26,7 +26,7 @@ use serde_json::Value;
 use tokio::task::JoinHandle;
 
 pub use self::response::AccountResponse;
-pub use self::service::{ResyncSummary, remove_wallet, resync_all};
+pub use self::service::{ResyncSummary, remove_wallet, remove_wallet_if_owned, resync_all};
 use crate::AppState;
 use crate::auth::Auth;
 use crate::error::{AppError, AppResult};

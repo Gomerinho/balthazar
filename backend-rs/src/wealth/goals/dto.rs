@@ -4,6 +4,7 @@ use chrono::{DateTime, NaiveDate, Utc};
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 
+use crate::accounts::history::NetWorthPoint;
 use crate::http::json::{Errors, Validate};
 use crate::wealth::validation::{decimal_max_msg, decimal_min};
 
@@ -204,6 +205,32 @@ pub struct GoalAllocationResponse {
     pub monthly_amount: Decimal,
 }
 
+/// One day of a goal's history. Its figures are plain decimals (`0.00000000`), where the account history
+/// writes them as Java did (`0E-8`); a goal's history is never split by account.
+#[serde_with::skip_serializing_none]
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GoalHistoryPoint {
+    pub date: NaiveDate,
+    #[serde(with = "rust_decimal::serde::arbitrary_precision")]
+    pub total: Decimal,
+    #[serde(with = "rust_decimal::serde::arbitrary_precision_option")]
+    pub invested: Option<Decimal>,
+    #[serde(with = "rust_decimal::serde::arbitrary_precision_option")]
+    pub pnl: Option<Decimal>,
+}
+
+impl From<NetWorthPoint> for GoalHistoryPoint {
+    fn from(point: NetWorthPoint) -> Self {
+        Self {
+            date: point.date,
+            total: point.total,
+            invested: point.invested,
+            pnl: point.pnl,
+        }
+    }
+}
+
 /// One goal's state; the target figures are absent for a RECURRING_INVESTMENT, which reports
 /// monthsLeft 0 and isOnTrack true. allocations is always a list.
 #[serde_with::skip_serializing_none]
@@ -221,7 +248,7 @@ pub struct GoalProgressResponse {
     pub deadline: Option<NaiveDate>,
     pub created_at: DateTime<Utc>,
     pub history_start_month: Option<String>,
-    /// AccountResponse JSON, from the AccountResponses seam.
+    /// AccountResponse JSON.
     pub accounts: Vec<serde_json::Value>,
     #[serde(with = "rust_decimal::serde::arbitrary_precision")]
     pub current_total: Decimal,

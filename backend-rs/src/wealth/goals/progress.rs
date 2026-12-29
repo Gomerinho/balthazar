@@ -11,6 +11,7 @@ use super::dto::{GoalAllocationResponse, GoalProgressResponse, GoalType};
 use super::months::{YearMonth, months_between};
 use super::repo::{self, Goal, MonthTable};
 use crate::AppState;
+use crate::accounts::dto;
 use crate::error::{AppError, AppResult};
 use crate::ledger::decimal::{HALF_UP, divide, set_scale};
 use crate::ledger::display_name::display_name_of;
@@ -434,7 +435,6 @@ pub async fn to_responses_batch(
     }
     debug_assert!(goals.iter().all(|g| g.member_id == member_id));
 
-    let responder = state.wealth.savings.account_responses()?;
     let ctx = Ctx::of(state);
 
     let mut seen_accounts = HashSet::new();
@@ -486,24 +486,25 @@ pub async fn to_responses_batch(
         shares.extend(fetched);
     }
 
-    let mut raw_responses = responder
-        .to_responses_on(state, &mut *conn, &unique_accounts, Some(effective_batch))
-        .await?;
+    let mut responses = dto::to_responses_batch(
+        &mut *conn,
+        ctx.prices,
+        &unique_accounts,
+        Some(effective_batch),
+        ctx.today,
+    )
+    .await?;
 
     let mut account_responses: HashMap<i64, serde_json::Value> =
         HashMap::with_capacity(unique_accounts.len());
     let mut signed_live: HashMap<i64, Decimal> = HashMap::with_capacity(unique_accounts.len());
     for account in &unique_accounts {
-        let live = match raw_responses.remove(&account.id) {
-            Some((json, Some(balance_eur))) => {
+        let live = match responses.remove(&account.id) {
+            Some(response) => {
+                let live = response.current_balance_eur;
+                let json = serde_json::to_value(response).map_err(AppError::internal)?;
                 account_responses.insert(account.id, json);
-                balance_eur
-            }
-            Some((json, None)) => {
-                account_responses.insert(account.id, json);
-                valuation::valuation_from_batch(ctx.prices, account, effective_batch, ctx.today)
-                    .await
-                    .live_eur
+                live
             }
             None => {
                 valuation::valuation_from_batch(ctx.prices, account, effective_batch, ctx.today)
@@ -587,7 +588,7 @@ pub async fn to_responses_batch(
         for account in &goal.accounts {
             let value = match account_responses.get(&account.id) {
                 Some(v) => v.clone(),
-                None => responder.to_response_on(state, &mut *conn, account).await?,
+                None => dto::to_json(&mut *conn, ctx.prices, account, ctx.today).await?,
             };
             accounts.push(value);
         }
@@ -696,12 +697,11 @@ pub async fn to_response(
     conn: &mut DbHandle<'_>,
     goal: &Goal,
 ) -> AppResult<GoalProgressResponse> {
-    let responder = state.wealth.savings.account_responses()?;
+    let ctx = Ctx::of(state);
     let mut accounts = Vec::with_capacity(goal.accounts.len());
     for account in &goal.accounts {
-        accounts.push(responder.to_response_on(state, &mut *conn, account).await?);
+        accounts.push(dto::to_json(&mut *conn, ctx.prices, account, ctx.today).await?);
     }
-    let ctx = Ctx::of(state);
     let mut response = GoalProgressResponse {
         id: goal.id,
         name: goal.name.clone(),

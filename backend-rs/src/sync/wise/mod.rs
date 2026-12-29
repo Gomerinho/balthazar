@@ -2,7 +2,6 @@
 //! the SAVINGS balances of every Wise profile, imported as savings accounts. Wise current
 //! balances keep coming from Enable Banking.
 
-mod accounts;
 mod client;
 mod currency;
 mod error;
@@ -10,15 +9,11 @@ mod json;
 mod service;
 mod store;
 
-use std::sync::Arc;
-
 use axum::extract::State;
 use axum::http::StatusCode;
 use rust_decimal::Decimal;
 use serde::{Deserialize, Deserializer};
 use serde_json::Value;
-
-pub use accounts::{AccountView, BaseAccountView};
 
 use crate::AppState;
 use crate::auth::Auth;
@@ -55,17 +50,14 @@ pub struct WiseJar {
     pub total_worth: Decimal,
 }
 
-/// The Wise connector's plug-in state, held as state.sync.wise.
+/// The Wise connector's own state, held as state.sync.wise.
 pub struct Hooks {
-    /// AccountService.toResponse; track T2 replaces it with the account read model.
-    pub accounts: Arc<dyn AccountView>,
     http: reqwest::Client,
 }
 
 impl Hooks {
     pub fn new() -> Self {
         Self {
-            accounts: Arc::new(BaseAccountView),
             http: client::http_client(),
         }
     }

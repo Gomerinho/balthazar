@@ -227,7 +227,7 @@ async fn link_session(
     requisition.last_synced_at = Some(now);
     requisitions::save(&mut tx, &requisition, now).await?;
     tx.commit().await?;
-    detect_recurring(state, requisition.member_id).await;
+    crate::budget::detection::refresh(state, requisition.member_id).await;
     back_propagate_history(state, requisition.member_id).await;
     tracing::info!(
         "Completed Enable Banking sync for {}: {} accounts linked",
@@ -319,7 +319,7 @@ async fn retry_sync_inner(
     req.last_synced_at = Some(now);
     requisitions::save(&mut tx, &req, now).await?;
     tx.commit().await?;
-    detect_recurring(state, member_id).await;
+    crate::budget::detection::refresh(state, member_id).await;
     back_propagate_history(state, member_id).await;
     tracing::info!(
         "Retry sync OK for {}: {} accounts linked",
@@ -501,7 +501,7 @@ async fn resync_one_inner(state: &AppState, req: &mut Requisition) -> Result<(),
     req.last_synced_at = Some(now);
     requisitions::save(&mut tx, req, now).await?;
     tx.commit().await?;
-    detect_recurring(state, req.member_id).await;
+    crate::budget::detection::refresh(state, req.member_id).await;
     tracing::info!(
         "Auto-resync OK for {}: {} accounts",
         req.institution_name.as_deref().unwrap_or("null"),
@@ -623,7 +623,7 @@ async fn resync_latest(
     req.last_synced_at = Some(now);
     requisitions::save(&mut tx, &req, now).await?;
     tx.commit().await?;
-    detect_recurring(state, member_id).await;
+    crate::budget::detection::refresh(state, member_id).await;
     back_propagate_history(state, member_id).await;
     tracing::info!(
         "Refreshed {} accounts for {}",
@@ -668,16 +668,6 @@ async fn back_propagate_history(state: &AppState, member_id: i64) {
     .await
     {
         tracing::warn!("Enable Banking history reconstruction failed (member={member_id}): {e}");
-    }
-}
-
-async fn detect_recurring(state: &AppState, member_id: i64) {
-    let detection = &state.sync.enable_banking.recurring;
-    if let Err(e) = detection
-        .detect(state, member_id, state.clock.today())
-        .await
-    {
-        tracing::warn!("Recurring detection skipped for member {member_id}: {e}");
     }
 }
 
@@ -994,12 +984,13 @@ async fn upsert_all(
         if let Some(card) = cards.get(d.external_id.as_str()) {
             if let Some(finished) = statements::finish(conn, card, req.member_id, now).await? {
                 // The response shows the statement just written, not the one stored before.
-                response = state
-                    .sync
-                    .enable_banking
-                    .accounts
-                    .to_response(state, conn, &finished)
-                    .await?;
+                response = crate::accounts::dto::to_json(
+                    conn,
+                    &*state.ledger.prices,
+                    &finished,
+                    state.clock.today(),
+                )
+                .await?;
                 account = finished;
             }
             written.push(d.external_id.as_str());
@@ -1052,12 +1043,13 @@ async fn upsert_all(
             let balance = account.current_balance;
             *account = accounts::update(&mut *conn, account, now).await?;
             account.current_balance = balance;
-            responses[index] = state
-                .sync
-                .enable_banking
-                .accounts
-                .to_response(state, conn, account)
-                .await?;
+            responses[index] = crate::accounts::dto::to_json(
+                conn,
+                &*state.ledger.prices,
+                account,
+                state.clock.today(),
+            )
+            .await?;
         }
     }
     for account in &saved {
@@ -1266,12 +1258,9 @@ async fn upsert_account(
         bank_import::import_fetched(conn, &account, asked.since, &asked.rows, now, categories)
             .await?;
     }
-    let response = state
-        .sync
-        .enable_banking
-        .accounts
-        .to_response(state, conn, &account)
-        .await?;
+    let response =
+        crate::accounts::dto::to_json(conn, &*state.ledger.prices, &account, state.clock.today())
+            .await?;
     Ok(Some((response, account)))
 }
 

@@ -2,19 +2,12 @@
 
 pub mod dividends;
 pub mod goals;
-pub mod history;
 pub mod peer_loans;
 pub mod real_estate;
 pub mod savings;
 pub mod scpi;
 pub mod validation;
 
-use std::sync::Arc;
-
-use crate::db::Db;
-
-use crate::clock::AppClock;
-use crate::config::Config;
 use crate::http::routes::Routes;
 
 pub fn register(routes: &mut Routes) {
@@ -24,22 +17,4 @@ pub fn register(routes: &mut Routes) {
     real_estate::register(routes);
     scpi::register(routes);
     dividends::register(routes);
-}
-
-/// The wealth domain's process state and its cross-track seams, held by AppState as state.wealth.
-pub struct Wealth {
-    /// HistoryService.buildHistory, owned by track T2.
-    pub history: Arc<dyn history::HistorySource>,
-    pub savings: savings::State,
-    pub dividends: dividends::State,
-}
-
-impl Wealth {
-    pub fn new(config: &Config, db: &Db, http: &reqwest::Client, clock: &AppClock) -> Self {
-        Self {
-            history: Arc::new(history::Unwired),
-            savings: savings::State::default(),
-            dividends: dividends::State::new(config, db, http, clock),
-        }
-    }
 }

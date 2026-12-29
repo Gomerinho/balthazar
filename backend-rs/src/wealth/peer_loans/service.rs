@@ -9,6 +9,7 @@ use rust_decimal::Decimal;
 use super::dto::*;
 use super::repo;
 use crate::AppState;
+use crate::accounts::history::build_history;
 use crate::db::{DbExec, DbHandle};
 use crate::error::{AppError, AppResult};
 use crate::ledger::accounts::{self, NewAccount};
@@ -252,11 +253,16 @@ pub async fn overview(
     let history = if configured_ids.is_empty() {
         Vec::new()
     } else {
-        let points = state
-            .wealth
-            .history
-            .build_history(state, &configured_ids, months.clamp(1, 24), true, member_id)
-            .await?;
+        let mut conn = state.db.pool_handle();
+        let points = build_history(
+            state,
+            &mut conn,
+            &configured_ids,
+            months.clamp(1, 24),
+            true,
+            member_id,
+        )
+        .await?;
         points
             .into_iter()
             .map(|point| {

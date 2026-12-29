@@ -5,12 +5,12 @@
 use std::collections::HashSet;
 use std::panic::AssertUnwindSafe;
 
-use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use futures::FutureExt;
 
 use super::{enable_banking, exchanges, finary, ibkr, louve, simplefin, wallets, wise, yomoni};
 use crate::AppState;
+use crate::connectors::registry;
 use crate::ledger::reconstruct;
 use crate::ledger::sidecar::{SidecarBank, SourceSyncResult, SyncStatus, same};
 use crate::ledger::transfers;
@@ -69,32 +69,6 @@ const _: () = {
         bank += 1;
     }
 };
-
-/// Each connector decides whether the saved session can run without user input.
-#[async_trait]
-pub trait SidecarSources: Send + Sync {
-    async fn resync_reporting(
-        &self,
-        state: &AppState,
-        source: &'static str,
-        member_id: i64,
-    ) -> SourceSyncResult;
-}
-
-/// What every sidecar service reports for a member without a session.
-pub struct NoSidecarSessions;
-
-#[async_trait]
-impl SidecarSources for NoSidecarSessions {
-    async fn resync_reporting(
-        &self,
-        _state: &AppState,
-        source: &'static str,
-        _member_id: i64,
-    ) -> SourceSyncResult {
-        result(source, SyncStatus::SkippedNotConnected, "No active session")
-    }
-}
 
 /// Scheduled and full member syncs share the same sources and post-import work.
 pub async fn resync_scheduled(state: &AppState, member_id: i64) -> Vec<SourceSyncResult> {
@@ -188,13 +162,12 @@ async fn run_source(state: &AppState, source: &'static str, member_id: i64) -> S
             }
         },
         "louve" => louve::resync_reporting(state, member_id).await,
-        _ => {
-            state
-                .sync
-                .sidecars()
-                .resync_reporting(state, source, member_id)
-                .await
-        }
+        // Each connector decides whether the saved session can run without user input.
+        _ => match SidecarBank::from_source(source) {
+            Some(bank) => registry::connector(bank).sync.run()(state, member_id).await,
+            // A missing dispatch must never look like a member who has no account.
+            None => result(source, SyncStatus::Failed, "Unknown sync source"),
+        },
     }
 }
 

@@ -1,5 +1,5 @@
 //! SofidyController and SofidySyncService (track T6): a Sofidy Espace Associé portfolio mapped
-//! onto SCPI accounts through the \`scpi_funds\` seam. Sofidy always sends a verification code by
+//! onto SCPI accounts through `wealth::scpi`. Sofidy always sends a verification code by
 //! e-mail after the password, so a login is two calls and the session only exists once the code
 //! is typed. An inactive, encrypted reservation row binds each pending login to its member;
 //! replacing or deleting it voids an authentication answer still in flight.
@@ -20,7 +20,7 @@ use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
-use super::seams::{ScpiProvider, SyncedFund};
+use super::corum::scpi_funds::close_unlisted;
 use super::sidecar::flow::non_blank;
 use super::sidecar::session;
 use super::sidecar::template::error;
@@ -39,6 +39,8 @@ use crate::http::routes::Routes;
 use crate::ledger::decimal::{HALF_UP, set_scale};
 use crate::ledger::members;
 use crate::ledger::sidecar::{SidecarBank, SidecarErrorCode, SourceSyncResult};
+use crate::wealth::scpi::Provider;
+use crate::wealth::scpi::reconciler::{self, SyncedFund};
 
 const BANK: SidecarBank = SidecarBank::Sofidy;
 const AUTH_RATE_LIMITED: &str =
@@ -551,7 +553,7 @@ impl SyncStrategy for Strategy {
     /// complete snapshot no longer lists was sold and is closed at zero shares, its account kept.
     async fn commit(
         &self,
-        state: &AppState,
+        _state: &AppState,
         conn: &mut DbHandle<'_>,
         _session: &mut SidecarSession,
         job: &SyncJob,
@@ -567,24 +569,23 @@ impl SyncStrategy for Strategy {
                 quantity: h.quantity.unwrap_or_default(),
                 subscription_price: None,
                 withdrawal_price: h.withdrawal_price,
+                ..SyncedFund::default()
             })
             .collect();
-        let seam = &state.connectors.seams.scpi_funds;
-        let outcomes = seam
-            .reconcile(conn, job.member_id, ScpiProvider::Sofidy, &funds, synced_at)
-            .await?;
-        let listed: HashSet<String> = funds.iter().map(|f| f.fund_code.clone()).collect();
-        seam.close_unlisted(
+        let outcomes = reconciler::reconcile(
             conn,
             job.member_id,
-            ScpiProvider::Sofidy,
-            &listed,
+            Provider::Sofidy,
+            &funds,
+            &[],
             synced_at,
         )
         .await?;
+        let listed: HashSet<String> = funds.iter().map(|f| f.fund_code.clone()).collect();
+        close_unlisted(conn, job.member_id, Provider::Sofidy, &listed, synced_at).await?;
         let described: Vec<String> = outcomes
             .iter()
-            .map(|(code, outcome)| format!("{code}={outcome}"))
+            .map(|(code, outcome)| format!("{code}={}", outcome.as_str()))
             .collect();
         tracing::info!(
             "Sofidy fund outcomes (member={}; funds={{{}}})",

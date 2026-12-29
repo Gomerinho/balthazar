@@ -155,6 +155,8 @@ impl PriceNeeds {
     }
 }
 
+/// A trait because `ledger` is below `market`, which holds the live prices; the ledger also reads recorded
+/// or frozen ones.
 #[async_trait]
 pub trait PriceRead: Send + Sync {
     /// Asks the providers, before a write transaction opens, for what it is about to price.

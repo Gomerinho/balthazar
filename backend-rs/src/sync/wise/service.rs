@@ -12,6 +12,7 @@ use super::{
     STATUS_REAUTH_REQUIRED, WiseJar, client, currency,
 };
 use crate::AppState;
+use crate::accounts::dto;
 use crate::error::{AppError, AppResult};
 use crate::ledger::accounts::{self, NewAccount};
 use crate::ledger::bank_import::{clip, fits_ledger_amount};
@@ -332,12 +333,7 @@ async fn upsert_jar(
         now,
     };
     valuation::upsert_synced_snapshot(&mut *conn, &ctx, &account, jar.total_worth, today).await?;
-    let response = state
-        .sync
-        .wise
-        .accounts
-        .to_response(state, &mut *conn, &account)
-        .await?;
+    let response = dto::to_json(&mut *conn, &*state.ledger.prices, &account, today).await?;
     Ok(Some(response))
 }
 

@@ -15,6 +15,7 @@ use super::flex::{self, IbkrAccountData, IbkrPosition, IbkrTrade};
 use super::response::IbkrConnectionStatusResponse;
 use super::{SESSION_EXPIRED, SOURCE, masked_account, sync_error, sync_error_message};
 use crate::AppState;
+use crate::accounts::dto;
 use crate::error::{AppError, AppResult};
 use crate::ledger::accounts::{self, NewAccount};
 use crate::ledger::decimal::{HALF_UP, jmul};
@@ -839,12 +840,7 @@ async fn upsert_account(
     let ctx = SnapshotContext { prices, today, now };
     valuation::upsert_snapshot(&mut *conn, &ctx, &account, live_eur, today).await?;
 
-    let response = state
-        .sync
-        .ibkr
-        .account_responses
-        .to_response(&mut *conn, prices, &account, today)
-        .await?;
+    let response = dto::to_json(&mut *conn, prices, &account, today).await?;
     Ok(Some(response))
 }
 

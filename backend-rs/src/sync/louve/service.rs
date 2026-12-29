@@ -16,6 +16,8 @@ use crate::db::DbHandle;
 use crate::error::AppResult;
 use crate::ledger::members;
 use crate::ledger::sidecar::{SidecarErrorCode, SourceSyncResult, SyncStatus};
+use crate::wealth::scpi::Provider;
+use crate::wealth::scpi::reconciler;
 
 /// The source name in the member sync.
 pub const SOURCE: &str = "louve";
@@ -375,18 +377,15 @@ async fn commit(state: &AppState, run: Run, snapshot: &adapter::Snapshot) -> Lou
     // One instant for the funds and the connection: the panel matches the run by it.
     let now = state.clock.now();
     let synced_at = DateTime::from_timestamp_micros(now.timestamp_micros()).unwrap_or(now);
-    let outcomes = state
-        .sync
-        .louve
-        .scpi
-        .reconcile(
-            &mut tx.as_handle(),
-            run.member_id,
-            &mapped.funds,
-            &mapped.unsupported,
-            synced_at,
-        )
-        .await?;
+    let outcomes = reconciler::reconcile(
+        &mut tx.as_handle(),
+        run.member_id,
+        Provider::Louve,
+        &mapped.funds,
+        &mapped.unsupported,
+        synced_at,
+    )
+    .await?;
     repo::set_synced(&mut tx, row.id, synced_at, now).await?;
     tx.commit().await?;
     let outcomes: Vec<String> = outcomes

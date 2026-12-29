@@ -14,6 +14,7 @@ use super::model::{
 use super::port::{self, ExchangePort, FetchError};
 use super::store::{self, SessionDraft};
 use crate::AppState;
+use crate::accounts::dto;
 use crate::connectors::sidecar::removals::SignIn;
 use crate::db::DbExec;
 use crate::error::{AppError, AppResult};
@@ -237,13 +238,19 @@ fn credentials_of(state: &AppState, session: &SessionRow) -> AppResult<ExchangeC
     })
 }
 
+/// The account as this sync just wrote it, not `dto::to_json`: its computed balance keeps its scale
+/// (Java answered with the managed entity, not a re-read of numeric(20, 8)).
 async fn respond(state: &AppState, account: &Account) -> AppResult<Value> {
-    state
-        .sync
-        .exchanges
-        .accounts
-        .account_response(state, account)
-        .await
+    let response = dto::to_response(
+        &mut state.db.pool_handle(),
+        &*state.ledger.prices,
+        account,
+        None,
+        None,
+        state.clock.today(),
+    )
+    .await?;
+    serde_json::to_value(response).map_err(AppError::internal)
 }
 
 /// Which session a sync writes: one already saved, or credentials to save in the same
