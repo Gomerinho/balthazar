@@ -31,6 +31,31 @@ environment, `sidecars.tsv` names each connector and its address, `docs/API.md` 
 A `native://` address in `sidecars.tsv` means the bank runs in the process. Comments that name a class
 such as `SyncService` come from the Java version this replaced.
 
+### Layers
+
+A module is a file or folder at the top of `backend-rs/src`. It names modules of its own layer and of the
+layers below, never of a layer above, and inside a layer there is no cycle. Lowest first:
+
+| Layer | Modules |
+|---|---|
+| base | `clock`, `logging`, `single_flight`, `config`, `crypto`, `error`, `db` |
+| http | `http` |
+| identity | `auth`, `identity`, `setup_auth` |
+| ledger | `ledger`, `native_sidecars` |
+| domains | `market`, `accounts`, `budget`, `wealth`, `ai` |
+| sources | `connectors`, `sync`, `transfer` |
+| features | `family`, `admin`, `jobs`, `mcp` |
+| assembly | `actuator`, `routes`, `wiring`, `app`, `main` |
+
+One exception: a module of any layer may name `AppState` and `Inner` of `app`. They are the assembled
+application, which every handler receives.
+
+`make check-layers`, part of `make check`, reads this table: a new module goes in it. The references that
+broke the rule before the check are in [layers-frozen.txt](../backend-rs/layers-frozen.txt), a list that
+only shrinks: a new violation fails, and so does a line that is no longer one. The check reads the paths
+written in the sources, macro calls and attributes included. It does not see a path a macro builds when
+it expands, nor what is reached through a value (`state.field.method()`) without naming its module.
+
 ## Frontend (`frontend/src`)
 
 `features/<domain>/` holds the API calls and TanStack Query hooks, `pages/` the screens, `components/` what

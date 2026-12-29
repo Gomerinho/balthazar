@@ -4,7 +4,7 @@ BUN  := $(shell command -v bun || echo npx --yes bun@1)
 DATA := $(CURDIR)/backend-rs/.local
 
 .PHONY: help dev dev-backend dev-frontend dev-data check check-backend check-frontend check-services \
-        check-types types fix deps warm new-migration deploy
+        check-types check-layers types fix deps warm new-migration deploy
 .DEFAULT_GOAL := help
 
 help: ## this list
@@ -34,7 +34,7 @@ check: warm ## everything there is to run before a commit
 	@$(MAKE) --no-print-directory -j4 check-backend check-frontend check-services check-types
 	@backend-rs/scripts/target-cache save
 
-check-backend: ## rustfmt and clippy
+check-backend: check-layers ## layers, rustfmt and clippy
 	cd backend-rs && cargo fmt --check && cargo clippy --locked -- -D warnings
 
 check-frontend: | frontend/node_modules ## oxlint (with types), oxfmt, compiled theme
@@ -43,16 +43,21 @@ check-frontend: | frontend/node_modules ## oxlint (with types), oxfmt, compiled 
 check-services: ## the Python sidecars parse
 	python3 -m compileall -q services
 
-# Reads the Rust sources: neither the backend nor its database has to be built.
-TYPEGEN := cd backend-rs/typegen && cargo run --quiet --locked --target-dir ../target/typegen -- \
-           ../src ../../frontend/src/types/api.gen.ts
+# Reads the Rust sources: neither the backend nor its database has to be built. Run from
+# backend-rs, for its cargo settings and so that it prints paths as clippy does.
+TYPEGEN := cd backend-rs && cargo run --quiet --locked --manifest-path typegen/Cargo.toml \
+           --target-dir target/typegen --
+TYPES := src ../frontend/src/types/api.gen.ts
 
 types: ## rewrite the TypeScript types from the Rust ones (after a change to what a route answers)
-	$(TYPEGEN)
+	$(TYPEGEN) $(TYPES)
 
 check-types: ## the generated TypeScript types match the Rust ones
-	$(TYPEGEN) --check
+	$(TYPEGEN) $(TYPES) --check
 	cd backend-rs/typegen && cargo fmt --check
+
+check-layers: ## no backend module names one of a higher layer (docs/ARCHITECTURE.md)
+	$(TYPEGEN) layers src ../docs/ARCHITECTURE.md layers-frozen.txt
 
 fix: | frontend/node_modules ## format everything, apply the safe lint fixes
 	cd backend-rs && cargo fmt
