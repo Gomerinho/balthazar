@@ -32,9 +32,8 @@ export function useLoginWithRememberMe() {
     }) => mfaApi.loginWithRememberMe(username, password, rememberMe),
     onSuccess: (data) => {
       if (!data.mfaRequired) {
-        // A real session now exists. Wipe any previous user's cached data and
-        // impersonation target BEFORE writing the new identity, so a shared
-        // family browser never shows the prior login's figures.
+        // A real session now exists. Wipe any previous session's cached data BEFORE writing
+        // the new identity.
         resetClientState(queryClient)
         login({
           username: data.username,
@@ -66,8 +65,7 @@ export function useVerifyMfa() {
       // a server bug. Discriminate to keep the type narrowing honest.
       if (!data.mfaRequired) {
         // MFA cleared → session established. Same boundary reset as the non-MFA
-        // login branch: drop the previous user's cache and impersonation target
-        // before writing this identity.
+        // login branch: drop the previous session's cache before writing this identity.
         resetClientState(queryClient)
         login({
           username: data.username,
@@ -158,16 +156,6 @@ export function useRevokeAllSessionsExceptCurrent() {
   return useInvalidatingMutation({
     mutationFn: () => mfaApi.revokeAllSessionsExceptCurrent(),
     invalidates: [MFA_KEYS.sessions],
-    awaitRefresh: true,
-  })
-}
-
-// ─── admin force-disable ─────────────────────────────────────────────
-
-export function useAdminForceDisableMfa() {
-  return useInvalidatingMutation({
-    mutationFn: (memberId: number) => mfaApi.forceDisableMfa(memberId),
-    invalidates: [['family', 'members']],
     awaitRefresh: true,
   })
 }

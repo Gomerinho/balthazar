@@ -23,8 +23,8 @@ import { SyncSettingsSection } from './sections/SyncSettingsSection'
 import { SystemSection } from './sections/SystemSection'
 import { SecuritySection } from './security/SecuritySection'
 
-// Administration's sections load apart: most members never open them, and they bring the bank
-// connector's, the AI's and the members' screens with them.
+// Administration's sections load apart: most visits never open them, and they bring the bank
+// connector's and the AI's screens with them.
 const AdminSettingsSection = lazyWithRetry(() =>
   import('@/pages/admin/AdminSettingsSection').then((m) => ({ default: m.AdminSettingsSection })),
 )
@@ -137,7 +137,7 @@ function SectionContent({ section, label }: { section: SettingsSectionId; label:
 
       {section === 'system' && <SystemSection />}
 
-      {(section === 'members' ||
+      {(section === 'access' ||
         section === 'integrations' ||
         section === 'ai' ||
         section === 'diagnostics') && (

@@ -1,6 +1,7 @@
 import {
   ArrowsClockwise,
   Bank,
+  Globe,
   HardDrives,
   type Icon as PhosphorIcon,
   PaintBrush,
@@ -9,7 +10,6 @@ import {
   ShieldCheck,
   Sparkle,
   UserCircle,
-  UsersThree,
   Wallet,
 } from '@phosphor-icons/react'
 import { settingsPath, type SettingsSectionId } from './settings-paths'
@@ -32,7 +32,7 @@ const SETTINGS_SECTIONS: readonly SettingsSection[] = [
   { id: 'budget', labelKey: 'settings.tabs.budget', icon: Wallet, admin: false },
   { id: 'api', labelKey: 'settings.tabs.api', icon: PlugsConnected, admin: false },
   { id: 'system', labelKey: 'settings.tabs.system', icon: HardDrives, admin: false },
-  { id: 'members', labelKey: 'admin.tabs.members', icon: UsersThree, admin: true },
+  { id: 'access', labelKey: 'admin.tabs.access', icon: Globe, admin: true },
   { id: 'integrations', labelKey: 'admin.tabs.integrations', icon: Bank, admin: true },
   { id: 'ai', labelKey: 'admin.tabs.ai', icon: Sparkle, admin: true },
   { id: 'diagnostics', labelKey: 'admin.tabs.system', icon: Pulse, admin: true },
@@ -61,7 +61,7 @@ export function requestedSection(
 
 /** Administration's former tabs, by their `?tab=` value, and the section each became. */
 const ADMIN_TAB_SECTIONS: Record<string, SettingsSectionId> = {
-  members: 'members',
+  members: 'access',
   integrations: 'integrations',
   ai: 'ai',
   system: 'diagnostics',
@@ -69,6 +69,6 @@ const ADMIN_TAB_SECTIONS: Record<string, SettingsSectionId> = {
 
 /** Where a link to the former Administration page lands now: `/admin?tab=ai` opens the AI section. */
 export function adminRedirectTarget(params: URLSearchParams): string {
-  const section = ADMIN_TAB_SECTIONS[params.get('tab') ?? ''] ?? 'members'
+  const section = ADMIN_TAB_SECTIONS[params.get('tab') ?? ''] ?? 'access'
   return settingsPath(section)
 }

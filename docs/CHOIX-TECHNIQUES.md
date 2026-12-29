@@ -52,8 +52,7 @@
 2. **Accélérer `cargo build` en dev** : `codegen-units = 4096` pour `picsou`. À l'essai, 10 à 17 s au lieu de 19 à
    24 après une modification. Il reste à l'écrire dans `Cargo.toml`
    ([mesures](decisions/2026-12-26-fast-local-builds.md#second-update-of-2026-12-29-the-crate-is-not-split)).
-3. **Alléger ce qui sert un foyer** (membres, partage, invitations), si l'usage reste individuel.
-4. **Mettre à jour** `reqwest` 0.13. Camoufox 0.5 demande un essai
+3. **Mettre à jour** `reqwest` 0.13. Camoufox 0.5 demande un essai
    sur BNP, Bricks et La Première Brique.
 
 ## Gardé après examen

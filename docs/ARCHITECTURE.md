@@ -23,7 +23,7 @@ One crate, one folder per domain. Each folder registers its routes in its `mod.r
 | `transfer` | file imports, exports, the encrypted archive |
 | `identity`, `auth`, `setup_auth` | sign-in, sessions, 2FA, access keys, OAuth2 server for MCP, setup wizard |
 | `mcp` | the MCP server on `/mcp` |
-| `family`, `admin`, `jobs` | members and sharing, instance settings, schedulers |
+| `admin`, `jobs` | instance settings, schedulers |
 | `db`, `http`, `crypto` | SQLite and migrations, headers and rate limits, encryption at rest |
 
 `routes.rs` lists every route and builds the router, with its guards in `routes/`, `wiring.rs` plugs in the few
@@ -55,7 +55,7 @@ layers below, never of a layer above, and inside a layer there is no cycle. Lowe
 | ledger | `ledger`, `native_sidecars` |
 | domains | `market`, `accounts`, `budget`, `wealth`, `ai` |
 | sources | `connectors`, `sync`, `transfer` |
-| features | `family`, `admin`, `jobs`, `mcp` |
+| features | `admin`, `jobs`, `mcp` |
 | assembly | `actuator`, `routes`, `wiring`, `app`, `main` |
 
 One exception: a module may name `AppState` and `Inner` of `app`, a higher layer, because they are the

@@ -1,6 +1,6 @@
 # Feature: Admin password recovery
 
-> Last updated: 2026-12-28 (single sign-on removed)
+> Last updated: 2026-12-29 (one user: recovery is all that activation links do)
 
 ## Context
 
@@ -10,14 +10,14 @@ Picsou is self-hosted and single-tenant. There is no email-based "forgot passwor
 
 The operator sets `ADMIN_RECOVERY_ENABLED=true` in the environment and restarts the application. On boot, `AdminRecoveryRunner` (an `ApplicationRunner`) detects the flag, regenerates an activation token for every `ADMIN`-role user, and prints a WARN-level banner with the activation URL.
 
-The operator opens the URL in a browser and follows the existing `/activate/{token}` flow (the same flow used for inviting new family members) to set a new password. Afterwards, the operator must set `ADMIN_RECOVERY_ENABLED=false` and restart.
+The operator opens the URL in a browser and follows the `/activate/{token}` page to set a new password. Only an administrator's token is accepted there, and two-factor stays on: without the authenticator, sign in with a recovery code. Afterwards, the operator must set `ADMIN_RECOVERY_ENABLED=false` and restart.
 
 While `activated = false`, the account is unusable: **login is rejected with `403`** and **token refresh returns `401`** (the cookies are cleared). The admin's old password technically still matches (recovery does not clear the hash), but login is blocked anyway, so recovery **must** be completed through the activation link — there is no way around it. This consistency is enforced in `AuthController.login` / `AuthController.refresh`, matching the `isActivated()` gate already present in `JwtAuthenticationFilter` and `PersistentTokenAuthFilter`.
 
 The 403 message depends on whether the recovery flag is still set, so a fumbling operator is told exactly what to do:
 
 - **`ADMIN_RECOVERY_ENABLED=true` + the user is a deactivated `ADMIN`** → "Admin recovery mode is active: the password reset link was printed to the server console/logs — open it to set a new password. Remember to set `ADMIN_RECOVERY_ENABLED=false` before the next restart." This check runs **before** the password comparison, so the operator gets the hint even if they mistype the old password, and the response is identical for right and wrong passwords (no password oracle). The reset link itself is never echoed in the HTTP response — only its location (the console) — so nothing secret leaves over HTTP.
-- **Any other deactivated account** (flag off, or a non-admin pending activation) → the generic "Account not activated. Use your activation link to set a password."
+- **Any other deactivated account** (flag off, or a member an older version never activated) → the generic "Account not activated. Use your activation link to set a password."
 
 **An administrator without a password** (created through single sign-on, removed since) gets one the
 same way: the activation link sets it.
@@ -62,7 +62,7 @@ operator: set ADMIN_RECOVERY_ENABLED=false, restart
 | Choice | Why | Rejected alternative |
 |--------|-----|----------------------|
 | Boot-time runner only | No runtime API surface → cannot be triggered by a compromised session | Admin endpoint guarded by env flag |
-| Reuse existing `/activate/{token}` flow | Zero new endpoints, less attack surface | Dedicated `/recovery/{token}` endpoint |
+| One `/activate/{token}` page | Zero new endpoints, less attack surface | Dedicated `/recovery/{token}` endpoint |
 | Token TTL = 1 h | Short enough to limit exfiltration risk, long enough for slow operators | 15 min (too aggressive) / 24 h (too loose) |
 | Bump `tokenVersion` immediately | Invalidates any active session on the admin account, even if token was leaked | Wait until activation completes |
 | `SecureRandom` 32 bytes base64url | 256 bits of entropy, URL-safe | UUID (only 122 bits) |
@@ -70,7 +70,7 @@ operator: set ADMIN_RECOVERY_ENABLED=false, restart
 ## Gotchas / Pitfalls
 
 - The flag is read **only at boot** (Spring `@Value`). Setting it at runtime has no effect — the operator must restart.
-- All ADMIN users get a new token, not just the one whose password was lost. Acceptable for self-hosted (typically 1 admin) but worth knowing. Deactivating peer admins does **not** make them impersonable: `Auth::effective_member` refuses `?memberId=` for every `ADMIN` user (and any user with a password set), whether activated or not.
+- All ADMIN users get a new token, not just the one whose password was lost. Acceptable for self-hosted (typically 1 admin) but worth knowing.
 - The activation URL is logged at `WARN` level. If your log aggregation forwards WARN to alerting, you'll get a notification — that's intentional (visibility).
 - `tokenVersion` increment invalidates the admin's existing sessions immediately. If recovery is triggered while the admin is still logged in elsewhere, that session is killed.
 - The token URL contains a secret. Be mindful where logs are stored — anyone with read access to logs during the 1-hour window can hijack the recovery.

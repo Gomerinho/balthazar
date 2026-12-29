@@ -13,7 +13,7 @@ export type SettingsSectionId =
   | 'budget'
   | 'api'
   | 'system'
-  | 'members'
+  | 'access'
   | 'integrations'
   | 'ai'
   | 'diagnostics'

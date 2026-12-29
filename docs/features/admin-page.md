@@ -10,24 +10,8 @@ toggle integrations on/off without editing rows in `app_setting` by hand. The Ad
 page exposes those same `SetupService` writers behind a role-gated `/admin` route so
 a self-host admin can reconfigure the instance from the browser.
 
-The page also surfaces a **Members** section. « Ajouter un membre » opens a dialog that
-asks for a name and whether the member gets **their own access** (a managed profile *and*
-its login in one step, then a window with the activation link to pass on) or stays a
-**profile managed by the administrator** (no login, one can be created later). Each member
-row says who they are and how they reach Picsou (login,
-two-factor, or why there is no access), and a menu per member
-creates or renews the activation link, resets a password by sending the same
-`/activate/{token}` link with a fresh token, turns off two-factor
-and deletes a managed profile. The actions reuse `FamilyService` writers behind the existing
-`/api/family/**` admin gate (`requireAdmin()`).
-
-The login **username is derived from the display name** ("Jean Dupont" →
-`jean.dupont`), replacing the legacy `member_<id>` scheme. `FamilyService`
-slugifies the name (NFD accent strip, lowercase, non-alphanumeric runs → a single
-dot, trimmed) and appends a numeric suffix (`.2`, `.3`, …) until unique. The
-"Create user" flow is the two existing endpoints chained client-side
-(`POST /api/family/members` then `POST /api/family/members/{id}/activate`) via the
-`useCreateUserWithLogin` hook — no new endpoint.
+Access to the site (allowed origins, the `Secure` cookie) is its first section. Members are no longer
+managed: the application has [one user](../decisions/2026-12-29-single-user.md).
 
 ## How it works
 
@@ -72,7 +56,7 @@ Frontend:
   integrations): Astryx `TimeInput`s on a 24-hour clock and the server's zone as a city and a zone
   name (`readableTimeZone` in `lib/time-zone.ts`).
 - `frontend/src/pages/admin/AdminSettingsSection.tsx` — Administration's four
-  sections of Settings (Members and access, Banks and integrations, AI and
+  sections of Settings (Access to the site, Banks and integrations, AI and
   categorisation, Diagnostics), one `useAdminSettings()` query; see
   [settings-page.md](./settings-page.md).
 - `frontend/src/pages/admin/AdminPage.tsx` — `/admin` kept as an address: turns
@@ -107,19 +91,6 @@ Frontend:
 - `frontend/src/pages/admin/sections/IntegrationsSection.tsx` — five hardcoded keys
   (`enablebanking, boursobank, traderepublic, finary, crypto`) toggled via
   `useToggleIntegration`.
-- `frontend/src/pages/admin/sections/MembersSection.tsx` — Astryx card whose header holds
-  « Ajouter un membre »; the add dialog (`DialogForm`, a `RadioList` for own access vs
-  managed profile); one row per member (`MemberSummary`: avatar, name, status badge, login,
-  two-factor) with a `MoreMenu` of the actions the member allows (none on
-  oneself, removals after a divider in red); the link window (`CopyValue`, the full URL to
-  pass on, valid 7 days); confirmations named after the member. No email is sent
-  (self-hosted, the admin transmits the link).
-- `frontend/src/features/family/hooks.ts` — `useCreateUserWithLogin` chains
-  `createMember` + `generateActivationLink` (one loading/error state, returns the
-  activation link); plus `useFamilyMembers`, `useDeleteMember`,
-  `useGenerateActivationLink`, `useResetMemberPassword`.
-- `FamilyService.java` — `deriveUsername`
-  slugifier (used by `generateActivationToken`) + member CRUD / token writers.
 - `frontend/src/features/admin/api.ts` — `adminApi` (typed endpoints).
 - `frontend/src/features/admin/hooks.ts` — `useAdminSettings`,
   `useUpdateSecurity`, `useUpdateEnableBanking`, `useToggleIntegration` (all
@@ -130,7 +101,7 @@ Frontend:
   `{ path: 'admin', element: <SuspensePage><RequireAdmin><AdminPage /></RequireAdmin></SuspensePage> }`,
   now the redirect.
 - `frontend/src/components/layout/AppSidebar.tsx` — admin-only `DropdownMenuItem`
-  with the `Shield` icon, before Logout, opening Settings → Members and access.
+  with the `Shield` icon, before Logout, opening Settings → Access to the site.
 - `frontend/src/pages/settings/settings-sections.ts` — Administration's sections
   in the Settings list, for an administrator in advanced mode.
 - `frontend/src/i18n/locales/{fr,en,de,es}.json` — `admin.*` namespace + `nav.admin`.
@@ -241,16 +212,6 @@ so they stay at hand below a long list; the log is read only while the panel is 
   client-side.** This is a usability-only check; the real authorization is the
   backend matcher. Don't be tempted to remove the duplicate gate "to DRY it" — they
   guard different things (link visibility vs. endpoint access).
-- **The username is derived only when the login is first created**
-  (`generateActivationToken`, `existingUser == null` branch), not at managed-profile
-  creation — the `AppUser` doesn't exist until then. Renaming a member afterwards
-  (`updateDisplayName`) does **not** change an already-issued login username; that's
-  intentional (a login identifier is stable). The slug uses only `[a-z0-9.]`, a
-  subset of the `[A-Za-z0-9._-]` setup pattern, so it's always a legal username.
-- **Adding a member with their own access is two chained requests, not atomic.** If the
-  second call (`/activate`) fails after the profile is created, you get a managed profile
-  with no login — recoverable from the same screen via the member's « Créer un accès ».
-  No new backend endpoint was added precisely to reuse this idempotent recovery path.
 - **Shared `adminKeys.settings()` query must not wipe dirty forms.** Because every admin
   mutation (keypair generate/import, sync schedule, AI settings, telemetry) invalidates
   `adminKeys.settings()` — and TanStack Query also refetches on reconnect or after its
@@ -273,11 +234,6 @@ so they stay at hand below a long list; the log is read only while the panel is 
   `toggleIntegration` with `enabled=true/false`. URL-level role gate is enforced by
   Spring Security and not exercised by these unit tests; coverage relies on the
   `SecurityConfig` matcher being correct.
-- `backend-rs/tests/integration/family/members.rs` — Mockito tests
-  for the username derivation in `generateActivationToken`: simple slug, accent +
-  space normalization (`Jean Dupont` → `jean.dupont`, `Élodie` → `elodie`),
-  collision suffix (`alice` → `alice.2`), and the blank/non-alphanumeric fallback
-  (`!!!` → `user`).
 - No dedicated integration test for the role gate (manual verification — same
   approach as `security-cors-cookies.md`). A future MockMvc slice test asserting a
   USER-role request is rejected with 403 would close the gap.
@@ -288,10 +244,6 @@ so they stay at hand below a long list; the log is read only while the panel is 
   pins the connector's wiring against a local HTTP server, successful and failed answers alike.
   The writer was once dropped by a merge conflict resolution, and was missing again in the Rust
   port: the panel stayed empty without a failing test.
-- `frontend/src/pages/admin/sections/MembersSection.test.tsx` — no actions on oneself, adding with an
-  access shows the full link while a managed profile mints none, creating access and
-  resetting a password show their links, a managed profile deletes after a plain
-  confirmation while a member who signed in needs their name typed.
 - `frontend/src/pages/admin/sections/EnableBankingDebugSection.test.tsx` — the log is read only
   once open and counted, the raw-data warning in the panel and at the top of the export, each call
   by its path and status, one call open at a time with its address and answer, refresh and clear,

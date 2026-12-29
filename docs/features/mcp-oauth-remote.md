@@ -61,7 +61,7 @@ A remote-MCP client receives a **scope-limited MCP JWT**, never a full web token
 never reach the web surface. On `/mcp`, `AccessKeyAuthFilter` turns a valid MCP JWT into the **same
 `AccessKeyAuthentication`** (owner `AppUser`, authorities = granted scopes) an access-key produces,
 so `ScopeEnforcementAspect`, `UserContext`, and the whole `@Tool` layer work unchanged, and
-Properties B (no `?memberId=` override) and C (scope-only authorities, never `ROLE_ADMIN`) hold.
+Properties B (the owner's data only) and C (scope-only authorities, never `ROLE_ADMIN`) hold.
 
 ### Consent, registration, persistence
 
@@ -103,8 +103,7 @@ Properties B (no `?memberId=` override) and C (scope-only authorities, never `RO
   `oauth2_authorization_consent` key rows on `principal_name` (`app_user.username`) with no foreign
   key. `PATCH /api/auth/username` updates `principal_name` in both tables inside the same
   transaction as `app_user.username` (clearing any stale orphaned rows for the target username
-  first), and `DELETE /api/family/members/{id}` removes the deleted user's rows from both tables in
-  the same transaction.
+  first).
 
 ## Key files
 

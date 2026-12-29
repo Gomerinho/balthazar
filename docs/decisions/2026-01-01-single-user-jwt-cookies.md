@@ -4,7 +4,7 @@
 > Status: ⚠️ Superseded (2026-04-26)
 > Superseded by:
 > - [2026-04-26 — TOTP 2FA and persistent (Remember-Me) sessions](./2026-04-26-totp-2fa-and-persistent-sessions.md)
-> - [`docs/features/multi-account-family.md`](../features/multi-account-family.md)
+> - [`docs/features/member-scoping.md`](../features/member-scoping.md)
 > - [`docs/features/security-cors-cookies.md`](../features/security-cors-cookies.md)
 
 > **What changed.** The original "single hardcoded user" model has been replaced by

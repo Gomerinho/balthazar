@@ -12,8 +12,6 @@ import { Text } from '@astryxdesign/core/Text'
 import { DialogForm } from '@/components/shared/DialogForm'
 import { NumericField } from '@/components/shared/NumericInput'
 import { useOwnership, useUpdateOwnership } from '@/features/accounts/hooks'
-import { useFamilyMembers } from '@/features/family/hooks'
-import { useAuthStore } from '@/stores/auth-store'
 import { formatApiError } from '@/lib/errors'
 import { cn, editableAmount, formatShare, localeFromLanguage, parseAmount } from '@/lib/utils'
 import type { Ownership } from '@/types/api'
@@ -46,12 +44,6 @@ export function OwnershipEditor({ accountId, canEdit }: OwnershipEditorProps) {
   const { data, isLoading } = useOwnership(accountId)
   const [editing, setEditing] = useState(false)
 
-  // `/family/members` is admin-only and answers 403 otherwise, which the global interceptor
-  // turns into an /error/403 redirect. So the roster is only fetched for admins; a non-admin
-  // owner still adjusts the members already in the split, they just cannot add a new one.
-  const isAdmin = useAuthStore((s) => s.user?.role) === 'ADMIN'
-  const { data: roster = [] } = useFamilyMembers({ enabled: isAdmin && canEdit })
-
   if (isLoading) {
     return (
       <Card padding={5}>
@@ -61,15 +53,11 @@ export function OwnershipEditor({ accountId, canEdit }: OwnershipEditorProps) {
   }
   if (!data) return null
 
-  // Admins pick from the whole family; everyone else edits the holders already recorded.
-  const rows: Row[] =
-    isAdmin && roster.length > 0
-      ? roster.map((m) => ({ id: m.id, displayName: m.displayName, avatarColor: m.avatarColor }))
-      : data.shares.map((s) => ({
-          id: s.memberId,
-          displayName: s.displayName,
-          avatarColor: s.avatarColor,
-        }))
+  const rows: Row[] = data.shares.map((s) => ({
+    id: s.memberId,
+    displayName: s.displayName,
+    avatarColor: s.avatarColor,
+  }))
 
   // Remounting on the loaded split seeds the inputs from it, instead of syncing server data
   // into local state through an effect (docs/conventions/frontend.md).

@@ -84,10 +84,6 @@ export const mfaApi = {
   revokeSession: (id: number) => api.delete(`/auth/sessions/${id}`),
 
   revokeAllSessionsExceptCurrent: () => api.delete('/auth/sessions'),
-
-  // ─── admin (admin-only) ─────────────────────────────────────────────
-
-  forceDisableMfa: (memberId: number) => api.delete(`/admin/members/${memberId}/mfa`),
 }
 
 function normaliseLogin(body: LoginResponseBody): LoginOutcome {

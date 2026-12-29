@@ -31,7 +31,7 @@ function TabContent({
 
 /**
  * The phone's tab bar, below 1024 px where the menu leaves the screen: the four daily
- * destinations, labelled, and More, which opens the menu with everything else (analysis, family,
+ * destinations, labelled, and More, which opens the menu with everything else (analysis,
  * settings, the account). More is lit while the page shown is one of those, so the bar always
  * says where you are; an error page lights nothing.
  */

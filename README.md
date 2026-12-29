@@ -30,8 +30,7 @@ make fix        # format, safe lint fixes
 make deploy     # put the commit live on this machine
 ```
 
-`make dev-data` creates two members who must never see each other's data, `alice` (admin) and `bob`, both with
-the password `balthazar-dev`. It only ever writes to this checkout's `backend-rs/.local`, and refuses when a
+`make dev-data` creates one user, `alice`, with the password `balthazar-dev`. It only ever writes to this checkout's `backend-rs/.local`, and refuses when a
 database is already there: delete that folder to start over. Shares get their price once `make dev` is online.
 
 `make dev` can run in several worktrees at once: each takes the next free pair of ports (8081 and 5174, and so on)

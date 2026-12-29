@@ -26,8 +26,6 @@ import {
   SyncPage,
   SettingsPage,
   ActivationPage,
-  FamilyDashboardPage,
-  FamilySettingsPage,
   ContributorsPage,
   AdminPage,
   SetupLayout,
@@ -386,22 +384,6 @@ const routes: RouteObject[] = [
             element: (
               <SuspensePage>
                 <SettingsPage />
-              </SuspensePage>
-            ),
-          },
-          {
-            path: 'family',
-            element: (
-              <SuspensePage>
-                <FamilyDashboardPage />
-              </SuspensePage>
-            ),
-          },
-          {
-            path: 'settings/family',
-            element: (
-              <SuspensePage>
-                <FamilySettingsPage />
               </SuspensePage>
             ),
           },

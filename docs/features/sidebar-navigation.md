@@ -22,7 +22,7 @@ of reach there; the tab bar and the top bar answer both.
   page's first card; `PageHeader` keeps one 24 px gap under every title for that (stack it with
   `space-y-*`, never a flex `gap-*`, which adds to its margin).
 - **Destinations**: `NAV_ITEMS` (Home, Accounts, Budget, Goals, Analysis) in a section whose
-  heading is hidden, then the **Household** group (`HOUSEHOLD_NAV_ITEMS`: Family, Settings).
+  heading is hidden, then **Settings** (`SECONDARY_NAV_ITEMS`).
   Both lists live in `sidebar-nav-items.ts`, the one registry the tab bar also reads. A row is
   current on its path and every sub-path (`isNavActive`: `/accounts/12` lights Accounts; `/`
   only lights on itself). The current row gets Astryx's selected fill and Phosphor's drawn
@@ -47,7 +47,7 @@ anchor.
   and its visible name, then **More**. A tab is at least 56 px tall; on a tablet the five sit
   in a centred `max-w-xl` row. The current tab is drawn in the accent colour with the filled
   glyph and carries `aria-current="page"`. More is lit while its menu is open and on a page
-  its menu leads to (`MORE_MENU_ITEMS`: Analysis, Family, Settings, Admin), so the bar always
+  its menu leads to (`MORE_MENU_ITEMS`: Analysis, Settings, Admin), so the bar always
   says where you are; an address none of them holds, such as an error page, lights nothing. A destination also covers the pages listed in its `nested` paths: Accounts
   stays current on the connections page, which keeps its `/sync` address for the providers'
   OAuth callbacks. The tabs are plain links with their own `aria-current`, since a `NavLink`
@@ -66,25 +66,17 @@ than the phone layouts they were drawn for.
 ### Account menu
 
 `AccountMenu` in `AppSidebar.tsx` is an Astryx `DropdownMenu` that opens above its row (the row
-is pinned to the bottom of the menu). The row shows the avatar, the name of the profile on screen
-and what it is (a managed profile, Administrator, or "My account"). The menu holds:
+is pinned to the bottom of the menu). The row shows the avatar, the user's name
+and what they are (Administrator, or "My account"). The menu holds:
 
-1. For admins, the profile switcher (radio group: their own account, then
-   `selectSwitchableMembers()`), then a divider.
-2. **Profile & Account** (`/settings?tab=profile`), always: the menu is never empty, even in an
-   unlocked desktop app for a member, which has no switcher, administration or sign-out.
-3. **Administration**, for admins (in the desktop app, only in advanced mode).
-4. **Sign out**, except in an unlocked desktop app (`!desktopMode || desktopLockEnabled`).
+1. **Profile & Account** (`/settings?tab=profile`), always: the menu is never empty, even in an
+   unlocked desktop app for a member, which has no administration or sign-out.
+2. **Administration**, for admins (in the desktop app, only in advanced mode).
+3. **Sign out**, except in an unlocked desktop app (`!desktopMode || desktopLockEnabled`).
 
-Settings left this menu: it is a destination now, in the Household group. So did Sync: the
+Settings left this menu: it is a destination now. So did Sync: the
 connections are part of Accounts, opened from its "More actions" menu
 ([accounts-overview.md](./accounts-overview.md#connections)).
-
-### Admin profile switching
-
-The admin switcher is backed by `profile-store.activeMemberId`. Selecting a managed profile calls `setActiveMember(member.id)` and drops what TanStack Query holds for the previous profile (`readAsNewProfile`), so the current page starts over under the new `?memberId=` scope. Selecting the admin's own account clears the override with `setActiveMember(null)`.
-
-The switcher loads family members through `useFamilyMembers({ enabled: canSwitchProfile })`, where `canSwitchProfile = !demoMode && user?.role === 'ADMIN'`. It must stay disabled for non-admin and demo sessions because `/family/members` is admin-only and a regular member would otherwise be redirected to the global 403 page.
 
 ### Privacy eye
 
@@ -203,8 +195,6 @@ The app shell scrolls one element: AppShell's main region (`role="main"`,
 - **The tab bar's room is the page column's bottom padding.** If the bar's height changes,
   change `pb-[calc(5rem+env(safe-area-inset-bottom))]` in `AppLayout`; `e2e/mobile-layout.spec.ts`
   fails when they drift, safe area included.
-- **Admin-only members query**: keep `useFamilyMembers({ enabled: canSwitchProfile })`. Calling
-  `/family/members` for a non-admin causes a 403 redirect.
 - **Astryx links need `LinkProvider`.** A `SideNavItem` or menu row rendered outside
   `AppLayout` (a test, a new layout) falls back to a plain anchor and reloads the app; wrap it in
   `<LinkProvider component={RouterLink}>`.
@@ -216,9 +206,7 @@ The app shell scrolls one element: AppShell's main region (`role="main"`,
 ## Tests
 
 - `frontend/src/components/layout/AppSidebar.test.tsx` — the wordmark link, the destinations in
-  order and the Household group, the current row on sub-paths, client-side navigation, the admin
-  switcher (non-admins load no members and see no switcher, managed-profile filtering, Query
-  invalidation, the reset when the impersonated member disappears), the Profile row and no
+  order, the current row on sub-paths, client-side navigation, the Profile row and no
   Sync row, Accounts current on `/sync`, the eye (toggle, persistence) and the shortcut (ignored in a field
   and with other modifiers).
 - `frontend/src/components/layout/MobileBottomNav.test.tsx` — the four tabs and More, the current
@@ -236,7 +224,7 @@ The app shell scrolls one element: AppShell's main region (`role="main"`,
   tab label whole in fr, en, de and es (1440×900 and 360×800).
 - `frontend/e2e/mobile-layout.spec.ts` — at 390×844, the end of a page clears the tab bar (also
   with a 34 px safe area, set through Chromium's `Emulation.setSafeAreaInsetsOverride`), the bar
-  spans the screen while content keeps its 16 px gutter, More reaches Family and the drawer
+  spans the screen while content keeps its 16 px gutter, More reaches the drawer
   closes on the way, and the eye is on screen on every page.
 - `frontend/e2e/app-shell-scroll.spec.ts` checks, with Chromium drawing scrollbars, that the
   document never scrolls and no element reserves room for a bar on four long pages at 1480×900,

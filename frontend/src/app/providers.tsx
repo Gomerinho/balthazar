@@ -2,13 +2,11 @@ import { QueryClientProvider, type QueryClient } from '@tanstack/react-query'
 import { IconContext } from '@phosphor-icons/react'
 import { InternationalizationProvider } from '@astryxdesign/core/i18n'
 import { Theme } from '@astryxdesign/core/theme'
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { picsouTheme } from '@/astryx/picsou'
 import { useDarkTheme } from '@/hooks/use-dark-theme'
 import { astryxLocale } from '@/i18n/astryx'
-import { readAsNewProfile } from '@/features/family/profile-switch'
-import { registerImpersonationResetHandler } from '@/lib/api-client'
 import { createQueryClient } from '@/lib/query-client'
 import { Toaster } from '@/components/shared/Toaster'
 import { ICON_DEFAULTS } from '@/lib/icon-defaults'
@@ -42,14 +40,6 @@ export function Providers({
 }) {
   const [defaultClient] = useState(() => providedClient ?? createQueryClient())
   const queryClient = providedClient ?? defaultClient
-
-  useEffect(
-    () =>
-      registerImpersonationResetHandler(() => {
-        readAsNewProfile(queryClient)
-      }),
-    [queryClient],
-  )
 
   return (
     <QueryClientProvider client={queryClient}>

@@ -1,5 +1,11 @@
 import type { TFunction } from 'i18next'
-import { READ_SCOPES, WRITE_SCOPES, scopeGroup, scopeI18nKey } from '@/features/accessKeys/scopes'
+import {
+  RETIRED_SCOPES,
+  READ_SCOPES,
+  WRITE_SCOPES,
+  scopeGroup,
+  scopeI18nKey,
+} from '@/features/accessKeys/scopes'
 
 const GROUPS = [
   { group: 'read', all: READ_SCOPES, labelKey: 'accessKeys.groupRead' },
@@ -14,7 +20,7 @@ const GROUPS = [
 export function scopeSummary(scopes: readonly string[], t: TFunction): string[] {
   const lines: string[] = []
   for (const { group, all, labelKey } of GROUPS) {
-    const held = scopes.filter((scope) => scopeGroup(scope) === group)
+    const held = scopes.filter((scope) => !RETIRED_SCOPES.has(scope) && scopeGroup(scope) === group)
     if (held.length === 0) continue
     const names = all.every((scope) => held.includes(scope))
       ? t('accessKeys.summaryAll')

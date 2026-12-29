@@ -52,7 +52,7 @@ PUT /accounts/{id}/ownership
 - `backend-rs/src/ledger/model.rs`, `backend-rs/src/ledger/access.rs`
 - `backend-rs/src/accounts/ownership.rs`, `backend-rs/src/accounts/ownership.rs`
 - Weighted consumers: `backend-rs/src/accounts/dashboard.rs`, `backend-rs/src/accounts/meta.rs` (`loan_summary`),
-  `backend-rs/src/accounts/history.rs`, `backend-rs/src/family/view.rs`, `backend-rs/src/wealth/goals/`
+  `backend-rs/src/accounts/history.rs`, `backend-rs/src/wealth/goals/`
 - `components/property/OwnershipEditor.tsx` — the split read on the page (each holder and their
   share, what nobody in Picsou holds); "Edit", for the owner, opens it in a `DialogForm` with its
   own Save. Each holder's share is a field named after the holder, written in the reader's language
@@ -74,9 +74,6 @@ PUT /accounts/{id}/ownership
 
 ## Gotchas / Pitfalls
 
-- **`FamilyViewService` weights by the *owner's* share, not the viewer's.** That list is "what
-  other members hold". On a 50/50 house the viewer's own half already appears on their personal
-  dashboard, so counting the full value there would report the property twice.
 - **A property and its mortgage have independent splits.** `RealEstateSummaryService` applies
   each account's own share. Assuming they match would quietly produce the wrong equity.
 - **A ratio uses the loan's own figures, not the member's part.** The dashboard's loan progress
@@ -109,12 +106,9 @@ PUT /accounts/{id}/ownership
   a guarantee — `AccountOwnershipReplaceIntegrationTest` pins it.
 - **Removing a member frees their share rather than redistributing it.** Automatic
   redistribution would be a guess about a real-world event Picsou knows nothing about.
-- **`/family/members` is admin-only.** The ownership editor fetches the roster only for
-  admins — a non-admin owner edits the members already in the split. The backend
-  (`accounts::ownership::replace_ownership`) enforces the same rule: any `memberId` not already
-  in the account's split (other than the owner) is rejected with `403 Forbidden` before any
-  `family_member` lookup, preventing both member enumeration and unilateral co-ownership
-  attachment.
+- **No new member can join a split.** `accounts::ownership::replace_ownership` refuses with `403` any
+  `memberId` that is neither the owner nor already in the split, so the editor offers only those. The
+  rest of a property belonging to someone outside the application is left unassigned.
 - **`shareFor` is for a single account, `sharesFor` for a set — never `shareFor` in a loop.**
   `shareFor` issues one `findByAccountId` per call, so a loop turns into one round trip per
   account; `sharesFor` answers the whole set with one `IN` clause. It matters most where the
@@ -151,4 +145,4 @@ PUT /accounts/{id}/ownership
 
 - ADR: [Per-member ownership shares](../decisions/2026-08-01-account-ownership-shares.md)
 - Related feature: [Real estate valuation](real-estate-valuation.md)
-- Related feature: [Multi-account family](multi-account-family.md)
+- Related feature: [Member scoping](member-scoping.md)

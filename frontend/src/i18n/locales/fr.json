@@ -46,17 +46,12 @@
     "goals": "Objectifs",
     "budget": "Budget",
     "settings": "Paramètres",
-    "family": "Famille",
     "account": "Mon compte",
-    "managedProfile": "Profil géré",
-    "switchProfile": "Changer de profil",
-    "unknownProfile": "Profil inconnu",
     "admin": "Administration",
     "analysis": "Analyse",
     "hideAmounts": "Masquer les montants",
     "showAmounts": "Afficher les montants",
     "main": "Navigation",
-    "household": "Foyer",
     "more": "Plus",
     "tabBar": "Navigation principale",
     "privacyShortcut": "Alt+Maj+H",
@@ -1818,7 +1813,7 @@
       "deleteConfirm": "Supprimer cette connexion bancaire ?",
       "callbackCompleting": "Récupération des comptes…",
       "callbackError": "Erreur de synchronisation",
-      "noAccountsError": "Enable Banking a autorisé la connexion mais n'a partagé aucun compte. En mode restreint, Enable Banking ne renvoie que les comptes liés dans le Control Panel Enable Banking à l'application configurée pour cette instance Balthazar (un compte Enable Banking séparé ne fonctionne pas ; pour les comptes personnels d'autres membres, un accès production non restreint auprès d'Enable Banking est nécessaire). Liez les comptes éligibles puis reconnectez-vous. Cela peut aussi arriver si aucun compte n'a été sélectionné sur l'écran de consentement de la banque.",
+      "noAccountsError": "Enable Banking a autorisé la connexion mais n'a partagé aucun compte. En mode restreint, Enable Banking ne renvoie que les comptes liés dans le Control Panel Enable Banking à l'application configurée pour cette instance Balthazar (un compte Enable Banking séparé ne fonctionne pas ; pour les comptes d'une autre personne, un accès production non restreint auprès d'Enable Banking est nécessaire). Liez les comptes éligibles puis reconnectez-vous. Cela peut aussi arriver si aucun compte n'a été sélectionné sur l'écran de consentement de la banque.",
       "restrictedModeNote": "En mode restreint, seuls les comptes liés dans le Control Panel Enable Banking à l'application configurée par l'administrateur Balthazar sont accessibles ici.",
       "initiateError": "Échec de la connexion",
       "psd2ScopeNote": "Enable Banking synchronise vos comptes courants, et vos livrets quand votre banque les partage. Pour vos PEA et assurances-vie, utilisez les intégrations dédiées ou ajoutez-les manuellement.",
@@ -3119,8 +3114,6 @@
       }
     },
     "version": "Version",
-    "family": "Partage avec le foyer",
-    "familyDescription": "Ce que les autres membres voient de vos comptes et de vos objectifs.",
     "mfaStatus": "Double authentification",
     "mfaEnabled": "Activée",
     "mfaDisabled": "Désactivée",
@@ -3338,10 +3331,6 @@
         "label": "Cours",
         "desc": "Consulter les cours des actifs"
       },
-      "family_read": {
-        "label": "Famille",
-        "desc": "Voir le tableau de bord familial partagé"
-      },
       "analysis_read": {
         "label": "Analyse du patrimoine",
         "desc": "Consulter l'allocation, la diversification, les projections et la synthèse immobilière"
@@ -3533,7 +3522,7 @@
       "readyDetail": "Vos banques peuvent être recherchées et synchronisées.",
       "incomplete": "Configuration à terminer",
       "incompleteDetail": "La recherche de banques et la synchronisation attendent les étapes ci-dessous.",
-      "restrictedModeNote": "Activée avec « Activate by linking accounts », l'application ne lit que les comptes liés dans votre Control Panel Enable Banking. Les comptes personnels d'un autre membre demandent de lever cette restriction auprès d'Enable Banking.",
+      "restrictedModeNote": "Activée avec « Activate by linking accounts », l'application ne lit que les comptes liés dans votre Control Panel Enable Banking. Les comptes d'une autre personne demandent de lever cette restriction auprès d'Enable Banking.",
       "app": {
         "title": "L'application Enable Banking",
         "description": "Créez-la dans le Control Panel d'Enable Banking en mode Production, avec l'adresse de retour ci-dessous, puis activez-la avec « Activate by linking accounts » en liant vos propres comptes.",
@@ -3568,42 +3557,6 @@
         "download": "Télécharger le fichier",
         "pasteEmpty": "Collez d'abord la clé privée."
       }
-    },
-    "members": {
-      "title": "Membres",
-      "add": "Ajouter un membre",
-      "addDescription": "Chaque membre a ses propres comptes et objectifs.",
-      "displayName": "Nom",
-      "accessLabel": "Accès à Balthazar",
-      "accessLogin": "Avec son propre accès",
-      "accessLoginHint": "Balthazar crée un lien d'activation à transmettre, pour y choisir un mot de passe.",
-      "accessManaged": "Profil géré par vous",
-      "accessManagedHint": "Sans identifiant : vous tenez ses comptes depuis votre session. Un accès peut lui être créé plus tard.",
-      "you": "(vous)",
-      "statusAdmin": "Administrateur",
-      "statusActive": "Accès actif",
-      "statusPending": "Activation en attente",
-      "statusManaged": "Profil géré",
-      "loginLabel": "Identifiant",
-      "mfaOn": "Double authentification activée",
-      "pendingHint": "Son lien d'activation n'a pas encore servi.",
-      "managedHint": "Sans accès à Balthazar : vous gérez ses comptes.",
-      "createLogin": "Créer un accès",
-      "regenerateLink": "Nouveau lien d'activation",
-      "resetPassword": "Réinitialiser le mot de passe",
-      "resetMfa": "Désactiver la double authentification",
-      "resetMfaConfirmTitle": "Désactiver la double authentification de {{name}} ?",
-      "resetMfaConfirmDesc": "Ses codes de secours seront révoqués et tous ses appareils déconnectés. À faire seulement si son application d'authentification est perdue et qu'il ne lui reste aucun code de secours.",
-      "delete": "Supprimer",
-      "deleteConfirmTitle": "Supprimer {{name}} ?",
-      "deleteConfirmDesc": "Ses comptes, ses objectifs, ses synchronisations et son accès seront supprimés. Cette action est irréversible.",
-      "activationTitle": "Lien d'activation de {{name}}",
-      "activationHint": "Transmettez ce lien à {{name}}, qui y choisira son mot de passe. Il reste valable 7 jours.",
-      "resetTitle": "Lien de réinitialisation de {{name}}",
-      "resetHint": "Transmettez ce lien à {{name}}, qui y choisira un nouveau mot de passe. Il reste valable 7 jours.",
-      "copyLink": "Copier le lien",
-      "noMembers": "Aucun membre",
-      "nameRequired": "Indiquez son nom."
     },
     "aiActivity": {
       "title": "Journal des demandes",
@@ -3642,7 +3595,7 @@
       "later": "Plus tard"
     },
     "tabs": {
-      "members": "Membres et accès",
+      "access": "Accès au site",
       "integrations": "Banques et intégrations",
       "ai": "Intelligence artificielle",
       "system": "Diagnostics"
@@ -3696,50 +3649,6 @@
     "serverErrorTitle": "Balthazar n'a pas pu répondre",
     "serverErrorCode": "Code de l'erreur : {{code}}."
   },
-  "family": {
-    "actionLostOnSwitch": "Une action lancée avant le changement de profil n'a pas abouti.",
-    "dashboard": {
-      "title": "Famille",
-      "sharedNetWorth": "Patrimoine partagé",
-      "sharedAccounts": "Comptes partagés",
-      "noSharedAccounts": "Chaque membre choisit les comptes qu'il partage, dans Gérer le partage.",
-      "sharedGoals": "Objectifs partagés",
-      "noSharedGoals": "Chaque membre choisit les objectifs qu'il partage, dans Gérer le partage.",
-      "contributions": "Qui a versé combien",
-      "manageSharing": "Gérer le partage",
-      "error": "La vue du foyer n'a pas pu être chargée.",
-      "netWorthHint_one": "La somme du compte que les membres du foyer partagent.",
-      "netWorthHint_other": "La somme des {{count}} comptes que les membres du foyer partagent.",
-      "netWorthEmpty": "Aucun compte n'est encore partagé dans le foyer.",
-      "goalOwner": "Objectif de {{name}}",
-      "goalOf": "sur {{target}}",
-      "goalProgress": "Avancement de {{name}}"
-    },
-    "settings": {
-      "title": "Partage avec le foyer",
-      "membersTitle": "Membres du foyer",
-      "membersHint": "Ajouter un membre, lui créer un accès ou le retirer se fait dans Membres et accès.",
-      "membersOpen": "Ouvrir Membres et accès",
-      "accountsTitle": "Vos comptes",
-      "goalsTitle": "Vos objectifs",
-      "accountsShareLabel": "Partage de vos comptes",
-      "goalsShareLabel": "Partage de vos objectifs",
-      "shareNone": "Privé",
-      "shareAll": "Tout partager",
-      "shareManual": "Choisir",
-      "accountsNone": "Vous seul voyez vos comptes.",
-      "accountsAll": "Les autres membres voient tous vos comptes, y compris ceux que vous ajouterez, sauf les comptes masqués.",
-      "accountsManual": "Les autres membres voient les comptes cochés ci-dessous.",
-      "goalsNone": "Vous seul voyez vos objectifs.",
-      "goalsAll": "Les autres membres voient tous vos objectifs, y compris ceux que vous créerez.",
-      "goalsManual": "Les autres membres voient les objectifs cochés ci-dessous.",
-      "accountsEmpty": "Aucun compte à partager pour l'instant.",
-      "goalsEmpty": "Aucun objectif à partager pour l'instant.",
-      "saved": "Partage enregistré.",
-      "saveFailed": "Le partage n'a pas pu être enregistré.",
-      "memberAdmin": "Administrateur"
-    }
-  },
   "setup": {
     "a11y": {
       "skipToContent": "Aller au contenu principal"
@@ -3764,7 +3673,7 @@
     },
     "admin": {
       "title": "Créez votre compte administrateur",
-      "subtitle": "Créez le compte principal pour administrer votre espace. Vous pourrez inviter d'autres membres par la suite depuis les Paramètres.",
+      "subtitle": "Créez le compte principal pour administrer votre espace.",
       "username": "Nom d'utilisateur",
       "usernameHint": "3 caractères au moins : lettres, chiffres, points, tirets.",
       "password": "Mot de passe",
@@ -4403,10 +4312,10 @@
     "ownership": {
       "title": "Répartition",
       "edit": "Modifier la répartition",
-      "hint": "Indiquez la part détenue par chaque membre. Chacun ne compte que sa part dans son patrimoine.",
+      "hint": "Indiquez la part que vous détenez. Le reste est à quelqu’un d’autre et n’entre pas dans votre patrimoine.",
       "total": "Total réparti",
       "overAllocated": "La somme dépasse 100 %.",
-      "unassigned": "{{percent}} ne sont attribués à aucun membre : cette part est considérée comme détenue hors de Balthazar et n'entre dans le patrimoine de personne.",
+      "unassigned": "{{percent}} est détenu hors de Balthazar : cette part n’entre pas dans le patrimoine.",
       "saveError": "Impossible d'enregistrer la répartition"
     },
     "adjustments": {
@@ -4601,22 +4510,18 @@
     }
   },
   "activation": {
-    "title": "Activez votre compte",
-    "subtitle": "Choisissez un mot de passe pour terminer la configuration de votre compte.",
-    "noticeTitle": "Accès aux données",
-    "noticeBody": "L'administrateur de cette instance Balthazar dispose d'un accès technique à toutes les données qui y sont stockées, y compris les coordonnées bancaires et les identifiants d'API. En activant votre compte, vous le reconnaissez.",
-    "acknowledge": "Je comprends et reconnais que l'administrateur a accès à toutes les données de cette instance.",
+    "title": "Nouveau mot de passe",
+    "subtitle": "Choisissez un nouveau mot de passe.",
     "password": "Mot de passe",
     "confirmPassword": "Confirmez le mot de passe",
-    "submit": "Activer le compte",
-    "successTitle": "Votre compte est activé",
+    "submit": "Enregistrer le mot de passe",
+    "successTitle": "Mot de passe enregistré",
     "successRedirect": "Balthazar vous emmène à la page de connexion.",
     "errors": {
-      "acknowledgeRequired": "Cochez cette case pour activer votre compte.",
       "passwordTooShort": "Le mot de passe doit contenir 8 caractères au moins.",
       "passwordMismatch": "Les deux mots de passe ne sont pas identiques.",
-      "invalidLink": "Ce lien d'activation n'est pas valide.",
-      "failed": "L'activation a échoué. Le lien a peut-être expiré : demandez-en un nouveau à l'administrateur."
+      "invalidLink": "Ce lien n’est pas valide.",
+      "failed": "Ce lien n’est plus valable. Relancez la récupération de l’administrateur."
     },
     "passwordHint": "8 caractères au moins.",
     "showPasswords": "Afficher les mots de passe",

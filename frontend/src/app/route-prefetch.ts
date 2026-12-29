@@ -6,7 +6,6 @@ type RouteLoader = () => Promise<unknown>
 const loadAccounts = () => import('@/pages/accounts/AccountsPage')
 const loadAnalysis = () => import('@/pages/analysis/AnalysisPage')
 const loadGoals = () => import('@/pages/goals/GoalsPage')
-const loadFamily = () => import('@/pages/family/FamilyDashboardPage')
 const loadSettings = () => import('@/pages/settings/SettingsPage')
 const loadSync = () => import('@/pages/sync/SyncPage')
 const loadAdmin = () => import('@/pages/admin/AdminPage')
@@ -30,7 +29,6 @@ const ROUTE_LOADERS: Record<string, readonly RouteLoader[]> = {
   '/budget/subscriptions': [pages.BudgetLayout.preload, pages.SubscriptionsPage.preload],
   '/budget/envelopes': [pages.BudgetLayout.preload, pages.EnvelopesPage.preload],
   '/budget/transactions': [pages.BudgetLayout.preload, pages.BudgetTransactionsPage.preload],
-  '/family': [loadFamily],
   '/settings': [loadSettings],
   '/sync': [loadSync],
   '/admin': [loadAdmin],

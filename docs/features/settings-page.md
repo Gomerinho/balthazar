@@ -13,7 +13,7 @@ former tabs had, so every link into Settings kept working.
 ## How it works
 
 `settings-sections.ts` holds the sections in reading order (Appearance, Profile, Security,
-Synchronisation, Budget, Applications, Space and system, then Members and access, Banks and
+Synchronisation, Budget, Applications, Space and system, then Access to the site, Banks and
 integrations, AI and categorisation, Diagnostics) and decides which this member may open:
 Applications waits for advanced mode, Administration for an administrator in advanced mode. The web
 app is always in advanced mode; the desktop app turns it on from Appearance.
@@ -35,7 +35,7 @@ password, no sessions to sign out): it is left out of the list, unless the membe
 administrator (the lock is set there) or advanced mode is on.
 
 `/admin` is kept as an address: `AdminPage` turns advanced mode on (a link there asked for the
-instance's settings), then redirects `?tab=members|integrations|ai|system` to the section each tab
+instance's settings), then redirects `?tab=access|integrations|ai|system` to the section each tab
 became (`system` is now Diagnostics), keeping the state that carries where Back returns to.
 
 Sections:
@@ -72,7 +72,7 @@ Sections:
   after it. « Nouvelle clé » is the page's one primary button. The key's secret dialog closes only
   through « Terminé » ([mcp-server.md](./mcp-server.md), [mcp-oauth-remote.md](./mcp-oauth-remote.md)).
 - **Budget**: the budget's preferences, rules and categories ([budget.md](./budget.md)).
-- **Space and system** (`SystemSection.tsx`): the household's sharing page, the deleted accounts
+- **Space and system** (`SystemSection.tsx`): the deleted accounts
   that can be restored ([account-restore.md](./account-restore.md)), the exports
   (`DataExportCard.tsx`: the member's data, and for an administrator outside demo mode the
   instance archive; [data-export.md](./data-export.md),
@@ -118,7 +118,7 @@ Sections:
 | The groups' layout from the list's width (`useWidthTier`) | The sidebar takes a different share of the window at each size | Viewport media queries |
 | Administration inside Settings | One place for every setting; an administrator finds the instance's beside their own | A separate `/admin` page reached from the account menu |
 | `/admin` kept as a redirect | Bookmarks, the account menu of older builds and links in notes keep working | Removing the route |
-| Administration's sections loaded apart (`lazyWithRetry`) | Most members never open them, and they bring the bank connector's, the AI's and the members' screens | Bundling them into the Settings chunk |
+| Administration's sections loaded apart (`lazyWithRetry`) | Most members never open them, and they bring the bank connector's, the AI's and the site's screens | Bundling them into the Settings chunk |
 
 ## Gotchas / Pitfalls
 

@@ -3,9 +3,7 @@ import { useParams, useNavigate } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { Banner } from '@astryxdesign/core/Banner'
 import { Button } from '@astryxdesign/core/Button'
-import { CheckboxInput } from '@astryxdesign/core/CheckboxInput'
 import { Link } from '@astryxdesign/core/Link'
-import { Text } from '@astryxdesign/core/Text'
 import { authApi } from '@/features/auth/api'
 import { formatApiError, getErrorStatus } from '@/lib/errors'
 import { FieldToggle, PasswordField } from '@/components/shared/AuthFields'
@@ -14,8 +12,8 @@ import { PublicCard, PublicPage } from '@/components/shared/PublicPage'
 const MIN_PASSWORD_LENGTH = 8
 
 /**
- * Where an invitation link leads: the new member acknowledges that the administrator can read
- * everything on the instance, then chooses a password.
+ * Where the link of the administrator recovery leads (docs/features/admin-recovery.md): choose a new
+ * password.
  */
 export function ActivationPage() {
   const { t } = useTranslation()
@@ -24,8 +22,7 @@ export function ActivationPage() {
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
   const [showPasswords, setShowPasswords] = useState(false)
-  const [acknowledged, setAcknowledged] = useState(false)
-  // Set by a press of Activate: the box and the password fields then say what is wrong under themselves.
+  // Set by a press of the button: the password fields then say what is wrong under themselves.
   const [submitted, setSubmitted] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
@@ -38,7 +35,7 @@ export function ActivationPage() {
     e.preventDefault()
     setError(null)
     setSubmitted(true)
-    if (!acknowledged || tooShort || mismatch) {
+    if (tooShort || mismatch) {
       // The focus goes to the first field that says what is wrong, once it has rendered.
       const form = e.currentTarget as HTMLFormElement
       requestAnimationFrame(() => form.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus())
@@ -52,7 +49,7 @@ export function ActivationPage() {
 
     setLoading(true)
     try {
-      await authApi.activate(token, password, true)
+      await authApi.activate(token, password)
       setSuccess(true)
       setTimeout(() => navigate('/login'), 2000)
     } catch (err: unknown) {
@@ -85,23 +82,6 @@ export function ActivationPage() {
   return (
     <PublicPage width={440}>
       <PublicCard title={t('activation.title')} subtitle={t('activation.subtitle')}>
-        <div className="flex flex-col gap-3">
-          <div className="flex flex-col gap-1">
-            <Text weight="medium">{t('activation.noticeTitle')}</Text>
-            <Text color="secondary">{t('activation.noticeBody')}</Text>
-          </div>
-          <CheckboxInput
-            label={t('activation.acknowledge')}
-            value={acknowledged}
-            onChange={setAcknowledged}
-            status={
-              submitted && !acknowledged
-                ? { type: 'error', message: t('activation.errors.acknowledgeRequired') }
-                : undefined
-            }
-          />
-        </div>
-
         <form noValidate onSubmit={handleSubmit} className="flex flex-col gap-5">
           <PasswordField
             label={t('activation.password')}

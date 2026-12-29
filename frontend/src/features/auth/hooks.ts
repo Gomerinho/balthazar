@@ -3,7 +3,6 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { authApi } from './api'
 import { useAuthStore } from '@/stores/auth-store'
-import { ANY_PROFILE } from '@/features/family/profile-switch'
 import { resetClientState } from '@/lib/reset-client-state'
 import { SESSION_PROBE_GC_TIME, SESSION_PROBE_KEY } from '@/lib/constants'
 import { getErrorStatus } from '@/lib/errors'
@@ -15,14 +14,13 @@ export const authKeys = {
 // The interactive login path lives in features/mfa/hooks.ts
 // (`useLoginWithRememberMe` / `useVerifyMfa`) because login is MFA-aware. This
 // file only owns logout; both crossings funnel through `resetClientState` so no
-// per-user cache or impersonation target survives the auth boundary.
+// per-user cache survives the auth boundary.
 export function useLogout() {
   const logout = useAuthStore((s) => s.logout)
   const queryClient = useQueryClient()
   const { t } = useTranslation()
   return useMutation({
     mutationFn: () => authApi.logout(),
-    meta: ANY_PROFILE,
     // onSuccess only (not onSettled): if the server call fails, the session cookies
     // are still valid server-side, so the client must NOT pretend to be logged out --
     // RequireAuth's session-probe would otherwise silently resurrect it moments later.

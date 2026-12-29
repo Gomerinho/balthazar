@@ -527,8 +527,7 @@ fn unexpected(source: &str, member_id: i64, error: &crate::db::Error) -> SourceS
 /// The requisition an OAuth callback belongs to: by state nonce, else (a state never stored by a
 /// pre-nonce install, or none) the latest CREATED requisition of the member without a nonce.
 ///
-/// A requisition resolved by `oauth_state` is accepted only if it belongs to `auth.member_id`
-/// or, when `auth.is_admin()`, to a managed (non-independent) profile.
+/// A requisition resolved by `oauth_state` is accepted only if it belongs to `auth.member_id`.
 async fn resolve_callback(
     state: &AppState,
     oauth_state: Option<&str>,
@@ -538,12 +537,12 @@ async fn resolve_callback(
     match oauth_state.filter(|s| !crate::ledger::sync_values::java_is_blank(s)) {
         Some(nonce) => {
             if let Some(req) = requisitions::find_by_oauth_state(&state.db, nonce).await? {
-                if can_complete_requisition(state, auth, req.member_id).await? {
+                if req.member_id == member_id {
                     return Ok(req);
                 }
                 tracing::warn!(
                     "Rejected Enable Banking OAuth callback: caller member {} is not authorized for requisition #{} (owner member {})",
-                    auth.user.member_id,
+                    member_id,
                     req.id,
                     req.member_id
                 );
@@ -566,24 +565,6 @@ async fn resolve_callback(
         .ok_or_else(|| {
             EbError::sync("Unknown or expired bank connection. Please initiate a new connection.")
         })
-}
-
-async fn can_complete_requisition(
-    state: &AppState,
-    auth: &crate::auth::Auth,
-    target_member_id: i64,
-) -> AppResult<bool> {
-    if target_member_id == auth.user.member_id || target_member_id == auth.member_id {
-        return Ok(true);
-    }
-    if !auth.is_admin() {
-        return Ok(false);
-    }
-    let independent = crate::auth::users::find_by_member_id(&state.db, target_member_id)
-        .await?
-        .as_ref()
-        .is_some_and(crate::auth::is_independent_user);
-    Ok(!independent)
 }
 
 /// A replayed callback refreshes the latest LINKED session of the same institution only.

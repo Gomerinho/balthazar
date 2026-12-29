@@ -1,5 +1,5 @@
 //! AuthController and SessionIssuer: password login with the MFA gate, MFA challenge, token
-//! refresh, logout, username and password changes, invitation activation.
+//! refresh, logout, username and password changes, the password reset of the administrator recovery.
 
 use std::sync::LazyLock;
 
@@ -603,15 +603,12 @@ pub async fn change_password(
 #[serde(rename_all = "camelCase")]
 pub struct ActivationRequest {
     password: Option<String>,
-    #[serde(default, deserialize_with = "null_as_false")]
-    acknowledged_warning: bool,
 }
 
 impl Validate for ActivationRequest {
     fn validate(&self, e: &mut Errors) {
         let p = self.password.as_deref();
         e.not_blank("password", p).size("password", p, 8, 128);
-        e.assert_true("acknowledgedWarning", self.acknowledged_warning);
     }
 }
 
@@ -635,17 +632,17 @@ pub async fn activate(
     Path(token): Path<String>,
     Json(req): Json<ActivationRequest>,
 ) -> AppResult<Response> {
+    // Only the administrator recovery hands out these links: a token left from a former member
+    // invitation opens nothing.
     let user = users::find_by_activation_token(&state.db, &token)
         .await?
+        .filter(|u| u.role == Role::Admin)
         .ok_or(AppError::BadCredentials)?;
     if user
         .activation_token_expires
         .is_some_and(|e| e < state.clock.now())
     {
         return Ok(plain_error("Activation token has expired"));
-    }
-    if !req.acknowledged_warning {
-        return Ok(plain_error("You must acknowledge the data access warning"));
     }
     let hash = password::hash(&req.password.unwrap_or_default()).await?;
     let ctx = AuditContext {
@@ -678,7 +675,10 @@ pub async fn complete_invitation(
     ctx: &AuditContext<'_>,
 ) -> AppResult<Invitation> {
     let mut tx = state.db.begin().await?;
-    let Some(user) = users::find_by_activation_token(&mut tx, token).await? else {
+    let Some(user) = users::find_by_activation_token(&mut tx, token)
+        .await?
+        .filter(|u| u.role == Role::Admin)
+    else {
         return Ok(Invitation::Unknown);
     };
     if user
@@ -704,15 +704,13 @@ pub async fn complete_invitation(
     .execute(&mut tx)
     .await?;
     tx.commit().await?;
-    if user.role == Role::Admin {
-        audit::record(
-            state,
-            "admin.recovery.completed",
-            Some(&user.username),
-            ctx,
-            None,
-        )
-        .await;
-    }
+    audit::record(
+        state,
+        "admin.recovery.completed",
+        Some(&user.username),
+        ctx,
+        None,
+    )
+    .await;
     Ok(Invitation::Activated)
 }

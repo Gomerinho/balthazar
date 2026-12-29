@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 use super::jdecimal;
 use super::validation::{Check, ValidJson, ValidateAt};
 use crate::AppState;
-use crate::auth::{Auth, Role};
+use crate::auth::Auth;
 use crate::db;
 use crate::error::{AppError, AppResult};
 use crate::http::json::Path;
@@ -177,7 +177,9 @@ pub async fn replace_ownership(
             )
         })
         .collect();
-    if !shares.is_empty() && auth.role() != Some(Role::Admin) {
+    if !shares.is_empty() {
+        // A split is between the owner and the holders already recorded: whoever else holds a part
+        // is outside Picsou and is what the split leaves unassigned.
         let mut allowed: HashSet<i64> = access::ownerships_of_account(&mut tx, id)
             .await?
             .into_iter()
@@ -189,7 +191,7 @@ pub async fn replace_ownership(
             .any(|(member_id, _)| !allowed.contains(member_id))
         {
             return Err(AppError::Forbidden(
-                "Only an administrator can add a new member to an ownership split".to_owned(),
+                "A new member cannot be added to an ownership split".to_owned(),
             ));
         }
     }

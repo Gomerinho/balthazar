@@ -14,7 +14,6 @@ import { PrivacyToggle } from './PrivacyToggle'
 import { RouterLink } from './RouterLink'
 import { DegradedModeBanner } from '@/components/shared/DegradedModeBanner'
 import { InstanceStatusDialog } from '@/components/shared/InstanceStatusDialog'
-import { useProfileStore } from '@/stores/profile-store'
 
 /**
  * The app frame: Astryx's AppShell with the menu at the side from 1024 px. Below that, a top bar
@@ -28,7 +27,6 @@ import { useProfileStore } from '@/stores/profile-store'
 export function AppLayout() {
   const { t } = useTranslation()
   const [menuOpen, setMenuOpen] = useState(false)
-  const activeMemberId = useProfileStore((s) => s.activeMemberId)
   // AppShell's own switch point (`breakpoint: 'lg'`): the top bar exists only without the menu.
   const compact = useMediaQuery('(width < 1024px)')
   useHideAmountsShortcut()
@@ -68,9 +66,7 @@ export function AppLayout() {
             AppShell does around the top bar: a phone held sideways keeps the page clear of its
             camera cutout and in line with the logo. */}
         <div className="relative mx-auto flex min-h-full w-full max-w-7xl flex-col pt-4 pr-[calc(1rem+env(safe-area-inset-right))] pb-[calc(5rem+env(safe-area-inset-bottom))] pl-[calc(1rem+env(safe-area-inset-left))] md:pr-[calc(1.5rem+env(safe-area-inset-right))] md:pl-[calc(1.5rem+env(safe-area-inset-left))] lg:px-8 lg:pt-6 lg:pb-8">
-          {/* Another profile gets a page of its own: a draft, or the figures a list keeps while it
-              loads the next ones, belong to the member they were read for. */}
-          <Outlet key={activeMemberId ?? 'own'} />
+          <Outlet />
         </div>
       </AppShell>
       <MobileBottomNav menuOpen={menuOpen} onOpenMenu={() => setMenuOpen(true)} />

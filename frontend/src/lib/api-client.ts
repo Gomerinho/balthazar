@@ -1,8 +1,6 @@
 import axios, { type InternalAxiosRequestConfig } from 'axios'
 import { useAuthStore } from '@/stores/auth-store'
 import { useConnectivityStore } from '@/stores/connectivity-store'
-import { useProfileStore } from '@/stores/profile-store'
-import { managedMemberId } from '@/lib/managed-member'
 import { getErrorCode } from '@/lib/errors'
 
 declare module 'axios' {
@@ -15,35 +13,6 @@ export const api = axios.create({
   baseURL: '/api',
   withCredentials: true,
   headers: { 'Content-Type': 'application/json' },
-})
-
-let onImpersonationReset: (() => void) | undefined
-
-export function registerImpersonationResetHandler(handler: () => void): () => void {
-  onImpersonationReset = handler
-  return () => {
-    if (onImpersonationReset === handler) onImpersonationReset = undefined
-  }
-}
-
-// Admin-level instance endpoints operate on the instance itself, never inside an impersonated
-// managed profile. Sending `?memberId=` to them would break member listing/recovery or admin
-// actions if the impersonated profile was just deleted or activated.
-const ADMIN_INSTANCE_PATH = /^\/?(?:family\/members|admin)(?:$|[/?#])/
-
-// Add memberId to requests when an admin is viewing a managed profile.
-// Only admins may impersonate (the backend ignores the override for non-admins and
-// rejects it for activated members), so gating on role here keeps a stale persisted
-// activeMemberId from ever affecting a regular member's requests.
-api.interceptors.request.use((config) => {
-  // Sent again after a token refresh: it stays with the member it was first sent for, whatever
-  // profile is shown by now.
-  if ((config as { _retry?: boolean })._retry) return config
-  const memberId = managedMemberId()
-  if (memberId !== null && !ADMIN_INSTANCE_PATH.test(config.url ?? '')) {
-    config.params = { ...config.params, memberId }
-  }
-  return config
 })
 
 interface RefreshSubscriber {
@@ -120,32 +89,15 @@ api.interceptors.response.use(
       useConnectivityStore.getState().setConnected(false)
     }
 
-    // Error pages render the app shell, whose own queries (members,
-    // instance status) can fail too. Redirecting from there would reload the
+    // Error pages render the app shell, whose own queries (instance
+    // status) can fail too. Redirecting from there would reload the
     // error page and refire those queries forever.
     const onErrorPage = window.location.pathname.startsWith('/error/')
 
     // 403: Forbidden
-    if (error.response?.status === 403) {
-      const { activeMemberId } = useProfileStore.getState()
-      const sentMemberId = (error.config?.params as Record<string, unknown> | undefined)?.memberId
-      // If a stale impersonation target (deleted or newly activated member) caused the 403,
-      // drop impersonation immediately and never fall through to /error/403 (including for any
-      // sibling in-flight impersonated requests that arrive after the first one reset the store).
-      if (sentMemberId != null) {
-        if (activeMemberId === sentMemberId) {
-          useProfileStore.getState().reset()
-          onImpersonationReset?.()
-          if (error.config?.method === 'get' && !onErrorPage) {
-            window.location.href = '/'
-          }
-        }
-        return Promise.reject(error)
-      }
-      if (error.config?.method === 'get' && !onErrorPage) {
-        window.location.href = '/error/403'
-        return Promise.reject(error)
-      }
+    if (error.response?.status === 403 && error.config?.method === 'get' && !onErrorPage) {
+      window.location.href = '/error/403'
+      return Promise.reject(error)
     }
 
     // 503 setup-required: the backend's SetupFilter signals that the
@@ -204,7 +156,7 @@ api.interceptors.response.use(
         // Refresh failed: the session is dead. Clear the JS-side auth flag
         // (sessionStorage) before redirecting, otherwise PublicOnly on /login
         // sees `isAuthenticated=true` and bounces back to "/", which fires
-        // /family/members → 401 → refresh → 401 → redirect → … infinite loop.
+        // queries → 401 → refresh → 401 → redirect → … infinite loop.
         try {
           useAuthStore.getState().logout()
           if (window.location.pathname !== '/login') {

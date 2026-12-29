@@ -40,7 +40,6 @@ pub struct AppUser {
     pub activation_token_expires: Option<DateTime<Utc>>,
     pub member_id: i64,
     pub display_name: String,
-    pub managed: bool,
 }
 
 #[derive(DbFromRow)]
@@ -54,7 +53,6 @@ struct Row {
     activation_token_expires: Option<DateTime<Utc>>,
     member_id: i64,
     display_name: String,
-    is_managed: bool,
 }
 
 impl From<Row> for AppUser {
@@ -69,14 +67,13 @@ impl From<Row> for AppUser {
             activation_token_expires: r.activation_token_expires,
             member_id: r.member_id,
             display_name: r.display_name,
-            managed: r.is_managed,
         }
     }
 }
 
 const SELECT: &str = "SELECT u.id, u.username, u.password_hash, u.role, u.is_activated, \
-    u.token_version, u.activation_token_expires, u.member_id, m.display_name, \
-    m.is_managed FROM app_user u JOIN family_member m ON m.id = u.member_id";
+    u.token_version, u.activation_token_expires, u.member_id, m.display_name \
+    FROM app_user u JOIN family_member m ON m.id = u.member_id";
 
 pub async fn find_by_id<'e>(
     db: impl DbExec<'e>,
@@ -97,18 +94,6 @@ pub async fn find_by_username<'e>(
     let sql = format!("{SELECT} WHERE u.username = ?1");
     Ok(crate::db::query_as::<Row>(&sql)
         .bind(username)
-        .fetch_optional(db)
-        .await?
-        .map(Into::into))
-}
-
-pub async fn find_by_member_id<'e>(
-    db: impl DbExec<'e>,
-    member_id: i64,
-) -> Result<Option<AppUser>, crate::db::Error> {
-    let sql = format!("{SELECT} WHERE u.member_id = ?1");
-    Ok(crate::db::query_as::<Row>(&sql)
-        .bind(member_id)
         .fetch_optional(db)
         .await?
         .map(Into::into))

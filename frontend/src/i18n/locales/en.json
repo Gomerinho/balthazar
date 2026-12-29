@@ -46,17 +46,12 @@
     "goals": "Goals",
     "budget": "Budget",
     "settings": "Settings",
-    "family": "Family",
     "account": "My account",
-    "managedProfile": "Managed profile",
-    "switchProfile": "Switch profile",
-    "unknownProfile": "Unknown profile",
     "admin": "Administration",
     "analysis": "Analysis",
     "hideAmounts": "Hide amounts",
     "showAmounts": "Show amounts",
     "main": "Navigation",
-    "household": "Household",
     "more": "More",
     "tabBar": "Main navigation",
     "privacyShortcut": "Alt+Shift+H",
@@ -1818,7 +1813,7 @@
       "deleteConfirm": "Remove this bank connection?",
       "callbackCompleting": "Fetching accounts…",
       "callbackError": "Sync error",
-      "noAccountsError": "Enable Banking authorized the connection but shared no accounts. In restricted mode, Enable Banking only returns accounts linked in the Enable Banking Control Panel to the application configured for this Balthazar instance (a separate Enable Banking account will not work, and syncing other members' personal accounts requires lifting the restriction with Enable Banking). Link eligible accounts there, then reconnect. This can also happen if no account was selected on the bank's consent screen.",
+      "noAccountsError": "Enable Banking authorized the connection but shared no accounts. In restricted mode, Enable Banking only returns accounts linked in the Enable Banking Control Panel to the application configured for this Balthazar instance (a separate Enable Banking account will not work, and syncing another person's accounts requires lifting the restriction with Enable Banking). Link eligible accounts there, then reconnect. This can also happen if no account was selected on the bank's consent screen.",
       "restrictedModeNote": "In restricted mode, only accounts linked in the Enable Banking Control Panel to the application configured by the Balthazar administrator are accessible here.",
       "initiateError": "Connection failed",
       "psd2ScopeNote": "Enable Banking syncs current accounts, and savings accounts when your bank shares them. For PEA and life insurance: use Trade Republic, Boursobank, Finary, or add them manually.",
@@ -3119,8 +3114,6 @@
       }
     },
     "version": "Version",
-    "family": "Sharing with the household",
-    "familyDescription": "What the other members see of your accounts and goals.",
     "mfaStatus": "Two-factor authentication",
     "mfaEnabled": "Enabled",
     "mfaDisabled": "Disabled",
@@ -3338,10 +3331,6 @@
         "label": "Prices",
         "desc": "Look up asset prices"
       },
-      "family_read": {
-        "label": "Family",
-        "desc": "View the shared family dashboard"
-      },
       "analysis_read": {
         "label": "Wealth analysis",
         "desc": "View allocation, diversification, projections and property summary"
@@ -3533,7 +3522,7 @@
       "readyDetail": "Your banks can be searched and synced.",
       "incomplete": "Setup to finish",
       "incompleteDetail": "Searching for banks and syncing wait for the steps below.",
-      "restrictedModeNote": "Activated with \"Activate by linking accounts\", the application reads only the accounts linked in your Enable Banking Control Panel. Another member's personal accounts need this restriction lifted with Enable Banking.",
+      "restrictedModeNote": "Activated with \"Activate by linking accounts\", the application reads only the accounts linked in your Enable Banking Control Panel. Another person's accounts need this restriction lifted with Enable Banking.",
       "app": {
         "title": "The Enable Banking application",
         "description": "Create it in the Enable Banking Control Panel in Production mode, with the return address below, then activate it with \"Activate by linking accounts\" by linking your own accounts.",
@@ -3568,42 +3557,6 @@
         "download": "Download the file",
         "pasteEmpty": "Paste the private key first."
       }
-    },
-    "members": {
-      "title": "Members",
-      "add": "Add a member",
-      "addDescription": "Each member has their own accounts and goals.",
-      "displayName": "Name",
-      "accessLabel": "Access to Balthazar",
-      "accessLogin": "With their own access",
-      "accessLoginHint": "Balthazar creates an activation link to pass on, where a password is chosen.",
-      "accessManaged": "Profile managed by you",
-      "accessManagedHint": "No login: you keep their accounts from your session. They can be given access later.",
-      "you": "(you)",
-      "statusAdmin": "Administrator",
-      "statusActive": "Active access",
-      "statusPending": "Activation pending",
-      "statusManaged": "Managed profile",
-      "loginLabel": "Login",
-      "mfaOn": "Two-factor authentication on",
-      "pendingHint": "Their activation link has not been used yet.",
-      "managedHint": "No access to Balthazar: you manage their accounts.",
-      "createLogin": "Create access",
-      "regenerateLink": "New activation link",
-      "resetPassword": "Reset password",
-      "resetMfa": "Turn off two-factor authentication",
-      "resetMfaConfirmTitle": "Turn off two-factor authentication for {{name}}?",
-      "resetMfaConfirmDesc": "Their recovery codes will be revoked and all their devices signed out. Only do this if their authenticator app is lost and they have no recovery code left.",
-      "delete": "Delete",
-      "deleteConfirmTitle": "Delete {{name}}?",
-      "deleteConfirmDesc": "Their accounts, goals, syncs and access will be deleted. This cannot be undone.",
-      "activationTitle": "Activation link for {{name}}",
-      "activationHint": "Send this link to {{name}}, who will choose a password there. It stays valid for 7 days.",
-      "resetTitle": "Reset link for {{name}}",
-      "resetHint": "Send this link to {{name}}, who will choose a new password there. It stays valid for 7 days.",
-      "copyLink": "Copy the link",
-      "noMembers": "No members",
-      "nameRequired": "Enter their name."
     },
     "aiActivity": {
       "title": "Request log",
@@ -3642,7 +3595,7 @@
       "later": "Later"
     },
     "tabs": {
-      "members": "Members & Access",
+      "access": "Site access",
       "integrations": "Banks & Integrations",
       "ai": "AI & Categorization",
       "system": "Diagnostics"
@@ -3696,50 +3649,6 @@
     "serverErrorTitle": "Balthazar couldn't answer",
     "serverErrorCode": "Error code: {{code}}."
   },
-  "family": {
-    "actionLostOnSwitch": "An action started before the profile change did not go through.",
-    "dashboard": {
-      "title": "Family",
-      "sharedNetWorth": "Shared net worth",
-      "sharedAccounts": "Shared accounts",
-      "noSharedAccounts": "Each member chooses the accounts they share, under Manage sharing.",
-      "sharedGoals": "Shared goals",
-      "noSharedGoals": "Each member chooses the goals they share, under Manage sharing.",
-      "contributions": "Who put in how much",
-      "manageSharing": "Manage sharing",
-      "error": "The household view could not be loaded.",
-      "netWorthHint_one": "The sum of the account the household's members share.",
-      "netWorthHint_other": "The sum of the {{count}} accounts the household's members share.",
-      "netWorthEmpty": "No account is shared in the household yet.",
-      "goalOwner": "{{name}}'s goal",
-      "goalOf": "of {{target}}",
-      "goalProgress": "Progress of {{name}}"
-    },
-    "settings": {
-      "title": "Sharing with the household",
-      "membersTitle": "Household members",
-      "membersHint": "Adding a member, creating their access or removing them happens in Members & Access.",
-      "membersOpen": "Open Members & Access",
-      "accountsTitle": "Your accounts",
-      "goalsTitle": "Your goals",
-      "accountsShareLabel": "Sharing your accounts",
-      "goalsShareLabel": "Sharing your goals",
-      "shareNone": "Private",
-      "shareAll": "Share all",
-      "shareManual": "Choose",
-      "accountsNone": "Only you see your accounts.",
-      "accountsAll": "The other members see all your accounts, including the ones you add later, except hidden accounts.",
-      "accountsManual": "The other members see the accounts ticked below.",
-      "goalsNone": "Only you see your goals.",
-      "goalsAll": "The other members see all your goals, including the ones you create later.",
-      "goalsManual": "The other members see the goals ticked below.",
-      "accountsEmpty": "No account to share yet.",
-      "goalsEmpty": "No goal to share yet.",
-      "saved": "Sharing saved.",
-      "saveFailed": "Sharing could not be saved.",
-      "memberAdmin": "Administrator"
-    }
-  },
   "setup": {
     "a11y": {
       "skipToContent": "Skip to main content"
@@ -3764,7 +3673,7 @@
     },
     "admin": {
       "title": "Create your admin account",
-      "subtitle": "This is the first and only required account on Balthazar. You can invite others from Settings later.",
+      "subtitle": "Create the main account to manage your space.",
       "username": "Username",
       "usernameHint": "At least 3 characters: letters, digits, dots, dashes.",
       "password": "Password",
@@ -4403,10 +4312,10 @@
     "ownership": {
       "title": "Ownership split",
       "edit": "Edit the split",
-      "hint": "Set each member's share. Everyone counts only their own part in their net worth.",
+      "hint": "Set the share you own. The rest belongs to someone else and does not count in your net worth.",
       "total": "Total assigned",
       "overAllocated": "The shares add up to more than 100%.",
-      "unassigned": "{{percent}} is assigned to nobody: that part is held outside Balthazar and counts towards no one's net worth.",
+      "unassigned": "{{percent}} is held outside Balthazar: that part does not count in net worth.",
       "saveError": "Could not save the ownership split"
     },
     "adjustments": {
@@ -4601,22 +4510,18 @@
     }
   },
   "activation": {
-    "title": "Activate your account",
-    "subtitle": "Choose a password to complete your account setup.",
-    "noticeTitle": "Data access notice",
-    "noticeBody": "The administrator of this Balthazar instance has technical access to all data stored here, including bank account details and API credentials. By activating your account, you acknowledge this.",
-    "acknowledge": "I understand and acknowledge that the admin has access to all data on this instance.",
+    "title": "New password",
+    "subtitle": "Choose a new password.",
     "password": "Password",
     "confirmPassword": "Confirm the password",
-    "submit": "Activate account",
-    "successTitle": "Your account is active",
+    "submit": "Save password",
+    "successTitle": "Password saved",
     "successRedirect": "Balthazar is taking you to the sign-in page.",
     "errors": {
-      "acknowledgeRequired": "Tick this box to activate your account.",
       "passwordTooShort": "The password needs at least 8 characters.",
       "passwordMismatch": "The two passwords don't match.",
-      "invalidLink": "This activation link isn't valid.",
-      "failed": "Activation failed. The link may have expired: ask the administrator for a new one."
+      "invalidLink": "This link isn’t valid.",
+      "failed": "This link no longer works. Run the administrator recovery again."
     },
     "passwordHint": "At least 8 characters.",
     "showPasswords": "Show the passwords",
