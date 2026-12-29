@@ -48,9 +48,9 @@
 
 1. **Finir l'interface.** Il reste un dialogue Radix (la connexion à distance d'AMEX et Revolut), à remplacer avec
    un vrai compte sous la main.
-2. **Découper la crate**, seulement si l'attente gêne encore. Un seul bloc fixe le temps de compilation. Les modules
-   sont rangés en couches sans boucle, que `make check` vérifie ([ARCHITECTURE.md](ARCHITECTURE.md#layers)). Il reste à
-   retirer `AppState` des couches qui le nomment encore.
+2. **Accélérer `cargo build` en dev** : `codegen-units = 4096` pour `picsou`. À l'essai, 10 à 17 s au lieu de 19 à
+   24 après une modification. Il reste à l'écrire dans `Cargo.toml`
+   ([mesures](decisions/2026-12-26-fast-local-builds.md#second-update-of-2026-12-29-the-crate-is-not-split)).
 3. **Réduire Python.** D'abord un vérificateur de types, puis passer en Rust les banques qui n'ont plus besoin
    d'un navigateur. Chaque passage se vérifie avec un vrai compte, une banque à la fois.
 4. **Alléger ce qui sert un foyer** (membres, partage, invitations), si l'usage reste individuel.
@@ -59,6 +59,8 @@
 
 ## Gardé après examen
 
+- **Une seule crate pour le backend** : la découper ferait gagner quelques secondes, dans les couches hautes seulement.
+  À revoir si, ce réglage fait, un `cargo build` après une modification dépasse 30 s ou Clippy 20 s.
 - **React Router, Axios, react-hook-form et Zod** : à jour et sans défaut gênant. Les deux derniers servent dans peu
   de fichiers et partiront s'ils n'en gagnent pas.
 - **Serveur MCP et OAuth2** : prévus pour connecter un assistant.
