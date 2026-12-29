@@ -45,9 +45,9 @@ use crate::clock::AppClock;
 use crate::config::Config;
 use crate::error::AppResult;
 use crate::http::json::Path;
+use crate::http::params::{self, Query};
 use crate::ledger::prices::{PriceRead, price_history};
 use crate::routes::Routes;
-use crate::wealth::params::{self, Query};
 
 /// A backfill can start on a member's first trade. Send a month boundary to price
 /// providers and filter their response locally to the exact dates the ledger needs.
@@ -277,7 +277,7 @@ async fn price_history_of(
     .unwrap_or(to);
     let key = crate::ledger::sync_values::java_trim(&ticker).to_uppercase();
     let mut conn = state.db.pool_handle();
-    let followed = crate::accounts::price_alias::followed_for_chart(
+    let followed = crate::ledger::price_alias::followed_for_chart(
         &mut conn,
         auth.member_id,
         &key,
@@ -337,7 +337,7 @@ async fn intraday(
     let key = crate::ledger::sync_values::java_trim(&ticker).to_uppercase();
     // Resolved first, whatever the series: the account check must not depend on the market.
     let mut conn = state.db.pool_handle();
-    let followed = crate::accounts::price_alias::followed_for_chart(
+    let followed = crate::ledger::price_alias::followed_for_chart(
         &mut conn,
         auth.member_id,
         &key,

@@ -230,7 +230,7 @@ async fn line_prices(
     if runs.is_empty() {
         return Ok(HashMap::new());
     }
-    let aliases = crate::accounts::price_alias::aliases_of(&mut *conn, member_id).await?;
+    let aliases = crate::ledger::price_alias::aliases_of(&mut *conn, member_id).await?;
     let keys_of = |line: &str| -> Vec<String> {
         let mut keys: Vec<String> = spellings.get(line).into_iter().flatten().cloned().collect();
         keys.extend(aliases.get(line).cloned());

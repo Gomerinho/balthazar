@@ -1207,7 +1207,7 @@ async fn backfill_trade_prices(state: &AppState, history: &TradeHistory, member_
     }
     // A line that follows another instrument's price (#1034) needs that instrument's history from
     // the line's first trade, or the replay drops every day before it.
-    match crate::accounts::price_alias::aliases_of(&mut conn, member_id).await {
+    match crate::ledger::price_alias::aliases_of(&mut conn, member_id).await {
         Ok(aliases) => {
             let followed: Vec<(String, NaiveDate)> = first
                 .iter()

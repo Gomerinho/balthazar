@@ -1208,7 +1208,7 @@ async fn securities(
         .collect();
     // A line may follow another instrument's price (price aliases, #1034): its days without a
     // price of their own take the target's.
-    let aliases = crate::accounts::price_alias::aliases_of(&mut *conn, account.member_id).await?;
+    let aliases = crate::ledger::price_alias::aliases_of(&mut *conn, account.member_id).await?;
     let followed: Vec<(String, String)> = tickers
         .iter()
         .filter_map(|t| {

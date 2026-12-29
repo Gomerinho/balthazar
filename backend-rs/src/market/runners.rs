@@ -113,7 +113,7 @@ pub async fn price_backfill(state: &AppState) -> AppResult<usize> {
     // The instruments price aliases follow (#1034): their history draws the lines that follow
     // them, so it is fetched like a held line's.
     let mut other = other;
-    for target in crate::accounts::price_alias::all_targets(&state.db).await? {
+    for target in crate::ledger::price_alias::all_targets(&state.db).await? {
         if crate::ledger::instrument::is_isin(&target) {
             isins.insert(target);
         } else if !crypto.contains(&target) {

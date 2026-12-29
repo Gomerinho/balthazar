@@ -188,7 +188,7 @@ async fn holding_lines(
     for account in investment.values() {
         if let Entry::Vacant(slot) = aliases.entry(account.member_id) {
             slot.insert(
-                crate::accounts::price_alias::aliases_of(&mut *conn, account.member_id).await?,
+                crate::ledger::price_alias::aliases_of(&mut *conn, account.member_id).await?,
             );
         }
     }

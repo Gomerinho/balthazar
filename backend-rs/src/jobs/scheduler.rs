@@ -316,7 +316,7 @@ pub async fn refresh_dividend_history_pass(state: &AppState) -> AppResult<usize>
     // A crypto pseudo-ISIN pays no dividend. A symbol is kept even when a coin shares it: the
     // registry knows symbols, not which security a line follows.
     tickers.extend(
-        crate::accounts::price_alias::all_targets(&state.db)
+        crate::ledger::price_alias::all_targets(&state.db)
             .await?
             .into_iter()
             .filter(|t| !crate::market::openfigi::is_tr_crypto_isin(t)),
