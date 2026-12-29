@@ -6,7 +6,8 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
-use crate::db::DbHandle;
+use crate::clock::AppClock;
+use crate::db::{Db, DbHandle};
 use chrono::{DateTime, Days, NaiveDate, Utc};
 use chrono_tz::Tz;
 use http::StatusCode;
@@ -21,13 +22,20 @@ use super::price_basis::{self, Basis};
 use super::prices::{PriceNeeds, PriceRead};
 use super::snapshots::{self, NewSnapshot};
 use super::transactions;
-use crate::AppState;
 use crate::error::{AppError, AppResult};
 
 mod drawn;
 mod gaps;
 pub use drawn::correct_drawn_history;
 pub use gaps::{UnpricedLine, unpriced_lines};
+
+/// What the rebuilds that open their own transaction use: [`super::Ledger::reconstructor`].
+#[derive(Clone, Copy)]
+pub struct Reconstructor<'a> {
+    pub db: &'a Db,
+    pub clock: &'a AppClock,
+    pub prices: &'a dyn PriceRead,
+}
 
 /// Rebuilds the holes of one account's history inside the caller's transaction: a failed
 /// reconstruction rolls back with the import. `balance_as_of_eur` is the balance recorded at
@@ -417,16 +425,16 @@ pub async fn reconstruct_trades(
 /// ([`persist_replacing`]): the bank's own daily balances and MANUAL rows stay as they were.
 /// Each account runs in its own savepoint. Returns how many snapshots were written.
 pub async fn rebuild_securities_history(
-    state: &AppState,
+    ctx: Reconstructor<'_>,
     member_id: i64,
     ticker: &str,
 ) -> AppResult<usize> {
-    let today = state.clock.today();
-    let now = state.clock.now();
+    let today = ctx.clock.today();
+    let now = ctx.clock.now();
     let needs =
-        super::valuation::currency_needs_of_member(&mut state.db.pool_handle(), member_id).await?;
-    let prices = FrozenRates::resolve(state, &needs).await;
-    let mut tx = state.db.begin().await?;
+        super::valuation::currency_needs_of_member(&mut ctx.db.pool_handle(), member_id).await?;
+    let prices = FrozenRates::resolve(ctx, &needs).await;
+    let mut tx = ctx.db.begin().await?;
     super::members::find_or_throw(&mut tx.as_handle(), member_id).await?;
     let list = super::accounts::find_all_by_member(&mut tx.as_handle(), member_id).await?;
     let mut total = 0usize;
@@ -468,7 +476,7 @@ pub async fn rebuild_securities_history(
                 &prices,
                 &ledger,
                 anchor.date,
-                state.clock.zone(),
+                ctx.clock.zone(),
                 &cash_by_day,
                 &HashMap::new(),
                 Purpose::Redraw,
@@ -480,7 +488,7 @@ pub async fn rebuild_securities_history(
                 &replay,
                 anchor.date,
                 now,
-                state.clock.zone(),
+                ctx.clock.zone(),
                 true,
             )
             .await
@@ -588,18 +596,14 @@ struct FrozenRates {
 
 impl FrozenRates {
     /// Asks the providers for every rate of `needs`: call it before the transaction opens.
-    async fn resolve(state: &AppState, needs: &PriceNeeds) -> Self {
-        state
-            .ledger
-            .prices
-            .prefetch(needs, state.clock.today())
-            .await;
+    async fn resolve(ctx: Reconstructor<'_>, needs: &PriceNeeds) -> Self {
+        ctx.prices.prefetch(needs, ctx.clock.today()).await;
         let mut rates = HashMap::new();
         for currency in needs.currencies() {
             let trimmed = currency.trim();
             rates.insert(
                 trimmed.to_uppercase(),
-                state.ledger.prices.fx_rate_eur(trimmed).await,
+                ctx.prices.fx_rate_eur(trimmed).await,
             );
         }
         Self { rates }
@@ -644,11 +648,11 @@ fn is_reconstructable_account(account: &Account) -> bool {
 /// [`reconstruct_member_accounts`]: one savepoint per account, FX rates frozen before the transaction opens. A failure is logged by the callers and
 /// never fails the sync. Returns how many snapshots were created.
 pub async fn reconstruct_accounts(
-    state: &AppState,
+    ctx: Reconstructor<'_>,
     member_id: i64,
     account_ids: &[i64],
 ) -> AppResult<usize> {
-    reconstruct_accounts_with_cash(state, member_id, account_ids, &HashMap::new()).await
+    reconstruct_accounts_with_cash(ctx, member_id, account_ids, &HashMap::new()).await
 }
 
 /// [`reconstruct_accounts`] for a provider that gives the cash of a securities account day by day.
@@ -657,7 +661,7 @@ pub async fn reconstruct_accounts(
 /// drawn are corrected ([`draw_with_cash`]) and the holes are filled. An account whose cash is
 /// known but was not read this time is left alone: its holes would be drawn with an outdated cash.
 pub async fn reconstruct_accounts_with_cash(
-    state: &AppState,
+    ctx: Reconstructor<'_>,
     member_id: i64,
     account_ids: &[i64],
     read: &HashMap<i64, Option<CashByDay>>,
@@ -665,7 +669,7 @@ pub async fn reconstruct_accounts_with_cash(
     if account_ids.is_empty() {
         return Ok(0);
     }
-    sweep(state, member_id, Some(account_ids), read).await
+    sweep(ctx, member_id, Some(account_ids), read).await
 }
 
 /// Whether the once-per-cycle member sweep covers this account — an affirmative allow-list,
@@ -697,8 +701,11 @@ fn kept_by_member_sweep(account: &Account, explicit_ids: bool) -> bool {
 /// served from a frozen in-memory view, so no provider is awaited while the transaction is held.
 /// A failure is logged by the callers and never fails the sync. Returns how many snapshots were
 /// created. Which accounts are eligible is decided by [`kept_by_member_sweep`].
-pub async fn reconstruct_member_accounts(state: &AppState, member_id: i64) -> AppResult<usize> {
-    sweep(state, member_id, None, &HashMap::new()).await
+pub async fn reconstruct_member_accounts(
+    ctx: Reconstructor<'_>,
+    member_id: i64,
+) -> AppResult<usize> {
+    sweep(ctx, member_id, None, &HashMap::new()).await
 }
 
 /// Rebuilds the history holes of the accounts one bank's job wrote for `member_id`, after that
@@ -707,7 +714,7 @@ pub async fn reconstruct_member_accounts(state: &AppState, member_id: i64) -> Ap
 /// same platform, e.g. Hello bank! under `bnp_`), never the user-editable `provider` label. Same
 /// transaction discipline as [`reconstruct_member_accounts`].
 pub async fn reconstruct_provider_accounts(
-    state: &AppState,
+    ctx: Reconstructor<'_>,
     member_id: i64,
     id_prefix: &str,
 ) -> AppResult<usize> {
@@ -721,25 +728,25 @@ pub async fn reconstruct_provider_accounts(
     ))
     .bind(member_id)
     .bind(id_prefix)
-    .fetch_all(&mut state.db.pool_handle())
+    .fetch_all(&mut ctx.db.pool_handle())
     .await?;
-    reconstruct_accounts(state, member_id, &ids).await
+    reconstruct_accounts(ctx, member_id, &ids).await
 }
 
 async fn sweep(
-    state: &AppState,
+    ctx: Reconstructor<'_>,
     member_id: i64,
     account_ids: Option<&[i64]>,
     read: &HashMap<i64, Option<CashByDay>>,
 ) -> AppResult<usize> {
-    let today = state.clock.today();
-    let now = state.clock.now();
-    let zone = state.clock.zone();
+    let today = ctx.clock.today();
+    let now = ctx.clock.now();
+    let zone = ctx.clock.zone();
     // Resolve only the currencies of live, synced target accounts (and their synced rows) before
     // opening the write transaction.
-    let needs = currency_needs(&mut state.db.pool_handle(), member_id, account_ids).await?;
-    let prices = FrozenRates::resolve(state, &needs).await;
-    let mut tx = state.db.begin().await?;
+    let needs = currency_needs(&mut ctx.db.pool_handle(), member_id, account_ids).await?;
+    let prices = FrozenRates::resolve(ctx, &needs).await;
+    let mut tx = ctx.db.begin().await?;
     super::members::find_or_throw(&mut tx.as_handle(), member_id).await?;
     let list = match account_ids {
         Some(ids) => {

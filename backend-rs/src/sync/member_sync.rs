@@ -119,7 +119,12 @@ async fn after_import(
     if !results.iter().any(|r| r.status == SyncStatus::Synced) {
         return;
     }
-    if let Err(e) = reconstruct::reconstruct_member_accounts(state, member_id).await {
+    if let Err(e) = reconstruct::reconstruct_member_accounts(
+        state.ledger.reconstructor(&state.db, &state.clock),
+        member_id,
+    )
+    .await
+    {
         tracing::warn!("History reconstruction failed (member={member_id}): {e}");
     }
 }

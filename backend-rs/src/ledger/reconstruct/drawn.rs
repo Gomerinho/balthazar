@@ -9,9 +9,9 @@ use chrono::{Days, NaiveDate};
 use rust_decimal::Decimal;
 
 use super::{
-    FrozenRates, Purpose, Replay, counted_cash, currency_needs, is_drawn, is_redrawable, securities,
+    FrozenRates, Purpose, Reconstructor, Replay, counted_cash, currency_needs, is_drawn,
+    is_redrawable, securities,
 };
-use crate::AppState;
 use crate::auth::settings;
 use crate::error::AppResult;
 use crate::ledger::model::{Account, BalanceSnapshot};
@@ -26,13 +26,13 @@ const DONE: &str = "history.closed_holdings_corrected";
 /// rate) keeps its days, does not stop the others, and has the whole pass run again at the next
 /// start: a corrected day is no longer the figure of then, so running again changes nothing.
 /// Returns how many days were corrected.
-pub async fn correct_drawn_history(state: &AppState) -> AppResult<usize> {
-    if settings::read(state, DONE).await?.is_some() {
+pub async fn correct_drawn_history(ctx: Reconstructor<'_>) -> AppResult<usize> {
+    if settings::read_with(ctx.db, DONE).await?.is_some() {
         return Ok(0);
     }
     let (mut total, mut complete) = (0, true);
-    for member in members::find_all(&state.db).await? {
-        let redrawable: Vec<Account> = accounts::find_all_by_member(&state.db, member.id)
+    for member in members::find_all(ctx.db).await? {
+        let redrawable: Vec<Account> = accounts::find_all_by_member(ctx.db, member.id)
             .await?
             .into_iter()
             .filter(is_redrawable)
@@ -41,10 +41,10 @@ pub async fn correct_drawn_history(state: &AppState) -> AppResult<usize> {
             continue;
         }
         let ids: Vec<i64> = redrawable.iter().map(|account| account.id).collect();
-        let needs = currency_needs(&mut state.db.pool_handle(), member.id, Some(&ids)).await?;
-        let prices = FrozenRates::resolve(state, &needs).await;
+        let needs = currency_needs(&mut ctx.db.pool_handle(), member.id, Some(&ids)).await?;
+        let prices = FrozenRates::resolve(ctx, &needs).await;
         for account in &redrawable {
-            match correct_account(state, account, &prices).await {
+            match correct_account(ctx, account, &prices).await {
                 Ok(days) => total += days,
                 Err(e) => {
                     complete = false;
@@ -58,7 +58,7 @@ pub async fn correct_drawn_history(state: &AppState) -> AppResult<usize> {
         }
     }
     if complete {
-        settings::upsert(&state.db, DONE, "true", state.clock.now()).await?;
+        settings::upsert(ctx.db, DONE, "true", ctx.clock.now()).await?;
     }
     Ok(total)
 }
@@ -66,12 +66,12 @@ pub async fn correct_drawn_history(state: &AppState) -> AppResult<usize> {
 /// One account, in its own transaction: replayed by the rules of then and by those of now, from
 /// the same trades, prices and cash. A day both draw alike has nothing to correct.
 async fn correct_account(
-    state: &AppState,
+    ctx: Reconstructor<'_>,
     account: &Account,
     prices: &FrozenRates,
 ) -> AppResult<usize> {
-    let zone = state.clock.zone();
-    let mut tx = state.db.begin().await?;
+    let zone = ctx.clock.zone();
+    let mut tx = ctx.db.begin().await?;
     // A sync of the member writes the same rows: one waits for the other.
     members::find_or_throw(&mut tx.as_handle(), account.member_id).await?;
     let ledger =
@@ -80,7 +80,7 @@ async fn correct_account(
     let Some(anchor) = snapshots::find_latest_on_or_before(
         &mut tx.as_handle(),
         account.id,
-        state.clock.today(),
+        ctx.clock.today(),
         None,
     )
     .await?

@@ -220,8 +220,12 @@ async fn backfill_target(state: &AppState, member_id: i64, line: &str, target: &
 /// The days already drawn change with the price the line follows: rebuild them now. Never fatal:
 /// the alias is saved, and the next sync's reconstruction still uses it for new days.
 async fn rebuild(state: &AppState, member_id: i64, ticker: &str) {
-    if let Err(e) =
-        crate::ledger::reconstruct::rebuild_securities_history(state, member_id, ticker).await
+    if let Err(e) = crate::ledger::reconstruct::rebuild_securities_history(
+        state.ledger.reconstructor(&state.db, &state.clock),
+        member_id,
+        ticker,
+    )
+    .await
     {
         tracing::warn!(
             "Price alias saved, but the history rebuild failed (member={member_id}): {e}"

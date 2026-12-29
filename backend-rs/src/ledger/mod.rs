@@ -40,17 +40,16 @@ pub mod valuation;
 
 use std::sync::Arc;
 
+use crate::clock::AppClock;
 use crate::db::Db;
 use tokio::sync::OnceCell;
 
 use self::merchants::KnowledgeBase;
 use self::prices::{PriceRead, RecordedPrices};
+use self::reconstruct::Reconstructor;
 use self::transfers::{DividendClassifier, NoDividendClassifier};
-use crate::http::routes::Routes;
 
-pub fn register(_routes: &mut Routes) {}
-
-/// The ledger's plug-in points, held by AppState as state.ledger. Each starts with the
+/// The ledger's plug-in points, held by the application as state.ledger. Each starts with the
 /// behavior Java has when the provider is absent; the owning track swaps in its own.
 pub struct Ledger {
     /// Track T4 replaces it with the provider-backed price service.
@@ -66,6 +65,15 @@ impl Ledger {
             prices: Arc::new(RecordedPrices::new(db)),
             dividends: Arc::new(NoDividendClassifier),
             knowledge_base: OnceCell::new(),
+        }
+    }
+
+    /// The history rebuilds, with the price service plugged in here.
+    pub fn reconstructor<'a>(&'a self, db: &'a Db, clock: &'a AppClock) -> Reconstructor<'a> {
+        Reconstructor {
+            db,
+            clock,
+            prices: &*self.prices,
         }
     }
 

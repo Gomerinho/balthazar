@@ -260,9 +260,13 @@ impl SyncStrategy for Strategy {
             }
         }
         let account_ids: Vec<i64> = accounts.iter().map(|(id, _)| *id).collect();
-        if let Err(e) =
-            reconstruct::reconstruct_accounts_with_cash(state, job.member_id, &account_ids, &cash)
-                .await
+        if let Err(e) = reconstruct::reconstruct_accounts_with_cash(
+            state.ledger.reconstructor(&state.db, &state.clock),
+            job.member_id,
+            &account_ids,
+            &cash,
+        )
+        .await
         {
             tracing::warn!(
                 "Fortuneo history reconstruction failed (member={}): {e}",

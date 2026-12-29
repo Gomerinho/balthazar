@@ -47,8 +47,11 @@ layers below, never of a layer above, and inside a layer there is no cycle. Lowe
 | features | `family`, `admin`, `jobs`, `mcp` |
 | assembly | `actuator`, `routes`, `wiring`, `app`, `main` |
 
-One exception: a module of any layer may name `AppState` and `Inner` of `app`. They are the assembled
-application, which every handler receives.
+One exception: a module may name `AppState` and `Inner` of `app`, a higher layer, because they are the
+assembled application, which every handler receives. The layers of the next sentence may not, and their
+functions are passed what they use. `make check-layers` reads that sentence.
+
+Layers without `AppState`: `base`, `ledger`.
 
 `make check-layers`, part of `make check`, reads this table: a new module goes in it. The references that
 broke the rule before the check are in [layers-frozen.txt](../backend-rs/layers-frozen.txt), a list that
