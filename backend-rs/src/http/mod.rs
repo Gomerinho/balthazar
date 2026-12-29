@@ -2,6 +2,7 @@
 
 pub mod client_ip;
 pub mod json;
+pub mod params;
 pub mod rate_limit;
 pub mod spa;
 

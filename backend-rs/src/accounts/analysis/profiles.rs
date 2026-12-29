@@ -156,7 +156,7 @@ pub async fn refresh_tickers(db: &Db) -> db::Result<BTreeSet<String>> {
     tickers.extend(crate::accounts::tracked_fund::profile_tickers(db).await?);
     // A crypto pseudo-ISIN has no profile to look up, as in the logo and dividend passes.
     tickers.extend(
-        crate::accounts::price_alias::all_targets(db)
+        crate::ledger::price_alias::all_targets(db)
             .await?
             .into_iter()
             .filter(|t| !crate::market::openfigi::is_tr_crypto_isin(t)),

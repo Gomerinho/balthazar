@@ -188,7 +188,7 @@ async fn backfill(
     isins: &HashMap<String, String>,
 ) -> AppResult<()> {
     let aliases =
-        crate::accounts::price_alias::aliases_of(&mut state.db.pool_handle(), member_id).await?;
+        crate::ledger::price_alias::aliases_of(&mut state.db.pool_handle(), member_id).await?;
     let mut first: BTreeMap<String, NaiveDate> = BTreeMap::new();
     for trade in trades {
         let Some(ticker) = trade.ticker.as_deref().map(str::to_uppercase) else {
@@ -231,7 +231,7 @@ async fn all_priced(
     isins: &HashMap<String, String>,
 ) -> AppResult<bool> {
     let aliases =
-        crate::accounts::price_alias::aliases_of(&mut state.db.pool_handle(), member_id).await?;
+        crate::ledger::price_alias::aliases_of(&mut state.db.pool_handle(), member_id).await?;
     let traded: BTreeSet<String> = trades
         .iter()
         .filter_map(|t| t.ticker.as_deref().map(str::to_uppercase))

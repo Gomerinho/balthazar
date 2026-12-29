@@ -108,7 +108,7 @@ pub async fn refresh_stale(state: &AppState, tickers: &[String], limit: usize) -
     due.truncate(limit);
 
     // The instruments price aliases follow (#1034): an ISIN among them is asked under its symbol.
-    let followed: HashSet<String> = crate::accounts::price_alias::all_targets(&state.db)
+    let followed: HashSet<String> = crate::ledger::price_alias::all_targets(&state.db)
         .await?
         .into_iter()
         .collect();

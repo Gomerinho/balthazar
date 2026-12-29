@@ -548,7 +548,7 @@ async fn insight(
 ) -> AppResult<axum::Json<SecurityInsightResponse>> {
     let mut conn = state.db.pool_handle();
     // Checked before any lookup, so a line the caller cannot read is a 404 whatever it says.
-    let followed = crate::accounts::price_alias::followed_for_chart(
+    let followed = crate::ledger::price_alias::followed_for_chart(
         &mut conn,
         auth.member_id,
         &ticker,

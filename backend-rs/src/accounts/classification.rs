@@ -17,6 +17,7 @@ use crate::error::AppResult;
 use crate::http::json::{Errors, Json, Path, Validate};
 use crate::ledger::access;
 use crate::ledger::model::WealthTier;
+use crate::ledger::price_alias::target_of;
 use crate::ledger::sync_values::java_trim;
 use crate::routes::Routes;
 
@@ -144,7 +145,7 @@ async fn view(
         && (account.member_id == auth.member_id
             || price_alias::holds(&mut conn, account.id, &upper).await?)
     {
-        price_alias::target_of(&mut conn, account.member_id, &upper).await?
+        target_of(&mut conn, account.member_id, &upper).await?
     } else {
         None
     };

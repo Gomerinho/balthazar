@@ -17,8 +17,8 @@ use crate::AppState;
 use crate::auth::Auth;
 use crate::error::AppResult;
 use crate::http::json::{Json, Path};
+use crate::http::params::{self, Query};
 use crate::routes::Routes;
-use crate::wealth::params::{self, Query};
 
 pub fn register(routes: &mut Routes) {
     routes

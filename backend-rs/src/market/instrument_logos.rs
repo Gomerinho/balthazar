@@ -244,7 +244,7 @@ impl InstrumentLogos {
             upper(holdings::distinct_tickers(&self.db, Some((AccountType::Crypto, false))).await?);
         let mut candidates = upper(holdings::distinct_tickers(&self.db, None).await?);
         let (followed_isins, followed_symbols): (BTreeSet<String>, BTreeSet<String>) =
-            crate::accounts::price_alias::all_targets(&self.db)
+            crate::ledger::price_alias::all_targets(&self.db)
                 .await?
                 .into_iter()
                 .filter(|t| !crate::market::openfigi::is_tr_crypto_isin(t))

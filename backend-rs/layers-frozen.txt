@@ -71,13 +71,7 @@ identity/mod.rs routes
 jobs/mod.rs routes
 ledger/manual_transactions.rs sync
 ledger/mod.rs routes
-ledger/reconstruct.rs accounts
-ledger/reconstruct/gaps.rs accounts
-market/instrument_logos.rs accounts
-market/mod.rs accounts
 market/mod.rs routes
-market/mod.rs wealth
-market/runners.rs accounts
 mcp/mod.rs routes
 setup_auth/archive.rs routes
 setup_auth/mod.rs routes
