@@ -1,4 +1,4 @@
-//! SofidyController and SofidySyncService (track T6): a Sofidy Espace Associé portfolio mapped
+//! SofidyController and SofidySyncService: a Sofidy Espace Associé portfolio mapped
 //! onto SCPI accounts through `wealth::scpi`. Sofidy always sends a verification code by
 //! e-mail after the password, so a login is two calls and the session only exists once the code
 //! is typed. An inactive, encrypted reservation row binds each pending login to its member;

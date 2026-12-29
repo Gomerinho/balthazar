@@ -18,7 +18,7 @@ use crate::connectors::seams::BankLogos as ConnectorBankLogos;
 use crate::error::{AppError, AppResult};
 use crate::{AppState, Inner};
 
-/// Weak back-reference to `AppState` for seam traits whose signatures do not pass `&AppState`.
+/// Weak back-reference to `AppState` for the traits whose signatures do not pass `&AppState`.
 /// Populated once right after `Arc::new(inner)` so no reference cycle is ever created.
 #[derive(Clone, Default)]
 pub(crate) struct StateRef(Arc<OnceLock<Weak<Inner>>>);

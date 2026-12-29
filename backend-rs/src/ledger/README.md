@@ -1,6 +1,6 @@
 # ledger
 
-The model every domain track reads and writes: accounts, holdings, transactions, balance snapshots, ownership shares, FX reads and the ingestion primitives (track L). It serves no endpoint.
+The model every domain reads and writes: accounts, holdings, transactions, balance snapshots, ownership shares, FX reads and the ingestion primitives. It serves no endpoint.
 
 ## Conventions
 
@@ -13,10 +13,10 @@ The model every domain track reads and writes: accounts, holdings, transactions,
 
 ## Plug-in points (`state.ledger`)
 
-| Field | Trait | Default (Java with the provider absent) | Owner |
+| Field | Trait | Default (Java with the provider absent) | Put in by `AppState::new` |
 |---|---|---|---|
-| `prices` | `prices::PriceRead` (`quotes`, `fx_rate_eur`, provided `quote`, `to_eur`) | `RecordedPrices`: last `price_snapshot` row within 7 days, no FX, no crypto | T4 (providers, cache, refresh; reuse `prices::last_known_prices` for the fallback) |
-| `dividends` | `transfers::DividendClassifier` | `NoDividendClassifier` | T4 (`DividendReceiptService.classifyRecent`) |
+| `prices` | `prices::PriceRead` (`quotes`, `fx_rate_eur`, provided `quote`, `to_eur`) | `RecordedPrices`: last `price_snapshot` row within 7 days, no FX, no crypto | `market`: providers, cache, refresh |
+| `dividends` | `transfers::DividendClassifier` | `NoDividendClassifier` | `wealth` (`DividendReceiptService.classifyRecent`) |
 | `knowledge_base(&db)` | merchant knowledge base, loaded once | | |
 
 ## API by task

@@ -1,4 +1,4 @@
-//! The bank sidecar controllers and the generic sidecar client (track T6). `registry` says what
+//! The bank sidecar controllers and the generic sidecar client. `registry` says what
 //! each bank does; `sidecar` holds what they share.
 
 pub mod amex;

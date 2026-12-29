@@ -1,4 +1,4 @@
-//! LbpController (track T6): La Banque Postale. Login is three calls (`/auth/initiate`,
+//! LbpController: La Banque Postale. Login is three calls (`/auth/initiate`,
 //! `/auth/keypad`, `/auth/complete`) and no password ever reaches Picsou: initiate answers
 //! with the bank's keypad, the user clicks his digits in his browser, then approves the sign-in
 //! in the bank's mobile app. Manual and scheduled imports reuse the current session.

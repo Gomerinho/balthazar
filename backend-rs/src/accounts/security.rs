@@ -1,5 +1,5 @@
 //! SecurityController and SecurityInsightService: a security's asset type and, for a fund, its
-//! composition. Reference data, not member-scoped. The market sources are track T4's (seams).
+//! composition. Reference data, not member-scoped.
 
 use std::collections::HashMap;
 use std::sync::Mutex;

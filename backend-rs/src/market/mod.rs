@@ -1,4 +1,4 @@
-//! Prices, FX, metals and instrument data providers (track T4).
+//! Prices, FX, metals and instrument data providers.
 
 pub mod boursorama;
 pub mod cerema;

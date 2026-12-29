@@ -1,4 +1,4 @@
-//! CicController and CicSyncService (track T6): CIC current and savings accounts, balances only.
+//! CicController and CicSyncService: CIC current and savings accounts, balances only.
 //! The typed login is stored encrypted: a sync whose session expired logs in again with it,
 //! replaying the previous session for its remembered-device cookie, and the saver can reconnect
 //! from it without typing it again.
@@ -446,8 +446,7 @@ async fn reject_stored_credentials(
     Ok(())
 }
 
-/// The scheduled sweep (every minute in Java) of logins abandoned before their second factor,
-/// for track T8 to run.
+/// The scheduled sweep (every minute in Java) of logins abandoned before their second factor.
 pub fn evict_expired_pending_credentials(state: &AppState) {
     logins(state).evict_expired(state.clock.now());
 }
@@ -616,7 +615,7 @@ pub async fn recover_interrupted_syncs(state: &AppState) -> crate::db::Result<u6
     template().recover_interrupted(state).await
 }
 
-/// The daily scheduler's entry (track T8).
+/// The daily scheduler's entry.
 pub async fn resync_reporting(state: &AppState, member_id: i64) -> SourceSyncResult {
     template().resync_reporting(state, member_id).await
 }

@@ -15,7 +15,7 @@ use crate::auth::layer::{self, SecurityState};
 use crate::http::routes::Routes;
 use crate::http::{self, client_ip};
 
-/// Every module's routes. A track adds its routes in its own module's register function.
+/// Every module's routes. A module adds its routes in its own register function.
 pub fn all() -> Routes {
     let mut routes = Routes::default();
     crate::actuator::register(&mut routes);

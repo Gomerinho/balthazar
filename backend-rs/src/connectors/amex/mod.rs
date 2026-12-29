@@ -1,4 +1,4 @@
-//! AmexController (track T6): the sign-in runs in a remote browser (Docker),
+//! AmexController: the sign-in runs in a remote browser (Docker),
 //! then a queued import of the card balance, statement figures and transactions; an explicit history recovery
 //! re-imports the provider's full transaction history.
 

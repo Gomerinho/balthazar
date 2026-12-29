@@ -1,7 +1,6 @@
-//! `picsou-typegen layers <backend src> <ARCHITECTURE.md> <frozen list>`: a top-level module of the
-//! backend names only modules of its own layer and of the layers below, and inside a layer there
-//! is no cycle. The layers are the table of the architecture page; the frozen list holds the
-//! references that broke the rule before it was checked. Every module may name the assembled
+//! `picsou-typegen layers <backend src> <ARCHITECTURE.md>`: a top-level module of the backend
+//! names only modules of its own layer and of the layers below, and inside a layer there is no
+//! cycle. The layers are the table of the architecture page. Every module may name the assembled
 //! application, except in the layers a sentence of the same page lists.
 //!
 //! It reads tokens, not the syntax tree, so that a path inside a macro call or an attribute is seen
@@ -28,7 +27,7 @@ type Layers = BTreeMap<String, (usize, String)>;
 /// (file under the source folder, module it names) to the first line that does.
 type References = BTreeMap<(String, String), usize>;
 
-pub fn check(root: &Path, architecture: &Path, frozen_list: &Path) -> Result<(), String> {
+pub fn check(root: &Path, architecture: &Path) -> Result<(), String> {
     let page = read(architecture)?;
     let layers = layers(&page, architecture)?;
     let without = without_state(&page, architecture, &layers)?;
@@ -111,15 +110,7 @@ pub fn check(root: &Path, architecture: &Path, frozen_list: &Path) -> Result<(),
         }
     }
 
-    let frozen = frozen(&read(frozen_list)?, frozen_list)?;
-    judge(
-        root,
-        &layers,
-        &references,
-        &frozen,
-        frozen_list,
-        &mut errors,
-    );
+    judge(root, &layers, &references, &mut errors);
     if errors.is_empty() {
         Ok(())
     } else {
@@ -127,28 +118,17 @@ pub fn check(root: &Path, architecture: &Path, frozen_list: &Path) -> Result<(),
     }
 }
 
-fn judge(
-    root: &Path,
-    layers: &Layers,
-    references: &References,
-    frozen: &BTreeSet<(String, String)>,
-    frozen_list: &Path,
-    errors: &mut Vec<String>,
-) {
+fn judge(root: &Path, layers: &Layers, references: &References, errors: &mut Vec<String>) {
     let from_of = |file: &str| top(&module_of(root, &root.join(file)));
-    // Inside a layer: module to the modules it names, with every reference and without the frozen.
-    let mut all: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
-    let mut kept: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
-    for (reference @ (file, to), line) in references {
+    // Inside a layer: module to the modules it names.
+    let mut inside: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+    for ((file, to), line) in references {
         let from = from_of(file);
         let (rank, layer) = &layers[&from];
         let (to_rank, to_layer) = &layers[to];
         if rank == to_rank {
-            all.entry(from.clone()).or_default().insert(to.clone());
-            if !frozen.contains(reference) {
-                kept.entry(from).or_default().insert(to.clone());
-            }
-        } else if rank < to_rank && !frozen.contains(reference) {
+            inside.entry(from).or_default().insert(to.clone());
+        } else if rank < to_rank {
             errors.push(format!(
                 "{}:{line}: `{from}` uses `{to}`, which is in a higher layer ({layer} is below {to_layer}).\n    \
                  Move what both need into `{from}` or lower, or move the caller up.",
@@ -158,9 +138,9 @@ fn judge(
     }
 
     let mut cycles = BTreeSet::new();
-    for (from, targets) in &kept {
+    for (from, targets) in &inside {
         for to in targets {
-            let Some(back) = route(&kept, to, from) else {
+            let Some(back) = route(&inside, to, from) else {
                 continue;
             };
             let mut members = back.clone();
@@ -178,9 +158,7 @@ fn judge(
             for hop in cycle.windows(2) {
                 let places: Vec<String> = references
                     .iter()
-                    .filter(|(reference @ (file, to), _)| {
-                        *to == hop[1] && from_of(file) == hop[0] && !frozen.contains(*reference)
-                    })
+                    .filter(|((file, to), _)| *to == hop[1] && from_of(file) == hop[0])
                     .map(|((file, _), line)| format!("{}:{line}", root.join(file).display()))
                     .collect();
                 for place in places.iter().take(3) {
@@ -194,20 +172,6 @@ fn judge(
                 "\n    Break one of these: move what both need into one of the two, or into a lower layer.",
             );
             errors.push(text);
-        }
-    }
-
-    for reference @ (file, to) in frozen {
-        let still = references.contains_key(reference) && {
-            let from = from_of(file);
-            let (rank, to_rank) = (layers[&from].0, layers[to].0);
-            rank < to_rank || (rank == to_rank && route(&all, to, &from).is_some())
-        };
-        if !still {
-            errors.push(format!(
-                "{}: `{file} {to}` is no longer a violation: delete that line.",
-                frozen_list.display()
-            ));
         }
     }
 }
@@ -307,22 +271,6 @@ fn without_state(page: &str, file: &Path, layers: &Layers) -> Result<BTreeSet<St
         ));
     }
     Ok(names)
-}
-
-/// One `file module` per line; `#` starts a comment.
-fn frozen(text: &str, file: &Path) -> Result<BTreeSet<(String, String)>, String> {
-    let mut frozen = BTreeSet::new();
-    for line in text.lines().map(str::trim) {
-        if line.is_empty() || line.starts_with('#') {
-            continue;
-        }
-        let words: Vec<&str> = line.split_whitespace().collect();
-        let [from, to] = words.as_slice() else {
-            return Err(format!("{}: `{line}` is not `file module`", file.display()));
-        };
-        frozen.insert(((*from).to_owned(), (*to).to_owned()));
-    }
-    Ok(frozen)
 }
 
 /// What `main.rs` imports from a module, which every module can then name as `crate::Item`.

@@ -1,6 +1,6 @@
-//! The ledger shared by every domain track: accounts, holdings, transactions, balance
-//! snapshots, FX reads, ownership shares and the ingestion primitives (track L).
-//! It serves no endpoint; see README.md beside this file for the API each track uses.
+//! The ledger shared by every domain: accounts, holdings, transactions, balance
+//! snapshots, FX reads, ownership shares and the ingestion primitives.
+//! It serves no endpoint; see README.md beside this file for the API the other modules use.
 
 pub mod access;
 pub mod accounts;
@@ -50,11 +50,12 @@ use self::reconstruct::Reconstructor;
 use self::transfers::{DividendClassifier, NoDividendClassifier};
 
 /// The ledger's plug-in points, held by the application as state.ledger. Each starts with the
-/// behavior Java has when the provider is absent; the owning track swaps in its own.
+/// behavior Java has when the provider is absent; `AppState::new` puts in the one of the module
+/// above, which `ledger` cannot name.
 pub struct Ledger {
-    /// Track T4 replaces it with the provider-backed price service.
+    /// `market`'s provider-backed price service.
     pub prices: Arc<dyn PriceRead>,
-    /// Track T4 replaces it with DividendReceiptService.classifyRecent.
+    /// `wealth`'s DividendReceiptService.classifyRecent.
     pub dividends: Arc<dyn DividendClassifier>,
     knowledge_base: OnceCell<Arc<KnowledgeBase>>,
 }

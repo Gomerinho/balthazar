@@ -1,4 +1,4 @@
-//! BanquePopulaireController and BanquePopulaireSyncService (track T6): Caisse d'Epargne's BPCE
+//! BanquePopulaireController and BanquePopulaireSyncService: Caisse d'Epargne's BPCE
 //! keypad login plus the customer's regional bank, which is stored on the session and names the
 //! imported accounts after that bank, with its logo from the Enable Banking catalog.
 

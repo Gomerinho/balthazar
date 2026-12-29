@@ -1,3 +1,0 @@
-# The references that broke the layers before `make check` looked (docs/ARCHITECTURE.md, Layers):
-# a file under `backend-rs/src` and the module it must stop naming. Delete the line with the
-# reference. Never add one.

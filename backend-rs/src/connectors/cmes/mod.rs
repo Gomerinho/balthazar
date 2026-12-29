@@ -1,4 +1,4 @@
-//! CmesController and CmesSyncService (track T6): Crédit Mutuel Épargne Salariale login with an
+//! CmesController and CmesSyncService: Crédit Mutuel Épargne Salariale login with an
 //! optional second factor; the typed login is stored encrypted so an expired session can be
 //! renewed unattended during a sync.
 
@@ -353,7 +353,7 @@ pub async fn recover_interrupted_syncs(state: &AppState) -> crate::db::Result<u6
     template().recover_interrupted(state).await
 }
 
-/// The daily scheduler's entry (track T8).
+/// The daily scheduler's entry.
 pub async fn resync_reporting(state: &AppState, member_id: i64) -> SourceSyncResult {
     template().resync_reporting(state, member_id).await
 }

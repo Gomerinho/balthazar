@@ -1,4 +1,4 @@
-//! BourseDirectController (track T6): login with an e-mailed code, then a queued import of the
+//! BourseDirectController: login with an e-mailed code, then a queued import of the
 //! PEA and securities accounts with their positions.
 
 mod sync;

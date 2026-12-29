@@ -1,4 +1,4 @@
-//! TradeRepublicController (track T6): phone and PIN login with an in-app confirmation or a code,
+//! TradeRepublicController: phone and PIN login with an in-app confirmation or a code,
 //! a PIN-only reconnect, a queued import of the portfolio over TR's WebSocket and of TR's activity
 //! export, and the CSV fallbacks.
 

@@ -1,6 +1,6 @@
 //! DividendHistoryService.refreshStale: fills dividend_source from Yahoo's two-year history,
-//! complemented by Nasdaq's declared dividends and payment dates for US symbols. Track T8
-//! schedules it; one ticker at a time, paced, and stopped by the Yahoo cooldown.
+//! complemented by Nasdaq's declared dividends and payment dates for US symbols.
+//! `jobs` schedules it; one ticker at a time, paced, and stopped by the Yahoo cooldown.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::time::Duration;

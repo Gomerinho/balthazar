@@ -1,4 +1,4 @@
-//! Enable Banking, exchanges, wallets, IBKR, SimpleFIN, Wise, Louve, Finary sync (track T5).
+//! Enable Banking, exchanges, wallets, IBKR, SimpleFIN, Wise, Louve, Finary sync.
 
 pub mod enable_banking;
 pub mod exchanges;

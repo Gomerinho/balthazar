@@ -454,43 +454,54 @@ was not removed since the provider was asked, and their syncs lock the connectio
 accounts. A sync that finds its connection gone writes nothing. Both cases answer 422 without an
 error code.
 
-#### Starting an employee savings connector
+#### Adding a bank connector
 
-Run `make new-connector NAME=example-savings` from the repository root.
-Use lowercase words separated by hyphens. The generator rejects Rust
-keywords such as `self` because the name also identifies a Rust module.
-It writes a new directory under `connector-starters/` and refuses to replace
-an existing draft. Read its `README.md` before moving files. The generator
-leaves the service list, bank registry, database and scheduler untouched.
+A connector is two declarations and its own code. `ledger` and `accounts` read the first, everything
+else the second ([decision](../decisions/2026-12-29-backend-layers.md)). Its session needs no
+database migration: it goes in `sidecar_session`, which names no bank
+([decision](../decisions/2026-12-29-sidecar-session-rules-in-rust.md)). A new source of SCPI funds does
+need one: `scpi_provider_fund` names its providers in a CHECK. Amundi is a model for a connector that
+reads savings plans.
 
-The starter uses the shared Python
-app and its authentication tests, a six-digit SMS challenge, a Rust
-`SavingsImport` and the React `SidecarSessionPanel`. Its sample bank exists
-only in the adapter tests. Run those tests offline before implementing
-the provider. The generated Rust and React tests exercise the sync and
-sign-in paths once the bank is registered.
+1. **Who it is**, `backend-rs/src/ledger/sidecar.rs`: a `BankSpec` in `banks!`, its arm in `messages`
+   (the error codes it may return, with their wording) and in `ends_session`. Add it to `needs_reauth`
+   if a refused password must send the member back to sign in.
+2. **Its code**, `backend-rs/src/connectors/<bank>/`, declared in `connectors/mod.rs`: `register` for
+   its routes, `resync_reporting`, `recover_interrupted_syncs`. Sync through `SyncTemplate`
+   (`sidecar/template.rs`); `SavingsImport` covers employee savings plans in EUR. Every write of its
+   session goes through `sidecar/session.rs`.
+3. **What it does**, `backend-rs/src/connectors/registry.rs`: one `Connector` arm. `removal` is there
+   exactly when the spec names a connection. `Sessions::Shared(Columns::…)` says which optional columns
+   of the session it fills.
+4. **Its place in "sync everything"**: `CANONICAL_ORDER` in `backend-rs/src/sync/member_sync.rs`.
+5. **Where it runs**: a row in `backend-rs/src/sidecars.tsv`.
+   - A Python sidecar: `services/<bank>-auth/`, built on `services/base`, its Dockerfile naming the
+     base in `ARG SIDECAR_BASE`. In `docker/docker-compose.yml`, its service and its profile, the
+     profile also on the base image's service. The profile list of `docker/.env.example`. `make deploy`
+     builds only the sidecars that have a `picsou-<bank>` unit on the machine.
+   - In Rust: a module in `backend-rs/src/native_sidecars/`, registered in its `mod.rs`, with
+     `native://<bank>-auth` as both addresses.
+6. **Only if it applies**: a rate limit for its sign-in routes (`http/rate_limit.rs`); its cookie
+   domain if its sidecar renews cookies (`connectors/sidecar/cookie_renewal.rs`); the valuation lists
+   of `ledger/providers.rs`; its name in the MCP sync tool's description (`mcp/tools/sync.rs`) when
+   `broker` is true.
+7. **API**: `make types` after adding request or response structs, and its routes in
+   `backend-rs/docs/API.md`.
+8. **Screen**, under `frontend/src`: the calls in `features/sync/api.ts`, the entry in
+   `features/sync/providers.ts` with its key in `keys.ts`, `features/sync/connector-catalog.ts`, the
+   panel in `components/sync/` and its tab in `pages/sync/SyncPage.tsx`, `PANEL_STEPS` of
+   `AddAccountModal`, a row in `SyncAllModal`, `lib/connector-report.ts`, `lib/provider-logos.ts`, and
+   both locale files.
 
-`SavingsImport` accepts a nonempty list of complete employee savings plans
-in EUR. It checks each plan against its positions and writes the accounts
-and holdings in the job transaction. A new draft disables automatic retries.
-A portal that rotates sessions during a read or exposes a different product
-needs its own `SyncStrategy`. Keep the shared controls, error contract and
-session lifecycle. See [the registration steps](../conventions/frontend.md#adding-a-browser-sidecar-provider).
+The compiler refuses a missing `messages` or `ends_session` arm, registry arm or place in
+`CANONICAL_ORDER`. The app does not start without the `sidecars.tsv` row, or with a removal that does
+not match the spec. Nothing else is caught for the backend: go through the list.
 
-#### Registering a connector for background sync
-
-Use the [shared import path](../decisions/2026-12-14-scheduled-sidecars.md).
-Define the source id and session-ending errors on `SidecarBank`. Register the
-handler in `ConnectorSidecars` and add a supported source to `CANONICAL_ORDER`.
-Use `template().resync_reporting(state, member_id)` for a standard stored session.
-The [scheduler](scheduler-catch-up.md) and MCP status reader use that order.
-Check the source's behaviour with an active, pending and expired session before
-enabling background imports.
-
-Caisse d'Épargne, Banque Populaire and DEGIRO can import with an active session
-even though a new login requires the member. Their daily job never submits
-credentials or requests approval. The next slot may fall after session expiry.
-See [scheduled imports](scheduler-catch-up.md#direct-bank-connectors).
+The [scheduler](scheduler-catch-up.md) and the MCP status follow `CANONICAL_ORDER`. Before letting the
+daily run import it (`Resync::Scheduled`), check the connector with an active, a pending and an expired
+session. Caisse d'Épargne, Banque Populaire and DEGIRO import with an active session although a new
+sign-in needs the member: their daily job never submits credentials or asks for approval (see
+[scheduled imports](scheduler-catch-up.md#direct-bank-connectors)).
 
 #### Recovering a snapshot after a brief outage
 
@@ -512,9 +523,7 @@ open a session during a fetch. They keep a single attempt in the template.
 La Banque Postale and Revolut have separate sync paths. Enable Banking keeps
 its own policy.
 
-When adding a connector, include it in the request-count test in
-`backend-rs/tests/integration/connectors/sidecar.rs`. Check that a failed
-renewal never sends the credentials twice.
+When adding a connector, check that a failed renewal never sends the credentials twice.
 
 #### Keeping a replacement session when an import fails
 

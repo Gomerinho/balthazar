@@ -29,6 +29,7 @@ only, French and English. No automated tests, by choice of the maintainer: do no
 - One tool per job, one language per side. Before adding a dependency, a workflow or a config file, look
   for what already does it (`docs/CHOIX-TECHNIQUES.md`).
 - Screens are built with Astryx, and Tailwind for layout. No other component library.
+- Before adding a backend module, trait or bank connector, read `docs/decisions/2026-12-29-backend-layers.md`.
 - UI: `DESIGN.md`. Structure: `docs/ARCHITECTURE.md`. Why something is the way it is: `docs/features/`,
   `docs/decisions/`.
 

@@ -1,4 +1,4 @@
-//! Accounts, dashboard, history, analysis, logos, securities (track T2).
+//! Accounts, dashboard, history, analysis, logos, securities.
 
 pub mod analysis;
 pub mod classification;

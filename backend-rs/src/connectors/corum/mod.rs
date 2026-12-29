@@ -1,4 +1,4 @@
-//! CorumController and CorumSyncService (track T6): a CORUM client space, its real-estate funds
+//! CorumController and CorumSyncService: a CORUM client space, its real-estate funds
 //! mapped onto SCPI accounts through `wealth::scpi` and each CORUM Life contract onto its
 //! own account. CORUM asks for no second factor, so a login stores the session and queues the
 //! import at once. With \`remember\`, the credentials are stored encrypted and a sync that finds
@@ -247,7 +247,7 @@ pub async fn clear_session(state: &AppState, member_id: i64) -> AppResult<bool> 
     template().clear(state, member_id).await
 }
 
-/// The daily sync's entry (track T8): an active session is queued, and logs in again by itself
+/// The daily sync's entry: an active session is queued, and logs in again by itself
 /// when it expired with credentials stored; an inactive one is reported, never retried.
 pub async fn resync_reporting(state: &AppState, member_id: i64) -> SourceSyncResult {
     template().resync_reporting(state, member_id).await

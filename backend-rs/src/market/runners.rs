@@ -1,4 +1,4 @@
-//! The startup runners of the price domain as functions track T8 schedules: the twelve-month
+//! The startup runners of the price domain as functions `jobs` schedules: the twelve-month
 //! price backfill (PriceBackfillRunner), the one-off FX purge (PriceFxCleanupRunner), and the
 //! raw-ISIN manual-transaction repair pass (IsinTickerRepairRunner), which also keeps the ISIN as
 //! the identity of the ticker it resolves to, and the link of manual lines to known ISINs (#703).
@@ -16,7 +16,7 @@ use crate::ledger::instrument::TickerResult;
 use crate::ledger::model::AccountType;
 use crate::ledger::{accounts, holding_compute, holdings, prices, snapshots, valuation};
 
-/// The app_setting reads and writes the runners need (AppSettingRepository, track T1's).
+/// The app_setting reads and writes the runners need (AppSettingRepository).
 #[async_trait]
 pub trait AppSettings: Send + Sync {
     async fn value(&self, key: &str) -> AppResult<Option<String>>;

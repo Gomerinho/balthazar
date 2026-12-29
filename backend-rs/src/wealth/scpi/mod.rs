@@ -235,8 +235,7 @@ async fn restore(
     Ok(StatusCode::NO_CONTENT)
 }
 
-/// ScpiFundService.tombstone: the member's "never sync this fund again"; the syncs of tracks
-/// T5/T6 call it too.
+/// ScpiFundService.tombstone: the member's "never sync this fund again".
 pub async fn tombstone(
     db: impl DbExec<'_>,
     member_id: i64,

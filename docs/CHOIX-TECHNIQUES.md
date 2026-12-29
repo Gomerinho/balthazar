@@ -48,8 +48,9 @@
 
 1. **Finir l'interface.** Il reste un dialogue Radix (la connexion à distance d'AMEX et Revolut), à remplacer avec
    un vrai compte sous la main.
-2. **Découper la crate**, seulement si l'attente gêne encore. Un seul bloc fixe le temps de compilation, et 24 modules
-   sur 28 dépendent les uns des autres en rond : il faut d'abord casser ces boucles.
+2. **Découper la crate**, seulement si l'attente gêne encore. Un seul bloc fixe le temps de compilation. Les modules
+   sont rangés en couches sans boucle, que `make check` vérifie ([ARCHITECTURE.md](ARCHITECTURE.md#layers)). Il reste à
+   retirer `AppState` des couches qui le nomment encore.
 3. **Réduire Python.** D'abord un vérificateur de types, puis passer en Rust les banques qui n'ont plus besoin
    d'un navigateur. Chaque passage se vérifie avec un vrai compte, une banque à la fois.
 4. **Alléger ce qui sert un foyer** (membres, partage, invitations), si l'usage reste individuel.

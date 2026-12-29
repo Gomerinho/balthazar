@@ -1,5 +1,5 @@
 //! Embedded MCP server (SSE and Streamable HTTP transports, protocol 2025-11-25) and the curated
-//! member-scoped tool catalog (track T8).
+//! member-scoped tool catalog.
 
 pub mod hook;
 pub mod protocol;

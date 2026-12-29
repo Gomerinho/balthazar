@@ -1,4 +1,4 @@
-//! Schedulers, catch-up, cleanups and startup runners (track T8).
+//! Schedulers, catch-up, cleanups and startup runners.
 
 pub mod catch_up;
 pub mod scheduler;
@@ -51,9 +51,6 @@ impl SchedulerHandle {
 
 /// Spawns every scheduled background task (plus `StartupSyncService` when enabled) wired to
 /// `stop`: as soon as `*stop.borrow()` becomes `true`, every loop exits cleanly.
-///
-/// `TestApp` never calls `run()`, so unit/HTTP integration tests never run noisy background loops
-/// unless a test explicitly calls `spawn_schedulers` or the individual job functions.
 pub fn spawn_schedulers(state: AppState, stop: watch::Receiver<bool>) -> SchedulerHandle {
     let mut tasks = JoinSet::new();
 

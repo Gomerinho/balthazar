@@ -1,4 +1,4 @@
-//! BoursoController (track T6): login with the customer number and an app-push validation, then a
+//! BoursoController: login with the customer number and an app-push validation, then a
 //! queued import of the current accounts, livrets, securities accounts and life contracts.
 
 mod sync;

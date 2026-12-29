@@ -1,4 +1,4 @@
-//! CaisseEpargneController and CaisseEpargneSyncService (track T6): the BPCE keypad login with
+//! CaisseEpargneController and CaisseEpargneSyncService: the BPCE keypad login with
 //! the customer's identifier, and the shared BPCE import.
 
 use std::sync::LazyLock;

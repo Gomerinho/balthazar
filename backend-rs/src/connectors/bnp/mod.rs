@@ -1,4 +1,4 @@
-//! BnpController (track T6): BNP Paribas and Hello bank!. Login is three calls
+//! BnpController: BNP Paribas and Hello bank!. Login is three calls
 //! (`/auth/initiate`, `/auth/keypad`, `/auth/complete`); no password ever reaches Picsou: the
 //! bank's keypad is clicked in the member's browser and only the tile positions come back, then
 //! the member confirms the strong authentication (the bank's app, or the code it sent by SMS).
