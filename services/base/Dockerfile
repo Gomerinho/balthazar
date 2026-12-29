@@ -1,5 +1,5 @@
 # Shared base for the Picsou sidecars. Three targets, each published once:
-#   python   - Python runtime and the shared pins (browserless sidecars)
+#   python   - Python runtime and the shared pins (Amex and Revolut add their own Firefox)
 #   chromium - python + Playwright and its headless Chromium (browser sidecars)
 #   camoufox - python + Playwright, pinned Camoufox Firefox and Xvfb
 # A sidecar image adds only its user and its code on top, so Docker stores and

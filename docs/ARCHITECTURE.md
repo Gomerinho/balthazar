@@ -79,7 +79,7 @@ screens use for them. Conventions:
 
 ## Sidecars (`services`)
 
-FastAPI apps that share `services/base`: a plain Python image (Amex, Crédit Agricole, Revolut), one with
+FastAPI apps that share `services/base`: a plain Python image (Amex, Revolut), one with
 Chromium, one with Camoufox. They hold a session, read and never pay. The app talks to them with
 `APP_SIDECAR_API_KEY`.
 
