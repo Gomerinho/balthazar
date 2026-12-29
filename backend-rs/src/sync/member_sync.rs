@@ -12,13 +12,15 @@ use futures::FutureExt;
 use super::{enable_banking, exchanges, finary, ibkr, louve, simplefin, wallets, wise, yomoni};
 use crate::AppState;
 use crate::ledger::reconstruct;
-use crate::ledger::sidecar::{SidecarBank, SourceSyncResult, SyncStatus};
+use crate::ledger::sidecar::{SidecarBank, SourceSyncResult, SyncStatus, same};
 use crate::ledger::transfers;
 
 /// The order every run follows. Revolut owns the IBAN row before Enable Banking: the Enable
-/// Banking fallback matches by IBAN and only refreshes balance and uid.
+/// Banking fallback matches by IBAN and only refreshes balance and uid. It mixes the bank
+/// connectors with the other sources, so it is written out; every connector is in it once, or
+/// this does not compile.
 pub const CANONICAL_ORDER: &[&str] = &[
-    "revolut",
+    SidecarBank::Revolut.source(),
     "enable-banking",
     "enable-banking-retry",
     SidecarBank::TradeRepublic.source(),
@@ -34,7 +36,7 @@ pub const CANONICAL_ORDER: &[&str] = &[
     "crypto-exchanges",
     "wallets",
     "finary",
-    "degiro",
+    SidecarBank::Degiro.source(),
     SidecarBank::Cmes.source(),
     SidecarBank::Cic.source(),
     SidecarBank::Corum.source(),
@@ -49,6 +51,24 @@ pub const CANONICAL_ORDER: &[&str] = &[
     SidecarBank::Sofidy.source(),
     "louve",
 ];
+
+const _: () = {
+    let mut bank = 0;
+    while bank < SidecarBank::ALL.len() {
+        let (mut at, mut found) = (0, 0);
+        while at < CANONICAL_ORDER.len() {
+            if same(CANONICAL_ORDER[at], SidecarBank::ALL[bank].source()) {
+                found += 1;
+            }
+            at += 1;
+        }
+        assert!(
+            found == 1,
+            "CANONICAL_ORDER names every bank connector once"
+        );
+        bank += 1;
+    }
+};
 
 /// Each connector decides whether the saved session can run without user input.
 #[async_trait]

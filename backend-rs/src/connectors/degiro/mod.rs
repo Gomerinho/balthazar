@@ -35,13 +35,14 @@ use crate::ledger::decimal::HALF_UP;
 use crate::ledger::holding_dedup::{HoldingAgg, vwap_merge};
 use crate::ledger::model::{Account, AccountType, HoldingDraft, normalize_isin};
 use crate::ledger::prices::PriceNeeds;
-use crate::ledger::sidecar::{SourceSyncResult, SyncStatus};
+use crate::ledger::sidecar::{SidecarBank, SourceSyncResult, SyncStatus};
 use crate::ledger::sync_values::clean;
 use crate::ledger::valuation::{self, SnapshotContext};
 use crate::ledger::{holdings, members};
 
 const EXTERNAL_ACCOUNT_ID: &str = "degiro-portfolio";
-const PROVIDER: &str = "DEGIRO";
+const BANK: SidecarBank = SidecarBank::Degiro;
+const PROVIDER: &str = BANK.spec().provider;
 const COLOR: &str = "#f97316";
 const SIDECAR_TIMEOUT: Duration = Duration::from_secs(30);
 const NO_RESPONSE: &str = "No response from the DEGIRO service. Please try again later.";
@@ -508,7 +509,7 @@ pub async fn sync(state: &AppState, member_id: i64) -> AppResult<Value> {
 /// Read the saved portfolio session once. Only an interactive login can replace it.
 pub async fn resync_reporting(state: &AppState, member_id: i64) -> SourceSyncResult {
     let result = |status, message: &str| SourceSyncResult {
-        source: "degiro".to_owned(),
+        source: BANK.source().to_owned(),
         status,
         message: message.to_owned(),
     };

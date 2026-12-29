@@ -24,6 +24,7 @@ use super::sidecar::keypad::{AnyBody, DeleteResponse, StrictBody, no_store, spen
 use super::sidecar::web::consume;
 use crate::AppState;
 use crate::auth::Auth;
+use crate::db::{self, DbHandle};
 use crate::error::AppResult;
 use crate::http::client_ip::ClientIp;
 use crate::http::json::Json;
@@ -38,6 +39,20 @@ pub fn register(routes: &mut Routes) {
         .post("/api/lbp/sync", sync_now)
         .get("/api/lbp/status", status)
         .delete("/api/lbp/session", clear);
+}
+
+/// Deletes the session and voids the sign-ins in flight. Whether there was a session to delete.
+pub async fn remove_session(
+    state: &AppState,
+    conn: &mut DbHandle<'_>,
+    member_id: i64,
+) -> AppResult<bool> {
+    forget_member(state, member_id);
+    let rows = db::query(db::sql!("DELETE FROM lbp_session WHERE member_id = ?1"))
+        .bind(member_id)
+        .execute(conn)
+        .await?;
+    Ok(rows > 0)
 }
 
 const DELETE_MESSAGE: &str = "The stored session was deleted from Picsou. The La Banque Postale session itself is not \

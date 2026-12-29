@@ -25,6 +25,7 @@ cargo fmt --check && cargo clippy -- -D warnings
 | `src/config.rs` | `Config` from the environment |
 | `src/db/` | query helpers, the SQLite engine (`sqlite/`, with its migrations) and the encrypted archive |
 | `src/sidecars.tsv` | the connector sidecars: service, URL variable, default and dev URL |
+| `src/connectors/registry.rs` | what each bank connector does; its identity is `SidecarBank` in `ledger` |
 | `src/error.rs` | `AppError`, RFC 7807 bodies |
 | `src/http/` | the `Routes` type, forwarded headers and client IP, security headers, rate limits, JSON and path extractors, SPA |
 | `src/auth/` | JWT, cookies, remember-me sessions, access keys, the `Auth` extractor |

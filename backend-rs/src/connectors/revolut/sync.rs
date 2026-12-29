@@ -27,16 +27,17 @@ use crate::ledger::categorize::{self, CategorizationContext};
 use crate::ledger::members;
 use crate::ledger::model::{Account, AccountType, CategoryKind};
 use crate::ledger::prices::PriceNeeds;
-use crate::ledger::sidecar::{SourceSyncResult, SyncStatus};
+use crate::ledger::sidecar::{SidecarBank, SourceSyncResult, SyncStatus};
 use crate::ledger::sidecar_import;
 use crate::ledger::sync_values::clean;
 use crate::ledger::valuation::{self, SnapshotContext};
 
-const PROVIDER: &str = "Revolut";
+const BANK: SidecarBank = SidecarBank::Revolut;
+const PROVIDER: &str = BANK.spec().provider;
 /// The `external_account_id` prefix stored on every Revolut account (#1447): source identity is
 /// the prefix, never the editable `provider` label.
 const ID_PREFIX: &str = crate::ledger::providers::REVOLUT_ID_PREFIX;
-const SOURCE: &str = "revolut";
+const SOURCE: &str = BANK.source();
 
 /// The stored form of a raw Revolut id: prefixed, unless it already carries the prefix. Rows
 /// synced before the prefix existed keep the raw id, so lookups match both forms.

@@ -5,6 +5,7 @@
 use chrono::{DateTime, SecondsFormat, Utc};
 
 use crate::AppState;
+use crate::connectors::registry::{self, Sessions};
 use crate::ledger::sidecar::SidecarBank;
 use crate::sync::member_sync::CANONICAL_ORDER;
 
@@ -19,10 +20,14 @@ pub async fn describe(state: &AppState, member_id: i64) -> String {
     // Follow the same membership and order as the jobs, including new sidecars.
     for &source in CANONICAL_ORDER {
         if let Some(bank) = SidecarBank::from_source(source) {
-            let status = if bank == SidecarBank::Lbp {
-                lbp_broker(state, member_id).await
-            } else {
-                sidecar_broker(state, bank, member_id).await
+            let status = match registry::connector(bank).sessions {
+                Sessions::Shared => sidecar_broker(state, bank, member_id).await,
+                // lbp_session has the shared columns; Revolut and DEGIRO have their own lines,
+                // above and below.
+                Sessions::Table(_) if bank == SidecarBank::Lbp => {
+                    lbp_broker(state, member_id).await
+                }
+                Sessions::Table(_) => continue,
             };
             push_reader(&mut lines, source, status);
         }

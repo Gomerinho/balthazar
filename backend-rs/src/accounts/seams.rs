@@ -11,6 +11,7 @@ use rust_decimal::Decimal;
 
 use crate::AppState;
 use crate::error::AppResult;
+use crate::ledger::sidecar::SidecarBank;
 use crate::ledger::valuation::ValuationBatch;
 
 /// GoalService.toProgressResponse over the member's goals (track T4), as the dashboard lists
@@ -87,26 +88,13 @@ pub struct ConnectionRef {
 pub enum ConnectionKind {
     Wallet,
     Exchange,
-    Amundi,
-    Cmes,
-    Cic,
-    TradeRepublic,
-    BourseDirect,
-    Bourso,
-    Fortuneo,
+    /// A bank connector whose spec names a connection.
+    Bank(SidecarBank),
     Ibkr,
     Simplefin,
     Wise,
     Yomoni,
-    Degiro,
-    Corum,
     Louve,
-    Natixis,
-    Linxea,
-    Lbp,
-    Bnp,
-    Bricks,
-    PremiereBrique,
     EnableBanking,
 }
 

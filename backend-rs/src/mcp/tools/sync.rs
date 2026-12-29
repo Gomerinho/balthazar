@@ -7,6 +7,7 @@ use serde_json::{Map, Value};
 
 use crate::AppState;
 use crate::auth::Auth;
+use crate::connectors::registry;
 use crate::error::{AppError, AppResult};
 use crate::http::rate_limit::{Probe, policies};
 use crate::ledger::sidecar::{SidecarBank, SourceSyncResult, SyncStatus};
@@ -29,25 +30,16 @@ const BANK_SOURCES: &[&str] = &[
     "wise",
 ];
 // A scoped trigger remains an explicit subset of full sync. Adding a scheduled
-// source must not silently expand which services this tool contacts.
-const BROKER_SOURCES: &[&str] = &[
-    SidecarBank::TradeRepublic.source(),
-    SidecarBank::Bourso.source(),
-    SidecarBank::BourseDirect.source(),
-    SidecarBank::Amundi.source(),
-    SidecarBank::Cmes.source(),
-    SidecarBank::Corum.source(),
-    SidecarBank::Sofidy.source(),
-    SidecarBank::Natixis.source(),
-    SidecarBank::Lbp.source(),
-    SidecarBank::Bnp.source(),
-    SidecarBank::Bricks.source(),
-    SidecarBank::Fortuneo.source(),
-    SidecarBank::Amex.source(),
-    "ibkr",
-    "yomoni",
-    "degiro",
-];
+// source must not silently expand which services this tool contacts: the bank
+// connectors say in the registry whether they are part of it.
+fn broker_sources() -> Vec<&'static str> {
+    SidecarBank::ALL
+        .iter()
+        .filter(|bank| registry::connector(**bank).broker)
+        .map(|bank| bank.source())
+        .chain(["ibkr", "yomoni"])
+        .collect()
+}
 const EXCHANGE_SOURCES: &[&str] = &["crypto-exchanges"];
 const WALLET_SOURCES: &[&str] = &["wallets"];
 
@@ -122,7 +114,7 @@ pub async fn call(
     match name {
         "trigger_full_sync" => trigger(state, auth, None).await,
         "trigger_bank_sync" => trigger(state, auth, Some(BANK_SOURCES)).await,
-        "trigger_broker_sync" => trigger(state, auth, Some(BROKER_SOURCES)).await,
+        "trigger_broker_sync" => trigger(state, auth, Some(&broker_sources())).await,
         "trigger_crypto_exchange_sync" => trigger(state, auth, Some(EXCHANGE_SOURCES)).await,
         "trigger_crypto_wallet_sync" => trigger(state, auth, Some(WALLET_SOURCES)).await,
         "get_sync_status" => {

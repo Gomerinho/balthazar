@@ -1,6 +1,6 @@
-//! The sidecar contract shared by the bank connectors: the error codes their sidecars return,
-//! the banks that speak the strict `{"detail": "<CODE>"}` contract, the common transaction shape
-//! and the per-source sync outcome.
+//! The bank connectors and what their sidecars share: the identity of each, the error codes of the
+//! strict `{"detail": "<CODE>"}` contract, the common transaction shape and the per-source sync
+//! outcome.
 
 use std::fmt;
 use std::str::FromStr;
@@ -9,6 +9,8 @@ use chrono::NaiveDate;
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 
+use super::model::CORUM_LIFE_EXTERNAL_ID_PREFIX;
+use super::providers;
 use crate::db::UnknownVariant;
 
 /// Stable failure codes the connector sidecars return in their `detail` field, persisted on each
@@ -178,108 +180,377 @@ pub struct UndeclaredCode {
     pub code: SidecarErrorCode,
 }
 
-/// The connectors whose sidecar speaks the strict `{"detail": "<CODE>"}` contract, with what differs
-/// between them: the bank's name, its `app.sidecars.<name>` entry, the error codes it may emit and
-/// the user-facing wording of each. DEGIRO and Revolut stay out: their sidecars do not use the
-/// `detail`-code contract.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
-#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
-pub enum SidecarBank {
-    Amex,
-    Amundi,
+/// What `ledger` and `accounts` know about one connector. What it does is in
+/// `connectors::registry`.
+pub struct BankSpec {
+    /// Stored in `sidecar_session.bank` and returned by the API: never rename one.
+    pub code: &'static str,
+    /// Stable source id shared by the scheduler, connector reports and MCP.
+    pub source: &'static str,
+    /// How the bank is named to the user and in logs.
+    pub label: &'static str,
+    /// The provider written on its accounts. A connector serving a second brand names that one
+    /// itself (Hello bank!, Crédit Mutuel, a regional Banque Populaire).
+    pub provider: &'static str,
+    /// The `app.sidecars.<name>` key the sidecar's base URL is read from.
+    pub service: &'static str,
+    /// What the `external_account_id` of its accounts starts with: the source identity that
+    /// scopes history reconstruction (`bnp_` covers Hello bank! too, same platform).
+    pub id_prefix: &'static str,
+    /// The connection that goes with its last account. None: deleting accounts keeps it.
+    pub connection: Option<Connection>,
+}
+
+pub struct Connection {
+    /// Named to the member who deletes its last account.
+    pub name: &'static str,
+    pub accounts: Accounts,
+}
+
+/// Which accounts the connection feeds, by `external_account_id`.
+pub enum Accounts {
+    /// Those starting with the connector's `id_prefix`.
+    IdPrefix,
+    Prefix(&'static str),
+    Id(&'static str),
+}
+
+/// One entry per connector: the variant and its [`BankSpec`], so that neither can be missing and
+/// a second entry of the same name does not compile.
+macro_rules! banks {
+    ($($(#[$doc:meta])* $bank:ident => $spec:expr,)+) => {
+        /// The bank connectors. Declaration order is the order their interrupted syncs are
+        /// recovered in at startup.
+        #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+        #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+        pub enum SidecarBank {
+            $($(#[$doc])* $bank,)+
+        }
+
+        impl SidecarBank {
+            /// Every connector, in declaration order.
+            pub const ALL: &'static [SidecarBank] = &[$(SidecarBank::$bank),+];
+
+            pub const fn spec(self) -> &'static BankSpec {
+                match self {
+                    $(SidecarBank::$bank => &$spec,)+
+                }
+            }
+        }
+    };
+}
+
+banks! {
+    Amex => BankSpec {
+        code: "AMEX",
+        source: "amex",
+        label: "Amex",
+        provider: "American Express",
+        service: "amex-auth",
+        id_prefix: "amex_",
+        connection: None,
+    },
+    Amundi => BankSpec {
+        code: "AMUNDI",
+        source: "amundi",
+        label: "Amundi",
+        provider: providers::AMUNDI,
+        service: "amundi-auth",
+        id_prefix: "amundi_",
+        connection: Some(Connection {
+            name: "Amundi",
+            accounts: Accounts::IdPrefix,
+        }),
+    },
     /// Same BPCE platform and sidecar contract as `CAISSE_EPARGNE`, so the same codes.
-    BanquePopulaire,
+    BanquePopulaire => BankSpec {
+        code: "BANQUE_POPULAIRE",
+        source: "banque-populaire",
+        label: "Banque Populaire",
+        provider: providers::BANQUE_POPULAIRE,
+        service: "banque-populaire-auth",
+        id_prefix: providers::BANQUE_POPULAIRE_ID_PREFIX,
+        connection: None,
+    },
     /// BNP Paribas and Hello bank! (same platform, other base URL). The customer number opens an
     /// attempt, the member clicks the six digits on the bank's shuffled keypad, then confirms the
     /// strong authentication (Clé Digitale app or SMS code). No password or code is ever stored.
-    Bnp,
-    BourseDirect,
+    Bnp => BankSpec {
+        code: "BNP",
+        source: "bnp",
+        label: "BNP Paribas",
+        provider: providers::BNP,
+        service: "bnp-auth",
+        id_prefix: "bnp_",
+        connection: Some(Connection {
+            name: "BNP Paribas",
+            accounts: Accounts::IdPrefix,
+        }),
+    },
+    BourseDirect => BankSpec {
+        code: "BOURSE_DIRECT",
+        source: "bourse-direct",
+        label: "Bourse Direct",
+        provider: providers::BOURSE_DIRECT,
+        service: "bourse-direct-auth",
+        id_prefix: "bd_",
+        connection: Some(Connection {
+            name: "Bourse Direct",
+            accounts: Accounts::IdPrefix,
+        }),
+    },
     /// There is no `INVALID_OTP`: BoursoBank's only supported second factor is an app push, so no
     /// code is ever submitted.
-    Bourso,
+    Bourso => BankSpec {
+        code: "BOURSO",
+        source: "bourso",
+        label: "BoursoBank",
+        provider: providers::BOURSO,
+        service: "bourso-auth",
+        id_prefix: "bourso_",
+        connection: Some(Connection {
+            name: "BoursoBank",
+            accounts: Accounts::IdPrefix,
+        }),
+    },
     /// Bricks.co always e-mails a code after the password, so no stored password can log in again
     /// unattended: the session (the browser state, about 30 days) waits for the member to reconnect.
-    Bricks,
+    Bricks => BankSpec {
+        code: "BRICKS",
+        source: "bricks",
+        label: "Bricks",
+        provider: providers::BRICKS,
+        service: "bricks-auth",
+        id_prefix: "bricks_",
+        connection: Some(Connection {
+            name: "Bricks",
+            accounts: Accounts::IdPrefix,
+        }),
+    },
     /// The codes from `INVALID_CREDENTIALS` to `INVALID_POSITIONS`, bar `SESSION_EXPIRED` and
     /// `INVALID_SESSION_STATE`, belong to the browser login (`/initiate`, `/keypad`, `/complete`).
     /// They can never deactivate a stored session: a failed login says nothing about the session
     /// already held.
-    CaisseEpargne,
-    /// The sign-in is approved in the bank's mobile app: there is no `INVALID_OTP`, because no code
-    /// is submitted. Certicode is no longer the flow for a modern account.
-    Lbp,
+    CaisseEpargne => BankSpec {
+        code: "CAISSE_EPARGNE",
+        source: "caisse-epargne",
+        label: "Caisse d'Epargne",
+        provider: providers::CAISSE_EPARGNE,
+        service: "caisse-epargne-auth",
+        id_prefix: providers::CAISSE_EPARGNE_ID_PREFIX,
+        connection: None,
+    },
     /// The second factor is a mobile confirmation or an SMS code, depending on how the saver's
     /// access is set up.
-    Cic,
+    Cic => BankSpec {
+        code: "CIC",
+        source: "cic",
+        label: "CIC",
+        provider: providers::CIC,
+        service: "cic-auth",
+        id_prefix: "cic_",
+        connection: Some(Connection {
+            name: "CIC",
+            accounts: Accounts::IdPrefix,
+        }),
+    },
     /// The second factor is a mobile confirmation or an SMS code, depending on how the saver's
     /// access is set up.
-    Cmes,
-    Corum,
-    Fortuneo,
-    /// Linxea (assurance vie and PER) asks for an e-mail code on a device it does not know; the
-    /// session remembers the device for 30 days, so stored credentials can log in again unattended
-    /// while it lasts. Served in-process only (no Python sidecar).
-    Linxea,
-    /// Natixis always asks for a second factor (SMS, voice call or e-mail code), so no stored
-    /// password can log in again unattended: an expired session waits for the saver to reconnect.
-    Natixis,
-    /// La Première Brique: e-mail and password with a reCAPTCHA v3 token, no second factor. The
-    /// session is the browser's cookies, rewritten on every read; nothing re-signs in on its own,
-    /// so an expired session waits for the member and a refused reCAPTCHA is never retried.
-    PremiereBrique,
-    Sofidy,
+    Cmes => BankSpec {
+        code: "CMES",
+        source: "cmes",
+        label: "Crédit Mutuel Épargne Salariale",
+        provider: providers::CMES,
+        service: "cmes-auth",
+        id_prefix: "cmes_",
+        connection: Some(Connection {
+            name: "Crédit Mutuel / CIC Épargne Salariale",
+            accounts: Accounts::IdPrefix,
+        }),
+    },
+    Corum => BankSpec {
+        code: "CORUM",
+        source: "corum",
+        label: "CORUM",
+        provider: "CORUM",
+        service: "corum-auth",
+        id_prefix: "corum",
+        connection: Some(Connection {
+            name: "CORUM",
+            accounts: Accounts::Prefix(CORUM_LIFE_EXTERNAL_ID_PREFIX),
+        }),
+    },
+    Fortuneo => BankSpec {
+        code: "FORTUNEO",
+        source: "fortuneo",
+        label: "Fortuneo",
+        provider: providers::FORTUNEO,
+        service: "fortuneo-auth",
+        id_prefix: "ft_",
+        connection: Some(Connection {
+            name: "Fortuneo",
+            accounts: Accounts::IdPrefix,
+        }),
+    },
     /// The sidecar logs in with the phone number and PIN, then waits for an in-app confirmation (or
     /// a 4-digit code when TR falls back to the v1 login). It stores no password: the session state
     /// holds only the refresh cookie, the device cookie and the subject. `INVALID_SESSION_STATE`
     /// ends the session, as a refresh cookie the sidecar cannot read can never be renewed.
-    TradeRepublic,
+    TradeRepublic => BankSpec {
+        code: "TRADE_REPUBLIC",
+        source: "trade-republic",
+        label: "Trade Republic",
+        provider: "Trade Republic",
+        service: "tr-auth",
+        id_prefix: "tr_",
+        connection: Some(Connection {
+            name: "Trade Republic",
+            accounts: Accounts::IdPrefix,
+        }),
+    },
+    /// The sign-in is approved in the bank's mobile app: there is no `INVALID_OTP`, because no code
+    /// is submitted. Certicode is no longer the flow for a modern account.
+    Lbp => BankSpec {
+        code: "LBP",
+        source: "lbp",
+        label: "La Banque Postale",
+        provider: "La Banque Postale",
+        service: "lbp-auth",
+        id_prefix: "lbp_",
+        connection: Some(Connection {
+            name: "La Banque Postale",
+            accounts: Accounts::IdPrefix,
+        }),
+    },
+    /// Linxea (assurance vie and PER) asks for an e-mail code on a device it does not know; the
+    /// session remembers the device for 30 days, so stored credentials can log in again unattended
+    /// while it lasts. Served in-process only (no Python sidecar).
+    Linxea => BankSpec {
+        code: "LINXEA",
+        source: "linxea",
+        label: "Linxea",
+        provider: "Linxea",
+        service: "linxea-auth",
+        id_prefix: "linxea_",
+        connection: Some(Connection {
+            name: "Linxea",
+            accounts: Accounts::IdPrefix,
+        }),
+    },
+    /// Natixis always asks for a second factor (SMS, voice call or e-mail code), so no stored
+    /// password can log in again unattended: an expired session waits for the saver to reconnect.
+    Natixis => BankSpec {
+        code: "NATIXIS",
+        source: "natixis",
+        label: "Natixis Interépargne",
+        provider: providers::NATIXIS,
+        service: "natixis-auth",
+        id_prefix: "natixis_",
+        connection: Some(Connection {
+            name: "Natixis Interépargne",
+            accounts: Accounts::IdPrefix,
+        }),
+    },
+    Sofidy => BankSpec {
+        code: "SOFIDY",
+        source: "sofidy",
+        label: "Sofidy",
+        provider: "Sofidy",
+        service: "sofidy-auth",
+        id_prefix: "sofidy_",
+        connection: None,
+    },
+    /// La Première Brique: e-mail and password with a reCAPTCHA v3 token, no second factor. The
+    /// session is the browser's cookies, rewritten on every read; nothing re-signs in on its own,
+    /// so an expired session waits for the member and a refused reCAPTCHA is never retried.
+    PremiereBrique => BankSpec {
+        code: "PREMIERE_BRIQUE",
+        source: "premiere-brique",
+        label: "La Première Brique",
+        provider: providers::PREMIERE_BRIQUE,
+        service: "premiere-brique-auth",
+        id_prefix: "premiere_brique_",
+        connection: Some(Connection {
+            name: "La Première Brique",
+            accounts: Accounts::IdPrefix,
+        }),
+    },
+    /// A sign-in is always interactive, in the sidecar's remote browser. Its sidecar has its own
+    /// contract, so it declares no code here; its session is in `revolut_session`.
+    Revolut => BankSpec {
+        code: "REVOLUT",
+        source: "revolut",
+        label: "Revolut",
+        provider: "Revolut",
+        service: "revolut-auth",
+        id_prefix: providers::REVOLUT_ID_PREFIX,
+        connection: None,
+    },
+    /// Its sidecar has its own contract, so it declares no code here; its session is in
+    /// `degiro_session`, and it has one account, whose external id is the whole prefix.
+    Degiro => BankSpec {
+        code: "DEGIRO",
+        source: "degiro",
+        label: "DEGIRO",
+        provider: "DEGIRO",
+        service: "degiro-auth",
+        id_prefix: "degiro-portfolio",
+        connection: Some(Connection {
+            name: "DEGIRO",
+            accounts: Accounts::Id("degiro-portfolio"),
+        }),
+    },
 }
 
-impl SidecarBank {
-    /// Every bank, in declaration order.
-    pub const ALL: &'static [SidecarBank] = &[
-        SidecarBank::Amex,
-        SidecarBank::Amundi,
-        SidecarBank::BanquePopulaire,
-        SidecarBank::Bnp,
-        SidecarBank::BourseDirect,
-        SidecarBank::Bourso,
-        SidecarBank::Bricks,
-        SidecarBank::CaisseEpargne,
-        SidecarBank::Lbp,
-        SidecarBank::Cic,
-        SidecarBank::Cmes,
-        SidecarBank::Corum,
-        SidecarBank::Fortuneo,
-        SidecarBank::Linxea,
-        SidecarBank::Natixis,
-        SidecarBank::PremiereBrique,
-        SidecarBank::Sofidy,
-        SidecarBank::TradeRepublic,
-    ];
+/// Byte equality in a `const`, where `==` on strings is not available.
+pub const fn same(left: &str, right: &str) -> bool {
+    left.len() == right.len() && starts_with(left, right)
+}
 
-    /// Stable source id shared by the scheduler, connector reports and MCP.
-    pub const fn source(self) -> &'static str {
-        match self {
-            Self::Amex => "amex",
-            Self::Amundi => "amundi",
-            Self::BanquePopulaire => "banque-populaire",
-            Self::Bnp => "bnp",
-            Self::BourseDirect => "bourse-direct",
-            Self::Bourso => "bourso",
-            Self::Bricks => "bricks",
-            Self::CaisseEpargne => "caisse-epargne",
-            Self::Lbp => "lbp",
-            Self::Cic => "cic",
-            Self::Cmes => "cmes",
-            Self::Corum => "corum",
-            Self::Fortuneo => "fortuneo",
-            Self::Linxea => "linxea",
-            Self::Natixis => "natixis",
-            Self::PremiereBrique => "premiere-brique",
-            Self::Sofidy => "sofidy",
-            Self::TradeRepublic => "trade-republic",
+const fn starts_with(text: &str, prefix: &str) -> bool {
+    let (text, prefix) = (text.as_bytes(), prefix.as_bytes());
+    if prefix.len() > text.len() {
+        return false;
+    }
+    let mut i = 0;
+    while i < prefix.len() {
+        if text[i] != prefix[i] {
+            return false;
         }
+        i += 1;
+    }
+    true
+}
+
+// Two connectors must never share a stored code, a source or a sidecar, and no one's accounts may
+// be taken for another's.
+const _: () = {
+    let mut i = 0;
+    while i < SidecarBank::ALL.len() {
+        let mut j = 0;
+        while j < SidecarBank::ALL.len() {
+            let (a, b) = (SidecarBank::ALL[i].spec(), SidecarBank::ALL[j].spec());
+            if i != j {
+                assert!(!same(a.code, b.code), "two connectors with one code");
+                assert!(!same(a.source, b.source), "two connectors with one source");
+                assert!(
+                    !same(a.service, b.service),
+                    "two connectors with one sidecar"
+                );
+                assert!(
+                    !starts_with(a.id_prefix, b.id_prefix),
+                    "two connectors with overlapping account ids"
+                );
+            }
+            j += 1;
+        }
+        i += 1;
+    }
+};
+
+impl SidecarBank {
+    pub const fn source(self) -> &'static str {
+        self.spec().source
     }
 
     pub fn from_source(source: &str) -> Option<Self> {
@@ -317,6 +588,8 @@ impl SidecarBank {
             | SidecarBank::Bourso
             | SidecarBank::Fortuneo
             | SidecarBank::Sofidy => error == SessionExpired,
+            // They declare no code.
+            SidecarBank::Revolut | SidecarBank::Degiro => false,
         }
     }
 
@@ -327,101 +600,21 @@ impl SidecarBank {
                 && matches!(self, Self::Bourso | Self::Lbp | Self::Bnp | Self::Bricks))
     }
 
-    /// The Java constant name.
+    /// The stored code.
     pub fn as_str(self) -> &'static str {
-        match self {
-            SidecarBank::Amex => "AMEX",
-            SidecarBank::Amundi => "AMUNDI",
-            SidecarBank::BanquePopulaire => "BANQUE_POPULAIRE",
-            SidecarBank::Bnp => "BNP",
-            SidecarBank::BourseDirect => "BOURSE_DIRECT",
-            SidecarBank::Bourso => "BOURSO",
-            SidecarBank::Bricks => "BRICKS",
-            SidecarBank::CaisseEpargne => "CAISSE_EPARGNE",
-            SidecarBank::Lbp => "LBP",
-            SidecarBank::Cic => "CIC",
-            SidecarBank::Cmes => "CMES",
-            SidecarBank::Corum => "CORUM",
-            SidecarBank::Fortuneo => "FORTUNEO",
-            SidecarBank::Linxea => "LINXEA",
-            SidecarBank::Natixis => "NATIXIS",
-            SidecarBank::PremiereBrique => "PREMIERE_BRIQUE",
-            SidecarBank::Sofidy => "SOFIDY",
-            SidecarBank::TradeRepublic => "TRADE_REPUBLIC",
-        }
+        self.spec().code
     }
 
-    /// The `external_account_id` prefix this bank's accounts carry: the stable source identity
-    /// used to scope history reconstruction (e.g. `bnp_` covers Hello bank! too, same platform).
     pub fn id_prefix(self) -> &'static str {
-        match self {
-            SidecarBank::Amex => "amex_",
-            SidecarBank::Amundi => "amundi_",
-            SidecarBank::BanquePopulaire => "bp_",
-            SidecarBank::Bnp => "bnp_",
-            SidecarBank::BourseDirect => "bd_",
-            SidecarBank::Bricks => "bricks_",
-            SidecarBank::Bourso => "bourso_",
-            SidecarBank::CaisseEpargne => "ce_",
-            SidecarBank::Lbp => "lbp_",
-            SidecarBank::Cic => "cic_",
-            SidecarBank::Cmes => "cmes_",
-            SidecarBank::Corum => "corum",
-            SidecarBank::Fortuneo => "ft_",
-            SidecarBank::Linxea => "linxea_",
-            SidecarBank::Natixis => "natixis_",
-            SidecarBank::PremiereBrique => "premiere_brique_",
-            SidecarBank::Sofidy => "sofidy_",
-            SidecarBank::TradeRepublic => "tr_",
-        }
+        self.spec().id_prefix
     }
 
-    /// How the bank is named to the user and in logs ("BoursoBank", "Bourse Direct").
     pub fn label(self) -> &'static str {
-        match self {
-            SidecarBank::Amex => "Amex",
-            SidecarBank::Amundi => "Amundi",
-            SidecarBank::BanquePopulaire => "Banque Populaire",
-            SidecarBank::Bnp => "BNP Paribas",
-            SidecarBank::BourseDirect => "Bourse Direct",
-            SidecarBank::Bourso => "BoursoBank",
-            SidecarBank::Bricks => "Bricks",
-            SidecarBank::CaisseEpargne => "Caisse d'Epargne",
-            SidecarBank::Lbp => "La Banque Postale",
-            SidecarBank::Cic => "CIC",
-            SidecarBank::Cmes => "Crédit Mutuel Épargne Salariale",
-            SidecarBank::Corum => "CORUM",
-            SidecarBank::Fortuneo => "Fortuneo",
-            SidecarBank::Linxea => "Linxea",
-            SidecarBank::Natixis => "Natixis Interépargne",
-            SidecarBank::PremiereBrique => "La Première Brique",
-            SidecarBank::Sofidy => "Sofidy",
-            SidecarBank::TradeRepublic => "Trade Republic",
-        }
+        self.spec().label
     }
 
-    /// The `app.sidecars.<name>` key the sidecar's base URL is read from.
     pub fn service_name(self) -> &'static str {
-        match self {
-            SidecarBank::Amex => "amex-auth",
-            SidecarBank::Amundi => "amundi-auth",
-            SidecarBank::BanquePopulaire => "banque-populaire-auth",
-            SidecarBank::Bnp => "bnp-auth",
-            SidecarBank::BourseDirect => "bourse-direct-auth",
-            SidecarBank::Bourso => "bourso-auth",
-            SidecarBank::Bricks => "bricks-auth",
-            SidecarBank::CaisseEpargne => "caisse-epargne-auth",
-            SidecarBank::Lbp => "lbp-auth",
-            SidecarBank::Cic => "cic-auth",
-            SidecarBank::Cmes => "cmes-auth",
-            SidecarBank::Corum => "corum-auth",
-            SidecarBank::Fortuneo => "fortuneo-auth",
-            SidecarBank::Linxea => "linxea-auth",
-            SidecarBank::Natixis => "natixis-auth",
-            SidecarBank::PremiereBrique => "premiere-brique-auth",
-            SidecarBank::Sofidy => "sofidy-auth",
-            SidecarBank::TradeRepublic => "tr-auth",
-        }
+        self.spec().service
     }
 
     pub fn declares(self, code: SidecarErrorCode) -> bool {
@@ -1078,6 +1271,7 @@ impl SidecarBank {
                 ),
                 (InternalError, "Trade Republic is temporarily unavailable"),
             ],
+            SidecarBank::Revolut | SidecarBank::Degiro => &[],
         }
     }
 }
