@@ -226,6 +226,9 @@ string_enum!(ValuationConfidence {
     Low = "LOW",
 });
 
+/// The kind of a row for an amount a network paid a wallet for staking.
+pub const KIND_REWARD: &str = "STAKING_REWARD";
+
 /// The externalAccountId prefix the CORUM Life sync writes.
 pub const CORUM_LIFE_EXTERNAL_ID_PREFIX: &str = "corum_life_";
 /// The externalAccountId prefix the Yomoni assurance-vie sync writes.

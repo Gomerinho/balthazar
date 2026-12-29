@@ -13,6 +13,7 @@ use serde::Serialize;
 use serde_json::Value;
 
 use crate::AppState;
+use crate::accounts::seams::SecurityIdentities;
 use crate::error::{AppError, AppResult};
 use crate::ledger::model::{Account, AccountType, CardNature};
 use crate::ledger::valuation;
@@ -57,24 +58,6 @@ impl IsinResolver for UnresolvedIsins {
             ticker: isin.trim().to_uppercase(),
             name: None,
         }
-    }
-}
-
-/// SecurityIdentityService.record (track T2): remembers which ISIN a ticker came from.
-#[async_trait]
-pub trait SecurityIdentities: Send + Sync {
-    /// Never fails the caller: reference data the next sync supplies again.
-    async fn record(&self, isin_by_ticker: &BTreeMap<String, String>, now: DateTime<Utc>);
-
-    /// Same as [`record`], reusing an already-open connection/transaction handle so callers inside
-    /// a write transaction never deadlock on SQLite's single-writer gate.
-    async fn record_on(
-        &self,
-        _conn: &mut DbHandle<'_>,
-        isin_by_ticker: &BTreeMap<String, String>,
-        now: DateTime<Utc>,
-    ) {
-        self.record(isin_by_ticker, now).await;
     }
 }
 

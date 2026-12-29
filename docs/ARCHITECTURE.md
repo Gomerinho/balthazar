@@ -38,7 +38,7 @@ layers below, never of a layer above, and inside a layer there is no cycle. Lowe
 
 | Layer | Modules |
 |---|---|
-| base | `clock`, `logging`, `single_flight`, `config`, `crypto`, `error`, `db` |
+| base | `clock`, `logging`, `single_flight`, `env`, `config`, `crypto`, `error`, `db` |
 | http | `http` |
 | identity | `auth`, `identity`, `setup_auth` |
 | ledger | `ledger`, `native_sidecars` |

@@ -142,7 +142,7 @@ impl AccountResponse {
             is_insurer_contract: crate::ledger::providers::is_insurer_contract(a),
             can_take_over: a.can_be_taken_over(),
             is_csv_import: a.external_account_id.as_deref().is_some_and(|id| {
-                id.starts_with(crate::connectors::trade_republic::csv::ID_PREFIX)
+                id.starts_with(crate::ledger::providers::TRADE_REPUBLIC_CSV_ID_PREFIX)
             }),
             provider_locked: super::connection::provider_names_the_bank(a),
             dashboard_pinned: false,

@@ -19,6 +19,7 @@ use crate::error::{AppError, AppResult};
 use crate::ledger::decimal::{HALF_UP, set_scale};
 use crate::ledger::instrument::is_isin;
 use crate::ledger::model::{Account, AccountType, CategoryKind, NewTransaction, TransactionType};
+use crate::ledger::providers::TRADE_REPUBLIC_CSV_ID_PREFIX;
 use crate::ledger::sync_values::java_trim;
 use crate::ledger::transactions::TradeDetail;
 use crate::ledger::{accounts, categorize, holdings, transactions};
@@ -71,12 +72,10 @@ fn big_decimal(text: &str) -> Option<Decimal> {
         .ok()
 }
 
-/// Starts the external id of every account imported from a CSV file.
-pub const ID_PREFIX: &str = "tr_csv_";
-
-/// [`ID_PREFIX`] and the lower-cased name with every run of other characters as one "_".
+/// [`TRADE_REPUBLIC_CSV_ID_PREFIX`] and the lower-cased name with every run of other characters as
+/// one "_".
 fn csv_external_id(name: &str) -> String {
-    let mut id = String::from(ID_PREFIX);
+    let mut id = String::from(TRADE_REPUBLIC_CSV_ID_PREFIX);
     let mut in_run = false;
     for c in name.to_lowercase().chars() {
         if c.is_ascii_lowercase() || c.is_ascii_digit() {

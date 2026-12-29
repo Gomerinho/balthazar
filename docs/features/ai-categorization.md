@@ -123,7 +123,7 @@ preselection, and the To categorize rows open on an empty category field.
 - `AiConfigProvider.java` — resolves + caches the active categorizer; rebuilt on save (no restart)
 - `AiExecutorConfig.java` — dedicated `ThreadPoolTaskExecutor` (`inferenceExecutor`) for concurrent AI calls
 - `AiProviderConfig.java` — plain Java `record` for provider config
-- `backend-rs/src/admin/settings.rs` — enum: `OPENAI`, `OPENROUTER`, `ANTHROPIC`, `OLLAMA`
+- `backend-rs/src/ai/settings.rs` — enum: `OPENAI`, `OPENROUTER`, `ANTHROPIC`, `OLLAMA`
 - `AiCallLog.java` — JPA entity: per-call audit record (prompt, response, tokens, latency, status, provider/model, chosen category, applied flag)
 - `AiCallLogRepository.java` — JPA repository for `AiCallLog`
 - `backend-rs/src/admin/ai.rs` — `saveAll(List)` persists a batch of call rows, `prune()` enforces the 2000-row retention cap

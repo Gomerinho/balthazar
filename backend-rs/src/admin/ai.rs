@@ -9,9 +9,10 @@ use serde::Serialize;
 use serde_json::json;
 use serde_with::skip_serializing_none;
 
-use super::settings::{AiConfig, AiProtocol, AiProvider, AiRequest, ai_config};
+use super::settings::{AiRequest, ai_config};
 use crate::AppState;
 use crate::ai::provider::{ANTHROPIC_MAX_TOKENS, ANTHROPIC_VERSION, MODELS_TIMEOUT};
+use crate::ai::settings::{AiConfig, AiProtocol, AiProvider};
 use crate::error::{AppError, AppResult};
 use crate::http::json::Json;
 

@@ -9,8 +9,7 @@ use chrono::{DateTime, Utc};
 
 use crate::AppState;
 use crate::accounts::classification::HoldingClassification;
-use crate::accounts::seams::IsinResolver;
-use crate::connectors::seams::SecurityIdentities;
+use crate::accounts::seams::{IsinResolver, SecurityIdentities};
 use crate::db::{self, DbExec, DbHandle};
 use crate::error::AppResult;
 use crate::ledger::model::{Account, AccountType, WealthTier};

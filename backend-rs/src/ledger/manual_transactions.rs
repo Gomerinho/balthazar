@@ -467,7 +467,7 @@ pub async fn update_transaction(
     if let Some(resolved) = resolved {
         tx.ticker = Some(resolved.ticker);
         tx.name = resolved.name;
-        tx.description = if tx.kind.as_deref() == Some(crate::sync::wallets::KIND_REWARD) {
+        tx.description = if tx.kind.as_deref() == Some(crate::ledger::model::KIND_REWARD) {
             previous_description.clone()
         } else {
             resolved.description

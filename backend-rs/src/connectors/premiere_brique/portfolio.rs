@@ -11,15 +11,12 @@ use std::collections::{HashMap, HashSet};
 
 use chrono::{DateTime, Utc};
 use rust_decimal::Decimal;
-use sha2::{Digest, Sha256};
 
 use super::names::display_name_or;
 use super::sync::{Loan, PROVIDER, PendingSubscription, project_key};
+use crate::ledger::crowdfunding_loans::{premiere_brique_line_ticker, ticker_digest};
 use crate::ledger::model::HoldingDraft;
-use crate::ledger::providers;
 
-/// Every line's ticker starts with it; `providers::is_fund_code` keeps it away from any quote.
-const TICKER_PREFIX: &str = providers::PREMIERE_BRIQUE_LINE_PREFIX;
 const SUBSCRIPTION_PREFIX: &str = "LPB-SUB-";
 /// `account_holding.name` is a VARCHAR(255).
 const NAME_MAX: usize = 255;
@@ -35,18 +32,17 @@ pub(super) fn line_key(kind: Option<&str>, project: &str) -> LineKey {
     )
 }
 
-fn digest(value: &str) -> String {
-    hex::encode(Sha256::digest(value.as_bytes()))[..16].to_uppercase()
-}
-
-/// `LPB-OPERATION-<hash of the project key>`: the same project keeps the same line.
+/// The line's ticker ([`premiere_brique_line_ticker`]).
 pub(super) fn loan_ticker((kind, key): &LineKey) -> String {
-    format!("{TICKER_PREFIX}{kind}-{}", digest(key))
+    premiere_brique_line_ticker(kind, key)
 }
 
 /// A subscription's ticker, from its project key.
 fn subscription_ticker(project: &str) -> String {
-    format!("{SUBSCRIPTION_PREFIX}{}", digest(&project_key(project)))
+    format!(
+        "{SUBSCRIPTION_PREFIX}{}",
+        ticker_digest(&project_key(project))
+    )
 }
 
 /// A line at `value`, costing the same: no gain, no loss. Its name is shown without emoji (the

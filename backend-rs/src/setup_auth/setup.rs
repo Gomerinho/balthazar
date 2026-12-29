@@ -656,7 +656,7 @@ pub async fn bourso_health(
             .unwrap_or_default()
             .to_owned(),
     };
-    let reached = if crate::native_sidecars::is_native_url(&url) {
+    let reached = if crate::config::is_native_url(&url) {
         state
             .connectors
             .native

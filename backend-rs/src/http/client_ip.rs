@@ -8,7 +8,7 @@ use axum::extract::{ConnectInfo, FromRequestParts, Request};
 use axum::http::HeaderMap;
 use axum::http::request::Parts;
 
-use crate::config::TrustedProxies;
+use crate::config::{TrustedProxies, java_ip_string};
 
 /// The resolved client address of a request (ClientIp.resolve).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -71,22 +71,6 @@ impl<S: Send + Sync> FromRequestParts<S> for RequestOrigin {
                 host: "localhost".into(),
                 port: 80,
             }))
-    }
-}
-
-/// Inet6Address.getHostAddress: eight lower-case hextets without leading zeros, no "::".
-pub fn java_ip_string(ip: &IpAddr) -> String {
-    match ip {
-        IpAddr::V4(v4) => v4.to_string(),
-        IpAddr::V6(v6) => match v6.to_ipv4_mapped() {
-            Some(v4) => v4.to_string(),
-            None => v6
-                .segments()
-                .iter()
-                .map(|s| format!("{s:x}"))
-                .collect::<Vec<_>>()
-                .join(":"),
-        },
     }
 }
 

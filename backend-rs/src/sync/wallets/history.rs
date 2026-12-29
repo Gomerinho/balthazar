@@ -11,7 +11,7 @@ use super::repo;
 use crate::AppState;
 use crate::error::{AppError, AppResult};
 use crate::ledger::decimal::{HALF_UP, set_scale};
-use crate::ledger::model::{Account, NewTransaction, Transaction};
+use crate::ledger::model::{Account, KIND_REWARD, NewTransaction, Transaction};
 use crate::ledger::snapshots::{self, NewSnapshot};
 use crate::ledger::{accounts, reconstruct, transactions};
 
@@ -23,8 +23,6 @@ pub const QUANTITY_SCALE: u32 = 8;
 /// The sign of a stored quantity, in the row's type: a dust amount can round to zero EUR.
 pub const KIND_IN: &str = "ONCHAIN_IN";
 pub const KIND_OUT: &str = "ONCHAIN_OUT";
-/// An amount the network paid the wallet for staking.
-pub const KIND_REWARD: &str = "STAKING_REWARD";
 
 /// One asset moving in or out of the wallet as a whole.
 pub struct Movement {

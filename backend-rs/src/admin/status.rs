@@ -169,7 +169,7 @@ async fn probe(
     if url.trim().is_empty() {
         return Some(issue(IssueCode::SidecarUnreachable));
     }
-    if crate::native_sidecars::is_native_url(&url) {
+    if crate::config::is_native_url(&url) {
         return state
             .connectors
             .native

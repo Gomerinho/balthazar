@@ -11,8 +11,9 @@ use serde::de::DeserializeOwned;
 
 use super::error::SyncError;
 use crate::AppState;
+use crate::config::is_native_url;
 use crate::ledger::sidecar::{SidecarBank, SidecarErrorCode};
-use crate::native_sidecars::{NativeSidecar, is_native_url, transient_gateway};
+use crate::native_sidecars::{NativeSidecar, transient_gateway};
 
 /// Positive evidence from the adapter. Older adapters omit this header.
 const TRANSIENT_HEADER: &str = "x-picsou-upstream-transient";

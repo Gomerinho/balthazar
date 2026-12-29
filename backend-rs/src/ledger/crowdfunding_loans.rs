@@ -9,11 +9,13 @@
 
 use chrono::{DateTime, NaiveDate, Utc};
 use rust_decimal::Decimal;
+use sha2::{Digest, Sha256};
 
 use crate::db::{self, DbExec, DbFromRow, DbHandle};
 
 use crate::db::UnknownVariant;
 pub use crate::ledger::model::{LoanProduct as Product, LoanProvider as Provider};
+use crate::ledger::providers;
 
 impl Product {
     /// The product a platform names, in any case. Another product is one variant of
@@ -21,6 +23,23 @@ impl Product {
     pub fn parse(value: &str) -> Result<Self, UnknownVariant> {
         value.trim().to_uppercase().parse()
     }
+}
+
+/// The first 16 hex digits of a project key's SHA-256, in upper case: how a line's ticker
+/// names its project.
+pub fn ticker_digest(value: &str) -> String {
+    hex::encode(Sha256::digest(value.as_bytes()))[..16].to_uppercase()
+}
+
+/// `LPB-OPERATION-<hash of the project key>`, La Première Brique's ticker for the loans
+/// account's line for a loan: the same project keeps the same line. The import writes the line
+/// with it and the reads find the line by it.
+pub fn premiere_brique_line_ticker(product: &str, project_key: &str) -> String {
+    format!(
+        "{}{product}-{}",
+        providers::PREMIERE_BRIQUE_LINE_PREFIX,
+        ticker_digest(project_key)
+    )
 }
 
 /// One loan as an import read it.

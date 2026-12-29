@@ -48,6 +48,13 @@ const COMPRESSIBLE: &[&str] = &[
     "image/svg+xml",
 ];
 
+/// What every outbound client starts from: the app's name, and a bound on connecting.
+pub fn http_client_builder() -> reqwest::ClientBuilder {
+    reqwest::Client::builder()
+        .user_agent(concat!("picsou/", env!("CARGO_PKG_VERSION")))
+        .connect_timeout(std::time::Duration::from_secs(10))
+}
+
 /// SpaPaths.isBackend: the URL space the SPA never answers.
 pub fn is_backend_path(path: &str) -> bool {
     BACKEND_PREFIXES.iter().any(|p| path.starts_with(p))

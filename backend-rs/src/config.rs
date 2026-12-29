@@ -10,42 +10,7 @@ use chrono_tz::Tz;
 use regex::Regex;
 
 use crate::crypto::secrets;
-
-/// Where configuration values come from: the process environment in production,
-/// an explicit map in tests.
-#[derive(Debug, Clone, Default)]
-pub struct Env(HashMap<String, String>);
-
-impl Env {
-    pub fn from_process() -> Self {
-        Self(std::env::vars().collect())
-    }
-
-    /// The raw value, present even when empty.
-    pub fn raw(&self, key: &str) -> Option<&str> {
-        self.0.get(key).map(String::as_str)
-    }
-
-    /// The value as set; Spring's placeholder defaults apply only to an absent variable.
-    pub fn get(&self, key: &str) -> Option<&str> {
-        self.raw(key)
-    }
-
-    pub fn set(&mut self, key: impl Into<String>, value: impl Into<String>) {
-        self.0.insert(key.into(), value.into());
-    }
-
-    fn or<'a>(&'a self, key: &str, default: &'a str) -> &'a str {
-        self.get(key).unwrap_or(default)
-    }
-
-    fn non_blank(&self, key: &str) -> Option<String> {
-        self.get(key)
-            .map(str::trim)
-            .filter(|v| !v.is_empty())
-            .map(str::to_owned)
-    }
-}
+use crate::env::Env;
 
 #[derive(Debug, thiserror::Error)]
 pub enum ConfigError {
@@ -178,8 +143,57 @@ impl TrustedProxies {
         match self {
             Self::None => false,
             Self::Exact(ip) => ip == peer,
-            Self::Pattern(re) => re.is_match(&crate::http::client_ip::java_ip_string(peer)),
+            Self::Pattern(re) => re.is_match(&java_ip_string(peer)),
         }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ProtocolMode {
+    /// Serve both Streamable HTTP (`/mcp`) and legacy SSE (`GET /mcp` + `/mcp/message`).
+    Auto,
+    Sse,
+    Streamable,
+}
+
+impl ProtocolMode {
+    pub fn parse(value: &str) -> Result<Self, String> {
+        let trimmed = value.trim();
+        if trimmed.is_empty() || trimmed.eq_ignore_ascii_case("AUTO") {
+            Ok(Self::Auto)
+        } else if trimmed.eq_ignore_ascii_case("SSE") {
+            Ok(Self::Sse)
+        } else if trimmed.eq_ignore_ascii_case("STREAMABLE") {
+            Ok(Self::Streamable)
+        } else {
+            Err(format!(
+                "MCP_PROTOCOL must be one of AUTO, SSE, or STREAMABLE (got '{trimmed}')"
+            ))
+        }
+    }
+
+    pub fn allows_streamable(self) -> bool {
+        matches!(self, Self::Auto | Self::Streamable)
+    }
+
+    pub fn allows_sse(self) -> bool {
+        matches!(self, Self::Auto | Self::Sse)
+    }
+}
+
+/// Inet6Address.getHostAddress: eight lower-case hextets without leading zeros, no "::".
+pub fn java_ip_string(ip: &IpAddr) -> String {
+    match ip {
+        IpAddr::V4(v4) => v4.to_string(),
+        IpAddr::V6(v6) => match v6.to_ipv4_mapped() {
+            Some(v4) => v4.to_string(),
+            None => v6
+                .segments()
+                .iter()
+                .map(|s| format!("{s:x}"))
+                .collect::<Vec<_>>()
+                .join(":"),
+        },
     }
 }
 
@@ -263,7 +277,7 @@ pub struct Config {
     /// APP_SIDECAR_API_KEY (app.sidecar.api-key), trimmed; None when blank.
     pub sidecar_api_key: Option<String>,
     pub mcp_enabled: bool,
-    pub mcp_protocol: crate::mcp::ProtocolMode,
+    pub mcp_protocol: ProtocolMode,
     pub mcp_keep_alive_interval: String,
     pub valuation_enabled: bool,
     pub cerema_api_url: String,
@@ -442,6 +456,12 @@ pub fn sidecars() -> impl Iterator<Item = [&'static str; 4]> {
             let mut columns = line.split('\t');
             std::array::from_fn(|_| columns.next().expect("sidecars.tsv has four columns"))
         })
+}
+
+/// Returns `true` if `url` asks for in-process native dispatch (`"native"` or `"native://..."`).
+pub fn is_native_url(url: &str) -> bool {
+    let trimmed = url.trim();
+    trimmed.eq_ignore_ascii_case("native") || trimmed.to_ascii_lowercase().starts_with("native://")
 }
 
 /// Spring's relaxed boolean conversion: true/false, on/off, yes/no, 1/0.
@@ -703,8 +723,7 @@ impl Config {
             sidecars,
             sidecar_api_key: env.non_blank("APP_SIDECAR_API_KEY"),
             mcp_enabled: bool_or(env, "MCP_ENABLED", true)?,
-            mcp_protocol: crate::mcp::ProtocolMode::parse(env.or("MCP_PROTOCOL", "AUTO"))
-                .map_err(invalid)?,
+            mcp_protocol: ProtocolMode::parse(env.or("MCP_PROTOCOL", "AUTO")).map_err(invalid)?,
             mcp_keep_alive_interval: env.or("MCP_KEEP_ALIVE_INTERVAL", "60s").to_owned(),
             valuation_enabled: bool_or(env, "VALUATION_ENABLED", true)?,
             cerema_api_url: env

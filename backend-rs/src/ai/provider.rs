@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use serde_json::{Value, json};
 
-use crate::admin::settings::{AiConfig, AiProtocol, AiProvider};
+use crate::ai::settings::{AiConfig, AiProtocol, AiProvider};
 
 /// Caps thinking + answer for Anthropic Messages API (which requires max_tokens).
 /// Matches Java's AiChatModelFactory.ANTHROPIC_MAX_TOKENS.
