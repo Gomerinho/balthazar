@@ -34,8 +34,9 @@ only, French and English. No automated tests, by choice of the maintainer: do no
 
 ## Shipping
 
-Commits follow `feat(scope):`, `fix(scope):`. A user-visible change gets a line under `[Unreleased]` in
-`CHANGELOG.md`. `make release VERSION=x.y.z` ships; there is no other CI.
+Work on `main`; a branch and a pull request only for a large or risky change. Commits follow `feat(scope):`,
+`fix(scope):`. `make deploy` puts the current commit live on this machine: it runs `make check` itself, rebuilds
+only what changed, and goes back by itself if the app does not answer. No versions, no changelog, no CI.
 
 ## Personal data
 

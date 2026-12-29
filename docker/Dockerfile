@@ -23,25 +23,16 @@ RUN bun run build
 FROM rust:1.100-bookworm@sha256:ee8a3230f0354f37138a93947f3e75893448215e160623e125340aa2da114b1d AS backend-build
 
 WORKDIR /build/backend-rs
-
-# The dependencies compile in their own layer, from the manifests and empty stand-ins for the
-# sources: a source change then rebuilds the picsou crate alone. `cargo clean` drops what the
-# stand-ins built: cargo keeps it when the real sources are older, and ships an empty binary.
-# The layer fails if the binary survives.
-COPY backend-rs/Cargo.toml backend-rs/Cargo.lock ./
-COPY backend-rs/macros/ macros/
-RUN mkdir src \
-    && echo 'fn main() {}' > src/main.rs \
-    && cargo build --release --locked --bin picsou \
-    && cargo clean --release --package picsou \
-    && [ ! -e "target/release/picsou" ] \
-    && rm -r src
-
-# Only the binary stays in the layer: a build that exports its cache uploads it each time.
 COPY backend-rs/ .
-RUN cargo build --release --locked --bin picsou \
-    && cp "target/release/picsou" /picsou \
-    && rm -r target
+
+# Both caches outlive the build, so a change recompiles what it touched and no dependency. Every
+# checkout shares them and cargo compares file dates: `touch` makes it look at our own sources again,
+# or it could ship the binary of another checkout.
+RUN --mount=type=cache,id=picsou-cargo,target=/usr/local/cargo/registry \
+    --mount=type=cache,id=picsou-target,target=/build/backend-rs/target,sharing=locked \
+    find src macros Cargo.toml -exec touch {} + \
+    && cargo build --release --locked --bin picsou \
+    && cp target/release/picsou /picsou
 
 # ---------- Stage 3: Runtime ----------
 # One non-root process: the Rust backend serves the SPA and the API on 8080 and is PID 1.

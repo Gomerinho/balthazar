@@ -1,13 +1,10 @@
 import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ArrowRight } from '@phosphor-icons/react'
 import { Button } from '@astryxdesign/core/Button'
 import { Code } from '@astryxdesign/core/Code'
 import { CodeBlock } from '@astryxdesign/core/CodeBlock'
 import { Dialog } from '@astryxdesign/core/Dialog'
 import { Heading } from '@astryxdesign/core/Heading'
-import { Icon } from '@astryxdesign/core/Icon'
-import { Link } from '@astryxdesign/core/Link'
 import { Text } from '@astryxdesign/core/Text'
 import { DialogActions, DialogLayout } from '@/components/shared/DialogForm'
 import { useInstanceStatus } from '@/features/admin/hooks'
@@ -23,9 +20,9 @@ function explanationKey(issue: InstanceStatusIssue): string {
 }
 
 /**
- * Admin-only alert when a sidecar the household uses is unreachable or still on a pre-base image,
- * or when a newer Picsou release exists. Dismiss persists a fingerprint; the dialog returns only when that
- * fingerprint changes. A clean status clears it, so the same problem coming back alerts again.
+ * Admin-only alert when a sidecar the household uses is unreachable or still on a pre-base image.
+ * Dismiss persists a fingerprint; the dialog returns only when that fingerprint changes. A clean
+ * status clears it, so the same problem coming back alerts again.
  */
 export function InstanceStatusDialog() {
   const { t } = useTranslation()
@@ -36,7 +33,7 @@ export function InstanceStatusDialog() {
   const { data: status } = useInstanceStatus(enabled)
 
   const fingerprint = status ? instanceStatusFingerprint(status) : null
-  const hasAlert = (status?.issues.length ?? 0) > 0 || status?.update != null
+  const hasAlert = (status?.issues.length ?? 0) > 0
   const open = enabled && hasAlert && fingerprint != null && fingerprint !== dismissedFingerprint
 
   const clean = status != null && !hasAlert
@@ -99,30 +96,15 @@ export function InstanceStatusDialog() {
               <Text type="supporting" color="secondary">
                 {t('admin.instanceStatus.fixIntro')}
               </Text>
-              <Commands lines={['docker compose pull', 'docker compose up -d']} />
-              <Text type="supporting" color="secondary">
-                {t('admin.instanceStatus.fixBuildIntro')}
-              </Text>
-              <Commands lines={['docker compose up -d --build']} />
-            </section>
-          )}
-
-          {status.update && (
-            <section aria-labelledby="instance-update" className="flex flex-col gap-1.5">
-              <Heading level={3} id="instance-update">
-                {t('admin.instanceStatus.updateTitle')}
-              </Heading>
-              {/* The two versions with an arrow icon between them, not a typed glyph. */}
-              <span className="inline-flex items-center gap-2">
-                <Text hasTabularNumbers>{status.currentVersion}</Text>
-                <Icon icon={ArrowRight} size="sm" color="secondary" aria-hidden />
-                <Text weight="semibold" hasTabularNumbers>
-                  {status.update.latestVersion}
-                </Text>
-              </span>
-              <Link href={status.update.releaseUrl} isExternalLink type="supporting">
-                {t('admin.instanceStatus.releaseNotes')}
-              </Link>
+              <Commands
+                lines={[
+                  ...status.issues.map(
+                    ({ sidecar }) =>
+                      `systemctl --user restart picsou-${sidecar.replace(/-auth$/, '')}`,
+                  ),
+                  'make deploy',
+                ]}
+              />
             </section>
           )}
         </DialogLayout>

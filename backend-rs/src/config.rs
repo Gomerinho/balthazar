@@ -284,7 +284,6 @@ pub struct Config {
     pub justetf_base_url: String,
     pub boursorama_base_url: Option<String>,
     pub nasdaq_base_url: String,
-    pub update_check_enabled: bool,
     pub meria_base_url: String,
     pub okx_global_base_url: String,
     pub okx_eea_base_url: String,
@@ -746,7 +745,6 @@ impl Config {
             nasdaq_base_url: env
                 .or("NASDAQ_BASE_URL", "https://api.nasdaq.com")
                 .to_owned(),
-            update_check_enabled: bool_or(env, "APP_UPDATE_CHECK_ENABLED", true)?,
             meria_base_url: env
                 .or("MERIA_BASE_URL", "https://api.meria.com/v1")
                 .to_owned(),

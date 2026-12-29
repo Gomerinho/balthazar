@@ -1,11 +1,10 @@
 # One command per task. `make` alone lists them.
 
-COMPOSE := docker compose -f docker/docker-compose.yml
-BUN     := $(shell command -v bun || echo npx --yes bun@1)
-DATA    := $(CURDIR)/backend-rs/.local
+BUN  := $(shell command -v bun || echo npx --yes bun@1)
+DATA := $(CURDIR)/backend-rs/.local
 
 .PHONY: help dev dev-backend dev-frontend check check-backend check-frontend check-services \
-        check-types types fix deps warm new-migration build release
+        check-types types fix deps warm new-migration deploy
 .DEFAULT_GOAL := help
 
 help: ## this list
@@ -65,20 +64,5 @@ new-migration: ## NAME=x, the next SQLite migration, empty
 	  file="$(MIGRATIONS)/V$$((last + 1))__$(NAME).sql"; \
 	  echo "-- What changes, and why." > "$$file" && echo "$$file"
 
-build: ## the images, or only SERVICES="app tr-auth"
-	$(COMPOSE) $(if $(SERVICES),,--profile all-connectors) build $(SERVICES)
-
-# Dates the [Unreleased] notes, commits, tags and pushes. The tag publishes the images.
-release: check ## VERSION=x.y.z, from an up-to-date main
-	@echo "$(VERSION)" | grep -Eqx '[0-9]+\.[0-9]+\.[0-9]+' || { echo "usage: make release VERSION=x.y.z"; exit 1; }
-	@test "$$(git branch --show-current)" = main && test -z "$$(git status --porcelain)" \
-	  || { echo "release from a clean main"; exit 1; }
-	git pull --ff-only origin main
-	@test -z "$$(git tag --list $(VERSION))" || { echo "$(VERSION) is already tagged"; exit 1; }
-	sed -i "s/^## \[Unreleased\]$$/&\n\n## [$(VERSION)] — $$(date +%F)/" CHANGELOG.md
-	sed -i '0,/^version = .*/s//version = "$(VERSION)"/' backend-rs/Cargo.toml
-	sed -i '0,/"version": .*/s//"version": "$(VERSION)",/' frontend/package.json
-	cd backend-rs && cargo update --workspace --offline
-	git commit -am "chore(release): $(VERSION)"
-	git tag $(VERSION)
-	git push --atomic origin main refs/tags/$(VERSION)
+deploy: ## put the current commit live on this machine, rebuilding only what changed
+	@docker/deploy

@@ -67,6 +67,11 @@ ripemd = "0.2.0"
 [profile.dev.package."*"]
 opt-level = 2
 
+# Runs on the machine that builds it, minutes after a change: the wait counts more than the last
+# percents of speed. Dependencies keep the full optimisation, they are compiled once.
 [profile.release]
-codegen-units = 4
-lto = "thin"
+incremental = true
+codegen-units = 256
+
+[profile.release.package.picsou]
+opt-level = 1

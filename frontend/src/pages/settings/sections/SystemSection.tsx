@@ -1,15 +1,11 @@
 import { useTranslation } from 'react-i18next'
-import { Badge } from '@astryxdesign/core/Badge'
-import { Button } from '@astryxdesign/core/Button'
 import { Card } from '@astryxdesign/core/Card'
 import { Icon } from '@astryxdesign/core/Icon'
 import { List, ListItem } from '@astryxdesign/core/List'
-import { ArrowSquareOut, ArrowsClockwise, CaretRight, UsersThree } from '@phosphor-icons/react'
+import { ArrowSquareOut, CaretRight, UsersThree } from '@phosphor-icons/react'
 import { CardHeader } from '@/components/shared/CardHeader'
-import { useInstanceStatus } from '@/features/admin/hooks'
 import { APP_VERSION } from '@/lib/app-version'
 import { PICSOU_GITHUB_URL } from '@/lib/release'
-import { useAuthStore } from '@/stores/auth-store'
 import { DataExportCard } from './DataExportCard'
 import { DeletedAccountsSection } from './DeletedAccountsSection'
 
@@ -17,7 +13,7 @@ const GITHUB_REPOSITORY = PICSOU_GITHUB_URL.replace('https://github.com/', '')
 
 /**
  * The household and the instance: who shares this Picsou, the accounts deleted and still
- * restorable, what can be exported, and the version under way with its updates.
+ * restorable, what can be exported, and the version under way.
  */
 export function SystemSection() {
   const { t } = useTranslation()
@@ -55,14 +51,6 @@ export function SystemSection() {
 
 function AboutCard() {
   const { t } = useTranslation()
-  const isAdmin = useAuthStore((s) => s.user?.role === 'ADMIN')
-  // An administrator is told when the server has a newer release, since only they can install it.
-  const webUpdates = isAdmin
-  const instance = useInstanceStatus(webUpdates)
-  const version = instance.data?.currentVersion || APP_VERSION
-
-  const available = instance.data?.update?.latestVersion ?? null
-  const upToDate = webUpdates && instance.data != null && available == null
 
   return (
     <Card padding={5}>
@@ -70,32 +58,7 @@ function AboutCard() {
       <List edge="outset" hasDividers className="picsou-list-ends-card">
         <ListItem
           label={<span>{t('settings.version')}</span>}
-          description={
-            <span className="flex flex-wrap items-center gap-2">
-              <span className="tabular-nums">Picsou v{version}</span>
-              {available && (
-                <Badge
-                  variant="success"
-                  label={t('whatsNew.updateAvailable', { version: `v${available}` })}
-                />
-              )}
-              {upToDate && <Badge variant="success" label={t('whatsNew.upToDate')} />}
-            </span>
-          }
-          endContent={
-            webUpdates ? (
-              <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
-                <Button
-                  label={t('whatsNew.checkUpdates')}
-                  icon={<Icon icon={ArrowsClockwise} />}
-                  variant="secondary"
-                  size="sm"
-                  isLoading={instance.isFetching}
-                  onClick={() => void instance.refetch()}
-                />
-              </div>
-            ) : undefined
-          }
+          description={<span className="tabular-nums">Picsou {APP_VERSION}</span>}
         />
         <ListItem
           label={<span>{t('settings.sourceCode')}</span>}

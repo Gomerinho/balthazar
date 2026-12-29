@@ -11,7 +11,7 @@ no security audit. (The code still says Picsou, the project it comes from.)
 ```sh
 git clone https://github.com/Gomerinho/balthazar.git && cd balthazar
 cp docker/.env.example docker/.env      # pick the bank connectors here: COMPOSE_PROFILES
-docker compose -f docker/docker-compose.yml up -d
+docker compose -f docker/docker-compose.yml up -d --build
 ```
 
 Open <http://localhost:8080>: the setup wizard does the rest. Enable Banking refuses plain HTTP, so
@@ -26,7 +26,7 @@ Needs Rust stable, Node, Python 3 and GNU Make. Bun is used when installed, fetc
 make dev        # backend on :8080, Vite on :5173
 make check      # every check there is
 make fix        # format, safe lint fixes
-make release VERSION=x.y.z
+make deploy     # put the commit live on this machine
 ```
 
 | Part | Made of |

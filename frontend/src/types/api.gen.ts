@@ -2090,9 +2090,6 @@ export interface InstalmentView {
 }
 
 export interface InstanceStatusResponse {
-  currentVersion: string
-  /** Always present, null when there is nothing to show. */
-  update: ReleaseUpdate | null
   issues: SidecarIssue[]
 }
 
@@ -3027,11 +3024,6 @@ export interface RegistrationResponse {
   token_endpoint_auth_method: string
   grant_types: string[]
   scope: string
-}
-
-export interface ReleaseUpdate {
-  latestVersion: string
-  releaseUrl: string
 }
 
 /**

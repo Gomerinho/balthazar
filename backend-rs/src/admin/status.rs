@@ -1,12 +1,9 @@
-//! InstanceStatusService and ReleaseCheckService: the admin instance check. The release check,
-//! the session counts and the probes of the sidecars in use share one 3 s deadline (2 s per
-//! probe); a failed probe is data, never an error response.
+//! The admin instance check. The session counts and the probes of the sidecars in use share one
+//! 3 s deadline (2 s per probe); a failed probe is data, never an error response.
 
-use std::sync::Mutex;
 use std::time::Duration;
 
 use axum::extract::State;
-use chrono::{DateTime, Utc};
 use serde::Serialize;
 use serde_json::Value;
 
@@ -17,10 +14,6 @@ use crate::single_flight::SingleFlight;
 
 const PROBE_TIMEOUT: Duration = Duration::from_secs(2);
 const OVERALL_DEADLINE: Duration = Duration::from_secs(3);
-const RELEASE_TIMEOUT: Duration = Duration::from_secs(5);
-const CACHE_TTL: chrono::Duration = chrono::Duration::hours(6);
-const GITHUB_API: &str = "https://api.github.com";
-const REPOSITORY: &str = "Gomerinho/balthazar";
 const BASE_PYTHON: &str = "sidecar-python";
 const BASE_CHROMIUM: &str = "sidecar-chromium";
 const BASE_CAMOUFOX: &str = "sidecar-camoufox";
@@ -78,24 +71,10 @@ const SIDECARS: &[(&str, &str, Sessions)] = &[
     ),
 ];
 
-#[derive(Debug, Clone)]
-struct Release {
-    tag: String,
-    url: String,
-}
-
-/// The latest release, cached six hours including failures, and the one-count-at-a-time flag.
+/// The one-count-at-a-time flag.
 #[derive(Default)]
 pub struct Cache {
-    release: Mutex<Option<(DateTime<Utc>, Option<Release>)>>,
     counting: SingleFlight,
-}
-
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ReleaseUpdate {
-    latest_version: String,
-    release_url: String,
 }
 
 #[derive(Serialize, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -117,102 +96,7 @@ struct SidecarIssue {
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct InstanceStatusResponse {
-    current_version: String,
-    /// Always present, null when there is nothing to show.
-    update: Option<ReleaseUpdate>,
     issues: Vec<SidecarIssue>,
-}
-
-fn semver(version: &str) -> Option<[u64; 3]> {
-    let v = version.trim();
-    let v = v.strip_prefix('v').unwrap_or(v);
-    let mut parts = v.split('.');
-    let mut out = [0u64; 3];
-    for slot in &mut out {
-        let part = parts.next()?;
-        if part.is_empty() || !part.chars().all(|c| c.is_ascii_digit()) {
-            return None;
-        }
-        *slot = part.parse().ok()?;
-    }
-    parts.next().is_none().then_some(out)
-}
-
-pub fn is_newer(latest: &str, current: &str) -> bool {
-    match (semver(latest), semver(current)) {
-        (Some(l), Some(c)) => l > c,
-        _ => false,
-    }
-}
-
-/// The release in GitHub's answer. The link is built from the tag, never copied from the answer:
-/// once the repository is renamed or transferred, `html_url` names its new home, and an install
-/// from before the move would refuse it and never hear of a release again. The old address keeps
-/// redirecting. The tag must be a plain version, since it goes into a link.
-fn parse_release(node: &Value) -> Option<Release> {
-    let tag = node.get("tag_name")?.as_str()?.trim();
-    semver(tag)?;
-    Some(Release {
-        tag: tag.to_owned(),
-        url: format!("https://github.com/{REPOSITORY}/releases/tag/{tag}"),
-    })
-}
-
-/// `http` must follow redirects: GitHub answers 301 at the old address of a moved repository.
-async fn fetch_release(http: &reqwest::Client, api: &str) -> Result<Release, String> {
-    let response = http
-        .get(format!("{api}/repos/{REPOSITORY}/releases/latest"))
-        .header("Accept", "application/vnd.github+json")
-        .header("User-Agent", "picsou-finance")
-        .timeout(RELEASE_TIMEOUT)
-        .send()
-        .await
-        .map_err(|e| e.without_url().to_string())?;
-    if !response.status().is_success() {
-        return Err(format!(
-            "github release status {}",
-            response.status().as_u16()
-        ));
-    }
-    let node: Value = response.json().await.map_err(|e| e.to_string())?;
-    parse_release(&node).ok_or_else(|| "github release without a plain version tag".into())
-}
-
-async fn release_update(state: &AppState, current: &str) -> Option<ReleaseUpdate> {
-    if !state.config.update_check_enabled || semver(current).is_none() {
-        return None;
-    }
-    let now = state.clock.now();
-    let cached = state
-        .admin
-        .status
-        .release
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .clone()
-        .filter(|(at, _)| now - *at < CACHE_TTL);
-    let release = match cached {
-        Some((_, release)) => release,
-        None => {
-            let fetched = fetch_release(&state.http, GITHUB_API)
-                .await
-                .inspect_err(|e| tracing::info!("instance-status.release.fetch_failed err={e}"))
-                .ok();
-            *state
-                .admin
-                .status
-                .release
-                .lock()
-                .unwrap_or_else(|e| e.into_inner()) = Some((state.clock.now(), fetched.clone()));
-            fetched
-        }
-    };
-    release
-        .filter(|r| is_newer(&r.tag, current))
-        .map(|r| ReleaseUpdate {
-            latest_version: r.tag,
-            release_url: r.url,
-        })
 }
 
 async fn session_count(state: &AppState, sessions: Sessions) -> i64 {
@@ -350,18 +234,8 @@ async fn probe_in_use(state: &AppState) -> Vec<SidecarIssue> {
 pub async fn instance_status(
     State(state): State<AppState>,
 ) -> AppResult<axum::Json<InstanceStatusResponse>> {
-    let current = if state.config.app_version.trim().is_empty() {
-        "dev".to_owned()
-    } else {
-        state.config.app_version.trim().to_owned()
-    };
-    let (update, issues) = tokio::join!(
-        tokio::time::timeout(OVERALL_DEADLINE, release_update(&state, &current)),
-        tokio::time::timeout(OVERALL_DEADLINE, probe_in_use(&state)),
-    );
+    let issues = tokio::time::timeout(OVERALL_DEADLINE, probe_in_use(&state)).await;
     Ok(axum::Json(InstanceStatusResponse {
-        current_version: current,
-        update: update.ok().flatten(),
         issues: issues.unwrap_or_default(),
     }))
 }

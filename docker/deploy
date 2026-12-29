@@ -1,0 +1,137 @@
+#!/usr/bin/env bash
+# Puts the commit checked out here live on this machine (Podman quadlets, see docs/deployment.md):
+# checks and builds at the same time, replaces only the containers whose image changed, and puts the
+# old images and the database back if one of them does not answer.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+UNITS="${XDG_CONFIG_HOME:-$HOME/.config}/containers/systemd"
+BACKUPS="${XDG_DATA_HOME:-$HOME/.local/share}/picsou-backups"
+VOLUME=picsou_data
+
+die() { echo "✗ $*" >&2; exit 1; }
+mkdir -p "$BACKUPS"
+chmod 700 "$BACKUPS"
+exec 9>"$BACKUPS/.lock"
+flock -n 9 || die "another deploy is running"
+
+[ -z "$(git status --porcelain)" ] || die "commit first: what is live must be in git"
+# The last commit that touched the app, so that a connector or a document does not restart it.
+version="$(git log -1 --date=short --format=%cd-%h --abbrev=9 -- frontend backend-rs docker/Dockerfile)"
+live="$(podman exec picsou printenv APP_VERSION)" || die "picsou is not running"
+if live_commit="$(git rev-parse -q --verify "${live##*-}^{commit}")"; then
+  git merge-base --is-ancestor "$live_commit" HEAD || die "$live is live and is not in this branch: merge it first"
+fi
+
+logs="$(mktemp -d)"
+trap 'rm -rf "$logs"' EXIT
+
+# step NAME COMMAND...: silent unless it fails.
+step() {
+  local name="$1" start=$SECONDS
+  shift
+  if "$@" >"$logs/$name" 2>&1; then
+    echo "  $name: $((SECONDS - start)) s"
+  else
+    tail -n 60 "$logs/$name" >&2
+    echo "✗ $name" >&2
+    return 1
+  fi
+}
+
+# The label tells our old layers from other projects' when they are cleaned up.
+image() { podman build --label picsou=deploy --layer-label picsou=deploy "$@"; }
+
+base_of() { sed -n 's/^ARG SIDECAR_BASE=picsou-sidecar-//p' "services/$1-auth/Dockerfile"; }
+
+connectors() {
+  local base name
+  for base in $(for name in "$@"; do base_of "$name"; done | sort -u); do
+    image --target "$base" -t "localhost/picsou-sidecar-$base" services/base || return 1
+  done
+  for name in "$@"; do
+    image --build-arg SIDECAR_BASE="localhost/picsou-sidecar-$(base_of "$name")" \
+      -t "localhost/picsou-$name:next" "services/$name-auth" || return 1
+  done
+}
+
+names=()
+for file in "$UNITS"/picsou-*.container; do
+  [ -e "$file" ] || continue
+  name="$(basename "$file" .container)"
+  names+=("${name#picsou-}")
+done
+
+echo "Checking and building $version"
+step checks make --no-print-directory check & jobs=($!)
+step app image -f docker/Dockerfile --build-arg APP_VERSION="$version" -t localhost/picsou:next . & jobs+=($!)
+if [ ${#names[@]} -gt 0 ]; then step connectors connectors "${names[@]}" & jobs+=($!); fi
+failed=0
+for job in "${jobs[@]}"; do wait "$job" || failed=1; done
+[ "$failed" = 0 ] || die "nothing was changed"
+
+# Compared with what runs, not with a tag: an interrupted deploy is picked up by the next one.
+declare -A old
+changed=()
+for unit in picsou "${names[@]/#/picsou-}"; do
+  old[$unit]="$(podman inspect --format '{{.Image}}' "$unit")" || die "$unit is not running"
+  [ "${old[$unit]}" = "$(podman image inspect --format '{{.Id}}' "localhost/$unit:next")" ] || changed+=("$unit")
+done
+if [ ${#changed[@]} = 0 ]; then echo "✓ already live"; exit; fi
+for unit in "${changed[@]}"; do
+  grep -qx "Image=localhost/$unit:live" "$UNITS/$unit.container" || die "$unit.container must say Image=localhost/$unit:live"
+done
+
+backup=
+roll_back() {
+  trap - EXIT INT TERM
+  set +e
+  echo "✗ putting the previous version back" >&2
+  for unit in "${changed[@]}"; do
+    journalctl --user -u "$unit" --since "$since" --no-pager -o cat 2>/dev/null | tail -n 20 >&2
+    systemctl --user stop "$unit"
+    podman tag "${old[$unit]}" "localhost/$unit:live"
+  done
+  if [ -n "$backup" ]; then
+    podman unshare sh -c 'find "$1" -mindepth 1 -delete' sh "$(podman volume inspect --format '{{.Mountpoint}}' "$VOLUME")"
+    podman volume import "$VOLUME" "$backup"
+  fi
+  systemctl --user reset-failed "${changed[@]}"
+  systemctl --user start "${changed[@]}" && echo "✗ the previous version is live again" >&2
+  rm -rf "$logs"
+  exit 1
+}
+
+answers() {
+  local _
+  for _ in $(seq 60); do
+    if podman healthcheck run "$1" >/dev/null 2>&1; then return 0; fi
+    sleep 0.5
+  done
+  echo "✗ $1 does not answer" >&2
+  return 1
+}
+
+echo "Switching ${changed[*]}"
+since="$(date '+%F %T')"
+trap roll_back EXIT
+trap 'exit 1' INT TERM
+systemctl --user stop "${changed[@]}"
+if [[ " ${changed[*]} " == *" picsou "* ]]; then
+  file="$BACKUPS/deploy-$(date +%Y%m%d-%H%M%S).tar"
+  podman volume export "$VOLUME" -o "$file"
+  tar -tf "$file" | grep -x '\(\./\)\?picsou\.db' >/dev/null
+  backup="$file"
+fi
+for unit in "${changed[@]}"; do podman tag "localhost/$unit:next" "localhost/$unit:live"; done
+systemctl --user start "${changed[@]}"
+for unit in "${changed[@]}"; do answers "$unit"; done
+if [ -n "$backup" ]; then
+  curl -fsS "http://$(podman port picsou 8080)/" | grep 'id="root"' >/dev/null
+fi
+trap 'rm -rf "$logs"' EXIT
+trap - INT TERM
+
+echo "✓ live in $SECONDS s"
+find "$BACKUPS" -maxdepth 1 -name 'deploy-*.tar' | sort | head -n -10 | xargs -r rm --
+podman image prune -f --filter label=picsou=deploy --filter until=168h >/dev/null

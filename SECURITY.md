@@ -105,8 +105,8 @@ multi-tenant in the SaaS sense.
       and out of backups that travel off-host.
 - [ ] Do not expose the app on the public internet without a reverse proxy
       with TLS (Caddy, Traefik, or Nginx).
-- [ ] Regularly update Docker images and dependencies (`docker compose -f docker/docker-compose.yml pull`
-      + `up -d`).
+- [ ] Regularly update Docker images and dependencies (`make deploy`, or `git pull`
+      then `docker compose -f docker/docker-compose.yml up -d --build`).
 - [ ] Review `setup_audit` periodically to spot unexpected configuration
       changes.
 

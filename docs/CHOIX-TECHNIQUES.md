@@ -21,7 +21,7 @@
 | Lint du backend | rustfmt, Clippy | Outils standards |
 | Paquets du front | Bun | Installation rapide |
 | Banques à navigateur | Python, FastAPI, Playwright, Camoufox, Firefox | Seul moyen constaté de passer leur protection anti-robots |
-| Livraison | un `Makefile`, un workflow GitHub sur tag, Docker | `make check` puis `make release` |
+| Livraison | `make deploy`, Podman | Vérifie, construit ce qui a changé et met en ligne sur ce PC, avec retour arrière automatique |
 | Langues | i18next, français et anglais | |
 
 ## Ce qui a été retiré le 2026-12-28
@@ -31,6 +31,7 @@
 | ESLint et ses 5 paquets, Prettier, `tsc` | oxlint et oxfmt font le même travail en 3 s au lieu de 41 |
 | knip (code mort) | Pas remplacé : `npx knip@6` se lance à la demande |
 | 10 workflows, 12 scripts et les robots GitHub, CodeQL, Dependabot | Un seul développeur. Les mêmes contrôles tournent sur son poste |
+| Releases, numéros de version, changelog, images publiées, dernier workflow GitHub | Celui qui écrit le code est le seul à s'en servir |
 | Chart Helm, images arm64, image de démo | Le serveur est un PC x86-64 sous Podman |
 | Mode démo, télémétrie Sentry, fenêtre des nouveautés | Un seul utilisateur |
 | Allemand et espagnol | Chaque texte s'écrivait quatre fois |

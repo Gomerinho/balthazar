@@ -3632,16 +3632,13 @@
     },
     "instanceStatus": {
       "title": "État de l'instance",
-      "description": "Un connecteur est mal configuré ou une version plus récente est disponible.",
+      "description": "Un connecteur ne répond pas ou n'est pas à jour.",
       "issuesTitle": "Problème de configuration",
       "unreachable": "Ce connecteur ne répond pas. Le conteneur est peut-être arrêté ou une ancienne version tourne encore.",
       "unreachableWithBase": "Ce connecteur ne répond pas. Son image de base partagée est probablement absente ou sa construction a échoué.",
       "outdated": "Ce connecteur répond, mais il n'utilise pas l'image de base partagée attendue.",
       "expectedBase": "Image de base partagée attendue :",
-      "fixIntro": "Pour corriger, mettez à jour les images, puis relancez :",
-      "fixBuildIntro": "Depuis les sources, avec Compose v2.33 ou plus récent (il construit d'abord sidecar-python, sidecar-chromium et sidecar-camoufox) :",
-      "updateTitle": "Mise à jour disponible",
-      "releaseNotes": "Notes de version",
+      "fixIntro": "Pour corriger, relancez le connecteur. Si cela ne suffit pas, remettez le code en ligne depuis son dossier :",
       "later": "Plus tard"
     },
     "tabs": {
@@ -4625,10 +4622,5 @@
     "showPasswords": "Afficher les mots de passe",
     "hidePasswords": "Masquer les mots de passe",
     "successLink": "Se connecter maintenant"
-  },
-  "whatsNew": {
-    "updateAvailable": "Mise à jour disponible : {{version}}",
-    "upToDate": "À jour",
-    "checkUpdates": "Vérifier les mises à jour"
   }
 }

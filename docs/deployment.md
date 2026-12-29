@@ -7,12 +7,20 @@ CMES, DEGIRO, Natixis and Sofidy run inside the app and need no container.
 ## Update
 
 ```sh
-docker compose -f docker/docker-compose.yml pull && docker compose -f docker/docker-compose.yml up -d
+make deploy
 ```
 
-`PICSOU_TAG` in `docker/.env` pins a version. Migrations run when the app starts, and there is no way
-back to an older version except a backup. Under Podman quadlets, change the tag of each `Image=`
-line, then `systemctl --user daemon-reload` and restart the units.
+It puts the current commit live on this machine, under rootless Podman quadlets. It checks and builds at the
+same time, rebuilds and restarts only what changed, saves the database (the last ten are in
+`~/.local/share/picsou-backups`), and puts everything back if a new container does not answer. Going back to an
+older state on purpose is a `git revert`, then `make deploy`.
+
+It reads `~/.config/containers/systemd/`: `picsou.container` for the app, `picsou-<name>.container` for each
+connector you use, built from `services/<name>-auth`. Each says `Image=localhost/<unit>:live`, and the app keeps
+its data in the `picsou_data` volume.
+
+With Compose: `git pull && docker compose -f docker/docker-compose.yml up -d --build`. Migrations run when the
+app starts, and there is no way back to an older version except a backup.
 
 ## Back up
 
@@ -34,9 +42,3 @@ callback URL, the allowed origins and secure cookies in the admin page).
   address. WebSocket upgrades must pass (remote sign-in to Revolut and Amex).
 
 Port 8080 stays open in plain HTTP. Close it at the firewall once HTTPS works.
-
-## Release
-
-`make release VERSION=x.y.z`, from a clean and up-to-date `main`, runs the checks, dates the
-`[Unreleased]` notes of `CHANGELOG.md`, commits, tags and pushes. The tag starts the only GitHub
-workflow (`.github/workflows/release.yml`), which publishes the images, for x86-64 only.

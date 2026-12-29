@@ -1,17 +1,16 @@
 # Feature: Admin instance-status alert
 
-> Last updated: 2026-12-23
+> Last updated: 2026-12-29
 
 ## Context
 
-An install can drift from what the release expects without anyone noticing until a sync
+An install can drift from what the code expects without anyone noticing until a sync
 fails. The typical case came with the shared sidecar base images
 ([ADR 2026-10-21](../decisions/2026-10-21-shared-sidecar-base-image.md)): every sidecar is
 built `FROM sidecar-python`, `sidecar-chromium` or `sidecar-camoufox`. When that base is missing (custom Compose
 file without the three build-only services, Compose older than v2.33, base not pulled), the
 sidecar build fails, Compose aborts, and the old sidecar keeps running or none runs at all.
-Self-hosters also have no in-app signal that a newer release exists. An admin now gets a
-pop-up for both.
+An admin now gets a pop-up.
 
 ## How it works
 
@@ -19,8 +18,6 @@ pop-up for both.
 
 ```json
 {
-  "currentVersion": "1.1.0",
-  "update": { "latestVersion": "1.2.0", "releaseUrl": "https://github.com/Gomerinho/balthazar/releases/tag/1.2.0" },
   "issues": [
     { "code": "SIDECAR_UNREACHABLE", "sidecar": "corum-auth", "expectedBase": "sidecar-chromium" },
     { "code": "SIDECAR_OUTDATED", "sidecar": "bourso-auth", "expectedBase": "sidecar-python" }
@@ -50,40 +47,17 @@ the check starts no counts and reports no sidecar issue.
 - amex-auth and revolut-auth report `sidecar-python`: both run a plain Firefox over VNC, with no
   Camoufox. An image from before that switch reports `sidecar-camoufox` and is caught.
 
-**Update check.** `ReleaseCheckService` reads `tag_name` from
-`GET https://api.github.com/repos/Gomerinho/balthazar/releases/latest` (5 s timeout) and
-keeps the answer, success or failure, in memory for 6 hours. The fetch runs on its own
-virtual thread and concurrent callers share it. It shares the endpoint's 3 s deadline with the
-sidecar probes: on a cold cache the first response may carry `update: null` while the fetch
-finishes and fills the cache for the next call. The link is built from the tag
-(`https://github.com/Gomerinho/balthazar/releases/tag/<tag>`), and the tag must be a plain
-version, so the link the admin clicks can only point at this project's releases. `html_url` is
-not read: if the repository is renamed or transferred it names the new address, while the old one
-keeps redirecting, both for the API and for the link. `update` is `null` when the
-check is off, failed, finds nothing newer, or when `APP_VERSION` is not plain `X.Y.Z`
-(`dev`, `nightly-…`, branch builds). Versions compare numerically (`1.0.10` > `1.0.9`).
-
-**Pop-up.** `InstanceStatusDialog` (mounted in `AppLayout`) opens for an admin, outside demo
-mode, when there is an issue or an update. It waits for the one-time sidebar-style prompt and
-for the telemetry consent dialog, so two modals never stack. It waits only while that dialog
-is on screen (`useTelemetryConsentPrompt`): closing it unanswered leaves consent `UNSET` but
-lets the alert through for the rest of the page load. It lists each issue with the fix
-(`docker compose pull` then `docker compose up -d`, or `docker compose up -d --build` with
-Compose v2.33+) in copyable code blocks, and the update as the two versions with an arrow icon
-between them (an icon, not a typed arrow) and a link to the release notes. The build instructions
-name all three bases (`sidecar-python`, `sidecar-chromium` and `sidecar-camoufox`)
-in each supported language. Closing it stores a
-fingerprint (sorted `code:sidecar` plus the latest version) in the persisted app store; it
-shows again only when that fingerprint changes. A clean status clears the stored fingerprint,
-so a problem that is fixed and later comes back alerts again. The request opts out of the
-global error redirect: a 5xx on this optional check never sends the app to `/error/500`.
+**Pop-up.** `InstanceStatusDialog` (mounted in `AppLayout`) opens for an admin when there is an issue. It lists
+each one, then the commands that fix it: restart the connector's unit, and `make deploy`. Closing it stores a
+fingerprint (sorted `code:sidecar`) in the persisted app store; it shows again only when that fingerprint
+changes. A clean status clears the stored fingerprint, so a problem that is fixed and later comes back alerts
+again. The request opts out of the global error redirect: a 5xx on this optional check never sends the app to
+`/error/500`.
 
 ### Key files
 
 - `backend-rs/src/admin/status.rs` — sidecar registry,
   probes, classification
-- `backend-rs/src/admin/status.rs` — GitHub release check
-  and cache
 - `backend-rs/src/admin/settings.rs` — `GET /instance-status`
 - `services/base/Dockerfile` — `PICSOU_SIDECAR_BASE`; each base-built sidecar's `main.py`
   echoes it in `/health`
@@ -91,44 +65,17 @@ global error redirect: a 5xx on this optional check never sends the app to `/err
   (fingerprint)
 - `frontend/src/features/admin/{api,hooks}.ts`, `frontend/src/stores/app-store.ts`
 
-### Configuration
-
-| Variable | Default | Effect |
-|----------|---------|--------|
-| `APP_UPDATE_CHECK_ENABLED` | `true` | `false` makes no outbound call at all |
-
 ## Technical choices
 
 | Choice | Why | Rejected alternative |
 |--------|-----|----------------------|
 | Probe only sidecars with a session row | An install that never uses a bank may run without its sidecar; warning it forever is noise. | Probe all seventeen (false alarms on lean installs). |
 | Base reported by `/health` from an image `ENV` | The only signal that tells "new image" from "old container still running", without Docker socket access. | Reading the Docker API from the app (needs the socket, a privilege escalation). |
-| Backend calls GitHub, not the browser | The CSP keeps `connect-src 'self'`, and one cached call serves every admin. | Browser `fetch` to api.github.com (CSP change, one call per page load). |
-| Failure cached for 6 h too | An offline install would otherwise call GitHub on every admin page load. | Cache successes only. |
-| Dismiss by fingerprint, client-side | No migration; a new problem or a new release still surfaces. | Server-side "seen" flag (a table or setting for a UI preference). |
+| Dismiss by fingerprint, client-side | No migration; a new problem still surfaces. | Server-side "seen" flag (a table or setting for a UI preference). |
 
 ## Gotchas / Pitfalls
 
 - A sidecar that has never been used (no session row) is never probed, even if it is down.
   The setup wizard's BoursoBank health check covers first-time setup.
-- `nightly-…` and branch builds never get an update notice: their `APP_VERSION` is not semver.
-- The sidecar tests that assert `/health == {"status":"ok"}` remove `PICSOU_SIDECAR_BASE`
-  for the request, since the rebuilt test images now carry it.
 - Adding a base-built sidecar: add it to the registry in `InstanceStatusService` with its
   base and session repository, and echo `PICSOU_SIDECAR_BASE` in its `/health`.
-
-## Tests
-
-- `InstanceStatusServiceTest` — all seventeen registry targets, including CIC's, Banque Populaire's, LBP's, Natixis' and BNP's base, URL and
-  session-count supplier; classification against stub HTTP servers, not-in-use sidecars never probed;
-  session counts run one at a time; a slow count stays within the deadline and neither reports
-  its own sidecar nor marks an already counted one unreachable; a count still blocked on the
-  database is not started again by the next request
-- `ReleaseCheckServiceTest` — semver ordering, disabled/non-semver make no call, 6 h cache,
-  GitHub errors
-- `AdminControllerTest` — endpoint returns the service result
-- `InstanceStatusDialog.test.tsx` — admin/demo/stacking gates, fingerprint dismiss
-- `TelemetryConsentInstanceStatus.test.tsx` — both dialogs mounted together: X, Escape, Yes
-  and No each let the alert through, and closing never records consent
-- Each base-built sidecar's `test_sidecar_auth.py`, including CIC — `/health` echoes the base
-  when set and remains accessible without a key
