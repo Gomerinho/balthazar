@@ -661,7 +661,11 @@ fn mark_retryable_if_empty(req: &mut Requisition, data: &[AccountData], operatio
 /// every commit that can create accounts outside that cycle: the OAuth callback, its replay on an
 /// already-used code, and a manual retry. A failure is logged and never fails the connection.
 async fn back_propagate_history(state: &AppState, member_id: i64) {
-    if let Err(e) = crate::ledger::reconstruct::reconstruct_member_accounts(state, member_id).await
+    if let Err(e) = crate::ledger::reconstruct::reconstruct_member_accounts(
+        state.ledger.reconstructor(&state.db, &state.clock),
+        member_id,
+    )
+    .await
     {
         tracing::warn!("Enable Banking history reconstruction failed (member={member_id}): {e}");
     }

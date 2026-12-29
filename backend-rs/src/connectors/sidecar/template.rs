@@ -692,7 +692,7 @@ impl<S: SyncStrategy> SyncTemplate<S> {
                     && crate::ledger::providers::COMPLETE_LEDGER_PREFIXES
                         .contains(&self.bank.id_prefix())
                     && let Err(e) = crate::ledger::reconstruct::reconstruct_provider_accounts(
-                        state,
+                        state.ledger.reconstructor(&state.db, &state.clock),
                         job.member_id,
                         self.bank.id_prefix(),
                     )

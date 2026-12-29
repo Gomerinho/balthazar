@@ -63,7 +63,8 @@ pub async fn run_background_maintenance(state: &AppState) {
     if let Err(e) = price_backfill(state).await {
         tracing::error!("Price backfill failed: {e}");
     }
-    if let Err(e) = correct_drawn_history(state).await {
+    if let Err(e) = correct_drawn_history(state.ledger.reconstructor(&state.db, &state.clock)).await
+    {
         tracing::error!("Correcting the history of holdings sold since failed: {e}");
     }
     if let Err(e) = rewrite_isin_history(state, &settings).await {

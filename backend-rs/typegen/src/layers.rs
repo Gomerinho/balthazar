@@ -1,7 +1,8 @@
 //! `picsou-typegen layers <backend src> <ARCHITECTURE.md> <frozen list>`: a top-level module of the
 //! backend names only modules of its own layer and of the layers below, and inside a layer there
 //! is no cycle. The layers are the table of the architecture page; the frozen list holds the
-//! references that broke the rule before it was checked.
+//! references that broke the rule before it was checked. Every module may name the assembled
+//! application, except in the layers a sentence of the same page lists.
 //!
 //! It reads tokens, not the syntax tree, so that a path inside a macro call or an attribute is seen
 //! too. Not seen: a path a macro builds when it expands, and what is reached through a value
@@ -15,8 +16,11 @@ use proc_macro2::{Delimiter, TokenStream, TokenTree};
 
 use crate::{Sources, list, module_of, record_use};
 
-/// The assembled application: a handler of any module may name it.
+/// The assembled application: a handler may name it, outside the layers of [`WITHOUT`].
 const ASSEMBLED: [&str; 2] = ["AppState", "Inner"];
+
+/// The line of the architecture page that names, in backticks, the layers which do without it.
+const WITHOUT: &str = "Layers without `AppState`:";
 
 /// A module name, its layer's rank from the bottom and its layer's name.
 type Layers = BTreeMap<String, (usize, String)>;
@@ -25,7 +29,9 @@ type Layers = BTreeMap<String, (usize, String)>;
 type References = BTreeMap<(String, String), usize>;
 
 pub fn check(root: &Path, architecture: &Path, frozen_list: &Path) -> Result<(), String> {
-    let layers = layers(&read(architecture)?, architecture)?;
+    let page = read(architecture)?;
+    let layers = layers(&page, architecture)?;
+    let without = without_state(&page, architecture, &layers)?;
     let mut files = Vec::new();
     list(root, &mut files).map_err(|e| format!("{}: {e}", root.display()))?;
     files.sort();
@@ -86,9 +92,19 @@ pub fn check(root: &Path, architecture: &Path, frozen_list: &Path) -> Result<(),
                 path.splice(..1, full);
             }
             let to = path[0].clone();
-            let assembled =
-                to == "app" && path.get(1).is_some_and(|n| ASSEMBLED.contains(&n.as_str()));
-            if to != from && !assembled {
+            if to == "app"
+                && let Some(name) = path.get(1).filter(|n| ASSEMBLED.contains(&n.as_str()))
+            {
+                let layer = &layers[&from].1;
+                if without.contains(layer) {
+                    errors.push(format!(
+                        "{}:{line}: `{from}` names `{name}`, which the layer `{layer}` does without.\n    \
+                         Pass the function what it uses (the database, the clock, the prices), \
+                         or move it up.",
+                        file.display()
+                    ));
+                }
+            } else if to != from {
                 let first_line = references.entry((relative.clone(), to)).or_insert(line);
                 *first_line = line.min(*first_line);
             }
@@ -261,6 +277,36 @@ fn layers(page: &str, file: &Path) -> Result<Layers, String> {
         ));
     }
     Ok(layers)
+}
+
+/// The layers of the line [`WITHOUT`] starts. A missing line or a name that is no layer of the
+/// table is an error: either would let `AppState` back in unseen.
+fn without_state(page: &str, file: &Path, layers: &Layers) -> Result<BTreeSet<String>, String> {
+    let names: BTreeSet<String> = page
+        .lines()
+        .find_map(|line| line.strip_prefix(WITHOUT))
+        .unwrap_or_default()
+        .split('`')
+        .skip(1)
+        .step_by(2)
+        .map(str::to_owned)
+        .collect();
+    if names.is_empty() {
+        return Err(format!(
+            "{}: no line `{WITHOUT}` followed by layer names",
+            file.display()
+        ));
+    }
+    if let Some(name) = names
+        .iter()
+        .find(|name| !layers.values().any(|(_, layer)| layer == *name))
+    {
+        return Err(format!(
+            "{}: `{name}`, after `{WITHOUT}`, is no layer of the table",
+            file.display()
+        ));
+    }
+    Ok(names)
 }
 
 /// One `file module` per line; `#` starts a comment.
