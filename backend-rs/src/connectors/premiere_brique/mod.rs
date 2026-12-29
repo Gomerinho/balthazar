@@ -33,7 +33,7 @@ use crate::error::AppResult;
 use crate::http::client_ip::ClientIp;
 use crate::http::json::{Errors, Json, Validate};
 use crate::http::rate_limit::policies;
-use crate::routes::Routes;
+use crate::http::routes::Routes;
 
 const AUTH_RATE_LIMITED: &str =
     "Too many La Première Brique sign-in attempts. Please wait before retrying.";

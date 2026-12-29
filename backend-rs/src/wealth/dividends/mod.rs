@@ -17,8 +17,8 @@ use crate::clock::AppClock;
 use crate::config::Config;
 use crate::error::AppResult;
 use crate::http::params::{self, Query};
+use crate::http::routes::Routes;
 use crate::ledger::transfers::DividendClassifier;
-use crate::routes::Routes;
 
 pub fn register(routes: &mut Routes) {
     routes

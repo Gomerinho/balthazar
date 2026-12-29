@@ -14,7 +14,7 @@ mod wire;
 pub use hooks::Hooks;
 pub use service::{resync_all_reporting, retry_failed_reporting};
 
-use crate::routes::Routes;
+use crate::http::routes::Routes;
 
 pub fn register(routes: &mut Routes) {
     routes

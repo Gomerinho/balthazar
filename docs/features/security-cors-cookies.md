@@ -14,7 +14,7 @@ login/setup traffic is same-origin and must never be subject to CORS at all.
 
 ### Response headers
 
-The router in `backend-rs/src/http/mod.rs` resolves the request origin before it applies
+The router built in `backend-rs/src/routes.rs` resolves the request origin before it applies
 security headers. Desktop rejections, oversized anonymous requests, and CORS responses
 receive the same protections as responses from handlers. HSTS still requires both HTTPS
 and an enabled setting. A preflight keeps its own `Access-Control-Max-Age`, and the router
@@ -33,7 +33,7 @@ the setup wizard's Security step takes effect without a container restart:
 3. If still empty → return `null` ⇒ **fail closed** (no cross-origin allowed).
 
 The Rust backend keeps the stored values of `cors.allowed-origins` and `app.secure-cookies` in
-memory (`setup_auth::settings::SecurityCache` on `AppState`), so the middleware no longer queries
+memory (`auth::settings::SecurityCache` on `AppState`), so the middleware no longer queries
 `app_setting` on every request. The only writers while the app runs (setup wizard Security
 step, admin Security settings, "reload CORS from env") go through `settings::upsert_security`,
 which invalidates the copy, so a change still applies to the next request. A generation counter

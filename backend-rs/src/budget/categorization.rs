@@ -18,11 +18,11 @@ use crate::auth::Auth;
 use crate::db::{DbFromRow, DbHandle};
 use crate::error::{AppError, AppResult};
 use crate::http::json::{Errors, Json, Path, Validate};
+use crate::http::routes::Routes;
 use crate::ledger::manual_transactions::{PeerLoanLink, PeerLoanLinkKind, TransactionResponse};
 use crate::ledger::model::{CategorizationRule, RuleMatchType, RuleSource};
 use crate::ledger::sync_values::{java_is_blank, java_trim};
 use crate::ledger::transactions;
-use crate::routes::Routes;
 
 pub fn register(routes: &mut Routes) {
     routes

@@ -9,7 +9,7 @@ pub mod scopes;
 use http::Method;
 
 use crate::AppState;
-use crate::routes::Routes;
+use crate::http::routes::Routes;
 
 pub fn register(routes: &mut Routes) {
     routes

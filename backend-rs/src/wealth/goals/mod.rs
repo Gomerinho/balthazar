@@ -23,8 +23,8 @@ use crate::auth::Auth;
 use crate::db::DbHandle;
 use crate::error::{AppError, AppResult};
 use crate::http::json::{Errors, Json, Lang, Path, read_json};
+use crate::http::routes::Routes;
 use crate::ledger::{accounts, holdings};
-use crate::routes::Routes;
 use crate::wealth::history::NetWorthPoint;
 
 pub fn register(routes: &mut Routes) {

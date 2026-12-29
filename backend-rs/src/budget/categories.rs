@@ -12,10 +12,10 @@ use crate::auth::Auth;
 use crate::db::DbExec;
 use crate::error::{AppError, AppResult};
 use crate::http::json::{Errors, Json, Path, Validate};
+use crate::http::routes::Routes;
 use crate::ledger::categorize;
 use crate::ledger::model::{CATEGORY_COLUMNS, Category, CategoryKind};
 use crate::ledger::sync_values::java_is_blank;
-use crate::routes::Routes;
 
 pub fn register(routes: &mut Routes) {
     routes

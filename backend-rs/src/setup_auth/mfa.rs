@@ -56,18 +56,6 @@ async fn find<'e>(
         .await
 }
 
-pub async fn is_enabled<'e>(
-    db: impl crate::db::DbExec<'e>,
-    user_id: i64,
-) -> Result<bool, crate::db::Error> {
-    crate::db::query_scalar(crate::db::sql!(
-        "SELECT EXISTS (SELECT 1 FROM user_mfa WHERE user_id = ?1 AND enabled)"
-    ))
-    .bind(user_id)
-    .fetch_one(db)
-    .await
-}
-
 pub async fn require_reauth(user: &AppUser, current_password: &str) -> AppResult<()> {
     if password::matches(current_password, &user.password_hash).await {
         Ok(())

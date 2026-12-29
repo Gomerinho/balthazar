@@ -27,7 +27,7 @@ pub mod validation;
 
 pub use seams::Seams;
 
-use crate::routes::Routes;
+use crate::http::routes::Routes;
 
 pub fn register(routes: &mut Routes) {
     history_gaps::register(routes);

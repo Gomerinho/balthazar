@@ -13,7 +13,7 @@ use super::{jdec, settings};
 use crate::AppState;
 use crate::auth::Auth;
 use crate::error::AppResult;
-use crate::routes::Routes;
+use crate::http::routes::Routes;
 
 pub fn register(routes: &mut Routes) {
     routes.get("/api/cashflow", cashflow);

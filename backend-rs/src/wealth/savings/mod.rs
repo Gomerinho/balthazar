@@ -18,9 +18,9 @@ use crate::AppState;
 use crate::auth::Auth;
 use crate::error::{AppError, AppResult};
 use crate::http::json::{Errors, Json, Path, Validate};
+use crate::http::routes::Routes;
 use crate::ledger::accounts;
 use crate::ledger::model::{Account, AccountType};
-use crate::routes::Routes;
 
 pub fn register(routes: &mut Routes) {
     routes.get("/api/savings/suggestions", suggestions);

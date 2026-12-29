@@ -15,8 +15,8 @@ use crate::auth::Auth;
 use crate::error::AppResult;
 use crate::http::client_ip::ClientIp;
 use crate::http::rate_limit::policies;
+use crate::http::routes::Routes;
 use crate::ledger::sidecar::SidecarBank;
-use crate::routes::Routes;
 
 /// Every regional bank is French: narrows the catalog search to one country.
 const LOGO_COUNTRY: &str = "FR";

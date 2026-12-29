@@ -8,8 +8,8 @@ use serde::Serialize;
 use serde_json::Value;
 
 use crate::AppState;
+use crate::auth::settings;
 use crate::error::AppResult;
-use crate::setup_auth::settings;
 use crate::single_flight::SingleFlight;
 
 const PROBE_TIMEOUT: Duration = Duration::from_secs(2);

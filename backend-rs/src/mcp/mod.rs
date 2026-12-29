@@ -15,7 +15,7 @@ use std::time::Duration;
 use chrono::{DateTime, SecondsFormat, Utc};
 use tokio::sync::mpsc;
 
-use crate::routes::Routes;
+use crate::http::routes::Routes;
 
 /// Idle TTL for Streamable HTTP sessions when clients omit `DELETE /mcp`.
 const STREAMABLE_IDLE_TTL: chrono::Duration = chrono::Duration::minutes(30);

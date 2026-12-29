@@ -16,8 +16,8 @@ use crate::auth::users::{self, Role};
 use crate::db::{self, DbExec, DbFromRow};
 use crate::error::{AppError, AppResult};
 use crate::http::json::{Errors, Json, Path, Validate};
+use crate::http::routes::Routes;
 use crate::ledger::sync_values::java_is_blank;
-use crate::routes::Routes;
 
 const DEFAULT_AVATAR_COLOR: &str = "#6366f1";
 const TOKEN_LIFETIME_DAYS: i64 = 7;

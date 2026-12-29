@@ -15,7 +15,7 @@ use crate::db::Db;
 
 use crate::clock::AppClock;
 use crate::config::Config;
-use crate::routes::Routes;
+use crate::http::routes::Routes;
 
 pub fn register(routes: &mut Routes) {
     goals::register(routes);

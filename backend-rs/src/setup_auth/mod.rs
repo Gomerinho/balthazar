@@ -6,12 +6,11 @@ pub mod auth;
 pub mod enable_banking;
 pub mod mfa;
 pub mod sessions;
-pub mod settings;
 pub mod setup;
 
 use http::Method;
 
-use crate::routes::Routes;
+use crate::http::routes::Routes;
 
 pub fn register(routes: &mut Routes) {
     routes

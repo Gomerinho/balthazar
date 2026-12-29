@@ -17,9 +17,9 @@ use crate::AppState;
 use crate::auth::Auth;
 use crate::error::AppResult;
 use crate::http::json::Path;
+use crate::http::routes::Routes;
 use crate::ledger::manual_transactions::TransactionResponse;
 use crate::ledger::model::{Account, AssetClass, Category};
-use crate::routes::Routes;
 
 /// Beyond this many expense bands the Sankey tail rolls into one "more" node.
 const MAX_EXPENSE_NODES: usize = 8;

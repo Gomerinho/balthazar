@@ -13,8 +13,8 @@ use rsa::{PrivateKey, PublicKey};
 use serde::Serialize;
 
 use crate::AppState;
+use crate::auth::settings;
 use crate::error::AppError;
-use crate::setup_auth::settings;
 
 mod signing;
 

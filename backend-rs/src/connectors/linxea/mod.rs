@@ -10,8 +10,8 @@ use super::sidecar::web::SessionStatusResponse;
 use crate::AppState;
 use crate::auth::Auth;
 use crate::error::AppResult;
+use crate::http::routes::Routes;
 use crate::ledger::sidecar::{SidecarBank, SourceSyncResult, SyncStatus};
-use crate::routes::Routes;
 
 const BANK: SidecarBank = SidecarBank::Linxea;
 

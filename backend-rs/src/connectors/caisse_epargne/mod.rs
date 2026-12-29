@@ -14,8 +14,8 @@ use crate::auth::Auth;
 use crate::error::AppResult;
 use crate::http::client_ip::ClientIp;
 use crate::http::rate_limit::policies;
+use crate::http::routes::Routes;
 use crate::ledger::sidecar::SidecarBank;
-use crate::routes::Routes;
 
 pub(crate) static BANK: Bank = Bank {
     codes: SidecarBank::CaisseEpargne,

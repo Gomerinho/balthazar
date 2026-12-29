@@ -34,7 +34,7 @@ pub struct Inner {
     pub http: reqwest::Client,
     pub setup_complete: AtomicBool,
     /// The CORS origins and secure-cookie mode the middleware reads on every request.
-    pub security_settings: crate::setup_auth::settings::SecurityCache,
+    pub security_settings: crate::auth::settings::SecurityCache,
     /// Asks `run` to stop serving so the caller starts again (an archive import is staged).
     pub restart: RestartSignal,
     /// What became of the archive import staged before this start, if one was.
@@ -120,7 +120,7 @@ impl AppState {
             connectors,
             db,
             setup_complete: AtomicBool::new(false),
-            security_settings: crate::setup_auth::settings::SecurityCache::default(),
+            security_settings: crate::auth::settings::SecurityCache::default(),
             restart: RestartSignal::default(),
             archive_import: Mutex::new(None),
             archive_upload: tokio::sync::Mutex::new(()),
@@ -194,7 +194,7 @@ impl AppState {
 
 /// The application router with every module's routes and the security layers.
 pub fn app(state: AppState) -> Router {
-    crate::http::build(crate::routes::all(), state)
+    crate::routes::build(crate::routes::all(), state)
 }
 
 /// Connects, migrates, seeds the environment admin and serves until SIGINT or SIGTERM, or until

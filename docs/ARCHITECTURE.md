@@ -24,9 +24,9 @@ One crate, one folder per domain. Each folder registers its routes in its `mod.r
 | `identity`, `auth`, `setup_auth` | sign-in, sessions, 2FA, access keys, OAuth2 server for MCP, setup wizard |
 | `mcp` | the MCP server on `/mcp` |
 | `family`, `admin`, `jobs` | members and sharing, instance settings, schedulers |
-| `db`, `http`, `crypto` | SQLite and migrations, guards and headers, encryption at rest |
+| `db`, `http`, `crypto` | SQLite and migrations, headers and rate limits, encryption at rest |
 
-`routes.rs` lists every route, `wiring.rs` connects domains that need each other, `config.rs` reads the
+`routes.rs` lists every route and builds the router, with its guards in `routes/`, `wiring.rs` connects domains that need each other, `config.rs` reads the
 environment, `sidecars.tsv` names each connector and its address, `docs/API.md` describes the endpoints.
 A `native://` address in `sidecars.tsv` means the bank runs in the process. Comments that name a class
 such as `SyncService` come from the Java version this replaced.

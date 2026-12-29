@@ -83,7 +83,7 @@ pub async fn call(
             to_json_text(&config)
         }
         "get_oauth2_session_status" => {
-            let mfa_enabled = crate::setup_auth::mfa::is_enabled(&state.db, auth.user.id).await?;
+            let mfa_enabled = crate::auth::users::mfa_enabled(&state.db, auth.user.id).await?;
             match &auth.method {
                 AuthMethod::Session => Err(AppError::BadRequest(
                     "MCP tools must run under an access-key session".to_owned(),

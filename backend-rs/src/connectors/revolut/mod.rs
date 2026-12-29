@@ -27,7 +27,7 @@ use crate::error::{AppError, AppResult};
 use crate::http::client_ip::{ClientIp, RequestOrigin};
 use crate::http::json::{Errors, Json, Validate};
 use crate::http::rate_limit::policies;
-use crate::routes::Routes;
+use crate::http::routes::Routes;
 
 pub fn register(routes: &mut Routes) {
     routes

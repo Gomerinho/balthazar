@@ -14,7 +14,7 @@ use axum::http::StatusCode;
 pub use self::seams::Hooks;
 pub use self::service::resync_reporting;
 use crate::error::AppError;
-use crate::routes::Routes;
+use crate::http::routes::Routes;
 
 /// The SourceSyncResult source name of this connector.
 pub const SOURCE: &str = "ibkr";

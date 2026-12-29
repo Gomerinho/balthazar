@@ -26,11 +26,11 @@ cargo fmt --check && cargo clippy -- -D warnings
 | `src/db/` | query helpers, the SQLite engine (`sqlite/`, with its migrations) and the encrypted archive |
 | `src/sidecars.tsv` | the connector sidecars: service, URL variable, default and dev URL |
 | `src/error.rs` | `AppError`, RFC 7807 bodies |
-| `src/http/` | forwarded headers and client IP, CORS, CSRF, body limit, setup gate, security headers, rate limits, JSON and path extractors, SPA |
+| `src/http/` | the `Routes` type, forwarded headers and client IP, security headers, rate limits, JSON and path extractors, SPA |
 | `src/auth/` | JWT, cookies, remember-me sessions, access keys, the `Auth` extractor |
 | `src/crypto/` | `CryptoEncryption` (AES-GCM, reads what the Java backend encrypted), secrets bootstrap |
 | `src/setup_auth/` | setup wizard, login, MFA, sessions |
-| `src/routes.rs` | the route registry |
+| `src/routes.rs`, `src/routes/` | every module's routes, the router and its guards: CORS, cross-site, body limit, setup gate |
 | `src/<domain>/` | one module per track (`identity`, `ledger`, `accounts`, ...) |
 
 ## Adding a domain

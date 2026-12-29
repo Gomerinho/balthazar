@@ -15,8 +15,8 @@ use crate::auth::Auth;
 use crate::db::{self, DbExec, DbHandle};
 use crate::error::AppResult;
 use crate::http::json::Path;
+use crate::http::routes::Routes;
 use crate::ledger::sync_values::java_is_blank;
-use crate::routes::Routes;
 
 const PATH: &str = "/api/instrument-logos/";
 const MAX_AGE_SECONDS: u64 = 30 * 24 * 3600;

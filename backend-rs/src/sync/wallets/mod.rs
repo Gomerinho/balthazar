@@ -33,8 +33,8 @@ use crate::AppState;
 use crate::auth::Auth;
 use crate::error::{AppError, AppResult};
 use crate::http::json::{Path, read_json};
+use crate::http::routes::Routes;
 use crate::ledger::sync_values::java_trim;
-use crate::routes::Routes;
 
 pub fn register(routes: &mut Routes) {
     routes

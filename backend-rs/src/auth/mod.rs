@@ -7,6 +7,7 @@ pub mod jwt;
 pub mod layer;
 pub mod password;
 pub mod persistent;
+pub mod settings;
 pub mod users;
 
 use axum::extract::{FromRequestParts, OptionalFromRequestParts};

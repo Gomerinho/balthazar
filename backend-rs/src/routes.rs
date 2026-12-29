@@ -1,89 +1,19 @@
-//! The route registry: every module registers its routes here, so the full (method, path) list
-//! is known and the coverage test can compare it with the Java endpoints.
+//! The assembly of the HTTP surface: every module registers its routes here, so the full (method,
+//! path) list is known, and the router gets its security layers, in their order.
+
+mod guards;
+
+use std::sync::Arc;
 
 use axum::Router;
-use axum::handler::Handler;
-use axum::routing::{MethodFilter, on};
-use http::Method;
+use axum::middleware::{from_fn, from_fn_with_state};
+use tower_http::compression::predicate::{Predicate, SizeAbove};
+use tower_http::compression::{CompressionLayer, CompressionLevel};
 
 use crate::AppState;
-use crate::auth::layer::PermitRule;
-
-#[derive(Default)]
-pub struct Routes {
-    router: Router<AppState>,
-    list: Vec<(Method, String)>,
-    permits: Vec<PermitRule>,
-}
-
-impl Routes {
-    /// Lets anonymous requests through the security chain, as a Spring permitAll matcher:
-    /// * matches one path segment, ** the rest. None matches every method.
-    pub fn permit_all(&mut self, method: Option<Method>, pattern: &str) -> &mut Self {
-        self.permits.push(PermitRule {
-            method,
-            pattern: pattern.to_owned(),
-        });
-        self
-    }
-
-    /// Registers a handler. Paths use the Spring syntax, which axum 0.8 shares: /api/x/{id}.
-    pub fn route<H, T>(&mut self, method: Method, path: &str, handler: H) -> &mut Self
-    where
-        H: Handler<T, AppState>,
-        T: 'static,
-    {
-        let filter = MethodFilter::try_from(method.clone()).expect("a standard HTTP method");
-        let router = std::mem::take(&mut self.router);
-        self.router = router.route(path, on(filter, handler));
-        self.list.push((method, path.to_owned()));
-        self
-    }
-
-    pub fn get<H: Handler<T, AppState>, T: 'static>(
-        &mut self,
-        path: &str,
-        handler: H,
-    ) -> &mut Self {
-        self.route(Method::GET, path, handler)
-    }
-
-    pub fn post<H: Handler<T, AppState>, T: 'static>(
-        &mut self,
-        path: &str,
-        handler: H,
-    ) -> &mut Self {
-        self.route(Method::POST, path, handler)
-    }
-
-    pub fn put<H: Handler<T, AppState>, T: 'static>(
-        &mut self,
-        path: &str,
-        handler: H,
-    ) -> &mut Self {
-        self.route(Method::PUT, path, handler)
-    }
-
-    pub fn patch<H: Handler<T, AppState>, T: 'static>(
-        &mut self,
-        path: &str,
-        handler: H,
-    ) -> &mut Self {
-        self.route(Method::PATCH, path, handler)
-    }
-
-    pub fn delete<H: Handler<T, AppState>, T: 'static>(
-        &mut self,
-        path: &str,
-        handler: H,
-    ) -> &mut Self {
-        self.route(Method::DELETE, path, handler)
-    }
-
-    pub fn into_parts(self) -> (Router<AppState>, Vec<PermitRule>) {
-        (self.router, self.permits)
-    }
-}
+use crate::auth::layer::{self, SecurityState};
+use crate::http::routes::Routes;
+use crate::http::{self, client_ip};
 
 /// Every module's routes. A track adds its routes in its own module's register function.
 pub fn all() -> Routes {
@@ -105,4 +35,35 @@ pub fn all() -> Routes {
     crate::mcp::register(&mut routes);
     crate::ai::register(&mut routes);
     routes
+}
+
+/// Axum applies the last layer first on the way in.
+pub fn build(routes: Routes, state: AppState) -> Router {
+    let (router, permits) = routes.into_parts();
+    let security = SecurityState {
+        app: state.clone(),
+        permits: Arc::new(permits),
+    };
+    router
+        .method_not_allowed_fallback(http::method_not_allowed)
+        .fallback(http::fallback)
+        .layer(from_fn(http::finish_login_completions))
+        .layer(from_fn_with_state(security, layer::secure))
+        .layer(from_fn_with_state(state.clone(), guards::setup_gate))
+        .layer(from_fn_with_state(state.clone(), guards::cross_site_guard))
+        .layer(from_fn(http::catch_panics))
+        .layer(from_fn_with_state(state.clone(), guards::cors))
+        .layer(from_fn(guards::anonymous_body_limit))
+        // Wrap every early return, but resolve the public scheme first for HSTS.
+        .layer(from_fn_with_state(state.clone(), http::security_headers))
+        .layer(from_fn_with_state(state.clone(), client_ip::resolve))
+        .layer(from_fn(http::render_problems))
+        // Brotli's Default quality in async-compression is 11 (archival), which adds tens of
+        // milliseconds of CPU per response; Precise(4) keeps high compression at dynamic speed.
+        .layer(
+            CompressionLayer::new()
+                .quality(CompressionLevel::Precise(4))
+                .compress_when(SizeAbove::new(20).and(http::CompressibleType)),
+        )
+        .with_state(state)
 }

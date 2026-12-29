@@ -15,7 +15,7 @@ use crate::auth::Auth;
 use crate::db::{DbExec, DbFromRow};
 use crate::error::{AppError, AppResult};
 use crate::http::json::Path;
-use crate::routes::Routes;
+use crate::http::routes::Routes;
 
 pub fn register(routes: &mut Routes) {
     routes

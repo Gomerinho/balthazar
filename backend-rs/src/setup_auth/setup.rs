@@ -12,13 +12,14 @@ use serde::{Deserialize, Serialize, Serializer};
 use serde_with::skip_serializing_none;
 
 use crate::AppState;
+use crate::auth::settings;
 use crate::auth::{password, users};
 use crate::error::{AppError, AppResult, Problem};
 use crate::http::client_ip::ClientIp;
 use crate::http::json::{Errors, Json, Path, Validate, null_as_false};
 use crate::http::rate_limit::policies;
 use crate::setup_auth::audit::{self, AuditContext};
-use crate::setup_auth::{enable_banking, settings};
+use crate::setup_auth::enable_banking;
 
 /// The currency every converted total is expressed in. Fixed until valuation and snapshots can
 /// target another one (#849); the SPA reads it from the status instead of hard-coding EUR.

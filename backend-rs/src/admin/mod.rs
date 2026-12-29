@@ -18,7 +18,7 @@ use chrono::{DateTime, Utc};
 use serde::Serialize;
 
 use crate::AppState;
-use crate::routes::Routes;
+use crate::http::routes::Routes;
 
 const MAX_CALL_LOG_ENTRIES: usize = 200;
 const MAX_CALL_LOG_BODY_CHARS: usize = 256 * 1024;

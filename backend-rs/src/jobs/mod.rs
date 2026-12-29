@@ -13,7 +13,7 @@ use tokio::task::JoinSet;
 
 use crate::AppState;
 use crate::clock::AppClock;
-use crate::routes::Routes;
+use crate::http::routes::Routes;
 
 pub fn register(_routes: &mut Routes) {}
 
