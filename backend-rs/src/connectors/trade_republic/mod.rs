@@ -24,6 +24,7 @@ pub use sync::{
 
 use super::sidecar::web::consume;
 use crate::AppState;
+use crate::accounts::dto;
 use crate::auth::Auth;
 use crate::error::{AppError, AppResult};
 use crate::http::client_ip::ClientIp;
@@ -196,12 +197,13 @@ async fn import_accounts(
     let mut responses = Vec::with_capacity(saved.len());
     for account in &saved {
         responses.push(
-            state
-                .connectors
-                .seams
-                .accounts
-                .to_response(&state, account)
-                .await?,
+            dto::to_json(
+                &mut state.db.pool_handle(),
+                &*state.ledger.prices,
+                account,
+                state.clock.today(),
+            )
+            .await?,
         );
     }
     Ok(AxumJson(responses))

@@ -13,19 +13,20 @@ use axum::http::{StatusCode, header};
 use rust_decimal::Decimal;
 
 use self::dto::{
-    GoalMonthEntryResponse, GoalProgressResponse, GoalRequest, GoalType, MonthAmountRequest,
+    GoalHistoryPoint, GoalMonthEntryResponse, GoalProgressResponse, GoalRequest, GoalType,
+    MonthAmountRequest,
 };
 use self::months::YearMonth;
 use self::progress::Ctx;
 use self::repo::{Allocation, Goal, MonthTable, goal_not_found};
 use crate::AppState;
+use crate::accounts::history::build_history;
 use crate::auth::Auth;
 use crate::db::DbHandle;
 use crate::error::{AppError, AppResult};
 use crate::http::json::{Errors, Json, Lang, Path, read_json};
 use crate::http::routes::Routes;
 use crate::ledger::{accounts, holdings};
-use crate::wealth::history::NetWorthPoint;
 
 pub fn register(routes: &mut Routes) {
     routes.get("/api/goals", find_all);
@@ -215,7 +216,6 @@ pub async fn create(
         allocations: Vec::new(),
     };
     apply_request(&mut tx.as_handle(), &mut goal, req).await?;
-    state.wealth.savings.account_responses()?;
     goal.id = repo::insert(&mut tx.as_handle(), &goal, now).await?;
     tx.commit().await?;
     let mut conn = state.db.pool_handle();
@@ -232,7 +232,6 @@ pub async fn update(
     let mut tx = state.db.begin().await?;
     let mut goal = get_or_throw(&mut tx.as_handle(), id, auth.member_id).await?;
     apply_request(&mut tx.as_handle(), &mut goal, req).await?;
-    state.wealth.savings.account_responses()?;
     repo::update(&mut tx.as_handle(), &goal, state.clock.now()).await?;
     tx.commit().await?;
     let mut conn = state.db.pool_handle();
@@ -252,21 +251,19 @@ pub async fn delete(
     Ok(StatusCode::NO_CONTENT)
 }
 
-/// The daily history of the goal's accounts over twelve months, from the HistorySource seam.
+/// The daily history of the goal's accounts over twelve months.
 async fn history(
     State(state): State<AppState>,
     auth: Auth,
     Path(id): Path<i64>,
-) -> AppResult<axum::Json<Vec<NetWorthPoint>>> {
+) -> AppResult<axum::Json<Vec<GoalHistoryPoint>>> {
     let mut conn = state.db.pool_handle();
     let goal = get_or_throw(&mut conn, id, auth.member_id).await?;
     let ids: Vec<i64> = goal.accounts.iter().map(|a| a.id).collect();
-    let points = state
-        .wealth
-        .history
-        .build_history(&state, &ids, 12, false, auth.member_id)
-        .await?;
-    Ok(axum::Json(points))
+    let points = build_history(&state, &mut conn, &ids, 12, false, auth.member_id).await?;
+    Ok(axum::Json(
+        points.into_iter().map(GoalHistoryPoint::from).collect(),
+    ))
 }
 
 /// The calendar's first month: the creation month, or an earlier backfilled one.
@@ -321,7 +318,6 @@ async fn extend_by(
 ) -> AppResult<GoalProgressResponse> {
     let mut conn = state.db.pool_handle();
     let mut goal = require_savings_target(get_or_throw(&mut conn, id, auth.member_id).await?)?;
-    state.wealth.savings.account_responses()?;
     let start = effective_start_month(&Ctx::of(state), &goal).plus_months(-months);
     repo::set_history_start(&mut conn, id, &start.to_string(), state.clock.now()).await?;
     goal.history_start_month = Some(start.to_string());

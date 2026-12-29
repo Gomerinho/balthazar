@@ -1,6 +1,5 @@
-//! What track T2 calls in other tracks, behind narrow traits. Each default is what Java does
-//! when that side has nothing; the owning track swaps in its implementation through
-//! state.accounts after the wave merges.
+//! What accounts calls in a module it cannot name, one above it or one that reads it, behind narrow
+//! traits. Each default does nothing; `wiring` plugs the real one into state.accounts.
 
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;

@@ -1,5 +1,5 @@
 //! CorumController and CorumSyncService (track T6): a CORUM client space, its real-estate funds
-//! mapped onto SCPI accounts through the \`scpi_funds\` seam and each CORUM Life contract onto its
+//! mapped onto SCPI accounts through `wealth::scpi` and each CORUM Life contract onto its
 //! own account. CORUM asks for no second factor, so a login stores the session and queues the
 //! import at once. With \`remember\`, the credentials are stored encrypted and a sync that finds
 //! its session expired logs in again with them, once, before reading.
@@ -24,7 +24,6 @@ use serde_json::{Value, json};
 
 use self::adapter::{Portfolio, Snapshot};
 use self::life::Outcome;
-use super::seams::{ScpiFundOutcome, ScpiProvider, SyncedFund};
 use super::sidecar::flow::non_blank;
 use super::sidecar::session;
 use super::sidecar::template::error;
@@ -43,6 +42,8 @@ use crate::http::routes::Routes;
 use crate::ledger::decimal::{HALF_UP, set_scale};
 use crate::ledger::members;
 use crate::ledger::sidecar::{SidecarBank, SidecarErrorCode, SourceSyncResult};
+use crate::wealth::scpi::Provider;
+use crate::wealth::scpi::reconciler::{self, SyncedFund};
 
 const BANK: SidecarBank = SidecarBank::Corum;
 const AUTH_RATE_LIMITED: &str =
@@ -433,12 +434,11 @@ fn check_declared_total(
 /// The validated real-estate funds onto the member's SCPI accounts; a holding without a
 /// withdrawal price still updates the share count but leaves the balance alone.
 async fn apply_real_estate(
-    state: &AppState,
     conn: &mut DbHandle<'_>,
     member_id: i64,
     snapshot: &Snapshot,
     synced_at: DateTime<Utc>,
-) -> JobResult<Vec<(String, ScpiFundOutcome)>> {
+) -> JobResult<Vec<(String, reconciler::Outcome)>> {
     let funds: Vec<SyncedFund> = snapshot
         .holdings
         .iter()
@@ -450,14 +450,10 @@ async fn apply_real_estate(
             quantity: h.quantity.unwrap_or_default(),
             subscription_price: h.subscription_price,
             withdrawal_price: h.withdrawal_price,
+            ..SyncedFund::default()
         })
         .collect();
-    Ok(state
-        .connectors
-        .seams
-        .scpi_funds
-        .reconcile(conn, member_id, ScpiProvider::Corum, &funds, synced_at)
-        .await?)
+    Ok(reconciler::reconcile(conn, member_id, Provider::Corum, &funds, &[], synced_at).await?)
 }
 
 /// Java's Map.toString of the outcomes, for the completion log.
@@ -506,9 +502,7 @@ impl SyncStrategy for Strategy {
         synced_at: DateTime<Utc>,
     ) -> JobResult<()> {
         let funds = match &portfolio.real_estate {
-            Some(snapshot) => {
-                apply_real_estate(state, conn, job.member_id, snapshot, synced_at).await?
-            }
+            Some(snapshot) => apply_real_estate(conn, job.member_id, snapshot, synced_at).await?,
             None => Vec::new(),
         };
         let contracts = life::write(
@@ -534,7 +528,11 @@ impl SyncStrategy for Strategy {
         tracing::info!(
             "CORUM outcomes (member={}; funds={}; lifeContracts={})",
             job.member_id,
-            describe_outcomes(funds.iter().map(|(code, o)| (code.as_str(), o.to_string()))),
+            describe_outcomes(
+                funds
+                    .iter()
+                    .map(|(code, o)| (code.as_str(), o.as_str().to_owned()))
+            ),
             describe_outcomes(counts.iter().map(|(o, n)| (o.as_str(), n.to_string())))
         );
         Ok(())

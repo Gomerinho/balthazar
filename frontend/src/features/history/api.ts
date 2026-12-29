@@ -1,9 +1,9 @@
 import type * as Gen from '@/types/api.gen'
 import { api } from '@/lib/api-client'
 
-export type AccountPoint = Gen.WealthHistoryAccountPoint
+export type AccountPoint = Gen.AccountPoint
 
-export type NetWorthPoint = Gen.WealthHistoryNetWorthPoint
+export type NetWorthPoint = Gen.NetWorthPoint
 
 export const historyApi = {
   getHistory: (accountIds: number[], months = 12, split = false) =>

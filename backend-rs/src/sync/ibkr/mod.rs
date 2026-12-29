@@ -5,19 +5,28 @@ pub mod connection;
 mod flex;
 mod handlers;
 pub mod response;
-pub mod seams;
 mod service;
 mod xml;
 
+use std::collections::HashSet;
+use std::sync::{Arc, Mutex};
+
 use axum::http::StatusCode;
 
-pub use self::seams::Hooks;
 pub use self::service::resync_reporting;
 use crate::error::AppError;
 use crate::http::routes::Routes;
 
 /// The SourceSyncResult source name of this connector.
 pub const SOURCE: &str = "ibkr";
+
+/// IBKR's process state, held as state.sync.ibkr.
+#[derive(Default)]
+pub struct Hooks {
+    /// The (connection, credentials generation) pairs whose trade history is being imported in
+    /// the background.
+    pub history_running: Arc<Mutex<HashSet<(i64, i32)>>>,
+}
 
 pub fn register(routes: &mut Routes) {
     routes

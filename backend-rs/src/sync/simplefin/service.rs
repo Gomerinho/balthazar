@@ -12,6 +12,7 @@ use super::holdings::{self, Mapped, Position};
 use super::json::{SimplefinAccount, SimplefinTransaction};
 use super::{SyncError, client, currency, urls};
 use crate::AppState;
+use crate::accounts::dto;
 use crate::error::{AppError, AppResult};
 use crate::ledger::accounts::{self, NewAccount};
 use crate::ledger::bank_import::{self, DEFAULT_INITIAL_HISTORY_DAYS, TransactionData, clip};
@@ -414,12 +415,9 @@ async fn upsert_account(
         categories,
     )
     .await?;
-    let response = state
-        .sync
-        .simplefin
-        .accounts
-        .to_response(&mut *conn, prices, &account, today)
-        .await?;
+    let response = dto::to_json(&mut *conn, prices, &account, today)
+        .await
+        .map_err(|e| Failure::Other(format!("database: {e}")))?;
     Ok(Some(response))
 }
 

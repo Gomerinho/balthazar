@@ -54,7 +54,7 @@ impl Provider {
     }
 
     /// The scpi_position column linking an account to this provider's fund.
-    fn fund_code_column(self) -> &'static str {
+    pub fn fund_code_column(self) -> &'static str {
         match self {
             Self::Corum => "corum_fund_code",
             Self::Sofidy => "sofidy_fund_code",

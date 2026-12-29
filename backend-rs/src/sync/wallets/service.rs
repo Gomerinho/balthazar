@@ -268,6 +268,23 @@ pub async fn list_wallets(state: &AppState, member_id: i64) -> AppResult<Vec<Wal
     repo::find_all_by_member(&state.db, member_id).await
 }
 
+/// [`remove_wallet`] for a connection that may already be gone: false when the member has no such wallet.
+pub async fn remove_wallet_if_owned(
+    conn: &mut DbHandle<'_>,
+    now: DateTime<Utc>,
+    wallet_id: i64,
+    member_id: i64,
+) -> AppResult<bool> {
+    if repo::find(&mut *conn, wallet_id, member_id)
+        .await?
+        .is_none()
+    {
+        return Ok(false);
+    }
+    remove_wallet(conn, now, wallet_id, member_id).await?;
+    Ok(true)
+}
+
 /// Removes the member's wallet and soft-deletes its account: a hard delete would cascade over
 /// the account's balance history, and the soft-deleted row keeps the resurrection guard armed.
 /// Also what deleting the wallet's last account calls (AccountConnectionService).

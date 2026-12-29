@@ -26,7 +26,8 @@ One crate, one folder per domain. Each folder registers its routes in its `mod.r
 | `family`, `admin`, `jobs` | members and sharing, instance settings, schedulers |
 | `db`, `http`, `crypto` | SQLite and migrations, headers and rate limits, encryption at rest |
 
-`routes.rs` lists every route and builds the router, with its guards in `routes/`, `wiring.rs` connects domains that need each other, `config.rs` reads the
+`routes.rs` lists every route and builds the router, with its guards in `routes/`, `wiring.rs` plugs in the few
+adapters a module needs where it cannot call the other side directly ([why](decisions/2026-11-02-ports-only-for-swappable-providers.md)), `config.rs` reads the
 environment, `sidecars.tsv` names each connector and its address, `docs/API.md` describes the endpoints.
 A `native://` address in `sidecars.tsv` means the bank runs in the process. Comments that name a class
 such as `SyncService` come from the Java version this replaced.

@@ -265,7 +265,7 @@ pub(crate) async fn transfer_category_ids<'e>(
     Ok(found.into_iter().collect())
 }
 
-/// DividendReceiptService.classifyRecent, owned by the dividend track.
+/// DividendReceiptService.classifyRecent. A trait because `ledger` is below `wealth`, which holds it.
 #[async_trait]
 pub trait DividendClassifier: Send + Sync {
     /// Classifies the member's recent cash credits that match a dividend; returns how many changed.

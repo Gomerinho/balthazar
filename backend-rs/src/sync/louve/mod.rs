@@ -13,7 +13,6 @@ mod mcp;
 mod oauth;
 mod registry;
 mod repo;
-pub mod scpi;
 pub mod service;
 mod transport;
 
@@ -40,8 +39,6 @@ pub fn register(routes: &mut Routes) {
 pub struct Hooks {
     /// The app_setting rows of the client registrations (track T1 owns app_setting).
     pub settings: Arc<dyn ClientSettings>,
-    /// ScpiFundReconciler for the LOUVE provider (track T4 owns SCPI).
-    pub scpi: Arc<dyn scpi::ScpiFunds>,
     /// Redirects refused, 2 MB bodies: never state.http, which follows redirects.
     http: reqwest::Client,
     /// LouveClientRegistry's synchronized methods.
@@ -55,7 +52,6 @@ impl Hooks {
     pub fn new(db: Db) -> Self {
         Self {
             settings: Arc::new(AppSettingTable::new(db)),
-            scpi: Arc::new(scpi::SqlScpiFunds),
             http: transport::client(),
             registry_lock: tokio::sync::Mutex::new(()),
             refresh_locks: Mutex::new(HashMap::new()),

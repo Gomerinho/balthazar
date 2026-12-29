@@ -128,9 +128,6 @@ pub enum AppError {
     /// Any other ProblemDetail a handler builds itself.
     #[error("problem {}", .0.status)]
     Problem(Problem),
-    /// An endpoint not ported yet.
-    #[error("not implemented")]
-    NotImplemented,
     /// Anything unexpected: logged, never exposed.
     #[error("internal error: {0}")]
     Internal(String),
@@ -179,10 +176,6 @@ impl AppError {
                     serde_json::to_value(errors).unwrap_or(Value::Null),
                 ),
             Self::Problem(problem) => problem.clone(),
-            Self::NotImplemented => {
-                Problem::with_detail(StatusCode::NOT_IMPLEMENTED, "Not implemented yet")
-                    .code("NOT_IMPLEMENTED")
-            }
             Self::Internal(_) => Problem::with_detail(
                 StatusCode::INTERNAL_SERVER_ERROR,
                 "An unexpected error occurred",

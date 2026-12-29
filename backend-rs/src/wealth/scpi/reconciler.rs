@@ -66,7 +66,7 @@ impl Outcome {
 }
 
 /// A fund as the provider reports it.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct SyncedFund {
     pub fund_code: String,
     pub label: Option<String>,
