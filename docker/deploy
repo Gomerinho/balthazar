@@ -40,7 +40,8 @@ step() {
 }
 
 # The label tells our old layers from other projects' when they are cleaned up.
-image() { podman build --label picsou=deploy --layer-label picsou=deploy "$@"; }
+# Podman's default format drops the HEALTHCHECK that tells us the app answers.
+image() { podman build --format docker --label picsou=deploy --layer-label picsou=deploy "$@"; }
 
 base_of() { sed -n 's/^ARG SIDECAR_BASE=picsou-sidecar-//p' "services/$1-auth/Dockerfile"; }
 
@@ -88,7 +89,7 @@ roll_back() {
   set +e
   echo "✗ putting the previous version back" >&2
   for unit in "${changed[@]}"; do
-    journalctl --user -u "$unit" --since "$since" --no-pager -o cat 2>/dev/null | tail -n 20 >&2
+    journalctl --user CONTAINER_NAME="$unit" --since "$since" --no-pager -o cat 2>/dev/null | tail -n 20 >&2
     systemctl --user stop "$unit"
     podman tag "${old[$unit]}" "localhost/$unit:live"
   done
@@ -96,7 +97,7 @@ roll_back() {
     podman unshare sh -c 'find "$1" -mindepth 1 -delete' sh "$(podman volume inspect --format '{{.Mountpoint}}' "$VOLUME")"
     podman volume import "$VOLUME" "$backup"
   fi
-  systemctl --user reset-failed "${changed[@]}"
+  systemctl --user reset-failed "${changed[@]}" 2>/dev/null
   systemctl --user start "${changed[@]}" && echo "✗ the previous version is live again" >&2
   rm -rf "$logs"
   exit 1
