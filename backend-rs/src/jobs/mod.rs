@@ -13,7 +13,9 @@ use tokio::task::JoinSet;
 
 use crate::AppState;
 use crate::clock::AppClock;
+use crate::connectors::registry;
 use crate::http::routes::Routes;
+use crate::ledger::sidecar::SidecarBank;
 
 pub fn register(_routes: &mut Routes) {}
 
@@ -143,8 +145,11 @@ pub fn spawn_schedulers(state: AppState, stop: watch::Receiver<bool>) -> Schedul
             move || {
                 let s = s.clone();
                 async move {
-                    crate::connectors::amex::reconcile_remote_profiles(&s).await;
-                    crate::connectors::revolut::reconcile_remote_profiles(&s).await;
+                    for &bank in SidecarBank::ALL {
+                        if let Some(reconcile) = registry::connector(bank).reconcile_profiles {
+                            reconcile(&s).await;
+                        }
+                    }
                 }
             },
         ));

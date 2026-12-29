@@ -35,7 +35,7 @@ use crate::ledger::sync_values::{clean, limit};
 use crate::ledger::valuation::{self, SnapshotContext};
 
 const BANK: SidecarBank = SidecarBank::Amex;
-const PROVIDER: &str = "American Express";
+const PROVIDER: &str = BANK.spec().provider;
 const EXTERNAL_ID_PREFIX: &str = "amex_";
 const ACCOUNTS_TIMEOUT: Duration = Duration::from_secs(90);
 const HISTORY_TIMEOUT: Duration = Duration::from_secs(4 * 90);

@@ -30,7 +30,7 @@ use crate::ledger::valuation::{self, SnapshotContext};
 use crate::ledger::{members, transactions};
 
 const BANK: SidecarBank = SidecarBank::Lbp;
-pub const PROVIDER: &str = "La Banque Postale";
+pub const PROVIDER: &str = BANK.spec().provider;
 const SOURCE: &str = BANK.source();
 const EXTERNAL_ID_PREFIX: &str = "lbp_";
 const MAX_EXTERNAL_ID_LENGTH: usize = 100;

@@ -35,7 +35,7 @@ use crate::ledger::valuation::{self, SnapshotContext};
 use crate::ledger::{holdings, members, transactions};
 
 const BANK: SidecarBank = SidecarBank::TradeRepublic;
-pub const PROVIDER: &str = "Trade Republic";
+pub const PROVIDER: &str = BANK.spec().provider;
 const FIRST_IMPORT_YEARS: u32 = 3;
 const OVERLAP_DAYS: u64 = 14;
 /// The longest window tr-auth's /transactions accepts (EXPORT_MAX_DAYS there).

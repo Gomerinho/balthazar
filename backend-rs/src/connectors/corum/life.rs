@@ -26,12 +26,12 @@ use crate::ledger::decimal::{HALF_UP, divide, set_scale};
 use crate::ledger::model::{
     Account, AccountType, CORUM_LIFE_EXTERNAL_ID_PREFIX, HoldingDraft, RecurringCadence, WealthTier,
 };
-use crate::ledger::sidecar::SidecarErrorCode;
+use crate::ledger::sidecar::{SidecarBank, SidecarErrorCode};
 use crate::ledger::sync_values::{clean, lines_close};
 use crate::ledger::valuation::{self, SnapshotContext};
 use crate::ledger::{holdings, snapshots};
 
-pub const PROVIDER: &str = "CORUM";
+pub const PROVIDER: &str = SidecarBank::Corum.spec().provider;
 const ACCOUNT_NAME: &str = "CORUM Life";
 const ACCOUNT_COLOR: &str = "#8b5cf6";
 const ACCOUNT_NAME_MAX: usize = 100;

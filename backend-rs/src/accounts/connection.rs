@@ -19,10 +19,9 @@ use crate::db::{self, DbExec, DbHandle};
 use crate::error::{AppError, AppResult};
 use crate::http::json::Path;
 use crate::ledger::accounts;
-use crate::ledger::model::{
-    Account, AccountType, CORUM_LIFE_EXTERNAL_ID_PREFIX, YOMONI_LIFE_EXTERNAL_ID_PREFIX,
-};
+use crate::ledger::model::{Account, AccountType, YOMONI_LIFE_EXTERNAL_ID_PREFIX};
 use crate::ledger::providers;
+use crate::ledger::sidecar::{Accounts, SidecarBank};
 
 #[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -80,26 +79,26 @@ async fn scpi_links(db: impl DbExec<'_>, member_id: i64) -> db::Result<ScpiLinks
     })
 }
 
-/// The external-id prefixes of the syncs that own one connection per member.
-const SINGLETON_PREFIXES: [(&str, ConnectionKind); 17] = [
-    ("amundi_", ConnectionKind::Amundi),
-    ("cmes_", ConnectionKind::Cmes),
-    ("cic_", ConnectionKind::Cic),
-    ("natixis_", ConnectionKind::Natixis),
-    ("linxea_", ConnectionKind::Linxea),
-    ("tr_", ConnectionKind::TradeRepublic),
-    ("bd_", ConnectionKind::BourseDirect),
-    ("bourso_", ConnectionKind::Bourso),
-    ("ft_", ConnectionKind::Fortuneo),
+/// The external-id prefixes of the other syncs that own one connection per member; the bank
+/// connectors name theirs in their spec.
+const SINGLETON_PREFIXES: [(&str, ConnectionKind); 4] = [
     ("ibkr_", ConnectionKind::Ibkr),
     ("sfin_", ConnectionKind::Simplefin),
     (YOMONI_LIFE_EXTERNAL_ID_PREFIX, ConnectionKind::Yomoni),
     ("wise_jar_", ConnectionKind::Wise),
-    ("lbp_", ConnectionKind::Lbp),
-    ("bnp_", ConnectionKind::Bnp),
-    ("bricks_", ConnectionKind::Bricks),
-    ("premiere_brique_", ConnectionKind::PremiereBrique),
 ];
+
+/// Whether the account of this external id comes from the bank's connection.
+fn feeds(bank: SidecarBank, external_id: &str) -> bool {
+    bank.spec()
+        .connection
+        .as_ref()
+        .is_some_and(|connection| match connection.accounts {
+            Accounts::IdPrefix => external_id.starts_with(bank.id_prefix()),
+            Accounts::Prefix(prefix) => external_id.starts_with(prefix),
+            Accounts::Id(id) => external_id == id,
+        })
+}
 
 fn singleton(kind: ConnectionKind) -> Option<ConnectionRef> {
     Some(ConnectionRef {
@@ -137,15 +136,12 @@ fn resolve(account: &Account, links: &ScpiLinks) -> Option<ConnectionRef> {
         {
             return singleton(*kind);
         }
-        if external == "degiro-portfolio" {
-            return singleton(ConnectionKind::Degiro);
-        }
-        if external.starts_with(CORUM_LIFE_EXTERNAL_ID_PREFIX) {
-            return singleton(ConnectionKind::Corum);
+        if let Some(bank) = SidecarBank::ALL.iter().find(|bank| feeds(**bank, external)) {
+            return singleton(ConnectionKind::Bank(*bank));
         }
     }
     if links.corum.contains(&account.id) {
-        return singleton(ConnectionKind::Corum);
+        return singleton(ConnectionKind::Bank(SidecarBank::Corum));
     }
     if links.louve.contains(&account.id) {
         return singleton(ConnectionKind::Louve);
@@ -165,10 +161,11 @@ pub(super) fn provider_names_the_bank(account: &Account) -> bool {
                 providers::BNP | providers::HELLO_BANK | providers::CIC | providers::CREDIT_MUTUEL
             )
         )
-        && account
-            .external_account_id
-            .as_deref()
-            .is_some_and(|id| id.starts_with("bnp_") || id.starts_with("cic_"))
+        && account.external_account_id.as_deref().is_some_and(|id| {
+            [SidecarBank::Bnp, SidecarBank::Cic]
+                .iter()
+                .any(|bank| id.starts_with(bank.id_prefix()))
+        })
 }
 
 async fn has_other_live_account(
@@ -212,26 +209,19 @@ async fn label(
             }
         }
         K::Exchange => connection.discriminator.clone(),
-        K::Amundi => "Amundi".to_owned(),
-        K::Cmes => "Crédit Mutuel / CIC Épargne Salariale".to_owned(),
         // One connector for two banks: the connection is named after the one it logged in to.
-        K::Cic if account.provider.as_deref() == Some(providers::CREDIT_MUTUEL) => {
+        K::Bank(SidecarBank::Cic)
+            if account.provider.as_deref() == Some(providers::CREDIT_MUTUEL) =>
+        {
             providers::CREDIT_MUTUEL.to_owned()
         }
-        K::Cic => providers::CIC.to_owned(),
-        K::Natixis => "Natixis Interépargne".to_owned(),
-        K::Linxea => "Linxea".to_owned(),
-        K::TradeRepublic => "Trade Republic".to_owned(),
-        K::BourseDirect => "Bourse Direct".to_owned(),
-        K::Bourso => "BoursoBank".to_owned(),
-        K::Fortuneo => "Fortuneo".to_owned(),
-        K::Degiro => "DEGIRO".to_owned(),
-        K::Corum => "CORUM".to_owned(),
+        K::Bank(bank) => bank
+            .spec()
+            .connection
+            .as_ref()
+            .map_or_else(|| bank.label(), |connection| connection.name)
+            .to_owned(),
         K::Louve => "Louve Invest".to_owned(),
-        K::Lbp => "La Banque Postale".to_owned(),
-        K::Bnp => "BNP Paribas".to_owned(),
-        K::Bricks => "Bricks".to_owned(),
-        K::PremiereBrique => "La Première Brique".to_owned(),
         K::Ibkr => "Interactive Brokers".to_owned(),
         K::Simplefin => "SimpleFIN".to_owned(),
         K::Yomoni => "Yomoni".to_owned(),
@@ -346,11 +336,17 @@ pub async fn delete_account_with_impact(
     if let Some(connection) = connection
         && !has_other_live_account(&mut tx.as_handle(), &connection, id, member_id, &links).await?
     {
-        tracing::info!(
-            "Removing {:?} connection {} -- its last account was deleted",
-            connection.kind,
-            connection.discriminator
-        );
+        {
+            // A bank connector reads as its own name ("Amundi"), not "Bank(Amundi)".
+            let kind: &dyn std::fmt::Debug = match &connection.kind {
+                ConnectionKind::Bank(bank) => bank,
+                other => other,
+            };
+            tracing::info!(
+                "Removing {kind:?} connection {} -- its last account was deleted",
+                connection.discriminator
+            );
+        }
         let connection_label = label(&mut tx, &connection, &account, member_id).await?;
         let removed = if connection.kind == ConnectionKind::EnableBanking {
             if let Ok(requisition) = connection.discriminator.parse::<i64>() {

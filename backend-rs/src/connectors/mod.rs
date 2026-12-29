@@ -1,5 +1,5 @@
-//! The bank sidecar controllers and the generic sidecar client (track T6). Each bank module
-//! registers its controller's routes; `sidecar` holds what they share.
+//! The bank sidecar controllers and the generic sidecar client (track T6). `registry` says what
+//! each bank does; `sidecar` holds what they share.
 
 pub mod amex;
 pub mod amundi;
@@ -19,6 +19,7 @@ pub mod lbp;
 pub mod linxea;
 pub mod natixis;
 pub mod premiere_brique;
+pub mod registry;
 pub mod revolut;
 pub mod seams;
 pub mod sidecar;
@@ -38,26 +39,9 @@ use crate::ledger::sidecar::SidecarBank;
 use crate::native_sidecars::NativeSidecars;
 
 pub fn register(routes: &mut Routes) {
-    amex::register(routes);
-    amundi::register(routes);
-    banque_populaire::register(routes);
-    bnp::register(routes);
-    bourse_direct::register(routes);
-    bourso::register(routes);
-    bricks::register(routes);
-    caisse_epargne::register(routes);
-    cic::register(routes);
-    cmes::register(routes);
-    corum::register(routes);
-    degiro::register(routes);
-    fortuneo::register(routes);
-    lbp::register(routes);
-    linxea::register(routes);
-    natixis::register(routes);
-    premiere_brique::register(routes);
-    revolut::register(routes);
-    sofidy::register(routes);
-    trade_republic::register(routes);
+    for &bank in SidecarBank::ALL {
+        (registry::connector(bank).routes)(routes);
+    }
 }
 
 /// The connectors' shared state, held by AppState as state.connectors.
@@ -84,12 +68,13 @@ impl Connectors {
     /// Validates every sidecar URL, so a deployment that would send credentials in cleartext over
     /// a network never starts.
     pub fn new(config: &Config) -> anyhow::Result<Self> {
+        check_registry(config)?;
         let mut bases = HashMap::new();
         for (service, url) in &config.sidecars {
             let name = SidecarBank::ALL
                 .iter()
                 .find(|bank| bank.service_name() == *service)
-                .map_or_else(|| sidecar_name(service), |bank| bank.label());
+                .map_or("connector", |bank| bank.label());
             let base = sidecar::base_url::validate(name, url).map_err(anyhow::Error::msg)?;
             bases.insert(*service, base);
         }
@@ -123,72 +108,34 @@ impl Connectors {
     }
 }
 
-fn sidecar_name(service: &str) -> &'static str {
-    match service {
-        "degiro-auth" => "DEGIRO",
-        "revolut-auth" => "Revolut",
-        _ => "connector",
+/// What the compiler cannot check of a connector: the start stops instead.
+fn check_registry(config: &Config) -> anyhow::Result<()> {
+    for &bank in SidecarBank::ALL {
+        anyhow::ensure!(
+            config.sidecars.contains_key(bank.service_name()),
+            "{bank}: no URL for {}, which sidecars.tsv or config.rs must give",
+            bank.service_name()
+        );
+        anyhow::ensure!(
+            registry::connector(bank).removal.is_some() == bank.spec().connection.is_some(),
+            "{bank}: its spec names a connection and the registry cannot remove it, or the reverse"
+        );
     }
+    Ok(())
 }
 
-/// SidecarSyncRecovery, LbpSyncRecovery and NatixisSyncRecovery, for track T8 to run at startup:
-/// every persisted QUEUED or RUNNING session becomes a retryable failure. A recovery that fails
-/// aborts startup, since that session would block every later sync of its bank.
+/// Every persisted QUEUED or RUNNING session becomes a retryable failure, run at startup. A
+/// recovery that fails aborts startup, since that session would block every later sync of its
+/// bank.
 pub async fn recover_interrupted_syncs(state: &AppState) -> anyhow::Result<()> {
-    amex::recover_interrupted_syncs(state)
-        .await
-        .map_err(|e| recovery_failed("amex", e))?;
-    amundi::recover_interrupted_syncs(state)
-        .await
-        .map_err(|e| recovery_failed("amundi", e))?;
-    banque_populaire::recover_interrupted_syncs(state)
-        .await
-        .map_err(|e| recovery_failed("banque_populaire", e))?;
-    bnp::recover_interrupted_syncs(state)
-        .await
-        .map_err(|e| recovery_failed("bnp", e))?;
-    bourse_direct::recover_interrupted_syncs(state)
-        .await
-        .map_err(|e| recovery_failed("bourse_direct", e))?;
-    bourso::recover_interrupted_syncs(state)
-        .await
-        .map_err(|e| recovery_failed("bourso", e))?;
-    bricks::recover_interrupted_syncs(state)
-        .await
-        .map_err(|e| recovery_failed("bricks", e))?;
-    caisse_epargne::recover_interrupted_syncs(state)
-        .await
-        .map_err(|e| recovery_failed("caisse_epargne", e))?;
-    cic::recover_interrupted_syncs(state)
-        .await
-        .map_err(|e| recovery_failed("cic", e))?;
-    cmes::recover_interrupted_syncs(state)
-        .await
-        .map_err(|e| recovery_failed("cmes", e))?;
-    corum::recover_interrupted_syncs(state)
-        .await
-        .map_err(|e| recovery_failed("corum", e))?;
-    fortuneo::recover_interrupted_syncs(state)
-        .await
-        .map_err(|e| recovery_failed("fortuneo", e))?;
-    trade_republic::recover_interrupted_syncs(state)
-        .await
-        .map_err(|e| recovery_failed("trade_republic", e))?;
-    lbp::recover_interrupted_syncs(state)
-        .await
-        .map_err(|e| recovery_failed("lbp", e))?;
-    linxea::recover_interrupted_syncs(state)
-        .await
-        .map_err(|e| recovery_failed("linxea", e))?;
-    natixis::recover_interrupted_syncs(state)
-        .await
-        .map_err(|e| recovery_failed("natixis", e))?;
-    sofidy::recover_interrupted_syncs(state)
-        .await
-        .map_err(|e| recovery_failed("sofidy", e))?;
-    premiere_brique::recover_interrupted_syncs(state)
-        .await
-        .map_err(|e| recovery_failed("premiere_brique", e))?;
+    for &bank in SidecarBank::ALL {
+        let Some(recover) = registry::connector(bank).recover else {
+            continue;
+        };
+        recover(state)
+            .await
+            .map_err(|e| recovery_failed(&bank.source().replace('-', "_"), e))?;
+    }
     Ok(())
 }
 

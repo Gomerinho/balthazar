@@ -31,6 +31,10 @@ environment, `sidecars.tsv` names each connector and its address, `docs/API.md` 
 A `native://` address in `sidecars.tsv` means the bank runs in the process. Comments that name a class
 such as `SyncService` come from the Java version this replaced.
 
+A bank connector is declared twice and no more: who it is (`SidecarBank` in `ledger/sidecar.rs`: codes, names,
+accounts) and what it does (`connectors/registry.rs`: routes, sync, removal, recovery, cleanups). Lists of
+banks read these; a new one that names banks by hand should read them too.
+
 ### Layers
 
 A module is a file or folder at the top of `backend-rs/src`. It names modules of its own layer and of the

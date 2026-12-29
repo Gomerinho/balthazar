@@ -9,68 +9,13 @@ use serde_json::Value;
 
 use crate::AppState;
 use crate::auth::settings;
+use crate::connectors::registry::{self, Sessions};
 use crate::error::AppResult;
+use crate::ledger::sidecar::SidecarBank;
 use crate::single_flight::SingleFlight;
 
 const PROBE_TIMEOUT: Duration = Duration::from_secs(2);
 const OVERALL_DEADLINE: Duration = Duration::from_secs(3);
-const BASE_PYTHON: &str = "sidecar-python";
-const BASE_CHROMIUM: &str = "sidecar-chromium";
-const BASE_CAMOUFOX: &str = "sidecar-camoufox";
-
-/// How a sidecar's sessions are counted: rows of sidecar_session for a bank, or a table.
-#[derive(Clone, Copy)]
-enum Sessions {
-    Bank(&'static str),
-    Table(&'static str),
-}
-
-/// The sidecar registry: name, expected base image, where its sessions live.
-const SIDECARS: &[(&str, &str, Sessions)] = &[
-    ("bourso-auth", BASE_PYTHON, Sessions::Bank("BOURSO")),
-    (
-        "premiere-brique-auth",
-        BASE_CAMOUFOX,
-        Sessions::Bank("PREMIERE_BRIQUE"),
-    ),
-    ("cmes-auth", BASE_PYTHON, Sessions::Bank("CMES")),
-    ("cic-auth", BASE_PYTHON, Sessions::Bank("CIC")),
-    ("natixis-auth", BASE_PYTHON, Sessions::Bank("NATIXIS")),
-    (
-        "degiro-auth",
-        BASE_PYTHON,
-        Sessions::Table("degiro_session"),
-    ),
-    ("tr-auth", BASE_CHROMIUM, Sessions::Bank("TRADE_REPUBLIC")),
-    (
-        "caisse-epargne-auth",
-        BASE_CHROMIUM,
-        Sessions::Bank("CAISSE_EPARGNE"),
-    ),
-    (
-        "banque-populaire-auth",
-        BASE_CHROMIUM,
-        Sessions::Bank("BANQUE_POPULAIRE"),
-    ),
-    (
-        "bourse-direct-auth",
-        BASE_CHROMIUM,
-        Sessions::Bank("BOURSE_DIRECT"),
-    ),
-    ("amundi-auth", BASE_CHROMIUM, Sessions::Bank("AMUNDI")),
-    ("fortuneo-auth", BASE_CHROMIUM, Sessions::Bank("FORTUNEO")),
-    ("corum-auth", BASE_CHROMIUM, Sessions::Bank("CORUM")),
-    ("lbp-auth", BASE_CHROMIUM, Sessions::Table("lbp_session")),
-    ("amex-auth", BASE_PYTHON, Sessions::Bank("AMEX")),
-    ("bnp-auth", BASE_CAMOUFOX, Sessions::Bank("BNP")),
-    ("bricks-auth", BASE_CAMOUFOX, Sessions::Bank("BRICKS")),
-    (
-        "revolut-auth",
-        BASE_PYTHON,
-        Sessions::Table("revolut_session"),
-    ),
-];
-
 /// The one-count-at-a-time flag.
 #[derive(Default)]
 pub struct Cache {
@@ -99,13 +44,13 @@ pub struct InstanceStatusResponse {
     issues: Vec<SidecarIssue>,
 }
 
-async fn session_count(state: &AppState, sessions: Sessions) -> i64 {
+async fn session_count(state: &AppState, bank: SidecarBank, sessions: Sessions) -> i64 {
     let result = match sessions {
-        Sessions::Bank(bank) => {
+        Sessions::Shared => {
             crate::db::query_scalar::<i64>(crate::db::sql!(
                 "SELECT count(*) FROM sidecar_session WHERE bank = ?1"
             ))
-            .bind(bank)
+            .bind(bank.as_str())
             .fetch_one(&state.db)
             .await
         }
@@ -123,7 +68,7 @@ async fn session_count(state: &AppState, sessions: Sessions) -> i64 {
 
 async fn sidecar_url(state: &AppState, name: &str) -> String {
     let configured = state.config.sidecars.get(name).cloned().unwrap_or_default();
-    if name == "bourso-auth" {
+    if name == SidecarBank::Bourso.service_name() {
         return settings::read(state, settings::BOURSO_AUTH_URL)
             .await
             .ok()
@@ -213,9 +158,13 @@ async fn probe_in_use(state: &AppState) -> Vec<SidecarIssue> {
         return Vec::new();
     };
     let mut in_use = Vec::new();
-    for (name, base, sessions) in SIDECARS {
-        if session_count(state, *sessions).await > 0 {
-            in_use.push((*name, *base));
+    for &bank in SidecarBank::ALL {
+        let connector = registry::connector(bank);
+        let Some(base) = connector.image else {
+            continue;
+        };
+        if session_count(state, bank, connector.sessions).await > 0 {
+            in_use.push((bank.service_name(), base));
         }
     }
     drop(counting);

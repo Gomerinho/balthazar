@@ -7,6 +7,7 @@ use std::str::FromStr;
 use chrono::{DateTime, Utc};
 use serde::Serialize;
 
+use crate::connectors::registry;
 use crate::db::{self, DbExec, DbFromRow};
 use crate::error::{AppError, AppResult};
 use crate::ledger::sidecar::{SidecarBank, SidecarErrorCode};
@@ -331,11 +332,20 @@ pub async fn find_by_id<'e>(
     )
 }
 
+/// Only a connector that declares stored credentials may write them.
+fn may_keep(bank: SidecarBank, credentials: Option<&str>) -> bool {
+    credentials.is_none() || registry::connector(bank).stored_credentials
+}
+
 pub async fn insert<'e>(
     db: impl DbExec<'e>,
     session: &NewSession,
     now: DateTime<Utc>,
 ) -> db::Result<SidecarSession> {
+    debug_assert!(may_keep(
+        session.bank,
+        session.encrypted_credentials.as_deref()
+    ));
     let sql = format!(
         "INSERT INTO sidecar_session (bank, member_id, session_state, encrypted_credentials, unsupported_contracts, \
          region, last_validated_at, is_active, sync_status, last_sync_life_ambiguous, created_at, updated_at) \
@@ -361,6 +371,10 @@ pub async fn save<'e>(
     session: &SidecarSession,
     now: DateTime<Utc>,
 ) -> db::Result<()> {
+    debug_assert!(may_keep(
+        session.bank,
+        session.encrypted_credentials.as_deref()
+    ));
     db::query(
         db::sql!("UPDATE sidecar_session SET session_state = ?2, encrypted_credentials = ?3, unsupported_contracts = ?4, \
          last_validated_at = ?5, is_active = ?6, sync_status = ?7, last_sync_started_at = ?8, \
