@@ -10,6 +10,33 @@ set -u
 cd "$(dirname "$0")/.." || exit 0
 store=${XDG_CACHE_HOME:-$HOME/.cache}/picsou-seed
 
+# adopt <incremental>: add what the shared cache has and this folder lacks, or has older. A clippy run
+# and a build each fill their own part: without this, a save after one would drop the other's.
+adopt() {
+  local theirs ours
+  for theirs in "$store"/debug/incremental/*; do
+    ours=$1/${theirs##*/}
+    [ "$theirs" -nt "$ours" ] || continue
+    rm -rf "$ours"
+    cp -a --reflink=always "$theirs" "$ours" 2> /dev/null || rm -rf "$ours"
+  done
+}
+
+# prune <incremental>: cargo starts a new folder when a version, a flag or a profile changes, and never
+# removes the old one. Keep the last two of each crate with object code (build), and without (clippy).
+# The age limit is for the crates that no longer exist.
+prune() {
+  local dir kind
+  local -A kept=()
+  find "$1" -mindepth 1 -maxdepth 1 -mtime +30 -exec rm -rf {} +
+  while read -r dir; do
+    kind=${dir%-*}/check
+    compgen -G "$1/$dir/s-*/*.o" > /dev/null && kind=${dir%-*}/build
+    kept[$kind]=$((${kept[$kind]:-0} + 1))
+    [ "${kept[$kind]}" -le 2 ] || rm -rf "${1:?}/$dir"
+  done < <(ls -t "$1")
+}
+
 # clone <from> <to>: a consistent copy, or nothing. Cargo locks these files while it builds.
 clone() {
   local from=$1 to=$2 partial lock fd
@@ -28,6 +55,8 @@ clone() {
   # from other sources for this checkout's. The incremental cache compares contents, so it is kept.
   rm -rf "$partial"/build/picsou "$partial"/build/picsou-db-macros \
     "$partial"/picsou "$partial"/libpicsou.*
+  adopt "$partial/incremental"
+  prune "$partial/incremental"
   rm -rf "$to"
   mv -T "$partial" "$to"
 }
@@ -35,11 +64,15 @@ clone() {
 case "${1:-}" in
   seed)
     [ -e target/debug ] && exit 0
+    # Not while a save replaces the shared cache.
+    mkdir -p "$store" && exec {reading}>> "$store/save.lock" && flock --shared --timeout 30 "$reading"
     {
       [ -d "$store/debug/incremental" ] && printf '%s\n' "$store/debug"
       git worktree list --porcelain 2> /dev/null | sed -n 's|^worktree \(.*\)|\1/backend-rs/target/debug|p'
     } | while read -r debug; do
-      [ -d "$debug/incremental" ] && printf '%s %s\n' "$(stat -c %Y "$debug/incremental")" "$debug"
+      # The folder of a crate changes at each of its builds, the one above only when a crate is added.
+      last=$(ls -t "$debug/incremental" 2> /dev/null | head -1)
+      [ -n "$last" ] && printf '%s %s\n' "$(stat -c %Y "$debug/incremental/$last")" "$debug"
     done | sort -rn | cut -d' ' -f2- | {
       while read -r debug; do
         # In a subshell: its locks end with it.
@@ -50,8 +83,10 @@ case "${1:-}" in
     ;;
   save)
     [ -d target/debug/incremental ] || exit 0
-    # Several worktrees may finish together: one saves, the others skip.
-    mkdir -p "$store" && exec {saving}> "$store/save.lock" && flock -n "$saving" || exit 0
+    # Several worktrees may finish together: each adds its part in turn.
+    mkdir -p "$store" && exec {saving}>> "$store/save.lock" && flock --timeout 30 "$saving" || exit 0
+    # Left by a save that was killed: the lock says none is running.
+    rm -rf "$store"/debug.??????
     (clone "$PWD/target/debug" "$store/debug") || true
     ;;
   *)
