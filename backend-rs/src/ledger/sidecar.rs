@@ -172,7 +172,7 @@ impl FromStr for SidecarErrorCode {
     }
 }
 
-/// A code the bank never declared, refused because its session table's CHECK would reject it.
+/// A code the bank never declared, which its session row may not hold.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 #[error("{bank} does not declare {code}")]
 pub struct UndeclaredCode {
@@ -623,7 +623,7 @@ impl SidecarBank {
             .any(|(declared, _)| *declared == code)
     }
 
-    /// Guards a write to this bank's `last_sync_error`, whose CHECK accepts only [`Self::codes`].
+    /// Guards a write to this bank's `last_sync_error`, which holds only the codes it declares.
     pub fn require_declared(
         self,
         code: SidecarErrorCode,

@@ -1,5 +1,6 @@
 //! SidecarSession and its repository: one encrypted sidecar session per member and bank in
-//! `sidecar_session`, with the state of its last sync.
+//! `sidecar_session`, with the state of its last sync. Every write of the table is here: what each
+//! bank may store is checked on the way in, as the table itself names no bank.
 
 use std::fmt;
 use std::str::FromStr;
@@ -7,7 +8,7 @@ use std::str::FromStr;
 use chrono::{DateTime, Utc};
 use serde::Serialize;
 
-use crate::connectors::registry;
+use crate::connectors::registry::{self, Sessions};
 use crate::db::{self, DbExec, DbFromRow};
 use crate::error::{AppError, AppResult};
 use crate::ledger::sidecar::{SidecarBank, SidecarErrorCode};
@@ -332,9 +333,54 @@ pub async fn find_by_id<'e>(
     )
 }
 
-/// Only a connector that declares stored credentials may write them.
-fn may_keep(bank: SidecarBank, credentials: Option<&str>) -> bool {
-    credentials.is_none() || registry::connector(bank).stored_credentials
+/// What a statement is about to leave in the columns whose content depends on the bank.
+#[derive(Default)]
+struct Written<'a> {
+    credentials: Option<&'a str>,
+    unsupported_contracts: Option<&'a str>,
+    skipped_accounts: Option<&'a str>,
+    /// None: the statement does not write the column.
+    region: Option<Option<&'a str>>,
+    error: Option<SidecarErrorCode>,
+    life_ambiguous: i32,
+}
+
+/// Refuses, before anything reaches the database, what the bank may not store. An error like a
+/// broken constraint: nothing is written and the caller's transaction is left to the caller.
+fn check(bank: SidecarBank, written: &Written<'_>) -> db::Result<()> {
+    let refused = |column: &str| {
+        Err(db::Error::Other(format!(
+            "sidecar_session refuses {column} for {bank}"
+        )))
+    };
+    let Sessions::Shared(columns) = registry::connector(bank).sessions else {
+        return refused("bank");
+    };
+    if written.credentials.is_some() && !columns.credentials {
+        return refused("encrypted_credentials");
+    }
+    if written.unsupported_contracts.is_some() && !columns.unsupported_contracts {
+        return refused("unsupported_contracts");
+    }
+    if written.skipped_accounts.is_some() && !columns.skipped_accounts {
+        return refused("skipped_accounts");
+    }
+    if written.life_ambiguous != 0 && !columns.life_ambiguous {
+        return refused("last_sync_life_ambiguous");
+    }
+    if written.error.is_some_and(|code| !bank.declares(code)) {
+        return refused("last_sync_error");
+    }
+    if let Some(region) = written.region {
+        let accepted = match columns.region {
+            Some(is_region) => region.is_some_and(is_region),
+            None => region.is_none(),
+        };
+        if !accepted {
+            return refused("region");
+        }
+    }
+    Ok(())
 }
 
 pub async fn insert<'e>(
@@ -342,10 +388,15 @@ pub async fn insert<'e>(
     session: &NewSession,
     now: DateTime<Utc>,
 ) -> db::Result<SidecarSession> {
-    debug_assert!(may_keep(
+    check(
         session.bank,
-        session.encrypted_credentials.as_deref()
-    ));
+        &Written {
+            credentials: session.encrypted_credentials.as_deref(),
+            unsupported_contracts: session.unsupported_contracts.as_deref(),
+            region: Some(session.region.as_deref()),
+            ..Written::default()
+        },
+    )?;
     let sql = format!(
         "INSERT INTO sidecar_session (bank, member_id, session_state, encrypted_credentials, unsupported_contracts, \
          region, last_validated_at, is_active, sync_status, last_sync_life_ambiguous, created_at, updated_at) \
@@ -365,16 +416,51 @@ pub async fn insert<'e>(
     row.try_into()
 }
 
+/// Sofidy's pending sign-in: an inactive row holding its encrypted marker. Returns the row's id.
+pub async fn insert_inactive<'e>(
+    db: impl DbExec<'e>,
+    bank: SidecarBank,
+    member_id: i64,
+    session_state: &str,
+    now: DateTime<Utc>,
+) -> db::Result<i64> {
+    check(
+        bank,
+        &Written {
+            region: Some(None),
+            ..Written::default()
+        },
+    )?;
+    db::query_scalar(
+        db::sql!("INSERT INTO sidecar_session (bank, member_id, session_state, last_validated_at, is_active, sync_status, \
+         last_sync_life_ambiguous, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, false, 'IDLE', 0, ?4, ?4) \
+         RETURNING id"),
+    )
+    .bind(bank.as_str())
+    .bind(member_id)
+    .bind(session_state)
+    .bind(now)
+    .fetch_one(db)
+    .await
+}
+
 /// Writes every mutable column back (JPA save), stamping updated_at.
 pub async fn save<'e>(
     db: impl DbExec<'e>,
     session: &SidecarSession,
     now: DateTime<Utc>,
 ) -> db::Result<()> {
-    debug_assert!(may_keep(
+    check(
         session.bank,
-        session.encrypted_credentials.as_deref()
-    ));
+        &Written {
+            credentials: session.encrypted_credentials.as_deref(),
+            unsupported_contracts: session.unsupported_contracts.as_deref(),
+            skipped_accounts: session.skipped_accounts.as_deref(),
+            region: None,
+            error: session.last_sync_error,
+            life_ambiguous: session.last_sync_life_ambiguous,
+        },
+    )?;
     db::query(
         db::sql!("UPDATE sidecar_session SET session_state = ?2, encrypted_credentials = ?3, unsupported_contracts = ?4, \
          last_validated_at = ?5, is_active = ?6, sync_status = ?7, last_sync_started_at = ?8, \
@@ -424,6 +510,17 @@ pub async fn delete_of_member<'e>(
     Ok(deleted > 0)
 }
 
+/// The error the two bulk recoveries write.
+fn check_interrupted(bank: SidecarBank) -> db::Result<()> {
+    check(
+        bank,
+        &Written {
+            error: Some(SidecarErrorCode::InternalError),
+            ..Written::default()
+        },
+    )
+}
+
 /// markInterruptedSyncsFailed: every QUEUED or RUNNING row of the bank becomes an INTERNAL_ERROR
 /// failure. A bulk update, so updated_at is left as it was.
 pub async fn mark_interrupted_failed<'e>(
@@ -431,6 +528,7 @@ pub async fn mark_interrupted_failed<'e>(
     bank: SidecarBank,
     completed_at: DateTime<Utc>,
 ) -> db::Result<u64> {
+    check_interrupted(bank)?;
     db::query(
         db::sql!("UPDATE sidecar_session SET sync_status = 'FAILED', last_sync_completed_at = ?2, \
          last_sync_error = 'INTERNAL_ERROR' WHERE bank = ?1 AND sync_status IN ('QUEUED', 'RUNNING')"),
@@ -449,6 +547,7 @@ pub async fn mark_interrupted_failed_before<'e>(
     completed_at: DateTime<Utc>,
     stale_before: DateTime<Utc>,
 ) -> db::Result<u64> {
+    check_interrupted(bank)?;
     db::query(
         db::sql!("UPDATE sidecar_session SET sync_status = 'FAILED', last_sync_completed_at = ?2, \
          last_sync_error = 'INTERNAL_ERROR' WHERE bank = ?1 AND sync_status IN ('QUEUED', 'RUNNING') \

@@ -1,7 +1,8 @@
 # ADR: One sidecar session table and one sync cycle for ten banks
 
 > Date: 2026-11-02
-> Status: ✅ Active
+> Status: ✅ Active. Since 2026-12-29 the per-bank rules are
+> [checked in Rust](2026-12-29-sidecar-session-rules-in-rust.md), not by the database.
 
 ## Context
 

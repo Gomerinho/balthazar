@@ -46,7 +46,7 @@ pub struct InstanceStatusResponse {
 
 async fn session_count(state: &AppState, bank: SidecarBank, sessions: Sessions) -> i64 {
     let result = match sessions {
-        Sessions::Shared => {
+        Sessions::Shared(_) => {
             crate::db::query_scalar::<i64>(crate::db::sql!(
                 "SELECT count(*) FROM sidecar_session WHERE bank = ?1"
             ))
