@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.5.1] — 2026-12-29
+
 ### Fixed
 
 - **Revolut on a phone.** The sign-in page fits the screen instead of running past its right edge, Firefox's welcome
