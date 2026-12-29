@@ -21,7 +21,7 @@ pub async fn describe(state: &AppState, member_id: i64) -> String {
     for &source in CANONICAL_ORDER {
         if let Some(bank) = SidecarBank::from_source(source) {
             let status = match registry::connector(bank).sessions {
-                Sessions::Shared => sidecar_broker(state, bank, member_id).await,
+                Sessions::Shared(_) => sidecar_broker(state, bank, member_id).await,
                 // lbp_session has the shared columns; Revolut and DEGIRO have their own lines,
                 // above and below.
                 Sessions::Table(_) if bank == SidecarBank::Lbp => {

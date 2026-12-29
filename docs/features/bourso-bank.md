@@ -580,8 +580,8 @@ See [the ADR](../decisions/2026-08-11-boursobank-httpx-sidecar.md).
 - **`V78` drops and recreates `bourso_session`.** The V23 table held a
   `session_cookies` column that no longer exists, for a connector that never
   shipped enabled. The migration header says so.
-- **The error-code CHECK constraint must track `SidecarBank.BOURSO`.** A code
-  missing from it turns a diagnosable failure into a 500 at write time.
+- **A code `SidecarBank.BOURSO` does not declare cannot be stored.** The write
+  is refused, so a diagnosable failure would turn into a 500.
 - **A fraud-education interstitial is not a wrong password.** After a 302 login
   POST, BoursoBank can park the session on
   `/infos-profil/pedagogie-fraude/…` until the holder ticks the notice on the

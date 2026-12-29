@@ -35,6 +35,11 @@ A bank connector is declared twice and no more: who it is (`SidecarBank` in `led
 accounts) and what it does (`connectors/registry.rs`: routes, sync, removal, recovery, cleanups). Lists of
 banks read these; a new one that names banks by hand should read them too.
 
+The database names no bank. What a connector may store in `sidecar_session` is its `Sessions::Shared` columns in
+the registry and its error codes in `SidecarBank`, checked on every write, all of which are in
+`connectors/sidecar/session.rs`. A new bank needs no migration
+([decision](decisions/2026-12-29-sidecar-session-rules-in-rust.md)).
+
 ### Layers
 
 A module is a file or folder at the top of `backend-rs/src`. It names modules of its own layer and of the

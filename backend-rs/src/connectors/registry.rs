@@ -49,8 +49,6 @@ pub struct Connector {
     /// Deletes, daily, the remote browser profiles of removed connections.
     pub reconcile_profiles: Option<fn(&AppState) -> BoxFuture<'_, ()>>,
     pub sessions: Sessions,
-    /// Whether the credentials may be kept, encrypted, to sign in again.
-    pub stored_credentials: bool,
     /// Part of MCP's broker sync: a new connector joins it only on purpose.
     pub broker: bool,
     /// The sidecar image the admin instance check expects. None: it is not probed.
@@ -81,9 +79,37 @@ pub struct Removal {
 
 /// Where the member's session with the connector is stored.
 pub enum Sessions {
-    /// A `sidecar_session` row under the connector's code.
-    Shared,
+    /// A `sidecar_session` row under the connector's code, which holds what [`Columns`] allows.
+    Shared(Columns),
     Table(&'static str),
+}
+
+/// The columns of `sidecar_session` that only some connectors fill: empty for the others. Every
+/// write of the table is held to this (`sidecar::session`).
+#[derive(Clone, Copy)]
+pub struct Columns {
+    /// `encrypted_credentials`, kept to sign in again.
+    pub credentials: bool,
+    pub unsupported_contracts: bool,
+    pub skipped_accounts: bool,
+    /// `last_sync_life_ambiguous` other than zero.
+    pub life_ambiguous: bool,
+    /// Whether it names a `region`: then every row has one. None: the column stays empty.
+    pub region: Option<fn(&str) -> bool>,
+}
+
+impl Columns {
+    const NONE: Self = Self {
+        credentials: false,
+        unsupported_contracts: false,
+        skipped_accounts: false,
+        life_ambiguous: false,
+        region: None,
+    };
+    const CREDENTIALS: Self = Self {
+        credentials: true,
+        ..Self::NONE
+    };
 }
 
 /// A variant missing here does not compile, nor does one listed twice.
@@ -104,8 +130,7 @@ pub fn connector(bank: SidecarBank) -> Connector {
                     amex::reconcile_remote_profiles(s).await;
                 })
             }),
-            sessions: Sessions::Shared,
-            stored_credentials: true,
+            sessions: Sessions::Shared(Columns::CREDENTIALS),
             broker: true,
             image: Some(PYTHON),
         },
@@ -119,8 +144,7 @@ pub fn connector(bank: SidecarBank) -> Connector {
             }),
             evict_pending_logins: None,
             reconcile_profiles: None,
-            sessions: Sessions::Shared,
-            stored_credentials: false,
+            sessions: Sessions::Shared(Columns::NONE),
             broker: true,
             image: Some(CHROMIUM),
         },
@@ -133,8 +157,11 @@ pub fn connector(bank: SidecarBank) -> Connector {
                 bpce::evict_expired_pending_logins(s);
             }),
             reconcile_profiles: None,
-            sessions: Sessions::Shared,
-            stored_credentials: true,
+            sessions: Sessions::Shared(Columns {
+                unsupported_contracts: true,
+                region: Some(banque_populaire::is_region),
+                ..Columns::CREDENTIALS
+            }),
             broker: false,
             image: Some(CHROMIUM),
         },
@@ -151,8 +178,7 @@ pub fn connector(bank: SidecarBank) -> Connector {
             }),
             evict_pending_logins: Some(bnp::evict_expired_pending_logins),
             reconcile_profiles: None,
-            sessions: Sessions::Shared,
-            stored_credentials: false,
+            sessions: Sessions::Shared(Columns::NONE),
             broker: true,
             image: Some(CAMOUFOX),
         },
@@ -166,8 +192,7 @@ pub fn connector(bank: SidecarBank) -> Connector {
             }),
             evict_pending_logins: None,
             reconcile_profiles: None,
-            sessions: Sessions::Shared,
-            stored_credentials: false,
+            sessions: Sessions::Shared(Columns::NONE),
             broker: true,
             image: Some(CHROMIUM),
         },
@@ -183,8 +208,10 @@ pub fn connector(bank: SidecarBank) -> Connector {
                 bourso::evict_expired_pending_logins(s);
             }),
             reconcile_profiles: None,
-            sessions: Sessions::Shared,
-            stored_credentials: true,
+            sessions: Sessions::Shared(Columns {
+                skipped_accounts: true,
+                ..Columns::CREDENTIALS
+            }),
             broker: true,
             image: Some(PYTHON),
         },
@@ -198,8 +225,7 @@ pub fn connector(bank: SidecarBank) -> Connector {
             }),
             evict_pending_logins: None,
             reconcile_profiles: None,
-            sessions: Sessions::Shared,
-            stored_credentials: false,
+            sessions: Sessions::Shared(Columns::NONE),
             broker: true,
             image: Some(CAMOUFOX),
         },
@@ -212,8 +238,10 @@ pub fn connector(bank: SidecarBank) -> Connector {
                 bpce::evict_expired_pending_logins(s);
             }),
             reconcile_profiles: None,
-            sessions: Sessions::Shared,
-            stored_credentials: true,
+            sessions: Sessions::Shared(Columns {
+                unsupported_contracts: true,
+                ..Columns::CREDENTIALS
+            }),
             broker: false,
             image: Some(CHROMIUM),
         },
@@ -230,8 +258,7 @@ pub fn connector(bank: SidecarBank) -> Connector {
             }),
             evict_pending_logins: Some(cic::evict_expired_pending_credentials),
             reconcile_profiles: None,
-            sessions: Sessions::Shared,
-            stored_credentials: true,
+            sessions: Sessions::Shared(Columns::CREDENTIALS),
             broker: false,
             image: Some(PYTHON),
         },
@@ -250,8 +277,7 @@ pub fn connector(bank: SidecarBank) -> Connector {
                 s.connectors.cmes_logins.evict_expired(s.clock.now());
             }),
             reconcile_profiles: None,
-            sessions: Sessions::Shared,
-            stored_credentials: true,
+            sessions: Sessions::Shared(Columns::CREDENTIALS),
             broker: true,
             image: Some(PYTHON),
         },
@@ -265,8 +291,10 @@ pub fn connector(bank: SidecarBank) -> Connector {
             }),
             evict_pending_logins: None,
             reconcile_profiles: None,
-            sessions: Sessions::Shared,
-            stored_credentials: true,
+            sessions: Sessions::Shared(Columns {
+                life_ambiguous: true,
+                ..Columns::CREDENTIALS
+            }),
             broker: true,
             image: Some(CHROMIUM),
         },
@@ -280,8 +308,7 @@ pub fn connector(bank: SidecarBank) -> Connector {
             }),
             evict_pending_logins: None,
             reconcile_profiles: None,
-            sessions: Sessions::Shared,
-            stored_credentials: false,
+            sessions: Sessions::Shared(Columns::NONE),
             broker: true,
             image: Some(CHROMIUM),
         },
@@ -297,8 +324,7 @@ pub fn connector(bank: SidecarBank) -> Connector {
             }),
             evict_pending_logins: None,
             reconcile_profiles: None,
-            sessions: Sessions::Shared,
-            stored_credentials: false,
+            sessions: Sessions::Shared(Columns::NONE),
             broker: true,
             image: Some(CHROMIUM),
         },
@@ -313,7 +339,6 @@ pub fn connector(bank: SidecarBank) -> Connector {
             evict_pending_logins: Some(lbp::evict_expired_pending_logins),
             reconcile_profiles: None,
             sessions: Sessions::Table("lbp_session"),
-            stored_credentials: false,
             broker: true,
             image: Some(CHROMIUM),
         },
@@ -327,8 +352,9 @@ pub fn connector(bank: SidecarBank) -> Connector {
             }),
             evict_pending_logins: None,
             reconcile_profiles: None,
-            sessions: Sessions::Shared,
-            stored_credentials: false,
+            // No code of ours writes credentials for Linxea; its rows were always
+            // allowed to hold some, so saving such a row must not be refused.
+            sessions: Sessions::Shared(Columns::CREDENTIALS),
             broker: false,
             image: None,
         },
@@ -347,8 +373,7 @@ pub fn connector(bank: SidecarBank) -> Connector {
                 s.connectors.natixis_logins.evict_expired(s.clock.now());
             }),
             reconcile_profiles: None,
-            sessions: Sessions::Shared,
-            stored_credentials: false,
+            sessions: Sessions::Shared(Columns::NONE),
             broker: true,
             image: Some(PYTHON),
         },
@@ -359,8 +384,7 @@ pub fn connector(bank: SidecarBank) -> Connector {
             removal: None,
             evict_pending_logins: None,
             reconcile_profiles: None,
-            sessions: Sessions::Shared,
-            stored_credentials: false,
+            sessions: Sessions::Shared(Columns::NONE),
             broker: true,
             image: None,
         },
@@ -381,8 +405,7 @@ pub fn connector(bank: SidecarBank) -> Connector {
             }),
             evict_pending_logins: None,
             reconcile_profiles: None,
-            sessions: Sessions::Shared,
-            stored_credentials: false,
+            sessions: Sessions::Shared(Columns::NONE),
             broker: false,
             image: Some(CAMOUFOX),
         },
@@ -401,7 +424,6 @@ pub fn connector(bank: SidecarBank) -> Connector {
                 })
             }),
             sessions: Sessions::Table("revolut_session"),
-            stored_credentials: false,
             broker: false,
             image: Some(PYTHON),
         },
@@ -417,7 +439,6 @@ pub fn connector(bank: SidecarBank) -> Connector {
             evict_pending_logins: None,
             reconcile_profiles: None,
             sessions: Sessions::Table("degiro_session"),
-            stored_credentials: false,
             broker: true,
             image: Some(PYTHON),
         },

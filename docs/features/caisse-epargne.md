@@ -42,7 +42,7 @@ before claiming a successful PER import.
 
 ### Storage (session cookies and identifier, never the password)
 
-Its session is a `sidecar_session` row with `bank = 'CAISSE_EPARGNE'` (table `caisse_epargne_session` from `V109` until `V142`). The password and the Secur'Pass are never stored. The session state is encrypted with `CryptoEncryption`. Since `V145`, `encrypted_credentials` holds the identifier of the last successful login (`{"customerId": …}`, encrypted with `CryptoEncryption`) so a reconnect does not ask for it again (see "Remembered identifier" below). It never holds the password, so it cannot drive an unattended login. A session the bank rejects (`SESSION_EXPIRED`) or Picsou cannot read (`INVALID_SESSION_STATE`) becomes inactive and the user must reconnect: it cannot be renewed silently. `last_sync_error` is a CHECK listing exactly `SidecarBank.CAISSE_EPARGNE.codes()`. `unsupported_contracts` holds the last list of contracts the bank reported but Picsou does not import.
+Its session is a `sidecar_session` row with `bank = 'CAISSE_EPARGNE'` (table `caisse_epargne_session` from `V109` until `V142`). The password and the Secur'Pass are never stored. The session state is encrypted with `CryptoEncryption`. Since `V145`, `encrypted_credentials` holds the identifier of the last successful login (`{"customerId": …}`, encrypted with `CryptoEncryption`) so a reconnect does not ask for it again (see "Remembered identifier" below). It never holds the password, so it cannot drive an unattended login. A session the bank rejects (`SESSION_EXPIRED`) or Picsou cannot read (`INVALID_SESSION_STATE`) becomes inactive and the user must reconnect: it cannot be renewed silently. `last_sync_error` accepts only the codes `SidecarBank.CAISSE_EPARGNE` declares, checked when the row is written. `unsupported_contracts` holds the last list of contracts the bank reported but Picsou does not import.
 
 ### Supported products
 
@@ -173,7 +173,7 @@ completion response is lost, it restarts at 180 seconds to show the recovery win
 | 429 `TOO_MANY_PENDING` | `UPSTREAM_UNAVAILABLE`, "too many pending" message |
 | 502 / 5xx / timeout | `UPSTREAM_UNAVAILABLE` (or `UPSTREAM_FORMAT_CHANGED` when the sidecar says so) |
 
-The login codes are in `SidecarBank.CAISSE_EPARGNE` and in the `last_sync_error` CHECK (`V109`, extended by `V110` for `KEYPAD_EXPIRED` and `INVALID_POSITIONS`).
+The login codes are in `SidecarBank.CAISSE_EPARGNE`, which is what `last_sync_error` accepts.
 
 ## Not in this slice
 

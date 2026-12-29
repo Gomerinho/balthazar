@@ -50,6 +50,11 @@ const REGIONS: &[(&str, &str)] = &[
     ("VAL_DE_FRANCE", "Banque Populaire Val de France"),
 ];
 
+/// Whether `sidecar_session.region` may hold this name.
+pub fn is_region(name: &str) -> bool {
+    REGIONS.iter().any(|(known, _)| *known == name)
+}
+
 fn branding(region: Option<&str>) -> Branding {
     match REGIONS.iter().find(|(name, _)| Some(*name) == region) {
         Some((_, institution)) => Branding {
