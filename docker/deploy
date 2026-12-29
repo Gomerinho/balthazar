@@ -15,6 +15,7 @@ chmod 700 "$BACKUPS"
 exec 9>"$BACKUPS/.lock"
 flock -n 9 || die "another deploy is running"
 
+head="$(git rev-parse HEAD)"
 [ -z "$(git status --porcelain)" ] || die "commit first: what is live must be in git"
 # The last commit that touched the app, so that a connector or a document does not restart it.
 version="$(git log -1 --date=short --format=%cd-%h --abbrev=9 -- frontend backend-rs docker/Dockerfile)"
@@ -70,12 +71,13 @@ if [ ${#names[@]} -gt 0 ]; then step connectors connectors "${names[@]}" & jobs+
 failed=0
 for job in "${jobs[@]}"; do wait "$job" || failed=1; done
 [ "$failed" = 0 ] || die "nothing was changed"
+[ "$head$(git status --porcelain)" = "$(git rev-parse HEAD)" ] || die "the code changed during the build: run it again"
 
 # Compared with what runs, not with a tag: an interrupted deploy is picked up by the next one.
 declare -A old
 changed=()
 for unit in picsou "${names[@]/#/picsou-}"; do
-  old[$unit]="$(podman inspect --format '{{.Image}}' "$unit")" || die "$unit is not running"
+  old[$unit]="$(podman container inspect --format '{{.Image}}' "$unit")" || die "$unit is not running"
   [ "${old[$unit]}" = "$(podman image inspect --format '{{.Id}}' "localhost/$unit:next")" ] || changed+=("$unit")
 done
 if [ ${#changed[@]} = 0 ]; then echo "✓ already live"; exit; fi
@@ -85,7 +87,8 @@ done
 
 backup=
 roll_back() {
-  trap - EXIT INT TERM
+  trap - EXIT
+  trap '' INT TERM HUP PIPE # a second Ctrl-C must not stop it halfway
   set +e
   echo "✗ putting the previous version back" >&2
   for unit in "${changed[@]}"; do
@@ -94,10 +97,17 @@ roll_back() {
     podman tag "${old[$unit]}" "localhost/$unit:live"
   done
   if [ -n "$backup" ]; then
-    # Emptied first: the new version's picsou.db-wal must not be replayed on the old database.
-    podman unshare sh -c 'find "$1" -mindepth 1 -delete' sh "$(podman volume inspect --format '{{.Mountpoint}}' "$VOLUME")" &&
-      podman volume import "$VOLUME" "$backup" ||
-      { echo "✗ the database is not back, so the app stays stopped: restore $backup into $VOLUME" >&2; rm -rf "$logs"; exit 1; }
+    # Unpacked before anything is deleted: a full disk must not cost the database. The new version's
+    # files all go, or its picsou.db-wal would be replayed on the old database.
+    podman unshare sh -c 'cd "$1" && rm -rf .restore && mkdir .restore &&
+      tar -xpf "$2" --numeric-owner -C .restore &&
+      find . -mindepth 1 -maxdepth 1 ! -name .restore -exec rm -rf {} + &&
+      find .restore -mindepth 1 -maxdepth 1 -exec mv -t . {} + && rmdir .restore' \
+      sh "$(podman volume inspect --format '{{.Mountpoint}}' "$VOLUME")" "$backup" || {
+      echo "✗ the app stays stopped, its database is not back: restore $backup into $VOLUME" >&2
+      rm -rf "$logs"
+      exit 1
+    }
   fi
   systemctl --user reset-failed "${changed[@]}" 2>/dev/null
   systemctl --user start "${changed[@]}" && echo "✗ the previous version is live again" >&2
@@ -107,6 +117,10 @@ roll_back() {
 
 answers() {
   local _
+  [ "$(podman container inspect --format '{{.Image}}' "$1" 2>/dev/null)" = "$(podman image inspect --format '{{.Id}}' "localhost/$1:next")" ] || {
+    echo "✗ $1 did not start on the new image" >&2
+    return 1
+  }
   for _ in $(seq 60); do
     if podman healthcheck run "$1" >/dev/null 2>&1; then return 0; fi
     sleep 0.5
@@ -118,12 +132,14 @@ answers() {
 echo "Switching ${changed[*]}"
 since="$(date '+%F %T')"
 trap roll_back EXIT
-trap 'exit 1' INT TERM
+trap 'exit 1' INT TERM HUP
+systemctl --user daemon-reload
 systemctl --user stop "${changed[@]}"
 if [[ " ${changed[*]} " == *" picsou "* ]]; then
   file="$BACKUPS/deploy-$(date +%Y%m%d-%H%M%S).tar"
-  podman volume export "$VOLUME" -o "$file"
-  tar -tf "$file" | grep -x '\(\./\)\?picsou\.db' >/dev/null
+  podman volume export "$VOLUME" -o "$BACKUPS/partial.tar"
+  tar -tf "$BACKUPS/partial.tar" | grep -x '\(\./\)\?picsou\.db' >/dev/null
+  mv "$BACKUPS/partial.tar" "$file"
   backup="$file"
 fi
 for unit in "${changed[@]}"; do podman tag "localhost/$unit:next" "localhost/$unit:live"; done
@@ -133,7 +149,7 @@ if [ -n "$backup" ]; then
   curl -fsS "http://$(podman port picsou 8080)/" | grep 'id="root"' >/dev/null
 fi
 trap 'rm -rf "$logs"' EXIT
-trap - INT TERM
+trap - INT TERM HUP
 
 echo "✓ live in $SECONDS s"
 find "$BACKUPS" -maxdepth 1 -name 'deploy-*.tar' | sort | head -n -10 | xargs -r rm --
