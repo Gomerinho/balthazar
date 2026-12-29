@@ -57,10 +57,10 @@ struct Sources {
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    if let [command, root, architecture, frozen] = args.as_slice()
+    if let [command, root, architecture] = args.as_slice()
         && command == "layers"
     {
-        let checked = layers::check(Path::new(root), Path::new(architecture), Path::new(frozen));
+        let checked = layers::check(Path::new(root), Path::new(architecture));
         return match checked {
             Ok(()) => ExitCode::SUCCESS,
             Err(errors) => {

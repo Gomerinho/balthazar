@@ -17,9 +17,9 @@ One crate, one folder per domain. Each folder registers its routes in its `mod.r
 | `budget`, `ai` | budgets, categories, rules, recurring payments, categorisation by a model |
 | `wealth` | goals, savings, loans between people, property, SCPI, dividends |
 | `market` | prices, exchange rates, metals, instrument data |
-| `sync` | Enable Banking, exchanges, wallets, IBKR, SimpleFIN, Wise, Louve, Finary |
+| `sync` | Enable Banking, exchanges, wallets, IBKR, SimpleFIN, Wise, Yomoni, Louve, Finary |
 | `connectors` | the routes of the scraped banks and the client that calls `services/` |
-| `native_sidecars` | the scraped banks written in Rust: BoursoBank, CIC, CMES, DEGIRO, Natixis |
+| `native_sidecars` | the scraped banks written in Rust: BoursoBank, CIC, CMES, DEGIRO, Linxea, Natixis, Sofidy |
 | `transfer` | file imports, exports, the encrypted archive |
 | `identity`, `auth`, `setup_auth` | sign-in, sessions, 2FA, access keys, OAuth2 server for MCP, setup wizard |
 | `mcp` | the MCP server on `/mcp` |
@@ -28,13 +28,14 @@ One crate, one folder per domain. Each folder registers its routes in its `mod.r
 
 `routes.rs` lists every route and builds the router, with its guards in `routes/`, `wiring.rs` plugs in the few
 adapters a module needs where it cannot call the other side directly ([why](decisions/2026-11-02-ports-only-for-swappable-providers.md)), `config.rs` reads the
-environment, `sidecars.tsv` names each connector and its address, `docs/API.md` describes the endpoints.
+environment, `sidecars.tsv` names each sidecar and its address, `docs/API.md` describes the endpoints.
 A `native://` address in `sidecars.tsv` means the bank runs in the process. Comments that name a class
 such as `SyncService` come from the Java version this replaced.
 
 A bank connector is declared twice and no more: who it is (`SidecarBank` in `ledger/sidecar.rs`: codes, names,
 accounts) and what it does (`connectors/registry.rs`: routes, sync, removal, recovery, cleanups). Lists of
 banks read these; a new one that names banks by hand should read them too.
+[Adding a bank](features/bank-sync.md#adding-a-bank-connector) says what else it needs.
 
 The database names no bank. What a connector may store in `sidecar_session` is its `Sessions::Shared` columns in
 the registry and its error codes in `SidecarBank`, checked on every write, all of which are in
@@ -63,11 +64,10 @@ functions are passed what they use. `make check-layers` reads that sentence.
 
 Layers without `AppState`: `base`, `ledger`.
 
-`make check-layers`, part of `make check`, reads this table: a new module goes in it. The references that
-broke the rule before the check are in [layers-frozen.txt](../backend-rs/layers-frozen.txt), a list that
-only shrinks: a new violation fails, and so does a line that is no longer one. The check reads the paths
-written in the sources, macro calls and attributes included. It does not see a path a macro builds when
-it expands, nor what is reached through a value (`state.field.method()`) without naming its module.
+`make check-layers`, part of `make check`, reads this table: a new module goes in it, and a violation
+fails. The check reads the paths written in the sources, macro calls and attributes included. It does not
+see a path a macro builds when it expands, nor what is reached through a value (`state.field.method()`)
+without naming its module ([why](decisions/2026-12-29-backend-layers.md)).
 
 ## Frontend (`frontend/src`)
 
@@ -90,5 +90,5 @@ Chromium, one with Camoufox. They hold a session, read and never pay. The app ta
 - Fetch first, then write: one SQLite writer, never held during a network call.
 - Bank sessions, API keys and secrets are encrypted with AES-256-GCM. Losing `CRYPTO_ENCRYPTION_KEY`
   means connecting every bank again.
-- A trait separates a provider only where two exist
+- A trait separates two real implementations, or stands where a direct call would break the layers
   ([decision](decisions/2026-11-02-ports-only-for-swappable-providers.md)).

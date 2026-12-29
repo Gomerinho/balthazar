@@ -57,7 +57,7 @@ check-types: ## the generated TypeScript types match the Rust ones
 	cd backend-rs/typegen && cargo fmt --check
 
 check-layers: ## no backend module names one of a higher layer (docs/ARCHITECTURE.md)
-	$(TYPEGEN) layers src ../docs/ARCHITECTURE.md layers-frozen.txt
+	$(TYPEGEN) layers src ../docs/ARCHITECTURE.md
 
 fix: | frontend/node_modules ## format everything, apply the safe lint fixes
 	cd backend-rs && cargo fmt
