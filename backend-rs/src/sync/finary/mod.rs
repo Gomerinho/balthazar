@@ -9,8 +9,6 @@ mod service;
 mod session;
 mod upstream;
 
-use std::sync::Arc;
-
 use axum::extract::{FromRequest, RawQuery, Request, State};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
@@ -20,44 +18,20 @@ use crate::auth::Auth;
 use crate::error::{AppError, AppResult};
 use crate::http::json::read_json;
 use crate::http::routes::Routes;
-pub use crate::ledger::instrument::TickerResult;
-use crate::ledger::sync_values::java_trim;
 pub use api::{AutoSyncStatus, FinaryAutoSyncResponse};
 use api::{
     CheckTotpResponse, ConnectionStatusResponse, ExecuteRequest, ImportResultResponse,
     LoginRequest, PreviewResponse,
 };
 
-/// OpenFigiIsinConverter.resolve, owned by the market track: the ticker and name an ISIN
-/// resolves to.
-#[async_trait::async_trait]
-pub trait IsinLookup: Send + Sync {
-    async fn resolve(&self, isin: &str) -> TickerResult;
-}
-
-/// What resolve returns when OpenFIGI and Yahoo answer nothing: the normalized ISIN, no name.
-pub struct UnresolvedIsin;
-
-#[async_trait::async_trait]
-impl IsinLookup for UnresolvedIsin {
-    async fn resolve(&self, isin: &str) -> TickerResult {
-        TickerResult {
-            ticker: java_trim(isin).to_uppercase(),
-            name: None,
-        }
-    }
-}
-
-/// The Finary sync's state in AppState: the preview cache and the ISIN seam.
+/// The Finary sync's state in AppState: the preview cache.
 pub struct Hooks {
-    pub isin: Arc<dyn IsinLookup>,
     previews: service::PreviewCache,
 }
 
 impl Hooks {
     pub fn new() -> Self {
         Self {
-            isin: Arc::new(UnresolvedIsin),
             previews: service::PreviewCache::default(),
         }
     }

@@ -28,6 +28,7 @@ use crate::ledger::price_alias;
 use crate::ledger::prices::{PriceRead, Quote};
 use crate::ledger::sync_values::java_is_blank;
 use crate::ledger::{accounts, holdings, providers, valuation};
+use crate::market::coingecko::CoinGecko;
 
 pub fn register(routes: &mut Routes) {
     routes
@@ -108,7 +109,7 @@ impl Validate for HoldingRequest {
 pub async fn holdings_of(
     conn: &mut DbHandle<'_>,
     prices: &dyn PriceRead,
-    crypto_logos: &dyn crate::accounts::positions::CryptoLogoRead,
+    crypto_logos: &CoinGecko,
     account: &Account,
     today: NaiveDate,
 ) -> db::Result<Vec<HoldingResponse>> {
@@ -126,7 +127,7 @@ pub async fn holdings_of(
 pub async fn owned_holdings(
     conn: &mut DbHandle<'_>,
     prices: &dyn PriceRead,
-    crypto_logos: &dyn crate::accounts::positions::CryptoLogoRead,
+    crypto_logos: &CoinGecko,
     account_id: i64,
     member_id: i64,
     today: NaiveDate,
@@ -141,7 +142,7 @@ pub async fn owned_holdings(
 pub async fn owned_holdings_batch(
     conn: &mut DbHandle<'_>,
     prices: &dyn PriceRead,
-    crypto_logos: &dyn crate::accounts::positions::CryptoLogoRead,
+    crypto_logos: &CoinGecko,
     account_ids: &[i64],
     member_id: i64,
     today: NaiveDate,
@@ -344,7 +345,7 @@ fn fix_holding(h: &mut AccountHolding) {
 /// logosFor: a crypto account asks the crypto logo source, any other one reads the stored marks.
 async fn logos_for(
     conn: &mut DbHandle<'_>,
-    crypto_logos: &dyn crate::accounts::positions::CryptoLogoRead,
+    crypto_logos: &CoinGecko,
     account: &Account,
     lines: &[AccountHolding],
 ) -> db::Result<HashMap<String, LogoUrls>> {
@@ -470,7 +471,7 @@ async fn list_batch(
     let lines = owned_holdings_batch(
         &mut conn,
         &*state.ledger.prices,
-        &*state.accounts.crypto_logos,
+        state.market.coingecko(),
         &ids,
         auth.member_id,
         state.clock.today(),
@@ -488,7 +489,7 @@ async fn list(
     let lines = owned_holdings(
         &mut conn,
         &*state.ledger.prices,
-        &*state.accounts.crypto_logos,
+        state.market.coingecko(),
         id,
         auth.member_id,
         state.clock.today(),
@@ -550,7 +551,7 @@ async fn update(
     let today = state.clock.today();
     let quotes = valuation::quotes_for(&*state.ledger.prices, &account, lines, today).await;
     let mut conn = state.db.pool_handle();
-    let logos = logos_for(&mut conn, &*state.accounts.crypto_logos, &account, lines).await?;
+    let logos = logos_for(&mut conn, state.market.coingecko(), &account, lines).await?;
     let coins = coin_names_for(&mut conn, &account, lines).await?;
     Ok(axum::Json(to_response(
         &account, &saved, &quotes, &logos, &coins,

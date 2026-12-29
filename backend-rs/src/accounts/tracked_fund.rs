@@ -8,11 +8,13 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use chrono::{DateTime, Utc};
 
 use crate::AppState;
+use crate::accounts::analysis::profiles::refresh;
 use crate::accounts::classification::HoldingClassification;
-use crate::accounts::seams::{IsinResolver, SecurityIdentities};
 use crate::db::{self, DbExec, DbHandle};
 use crate::error::AppResult;
+use crate::ledger::holdings;
 use crate::ledger::model::{Account, AccountType, WealthTier};
+use crate::market::openfigi::OpenFigi;
 
 /// The smallest ticker linked to the account's ISIN, other than the ISIN itself.
 const LINKED_TICKER: &str = "(SELECT min(sp.ticker) FROM security_profile sp \
@@ -99,12 +101,11 @@ const LINKED_TICKER_OF: &str =
 /// (the ticker already carries another ISIN).
 pub async fn resolve_and_link(
     conn: &mut DbHandle<'_>,
-    resolver: &dyn IsinResolver,
-    identities: &dyn SecurityIdentities,
+    openfigi: &OpenFigi,
     isin: &str,
     now: DateTime<Utc>,
 ) -> AppResult<Option<String>> {
-    let ticker = resolver
+    let ticker = openfigi
         .resolve_fresh(isin)
         .await
         .ticker
@@ -115,7 +116,7 @@ pub async fn resolve_and_link(
     }
     let isin = isin.trim().to_uppercase();
     let pair = BTreeMap::from([(ticker, isin.clone())]);
-    identities.record_on(conn, &pair, now).await;
+    holdings::record_ticker_isins(conn, &pair, now).await;
     let linked: Option<String> = db::query_scalar::<Option<String>>(LINKED_TICKER_OF)
         .bind(&isin)
         .fetch_one(&mut *conn)
@@ -129,8 +130,7 @@ pub fn spawn_resolution(state: AppState, isin: String) {
     tokio::spawn(async move {
         let linked = resolve_and_link(
             &mut state.db.pool_handle(),
-            state.accounts.isin.as_ref(),
-            state.connectors.seams.security_identities.as_ref(),
+            state.market.openfigi(),
             &isin,
             state.clock.now(),
         )
@@ -143,12 +143,7 @@ pub fn spawn_resolution(state: AppState, isin: String) {
                 isin
             }
         };
-        state
-            .accounts
-            .analysis
-            .profile_runner
-            .refresh_stale(&state.db, &BTreeSet::from([key]), 1)
-            .await;
+        refresh::refresh_stale(&state, &BTreeSet::from([key]), 1).await;
     });
 }
 
@@ -172,8 +167,7 @@ pub async fn resolve_pending(state: &AppState) -> usize {
     for isin in pending {
         match resolve_and_link(
             &mut state.db.pool_handle(),
-            state.accounts.isin.as_ref(),
-            state.connectors.seams.security_identities.as_ref(),
+            state.market.openfigi(),
             &isin,
             state.clock.now(),
         )

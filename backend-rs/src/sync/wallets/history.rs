@@ -101,7 +101,6 @@ async fn series(
     // Starts early so the first day has a close to carry.
     let from = first - Days::new(MAX_PRICE_GAP_DAYS);
     let today = state.clock.today();
-    let prices = state.sync.wallets.prices();
     let mut all = HashMap::new();
     for ticker in movements.iter().map(|m| m.ticker).collect::<BTreeSet<_>>() {
         // A euro stablecoin Yahoo has no series for.
@@ -111,8 +110,7 @@ async fn series(
                 .map(|day| (day, Decimal::ONE))
                 .collect()
         } else {
-            prices
-                .daily_history(ticker, from, today)
+            daily_history(state, ticker, from, today)
                 .await
                 .into_iter()
                 .collect()
@@ -125,6 +123,31 @@ async fn series(
         all.insert(ticker, series);
     }
     Ok(all)
+}
+
+/// Daily closes of a crypto asset in EUR within [from, to]. Empty when unknown.
+async fn daily_history(
+    state: &AppState,
+    ticker: &str,
+    from: NaiveDate,
+    to: NaiveDate,
+) -> Vec<(NaiveDate, Decimal)> {
+    // The bare ticker names a coin CoinGecko prices; Yahoo serves it as a currency pair.
+    let pair = match ticker {
+        // Unknown to Yahoo: CoinGecko, whose public API stops a year back.
+        "MPS" | "PSOL" => {
+            let coingecko = state.market.coingecko();
+            return coingecko.historical_prices_eur(ticker, from, to).await;
+        }
+        // Unknown to Yahoo too, but a Swiss franc stablecoin.
+        "ZCHF" => "CHFEUR=X".to_owned(),
+        _ => format!("{ticker}-EUR"),
+    };
+    state
+        .market
+        .yahoo()
+        .historical_prices_eur(&pair, from, to)
+        .await
 }
 
 /// The day's close, or the latest one at most a week older.

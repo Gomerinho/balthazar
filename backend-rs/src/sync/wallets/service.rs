@@ -377,12 +377,7 @@ async fn try_prepare(
     // The chain's native asset leads by contract; it is the account's display ticker.
     let native_symbol = first.symbol.clone();
     let tickers: BTreeSet<String> = balances.iter().map(|b| b.symbol.to_uppercase()).collect();
-    let prices = state
-        .sync
-        .wallets
-        .prices()
-        .refresh_prices(&tickers, today)
-        .await;
+    let prices = state.market.prices().refresh_prices(&tickers).await;
 
     let priced: Vec<Priced> = balances
         .into_iter()

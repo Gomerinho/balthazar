@@ -195,7 +195,7 @@ impl Market {
         &self.prices
     }
 
-    /// OpenFIGI ISIN to ticker: resolve(isin), resolve_isin_or_symbol.
+    /// OpenFIGI ISIN to ticker: resolve(isin), resolve_fresh, resolve_uncached.
     pub fn openfigi(&self) -> &Arc<OpenFigi> {
         &self.openfigi
     }

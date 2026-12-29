@@ -517,7 +517,7 @@ async fn ask_first(
     let mut needs =
         valuation::currency_needs_of_member(&mut state.db.pool_handle(), member_id).await?;
     for categorized in accounts {
-        holdings::resolve_first(&*state.sync.finary.isin, &categorized.account).await;
+        holdings::resolve_first(state.market.openfigi(), &categorized.account).await;
         if let Some(currency) = categorized.account.currency_code() {
             needs.currency(currency);
         }
@@ -700,7 +700,7 @@ async fn execute_in(
         if !matcher::owned_by_another_connector(&account) {
             holdings::import(
                 &mut *conn,
-                &*state.sync.finary.isin,
+                state.market.openfigi(),
                 &mut account,
                 finary,
                 display_is_eur,

@@ -2,6 +2,7 @@
 //! diversification, projection, allocation targets, expense estimate, profile refresh).
 
 pub mod diversification;
+pub mod etf_sources;
 pub mod expenses;
 pub mod inflow;
 pub mod java_hash;
@@ -146,7 +147,7 @@ async fn refresh_handler(
         .accounts
         .analysis
         .profile_runner
-        .trigger(&state.db)
+        .trigger(&state)
         .await?
     {
         profiles::Trigger::Queued(n) => SecurityProfileRefreshResponse {

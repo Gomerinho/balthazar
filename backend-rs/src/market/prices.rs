@@ -534,6 +534,24 @@ impl PriceService {
         saved
     }
 
+    /// The backfill of a sync's lines. Yahoo refuses ISINs: an ISIN-keyed line (or a price alias
+    /// target) takes the ISIN route and is stored under the ISIN, as the startup backfill does
+    /// (#702). Returns the rows written.
+    pub async fn backfill_lines(&self, keys: &BTreeSet<String>, from: NaiveDate) -> usize {
+        let (isins, others): (BTreeSet<String>, BTreeSet<String>) = keys
+            .iter()
+            .cloned()
+            .partition(|key| crate::ledger::instrument::is_isin(key));
+        let mut saved = 0;
+        if !others.is_empty() {
+            saved += self.backfill_historical_prices(&others, from, false).await;
+        }
+        if !isins.is_empty() {
+            saved += self.backfill_isin_history(&isins, from).await;
+        }
+        saved
+    }
+
     /// Records today's quote of each ISIN under the ISIN itself, dated by its source (#702), so
     /// the recorded fallback of `isin_quotes` and the range P&L read ISIN prices, never a
     /// ticker's. An ISIN no source quotes is left unrecorded.

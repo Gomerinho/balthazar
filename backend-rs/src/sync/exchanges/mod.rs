@@ -25,7 +25,7 @@ pub use service::{
 };
 
 use self::model::ExchangeType;
-use self::seams::{AccountResponder, CryptoLogos, LedgerAccountResponder, NoCryptoLogos};
+use self::seams::{AccountResponder, LedgerAccountResponder};
 use crate::AppState;
 use crate::auth::Auth;
 use crate::error::AppResult;
@@ -47,8 +47,6 @@ pub struct Hooks {
     okx_http: reqwest::Client,
     /// AccountService.toResponse (track T2).
     pub accounts: Arc<dyn AccountResponder>,
-    /// CryptoLogoService.getLogoUrls (track T4).
-    pub logos: Arc<dyn CryptoLogos>,
 }
 
 impl Hooks {
@@ -56,7 +54,6 @@ impl Hooks {
         Self {
             okx_http: okx::http_client(),
             accounts: Arc::new(LedgerAccountResponder),
-            logos: Arc::new(NoCryptoLogos),
         }
     }
 }

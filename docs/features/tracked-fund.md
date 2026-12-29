@@ -59,8 +59,8 @@ A tracked line therefore merges with a held line of the same listing, and the me
 ### Resolution: on save, then weekly
 
 - **On save.** When create or update stores a new ISIN, `tracked_fund::spawn_resolution` runs off
-  the request: it asks the `IsinResolver` (OpenFIGI, through `resolve_fresh`) for the ticker,
-  records the `(ticker, isin)` pair through `SecurityIdentities` the way syncs do, then refreshes
+  the request: it asks OpenFIGI (`OpenFigi::resolve_fresh`) for the ticker, records the
+  `(ticker, isin)` pair with `holdings::record_ticker_isins` the way syncs do, then refreshes
   the profile of the key: the ticker linked to the ISIN after that write, else the ISIN. The
   write only fills an empty `isin`, so a ticker that already carries another ISIN is not linked
   and the key stays the ISIN. It runs in a spawned task, so the response
@@ -71,7 +71,7 @@ A tracked line therefore merges with a held line of the same listing, and the me
   `tracked_fund::profile_tickers` to its ticker set. OpenFIGI caches every lookup for the
   process, the ISIN-as-ticker fallback of a failed call (transport error, timeout, non-2xx status
   such as 429) included, so imports and syncs never wait on it twice. Both tracked-fund paths
-  (save and weekly retry) go through `IsinResolver::resolve_fresh` instead, which skips that cache
+  (save and weekly retry) go through `OpenFigi::resolve_fresh` instead, which skips that cache
   and asks OpenFIGI again in the same process; its answer replaces the cached one, while a failed
   call leaves an existing cache entry in place.
   The on-demand `POST /api/analysis/security-profiles/refresh` (`RefreshRunner::trigger`) adds the
@@ -119,8 +119,8 @@ pins that.
 PUT /api/accounts/{id}  { trackedIsin }
   ├─ validate (422 errors.trackedIsin) → store uppercased / keep / clear
   └─ ISIN changed → spawn_resolution (off the request)
-       ├─ IsinResolver.resolve_fresh(isin) → ticker ≠ isin → SecurityIdentities.record (security_profile)
-       └─ profile_runner.refresh_stale({ticker or isin})
+       ├─ OpenFigi::resolve_fresh(isin) → ticker ≠ isin → holdings::record_ticker_isins (security_profile)
+       └─ profiles::refresh::refresh_stale({ticker or isin})
 
 GET /api/analysis/pyramid | /diversification | /projection   (no network)
   └─ tracked_fund::keys(accounts)   eligible + no holdings → linked ticker ▸ ISIN

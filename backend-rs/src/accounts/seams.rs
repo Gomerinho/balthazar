@@ -2,17 +2,15 @@
 //! when that side has nothing; the owning track swaps in its implementation through
 //! state.accounts after the wave merges.
 
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use crate::db::DbHandle;
 use async_trait::async_trait;
-use chrono::{DateTime, NaiveDateTime, Utc};
 use rust_decimal::Decimal;
 
 use crate::AppState;
 use crate::error::AppResult;
-use crate::ledger::instrument::TickerResult;
 use crate::ledger::valuation::ValuationBatch;
 
 /// GoalService.toProgressResponse over the member's goals (track T4), as the dashboard lists
@@ -49,59 +47,6 @@ impl DashboardGoals for NoGoals {
         _member_id: i64,
     ) -> AppResult<Vec<serde_json::Value>> {
         Ok(Vec::new())
-    }
-}
-
-/// PriceService.getIntradayPricesEur / getCryptoIntradayPricesEur (track T4): the EUR prices of
-/// one series between two local instants, keyed by local instant.
-#[async_trait]
-pub trait IntradayPrices: Send + Sync {
-    async fn prices_eur(
-        &self,
-        ticker: &str,
-        crypto: bool,
-        from: NaiveDateTime,
-        to: NaiveDateTime,
-    ) -> BTreeMap<NaiveDateTime, Decimal>;
-}
-
-/// No provider: Java logs the failed fetch and leaves the series out of the chart.
-pub struct NoIntradayPrices;
-
-#[async_trait]
-impl IntradayPrices for NoIntradayPrices {
-    async fn prices_eur(
-        &self,
-        _ticker: &str,
-        _crypto: bool,
-        _from: NaiveDateTime,
-        _to: NaiveDateTime,
-    ) -> BTreeMap<NaiveDateTime, Decimal> {
-        BTreeMap::new()
-    }
-}
-
-/// OpenFigiIsinConverter.resolve (track T4).
-#[async_trait]
-pub trait IsinResolver: Send + Sync {
-    async fn resolve(&self, isin: &str) -> TickerResult;
-
-    /// resolve, asking again even when an earlier lookup of `isin` failed (tracked funds).
-    async fn resolve_fresh(&self, isin: &str) -> TickerResult {
-        self.resolve(isin).await
-    }
-}
-
-/// OpenFIGI unreachable: Java keeps the normalized ISIN as the ticker, with no name.
-pub struct IsinAsTicker;
-
-#[async_trait]
-impl IsinResolver for IsinAsTicker {
-    async fn resolve(&self, isin: &str) -> TickerResult {
-        TickerResult {
-            ticker: isin.trim().to_uppercase(),
-            name: None,
-        }
     }
 }
 
@@ -264,15 +209,12 @@ pub trait PropertyValuer: Send + Sync {
 /// Every T2 seam, held by AppState as state.accounts.
 pub struct Seams {
     pub goals: Arc<dyn DashboardGoals>,
-    pub intraday: Arc<dyn IntradayPrices>,
-    pub isin: Arc<dyn IsinResolver>,
     pub bank_logos: Arc<dyn BankLogos>,
     pub connections: Arc<dyn ConnectionRemoval>,
     pub property_valuation: Arc<dyn PropertyValuer>,
-    pub crypto_logos: Arc<dyn super::positions::CryptoLogoRead>,
     /// The institution logo cache: one per process, as InstitutionLogoService's.
     pub institution_logos: Arc<super::institution_logo::InstitutionLogos>,
-    /// Instrument types, ETF compositions, security profile refresh (track T4).
+    /// ETF compositions, the insight cache and the security profile refresh.
     pub analysis: super::analysis::seams::AnalysisSeams,
 }
 
@@ -280,32 +222,11 @@ impl Default for Seams {
     fn default() -> Self {
         Self {
             goals: Arc::new(NoGoals),
-            intraday: Arc::new(NoIntradayPrices),
-            isin: Arc::new(IsinAsTicker),
             bank_logos: Arc::new(NoBankLogos),
             connections: Arc::new(NoSyncConnections),
             property_valuation: Arc::new(super::meta::ValuationDisabled),
-            crypto_logos: Arc::new(super::positions::NoCryptoLogos),
             institution_logos: Arc::default(),
             analysis: Default::default(),
         }
-    }
-}
-
-/// SecurityIdentityService.record (track T2): remembers which ISIN a ticker came from.
-#[async_trait]
-pub trait SecurityIdentities: Send + Sync {
-    /// Never fails the caller: reference data the next sync supplies again.
-    async fn record(&self, isin_by_ticker: &BTreeMap<String, String>, now: DateTime<Utc>);
-
-    /// Same as [`record`], reusing an already-open connection/transaction handle so callers inside
-    /// a write transaction never deadlock on SQLite's single-writer gate.
-    async fn record_on(
-        &self,
-        _conn: &mut DbHandle<'_>,
-        isin_by_ticker: &BTreeMap<String, String>,
-        now: DateTime<Utc>,
-    ) {
-        self.record(isin_by_ticker, now).await;
     }
 }

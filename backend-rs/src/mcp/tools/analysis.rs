@@ -276,6 +276,7 @@ pub async fn call(
             let resp = security::get_insight(
                 &state.db,
                 &state.accounts.analysis,
+                state.market.yahoo(),
                 &ticker,
                 security_name.as_deref(),
                 None,

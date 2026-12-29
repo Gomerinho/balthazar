@@ -519,7 +519,7 @@ fn normalize_optional(value: Option<&str>) -> Option<String> {
 /// The ticker the ISIN resolves to, as the positions get it, so a trade and the holding it built
 /// land on the same ticker; the ISIN itself when nothing resolves.
 async fn ticker_of(state: &AppState, isin: &str) -> String {
-    let resolved = state.connectors.seams.isin.resolve(isin).await;
+    let resolved = state.market.openfigi().resolve(isin).await;
     if resolved.ticker.trim().is_empty() {
         limit(Some(isin), MAX_TICKER_LENGTH, isin)
     } else {
@@ -571,7 +571,7 @@ async fn resolve_ticker(state: &AppState, position: &Position) -> Result<String,
     let mut ticker = clean(position.symbol.as_deref());
     let isin = normalize_isin(position.isin.as_deref())?;
     if let Some(isin) = &isin {
-        let resolved = state.connectors.seams.isin.resolve(isin).await;
+        let resolved = state.market.openfigi().resolve(isin).await;
         if !resolved.ticker.trim().is_empty() {
             ticker = Some(resolved.ticker.trim().to_owned());
         }
@@ -744,21 +744,11 @@ async fn backfill_prices(state: &AppState, prepared: &[PreparedAccount], member_
         by_start.entry(day).or_default().insert(ticker);
     }
     for (from, tickers) in by_start {
-        match state
-            .connectors
-            .seams
-            .price_backfill
-            .backfill(&tickers, from)
-            .await
-        {
-            Ok(saved) => tracing::info!(
-                "Fortuneo backfilled {saved} price(s) for {} instrument(s)",
-                tickers.len()
-            ),
-            Err(e) => tracing::warn!(
-                "Fortuneo price backfill failed; the reconstructed history will be shorter: {e}"
-            ),
-        }
+        let saved = state.market.prices().backfill_lines(&tickers, from).await;
+        tracing::info!(
+            "Fortuneo backfilled {saved} price(s) for {} instrument(s)",
+            tickers.len()
+        );
     }
 }
 

@@ -8,9 +8,11 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use crate::db::Db;
 use rust_decimal::Decimal;
 
-use super::seams::SecurityProfileRefresher;
+use crate::AppState;
 use crate::db::{self, DbHandle};
 use crate::ledger::holdings;
+
+pub mod refresh;
 
 /// SecurityProfileStatus.NEVER_FETCHED: a row a sync seeded from an ISIN, never looked up.
 const NEVER_FETCHED: &str = "NEVER_FETCHED";
@@ -232,26 +234,14 @@ pub enum Trigger {
 }
 
 /// One pass at a time: a second call while one runs is reported, never queued.
+#[derive(Default)]
 pub struct RefreshRunner {
     running: Arc<AtomicBool>,
-    refresher: Arc<dyn SecurityProfileRefresher>,
 }
 
 impl RefreshRunner {
-    pub fn new(refresher: Arc<dyn SecurityProfileRefresher>) -> Self {
-        Self {
-            running: Arc::new(AtomicBool::new(false)),
-            refresher,
-        }
-    }
-
-    /// Runs the configured refresher directly (used by the weekly scheduler pass).
-    pub async fn refresh_stale(&self, db: &Db, tickers: &BTreeSet<String>, limit: usize) -> usize {
-        self.refresher.refresh_stale(db, tickers, limit).await
-    }
-
     /// Queues a pass over every ticker of `refresh_tickers` (profiles are global).
-    pub async fn trigger(&self, db: &Db) -> db::Result<Trigger> {
+    pub async fn trigger(&self, state: &AppState) -> db::Result<Trigger> {
         if self
             .running
             .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
@@ -266,16 +256,15 @@ impl RefreshRunner {
             }
         }
         let guard = RunningGuard(self.running.clone());
-        let tickers = refresh_tickers(db).await?;
+        let tickers = refresh_tickers(&state.db).await?;
         if tickers.is_empty() {
             return Ok(Trigger::Queued(0));
         }
         let count = tickers.len();
-        let refresher = self.refresher.clone();
-        let db = db.clone();
+        let state = state.clone();
         tokio::spawn(async move {
             let _guard = guard;
-            let refreshed = refresher.refresh_stale(&db, &tickers, BATCH).await;
+            let refreshed = refresh::refresh_stale(&state, &tickers, BATCH).await;
             tracing::info!(
                 "Security profiles: on-demand refresh updated {refreshed} of {} tickers",
                 tickers.len()

@@ -650,9 +650,9 @@ async fn map_row(
         other => other.to_string(),
     })?;
     let name = cell(row, mapping.name);
-    let resolver = &state.transfer.isin;
+    let openfigi = state.market.openfigi();
     let resolved = instrument::resolve(ticker.as_deref(), name.as_deref(), async |isin| {
-        resolver.resolve(isin).await
+        openfigi.resolve(isin).await
     })
     .await
     .ok_or("Missing ticker/ISIN")?;

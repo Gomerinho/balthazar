@@ -22,11 +22,11 @@ use crate::connectors::sidecar::{
     SidecarSession, SidecarSessionState, SyncError, SyncJob, SyncStrategy, SyncTemplate,
 };
 use crate::error::{AppError, AppResult};
-use crate::ledger::members;
 use crate::ledger::model::{AccountType, HoldingDraft};
 use crate::ledger::providers::BOURSE_DIRECT as PROVIDER;
 use crate::ledger::sidecar::{SidecarBank, SidecarErrorCode, SourceSyncResult};
 use crate::ledger::sync_values::{clean, limit, money_close, sum_complete, weighted_average};
+use crate::ledger::{holdings, members};
 
 const BANK: SidecarBank = SidecarBank::BourseDirect;
 const AUTH_TIMEOUT: Duration = Duration::from_secs(45);
@@ -349,12 +349,12 @@ async fn prepare_positions(
             None => positions.push(resolved),
         }
     }
-    state
-        .connectors
-        .seams
-        .security_identities
-        .record(&isin_by_ticker, state.clock.now())
-        .await;
+    holdings::record_ticker_isins(
+        &mut state.db.pool_handle(),
+        &isin_by_ticker,
+        state.clock.now(),
+    )
+    .await;
     positions.retain(|p| !p.quantity.is_zero());
     Ok(positions)
 }
@@ -367,7 +367,7 @@ async fn resolve_ticker(
     let mut ticker = clean(position.symbol.as_deref());
     let isin = normalize_isin(position.isin.as_deref())?;
     if let Some(isin) = &isin {
-        let resolved = state.connectors.seams.isin.resolve(isin).await;
+        let resolved = state.market.openfigi().resolve(isin).await;
         if !resolved.ticker.trim().is_empty() {
             ticker = Some(resolved.ticker.trim().to_owned());
         }
