@@ -47,7 +47,9 @@ for file in files:
     for found in IBAN.finditer(text):
         if is_iban(found[0]):
             line = text.count("\n", 0, found.start()) + 1
-            errors.append(f"{file}:{line}: a valid IBAN: use an obviously fake one, and tell the maintainer if it was real")
+            errors.append(
+                f"{file}:{line}: a valid IBAN: use an obviously fake one, and tell the maintainer if it was real"
+            )
     for found in DOCUMENT.finditer(text):
         if Path(found[0]).name not in names:
             line = text.count("\n", 0, found.start()) + 1

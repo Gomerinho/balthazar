@@ -141,22 +141,20 @@ def parse_portfolio(
             current_value_eur = quantity * current_price
         if current_value_eur is None:
             return None
-        pnl_eur = (
-            current_value_eur - (quantity * buying_price_eur)
-            if buying_price_eur is not None
-            else None
+        pnl_eur = current_value_eur - (quantity * buying_price_eur) if buying_price_eur is not None else None
+        positions.append(
+            {
+                "isin": instrument if re.fullmatch(r"[A-Z]{2}[A-Z0-9]{10}", instrument) else None,
+                "symbol": instrument,
+                "label": label,
+                "quantity": str(quantity),
+                "buyingPriceEur": str(buying_price_eur) if buying_price_eur is not None else None,
+                "currentPrice": str(current_price) if current_price is not None else None,
+                "quoteCurrency": quote_currency,
+                "currentValueEur": str(current_value_eur),
+                "pnlEur": str(pnl_eur) if pnl_eur is not None else None,
+            }
         )
-        positions.append({
-            "isin": instrument if re.fullmatch(r"[A-Z]{2}[A-Z0-9]{10}", instrument) else None,
-            "symbol": instrument,
-            "label": label,
-            "quantity": str(quantity),
-            "buyingPriceEur": str(buying_price_eur) if buying_price_eur is not None else None,
-            "currentPrice": str(current_price) if current_price is not None else None,
-            "quoteCurrency": quote_currency,
-            "currentValueEur": str(current_value_eur),
-            "pnlEur": str(pnl_eur) if pnl_eur is not None else None,
-        })
         expecting_position = False
 
     securities = sum(

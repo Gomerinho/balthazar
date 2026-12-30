@@ -17,8 +17,12 @@ class AccountRead:
     """Own the latest verified session for one import, never across members."""
 
     def __init__(
-        self, site: Site, cache: replay.TokenCache, transport: httpx.AsyncBaseTransport | None,
-        state: str, deadline: float,
+        self,
+        site: Site,
+        cache: replay.TokenCache,
+        transport: httpx.AsyncBaseTransport | None,
+        state: str,
+        deadline: float,
     ):
         self.site = site
         self.cache = cache
@@ -42,7 +46,9 @@ class AccountRead:
             app = self.site.home_loan
             assert app is not None  # every site that reads accounts declares one
             return await self._token(
-                authorize_url=app.authorize_url, token_url=app.token_url, chain=app.chain,
+                authorize_url=app.authorize_url,
+                token_url=app.token_url,
+                chain=app.chain,
             )
 
         async def per_detail(contract_id: str, entity_code: str) -> dict:
@@ -56,16 +62,24 @@ class AccountRead:
                     raise replay.UpstreamError("PER grant refused") from None
                 try:
                     return await per_client.fetch_per_detail(
-                        self.site, per_token, contract_id, entity_code=entity_code,
-                        routing_token=token, transport=self.transport,
+                        self.site,
+                        per_token,
+                        contract_id,
+                        entity_code=entity_code,
+                        routing_token=token,
+                        transport=self.transport,
                     )
                 except replay.SessionExpired:
                     self.cache.evict(self.state, chain=chain)
             raise replay.UpstreamError("PER token refused twice") from None
 
         return await fetcher.fetch_import(
-            self.site, token, transport=self.transport, loan_token=loan_token,
-            per_detail=per_detail, home_loan_token=home_loan_token,
+            self.site,
+            token,
+            transport=self.transport,
+            loan_token=loan_token,
+            per_detail=per_detail,
+            home_loan_token=home_loan_token,
         )
 
     async def _fetch_accounts(self) -> dict:

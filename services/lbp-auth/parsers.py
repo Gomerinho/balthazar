@@ -70,11 +70,7 @@ def _money(fragment: str, code: str = "UPSTREAM_FORMAT_CHANGED") -> tuple[Decima
     `FormatError` so it can never be silently stamped EUR.
     """
     raw = text(fragment)
-    norm = (
-        raw.replace("\u2212", "-")
-        .replace("\u00a0", " ")
-        .replace("\u202f", " ")
-    )
+    norm = raw.replace("\u2212", "-").replace("\u00a0", " ").replace("\u202f", " ")
     # A bare number never defaults to EUR: the cell must name the euro.
     if "€" not in norm and not _EUR_WORD.search(norm):
         raise FormatError(code)
@@ -98,12 +94,7 @@ def _money(fragment: str, code: str = "UPSTREAM_FORMAT_CHANGED") -> tuple[Decima
 def _decimal(fragment: str, code: str = "UPSTREAM_FORMAT_CHANGED") -> Decimal:
     """A machine-formatted decimal with no currency marker (the sr-only brut cell)."""
     raw = text(fragment)
-    raw = (
-        raw.replace("\u2212", "-")
-        .replace("\u00a0", " ")
-        .replace("\u202f", " ")
-        .replace(",", ".")
-    )
+    raw = raw.replace("\u2212", "-").replace("\u00a0", " ").replace("\u202f", " ").replace(",", ".")
     raw = re.sub(r"[^0-9.\-+]", "", raw).replace("+", "")
     try:
         return Decimal(raw)
@@ -130,9 +121,7 @@ def parse_login_form(source: str) -> dict:
         name = re.search(r'name="([^"]*)"', tag.group(0), re.I)
         value = re.search(r'value="([^"]*)"', tag.group(0), re.I)
         if name:
-            hidden[html_module.unescape(name.group(1))] = html_module.unescape(
-                value.group(1) if value else ""
-            )
+            hidden[html_module.unescape(name.group(1))] = html_module.unescape(value.group(1) if value else "")
 
     keypad = re.search(r'data-tb-cvd-id="password"(.*?)(?:</div>\s*</div>|$)', source, re.S | re.I)
     if not keypad:
@@ -190,9 +179,7 @@ _EMPTY_SAVINGS_HEADING = re.compile(
     r"(?:\s|<[^>]*>)*:\s*(?:[ée]|&eacute;)pargne\b.*?</h\1\s*>",
     re.I | re.S,
 )
-_UNPARSED_ACCOUNT_MARKER = re.compile(
-    r"\baccount-resume2020\b|\bamount-euro\b|compte\.numero=", re.I
-)
+_UNPARSED_ACCOUNT_MARKER = re.compile(r"\baccount-resume2020\b|\bamount-euro\b|compte\.numero=", re.I)
 _UNAVAILABLE_PAGE = re.compile(
     r"(?:service|site)\s+(?:est\s+)?(?:(?:momentan[ée]ment|temporairement)\s+)?indisponible",
     re.I,
@@ -215,7 +202,7 @@ def _without_inert_markup(source: str) -> str:
         if not opener:
             kept.append(source[position:])
             return "".join(kept)
-        kept.append(source[position:opener.start()])
+        kept.append(source[position : opener.start()])
         token = opener.group(0).lower()
         if token == "<!--":
             end = source.find("-->", opener.end())
@@ -227,7 +214,7 @@ def _without_inert_markup(source: str) -> str:
         open_end = source.find(">", opener.end())
         if open_end < 0:
             return "".join(kept)
-        closing = re.search(rf"</{tag}\s*>", source[open_end + 1:], re.I)
+        closing = re.search(rf"</{tag}\s*>", source[open_end + 1 :], re.I)
         if not closing:
             return "".join(kept)
         position = open_end + 1 + closing.end()
@@ -256,7 +243,7 @@ def parse_account_cards(source: str) -> list[dict]:
     saw_linkless_card = False
     for index, start in enumerate(starts):
         end = starts[index + 1] if index + 1 < len(starts) else source.find("</li>", start)
-        block = source[start:end if end >= 0 else len(source)]
+        block = source[start : end if end >= 0 else len(source)]
 
         link = re.search(r'href="([^"]*compte\.numero=[^"]*)"', block, re.I)
         if not link:
@@ -306,7 +293,7 @@ def parse_account_cards(source: str) -> list[dict]:
         # (`<span class="lib sr-only">Solde </span>`); `_money` refuses any
         # leftover letters, so it only ever sees the amount itself.
         amount_html = re.sub(
-            r'<span[^>]*\bsr-only\b[^>]*>.*?</span>',
+            r"<span[^>]*\bsr-only\b[^>]*>.*?</span>",
             " ",
             balance.group(1),
             flags=re.S | re.I,
@@ -375,9 +362,7 @@ def parse_transactions(source: str) -> list[dict]:
         date_part = re.search(r'class="sorted-value"[^>]*>([^<]+)<', row, re.I)
         label_part = re.search(r'class="col label col-libelle"[^>]*>(.*?)</td>', row, re.S | re.I)
         amount_part = re.search(r'class="col label col-montant-brut[^"]*"[^>]*>(.*?)</td>', row, re.S | re.I)
-        visible_part = re.search(
-            r'<td[^>]*class="[^"]*\bcol-montant\b(?!-)[^"]*"[^>]*>(.*?)</td>', row, re.S | re.I
-        )
+        visible_part = re.search(r'<td[^>]*class="[^"]*\bcol-montant\b(?!-)[^"]*"[^>]*>(.*?)</td>', row, re.S | re.I)
         if not date_part or not label_part or not amount_part or not visible_part:
             raise FormatError()
         try:
@@ -397,9 +382,7 @@ def parse_transactions(source: str) -> list[dict]:
         key = (when.isoformat(), label, str(amount))
         occurrence = occurrences.get(key, 0)
         occurrences[key] = occurrence + 1
-        external_id = hashlib.sha1(
-            f"{key[0]}|{key[1]}|{key[2]}|{occurrence}".encode("utf-8")
-        ).hexdigest()
+        external_id = hashlib.sha1(f"{key[0]}|{key[1]}|{key[2]}|{occurrence}".encode("utf-8")).hexdigest()
         transactions.append(
             {
                 "externalId": external_id,

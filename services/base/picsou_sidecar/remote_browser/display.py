@@ -43,7 +43,8 @@ _display_numbers: set[int] = set()
 def child_env(extra: dict[str, str] | None = None) -> dict[str, str]:
     """The allowlisted part of this process's environment, plus `extra`."""
     env = {
-        name: value for name, value in os.environ.items()
+        name: value
+        for name, value in os.environ.items()
         if name in ENV_ALLOWLIST or name.startswith(ENV_ALLOWED_PREFIXES)
     }
     env.update(extra or {})
@@ -88,7 +89,12 @@ class Display:
     """The running pair. `stop()` is idempotent: Firefox first, so its profile is flushed, then Xvnc."""
 
     def __init__(
-        self, socket_path: str, xvnc: Process, firefox: Process | None, number: int, socket_dir: str | None = None,
+        self,
+        socket_path: str,
+        xvnc: Process,
+        firefox: Process | None,
+        number: int,
+        socket_dir: str | None = None,
         window_manager: Process | None = None,
     ) -> None:
         self.socket_path = socket_path
@@ -100,8 +106,10 @@ class Display:
         self._stopping: asyncio.Task | None = None
 
     def alive(self) -> bool:
-        return self._stopping is None and self._xvnc.returncode is None and (
-            self._firefox is None or self._firefox.returncode is None
+        return (
+            self._stopping is None
+            and self._xvnc.returncode is None
+            and (self._firefox is None or self._firefox.returncode is None)
         )
 
     async def stop(self) -> None:
@@ -121,7 +129,11 @@ class Display:
             await stop_process(self._xvnc)
         finally:
             _display_numbers.discard(self._number)
-            for path in (self.socket_path, X_SOCKET_PATTERN.format(n=self._number), X_LOCK_PATTERN.format(n=self._number)):
+            for path in (
+                self.socket_path,
+                X_SOCKET_PATTERN.format(n=self._number),
+                X_LOCK_PATTERN.format(n=self._number),
+            ):
                 try:
                     os.remove(path)
                 except OSError:
@@ -148,8 +160,14 @@ async def _wait_for_socket(path: str, xvnc: Process) -> None:
 
 
 async def launch_display(
-    profile_dir: str, width: int, height: int, attempt_id: str, *,
-    start_url: str, socket_prefix: str, ) -> Display:
+    profile_dir: str,
+    width: int,
+    height: int,
+    attempt_id: str,
+    *,
+    start_url: str,
+    socket_prefix: str,
+) -> Display:
     """Starts Xvnc, then Firefox in kiosk mode on `start_url` with the persistent profile.
 
     The VNC socket lives in a `socket_prefix + attempt_id` directory under SOCKET_DIR.
@@ -166,43 +184,72 @@ async def launch_display(
         socket_dir = tempfile.mkdtemp(prefix=f"{socket_prefix}{attempt_id}-", dir=SOCKET_DIR)
         socket_path = os.path.join(socket_dir, "vnc.sock")
         xvnc = await asyncio.create_subprocess_exec(
-            XVNC_BINARY, f":{number}",
-            "-geometry", f"{width}x{height}", "-depth", "24",
+            XVNC_BINARY,
+            f":{number}",
+            "-geometry",
+            f"{width}x{height}",
+            "-depth",
+            "24",
             # `-rfbport -1` turns the TCP listener off (0 would still bind one); the unix socket is 0600.
-            "-rfbport", "-1", "-rfbunixpath", socket_path, "-rfbunixmode", "0600",
-            "-SecurityTypes", "None", "-UseBlacklist=0", "-AlwaysShared", "-nolisten", "tcp",
-            stdin=asyncio.subprocess.DEVNULL, stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.DEVNULL,
+            "-rfbport",
+            "-1",
+            "-rfbunixpath",
+            socket_path,
+            "-rfbunixmode",
+            "0600",
+            "-SecurityTypes",
+            "None",
+            "-UseBlacklist=0",
+            "-AlwaysShared",
+            "-nolisten",
+            "tcp",
+            stdin=asyncio.subprocess.DEVNULL,
+            stdout=asyncio.subprocess.DEVNULL,
+            stderr=asyncio.subprocess.DEVNULL,
             env=child_env(),
             start_new_session=True,
         )
         await _wait_for_socket(socket_path, xvnc)
         window_manager = await asyncio.create_subprocess_exec(
-            WINDOW_MANAGER_BINARY, "-use_titlebar", "no",
+            WINDOW_MANAGER_BINARY,
+            "-use_titlebar",
+            "no",
             env=child_env({"DISPLAY": f":{number}"}),
-            stdin=asyncio.subprocess.DEVNULL, stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.DEVNULL,
+            stdin=asyncio.subprocess.DEVNULL,
+            stdout=asyncio.subprocess.DEVNULL,
+            stderr=asyncio.subprocess.DEVNULL,
             start_new_session=True,
         )
         firefox_profile.prepare_profile(profile_dir)
         firefox = await asyncio.create_subprocess_exec(
-            FIREFOX_BINARY, "--kiosk", "--no-remote", "--new-instance",
-            "--width", str(width), "--height", str(height),
-            "--profile", profile_dir, start_url,
-            env=child_env({
-                "DISPLAY": f":{number}",
-                # No crash-report or safe-mode prompt on a screen nobody can dismiss it from but the member.
-                "MOZ_CRASHREPORTER_DISABLE": "1",
-                "MOZ_DISABLE_AUTO_SAFE_MODE": "1",
-                "MOZ_ENABLE_WAYLAND": "0",
-            }),
-            stdin=asyncio.subprocess.DEVNULL, stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.DEVNULL,
+            FIREFOX_BINARY,
+            "--kiosk",
+            "--no-remote",
+            "--new-instance",
+            "--width",
+            str(width),
+            "--height",
+            str(height),
+            "--profile",
+            profile_dir,
+            start_url,
+            env=child_env(
+                {
+                    "DISPLAY": f":{number}",
+                    # No crash-report or safe-mode prompt on a screen nobody can dismiss it from but the member.
+                    "MOZ_CRASHREPORTER_DISABLE": "1",
+                    "MOZ_DISABLE_AUTO_SAFE_MODE": "1",
+                    "MOZ_ENABLE_WAYLAND": "0",
+                }
+            ),
+            stdin=asyncio.subprocess.DEVNULL,
+            stdout=asyncio.subprocess.DEVNULL,
+            stderr=asyncio.subprocess.DEVNULL,
             start_new_session=True,
         )
     except BaseException:
         # Whatever started must not outlive a failed launch (or a cancelled request).
-        partial = (
-            Display(socket_path, xvnc, firefox, number, socket_dir, window_manager)
-            if xvnc is not None else None
-        )
+        partial = Display(socket_path, xvnc, firefox, number, socket_dir, window_manager) if xvnc is not None else None
         if partial is not None:
             await partial.stop()
         else:

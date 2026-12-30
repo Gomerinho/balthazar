@@ -117,9 +117,7 @@ SECURITIES_HISTORY_URL_TEMPLATE = (
 )
 # The cash movements of the same account, transfers in and out included, which
 # the securities history never reports.
-CASH_HISTORY_URL_TEMPLATE = (
-    f"{BASE_URL}/fr/prive/mes-comptes/{{segment}}/historique/historique-especes.jsp?ca={{ca}}"
-)
+CASH_HISTORY_URL_TEMPLATE = f"{BASE_URL}/fr/prive/mes-comptes/{{segment}}/historique/historique-especes.jsp?ca={{ca}}"
 # The legacy page accepts an arbitrary range. Starting before Fortuneo existed
 # avoids imposing a client-side cutoff. The declared row count bounds normal
 # pagination; an implausibly large value fails closed instead of causing an
@@ -169,8 +167,8 @@ PORTFOLIO_RENDER_TIMEOUT_MS = 10_000
 # catching the failure that matters: a table that never rendered, which
 # reads as zero holdings against a non-zero total.
 PORTFOLIO_RECONCILE_TOLERANCE_EUR = Decimal("1.00")
-LOGIN_FIELD_SELECTORS = ['#LOGIN', 'input[name="LOGIN"]']
-PASSWORD_FIELD_SELECTORS = ['#PASSWD', 'input[name="PASSWD"]']
+LOGIN_FIELD_SELECTORS = ["#LOGIN", 'input[name="LOGIN"]']
+PASSWORD_FIELD_SELECTORS = ["#PASSWD", 'input[name="PASSWD"]']
 SUBMIT_BUTTON_SELECTORS = [
     'button[type="submit"]:has-text("Connexion")',
     'button:has-text("Connexion")',
@@ -359,6 +357,7 @@ query Equipment {
 PENDING_TTL_SECONDS = 600
 RESOURCE_CLOSE_TIMEOUT_SECONDS = 5
 DATA_REQUEST_TIMEOUT_MS = 30_000
+
 
 class InitiateRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -569,9 +568,7 @@ async def _defer_investor_profile_gate(page: Page) -> bool:
             candidates = (
                 frame.get_by_role("button", name=INVESTOR_PROFILE_DEFER_LABEL_PATTERN),
                 frame.get_by_role("link", name=INVESTOR_PROFILE_DEFER_LABEL_PATTERN),
-                frame.locator('[role="button"], [onclick]').filter(
-                    has_text=INVESTOR_PROFILE_DEFER_LABEL_PATTERN
-                ),
+                frame.locator('[role="button"], [onclick]').filter(has_text=INVESTOR_PROFILE_DEFER_LABEL_PATTERN),
             )
             for candidate in candidates:
                 try:
@@ -600,10 +597,7 @@ async def _defer_investor_profile_gate(page: Page) -> bool:
         await action.click(timeout=5_000)
         return True
     except PlaywrightError:
-        log.warning(
-            "Fortuneo investor-profile button present but not clickable; "
-            "dispatching a click event directly"
-        )
+        log.warning("Fortuneo investor-profile button present but not clickable; dispatching a click event directly")
     try:
         await action.dispatch_event("click")
         return True
@@ -772,13 +766,10 @@ _RESTORE_SESSION_STORAGE_INIT_SCRIPT = """
 """
 
 
-async def _restore_session_storage_before_load(
-    context: BrowserContext, session_storage: dict[str, str]
-) -> None:
+async def _restore_session_storage_before_load(context: BrowserContext, session_storage: dict[str, str]) -> None:
     if session_storage:
         await context.add_init_script(
-            script=_RESTORE_SESSION_STORAGE_INIT_SCRIPT
-            % (json.dumps(BASE_URL), json.dumps(session_storage))
+            script=_RESTORE_SESSION_STORAGE_INIT_SCRIPT % (json.dumps(BASE_URL), json.dumps(session_storage))
         )
 
 
@@ -934,7 +925,10 @@ async def _log_login_stall(page: Page, answers: list[str]) -> None:
         shown = [re.sub(r"\d", "#", " ".join(text.split()))[:200] for text in texts if text.strip()]
         log.warning(
             "Fortuneo login stalled (path=%s; login form visible=%s; shown=%s; answers=%s)",
-            urlsplit(page.url).path, form_visible, list(dict.fromkeys(shown))[:8], answers[-12:],
+            urlsplit(page.url).path,
+            form_visible,
+            list(dict.fromkeys(shown))[:8],
+            answers[-12:],
         )
     except PlaywrightError:
         log.warning("Fortuneo login stalled; its page could not be read")
@@ -991,14 +985,17 @@ async def initiate(req: InitiateRequest) -> dict:
         outcome = await _wait_for_login_outcome(page, client_id_holder, LOGIN_RESULT_TIMEOUT_SECONDS)
 
         if outcome == "otp":
-            await _pending.put_or_raise(process_id, {
-                "page": page,
-                "context": context,
-                "browser": browser,
-                "playwright": pw,
-                "client_id_holder": client_id_holder,
-                "created_at": time.time(),
-            })
+            await _pending.put_or_raise(
+                process_id,
+                {
+                    "page": page,
+                    "context": context,
+                    "browser": browser,
+                    "playwright": pw,
+                    "client_id_holder": client_id_holder,
+                    "created_at": time.time(),
+                },
+            )
             return {
                 "processId": process_id,
                 "mfaRequired": True,
@@ -1115,7 +1112,8 @@ def _parse_session_state(raw: str) -> tuple[StorageState, str, dict[str, str]]:
     session_storage = envelope.get("sessionStorage") or {}
     if (
         not isinstance(storage_state, dict)
-        or not isinstance(api_key, str) or not api_key
+        or not isinstance(api_key, str)
+        or not api_key
         or not isinstance(session_storage, dict)
     ):
         raise HTTPException(status_code=400, detail="INVALID_DATA")
@@ -1217,8 +1215,7 @@ _INJECT_IFRAME_SCRIPT = """
 
 
 async def _fetch_via_iframe(page: Page, url: str, timeout_ms: int = 20_000) -> str:
-    """Load `url` in a same-origin iframe and return its settled HTML.
-    """
+    """Load `url` in a same-origin iframe and return its settled HTML."""
     frame_name = f"picsou-fetch-{uuid.uuid4().hex}"
     await page.evaluate(_INJECT_IFRAME_SCRIPT, [url, frame_name])
 
@@ -1410,8 +1407,7 @@ async def _fetch_transactions(
         metadata = entry.get("metadata") or {}
         if not all(isinstance(value, dict) for value in (amount_data, label_data, metadata)):
             log.warning(
-                "Fortuneo transaction nested fields changed shape "
-                "(index=%s; amount=%s; label=%s; metadata=%s)",
+                "Fortuneo transaction nested fields changed shape (index=%s; amount=%s; label=%s; metadata=%s)",
                 index,
                 type(amount_data).__name__,
                 type(label_data).__name__,
@@ -1435,22 +1431,23 @@ async def _fetch_transactions(
         label = label_data.get("simplifiedLabel") or label_data.get("originalLabel")
         if not booking_date or amount is None or not label:
             log.warning(
-                "Fortuneo transaction omitted required fields "
-                "(index=%s; date=%s; amount=%s; label=%s)",
+                "Fortuneo transaction omitted required fields (index=%s; date=%s; amount=%s; label=%s)",
                 index,
                 bool(booking_date),
                 amount is not None,
                 bool(label),
             )
             raise HTTPException(status_code=502, detail="INVALID_DATA")
-        transactions.append({
-            "externalId": external_id,
-            "date": str(booking_date)[:10],
-            "label": label,
-            "amount": decimal_value(amount, "transaction amount"),
-            "category": category.get("label"),
-            "type": operation_type,
-        })
+        transactions.append(
+            {
+                "externalId": external_id,
+                "date": str(booking_date)[:10],
+                "label": label,
+                "amount": decimal_value(amount, "transaction amount"),
+                "category": category.get("label"),
+                "type": operation_type,
+            }
+        )
     return transactions
 
 
@@ -1493,9 +1490,7 @@ async def _open_legacy_frontend(context: BrowserContext) -> tuple[Page, dict[str
     """
     page = await context.new_page()
     try:
-        await page.goto(
-            f"{BASE_URL}/mon-espace", wait_until="domcontentloaded", timeout=LEGACY_PAGE_TIMEOUT_MS
-        )
+        await page.goto(f"{BASE_URL}/mon-espace", wait_until="domcontentloaded", timeout=LEGACY_PAGE_TIMEOUT_MS)
         # The SPA client-side-redirects shortly after domcontentloaded,
         # which destroys an evaluate() raced against it -- the same settle
         # the main /accounts page does before running any JS.
@@ -1570,14 +1565,16 @@ async def _fetch_securities_history(
             url,
             "POST",
             {"content-type": "application/x-www-form-urlencoded"},
-            urlencode({
-                "dateDebut": since,
-                "dateFin": until,
-                "offset": str(offset),
-                "nbResultats": str(HISTORY_PAGE_SIZE),
-                "typeOperation": "",
-                "codeReferentiel": "",
-            }),
+            urlencode(
+                {
+                    "dateDebut": since,
+                    "dateFin": until,
+                    "offset": str(offset),
+                    "nbResultats": str(HISTORY_PAGE_SIZE),
+                    "typeOperation": "",
+                    "codeReferentiel": "",
+                }
+            ),
         )
         status = result["status"]
         if status in (401, 403):
@@ -1590,9 +1587,7 @@ async def _fetch_securities_history(
         if _is_login_page(html):
             log.warning("Fortuneo history page bounced to the login form")
             raise HTTPException(status_code=401, detail="SESSION_EXPIRED")
-        total_match = re.search(
-            r'name="nbResultatsTotal"[^>]*value="(\d{1,9})"', html, flags=re.IGNORECASE
-        )
+        total_match = re.search(r'name="nbResultatsTotal"[^>]*value="(\d{1,9})"', html, flags=re.IGNORECASE)
         if not total_match:
             log.warning("Fortuneo history page declared no total")
             raise HTTPException(status_code=502, detail="UPSTREAM_FORMAT_CHANGED")
@@ -1658,19 +1653,21 @@ def _securities_history_transactions(
             amount = operation["grossAmount"]
         if amount is None:
             continue
-        transactions.append({
-            "externalId": operation["externalId"],
-            "date": operation["date"],
-            "label": operation["label"] or operation["operation"],
-            "amount": amount,
-            "category": None,
-            "type": operation["operation"],
-            "txType": classify_securities_operation(operation["operation"]),
-            "quantity": operation["quantity"],
-            "unitPrice": operation["unitPrice"],
-            "fees": operation["fees"],
-            "isin": operation.get("isin"),
-        })
+        transactions.append(
+            {
+                "externalId": operation["externalId"],
+                "date": operation["date"],
+                "label": operation["label"] or operation["operation"],
+                "amount": amount,
+                "category": None,
+                "type": operation["operation"],
+                "txType": classify_securities_operation(operation["operation"]),
+                "quantity": operation["quantity"],
+                "unitPrice": operation["unitPrice"],
+                "fees": operation["fees"],
+                "isin": operation.get("isin"),
+            }
+        )
     return transactions
 
 
@@ -1713,8 +1710,10 @@ async def _read_cash_history(
         if status != 200 or _is_login_page(html):
             raise CashHistoryUnread(f"request failed (status={status})")
         total = parse_cash_history_total(html)
-        if total is None or total > HISTORY_MAX_DECLARED_ROWS or total != (
-            total if declared_total is None else declared_total
+        if (
+            total is None
+            or total > HISTORY_MAX_DECLARED_ROWS
+            or total != (total if declared_total is None else declared_total)
         ):
             raise CashHistoryUnread("missing or changing total")
         declared_total = total
@@ -1827,9 +1826,7 @@ def _portfolio_snapshot(html: str) -> dict[str, Any] | None:
 # Matches the backend's own check, so positions it would reject are never sent.
 LIFE_INSURANCE_RECONCILE_TOLERANCE_EUR = Decimal("0.05")
 LIFE_INSURANCE_CLOSE_TIMEOUT_S = 5.0
-LIFE_INSURANCE_URL_TEMPLATE = (
-    f"{BASE_URL}/mon-espace/patrimoine/assurance-vie/{{web_id}}/valorisation"
-)
+LIFE_INSURANCE_URL_TEMPLATE = f"{BASE_URL}/mon-espace/patrimoine/assurance-vie/{{web_id}}/valorisation"
 
 
 async def _fetch_life_insurance_positions(
@@ -1848,9 +1845,7 @@ async def _fetch_life_insurance_positions(
         av_page = await context.new_page()
         await av_page.goto(url, wait_until="domcontentloaded", timeout=LEGACY_PAGE_TIMEOUT_MS)
         try:
-            await av_page.locator("table").first.wait_for(
-                state="attached", timeout=PORTFOLIO_RENDER_TIMEOUT_MS
-            )
+            await av_page.locator("table").first.wait_for(state="attached", timeout=PORTFOLIO_RENDER_TIMEOUT_MS)
         except PlaywrightError:
             pass
         try:
@@ -1904,17 +1899,14 @@ async def _fetch_positions(page: Page, segment: str, legacy_ca: str) -> dict[str
     snapshot = _portfolio_snapshot(html)
 
     if snapshot is None and not _is_login_page(html):
-        log.info(
-            "Fortuneo portfolio iframe gave no usable snapshot; retrying via navigation"
-        )
+        log.info("Fortuneo portfolio iframe gave no usable snapshot; retrying via navigation")
         html = await _load_legacy_page(page, url)
         snapshot = _portfolio_snapshot(html)
 
         if snapshot is None and not _is_login_page(html):
             log.info("Fortuneo retrying the portfolio iframe after navigation")
             try:
-                await page.goto(LEGACY_HOME_URL, wait_until="domcontentloaded",
-                                timeout=LEGACY_PAGE_TIMEOUT_MS)
+                await page.goto(LEGACY_HOME_URL, wait_until="domcontentloaded", timeout=LEGACY_PAGE_TIMEOUT_MS)
                 await page.wait_for_load_state("networkidle", timeout=15_000)
             except PlaywrightError:
                 pass
@@ -1929,15 +1921,11 @@ async def _fetch_positions(page: Page, segment: str, legacy_ca: str) -> dict[str
     if snapshot is None:
         _save_debug_text(f"positions_unusable_{segment}", html)
         if _investor_profile_gate_in_html(html):
-            log.warning(
-                "Fortuneo investor-profile interstitial still blocks the portfolio"
-            )
+            log.warning("Fortuneo investor-profile interstitial still blocks the portfolio")
             raise HTTPException(status_code=409, detail="INVESTOR_PROFILE_REQUIRED")
         if parse_portfolio_summary(html)["securitiesEur"] is None:
             raise PortfolioFormatError("the portfolio page has no valuation summary")
-        raise PortfolioFormatError(
-            "parsed holdings do not match the page's own securities total"
-        )
+        raise PortfolioFormatError("parsed holdings do not match the page's own securities total")
 
     return snapshot
 
@@ -2014,9 +2002,7 @@ async def accounts(req: AccountsRequest) -> list[AccountPayload]:
                     log.warning("Fortuneo legacy home page lacked a required account link")
                     raise HTTPException(status_code=502, detail="UPSTREAM_FORMAT_CHANGED")
                 snapshot = await _fetch_positions(legacy_page, segment, legacy_ca)
-                securities_ledger = await _fetch_securities_history(
-                    legacy_page, segment, legacy_ca
-                )
+                securities_ledger = await _fetch_securities_history(legacy_page, segment, legacy_ca)
                 cash_page = (segment, legacy_ca)
                 positions = snapshot["positions"]
                 # The portfolio page reports its own cash ("Solde espèces
@@ -2029,10 +2015,7 @@ async def accounts(req: AccountsRequest) -> list[AccountPayload]:
                 pocket_cash = account["cashBalance"]
                 account["balanceEur"] = snapshot["totalEur"]
                 account["cashBalance"] = snapshot["cashEur"]
-                if (
-                    abs(equipment_balance - snapshot["totalEur"])
-                    > PORTFOLIO_RECONCILE_TOLERANCE_EUR
-                ):
+                if abs(equipment_balance - snapshot["totalEur"]) > PORTFOLIO_RECONCILE_TOLERANCE_EUR:
                     log.warning(
                         "Fortuneo securities total moved between Equipment and the "
                         "portfolio page; using the internally consistent portfolio snapshot"
@@ -2047,9 +2030,7 @@ async def accounts(req: AccountsRequest) -> list[AccountPayload]:
                     )
 
             if account["type"] == "ASSURANCE_VIE":
-                positions = await _fetch_life_insurance_positions(
-                    context, account["webId"], account["balanceEur"]
-                )
+                positions = await _fetch_life_insurance_positions(context, account["webId"], account["balanceEur"])
             elif account["type"] in BALANCE_ONLY_TYPES:
                 positions = None
 
@@ -2059,24 +2040,22 @@ async def accounts(req: AccountsRequest) -> list[AccountPayload]:
             # Securities accounts use the legacy ledger because the transaction
             # API does not provide one for those products. An empty legacy
             # ledger must not fall through to an API that cannot answer for them.
-            transactions = await _transactions_for_account(
-                page, api_key, account, securities_ledger
+            transactions = await _transactions_for_account(page, api_key, account, securities_ledger)
+            payload = AccountPayload.model_validate(
+                {
+                    "externalId": account["webId"],
+                    "name": _account_name(account),
+                    "type": account["type"],
+                    "balanceEur": account["balanceEur"],
+                    "cashBalance": account["cashBalance"],
+                    "positions": positions,
+                    "transactions": transactions,
+                    "snapshotComplete": True,
+                }
             )
-            payload = AccountPayload.model_validate({
-                "externalId": account["webId"],
-                "name": _account_name(account),
-                "type": account["type"],
-                "balanceEur": account["balanceEur"],
-                "cashBalance": account["cashBalance"],
-                "positions": positions,
-                "transactions": transactions,
-                "snapshotComplete": True,
-            })
             transaction_cutoff = date.today() - timedelta(days=90)
             older_than_window = sum(
-                1
-                for transaction in payload.transactions
-                if date.fromisoformat(transaction.date) < transaction_cutoff
+                1 for transaction in payload.transactions if date.fromisoformat(transaction.date) < transaction_cutoff
             )
             dividend_like = sum(
                 1
@@ -2104,7 +2083,11 @@ async def accounts(req: AccountsRequest) -> list[AccountPayload]:
             assert legacy_page is not None and payload.cashBalance is not None
             left = CASH_HISTORY_DEADLINE_SECONDS - (time.monotonic() - started_at)
             payload.cashMovements = await _fetch_cash_history(
-                legacy_page, segment, legacy_ca, payload.cashBalance, max(left, 0),
+                legacy_page,
+                segment,
+                legacy_ca,
+                payload.cashBalance,
+                max(left, 0),
                 has_operations=bool(payload.transactions),
             )
 
@@ -2120,9 +2103,7 @@ async def accounts(req: AccountsRequest) -> list[AccountPayload]:
     except (PortfolioFormatError, ValidationError) as exc:
         # LOCAL PATCH: say why, without any account data (a ValidationError quotes values).
         reason = (
-            str([(e["loc"], e["type"]) for e in exc.errors()][:10])
-            if isinstance(exc, ValidationError)
-            else str(exc)
+            str([(e["loc"], e["type"]) for e in exc.errors()][:10]) if isinstance(exc, ValidationError) else str(exc)
         )
         log.warning("Fortuneo Equipment/transactions payload malformed: %s", reason)
         raise HTTPException(status_code=502, detail="INVALID_DATA") from exc

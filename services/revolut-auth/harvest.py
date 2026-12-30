@@ -25,9 +25,32 @@ MAX_TRANSACTION_PAGES = 500
 TRANSACTION_WINDOW_DAYS = 90
 
 NOISE_POCKET_TYPES = {"MERCHANT", "REVX_FIAT"}
-FIAT_FALLBACK = {"EUR", "USD", "GBP", "CHF", "JPY", "CAD", "AUD", "SEK", "NOK", "DKK",
-                 "PLN", "CZK", "HUF", "RON", "BGN", "TRY", "ZAR", "SGD", "HKD", "NZD",
-                 "MXN", "ILS", "AED", "THB"}
+FIAT_FALLBACK = {
+    "EUR",
+    "USD",
+    "GBP",
+    "CHF",
+    "JPY",
+    "CAD",
+    "AUD",
+    "SEK",
+    "NOK",
+    "DKK",
+    "PLN",
+    "CZK",
+    "HUF",
+    "RON",
+    "BGN",
+    "TRY",
+    "ZAR",
+    "SGD",
+    "HKD",
+    "NZD",
+    "MXN",
+    "ILS",
+    "AED",
+    "THB",
+}
 
 
 def _pick(d: Optional[Dict[str, Any]], *keys: str, default: Any = None) -> Any:
@@ -80,12 +103,14 @@ def _transaction_major(amount: float, currency: Optional[str], fiat: set) -> flo
 
 # ─── Authenticated read ─────────────────────────────────────────────────────────
 
+
 async def api_call(page, path, device_id, method="GET", params=None) -> Dict[str, Any]:
     """One read of the Revolut web API: `{"status": int, "data": Any}`, status 0 on a network failure."""
     return await page.call(path, device_id, method, params or {})
 
 
 # ─── Harvest ────────────────────────────────────────────────────────────────
+
 
 async def _fetch_wallets(page, device_id) -> List[Tuple[Optional[str], List[Dict[str, Any]]]]:
     """/api/retail/wallets is a dict keyed by account type -- {"PERSONAL": [wallet,...],
@@ -97,8 +122,7 @@ async def _fetch_wallets(page, device_id) -> List[Tuple[Optional[str], List[Dict
         for group in resp["data"].values():
             if isinstance(group, list):
                 for w in group:
-                    out.append((_pick(w, "id", "walletId"),
-                                (w.get("pockets") or []) + (w.get("sharedPockets") or [])))
+                    out.append((_pick(w, "id", "walletId"), (w.get("pockets") or []) + (w.get("sharedPockets") or [])))
     if not out:
         resp = await api_call(page, "/api/retail/user/current/wallet", device_id)
         if resp.get("status") == 200 and isinstance(resp.get("data"), dict) and resp["data"].get("pockets"):
@@ -130,8 +154,13 @@ async def _fetch_fiat_currencies(page, device_id) -> set:
         data = resp["data"]
         items = data if isinstance(data, list) else (list(data.values()) if isinstance(data, dict) else [])
         for it in items:
-            c = it if isinstance(it, str) else _pick(it, "code", "currency", "isoCode", "id") \
-                if isinstance(it, dict) else None
+            c = (
+                it
+                if isinstance(it, str)
+                else _pick(it, "code", "currency", "isoCode", "id")
+                if isinstance(it, dict)
+                else None
+            )
             if isinstance(c, str) and _FIAT_CODE_RE.match(c.strip().upper()):
                 codes.add(c.strip().upper())
     # A set without EUR is not a fiat list we can trust: it would read EUR legs as crypto.
@@ -139,8 +168,12 @@ async def _fetch_fiat_currencies(page, device_id) -> set:
 
 
 async def _fetch_iban(page, device_id, wallet_id, currency) -> Optional[str]:
-    resp = await api_call(page, "/api/retail/bank-accounts/account-details", device_id, params={
-        "currency": currency, "pocketType": "CURRENT", "locale": "fr-FR", "walletId": wallet_id})
+    resp = await api_call(
+        page,
+        "/api/retail/bank-accounts/account-details",
+        device_id,
+        params={"currency": currency, "pocketType": "CURRENT", "locale": "fr-FR", "walletId": wallet_id},
+    )
     if resp.get("status") == 200 and isinstance(resp.get("data"), dict):
         return _pick(resp["data"], "iban", "IBAN")
     return None
@@ -159,8 +192,9 @@ def _timestamp_ms(value: Any) -> Optional[float]:
 
 async def _transactions_page(page, device_id, pocket_id, to: int) -> List[Any]:
     """One page of `transactions/last`: the rows created strictly before `to`, newest created first."""
-    resp = await api_call(page, "/api/retail/user/current/transactions/last", device_id,
-                          params={"internalPocketId": pocket_id, "to": to})
+    resp = await api_call(
+        page, "/api/retail/user/current/transactions/last", device_id, params={"internalPocketId": pocket_id, "to": to}
+    )
     if not isinstance(resp, dict) or resp.get("status") != 200:
         raise HTTPException(status_code=502, detail="UPSTREAM_UNAVAILABLE")
     data = resp.get("data")
@@ -185,8 +219,7 @@ def _minor_amount(row: Dict[str, Any], field: str) -> float:
     return value
 
 
-async def _fetch_transactions(page, device_id, pocket_id,
-                              fiat: Optional[set] = None) -> List[Dict[str, Any]]:
+async def _fetch_transactions(page, device_id, pocket_id, fiat: Optional[set] = None) -> List[Dict[str, Any]]:
     """The pocket's transactions created in the last TRANSACTION_WINDOW_DAYS days.
 
     `transactions/last` pages on `createdDate`: `to` is an exclusive bound on it and the newest created
@@ -246,15 +279,17 @@ async def _fetch_transactions(page, device_id, pocket_id,
             new_count += 1
             if created < cutoff:
                 continue
-            out.append({
-                "externalId": tid,
-                "date": date,
-                "description": _pick(t, "description") or _pick(merchant, "name") or "",
-                "amount": _transaction_major(amount, currency, fiat),
-                "currency": currency,
-                "counterparty": _pick(merchant, "name"),
-                "_sourceType": _pick(t, "type"),
-            })
+            out.append(
+                {
+                    "externalId": tid,
+                    "date": date,
+                    "description": _pick(t, "description") or _pick(merchant, "name") or "",
+                    "amount": _transaction_major(amount, currency, fiat),
+                    "currency": currency,
+                    "counterparty": _pick(merchant, "name"),
+                    "_sourceType": _pick(t, "type"),
+                }
+            )
         if oldest <= cutoff:
             break
         if new_count == 0:
@@ -291,9 +326,7 @@ def _classify_internal_transfers(accounts: List[Dict[str, Any]]) -> None:
             if source_type != "TRANSFER":
                 other_ids.add(transaction_id)
                 continue
-            by_transaction_id.setdefault(transaction_id, []).append(
-                (account_id, currency, transaction)
-            )
+            by_transaction_id.setdefault(transaction_id, []).append((account_id, currency, transaction))
 
     for transaction_id, entries in by_transaction_id.items():
         if len(entries) != 2 or transaction_id in other_ids:
@@ -301,16 +334,22 @@ def _classify_internal_transfers(accounts: List[Dict[str, Any]]) -> None:
         (account_a, currency_a, transaction_a), (account_b, currency_b, transaction_b) = entries
         amount_a = transaction_a.get("amount")
         amount_b = transaction_b.get("amount")
-        if (account_a != account_b and currency_a == currency_b
-                and transaction_a.get("date") == transaction_b.get("date")
-                and isinstance(amount_a, (int, float)) and amount_a != 0
-                and isinstance(amount_b, (int, float)) and amount_a == -amount_b):
+        if (
+            account_a != account_b
+            and currency_a == currency_b
+            and transaction_a.get("date") == transaction_b.get("date")
+            and isinstance(amount_a, (int, float))
+            and amount_a != 0
+            and isinstance(amount_b, (int, float))
+            and amount_a == -amount_b
+        ):
             transaction_a["kind"] = "TRANSFER"
             transaction_b["kind"] = "TRANSFER"
 
 
-def _with_wallet_parents(accounts: List[Dict[str, Any]], wallet_currencies: Dict[str, str],
-                          ibans: Dict[str, Optional[str]]) -> List[Dict[str, Any]]:
+def _with_wallet_parents(
+    accounts: List[Dict[str, Any]], wallet_currencies: Dict[str, str], ibans: Dict[str, Optional[str]]
+) -> List[Dict[str, Any]]:
     """Revolut never hands out an account object for the wallet itself -- only its pockets
     and money-boxes -- so without this step every pocket/vault surfaces as its own
     top-level account instead of nesting under one wallet. Synthesizes that missing
@@ -336,8 +375,9 @@ def _with_wallet_parents(accounts: List[Dict[str, Any]], wallet_currencies: Dict
         if wallet_id is not None:
             acc = dict(acc)
             if wallet_id not in wallet_currencies:
-                log.warning("account %s has unresolvable parent %s -- keeping it top-level",
-                            acc["externalId"], wallet_id)
+                log.warning(
+                    "account %s has unresolvable parent %s -- keeping it top-level", acc["externalId"], wallet_id
+                )
                 acc["parentExternalId"] = None
             elif acc["currency"] != wallet_currencies[wallet_id]:
                 acc["parentExternalId"] = None
@@ -349,14 +389,22 @@ def _with_wallet_parents(accounts: List[Dict[str, Any]], wallet_currencies: Dict
             # Revolut sometimes hands a pocket the same id as its own wallet (the pocket
             # loop below already refuses to self-parent it); don't emit a second account
             # under that externalId on top of it.
-            log.warning("wallet %s already has an account with that externalId -- "
-                        "skipping its synthetic parent", wallet_id)
+            log.warning(
+                "wallet %s already has an account with that externalId -- skipping its synthetic parent", wallet_id
+            )
             continue
-        out.append({
-            "externalId": wallet_id, "name": "Revolut", "type": "CHECKING",
-            "iban": ibans.get(wallet_id), "balance": sums[wallet_id], "currency": ccy,
-            "parentExternalId": None, "transactions": [],
-        })
+        out.append(
+            {
+                "externalId": wallet_id,
+                "name": "Revolut",
+                "type": "CHECKING",
+                "iban": ibans.get(wallet_id),
+                "balance": sums[wallet_id],
+                "currency": ccy,
+                "parentExternalId": None,
+                "transactions": [],
+            }
+        )
     return out
 
 
@@ -380,12 +428,18 @@ async def harvest_accounts(page, device_id, on_progress: Optional[Callable[[int]
         currency = _pick(bal, "currency") if isinstance(bal, dict) else None
         currency = currency or _pick(mb, "currency", "currencyCode", default="EUR")
         balance = _minor_to_major(_pick(bal, "amount", default=0) if isinstance(bal, dict) else bal, currency)
-        accounts.append({
-            "externalId": mb_id, "name": _pick(mb, "name", default="Vault"), "type": "SAVINGS",
-            "iban": None, "balance": balance,
-            "currency": currency or _pick(mb, "currency", "currencyCode", default="EUR"),
-            "parentExternalId": _pick(mb, "accountId", "walletId", "podId"), "transactions": [],
-        })
+        accounts.append(
+            {
+                "externalId": mb_id,
+                "name": _pick(mb, "name", default="Vault"),
+                "type": "SAVINGS",
+                "iban": None,
+                "balance": balance,
+                "currency": currency or _pick(mb, "currency", "currencyCode", default="EUR"),
+                "parentExternalId": _pick(mb, "accountId", "walletId", "podId"),
+                "transactions": [],
+            }
+        )
     if on_progress:
         on_progress(len(accounts))
 
@@ -402,8 +456,13 @@ async def harvest_accounts(page, device_id, on_progress: Optional[Callable[[int]
             pid = _pick(pocket, "id")
             ptype = _pick(pocket, "type", default="")
             currency = _pick(pocket, "currency", "currencyCode", default="EUR")
-            if (not pid or pocket.get("closed") or pid in mb_pocket_ids
-                    or ptype in NOISE_POCKET_TYPES or currency not in fiat):
+            if (
+                not pid
+                or pocket.get("closed")
+                or pid in mb_pocket_ids
+                or ptype in NOISE_POCKET_TYPES
+                or currency not in fiat
+            ):
                 continue
             explicit_name = _pick(pocket, "name")
             if explicit_name and str(explicit_name).upper() != "CURRENT":
@@ -412,14 +471,18 @@ async def harvest_accounts(page, device_id, on_progress: Optional[Callable[[int]
                 pocket_name = f"Revolut {currency}"
             else:
                 pocket_name = ptype or "Revolut"
-            accounts.append({
-                "externalId": pid, "name": pocket_name,
-                "type": "CHECKING", "iban": None,
-                "balance": _minor_to_major(_pick(pocket, "balance", "amount", default=0), currency),
-                "currency": currency,
-                "parentExternalId": wallet_id if wallet_id and wallet_id != pid else None,
-                "transactions": [],
-            })
+            accounts.append(
+                {
+                    "externalId": pid,
+                    "name": pocket_name,
+                    "type": "CHECKING",
+                    "iban": None,
+                    "balance": _minor_to_major(_pick(pocket, "balance", "amount", default=0), currency),
+                    "currency": currency,
+                    "parentExternalId": wallet_id if wallet_id and wallet_id != pid else None,
+                    "transactions": [],
+                }
+            )
             transaction_pocket_ids[pid] = pid
             if wallet_id and ptype == "CURRENT":
                 current_ccys.setdefault(wallet_id, set()).add(currency)
@@ -438,7 +501,8 @@ async def harvest_accounts(page, device_id, on_progress: Optional[Callable[[int]
         for a in siblings:
             totals[a["currency"]] = totals.get(a["currency"], 0.0) + (
                 # Keep the tie-break on its former scale: raw yen would outweigh any euro wallet.
-                a["balance"] / 100.0 if a["currency"] in _ZERO_DECIMAL else a["balance"])
+                a["balance"] / 100.0 if a["currency"] in _ZERO_DECIMAL else a["balance"]
+            )
         candidates = current_ccys.get(wallet_id) or set(counts.keys())
         if candidates:
             wallet_currencies[wallet_id] = max(

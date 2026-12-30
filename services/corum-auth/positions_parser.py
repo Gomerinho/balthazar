@@ -153,17 +153,9 @@ def parse_snapshot(contract: dict[str, Any], products: list[dict[str, Any]]) -> 
         # CORUM is not quoting that fund today, and the domain has to keep the
         # previous balance rather than write a zero.
         raw_withdrawal = share.get("withdrawalPrice")
-        withdrawal = (
-            _decimal(raw_withdrawal, "withdrawalPrice")
-            if raw_withdrawal is not None
-            else None
-        )
+        withdrawal = _decimal(raw_withdrawal, "withdrawalPrice") if raw_withdrawal is not None else None
         subscription_raw = share.get("unitPrice")
-        subscription = (
-            _decimal(subscription_raw, "unitPrice")
-            if subscription_raw is not None
-            else None
-        )
+        subscription = _decimal(subscription_raw, "unitPrice") if subscription_raw is not None else None
 
         saving = product["saving"]
         value_raw = saving.get("value")

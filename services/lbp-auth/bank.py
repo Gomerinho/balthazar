@@ -107,8 +107,7 @@ RELEVE_CNE = "/voscomptes/canalXHTML/CNE/releveCNE/init-releve_cne.ea"
 FRAME_CNE = "/voscomptes/canalXHTML/CNE/releveCNE/frame-releve_cne.ea"
 
 USER_AGENT = (
-    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
-    "(KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36"
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36"
 )
 REQUEST_TIMEOUT_SECONDS = 30.0
 # The bank's own approval page polls every 3 s and says the user has "a few minutes".
@@ -230,9 +229,7 @@ def _log_path(url: Any) -> str:
         return "?"
 
 
-def _auto_admit_cdn_host(
-    admitted: set[str], url: str, resource_type: str, top_level: bool
-) -> bool:
+def _auto_admit_cdn_host(admitted: set[str], url: str, resource_type: str, top_level: bool) -> bool:
     """Admit a shape-valid CloudFront subresource host on first sight, once.
 
     The bank rotates its distributions without notice: when the page asks for
@@ -433,9 +430,7 @@ async def _new_guarded_page(context: Any, extra: set[str] | None = None) -> Any:
         else:
             allowed = _is_allowed_url(url, admitted)
         if count > MAX_REDIRECTS or not (allowed or url.startswith("data:")):
-            if count <= MAX_REDIRECTS and _auto_admit_cdn_host(
-                admitted, url, resource_type, top_level
-            ):
+            if count <= MAX_REDIRECTS and _auto_admit_cdn_host(admitted, url, resource_type, top_level):
                 await session.send("Fetch.continueRequest", {"requestId": request_id})
                 return
             # Host and path only: never the URL, which may carry a session token.
@@ -447,9 +442,7 @@ async def _new_guarded_page(context: Any, extra: set[str] | None = None) -> Any:
                 "top" if top_level else "sub",
                 _log_path(url),
             )
-            await session.send(
-                "Fetch.failRequest", {"requestId": request_id, "errorReason": "BlockedByClient"}
-            )
+            await session.send("Fetch.failRequest", {"requestId": request_id, "errorReason": "BlockedByClient"})
         else:
             await session.send("Fetch.continueRequest", {"requestId": request_id})
 
@@ -495,9 +488,7 @@ class HttpxBankClient:
         try:
             # Enter through identif.ea: it issues the cookies the login form and
             # the auth POST expect, then redirects to the form.
-            response = await client.get(
-                IDENTIF, params={"origin": "particuliers"}, follow_redirects=True
-            )
+            response = await client.get(IDENTIF, params={"origin": "particuliers"}, follow_redirects=True)
             if response.status_code != 200 or "formAccesCompte" not in response.text:
                 log.warning(
                     "La Banque Postale login form unavailable status=%s path=%s",
@@ -600,9 +591,7 @@ class HttpxBankClient:
             await self._dispose(state)
             raise
         except httpx.HTTPError as exc:
-            log.warning(
-                "La Banque Postale login request failed error_type=%s", type(exc).__name__
-            )
+            log.warning("La Banque Postale login request failed error_type=%s", type(exc).__name__)
             await self._dispose(state)
             raise HTTPException(status_code=502, detail="UPSTREAM_UNAVAILABLE") from None
         except Exception as exc:
@@ -669,9 +658,7 @@ class HttpxBankClient:
             while time.monotonic() < deadline:
                 response = await client.get(poll_url, follow_redirects=False)
                 if response.status_code in (301, 302, 303, 307, 308):
-                    final = await client.get(
-                        response.headers.get("location", ""), follow_redirects=True
-                    )
+                    final = await client.get(response.headers.get("location", ""), follow_redirects=True)
                     if final.status_code != 200 or "formAccesCompte" in final.text:
                         raise HTTPException(status_code=502, detail="UPSTREAM_FORMAT_CHANGED")
                     return self._serialize(client)
@@ -746,9 +733,7 @@ class HttpxBankClient:
             try:
                 result = await self._read_accounts(client, confirmed)
             except (HTTPException, httpx.HTTPError) as exc:
-                if isinstance(exc, HTTPException) and (
-                    exc.status_code != 502 or exc.detail != "UPSTREAM_UNAVAILABLE"
-                ):
+                if isinstance(exc, HTTPException) and (exc.status_code != 502 or exc.detail != "UPSTREAM_UNAVAILABLE"):
                     raise
                 # HTTPX already applied Set-Cookie from the failing response.
                 # Retry once from the last verified jar, without a new login.
@@ -792,8 +777,7 @@ class HttpxBankClient:
                 # Do not log response content: bank pages can contain personal
                 # data. The stage, path and HTTP status are sufficient context.
                 log.warning(
-                    "La Banque Postale synthesis page was not recognised "
-                    "path=%s status=%s",
+                    "La Banque Postale synthesis page was not recognised path=%s status=%s",
                     path,
                     response.status_code,
                 )
@@ -936,9 +920,7 @@ class BrowserBankClient(HttpxBankClient):
         try:
             pw = await async_playwright().start()
             state["playwright"] = pw
-            browser = await pw.chromium.launch(
-                headless=True, args=["--no-sandbox", "--disable-dev-shm-usage"]
-            )
+            browser = await pw.chromium.launch(headless=True, args=["--no-sandbox", "--disable-dev-shm-usage"])
             state["browser"] = browser
             context = await browser.new_context(
                 user_agent=USER_AGENT,
@@ -968,8 +950,7 @@ class BrowserBankClient(HttpxBankClient):
                 await continue_button.click()
             await page.wait_for_selector("div[data-tb-cvd-id='password'] button", timeout=15_000)
             keys = [
-                key.strip()
-                for key in await page.locator("div[data-tb-cvd-id='password'] button").all_text_contents()
+                key.strip() for key in await page.locator("div[data-tb-cvd-id='password'] button").all_text_contents()
             ][:10]
             if len(keys) != 10 or sorted(keys) != list("0123456789"):
                 raise HTTPException(status_code=502, detail="UPSTREAM_FORMAT_CHANGED")
@@ -1011,9 +992,7 @@ class BrowserBankClient(HttpxBankClient):
 
             step = "keys"
             buttons = page.locator("div[data-tb-cvd-id='password'] button")
-            current_keys = [
-                key.strip() for key in await buttons.all_text_contents()
-            ][:10]
+            current_keys = [key.strip() for key in await buttons.all_text_contents()][:10]
             if current_keys != state.get("keys"):
                 log.warning("La Banque Postale keypad order changed between initiate and keypad")
                 raise HTTPException(status_code=502, detail="UPSTREAM_FORMAT_CHANGED")
@@ -1189,9 +1168,7 @@ class BrowserBankClient(HttpxBankClient):
         )
 
     async def _dispose(self, state: dict[str, Any]) -> None:
-        await self._close_browser(
-            state.get("playwright"), state.get("browser"), state.get("context")
-        )
+        await self._close_browser(state.get("playwright"), state.get("browser"), state.get("context"))
         await super()._dispose(state)
 
     @staticmethod
@@ -1222,7 +1199,7 @@ class BrowserBankClient(HttpxBankClient):
         path = urlsplit(url).path
         if not path.startswith(SPA_MESSAGE_PATH):
             return
-        code = path[len(SPA_MESSAGE_PATH):].split("/")[0]
+        code = path[len(SPA_MESSAGE_PATH) :].split("/")[0]
         if during_login:
             log.warning("La Banque Postale login refused param=%s", code)
             BrowserBankClient._log_failure_page("login-refused")
@@ -1289,10 +1266,7 @@ class BrowserBankClient(HttpxBankClient):
         while time.monotonic() < deadline:
             url = page.url
             if url != previous and (
-                "cu=attenteAF" in url
-                or "afficheSynthese" in url
-                or "synthese_ccp" in url
-                or "message.html" in url
+                "cu=attenteAF" in url or "afficheSynthese" in url or "synthese_ccp" in url or "message.html" in url
             ):
                 return url
             await asyncio.sleep(0.5)

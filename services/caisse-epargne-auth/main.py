@@ -78,7 +78,10 @@ SITE = Site(
             overrides=(
                 ("client_id", "873a10ce-67a7-4917-ab31-e5a482617303"),
                 ("scope", ""),
-                ("redirect_uri", "https://www.caisse-epargne.fr/gestion-client/credit-immobilier/postMessage/index.html"),
+                (
+                    "redirect_uri",
+                    "https://www.caisse-epargne.fr/gestion-client/credit-immobilier/postMessage/index.html",
+                ),
             ),
             drop=("claims",),
         ),

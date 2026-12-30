@@ -74,9 +74,7 @@ class KeypadRequest(BaseModel):
     processId: str = Field(min_length=1, max_length=200, repr=False)
     # The six DOM positions the user clicked (0-9, one per keypad key). The password
     # itself never leaves the browser. Rejected here, before any browser action.
-    positions: list[Annotated[StrictInt, Field(ge=0, le=9)]] = Field(
-        min_length=6, max_length=6, repr=False
-    )
+    positions: list[Annotated[StrictInt, Field(ge=0, le=9)]] = Field(min_length=6, max_length=6, repr=False)
 
 
 class CompleteRequest(BaseModel):

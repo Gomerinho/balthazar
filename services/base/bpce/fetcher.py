@@ -105,9 +105,7 @@ class UpstreamFormatChanged(FetchError):
 # --- Bounded GET ---------------------------------------------------------------
 
 
-async def _get_json(
-    client: httpx.AsyncClient, url: str, params: dict, *, bearer: Optional[str] = None
-) -> Any:
+async def _get_json(client: httpx.AsyncClient, url: str, params: dict, *, bearer: Optional[str] = None) -> Any:
     """GET and decode a JSON body capped at `replay.MAX_RESPONSE_BYTES`.
 
     `bearer` replaces the client's token for this one call (the loan detail).
@@ -257,9 +255,7 @@ def _serialise_loan(loan: Optional[dict]) -> Optional[dict]:
         "borrowedAmount": _dec(loan["borrowedAmount"]),
         "interestRate": _dec(loan["interestRate"]),
         "monthlyPayment": _dec(loan["monthlyPayment"]),
-        "insuranceMonthly": None
-        if loan["insuranceMonthly"] is None
-        else _dec(loan["insuranceMonthly"]),
+        "insuranceMonthly": None if loan["insuranceMonthly"] is None else _dec(loan["insuranceMonthly"]),
         "signatureDate": _iso(loan["signatureDate"]),
         "firstDueDate": _iso(loan["firstDueDate"]),
         "lastDueDate": _iso(loan["lastDueDate"]),
@@ -274,9 +270,7 @@ _log_details = shape.log_details
 
 def _id_shape(external_id: str) -> str:
     """The contract id, masked, without its `contract:` prefix."""
-    return _mask(
-        external_id.removeprefix(accounts_parser.CONTRACT_ID_PREFIX), cap=32, letters=_log_details()
-    )
+    return _mask(external_id.removeprefix(accounts_parser.CONTRACT_ID_PREFIX), cap=32, letters=_log_details())
 
 
 def _product_label(label: Optional[str]) -> str:
@@ -316,9 +310,7 @@ def _serialise_account(
         "authorizedOverdraft": None if card else _money(account.get("authorizedOverdraft")),
         "ceiling": None if card else _money(account.get("ceiling")),
         "remainingDepositCapacity": None if card else _money(account.get("remainingDepositCapacity")),
-        "fillingRatio": None
-        if card or account.get("fillingRatio") is None
-        else _dec(account["fillingRatio"]),
+        "fillingRatio": None if card or account.get("fillingRatio") is None else _dec(account["fillingRatio"]),
         "cardNature": account.get("nature") if card else None,
         "parentExternalId": account.get("parentExternalId") if card else None,
         "nextDueDate": _iso(account.get("nextDueDate")) if card else None,
@@ -385,7 +377,7 @@ async def _fetch_per_details(accounts: list, provider: Optional[PerDetailProvide
             unavailable[ext] = UpstreamFormatChanged.code
             continue
         try:
-            raw = await provider(ext[len(accounts_parser.CONTRACT_ID_PREFIX):], entity_code)
+            raw = await provider(ext[len(accounts_parser.CONTRACT_ID_PREFIX) :], entity_code)
         except (replay.SessionExpired, replay.InvalidSessionState):
             raise
         except replay.ReplayError as exc:
@@ -411,9 +403,7 @@ async def _fetch_per_details(accounts: list, provider: Optional[PerDetailProvide
         except accounts_parser.ParseError as exc:
             # Field path only (the parser names fields and positions, never a value): which
             # part of an insurer answer changed, for a product seen in few live runs.
-            log.warning(
-                "insurer detail unreadable: kind=%s rejected=%s", account["kind"], accounts_parser._reason(exc)
-            )
+            log.warning("insurer detail unreadable: kind=%s rejected=%s", account["kind"], accounts_parser._reason(exc))
             if account["kind"] == "ASSURANCE_VIE":
                 listed[ext] = "insurer detail"
             unavailable[ext] = exc.code
@@ -488,15 +478,17 @@ async def _fetch_loan_details(
             continue
         for account in group:
             ext = account["externalId"]
-            contract_id = ext[len(accounts_parser.CONTRACT_ID_PREFIX):]
+            contract_id = ext[len(accounts_parser.CONTRACT_ID_PREFIX) :]
             if product == "HOME":
                 entity_code = account.get("loanEntityCode")
                 if not isinstance(entity_code, str) or not entity_code.isascii() or not entity_code.isalnum():
                     unavailable_loan(account, UpstreamFormatChanged.code, product)
                     continue
                 assert home_loan_base_url is not None  # a HOME loan comes from a site with that app
-                url = home_loan_base_url + HOME_LOAN_DETAIL_PATH + urllib.parse.quote(
-                    f"{entity_code}-{contract_id}", safe=""
+                url = (
+                    home_loan_base_url
+                    + HOME_LOAN_DETAIL_PATH
+                    + urllib.parse.quote(f"{entity_code}-{contract_id}", safe="")
                 )
                 parse = accounts_parser.parse_home_loan_detail
             else:

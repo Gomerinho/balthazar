@@ -63,7 +63,9 @@ _ENTITY_CODE_RE = re.compile(r"[0-9]{5}\Z")
 # and starts with the same five letters. The `IB` code is Banque Populaire's (issue #524);
 # its number part is kept digits-only like `IC`'s because no live shape says otherwise yet,
 # and an id that differs is refused with a masked log (`reason=producer-id-format`).
-_CONTRACT_ID_RE = re.compile(r"(?:[0-9]{5} {1,16}|(?:ASV)?(?=PERIB))(?P<product>PERIC|PERIB|ESSEN)(?P<number>[0-9]{1,64})\Z")
+_CONTRACT_ID_RE = re.compile(
+    r"(?:[0-9]{5} {1,16}|(?:ASV)?(?=PERIB))(?P<product>PERIC|PERIB|ESSEN)(?P<number>[0-9]{1,64})\Z"
+)
 _PRODUCER_ID_RE = re.compile(r"(?P<product>PER|ESS)(?P<company>IC|IB|EN)(?P<number>[0-9]{1,32})\Z")
 _PRODUCER_PAIRS = frozenset({("PER", "IC"), ("PER", "IB"), ("ESS", "EN")})
 ROUTING_PATH = "/bapi/contract/v1/contracts"
@@ -235,8 +237,11 @@ def _producer_id(body: bytes, *, entity_code: str, insurer_host: str, product: s
     characteristics = holder.get("characteristics", holder if "routingMode" in holder else None)
     if not isinstance(characteristics, dict):
         raise replay.UpstreamError("insurer routing response is incomplete")
-    href = (characteristics.get("routingUrl") or {}).get("href") if isinstance(
-        characteristics.get("routingUrl"), dict) else None
+    href = (
+        (characteristics.get("routingUrl") or {}).get("href")
+        if isinstance(characteristics.get("routingUrl"), dict)
+        else None
+    )
     context = characteristics.get("routingContext")
     value = context.get("value") if isinstance(context, dict) else None
     query = value.get("queryParameters") if isinstance(value, dict) else None
@@ -273,11 +278,7 @@ def _producer_id(body: bytes, *, entity_code: str, insurer_host: str, product: s
     echoed = characteristics.get("contractId")
     echoed_id = echoed.get("id") if isinstance(echoed, dict) else None
     valid_echoed_ids = {producer_id, f"ASV{producer_id}"} if product == "PERIB" else {producer_id}
-    if (
-        not isinstance(echoed, dict)
-        or echoed_id not in valid_echoed_ids
-        or echoed.get("entityCode") != entity_code
-    ):
+    if not isinstance(echoed, dict) or echoed_id not in valid_echoed_ids or echoed.get("entityCode") != entity_code:
         log.warning("insurer detail refused: stage=routing reason=other-contract")
         raise replay.UpstreamError("insurer routing answered for another contract")
     return producer_id
@@ -320,9 +321,7 @@ async def fetch_per_detail(
     entity_code = _validate_entity_code(entity_code)
     product = _parse_contract_id(contract_id).group("product")
     route_segment = urllib.parse.quote(f"{entity_code}-{contract_id}", safe="")
-    routing_url = _guard_url(
-        site, f"https://{gateway_host}{ROUTING_PATH}/{route_segment}/prepareRouting", gateway_host
-    )
+    routing_url = _guard_url(site, f"https://{gateway_host}{ROUTING_PATH}/{route_segment}/prepareRouting", gateway_host)
 
     client = replay.new_client(transport)
     try:
@@ -330,16 +329,17 @@ async def fetch_per_detail(
         # each call, so a Set-Cookie on one step is not replayed on the next.
         client.cookies.clear()
         status, body, _ = await _get(
-            client, routing_url, {"Authorization": f"Bearer {routing_token}",
-                                  "Accept": "application/json, text/plain, */*"},
-            stage="routing", method="POST", json_body=_ROUTING_BODY,
+            client,
+            routing_url,
+            {"Authorization": f"Bearer {routing_token}", "Accept": "application/json, text/plain, */*"},
+            stage="routing",
+            method="POST",
+            json_body=_ROUTING_BODY,
         )
         if not 200 <= status < 300:
             log.warning("insurer detail refused: stage=routing status=%d", status)
             raise replay.UpstreamError("insurer routing request failed")
-        producer_id = _producer_id(
-            body, entity_code=entity_code, insurer_host=insurer_host, product=product
-        )
+        producer_id = _producer_id(body, entity_code=entity_code, insurer_host=insurer_host, product=product)
         match = _PRODUCER_ID_RE.fullmatch(producer_id)
         assert match is not None  # _producer_id only returns an id this pattern accepts
         token_url = _guard_url(site, f"https://{gateway_host}{CLIENT_TOKEN_PATH}/{producer_id}", gateway_host)
@@ -360,9 +360,7 @@ async def fetch_per_detail(
             raise replay.UpstreamError("Insurer token is missing")
 
         client.cookies.clear()
-        status, body, _ = await _get(
-            client, detail_url, {**headers, JWT_HEADER: jwt}, stage="contract-detail"
-        )
+        status, body, _ = await _get(client, detail_url, {**headers, JWT_HEADER: jwt}, stage="contract-detail")
         _check_status(status, stage="contract-detail")
         result = _json_object(body)
         if not isinstance(result.get("detailContratVie"), dict):

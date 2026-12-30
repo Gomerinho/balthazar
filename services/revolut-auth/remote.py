@@ -68,17 +68,19 @@ def revolut_cookies(profile_dir: str) -> list[dict[str, Any]]:
 
 class Attempts(shared.Attempts):
     def __init__(self) -> None:
-        super().__init__(shared.Bank(
-            log_name="revolut-auth",
-            label="Revolut",
-            profiles_env="REVOLUT_PROFILES_DIR",
-            profiles_default="/data/revolut-profiles",
-            socket_prefix="revolut-vnc-",
-            start_url=lambda: START_URL,
-            is_signed_in=is_signed_in_url,
-            cookies=revolut_cookies,
-            complete=self._complete,
-        ))
+        super().__init__(
+            shared.Bank(
+                log_name="revolut-auth",
+                label="Revolut",
+                profiles_env="REVOLUT_PROFILES_DIR",
+                profiles_default="/data/revolut-profiles",
+                socket_prefix="revolut-vnc-",
+                start_url=lambda: START_URL,
+                is_signed_in=is_signed_in_url,
+                cookies=revolut_cookies,
+                complete=self._complete,
+            )
+        )
         # Tests replace it; None is the real network.
         self.transport: httpx.AsyncBaseTransport | None = None
         # `harvest_accounts(caller, device_id, on_progress)`; tests replace it.
@@ -156,7 +158,8 @@ class Attempts(shared.Attempts):
         caller = session.ProfileCaller(cookies, reload, self.transport)
         try:
             return await self.harvester(
-                caller, caller.device_id,
+                caller,
+                caller.device_id,
                 on_progress=lambda found: self.set_progress(key, "HARVESTING", accountsFound=found),
             )
         finally:

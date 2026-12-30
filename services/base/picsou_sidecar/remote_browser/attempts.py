@@ -94,7 +94,9 @@ class Attempt:
     def expired(self) -> bool:
         """Past the TTL while still waiting. A `complete` in progress, or Firefox stopping after it: never discarded."""
         return (
-            self.live and self.stopping is None and not self.completing
+            self.live
+            and self.stopping is None
+            and not self.completing
             and _clock() - self.created >= ATTEMPT_TTL_SECONDS
         )
 
@@ -144,8 +146,12 @@ class Attempts:
 
     async def _launch(self, profile_dir: str, width: int, height: int, attempt_id: str) -> Any:
         return await display.launch_display(
-            profile_dir, width, height, attempt_id,
-            start_url=self.bank.start_url(), socket_prefix=self.bank.socket_prefix,
+            profile_dir,
+            width,
+            height,
+            attempt_id,
+            start_url=self.bank.start_url(),
+            socket_prefix=self.bank.socket_prefix,
         )
 
     # ── lifecycle ───────────────────────────────────────────────────────
@@ -190,7 +196,10 @@ class Attempts:
             attempt = Attempt(uuid.uuid4().hex, profile_key)
             try:
                 attempt.display = await self.launcher(
-                    self.profile_dir(profile_key), width, height, attempt.process_id[:12],
+                    self.profile_dir(profile_key),
+                    width,
+                    height,
+                    attempt.process_id[:12],
                 )
             except Exception as exc:
                 self.log.warning("%s remote browser did not start error_type=%s", self.bank.label, type(exc).__name__)
@@ -262,9 +271,12 @@ class Attempts:
         except FileNotFoundError:
             return []
         return sorted(
-            e.name for e in entries
-            if e.name not in keep and PROFILE_KEY_RE.fullmatch(e.name)
-            and not e.is_symlink() and e.is_dir(follow_symlinks=False)
+            e.name
+            for e in entries
+            if e.name not in keep
+            and PROFILE_KEY_RE.fullmatch(e.name)
+            and not e.is_symlink()
+            and e.is_dir(follow_symlinks=False)
         )
 
     @staticmethod
@@ -312,7 +324,8 @@ class Attempts:
                 except (OSError, ValueError) as exc:
                     self.log.warning(
                         "%s profile reconcile could not delete one profile error_type=%s",
-                        self.bank.label, type(exc).__name__,
+                        self.bank.label,
+                        type(exc).__name__,
                     )
         if deleted:
             self.log.info("%s profile reconcile deleted=%d", self.bank.label, deleted)
@@ -367,7 +380,11 @@ class Attempts:
                         # A timeout of the hook's own is the hook failing, not the bound: INTERNAL_ERROR below.
                         if not deadline.expired():
                             raise
-                        self.log.warning("%s remote login cookie read or hook timed out attempt=%s", self.bank.label, attempt.process_id[:8])
+                        self.log.warning(
+                            "%s remote login cookie read or hook timed out attempt=%s",
+                            self.bank.label,
+                            attempt.process_id[:8],
+                        )
                         outcome = Failed("AUTH_ATTEMPT_EXPIRED")
                     finally:
                         attempt.completing = False

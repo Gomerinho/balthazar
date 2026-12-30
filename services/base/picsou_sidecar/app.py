@@ -47,9 +47,7 @@ def key_matches(supplied: str) -> bool:
     expected = sidecar_key()
     # Starlette exposes wire header bytes through Latin-1; recover those bytes so
     # a UTF-8 key with non-ASCII characters compares exactly as configured.
-    return bool(expected) and secrets.compare_digest(
-        supplied.encode("latin-1"), expected.encode("utf-8")
-    )
+    return bool(expected) and secrets.compare_digest(supplied.encode("latin-1"), expected.encode("utf-8"))
 
 
 def upstream_unavailable(
@@ -61,9 +59,7 @@ def upstream_unavailable(
     detail. Missing access to the bank's headers must fail closed. Only the
     backend knows whether the operation itself is safe to repeat.
     """
-    transient = isinstance(cause, httpx.ConnectError) or (
-        cause in (502, 503, 504) and has_retry_after is False
-    )
+    transient = isinstance(cause, httpx.ConnectError) or (cause in (502, 503, 504) and has_retry_after is False)
     return HTTPException(
         status_code=status_code,
         detail="UPSTREAM_UNAVAILABLE",

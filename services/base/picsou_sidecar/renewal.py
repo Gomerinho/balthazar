@@ -6,8 +6,12 @@ from fastapi import HTTPException
 from pydantic import BaseModel, ConfigDict
 
 CollectionError = Literal[
-    "UPSTREAM_UNAVAILABLE", "UPSTREAM_FORMAT_CHANGED", "PORTFOLIO_INCOMPLETE",
-    "RATE_LIMITED", "INVALID_DATA", "INTERNAL_ERROR",
+    "UPSTREAM_UNAVAILABLE",
+    "UPSTREAM_FORMAT_CHANGED",
+    "PORTFOLIO_INCOMPLETE",
+    "RATE_LIMITED",
+    "INVALID_DATA",
+    "INTERNAL_ERROR",
 ]
 
 

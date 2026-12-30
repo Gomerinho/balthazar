@@ -75,7 +75,7 @@ def lz4_block_decompress(block: bytes, size: int) -> bytes:
                     literals += extra
                     if extra != 255:
                         break
-            out += block[pos:pos + literals]
+            out += block[pos : pos + literals]
             pos += literals
             if pos >= end:
                 break
@@ -154,10 +154,17 @@ def domain_matches(domain: str, root: str) -> bool:
     return host == root or host.endswith("." + root)
 
 
-def _cookie(name: str, value: str, domain: str, path: str, expires: int, http_only: bool, secure: bool) -> dict[str, Any]:
+def _cookie(
+    name: str, value: str, domain: str, path: str, expires: int, http_only: bool, secure: bool
+) -> dict[str, Any]:
     return {
-        "name": name, "value": value, "domain": domain, "path": path or "/",
-        "expires": expires, "httpOnly": http_only, "secure": secure,
+        "name": name,
+        "value": value,
+        "domain": domain,
+        "path": path or "/",
+        "expires": expires,
+        "httpOnly": http_only,
+        "secure": secure,
     }
 
 
@@ -167,10 +174,17 @@ def session_store_cookies(session: dict[str, Any]) -> list[dict[str, Any]]:
     for raw in session.get("cookies") or []:
         if not isinstance(raw, dict) or not isinstance(raw.get("name"), str) or not isinstance(raw.get("host"), str):
             continue
-        cookies.append(_cookie(
-            raw["name"], str(raw.get("value", "")), raw["host"], str(raw.get("path") or "/"),
-            -1, bool(raw.get("httponly")), bool(raw.get("secure")),
-        ))
+        cookies.append(
+            _cookie(
+                raw["name"],
+                str(raw.get("value", "")),
+                raw["host"],
+                str(raw.get("path") or "/"),
+                -1,
+                bool(raw.get("httponly")),
+                bool(raw.get("secure")),
+            )
+        )
     return cookies
 
 

@@ -49,8 +49,7 @@ LOGIN_URL = f"{BASE_URL}/connexion"
 # only these headers is answered 403 Error 1010 ("the owner has banned your
 # browser's signature") before any application code runs.
 BROWSER_USER_AGENT = (
-    "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
-    "(KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
+    "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
 )
 # The probes and the payload reads share these. The portal serves the SPA from
 # `/`, so a read that omits Referer/Origin is not the request the app makes.
@@ -348,10 +347,7 @@ async def _wait_for_visible(page: Any, selectors: list[str], timeout_seconds: in
 
 
 LAUNCH_ARGS = ["--disable-blink-features=AutomationControlled"]
-USER_AGENT = (
-    "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
-    "(KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
-)
+USER_AGENT = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
 
 
 async def _new_browser(
@@ -385,9 +381,7 @@ async def _new_browser(
         # Fonts and media are dead weight either way.
         await context.route(
             "**/*",
-            lambda route: route.abort()
-            if route.request.resource_type in ("media", "font")
-            else route.continue_(),
+            lambda route: route.abort() if route.request.resource_type in ("media", "font") else route.continue_(),
         )
     except BaseException:
         # The caller never receives the browser, so this is the only place the
@@ -401,10 +395,13 @@ def _is_portal_url(url: str) -> bool:
     try:
         parsed = urlsplit(url)
         origin = urlsplit(BASE_URL)
-        return (parsed.scheme == "https" and parsed.hostname == origin.hostname
-                and (443 if parsed.port is None else parsed.port)
-                == (443 if origin.port is None else origin.port)
-                and not parsed.username and not parsed.password)
+        return (
+            parsed.scheme == "https"
+            and parsed.hostname == origin.hostname
+            and (443 if parsed.port is None else parsed.port) == (443 if origin.port is None else origin.port)
+            and not parsed.username
+            and not parsed.password
+        )
     except ValueError:
         return False
 
@@ -426,8 +423,7 @@ async def _new_page(context: BrowserContext) -> Page:
         count = hops.pop(previous, 0) + 1 if previous else 0
         hops[request_id] = count
         if count > 5 or not _is_portal_url(event["request"]["url"]):
-            await session.send("Fetch.failRequest", {
-                "requestId": request_id, "errorReason": "BlockedByClient"})
+            await session.send("Fetch.failRequest", {"requestId": request_id, "errorReason": "BlockedByClient"})
         else:
             await session.send("Fetch.continueRequest", {"requestId": request_id})
 
@@ -678,9 +674,7 @@ async def _read_real_estate(page: Any, code: str) -> dict[str, Any]:
             raise HTTPException(status_code=502, detail="UPSTREAM_FORMAT_CHANGED")
         _, product = await _get_json(
             page,
-            PRODUCT_PATH.format(
-                code=_segment(code), investment_type="FULL_PROPERTY", product=_segment(fund_code)
-            ),
+            PRODUCT_PATH.format(code=_segment(code), investment_type="FULL_PROPERTY", product=_segment(fund_code)),
         )
         products.append(product)
 
@@ -740,11 +734,7 @@ async def _read_portfolio(page: Any) -> dict:
         # A Life account is keyed by its contract code. The same code twice
         # would write one account from two reads.
         raise HTTPException(status_code=502, detail="UPSTREAM_FORMAT_CHANGED")
-    real_estate = (
-        await _read_real_estate(page, real_estate_code)
-        if real_estate_code is not None
-        else None
-    )
+    real_estate = await _read_real_estate(page, real_estate_code) if real_estate_code is not None else None
     totals = _active_totals(active)
     life = []
     for code in life_codes:
@@ -763,9 +753,7 @@ async def _read_portfolio(page: Any) -> dict:
         operations = await _read_operations(page, life_codes)
         for snapshot in life:
             snapshot["operations"] = operations.get(snapshot["contractCode"])
-    return PortfolioPayload.model_validate(
-        {"realEstate": real_estate, "life": life}
-    ).model_dump()
+    return PortfolioPayload.model_validate({"realEstate": real_estate, "life": life}).model_dump()
 
 
 async def _read_positions(page: Any) -> dict:

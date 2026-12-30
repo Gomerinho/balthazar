@@ -16,7 +16,14 @@ from typing import Literal
 from urllib.parse import urlencode, urlsplit
 
 from fastapi import HTTPException
-from picsou_sidecar import PendingStore, configure_logging, create_app, otp_field_detail, proxy_from_env, upstream_unavailable
+from picsou_sidecar import (
+    PendingStore,
+    configure_logging,
+    create_app,
+    otp_field_detail,
+    proxy_from_env,
+    upstream_unavailable,
+)
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from playwright.async_api import (
     Browser,
@@ -50,6 +57,7 @@ RESOURCE_CLOSE_TIMEOUT_SECONDS = 5
 PORTFOLIO_ONBOARDING_COOKIE = "portfolio_onboarding_20260316"
 MONEY_ABSOLUTE_TOLERANCE = Decimal("0.05")
 MONEY_RELATIVE_TOLERANCE = Decimal("0.001")
+
 
 class InitiateRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -220,22 +228,14 @@ class ModernPortfolioCollector:
                     if isinstance(account, dict) and account.get("id")
                 }
                 account_ids = set(self.accounts)
-                self.balances = {
-                    key: value for key, value in self.balances.items()
-                    if key in account_ids
-                }
-                self.positions = {
-                    key: value for key, value in self.positions.items()
-                    if key in account_ids
-                }
+                self.balances = {key: value for key, value in self.balances.items() if key in account_ids}
+                self.positions = {key: value for key, value in self.positions.items() if key in account_ids}
             elif event in ("balance.snapshot", "balance.update"):
                 portfolio_id = data.get("portfolio")
                 if portfolio_id:
                     key = str(portfolio_id)
                     self.balances[key] = (
-                        data
-                        if event == "balance.snapshot"
-                        else _merge_event(self.balances.get(key, {}), data)
+                        data if event == "balance.snapshot" else _merge_event(self.balances.get(key, {}), data)
                     )
             elif event in ("position.snapshot", "position.update"):
                 portfolio_id = data.get("portfolio")
@@ -244,9 +244,7 @@ class ModernPortfolioCollector:
                     account_positions = self.positions.setdefault(str(portfolio_id), {})
                     key = str(position_key)
                     account_positions[key] = (
-                        data
-                        if event == "position.snapshot"
-                        else _merge_event(account_positions.get(key, {}), data)
+                        data if event == "position.snapshot" else _merge_event(account_positions.get(key, {}), data)
                     )
             elif event == "position.destroy":
                 portfolio_id = data.get("portfolio")
@@ -262,8 +260,7 @@ class ModernPortfolioCollector:
         for account_id, account in self.accounts.items():
             account_type = str(account.get("type") or "").upper()
             classification = " ".join(
-                str(account.get(field) or "")
-                for field in ("label", "name", "mode", "kind", "category")
+                str(account.get(field) or "") for field in ("label", "name", "mode", "kind", "category")
             ).upper()
             if any(marker in classification for marker in ("FICTIF", "DEMO", "SIMULATION", "VIRTUEL")):
                 continue
@@ -296,11 +293,7 @@ class ModernPortfolioCollector:
                 "portfolio valuation",
             )
             total_raw = _raw_number(balance.get("total"), "current", "number")
-            total = (
-                decimal_value(total_raw, "account total")
-                if total_raw is not None
-                else cash + portfolio_value
-            )
+            total = decimal_value(total_raw, "account total") if total_raw is not None else cash + portfolio_value
             if not _money_close(total, cash + portfolio_value):
                 raise PortfolioFormatError("Account total does not match cash and portfolio valuation")
 
@@ -334,11 +327,7 @@ class ModernPortfolioCollector:
                 )
                 if current_price is not None and quote_currency is None:
                     current_price = None
-                if (
-                    current_value_eur is None
-                    and current_price is not None
-                    and quote_currency == "EUR"
-                ):
+                if current_value_eur is None and current_price is not None and quote_currency == "EUR":
                     current_value_eur = quantity * current_price
                 if current_value_eur is None:
                     # A foreign-currency position cannot be reconciled safely from
@@ -360,24 +349,22 @@ class ModernPortfolioCollector:
                     buying_price_eur = (current_value_eur - pnl_eur) / quantity
                 isin = str(share.get("isin") or "").strip() or None
                 symbol = str(
-                    share.get("ticker")
-                    or (share.get("sinara") or {}).get("symbol")
-                    or isin
-                    or share.get("name")
-                    or ""
+                    share.get("ticker") or (share.get("sinara") or {}).get("symbol") or isin or share.get("name") or ""
                 ).strip()
                 label = str(share.get("name") or symbol).strip()
-                positions.append({
-                    "isin": isin,
-                    "symbol": symbol,
-                    "label": label,
-                    "quantity": str(quantity),
-                    "buyingPriceEur": str(buying_price_eur) if buying_price_eur is not None else None,
-                    "currentPrice": str(current_price) if current_price is not None else None,
-                    "quoteCurrency": quote_currency,
-                    "currentValueEur": str(current_value_eur),
-                    "pnlEur": str(pnl_eur) if pnl_eur is not None else None,
-                })
+                positions.append(
+                    {
+                        "isin": isin,
+                        "symbol": symbol,
+                        "label": label,
+                        "quantity": str(quantity),
+                        "buyingPriceEur": str(buying_price_eur) if buying_price_eur is not None else None,
+                        "currentPrice": str(current_price) if current_price is not None else None,
+                        "quoteCurrency": quote_currency,
+                        "currentValueEur": str(current_value_eur),
+                        "pnlEur": str(pnl_eur) if pnl_eur is not None else None,
+                    }
+                )
 
             valued_positions = sum(
                 (decimal_value(position["currentValueEur"], "position EUR valuation") for position in positions),
@@ -391,15 +378,17 @@ class ModernPortfolioCollector:
 
             raw_type = str(account.get("type") or "").upper()
             account_type = "PEA" if "PEA" in raw_type else "COMPTE_TITRES"
-            result.append({
-                "externalId": account_id,
-                "name": str(account.get("label") or f"Bourse Direct {account_type}"),
-                "type": account_type,
-                "balanceEur": str(total),
-                "cashBalance": str(cash),
-                "positions": positions,
-                "snapshotComplete": True,
-            })
+            result.append(
+                {
+                    "externalId": account_id,
+                    "name": str(account.get("label") or f"Bourse Direct {account_type}"),
+                    "type": account_type,
+                    "balanceEur": str(total),
+                    "cashBalance": str(cash),
+                    "positions": positions,
+                    "snapshotComplete": True,
+                }
+            )
         self.incomplete_reason = "complete"
         return result
 
@@ -412,14 +401,18 @@ class ModernPortfolioCollector:
 
 
 async def _mark_portfolio_onboarding_complete(context: BrowserContext) -> None:
-    await context.add_cookies([{
-        "name": PORTFOLIO_ONBOARDING_COOKIE,
-        "value": "ok",
-        "domain": ".boursedirect.fr",
-        "path": "/",
-        "secure": True,
-        "sameSite": "Lax",
-    }])
+    await context.add_cookies(
+        [
+            {
+                "name": PORTFOLIO_ONBOARDING_COOKIE,
+                "value": "ok",
+                "domain": ".boursedirect.fr",
+                "path": "/",
+                "secure": True,
+                "sameSite": "Lax",
+            }
+        ]
+    )
 
 
 async def _portfolio_link(page: Page) -> tuple[str | None, list[str]]:
@@ -443,9 +436,17 @@ async def _portfolio_link(page: Page) -> tuple[str | None, list[str]]:
         if hostname != "boursedirect.fr" and not hostname.endswith(".boursedirect.fr"):
             continue
         path = parsed.path.lower()
-        if any(fragment in path for fragment in (
-            "ouvrir-un-compte", "inscription", "register", "fictif", "simulation", "demo",
-        )):
+        if any(
+            fragment in path
+            for fragment in (
+                "ouvrir-un-compte",
+                "inscription",
+                "register",
+                "fictif",
+                "simulation",
+                "demo",
+            )
+        ):
             continue
         score = 0
         if path == "/fr/page/portefeuille-tr":
@@ -479,8 +480,7 @@ async def _click_portfolio_link(page: Page, portfolio_link: str) -> Page:
     has_onclick = bool(await selected.get_attribute("onclick", timeout=2_000))
     initially_visible = await selected.is_visible()
     log.info(
-        "Bourse Direct portfolio navigation click "
-        "(path=%s; target=%s; onclick=%s; visible=%s)",
+        "Bourse Direct portfolio navigation click (path=%s; target=%s; onclick=%s; visible=%s)",
         _safe_observed_path(portfolio_link) or "/<redacted>",
         target,
         has_onclick,
@@ -564,11 +564,7 @@ async def _open_portfolio_from_account_menu(page: Page) -> tuple[Page, bool]:
             log.info("Bourse Direct account navigation click (label=Portefeuille temps réel)")
             await selected.click(timeout=15_000, no_wait_after=True)
             await asyncio.sleep(1)
-            new_pages = [
-                candidate
-                for candidate in page.context.pages
-                if candidate not in pages_before_realtime
-            ]
+            new_pages = [candidate for candidate in page.context.pages if candidate not in pages_before_realtime]
             selected_page = new_pages[-1] if new_pages else link_page
             log.info(
                 "Bourse Direct account navigation completed (path=%s)",
@@ -577,9 +573,7 @@ async def _open_portfolio_from_account_menu(page: Page) -> tuple[Page, bool]:
             return selected_page, True
         await asyncio.sleep(0.25)
 
-    new_pages = [
-        candidate for candidate in page.context.pages if candidate not in pages_before
-    ]
+    new_pages = [candidate for candidate in page.context.pages if candidate not in pages_before]
     return (new_pages[-1] if new_pages else owner_page), False
 
 
@@ -604,9 +598,8 @@ def _safe_observed_path(raw_url: str) -> str | None:
         "portefeuilles",
     }
     for segment in parsed.path.split("/"):
-        if (
-            (previous.lower() in identifier_parents and segment)
-            or (len(segment) >= 4 and any(character.isdigit() for character in segment))
+        if (previous.lower() in identifier_parents and segment) or (
+            len(segment) >= 4 and any(character.isdigit() for character in segment)
         ):
             segments.append("<id>")
         else:
@@ -620,9 +613,7 @@ async def _observed_portfolio_paths(page: Page) -> list[str]:
     for candidate_page in page.context.pages:
         for frame in candidate_page.frames:
             try:
-                urls = await frame.evaluate(
-                    "performance.getEntriesByType('resource').map(entry => entry.name)"
-                )
+                urls = await frame.evaluate("performance.getEntriesByType('resource').map(entry => entry.name)")
                 for raw_url in urls:
                     safe_path = _safe_observed_path(raw_url)
                     if safe_path:
@@ -674,8 +665,7 @@ async def _portfolio_accounts(
             raise HTTPException(status_code=502, detail="INVALID_DATA") from exc
         if modern_accounts is not None:
             log.info(
-                "Bourse Direct modern portfolio received "
-                "(accounts=%d; positions=%d)",
+                "Bourse Direct modern portfolio received (accounts=%d; positions=%d)",
                 len(modern_accounts),
                 sum(len(account["positions"]) for account in modern_accounts),
             )
@@ -697,11 +687,7 @@ async def _portfolio_accounts(
                     )
                     for select in selects:
                         identity = f"{select['id']} {select['name']}".lower()
-                        if not (
-                            select["id"].lower() == "nc"
-                            or select["name"].lower() == "nc"
-                            or "compte" in identity
-                        ):
+                        if not (select["id"].lower() == "nc" or select["name"].lower() == "nc" or "compte" in identity):
                             continue
                         accounts: list[dict[str, str]] = []
                         for option in select["options"][:MAX_ACCOUNTS]:
@@ -711,8 +697,7 @@ async def _portfolio_accounts(
                                 accounts.append({"id": value, "name": label})
                         if accounts:
                             log.info(
-                                "Bourse Direct account selector discovered "
-                                "(id=%s; name=%s; accounts=%d)",
+                                "Bourse Direct account selector discovered (id=%s; name=%s; accounts=%d)",
                                 select["id"] or "-",
                                 select["name"] or "-",
                                 len(accounts),
@@ -739,14 +724,11 @@ async def _portfolio_accounts(
                     "({id: select.id || '-', name: select.name || '-'}))",
                 )
                 for select in selects:
-                    select_names.add(
-                        f"id={select['id']},name={select['name']}"
-                    )
+                    select_names.add(f"id={select['id']},name={select['name']}")
             except PlaywrightError:
                 continue
     log.warning(
-        "Bourse Direct account selector not found after portfolio load "
-        "(%d frames; paths=%s; selects=%s)",
+        "Bourse Direct account selector not found after portfolio load (%d frames; paths=%s; selects=%s)",
         frame_count,
         sorted(frame_paths),
         sorted(select_names),
@@ -758,8 +740,7 @@ async def _portfolio_accounts(
         log.warning("Bourse Direct observed portfolio network paths=%s", observed_paths)
     modern_counts = modern.counts()
     log.warning(
-        "Bourse Direct modern portfolio incomplete "
-        "(socket=%s; accounts=%d; balances=%d; positions=%d; reason=%s)",
+        "Bourse Direct modern portfolio incomplete (socket=%s; accounts=%d; balances=%d; positions=%d; reason=%s)",
         modern.socket_seen,
         modern_counts[0],
         modern_counts[1],
@@ -819,9 +800,7 @@ async def _first_visible(page: Page, selectors: list[str]):
 
 async def _otp_visible(page: Page) -> bool:
     try:
-        return await page.locator(
-            '.code-input.react-code-input input, input[data-id]'
-        ).first.is_visible()
+        return await page.locator(".code-input.react-code-input input, input[data-id]").first.is_visible()
     except PlaywrightError:
         return False
 
@@ -885,32 +864,47 @@ async def initiate(req: InitiateRequest) -> dict:
         context = await browser.new_context(locale="fr-FR")
         await context.route(
             "**/*",
-            lambda route: route.abort()
-            if route.request.resource_type in ("image", "media", "font")
-            else route.continue_(),
+            lambda route: (
+                route.abort() if route.request.resource_type in ("image", "media", "font") else route.continue_()
+            ),
         )
         page = await context.new_page()
         await page.goto(LOGIN_URL, wait_until="domcontentloaded", timeout=30_000)
 
-        consent = await _first_visible(page, [
-            'button:has-text("Accepter tous les cookies")',
-            '#didomi-notice-agree-button',
-        ])
+        consent = await _first_visible(
+            page,
+            [
+                'button:has-text("Accepter tous les cookies")',
+                "#didomi-notice-agree-button",
+            ],
+        )
         if consent:
             await consent.click()
 
-        login = await _first_visible(page, [
-            '[data-testid="input-username"]', '#bd_auth_login_type_login',
-            'input[placeholder="Identifiant"]',
-        ])
-        password = await _first_visible(page, [
-            '[data-testid="input-password"]', '#bd_auth_login_type_password',
-            'input[type="password"]',
-        ])
-        submit = await _first_visible(page, [
-            '[data-testid="button-submit"]', '#bd_auth_login_type_submit',
-            'button[type="submit"]',
-        ])
+        login = await _first_visible(
+            page,
+            [
+                '[data-testid="input-username"]',
+                "#bd_auth_login_type_login",
+                'input[placeholder="Identifiant"]',
+            ],
+        )
+        password = await _first_visible(
+            page,
+            [
+                '[data-testid="input-password"]',
+                "#bd_auth_login_type_password",
+                'input[type="password"]',
+            ],
+        )
+        submit = await _first_visible(
+            page,
+            [
+                '[data-testid="button-submit"]',
+                "#bd_auth_login_type_submit",
+                'button[type="submit"]',
+            ],
+        )
         if not login or not password or not submit:
             raise HTTPException(status_code=502, detail="UPSTREAM_FORMAT_CHANGED")
 
@@ -918,13 +912,19 @@ async def initiate(req: InitiateRequest) -> dict:
         await password.fill(req.password)
         await submit.click()
 
-        otp = page.locator('.code-input.react-code-input input, input[data-id]').first
+        otp = page.locator(".code-input.react-code-input input, input[data-id]").first
         try:
             await otp.wait_for(state="visible", timeout=15_000)
-            await _pending.put_or_raise(process_id, {
-                "playwright": pw, "browser": browser, "context": context,
-                "page": page, "created_at": time.time(),
-            })
+            await _pending.put_or_raise(
+                process_id,
+                {
+                    "playwright": pw,
+                    "browser": browser,
+                    "context": context,
+                    "page": page,
+                    "created_at": time.time(),
+                },
+            )
             return {"processId": process_id, "mfaRequired": True, "mfaType": "OTP", "sessionState": None}
         except PlaywrightTimeoutError:
             if "login" in page.url:
@@ -952,22 +952,30 @@ async def complete(req: CompleteRequest) -> dict:
         raise HTTPException(status_code=410, detail="AUTH_ATTEMPT_EXPIRED")
     page: Page = state["page"]
     try:
-        inputs = page.locator('.code-input.react-code-input input, input[data-id]')
+        inputs = page.locator(".code-input.react-code-input input, input[data-id]")
         if await inputs.count() < 6:
             raise HTTPException(status_code=502, detail="UPSTREAM_FORMAT_CHANGED")
         for index, digit in enumerate(req.code):
             await inputs.nth(index).fill(digit)
 
-        distrust = await _first_visible(page, [
-            '#distrusted', 'input[value="distrusted"]',
-            'label:has-text("Non") input',
-        ])
+        distrust = await _first_visible(
+            page,
+            [
+                "#distrusted",
+                'input[value="distrusted"]',
+                'label:has-text("Non") input',
+            ],
+        )
         if distrust:
             await distrust.check()
-        submit = await _first_visible(page, [
-            'button:has-text("Continuer")', 'button:has-text("Confirmer")',
-            'button[type="submit"]',
-        ])
+        submit = await _first_visible(
+            page,
+            [
+                'button:has-text("Continuer")',
+                'button:has-text("Confirmer")',
+                'button[type="submit"]',
+            ],
+        )
         if submit:
             await submit.click()
         session_state = await _wait_for_session_state(state["context"], page)
@@ -1026,9 +1034,7 @@ async def accounts(req: AccountsRequest) -> list[AccountPayload]:
                     error.detail,
                 )
                 raise error
-            parsed = parse_portfolio(
-                await response.text(), index, account["id"], account["name"]
-            )
+            parsed = parse_portfolio(await response.text(), index, account["id"], account["name"])
             if parsed:
                 return parsed
             raise HTTPException(
@@ -1036,10 +1042,9 @@ async def accounts(req: AccountsRequest) -> list[AccountPayload]:
                 detail="PORTFOLIO_INCOMPLETE",
             )
 
-        result = await asyncio.gather(*(
-            fetch_account(index, account)
-            for index, account in enumerate(account_options, start=1)
-        ))
+        result = await asyncio.gather(
+            *(fetch_account(index, account) for index, account in enumerate(account_options, start=1))
+        )
         if not result:
             raise HTTPException(status_code=502, detail="PORTFOLIO_INCOMPLETE")
         return [AccountPayload.model_validate(account) for account in result]

@@ -82,9 +82,7 @@ def parse_per_detail(payload: Any, *, currency: str = "EUR", undated_prices_ok: 
 
     root = _object(payload, "payload")
     contract = _object(_required(root, "detailContratVie", "payload"), "detailContratVie")
-    valuation = _object(
-        _required(contract, "valorisation", "detailContratVie"), "detailContratVie.valorisation"
-    )
+    valuation = _object(_required(contract, "valorisation", "detailContratVie"), "detailContratVie.valorisation")
     summary = _object(
         _required(valuation, "globalInvestCalcRest", "valorisation"),
         "valorisation.globalInvestCalcRest",
@@ -171,9 +169,7 @@ def parse_per_detail(payload: Any, *, currency: str = "EUR", undated_prices_ok: 
         )
 
     if "globalAmountUnitesCompte" in summary:
-        reported_uc_total = _decimal(
-            summary["globalAmountUnitesCompte"], "globalAmountUnitesCompte", nonnegative=True
-        )
+        reported_uc_total = _decimal(summary["globalAmountUnitesCompte"], "globalAmountUnitesCompte", nonnegative=True)
         if abs(reported_uc_total - uc_total) > _TOLERANCE:
             _fail("globalAmountUnitesCompte", "UC lines do not reconcile")
     if abs(balance - euro_balance - uc_total) > _TOLERANCE:

@@ -119,7 +119,10 @@ SITE = Site(
             overrides=(
                 ("client_id", "873a10ce-67a7-4917-ab31-e5a482617303"),
                 ("scope", ""),
-                ("redirect_uri", "https://www.banquepopulaire.fr/gestion-client/credit-immobilier/postMessage/index.html"),
+                (
+                    "redirect_uri",
+                    "https://www.banquepopulaire.fr/gestion-client/credit-immobilier/postMessage/index.html",
+                ),
             ),
             drop=("claims",),
         ),
@@ -139,7 +142,10 @@ SITE = Site(
             overrides=(
                 ("client_id", "dcd51401-debb-47e4-ad8d-12a72e529f08"),
                 ("scope", ""),
-                ("redirect_uri", "https://www.espace-assurances-de-personnes.banquepopulaire.fr/postMessage/index.html"),
+                (
+                    "redirect_uri",
+                    "https://www.espace-assurances-de-personnes.banquepopulaire.fr/postMessage/index.html",
+                ),
             ),
             drop=("claims",),
         ),

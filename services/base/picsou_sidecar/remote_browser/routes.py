@@ -10,8 +10,15 @@ from picsou_sidecar import KEY_HEADER, key_matches
 
 from .attempts import Attempts
 from .models import (
-    CancelResponse, ForgetRequest, ReconcileRequest, ReconcileResponse, StartRequest, StartResponse,
-    StatusResponse, Viewport, clamp_viewport,
+    CancelResponse,
+    ForgetRequest,
+    ReconcileRequest,
+    ReconcileResponse,
+    StartRequest,
+    StartResponse,
+    StatusResponse,
+    Viewport,
+    clamp_viewport,
 )
 
 PROXY_CHUNK_BYTES = 65536
@@ -40,8 +47,7 @@ async def _pump_from_vnc(websocket: WebSocket, reader: asyncio.StreamReader) -> 
 
 
 def make_router(attempts: Attempts) -> APIRouter:
-    """`/remote/{start,status,cancel,forget,reconcile}` and the websocket `/remote/view`, bound to `attempts`.
-    """
+    """`/remote/{start,status,cancel,forget,reconcile}` and the websocket `/remote/view`, bound to `attempts`."""
     router = APIRouter(prefix="/remote")
 
     @router.post("/start", response_model=StartResponse)
@@ -78,8 +84,7 @@ def make_router(attempts: Attempts) -> APIRouter:
             await websocket.close(code=WS_POLICY_VIOLATION)
             return
         attempt = attempts.items.get(process_id)
-        if (attempt is None or not attempt.live
-                or attempt.display is None or not attempt.display.alive()):
+        if attempt is None or not attempt.live or attempt.display is None or not attempt.display.alive():
             await websocket.close(code=WS_POLICY_VIOLATION)
             return
         try:

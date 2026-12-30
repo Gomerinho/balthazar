@@ -69,7 +69,7 @@ KEY_SELECTOR = ".keyboard-button"
 # modal titled "Identifiant ou mot de passe erroné" (Réessayer / Annuler) over the
 # keypad page. Matched on that wording only, never a generic dialog.
 ERROR_SELECTOR = '.alert-danger, .error-message, :text-matches("mot de passe erron", "i")'
-SECURPASS_SELECTOR = 'text=/S[ée]cur.?Pass/i'
+SECURPASS_SELECTOR = "text=/S[ée]cur.?Pass/i"
 # Observed live on Banque Populaire 2026-11-05, before the identifier field: a
 # `neo-select-simple` "Sélectionnez votre établissement bancaire" whose trigger is a
 # combobox button (`#neo-input-2` that day: never matched by its numbered id) and
@@ -190,9 +190,7 @@ async def _dispose(session: _Session) -> None:
         if resource is None:
             continue
         try:
-            await asyncio.wait_for(
-                getattr(resource, method)(), timeout=RESOURCE_CLOSE_TIMEOUT_SECONDS
-            )
+            await asyncio.wait_for(getattr(resource, method)(), timeout=RESOURCE_CLOSE_TIMEOUT_SECONDS)
         except asyncio.CancelledError as exc:
             cancelled = exc
         except Exception as exc:
@@ -211,9 +209,7 @@ def _ttl_of(session: _Session) -> int:
 
 async def cleanup_expired() -> None:
     now = time.monotonic()
-    expired = [
-        pid for pid, session in _pending.items() if session.created_at < now - _ttl_of(session)
-    ]
+    expired = [pid for pid, session in _pending.items() if session.created_at < now - _ttl_of(session)]
     for pid in expired:
         # One at a time: a session leaves the store only when it is about to be
         # disposed, so a cancellation never strands several popped sessions (their
@@ -230,21 +226,14 @@ async def cleanup_expired() -> None:
 
 
 async def close_all() -> None:
-    sessions = list({
-        id(session): session
-        for session in (*_pending.values(), *_keypad_inflight.values())
-    }.values())
+    sessions = list({id(session): session for session in (*_pending.values(), *_keypad_inflight.values())}.values())
     for session in sessions:
         session.shutdown_requested = True
     _pending.clear()
 
     # The keypad task owns its browser while it is interacting with the page.
     # Wait for it to finish before disposal; on success it must not republish.
-    tasks = [
-        task
-        for process_id in _keypad_inflight
-        if (task := _keypad_tasks.get(process_id)) is not None
-    ]
+    tasks = [task for process_id in _keypad_inflight if (task := _keypad_tasks.get(process_id)) is not None]
     if tasks:
         await asyncio.gather(*tasks, return_exceptions=True)
     for session in sessions:
@@ -380,9 +369,7 @@ def _log_failure(
     )
 
 
-def _to_login_error(
-    exc: Exception, *, snapshot: tuple[str, str, str, int] | None = None
-) -> LoginError:
+def _to_login_error(exc: Exception, *, snapshot: tuple[str, str, str, int] | None = None) -> LoginError:
     """Map an internal failure to a coded error. Nothing of `exc` is kept."""
     if isinstance(exc, LoginError):
         if exc.status >= 500:
@@ -418,7 +405,7 @@ def _route_guard(site: Site, session: _Session | None = None):
 
 def _ws_as_https(url: str) -> str:
     """`wss://host/...` -> `https://host/...` so the HTTPS allow-list applies; else unchanged."""
-    return "https://" + url[len("wss://"):] if url.startswith("wss://") else url
+    return "https://" + url[len("wss://") :] if url.startswith("wss://") else url
 
 
 def _websocket_guard(site: Site, session: _Session | None = None):
@@ -490,13 +477,9 @@ async def initiate(site: Site, customer_id: str, *, region: str | None = None) -
         # the slot released below, so no half-open login is left behind.
         async with asyncio.timeout(INITIATE_DEADLINE_SECONDS):
             session.playwright = await _playwright_factory().start()
-            session.browser = await session.playwright.chromium.launch(
-                headless=True, args=LAUNCH_ARGS
-            )
+            session.browser = await session.playwright.chromium.launch(headless=True, args=LAUNCH_ARGS)
             # No service worker (it could answer requests behind the route guard).
-            session.context = await session.browser.new_context(
-                locale="fr-FR", service_workers="block"
-            )
+            session.context = await session.browser.new_context(locale="fr-FR", service_workers="block")
             await session.context.route("**/*", _route_guard(site, session))
             await session.context.route_web_socket("**/*", _websocket_guard(site, session))
             session.page = await session.context.new_page()
@@ -529,9 +512,7 @@ async def initiate(site: Site, customer_id: str, *, region: str | None = None) -
 
 async def _open_identifier_page(site: Site, page: Any) -> None:
     try:
-        await page.goto(
-            site.login_url, wait_until="domcontentloaded", timeout=STEP_TIMEOUT_SECONDS * 1000
-        )
+        await page.goto(site.login_url, wait_until="domcontentloaded", timeout=STEP_TIMEOUT_SECONDS * 1000)
     except PlaywrightTimeoutError:
         raise LoginError(502, "UPSTREAM_UNAVAILABLE", cause="timeout") from None
 
@@ -623,9 +604,7 @@ async def _matching_options(options: Any, label: str, timeout_ms: float) -> tupl
         await asyncio.sleep(POLL_INTERVAL_SECONDS)
 
 
-async def _select_region(
-    site: Site, page: Any, label: str, *, session: _Session | None = None
-) -> None:
+async def _select_region(site: Site, page: Any, label: str, *, session: _Session | None = None) -> None:
     """Pick the establishment whose option text is `label` (Unicode form and spacing aside), then check it took.
 
     A missing picker, no option or several with that exact text, or a picker that
@@ -650,9 +629,7 @@ async def _select_region(
         log.warning("Region option not found (options=%d, matching=%d)", count, len(matches))
         raise LoginError(502, "UPSTREAM_FORMAT_CHANGED", cause="option_missing")
     _set_stage(session, "region_select")
-    await _click_past_banner(
-        site, page, options.nth(matches[0]), timeout_ms, session=session, stage="region_select"
-    )
+    await _click_past_banner(site, page, options.nth(matches[0]), timeout_ms, session=session, stage="region_select")
 
     _set_stage(session, "region_confirm")
     deadline = time.monotonic() + STEP_TIMEOUT_SECONDS
@@ -663,9 +640,7 @@ async def _select_region(
         await asyncio.sleep(POLL_INTERVAL_SECONDS)
 
 
-async def _submit_identifier(
-    page: Any, customer_id: str, *, session: _Session | None = None
-) -> None:
+async def _submit_identifier(page: Any, customer_id: str, *, session: _Session | None = None) -> None:
     timeout_ms = STEP_TIMEOUT_SECONDS * 1000
     _set_stage(session, "identifier_fill")
     await page.fill(IDENTIFIER_INPUT, customer_id, timeout=timeout_ms)
@@ -717,14 +692,10 @@ async def _read_pad(page: Any) -> tuple[list[str], list[str]]:
     return images, digests
 
 
-def _log_keypad_refusal(
-    keys_read: int, with_image: int, digests: list[str], expected: list[str] | None = None
-) -> None:
+def _log_keypad_refusal(keys_read: int, with_image: int, digests: list[str], expected: list[str] | None = None) -> None:
     """Why the pad was refused, as counts only. A digest or a CSS value never goes in a log."""
     matching = (
-        sum(1 for current, pinned in zip(digests, expected) if current == pinned)
-        if expected is not None
-        else None
+        sum(1 for current, pinned in zip(digests, expected) if current == pinned) if expected is not None else None
     )
     log.warning(
         "Keypad refused (keys=%d, with_image=%d, distinct=%d%s)",
@@ -820,9 +791,7 @@ async def _click_positions(page: Any, positions: list[int], pinned: list[str]) -
         # image, one key losing its image) stops here, with no further click.
         _, digests = await _read_pad(page)
         if digests != pinned:
-            _log_keypad_refusal(
-                keypad_table.KEY_COUNT, keypad_table.KEY_COUNT, digests, pinned
-            )
+            _log_keypad_refusal(keypad_table.KEY_COUNT, keypad_table.KEY_COUNT, digests, pinned)
             raise keypad_table.KeypadChanged()
         await keys.nth(position).click(timeout=STEP_TIMEOUT_SECONDS * 1000)
 
@@ -903,9 +872,7 @@ async def _wait_for_authorize(session: _Session, deadline_at: float) -> str:
 async def _collect_session_state(session: _Session, deadline_at: float) -> str:
     authorize_url = await _wait_for_authorize(session, deadline_at)
     session.stage = "session_state"
-    pairs = urllib.parse.parse_qsl(
-        urllib.parse.urlsplit(authorize_url).query, keep_blank_values=True
-    )
+    pairs = urllib.parse.parse_qsl(urllib.parse.urlsplit(authorize_url).query, keep_blank_values=True)
     params: dict[str, str] = {}
     for key, value in pairs:
         if key not in DROPPED_AUTHORIZE_PARAMS:

@@ -21,7 +21,14 @@ from typing import Any
 from typing import Literal
 
 from fastapi import HTTPException
-from picsou_sidecar import PendingStore, configure_logging, create_app, otp_field_detail, proxy_from_env, upstream_unavailable
+from picsou_sidecar import (
+    PendingStore,
+    configure_logging,
+    create_app,
+    otp_field_detail,
+    proxy_from_env,
+    upstream_unavailable,
+)
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from playwright.async_api import (
     Browser,
@@ -248,12 +255,12 @@ async def _first_visible(page: Page, selectors: list[str]):
 
 
 CONSENT_SELECTORS = [
-    '#popin_tc_privacy_button_2',
+    "#popin_tc_privacy_button_2",
     'button:has-text("Tout accepter")',
-    '#popin_tc_privacy_button_3',
+    "#popin_tc_privacy_button_3",
     'button:has-text("Continuer sans accepter")',
 ]
-CONSENT_OVERLAY = '#privacy-overlay'
+CONSENT_OVERLAY = "#privacy-overlay"
 
 
 async def _wait_for_visible(page: Page, selectors: list[str], timeout_seconds: int):
@@ -289,9 +296,7 @@ async def _dismiss_consent(page: Page) -> None:
 
 async def _captcha_solution_length(page: Page) -> int:
     try:
-        return await page.evaluate(
-            "() => (document.querySelector('input[name=captcha]')?.value || '').length"
-        )
+        return await page.evaluate("() => (document.querySelector('input[name=captcha]')?.value || '').length")
     except PlaywrightError:
         return 0
 
@@ -333,8 +338,7 @@ async def _type_into(page: Page, selectors: list[str], value: str) -> bool:
 
 async def _otp_inputs(page: Page):
     locator = page.locator(
-        'input[autocomplete="one-time-code"], '
-        '.code-input input, input[name*="otp" i], input[maxlength="1"]'
+        'input[autocomplete="one-time-code"], .code-input input, input[name*="otp" i], input[maxlength="1"]'
     )
     try:
         if await locator.first.is_visible(timeout=800):
@@ -345,12 +349,15 @@ async def _otp_inputs(page: Page):
 
 
 async def _app_validation_visible(page: Page) -> bool:
-    prompt = await _first_visible(page, [
-        'text=/notification/i',
-        'text=/Mon Épargne/i',
-        'text=/application mobile/i',
-        'text=/valider.*application/i',
-    ])
+    prompt = await _first_visible(
+        page,
+        [
+            "text=/notification/i",
+            "text=/Mon Épargne/i",
+            "text=/application mobile/i",
+            "text=/valider.*application/i",
+        ],
+    )
     return prompt is not None
 
 
@@ -392,10 +399,7 @@ async def _capture_session(
 # These two settings are cheap insurance against Amundi's other bot heuristics,
 # and match the configuration the login flow was verified under.
 LAUNCH_ARGS = ["--disable-blink-features=AutomationControlled"]
-USER_AGENT = (
-    "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
-    "(KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
-)
+USER_AGENT = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
 
 
 async def _new_browser(
@@ -419,9 +423,7 @@ async def _new_browser(
     # weight either way.
     await context.route(
         "**/*",
-        lambda route: route.abort()
-        if route.request.resource_type in ("media", "font")
-        else route.continue_(),
+        lambda route: route.abort() if route.request.resource_type in ("media", "font") else route.continue_(),
     )
     collector = TokenCollector()
     collector.attach(context)
@@ -443,7 +445,7 @@ async def initiate(req: InitiateRequest) -> dict:
 
         # Angular paints the form a beat after domcontentloaded, and the consent
         # overlay lands after that; both have to settle before anything is typed.
-        if await _wait_for_visible(page, ['#identifiant'], LOGIN_FORM_TIMEOUT_SECONDS) is None:
+        if await _wait_for_visible(page, ["#identifiant"], LOGIN_FORM_TIMEOUT_SECONDS) is None:
             raise HTTPException(status_code=502, detail="UPSTREAM_FORMAT_CHANGED")
         await _dismiss_consent(page)
 
@@ -453,17 +455,21 @@ async def initiate(req: InitiateRequest) -> dict:
         # field must surface as UPSTREAM_FORMAT_CHANGED rather than as a
         # wrong-credentials accusation. The `name` attributes carry a per-load
         # UUID suffix, so only the ids are usable.
-        typed = await _type_into(page, ['#identifiant', 'input[inputmode="numeric"]'], req.login)
-        next_button = await _first_visible(page, [
-            'button[type="submit"]:has-text("Suivant")', 'button:has-text("Suivant")',
-        ])
+        typed = await _type_into(page, ["#identifiant", 'input[inputmode="numeric"]'], req.login)
+        next_button = await _first_visible(
+            page,
+            [
+                'button[type="submit"]:has-text("Suivant")',
+                'button:has-text("Suivant")',
+            ],
+        )
         if not typed or not next_button:
             raise HTTPException(status_code=502, detail="UPSTREAM_FORMAT_CHANGED")
         await next_button.click()
 
         password_field = None
         for _ in range(PASSWORD_STEP_TIMEOUT_SECONDS * 4):
-            password_field = await _first_visible(page, ['#password', 'input[type="password"]'])
+            password_field = await _first_visible(page, ["#password", 'input[type="password"]'])
             if password_field is not None:
                 break
             await asyncio.sleep(0.25)
@@ -472,15 +478,20 @@ async def initiate(req: InitiateRequest) -> dict:
             # password is ever asked for.
             raise HTTPException(status_code=401, detail="INVALID_CREDENTIALS")
 
-        if not await _type_into(page, ['#password', 'input[type="password"]'], req.password):
+        if not await _type_into(page, ["#password", 'input[type="password"]'], req.password):
             raise HTTPException(status_code=502, detail="UPSTREAM_FORMAT_CHANGED")
 
         if not await _wait_for_captcha_solution(page, CAPTCHA_SOLUTION_TIMEOUT_SECONDS):
             raise HTTPException(status_code=403, detail="CAPTCHA_BLOCKED")
 
-        submit = await _wait_until_enabled(page, [
-            'button[type="submit"]:has-text("Connexion")', 'button:has-text("Connexion")',
-        ], SUBMIT_ENABLED_TIMEOUT_SECONDS)
+        submit = await _wait_until_enabled(
+            page,
+            [
+                'button[type="submit"]:has-text("Connexion")',
+                'button:has-text("Connexion")',
+            ],
+            SUBMIT_ENABLED_TIMEOUT_SECONDS,
+        )
         if submit is None:
             raise HTTPException(status_code=502, detail="UPSTREAM_FORMAT_CHANGED")
         await submit.click()
@@ -498,11 +509,18 @@ async def initiate(req: InitiateRequest) -> dict:
             await asyncio.sleep(0.25)
 
         if mfa_type is not None:
-            await _pending.put_or_raise(process_id, {
-                "playwright": pw, "browser": browser, "context": context,
-                "page": page, "collector": collector, "mfaType": mfa_type,
-                "created_at": time.time(),
-            })
+            await _pending.put_or_raise(
+                process_id,
+                {
+                    "playwright": pw,
+                    "browser": browser,
+                    "context": context,
+                    "page": page,
+                    "collector": collector,
+                    "mfaType": mfa_type,
+                    "created_at": time.time(),
+                },
+            )
             return {
                 "processId": process_id,
                 "mfaRequired": True,
@@ -568,10 +586,15 @@ async def complete(req: CompleteRequest) -> dict:
             else:
                 raise HTTPException(status_code=502, detail="UPSTREAM_FORMAT_CHANGED")
 
-            submit = await _first_visible(page, [
-                'button[type="submit"]', 'button:has-text("Valider")',
-                'button:has-text("Continuer")', 'button:has-text("Confirmer")',
-            ])
+            submit = await _first_visible(
+                page,
+                [
+                    'button[type="submit"]',
+                    'button:has-text("Valider")',
+                    'button:has-text("Continuer")',
+                    'button:has-text("Confirmer")',
+                ],
+            )
             if submit:
                 await submit.click()
             timeout = SMS_VALIDATION_TIMEOUT_SECONDS
