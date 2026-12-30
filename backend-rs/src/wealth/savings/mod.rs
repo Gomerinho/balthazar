@@ -91,7 +91,7 @@ async fn upsert_config(
     auth: Auth,
     Path(id): Path<i64>,
     Json(req): Json<SavingsConfigRequest>,
-) -> AppResult<axum::Json<serde_json::Value>> {
+) -> AppResult<axum::Json<dto::AccountResponse>> {
     let mut tx = state.db.begin().await?;
     let mut account = accounts::get_or_throw(&mut tx, id, auth.member_id).await?;
     let rate_basis = req.rate_basis.unwrap_or(RateBasis::Net);
@@ -133,7 +133,7 @@ async fn upsert_config(
     tx.commit().await?;
     let mut conn = state.db.pool_handle();
     Ok(axum::Json(
-        dto::to_json(
+        dto::as_stored(
             &mut conn,
             &*state.ledger.prices,
             &account,

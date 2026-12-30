@@ -181,24 +181,11 @@ impl ConnectionRemoval for NoSyncConnections {
     }
 }
 
-/// PropertyValuationService.estimate once the account and its metadata are checked:
-/// the PropertyValuationResponse JSON.
-#[async_trait]
-pub trait PropertyValuer: Send + Sync {
-    async fn estimate(
-        &self,
-        state: &AppState,
-        account_id: i64,
-        member_id: i64,
-    ) -> AppResult<serde_json::Value>;
-}
-
 /// What `accounts` is given by `wiring` and its own caches, held by AppState as state.accounts.
 pub struct Seams {
     pub goals: Arc<dyn DashboardGoals>,
     pub bank_logos: Arc<dyn BankLogos>,
     pub connections: Arc<dyn ConnectionRemoval>,
-    pub property_valuation: Arc<dyn PropertyValuer>,
     /// The institution logo cache: one per process, as InstitutionLogoService's.
     pub institution_logos: Arc<super::institution_logo::InstitutionLogos>,
     /// ETF compositions, the insight cache and the security profile refresh.
@@ -211,7 +198,6 @@ impl Default for Seams {
             goals: Arc::new(NoGoals),
             bank_logos: Arc::new(NoBankLogos),
             connections: Arc::new(NoSyncConnections),
-            property_valuation: Arc::new(super::meta::ValuationDisabled),
             institution_logos: Arc::default(),
             analysis: Default::default(),
         }

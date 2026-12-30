@@ -1203,14 +1203,6 @@ export interface ExistingCategory {
   parentId?: number
 }
 
-/** PropertyValuationResponse.failed. */
-export interface FailedValuation {
-  status: string
-  mode: ValuationMode
-  appliedToBalance: boolean
-  adjustments: unknown[]
-}
-
 export interface FinaryAccountContractResponse {
   paidInEur?: number
   netInvestedEur?: number
