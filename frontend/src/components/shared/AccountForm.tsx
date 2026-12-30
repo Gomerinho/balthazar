@@ -371,22 +371,26 @@ function AccountFormBody({
    * loan's figures are masked with the amounts; the rate gives no amount away.
    */
   const amountField = (field: AmountField, label: string, extra?: { isOptional?: boolean }) => {
-    const Field = field === 'interestRatePct' ? NumericField : PrivateAmountField
     return (
       <Controller
         name={field}
         control={control}
-        render={({ field: f }) => (
-          <Field
-            ref={f.ref}
-            label={label}
-            value={f.value ?? ''}
-            onChange={f.onChange}
-            onBlur={f.onBlur}
-            isOptional={extra?.isOptional}
-            status={amountStatus(field)}
-          />
-        )}
+        render={({ field: f }) => {
+          const props = {
+            ref: f.ref,
+            label,
+            value: f.value ?? '',
+            onChange: f.onChange,
+            onBlur: f.onBlur,
+            isOptional: extra?.isOptional,
+            status: amountStatus(field),
+          }
+          return field === 'interestRatePct' ? (
+            <NumericField {...props} unmasked="rate" />
+          ) : (
+            <PrivateAmountField {...props} />
+          )
+        }}
       />
     )
   }
@@ -559,6 +563,7 @@ function AccountFormBody({
             label={t('debt.lenderName')}
             isOptional
             value={selectedProvider ?? ''}
+            // oxlint-disable-next-line app/translated -- a bank's name
             placeholder="Crédit Agricole"
             onChange={handleBankChange}
           />

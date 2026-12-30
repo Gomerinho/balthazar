@@ -199,11 +199,13 @@ function ImportWizard({
             collapsible={false}
           >
             <ul className="max-h-40 space-y-1 overflow-y-auto">
-              {result.errors.map((e, i) => (
+              {result.errors.map((row, i) => (
                 <li key={i}>
                   <Text type="supporting">
-                    {t('common.labelColon', { label: t('import.rowLabel', { row: e.rowNumber }) })}{' '}
-                    {e.message}
+                    {t('common.labelColon', {
+                      label: t('import.rowLabel', { row: row.rowNumber }),
+                    })}{' '}
+                    {row.message}
                   </Text>
                 </li>
               ))}

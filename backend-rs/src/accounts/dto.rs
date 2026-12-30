@@ -644,7 +644,7 @@ async fn real_estate_of_accounts(
 /// When the property was last valued (property_valuation), or None.
 pub async fn last_valued_at(db: impl DbExec<'_>, account_id: i64) -> db::Result<Option<NaiveDate>> {
     db::query_scalar(
-        db::sql!("SELECT valued_at FROM property_valuation WHERE account_id = ?1 ORDER BY valued_at DESC LIMIT 1"),
+        db::sql_any_member!("SELECT valued_at FROM property_valuation WHERE account_id = ?1 ORDER BY valued_at DESC LIMIT 1"),
     )
     .bind(account_id)
     .fetch_optional(db)
@@ -658,7 +658,7 @@ async fn last_valued_at_of_accounts(
     if account_ids.is_empty() {
         return Ok(HashMap::new());
     }
-    let rows: Vec<(i64, Option<NaiveDate>)> = db::query_as(db::sql!(
+    let rows: Vec<(i64, Option<NaiveDate>)> = db::query_as(db::sql_any_member!(
         "SELECT account_id, MAX(valued_at) FROM property_valuation \
          WHERE account_id IN (SELECT value FROM json_each(?1)) GROUP BY account_id"
     ))

@@ -169,7 +169,7 @@ async fn record(
     synced_at: DateTime<Utc>,
 ) -> crate::db::Result<()> {
     crate::db::query(
-        crate::db::sql!("UPDATE scpi_provider_fund SET last_outcome = ?2, last_seen_at = COALESCE(?3, last_seen_at), \
+        crate::db::sql_any_member!("UPDATE scpi_provider_fund SET last_outcome = ?2, last_seen_at = COALESCE(?3, last_seen_at), \
          last_synced_at = ?4, updated_at = ?4 WHERE id = ?1"),
     )
     .bind(row_id)
@@ -379,7 +379,7 @@ async fn apply(
         .zip(fund.distribution_frequency.clone());
     let value = withdrawal_value(Some(fund.quantity), fund.withdrawal_price);
     crate::db::query(
-        crate::db::sql!("UPDATE scpi_position SET management_company = COALESCE(?2, management_company), isin = COALESCE(?3, isin), \
+        crate::db::sql_any_member!("UPDATE scpi_position SET management_company = COALESCE(?2, management_company), isin = COALESCE(?3, isin), \
          annual_distribution_per_share_eur = CASE WHEN ?4 THEN ?5 ELSE annual_distribution_per_share_eur END, \
          distribution_frequency = CASE WHEN ?4 THEN ?6 ELSE distribution_frequency END, share_count = ?7, \
          subscription_price_eur = COALESCE(?8, subscription_price_eur), withdrawal_price_eur = ?9, \

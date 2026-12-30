@@ -50,7 +50,7 @@ pub async fn save_access<'e>(
 
 /// Whether the connection a sync writes for is still there; false when it was removed meanwhile.
 pub async fn exists<'e>(db: impl DbExec<'e>, id: i64) -> db::Result<bool> {
-    let found: Option<i64> = db::query_scalar(db::sql!(
+    let found: Option<i64> = db::query_scalar(db::sql_any_member!(
         "SELECT id FROM simplefin_connection WHERE id = ?1"
     ))
     .bind(id)
@@ -61,7 +61,7 @@ pub async fn exists<'e>(db: impl DbExec<'e>, id: i64) -> db::Result<bool> {
 
 pub async fn mark_synced<'e>(db: impl DbExec<'e>, id: i64, now: DateTime<Utc>) -> db::Result<()> {
     db::query(
-        db::sql!("UPDATE simplefin_connection SET status = 'CONNECTED', last_synced_at = ?2, updated_at = ?2 \
+        db::sql_any_member!("UPDATE simplefin_connection SET status = 'CONNECTED', last_synced_at = ?2, updated_at = ?2 \
          WHERE id = ?1"),
     )
     .bind(id)
@@ -73,7 +73,7 @@ pub async fn mark_synced<'e>(db: impl DbExec<'e>, id: i64, now: DateTime<Utc>) -
 
 /// SimplefinStatusWriter.markError: false when the row is gone.
 pub async fn mark_error<'e>(db: impl DbExec<'e>, id: i64, now: DateTime<Utc>) -> db::Result<bool> {
-    let updated = db::query(db::sql!(
+    let updated = db::query(db::sql_any_member!(
         "UPDATE simplefin_connection SET status = 'ERROR', updated_at = ?2 WHERE id = ?1"
     ))
     .bind(id)

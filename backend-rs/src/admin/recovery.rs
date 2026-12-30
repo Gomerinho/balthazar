@@ -20,7 +20,7 @@ pub async fn run(state: &AppState) -> anyhow::Result<()> {
     if !state.config.admin_recovery_enabled {
         return Ok(());
     }
-    let admins: Vec<(i64, String)> = crate::db::query_as(crate::db::sql!(
+    let admins: Vec<(i64, String)> = crate::db::query_as(crate::db::sql_any_member!(
         "SELECT id, username FROM app_user WHERE role = 'ADMIN' ORDER BY id"
     ))
     .fetch_all(&state.db)
@@ -37,7 +37,7 @@ pub async fn run(state: &AppState) -> anyhow::Result<()> {
     for (id, username) in admins {
         let token = generate_token();
         crate::db::query(
-            crate::db::sql!("UPDATE app_user SET activation_token = ?2, activation_token_expires = ?3, is_activated = false, \
+            crate::db::sql_any_member!("UPDATE app_user SET activation_token = ?2, activation_token_expires = ?3, is_activated = false, \
              token_version = token_version + 1, updated_at = ?4 WHERE id = ?1"),
         )
         .bind(id)

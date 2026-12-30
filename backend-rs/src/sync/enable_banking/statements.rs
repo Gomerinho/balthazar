@@ -414,7 +414,7 @@ async fn merge_into(
     // A debt linked to the statement account follows it to the card (a soft delete would unlink
     // it). A peer loan does not: it may only link a cash account, which the card is not, so the
     // soft delete unlinks it as before.
-    db::query(db::sql!(
+    db::query(db::sql_any_member!(
         "UPDATE debt SET linked_account_id = ?2 WHERE linked_account_id = ?1"
     ))
     .bind(duplicate.id)
@@ -422,7 +422,7 @@ async fn merge_into(
     .execute(&mut *conn)
     .await?;
     // Without its uid, the removed row never reads as a card the member deleted.
-    db::query(db::sql!(
+    db::query(db::sql_any_member!(
         "UPDATE account SET external_account_id = NULL WHERE id = ?1"
     ))
     .bind(duplicate.id)

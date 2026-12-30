@@ -21,12 +21,19 @@ function sanitizeNumeric(raw: string): string {
  * save, so "12,5", "12.5" and "1 234,50" all read as the member meant. Astryx's NumberInput was
  * passed over: it shows `String(value)` at rest ("12.5" in French) and writes a small crypto
  * price as "1e-7", which it then cannot read back.
+ *
+ * It shows its value whatever privacy mode says, so `unmasked` names why that gives no amount away.
+ * An amount is a `PrivateAmountField`.
  */
 function NumericField({
   onChange,
   inputMode = 'decimal',
+  unmasked: _why,
   ...props
-}: Omit<TextInputProps, 'onChange' | 'type'> & { onChange: (value: string) => void }) {
+}: Omit<TextInputProps, 'onChange' | 'type'> & {
+  onChange: (value: string) => void
+  unmasked: 'rate' | 'count' | 'quote' | 'its caller masks it'
+}) {
   return (
     <TextInput
       {...props}

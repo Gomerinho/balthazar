@@ -193,7 +193,7 @@ pub async fn latest_before<'e>(
         .fetch_all(db)
         .await;
     }
-    crate::db::query_as(crate::db::sql!(
+    crate::db::query_as(crate::db::sql_any_member!(
         "SELECT s.account_id, s.date, s.balance, s.invested_amount FROM account a \
          JOIN balance_snapshot s ON s.id = (SELECT b.id FROM balance_snapshot b \
          WHERE b.account_id = a.id AND b.date < ?2 ORDER BY b.date DESC LIMIT 1) \

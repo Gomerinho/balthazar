@@ -157,6 +157,7 @@ function HoldingForm({
       <div className="flex flex-col gap-2">
         <div className="grid gap-4 sm:grid-cols-2">
           <NumericField
+            unmasked="quote"
             label={t('holdings.avgBuyIn')}
             value={averageBuyIn}
             onChange={onAvgChange}

@@ -259,6 +259,7 @@ function TargetsForm({
           )}
         </div>
         <NumericField
+          unmasked="count"
           label={t('analysis.targets.months')}
           description={t('analysis.targets.monthsHint')}
           value={months}
@@ -290,6 +291,7 @@ function TargetsForm({
         <div className="grid items-start gap-3 sm:grid-cols-2">
           {TARGET_TIERS.map((tier, index) => (
             <NumericField
+              unmasked="rate"
               key={tier}
               label={t('analysis.targets.tierField', {
                 label: t(`analysis.tiers.${tier satisfies WealthTier}`),

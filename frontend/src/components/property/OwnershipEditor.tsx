@@ -204,6 +204,7 @@ function OwnershipForm({
                 {member.displayName}
               </Text>
               <NumericField
+                unmasked="rate"
                 label={member.displayName}
                 isLabelHidden
                 value={shares[member.id] ?? ''}

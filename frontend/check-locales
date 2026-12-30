@@ -1,0 +1,38 @@
+#!/usr/bin/env node
+// fr.json and en.json say the same things, and the French follows the house style.
+import fs from 'node:fs'
+
+const read = (code) =>
+  JSON.parse(fs.readFileSync(new URL(`src/i18n/locales/${code}.json`, import.meta.url), 'utf8'))
+const flat = (value, prefix = '') =>
+  Object.entries(value).flatMap(([key, inner]) =>
+    typeof inner === 'object' ? flat(inner, `${prefix}${key}.`) : [[prefix + key, inner]],
+  )
+const placeholders = (text) => [...new Set(text.match(/\{\{\s*\w+/g))].map((p) => p.replace(/\W/g, '')).sort().join()
+
+const fr = new Map(flat(read('fr')))
+const en = new Map(flat(read('en')))
+const errors = []
+
+for (const key of new Set([...fr.keys(), ...en.keys()])) {
+  if (!fr.has(key)) errors.push(`fr.json lacks ${key}`)
+  else if (!en.has(key)) errors.push(`en.json lacks ${key}`)
+  else if (placeholders(fr.get(key)) !== placeholders(en.get(key)))
+    errors.push(`${key}: the two languages do not take the same {{values}}`)
+}
+
+const style = [
+  [/—/, 'no em dash'],
+  [/[→←]/, 'no arrow'],
+  [/ & (?!Rep)/, 'write "et", not "&"'],
+  [/\bIA\b/, 'say what it does, not "IA"'],
+  [/(?<![\p{L}-])(?:tu|toi|ton|tes)(?![\p{L}])/iu, 'the member is "vous"'],
+]
+for (const [key, text] of fr) {
+  for (const [pattern, why] of style) if (pattern.test(text)) errors.push(`fr.json ${key}: ${why}`)
+}
+
+if (errors.length > 0) {
+  console.error(errors.join('\n'))
+  process.exit(1)
+}

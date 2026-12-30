@@ -352,7 +352,7 @@ async fn scpi_lines(
         return Ok(Vec::new());
     }
     let ids: Vec<i64> = scpi.keys().copied().collect();
-    let rows: Vec<ScpiRow> = crate::db::query_as::<ScpiRow>(crate::db::sql!(
+    let rows: Vec<ScpiRow> = crate::db::query_as::<ScpiRow>(crate::db::sql_any_member!(
         "SELECT account_id, isin, share_count, dividend_policy, jouissance_date, \
          annual_distribution_per_share_eur, distribution_frequency FROM scpi_position \
          WHERE account_id IN (SELECT value FROM json_each(?1)) ORDER BY id"

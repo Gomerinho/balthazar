@@ -71,7 +71,7 @@ pub async fn upsert_credentials<'e>(
 
 /// Records a successful sync.
 pub async fn mark_synced<'e>(db: impl DbExec<'e>, id: i64, now: DateTime<Utc>) -> db::Result<()> {
-    db::query(db::sql!(
+    db::query(db::sql_any_member!(
         "UPDATE ibkr_connection SET status = 'CONNECTED', last_synced_at = ?2, updated_at = ?2 \
          WHERE id = ?1"
     ))
@@ -84,7 +84,7 @@ pub async fn mark_synced<'e>(db: impl DbExec<'e>, id: i64, now: DateTime<Utc>) -
 
 /// Whether the connection still has the credentials generation an import started with.
 pub async fn still_owned<'e>(db: impl DbExec<'e>, id: i64, generation: i32) -> db::Result<bool> {
-    let result = db::query(db::sql!(
+    let result = db::query(db::sql_any_member!(
         "UPDATE ibkr_connection SET updated_at = updated_at WHERE id = ?1 \
          AND credentials_generation = ?2"
     ))
@@ -190,7 +190,7 @@ pub async fn mark_error<'e>(
     status: &str,
     now: DateTime<Utc>,
 ) -> db::Result<bool> {
-    let result = db::query(db::sql!(
+    let result = db::query(db::sql_any_member!(
         "UPDATE ibkr_connection SET status = ?3, updated_at = ?4, \
          credentials_generation = credentials_generation + ?5 \
          WHERE id = ?1 AND credentials_generation = ?2 \

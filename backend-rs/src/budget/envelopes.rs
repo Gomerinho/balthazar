@@ -351,7 +351,7 @@ pub async fn update(
         category
     };
     let limit = req.monthly_limit.unwrap_or_default();
-    crate::db::query(crate::db::sql!(
+    crate::db::query(crate::db::sql_any_member!(
         "UPDATE budget SET category_id = ?2, monthly_limit = ?3, updated_at = ?4 WHERE id = ?1"
     ))
     .bind(id)
@@ -372,9 +372,11 @@ pub async fn delete(
     Path(id): Path<i64>,
 ) -> AppResult<StatusCode> {
     get_or_throw(&state, id, auth.member_id).await?;
-    crate::db::query(crate::db::sql!("DELETE FROM budget WHERE id = ?1"))
-        .bind(id)
-        .execute(&state.db)
-        .await?;
+    crate::db::query(crate::db::sql_any_member!(
+        "DELETE FROM budget WHERE id = ?1"
+    ))
+    .bind(id)
+    .execute(&state.db)
+    .await?;
     Ok(StatusCode::NO_CONTENT)
 }

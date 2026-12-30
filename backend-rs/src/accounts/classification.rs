@@ -196,10 +196,12 @@ async fn classify(
     {
         // Every field cleared means "stop overriding": drop the row rather than keep a blank.
         if let Some(row) = existing {
-            db::query(db::sql!("DELETE FROM holding_classification WHERE id = ?1"))
-                .bind(row.id)
-                .execute(&mut tx)
-                .await?;
+            db::query(db::sql_any_member!(
+                "DELETE FROM holding_classification WHERE id = ?1"
+            ))
+            .bind(row.id)
+            .execute(&mut tx)
+            .await?;
         }
         tx.commit().await?;
         return Ok(axum::Json(HoldingClassificationResponse {

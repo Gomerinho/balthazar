@@ -4,3 +4,9 @@ disallowed-methods = [
   { path = "chrono::Local::now", reason = "read time through state.clock (crate::clock::Clock)" },
   { path = "std::time::SystemTime::now", reason = "read time through state.clock (crate::clock::Clock)" },
 ]
+
+# Money is exact. The few ratios and file formats that need a binary float say so where they do.
+disallowed-types = [
+  { path = "f64", reason = "an amount is a rust_decimal::Decimal" },
+  { path = "f32", reason = "an amount is a rust_decimal::Decimal" },
+]

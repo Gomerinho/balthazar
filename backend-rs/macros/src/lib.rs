@@ -66,11 +66,34 @@ fn read_field(field: &Field) -> syn::Result<TokenStream2> {
 }
 
 /// Returns its literal unchanged, after preparing it against the schema and every migration: an
-/// unknown table or column, or a syntax error, stops the build at the query.
+/// unknown table or column, or a syntax error, stops the build at the query. So does a statement on
+/// rows of a member that does not name `member_id`: see [`sql_any_member`].
 #[proc_macro]
 pub fn sql(input: TokenStream) -> TokenStream {
+    checked(input, |sql| match sql::unscoped(sql) {
+        Some(table) => Err(format!(
+            "`{table}` holds the rows of every member: filter on `member_id`, taken from `Auth`. When the \
+             caller already checked whose row it is, or the job serves everyone, write `sql_any_member!`"
+        )),
+        None => Ok(()),
+    })
+}
+
+/// [`sql`] for a statement that may reach the rows of any member: its caller has checked that the row
+/// is the signed-in member's, or serves everyone, as a scheduler does.
+#[proc_macro]
+pub fn sql_any_member(input: TokenStream) -> TokenStream {
+    checked(input, |sql| match sql::unscoped(sql) {
+        Some(_) => Ok(()),
+        None if sql::broken_schema().is_some() => Ok(()),
+        None => Err("this statement is not in doubt: write `sql!`".to_owned()),
+    })
+}
+
+fn checked(input: TokenStream, scope: impl Fn(&str) -> Result<(), String>) -> TokenStream {
     let literal = parse_macro_input!(input as LitStr);
-    match sql::check(&literal.value()) {
+    let sql = literal.value();
+    match sql::check(&sql).and_then(|()| scope(&sql)) {
         Ok(()) => quote!(#literal).into(),
         Err(message) => syn::Error::new(literal.span(), format!("SQL: {message}"))
             .to_compile_error()

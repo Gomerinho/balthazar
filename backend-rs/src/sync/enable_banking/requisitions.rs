@@ -178,7 +178,7 @@ pub async fn insert<'e>(
 /// Writes every mutable column back (JPA save of a loaded entity).
 pub async fn save<'e>(db: impl DbExec<'e>, r: &Requisition, now: DateTime<Utc>) -> db::Result<()> {
     db::query(
-        db::sql!("UPDATE requisition SET requisition_id = ?2, institution_id = ?3, institution_name = ?4, logo_url = ?5, \
+        db::sql_any_member!("UPDATE requisition SET requisition_id = ?2, institution_id = ?3, institution_name = ?4, logo_url = ?5, \
          logo_backfill_attempted_at = ?6, status = ?7, error_code = ?8, auth_link = ?9, oauth_state = ?10, \
          last_synced_at = ?11, updated_at = ?12 WHERE id = ?1"),
     )
@@ -200,7 +200,7 @@ pub async fn save<'e>(db: impl DbExec<'e>, r: &Requisition, now: DateTime<Utc>) 
 }
 
 pub async fn delete<'e>(db: impl DbExec<'e>, id: i64) -> db::Result<()> {
-    db::query(db::sql!("DELETE FROM requisition WHERE id = ?1"))
+    db::query(db::sql_any_member!("DELETE FROM requisition WHERE id = ?1"))
         .bind(id)
         .execute(db)
         .await?;

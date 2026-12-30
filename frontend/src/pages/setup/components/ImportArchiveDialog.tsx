@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { useTranslation } from 'react-i18next'
+import { formatNumber } from '@/lib/utils'
 import { useQueryClient } from '@tanstack/react-query'
 import { Button } from '@astryxdesign/core/Button'
 import { Dialog } from '@astryxdesign/core/Dialog'
@@ -37,7 +38,7 @@ interface ImportArchiveDialogProps {
  * put in a message.
  */
 export function ImportArchiveDialog({ open, onOpenChange, reported }: ImportArchiveDialogProps) {
-  const { t, i18n } = useTranslation()
+  const { t } = useTranslation()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const { phase, start, resume, adopt, reset } = useArchiveImport()
@@ -234,8 +235,8 @@ export function ImportArchiveDialog({ open, onOpenChange, reported }: ImportArch
           subtitle={`${
             outcome.tables > 0
               ? t('setup.archive.done.summary', {
-                  tables: outcome.tables.toLocaleString(i18n.language),
-                  rows: outcome.rows.toLocaleString(i18n.language),
+                  tables: formatNumber(outcome.tables),
+                  rows: formatNumber(outcome.rows),
                 })
               : t('setup.archive.done.restored')
           } ${t('setup.archive.done.next')}`}

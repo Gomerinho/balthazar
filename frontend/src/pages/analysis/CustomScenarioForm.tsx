@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { Text } from '@astryxdesign/core/Text'
 import { NumericField } from '@/components/shared/NumericInput'
+import { PrivateAmountField } from '@/components/shared/PrivateAmountField'
 import { useMoney } from '@/hooks/use-money'
 import {
   MAX_INCOME_LOSS_MONTHS,
@@ -51,6 +52,7 @@ export function CustomScenarioForm({
         <div className="grid items-start gap-3 @sm:grid-cols-2 @xl:grid-cols-3 @4xl:grid-cols-5">
           {SHOCK_CLASSES.map((cls) => (
             <NumericField
+              unmasked="rate"
               key={cls}
               label={t('analysis.simulation.custom.shock', {
                 label: t(`analysis.simulation.shortClasses.${cls}`),
@@ -74,6 +76,7 @@ export function CustomScenarioForm({
           1 850 € zu behalten." is the longest); stacked, the fields keep a readable width. */}
       <div className="grid max-w-sm items-start gap-3 @4xl:max-w-none @4xl:grid-cols-3">
         <NumericField
+          unmasked="count"
           label={t('analysis.simulation.custom.incomeLossMonths')}
           description={t('analysis.simulation.custom.monthsHint')}
           value={draft.incomeLossMonths}
@@ -85,7 +88,7 @@ export function CustomScenarioForm({
           )}
           onChange={(incomeLossMonths) => onChange({ ...draft, incomeLossMonths })}
         />
-        <NumericField
+        <PrivateAmountField
           label={t('analysis.simulation.custom.monthlySavings')}
           description={keepHint(defaults.monthlySavingsEur)}
           value={draft.monthlySavings}
@@ -96,7 +99,7 @@ export function CustomScenarioForm({
           )}
           onChange={(monthlySavings) => onChange({ ...draft, monthlySavings })}
         />
-        <NumericField
+        <PrivateAmountField
           label={t('analysis.simulation.custom.monthlyExpenses')}
           description={keepHint(defaults.monthlyExpensesEur)}
           value={draft.monthlyExpenses}

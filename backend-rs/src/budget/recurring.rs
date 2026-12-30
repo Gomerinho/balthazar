@@ -197,7 +197,7 @@ async fn find_series<'e>(db: impl DbExec<'e>, id: i64, member_id: i64) -> AppRes
 /// Lets the detection bring the series up to date again: a payment came that the member's edit did not
 /// know.
 pub async fn end_edit<'e>(db: impl DbExec<'e>, id: i64) -> crate::db::Result<()> {
-    crate::db::query(crate::db::sql!(
+    crate::db::query(crate::db::sql_any_member!(
         "UPDATE recurring_series SET edited = FALSE WHERE id = ?1"
     ))
     .bind(id)

@@ -268,7 +268,7 @@ pub async fn update(
     now: DateTime<Utc>,
 ) -> crate::db::Result<()> {
     crate::db::query(
-        crate::db::sql!("UPDATE goal SET name = ?2, type = ?3, target_amount = ?4, deadline = ?5, monthly_amount = ?6, \
+        crate::db::sql_any_member!("UPDATE goal SET name = ?2, type = ?3, target_amount = ?4, deadline = ?5, monthly_amount = ?6, \
          expected_return = ?7, start_date = ?8, end_date = ?9, history_start_month = ?10, updated_at = ?11 \
          WHERE id = ?1"),
     )
@@ -336,7 +336,7 @@ pub async fn set_history_start(
     month: &str,
     now: DateTime<Utc>,
 ) -> crate::db::Result<()> {
-    crate::db::query(crate::db::sql!(
+    crate::db::query(crate::db::sql_any_member!(
         "UPDATE goal SET history_start_month = ?2, updated_at = ?3 WHERE id = ?1"
     ))
     .bind(goal_id)
@@ -349,7 +349,7 @@ pub async fn set_history_start(
 
 /// The goal row and everything hanging off it (ON DELETE CASCADE).
 pub async fn delete(db: impl DbExec<'_>, goal_id: i64) -> crate::db::Result<()> {
-    crate::db::query(crate::db::sql!("DELETE FROM goal WHERE id = ?1"))
+    crate::db::query(crate::db::sql_any_member!("DELETE FROM goal WHERE id = ?1"))
         .bind(goal_id)
         .execute(db)
         .await

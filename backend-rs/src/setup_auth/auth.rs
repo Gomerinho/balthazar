@@ -470,7 +470,7 @@ pub async fn change_username(
     let verified_series = verified_series_for(&state, &headers, &user).await?;
     let persistent_device = verified_series.is_some();
     let mut tx = state.db.begin().await?;
-    let old_username: String = crate::db::query_scalar(crate::db::sql!(
+    let old_username: String = crate::db::query_scalar(crate::db::sql_any_member!(
         "SELECT username FROM app_user WHERE id = ?1"
     ))
     .bind(user.id)
@@ -488,7 +488,7 @@ pub async fn change_username(
             Problem::with_detail(StatusCode::CONFLICT, "Username already taken").into_response(),
         );
     }
-    crate::db::query(crate::db::sql!(
+    crate::db::query(crate::db::sql_any_member!(
         "UPDATE app_user SET username = ?1, updated_at = ?3 WHERE id = ?2"
     ))
     .bind(&new_username)
@@ -571,7 +571,7 @@ pub async fn change_password(
     let hash = password::hash(&req.new_password.unwrap_or_default()).await?;
     let mut tx = state.db.begin().await?;
     user.token_version = crate::db::query_scalar(
-        crate::db::sql!("UPDATE app_user SET password_hash = ?1, token_version = token_version + 1, updated_at = ?3 \
+        crate::db::sql_any_member!("UPDATE app_user SET password_hash = ?1, token_version = token_version + 1, updated_at = ?3 \
          WHERE id = ?2 RETURNING token_version"),
     )
     .bind(&hash)
@@ -688,7 +688,7 @@ pub async fn complete_invitation(
         return Ok(Invitation::Expired);
     }
     crate::db::query(
-        crate::db::sql!("UPDATE app_user SET password_hash = ?1, activation_token = NULL, activation_token_expires = NULL, \
+        crate::db::sql_any_member!("UPDATE app_user SET password_hash = ?1, activation_token = NULL, activation_token_expires = NULL, \
          is_activated = true, acknowledged_warning = true, token_version = token_version + 1, updated_at = ?3 WHERE id = ?2"),
     )
     .bind(hash)

@@ -100,7 +100,7 @@ async fn save_position<'e>(
     now: DateTime<Utc>,
 ) -> db::Result<()> {
     db::query(
-        db::sql!("UPDATE scpi_position SET management_company = ?2, share_count = ?3, subscription_price_eur = ?4, \
+        db::sql_any_member!("UPDATE scpi_position SET management_company = ?2, share_count = ?3, subscription_price_eur = ?4, \
          withdrawal_price_eur = ?5, corum_fund_code = ?6, sofidy_fund_code = ?7, valuation_status = ?8, \
          updated_at = ?9 WHERE id = ?1"),
     )

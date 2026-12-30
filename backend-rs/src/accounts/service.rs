@@ -1314,7 +1314,7 @@ async fn category_names(
     if ids.is_empty() {
         return Ok(HashMap::new());
     }
-    let pairs: Vec<(i64, String)> = db::query_as(db::sql!(
+    let pairs: Vec<(i64, String)> = db::query_as(db::sql_any_member!(
         "SELECT id, name FROM category WHERE id IN (SELECT value FROM json_each(?1))"
     ))
     .bind(&ids)
@@ -1332,7 +1332,7 @@ async fn peer_loan_links(
     if ids.is_empty() {
         return Ok(links);
     }
-    let lending: Vec<(i64, i64, String)> = db::query_as(db::sql!(
+    let lending: Vec<(i64, i64, String)> = db::query_as(db::sql_any_member!(
         "SELECT t.lending_transaction_id, a.id, a.name FROM peer_loan_terms t \
          JOIN account a ON a.id = t.account_id AND a.deleted_at IS NULL \
          WHERE t.lending_transaction_id IN (SELECT value FROM json_each(?1)) ORDER BY t.id"
@@ -1347,7 +1347,7 @@ async fn peer_loan_links(
             account_name: Some(name),
         });
     }
-    let repayments: Vec<(i64, i64, String)> = db::query_as(db::sql!(
+    let repayments: Vec<(i64, i64, String)> = db::query_as(db::sql_any_member!(
         "SELECT r.cash_transaction_id, a.id, a.name FROM peer_loan_repayment r \
          JOIN account a ON a.id = r.account_id AND a.deleted_at IS NULL \
          WHERE r.cash_transaction_id IN (SELECT value FROM json_each(?1)) ORDER BY r.id"

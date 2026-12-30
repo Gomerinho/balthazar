@@ -54,11 +54,12 @@ pub(super) async fn save_token<'e>(
 
 /// Whether the connection a sync writes for is still there; false when it was removed meanwhile.
 pub(super) async fn exists<'e>(db: impl DbExec<'e>, connection_id: i64) -> db::Result<bool> {
-    let found: Option<i64> =
-        db::query_scalar(db::sql!("SELECT id FROM wise_connection WHERE id = ?1"))
-            .bind(connection_id)
-            .fetch_optional(db)
-            .await?;
+    let found: Option<i64> = db::query_scalar(db::sql_any_member!(
+        "SELECT id FROM wise_connection WHERE id = ?1"
+    ))
+    .bind(connection_id)
+    .fetch_optional(db)
+    .await?;
     Ok(found.is_some())
 }
 
@@ -68,7 +69,7 @@ pub(super) async fn mark_synced<'e>(
     now: DateTime<Utc>,
 ) -> db::Result<()> {
     db::query(
-        db::sql!("UPDATE wise_connection SET status = 'CONNECTED', last_synced_at = ?2, updated_at = ?2 WHERE id = ?1"),
+        db::sql_any_member!("UPDATE wise_connection SET status = 'CONNECTED', last_synced_at = ?2, updated_at = ?2 WHERE id = ?1"),
     )
     .bind(connection_id)
     .bind(now)
@@ -84,7 +85,7 @@ pub(super) async fn mark<'e>(
     status: &str,
     now: DateTime<Utc>,
 ) {
-    let updated = db::query(db::sql!(
+    let updated = db::query(db::sql_any_member!(
         "UPDATE wise_connection SET status = ?2, updated_at = ?3 WHERE id = ?1"
     ))
     .bind(connection_id)

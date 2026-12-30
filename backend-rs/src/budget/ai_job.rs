@@ -546,7 +546,7 @@ async fn run_job(
             .fetch_add(i32::try_from(chunk.len()).unwrap_or(0), Ordering::SeqCst);
     }
     crate::db::query(
-        crate::db::sql!("DELETE FROM ai_call_log WHERE id NOT IN (SELECT id FROM ai_call_log ORDER BY created_at DESC LIMIT ?1)"),
+        crate::db::sql_any_member!("DELETE FROM ai_call_log WHERE id NOT IN (SELECT id FROM ai_call_log ORDER BY created_at DESC LIMIT ?1)"),
     )
     .bind(LOG_RETENTION)
     .execute(&state.db)

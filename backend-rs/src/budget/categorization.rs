@@ -51,7 +51,7 @@ async fn peer_loan_links(state: &AppState, ids: &[i64]) -> AppResult<HashMap<i64
         return Ok(links);
     }
     let lending: Vec<LinkRow> = crate::db::query_as::<LinkRow>(
-        crate::db::sql!("SELECT t.lending_transaction_id AS transaction_id, a.id AS account_id, a.name AS account_name \
+        crate::db::sql_any_member!("SELECT t.lending_transaction_id AS transaction_id, a.id AS account_id, a.name AS account_name \
          FROM peer_loan_terms t JOIN account a ON a.id = t.account_id AND a.deleted_at IS NULL \
          WHERE t.lending_transaction_id IN (SELECT value FROM json_each(?1)) ORDER BY t.id"),
     )
@@ -59,7 +59,7 @@ async fn peer_loan_links(state: &AppState, ids: &[i64]) -> AppResult<HashMap<i64
     .fetch_all(&state.db)
     .await?;
     let repayments: Vec<LinkRow> = crate::db::query_as::<LinkRow>(
-        crate::db::sql!("SELECT r.cash_transaction_id AS transaction_id, a.id AS account_id, a.name AS account_name \
+        crate::db::sql_any_member!("SELECT r.cash_transaction_id AS transaction_id, a.id AS account_id, a.name AS account_name \
          FROM peer_loan_repayment r JOIN account a ON a.id = r.account_id AND a.deleted_at IS NULL \
          WHERE r.cash_transaction_id IN (SELECT value FROM json_each(?1)) ORDER BY r.id"),
     )

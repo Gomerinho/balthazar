@@ -242,7 +242,7 @@ async fn plans_for(conn: &mut DbHandle<'_>, member_id: i64) -> db::Result<Vec<Pl
     let readable = access::readable_accounts(&mut *conn, member_id).await?;
     let shares = access::shares_for(&mut *conn, &readable, member_id).await?;
     let goal_ids: Vec<i64> = goals.iter().map(|(id, ..)| *id).collect();
-    let goal_account_rows: Vec<(i64, i64)> = db::query_as(db::sql!(
+    let goal_account_rows: Vec<(i64, i64)> = db::query_as(db::sql_any_member!(
         "SELECT ga.goal_id, a.id FROM goal_account ga JOIN account a ON a.id = ga.account_id \
          WHERE ga.goal_id IN (SELECT value FROM json_each(?1)) AND a.deleted_at IS NULL ORDER BY a.id"
     ))
@@ -516,8 +516,7 @@ fn allocation_point(month: Month, pots: &[Pot], targets: &[Option<Decimal>; 5]) 
         for pot in pots {
             by_f64[index(pot.tier)] += pot.amount.to_f64().unwrap_or(0.0);
         }
-        let sum: f64 = by_f64.iter().sum();
-        (by_f64, sum)
+        (by_f64, by_f64.iter().sum())
     } else {
         ([0.0_f64; 5], 0.0)
     };
@@ -594,6 +593,7 @@ fn adjust(rate: Decimal, tier: WealthTier, delta: Decimal) -> Decimal {
 /// The geometric monthly rate (1 + r)^(1/12) - 1. Java computes it in double and reads it back
 /// through Double.toString; the same shortest decimal is reproduced here, as the rate is a
 /// pure ratio and every amount it scales stays a Decimal.
+#[expect(clippy::disallowed_types, reason = "a ratio, not an amount")]
 fn monthly_rate(annual_percent: Decimal) -> Decimal {
     let annual: f64 = annual_percent.to_string().parse().unwrap_or_default();
     let rate = (1.0 + annual / 100.0).powf(1.0 / 12.0) - 1.0;

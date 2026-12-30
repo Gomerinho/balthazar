@@ -22,8 +22,7 @@ from .logs import safe
 KEY_ENV = "APP_SIDECAR_API_KEY"
 KEY_HEADER = "X-Picsou-Sidecar-Key"
 # The backend's SidecarWebClientFactory matches a 401 on this challenge, which is
-# how it tells a key mismatch from a bank rejecting the credentials. See
-# docs/decisions/2026-09-17-sidecar-shared-secret-channel.md.
+# how it tells a key mismatch from a bank rejecting the credentials.
 CHALLENGE = "Picsou-Sidecar-Key"
 HEALTH_PATH = "/health"
 

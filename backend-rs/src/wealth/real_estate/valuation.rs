@@ -655,7 +655,7 @@ async fn estimate_for(
     if mode == ValuationMode::Estimated
         && let Some(mut valued) = accounts::find_by_id(&mut tx, account.id).await?
     {
-        crate::db::query(crate::db::sql!(
+        crate::db::query(crate::db::sql_any_member!(
             "UPDATE account SET current_balance = ?2, updated_at = ?3 WHERE id = ?1"
         ))
         .bind(account.id)
@@ -739,7 +739,7 @@ async fn with_cost_basis_floor(
         "Property {} has no valuation yet; seeding its value from the cost basis {cost_basis}",
         account.id
     );
-    crate::db::query(crate::db::sql!(
+    crate::db::query(crate::db::sql_any_member!(
         "UPDATE account SET current_balance = ?2 WHERE id = ?1"
     ))
     .bind(account.id)
@@ -758,7 +758,7 @@ async fn persist_geocode(
     geo: &GeocodePersist,
     now: chrono::DateTime<chrono::Utc>,
 ) -> crate::db::Result<()> {
-    crate::db::query(crate::db::sql!(
+    crate::db::query(crate::db::sql_any_member!(
         "UPDATE real_estate_metadata SET \
            insee_code = ?2, latitude = ?3, longitude = ?4, ban_id = ?5, \
            geocode_score = ?6, geocoded_at = ?7, postal_code = ?8, city = ?9, updated_at = ?7 \

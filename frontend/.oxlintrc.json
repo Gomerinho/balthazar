@@ -29,7 +29,56 @@
       {
         "checksVoidReturn": false
       }
+    ],
+    "app/classes": "error",
+    "app/translated": "error",
+    "app/known-key": "error",
+    "app/chart-dots": "error",
+    "react/forbid-elements": [
+      "error",
+      {
+        "forbid": [
+          {
+            "element": "select",
+            "message": "Use the Astryx Selector, with presentation=\"adaptive\"."
+          },
+          {
+            "element": "details",
+            "message": "Use a disclosure button with a Phosphor CaretDown."
+          }
+        ]
+      }
     ]
   },
-  "ignorePatterns": ["dist", "public", "src/astryx/picsou.*"]
+  "ignorePatterns": ["dist", "public", "src/astryx/picsou.*"],
+  "jsPlugins": ["./lint.js"],
+  "overrides": [
+    {
+      "files": ["src/pages/**", "src/components/**"],
+      "rules": {
+        "app/masked-amount": "error",
+        "app/raw-error": "error",
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "axios",
+                "message": "Calls to the backend live in features/*/api.ts."
+              },
+              {
+                "name": "@/lib/api-client",
+                "message": "Calls to the backend live in features/*/api.ts."
+              },
+              {
+                "name": "@tanstack/react-query",
+                "importNames": ["useQuery", "useMutation", "useInfiniteQuery"],
+                "message": "Queries live in features/*/hooks.ts."
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
 }

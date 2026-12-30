@@ -81,7 +81,7 @@ pub async fn refresh(
     let points = match account_type {
         AccountType::RealEstate => {
             let row: Option<(Option<NaiveDate>, Decimal)> = crate::db::query_as(
-                crate::db::sql!("SELECT purchase_date, purchase_price FROM real_estate_metadata WHERE account_id = ?1"),
+                crate::db::sql_any_member!("SELECT purchase_date, purchase_price FROM real_estate_metadata WHERE account_id = ?1"),
             )
             .bind(account.id)
             .fetch_optional(&mut *conn)
@@ -142,7 +142,7 @@ pub async fn loans_financing(
     conn: &mut DbHandle<'_>,
     property_id: i64,
 ) -> crate::db::Result<Vec<Account>> {
-    let ids: Vec<i64> = crate::db::query_scalar(crate::db::sql!(
+    let ids: Vec<i64> = crate::db::query_scalar(crate::db::sql_any_member!(
         "SELECT account_id FROM debt WHERE linked_account_id = ?1"
     ))
     .bind(property_id)
@@ -161,7 +161,7 @@ async fn financed_property_is_undated(
     loan_id: i64,
 ) -> crate::db::Result<bool> {
     let property: Option<(Option<NaiveDate>, Option<Decimal>)> =
-        crate::db::query_as(crate::db::sql!(
+        crate::db::query_as(crate::db::sql_any_member!(
             "SELECT m.purchase_date, m.purchase_price FROM debt d \
          JOIN account p ON p.id = d.linked_account_id AND p.type = 'REAL_ESTATE' \
          AND p.deleted_at IS NULL \
@@ -291,7 +291,7 @@ pub async fn forget(conn: &mut DbHandle<'_>, account_id: i64) -> crate::db::Resu
 /// Deletes the carried-back points of accounts that are no longer a property or a loan: a sync sets
 /// its own type back over the member's, and a loan's points would read as cash.
 pub async fn forget_retyped<'e>(db: impl DbExec<'e>) -> crate::db::Result<u64> {
-    crate::db::query(crate::db::sql!(
+    crate::db::query(crate::db::sql_any_member!(
         "DELETE FROM balance_snapshot WHERE carried_back = ?1 AND source = 'DERIVED' \
          AND account_id IN (SELECT id FROM account WHERE type NOT IN ('REAL_ESTATE', 'LOAN'))"
     ))

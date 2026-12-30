@@ -20,7 +20,7 @@ pub async fn type_and_currency<'e>(
     db: impl DbExec<'e>,
     id: i64,
 ) -> crate::db::Result<Option<(AccountType, String)>> {
-    crate::db::query_as(crate::db::sql!(
+    crate::db::query_as(crate::db::sql_any_member!(
         "SELECT type AS type, currency FROM account WHERE id = ?1"
     ))
     .bind(id)
@@ -676,7 +676,7 @@ pub async fn set_balance<'e>(
     now: DateTime<Utc>,
 ) -> crate::db::Result<()> {
     crate::db::query(
-        crate::db::sql!("UPDATE account SET current_balance = ?2, last_synced_at = COALESCE(?3, last_synced_at), updated_at = ?4 \
+        crate::db::sql_any_member!("UPDATE account SET current_balance = ?2, last_synced_at = COALESCE(?3, last_synced_at), updated_at = ?4 \
          WHERE id = ?1"),
     )
     .bind(account_id)

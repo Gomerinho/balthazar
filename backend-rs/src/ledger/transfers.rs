@@ -256,7 +256,7 @@ pub(crate) async fn transfer_category_ids<'e>(
     db: impl DbExec<'e>,
     ids: &[i64],
 ) -> crate::db::Result<HashSet<i64>> {
-    let found: Vec<i64> = crate::db::query_scalar(crate::db::sql!(
+    let found: Vec<i64> = crate::db::query_scalar(crate::db::sql_any_member!(
         "SELECT id FROM category WHERE id IN (SELECT value FROM json_each(?1)) AND kind = 'TRANSFER'"
     ))
     .bind(ids)

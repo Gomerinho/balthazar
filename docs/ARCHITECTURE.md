@@ -60,11 +60,11 @@ layers below, never of a layer above, and inside a layer there is no cycle. Lowe
 
 One exception: a module may name `AppState` and `Inner` of `app`, a higher layer, because they are the
 assembled application, which every handler receives. The layers of the next sentence may not, and their
-functions are passed what they use. `make check-layers` reads that sentence.
+functions are passed what they use.
 
 Layers without `AppState`: `base`, `ledger`.
 
-`make check-layers`, part of `make check`, reads this table: a new module goes in it, and a violation
+`make check-layers`, part of `make check`, reads the same table in `backend-rs/layers.tsv`: a new module goes in it, and a violation
 fails. The check reads the paths written in the sources, macro calls and attributes included. It does not
 see a path a macro builds when it expands, nor what is reached through a value (`state.field.method()`)
 without naming its module ([why](decisions/2026-12-29-backend-layers.md)).

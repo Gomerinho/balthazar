@@ -69,6 +69,7 @@ export function ScpiPositionFields({
           status={errorStatus(errors.shareCount)}
         />
         <NumericField
+          unmasked="quote"
           label={t('scpi.withdrawalPrice')}
           value={draft.withdrawalPrice}
           onChange={(value) => onChange({ withdrawalPrice: value })}
@@ -77,6 +78,7 @@ export function ScpiPositionFields({
         />
       </div>
       <NumericField
+        unmasked="quote"
         label={t('scpi.subscriptionPrice')}
         description={t('scpi.subscriptionHint')}
         value={draft.subscriptionPrice}
@@ -88,6 +90,7 @@ export function ScpiPositionFields({
       <div className="flex flex-col gap-2">
         <div className="grid gap-4 sm:grid-cols-2">
           <NumericField
+            unmasked="quote"
             label={t('scpi.annualDistribution')}
             value={draft.annualDistribution}
             onChange={(value) => onChange({ annualDistribution: value })}

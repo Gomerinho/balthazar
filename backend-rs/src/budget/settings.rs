@@ -165,7 +165,7 @@ async fn update(
         .unwrap_or(AiCategorizationMode::AutoHighConfidence);
     settings.ai_confidence_threshold = req.ai_confidence_threshold.unwrap_or(0);
     settings.updated_at = now;
-    crate::db::query(crate::db::sql!(
+    crate::db::query(crate::db::sql_any_member!(
         "UPDATE budget_settings SET cycle_start_day = ?2, logo_fetch_enabled = ?3, \
          ai_mode = ?4, ai_confidence_threshold = ?5, updated_at = ?6 WHERE id = ?1"
     ))

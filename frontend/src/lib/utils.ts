@@ -468,6 +468,7 @@ export function freshnessLevel(
  * Text colour per level. Uses AA-compliant semantic/emerald tones with no yellow or orange chrome.
  */
 export const FRESHNESS_TEXT_CLASS: Record<FreshnessLevel, string> = {
+  // oxlint-disable-next-line app/classes -- lib/money.ts imports this file, so not its constant
   fresh: 'text-emerald-700 dark:text-emerald-400',
   recent: 'text-muted-foreground',
   stale: 'text-foreground',

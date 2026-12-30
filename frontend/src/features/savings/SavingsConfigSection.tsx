@@ -225,6 +225,7 @@ function RateCard({
           width={FIELD_WIDTH}
         />
         <NumericField
+          unmasked="rate"
           label={t('savings.annualRate')}
           description={isRegulated ? t('savings.regulatedNet') : undefined}
           value={annualRate}
@@ -256,6 +257,7 @@ function RateCard({
 
         {taxed && (
           <NumericField
+            unmasked="rate"
             label={t('savings.taxRate')}
             description={t('savings.taxRateHint')}
             value={taxRatePct}

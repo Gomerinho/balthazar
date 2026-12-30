@@ -291,6 +291,7 @@ export function GoalForm({
             width={FIELD_WIDTH}
           />
           <NumericField
+            unmasked="rate"
             label={t('goals.expectedReturn')}
             description={t('goals.form.returnHint')}
             value={form.expectedReturn}

@@ -123,7 +123,7 @@ async fn set(
     let Some(target) = target else {
         let existing = find(&mut tx, auth.member_id, &upper).await?;
         if let Some(row) = existing {
-            db::query(db::sql!("DELETE FROM price_alias WHERE id = ?1"))
+            db::query(db::sql_any_member!("DELETE FROM price_alias WHERE id = ?1"))
                 .bind(row.id)
                 .execute(&mut tx)
                 .await?;

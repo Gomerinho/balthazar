@@ -263,7 +263,7 @@ impl Write<'_> {
             match liabilities::debt_of_account(&mut *conn, account.id).await? {
                 Some(debt) => {
                     crate::db::query(
-                        crate::db::sql!("UPDATE debt SET linked_account_id = ?2, borrowed_amount = ?3, interest_rate = ?4, \
+                        crate::db::sql_any_member!("UPDATE debt SET linked_account_id = ?2, borrowed_amount = ?3, interest_rate = ?4, \
                          monthly_payment = ?5, insurance_monthly = ?6, lender_name = ?7, start_date = ?8, \
                          end_date = ?9 WHERE id = ?1"),
                     )

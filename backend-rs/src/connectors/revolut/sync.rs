@@ -572,7 +572,7 @@ async fn mark_session_synced(
     let now = state.clock.now();
     match find_session(&mut *conn, member_id).await? {
         Some(session) => {
-            crate::db::query(crate::db::sql!(
+            crate::db::query(crate::db::sql_any_member!(
                 "UPDATE revolut_session SET last_synced_at = ?2, updated_at = ?2 WHERE id = ?1"
             ))
             .bind(session.id)
@@ -637,7 +637,7 @@ async fn detach_pockets_of_kept_wallets(
 ) -> crate::db::Result<()> {
     for wallet in accounts::find_all_by_member(&mut *conn, member_id).await? {
         if wallet.is_kept_by_hand() {
-            crate::db::query(crate::db::sql!(
+            crate::db::query(crate::db::sql_any_member!(
                 "UPDATE account SET parent_account_id = NULL, updated_at = ?3 \
                  WHERE parent_account_id = ?1 AND provider = ?2"
             ))
@@ -848,7 +848,7 @@ async fn ensure_session_row(
     let now = state.clock.now();
     match find_session(&mut *conn, member_id).await? {
         Some(session) => {
-            crate::db::query(crate::db::sql!(
+            crate::db::query(crate::db::sql_any_member!(
                 "UPDATE revolut_session SET updated_at = ?2 WHERE id = ?1"
             ))
             .bind(session.id)

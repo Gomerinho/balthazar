@@ -8,7 +8,7 @@ import { NumericField } from '@/components/shared/NumericInput'
 import { useMoney } from '@/hooks/use-money'
 import { cn } from '@/lib/utils'
 
-type PrivateAmountFieldProps = ComponentProps<typeof NumericField>
+type PrivateAmountFieldProps = Omit<ComponentProps<typeof NumericField>, 'unmasked'>
 
 /**
  * The amount field of a form, which no formatter reaches: an `<input>` shows its value as it is.
@@ -97,6 +97,7 @@ export function PrivateAmountField({
       <div className={layout.field}>
         <NumericField
           {...props}
+          unmasked="its caller masks it"
           width={width}
           containerClassName={isPrivate ? undefined : containerClassName}
           value={masked ? money.quantity(value) : value}

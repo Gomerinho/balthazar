@@ -14,7 +14,7 @@ raised outside the loan token and the PER detail. Nothing read from the bank (ba
 the token is logged or put in an error message: errors carry a stable code and a
 fixed text.
 
-Observed on the real bank (spike/E2E_FINDINGS.md): the synthesis call, the
+Observed on the real bank: the synthesis call, the
 transactions query, and the `meta.nextPageToken` / `pageToken` pagination
 (the last page has no token). Not verified: see `_fetch_card_pages`.
 """

@@ -1,7 +1,6 @@
-//! `picsou-typegen layers <backend src> <ARCHITECTURE.md>`: a top-level module of the backend
+//! `picsou-typegen layers <backend src> <layers.tsv>`: a top-level module of the backend
 //! names only modules of its own layer and of the layers below, and inside a layer there is no
-//! cycle. The layers are the table of the architecture page. Every module may name the assembled
-//! application, except in the layers a sentence of the same page lists.
+//! cycle. Every module may name the assembled application, except in the layers the file marks.
 //!
 //! It reads tokens, not the syntax tree, so that a path inside a macro call or an attribute is seen
 //! too. Not seen: a path a macro builds when it expands, and what is reached through a value
@@ -15,11 +14,11 @@ use proc_macro2::{Delimiter, TokenStream, TokenTree};
 
 use crate::{Sources, list, module_of, record_use};
 
-/// The assembled application: a handler may name it, outside the layers of [`WITHOUT`].
+/// The assembled application: a handler may name it, outside the layers marked [`STATELESS`].
 const ASSEMBLED: [&str; 2] = ["AppState", "Inner"];
 
-/// The line of the architecture page that names, in backticks, the layers which do without it.
-const WITHOUT: &str = "Layers without `AppState`:";
+/// The mark, in the second column, of a layer which does without it.
+const STATELESS: &str = "no-state";
 
 /// A module name, its layer's rank from the bottom and its layer's name.
 type Layers = BTreeMap<String, (usize, String)>;
@@ -27,10 +26,8 @@ type Layers = BTreeMap<String, (usize, String)>;
 /// (file under the source folder, module it names) to the first line that does.
 type References = BTreeMap<(String, String), usize>;
 
-pub fn check(root: &Path, architecture: &Path) -> Result<(), String> {
-    let page = read(architecture)?;
-    let layers = layers(&page, architecture)?;
-    let without = without_state(&page, architecture, &layers)?;
+pub fn check(root: &Path, table: &Path) -> Result<(), String> {
+    let (layers, without) = layers(&read(table)?, table)?;
     let mut files = Vec::new();
     list(root, &mut files).map_err(|e| format!("{}: {e}", root.display()))?;
     files.sort();
@@ -42,14 +39,14 @@ pub fn check(root: &Path, architecture: &Path) -> Result<(), String> {
     let mut errors = Vec::new();
     for module in modules.iter().filter(|m| !layers.contains_key(*m)) {
         errors.push(format!(
-            "module `{module}` is in no layer: add it to the table of {}",
-            architecture.display()
+            "module `{module}` is in no layer: add it to {}",
+            table.display()
         ));
     }
     for module in layers.keys().filter(|m| !modules.contains(*m)) {
         errors.push(format!(
             "{}: the layers list `{module}`, which does not exist: remove it",
-            architecture.display()
+            table.display()
         ));
     }
     if !errors.is_empty() {
@@ -213,19 +210,23 @@ fn top(module: &[String]) -> String {
     module.first().cloned().unwrap_or_else(|| "main".into())
 }
 
-/// The rows of the table headed `| Layer | Modules |`, lowest first, one name in backticks each.
-fn layers(page: &str, file: &Path) -> Result<Layers, String> {
-    let rows = page
-        .lines()
-        .skip_while(|line| line.trim() != "| Layer | Modules |")
-        .skip(2)
-        .take_while(|line| line.starts_with('|'));
+/// Each line, lowest layer first: its name, [`STATELESS`] or `state`, its modules, between tabs.
+fn layers(text: &str, file: &Path) -> Result<(Layers, BTreeSet<String>), String> {
     let mut layers = Layers::new();
+    let mut without = BTreeSet::new();
+    let rows = text
+        .lines()
+        .filter(|line| !line.is_empty() && !line.starts_with('#'));
     for (rank, row) in rows.enumerate() {
-        let mut cells = row.split('|').skip(1);
-        let layer = cells.next().unwrap_or_default().trim();
-        let modules = cells.next().unwrap_or_default();
-        for module in modules.split('`').skip(1).step_by(2) {
+        let [layer, state, modules] = row.split('\t').collect::<Vec<_>>()[..] else {
+            return Err(format!("{}: `{row}` has not three columns", file.display()));
+        };
+        match state {
+            STATELESS => _ = without.insert(layer.to_owned()),
+            "state" => {}
+            _ => return Err(format!("{}: `{state}` is not a mark", file.display())),
+        }
+        for module in modules.split(' ') {
             if layers
                 .insert(module.to_owned(), (rank, layer.to_owned()))
                 .is_some()
@@ -234,43 +235,7 @@ fn layers(page: &str, file: &Path) -> Result<Layers, String> {
             }
         }
     }
-    if layers.is_empty() {
-        return Err(format!(
-            "{}: no table headed `| Layer | Modules |`",
-            file.display()
-        ));
-    }
-    Ok(layers)
-}
-
-/// The layers of the line [`WITHOUT`] starts. A missing line or a name that is no layer of the
-/// table is an error: either would let `AppState` back in unseen.
-fn without_state(page: &str, file: &Path, layers: &Layers) -> Result<BTreeSet<String>, String> {
-    let names: BTreeSet<String> = page
-        .lines()
-        .find_map(|line| line.strip_prefix(WITHOUT))
-        .unwrap_or_default()
-        .split('`')
-        .skip(1)
-        .step_by(2)
-        .map(str::to_owned)
-        .collect();
-    if names.is_empty() {
-        return Err(format!(
-            "{}: no line `{WITHOUT}` followed by layer names",
-            file.display()
-        ));
-    }
-    if let Some(name) = names
-        .iter()
-        .find(|name| !layers.values().any(|(_, layer)| layer == *name))
-    {
-        return Err(format!(
-            "{}: `{name}`, after `{WITHOUT}`, is no layer of the table",
-            file.display()
-        ));
-    }
-    Ok(names)
+    Ok((layers, without))
 }
 
 /// What `main.rs` imports from a module, which every module can then name as `crate::Item`.

@@ -304,6 +304,7 @@ function TermsForm({
 
       <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2">
         <NumericField
+          unmasked="rate"
           label={t('peerLoan.fields.ratePct')}
           value={ratePct}
           onChange={(value) => {
@@ -363,6 +364,7 @@ function TermsForm({
         </div>
         <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2">
           <NumericField
+            unmasked="count"
             label={t('peerLoan.fields.plannedMonths')}
             inputMode="numeric"
             value={months}

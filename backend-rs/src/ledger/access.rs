@@ -57,7 +57,7 @@ pub async fn delete_ownerships_of_account<'e>(
     db: impl DbExec<'e>,
     account_id: i64,
 ) -> crate::db::Result<u64> {
-    crate::db::query(crate::db::sql!(
+    crate::db::query(crate::db::sql_any_member!(
         "DELETE FROM account_ownership WHERE account_id = ?1"
     ))
     .bind(account_id)

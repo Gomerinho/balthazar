@@ -462,7 +462,7 @@ pub async fn save<'e>(
         },
     )?;
     db::query(
-        db::sql!("UPDATE sidecar_session SET session_state = ?2, encrypted_credentials = ?3, unsupported_contracts = ?4, \
+        db::sql_any_member!("UPDATE sidecar_session SET session_state = ?2, encrypted_credentials = ?3, unsupported_contracts = ?4, \
          last_validated_at = ?5, is_active = ?6, sync_status = ?7, last_sync_started_at = ?8, \
          last_sync_completed_at = ?9, last_sync_error = ?10, last_sync_life_ambiguous = ?11, updated_at = ?12, \
          skipped_accounts = ?13, last_successful_sync_at = ?14 WHERE id = ?1"),
@@ -487,10 +487,12 @@ pub async fn save<'e>(
 }
 
 pub async fn delete<'e>(db: impl DbExec<'e>, id: i64) -> db::Result<()> {
-    db::query(db::sql!("DELETE FROM sidecar_session WHERE id = ?1"))
-        .bind(id)
-        .execute(db)
-        .await?;
+    db::query(db::sql_any_member!(
+        "DELETE FROM sidecar_session WHERE id = ?1"
+    ))
+    .bind(id)
+    .execute(db)
+    .await?;
     Ok(())
 }
 
@@ -530,7 +532,7 @@ pub async fn mark_interrupted_failed<'e>(
 ) -> db::Result<u64> {
     check_interrupted(bank)?;
     db::query(
-        db::sql!("UPDATE sidecar_session SET sync_status = 'FAILED', last_sync_completed_at = ?2, \
+        db::sql_any_member!("UPDATE sidecar_session SET sync_status = 'FAILED', last_sync_completed_at = ?2, \
          last_sync_error = 'INTERNAL_ERROR' WHERE bank = ?1 AND sync_status IN ('QUEUED', 'RUNNING')"),
     )
     .bind(bank.as_str())
@@ -549,7 +551,7 @@ pub async fn mark_interrupted_failed_before<'e>(
 ) -> db::Result<u64> {
     check_interrupted(bank)?;
     db::query(
-        db::sql!("UPDATE sidecar_session SET sync_status = 'FAILED', last_sync_completed_at = ?2, \
+        db::sql_any_member!("UPDATE sidecar_session SET sync_status = 'FAILED', last_sync_completed_at = ?2, \
          last_sync_error = 'INTERNAL_ERROR' WHERE bank = ?1 AND sync_status IN ('QUEUED', 'RUNNING') \
          AND updated_at < ?3"),
     )

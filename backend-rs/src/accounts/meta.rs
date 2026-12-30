@@ -700,7 +700,7 @@ pub async fn detach_scpi_funds(
     )
     .await?;
     db::query(
-        db::sql!("UPDATE scpi_position SET corum_fund_code = NULL, sofidy_fund_code = NULL, louve_fund_code = NULL, \
+        db::sql_any_member!("UPDATE scpi_position SET corum_fund_code = NULL, sofidy_fund_code = NULL, louve_fund_code = NULL, \
          updated_at = ?2 WHERE id = ?1"),
     )
     .bind(p.id)

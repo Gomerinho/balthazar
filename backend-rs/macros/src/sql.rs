@@ -19,6 +19,32 @@ pub fn check(sql: &str) -> Result<(), String> {
     })
 }
 
+/// The table `sql` reads or writes that holds rows of a member, when the statement never names
+/// `member_id`: it may then reach another member's rows.
+pub fn unscoped(sql: &str) -> Option<String> {
+    let words: Vec<&str> = sql
+        .split(|c: char| !c.is_alphanumeric() && c != '_')
+        .filter(|word| !word.is_empty())
+        .collect();
+    if words.contains(&"member_id") {
+        return None;
+    }
+    let tables = words.windows(2).filter(|pair| {
+        ["from", "join", "update", "into"].contains(&pair[0].to_ascii_lowercase().as_str())
+    });
+    SCHEMA.with(|schema| {
+        let conn = schema.as_ref().ok()?;
+        tables
+            .map(|pair| pair[1])
+            .find(|table| {
+                conn.prepare("SELECT 1 FROM pragma_table_info(?1) WHERE name = 'member_id'")
+                    .and_then(|mut found| found.exists([table]))
+                    .unwrap_or_default()
+            })
+            .map(str::to_owned)
+    })
+}
+
 /// Why the migrations do not make a schema, if they do not.
 pub fn broken_schema() -> Option<String> {
     SCHEMA.with(|schema| schema.as_ref().err().cloned())
@@ -37,7 +63,26 @@ fn open() -> Result<Connection, String> {
         conn.execute_batch(&script)
             .map_err(|e| format!("migration {version}: {e}"))?;
     }
-    Ok(conn)
+    match inexact(&conn).map_err(|e| e.to_string())? {
+        Some(column) => Err(format!(
+            "{column} would lose digits: an amount is TEXT, with its decimals in db/decimal.rs"
+        )),
+        None => Ok(conn),
+    }
+}
+
+/// The first column SQLite would store as a binary float or round to one.
+fn inexact(conn: &Connection) -> rusqlite::Result<Option<String>> {
+    use rusqlite::OptionalExtension;
+    conn.query_row(
+        "SELECT t.name || '.' || c.name || ' ' || c.type \
+         FROM sqlite_schema t JOIN pragma_table_info(t.name) c WHERE t.type = 'table' \
+         AND (c.type LIKE '%REAL%' OR c.type LIKE '%FLOA%' OR c.type LIKE '%DOUB%' \
+              OR c.type LIKE '%NUMERIC%' OR c.type LIKE '%DECIMAL%')",
+        [],
+        |row| row.get(0),
+    )
+    .optional()
 }
 
 /// (version, description, path) of the baseline, then of every `V<n>__<slug>.sql` by number.

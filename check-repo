@@ -1,0 +1,57 @@
+#!/usr/bin/env python3
+"""What no compiler sees in this repository. Prints each problem with what to do, fails if any."""
+
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+MIGRATIONS = "backend-rs/src/db/migrations"
+SHIPPED = re.compile(r"db/(schema|migrations/V\d+__\w+)\.sql$")
+DOCUMENT = re.compile(r"(?<![\w:/.-])(?:\.{0,2}/)*[\w./-]*\w\.md\b")
+TEST = re.compile(r"\.(test|spec)\.[jt]sx?$|(^|/)test_\w+\.py$|(^|/)tests?/")
+IBAN = re.compile(r"\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){2,7}(?: ?[A-Z0-9]{1,4})?\b")
+
+
+def git(*args: str) -> list[str]:
+    return subprocess.run(["git", *args], check=True, capture_output=True, text=True).stdout.splitlines()
+
+
+def is_iban(text: str) -> bool:
+    text = text.replace(" ", "")
+    # An ISIN looks the same, at 12 characters. The shortest IBAN has 15.
+    return len(text) >= 15 and int("".join(str(int(c, 36)) for c in text[4:] + text[:4])) % 97 == 1
+
+
+files = [f for f in git("ls-files", "--cached", "--others", "--exclude-standard") if Path(f).is_file()]
+names = {Path(f).name for f in files}
+errors = []
+
+# A migration may be edited until it is committed. After that an install may have its checksum.
+changed = git("diff", "--name-only", "--no-renames", "--diff-filter=MD", "HEAD")
+changed += git("log", "--format=", "--name-only", "--no-renames", "--diff-filter=MD", "HEAD", "--", MIGRATIONS)
+for file in sorted({f for f in changed if SHIPPED.search(f)}):
+    errors.append(f"{file}: committed, so an install may have applied it: put it back, and make new-migration")
+
+for file in files:
+    if TEST.search(file):
+        errors.append(f"{file}: no automated tests here, the maintainer's choice: use the app instead")
+    if file.startswith("frontend/public/") or file == ".gitignore" or Path(file).suffix in {".lock", ".png", ".woff2"}:
+        continue
+    try:
+        text = Path(file).read_text()
+    except UnicodeDecodeError:
+        continue
+    if file.endswith(".rs") and re.search(r"#\[(cfg\(test\)|test|tokio::test)\]", text):
+        errors.append(f"{file}: no automated tests here, the maintainer's choice: use the app instead")
+    for found in IBAN.finditer(text):
+        if is_iban(found[0]):
+            line = text.count("\n", 0, found.start()) + 1
+            errors.append(f"{file}:{line}: a valid IBAN: use an obviously fake one, and tell the maintainer if it was real")
+    for found in DOCUMENT.finditer(text):
+        if Path(found[0]).name not in names:
+            line = text.count("\n", 0, found.start()) + 1
+            errors.append(f"{file}:{line}: {found[0]} does not exist: say here what it said, or drop the mention")
+
+print("\n".join(errors), file=sys.stderr)
+sys.exit(bool(errors))

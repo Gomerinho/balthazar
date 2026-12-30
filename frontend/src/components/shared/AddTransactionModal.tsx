@@ -403,6 +403,7 @@ function TransactionForm({
               status={errorStatus(fieldErrors.quantity)}
             />
             <NumericField
+              unmasked="quote"
               label={t('holdings.unitPrice')}
               value={pricePerUnit}
               onChange={(value) => {

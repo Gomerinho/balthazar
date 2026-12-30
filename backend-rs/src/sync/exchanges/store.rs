@@ -72,7 +72,7 @@ pub async fn save_session<'e>(
     match existing {
         Some(id) => {
             db::query(
-                db::sql!("UPDATE crypto_exchange_session SET api_key = ?2, api_secret = ?3, api_passphrase = ?4, \
+                db::sql_any_member!("UPDATE crypto_exchange_session SET api_key = ?2, api_secret = ?3, api_passphrase = ?4, \
                  region = ?5, status = 'CONNECTED', updated_at = ?6 WHERE id = ?1"),
             )
             .bind(id)
@@ -109,7 +109,7 @@ pub async fn mark_connected<'e>(
     now: DateTime<Utc>,
 ) -> db::Result<()> {
     db::query(
-        db::sql!("UPDATE crypto_exchange_session SET status = 'CONNECTED', last_synced_at = ?2, updated_at = ?2 \
+        db::sql_any_member!("UPDATE crypto_exchange_session SET status = 'CONNECTED', last_synced_at = ?2, updated_at = ?2 \
          WHERE id = ?1"),
     )
     .bind(id)
@@ -121,7 +121,7 @@ pub async fn mark_connected<'e>(
 
 /// CryptoExchangeStatusWriter.markError: a session not committed or already gone is a no-op.
 pub async fn mark_error<'e>(db: impl DbExec<'e>, id: i64, now: DateTime<Utc>) -> db::Result<()> {
-    db::query(db::sql!(
+    db::query(db::sql_any_member!(
         "UPDATE crypto_exchange_session SET status = 'ERROR', updated_at = ?2 WHERE id = ?1"
     ))
     .bind(id)
@@ -132,7 +132,7 @@ pub async fn mark_error<'e>(db: impl DbExec<'e>, id: i64, now: DateTime<Utc>) ->
 }
 
 pub async fn delete_session<'e>(db: impl DbExec<'e>, id: i64) -> db::Result<()> {
-    db::query(db::sql!(
+    db::query(db::sql_any_member!(
         "DELETE FROM crypto_exchange_session WHERE id = ?1"
     ))
     .bind(id)
@@ -196,7 +196,7 @@ pub async fn soft_delete_account<'e>(
     account_id: i64,
     now: DateTime<Utc>,
 ) -> db::Result<()> {
-    db::query(db::sql!(
+    db::query(db::sql_any_member!(
         "UPDATE account SET deleted_at = (?2), updated_at = ?2 WHERE id = ?1"
     ))
     .bind(account_id)

@@ -441,7 +441,7 @@ async fn load_categories(
     if ids.is_empty() {
         return Ok(HashMap::new());
     }
-    let found: Vec<(i64, CategoryKind, Option<String>)> = db::query_as(db::sql!(
+    let found: Vec<(i64, CategoryKind, Option<String>)> = db::query_as(db::sql_any_member!(
         "SELECT id, kind AS kind, slug FROM category WHERE id IN (SELECT value FROM json_each(?1))"
     ))
     .bind(&ids)

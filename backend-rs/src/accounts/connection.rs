@@ -393,7 +393,7 @@ pub(crate) async fn soft_delete(
     // the account of a fund it has not seen: detach and tombstone the funds.
     detach_scpi_funds(&mut *conn, account.id, member_id, now).await?;
     // ON DELETE SET NULL never fires on a soft delete.
-    db::query(db::sql!(
+    db::query(db::sql_any_member!(
         "UPDATE debt SET linked_account_id = NULL WHERE linked_account_id = ?1"
     ))
     .bind(account.id)
@@ -407,7 +407,7 @@ pub(crate) async fn soft_delete(
     .await?;
     // deleted_at is a TIMESTAMP without zone, written as Hibernate writes an Instant there: the
     // wall-clock time of the JVM zone, which TimeZoneConfig pins to app.timezone.
-    db::query(db::sql!(
+    db::query(db::sql_any_member!(
         "UPDATE account SET deleted_at = ?2, updated_at = ?3 WHERE id = ?1"
     ))
     .bind(account.id)

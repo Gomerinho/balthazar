@@ -30,7 +30,8 @@ function numberOrNull(raw: string): number | null {
 function text(value: number | undefined): string {
   return value == null
     ? ''
-    : new Intl.NumberFormat(getLocale(), { useGrouping: false, maximumFractionDigits: 20 }).format(
+    : // oxlint-disable-next-line app/masked-amount -- a field's text, masked by its field
+      new Intl.NumberFormat(getLocale(), { useGrouping: false, maximumFractionDigits: 20 }).format(
         value,
       )
 }
@@ -164,12 +165,14 @@ function ProfileForm({
             hasClear
           />
           <NumericField
+            unmasked="count"
             label={t('settings.profile.taxHouseholdParts')}
             value={parts}
             onChange={setParts}
             width="100%"
           />
           <NumericField
+            unmasked="count"
             label={t('settings.profile.dependents')}
             inputMode="numeric"
             placeholder="0"
@@ -189,6 +192,7 @@ function ProfileForm({
             width="100%"
           />
           <NumericField
+            unmasked="rate"
             label={t('settings.profile.marginalTaxRate')}
             value={marginalTaxRate}
             onChange={setMarginalTaxRate}
@@ -212,6 +216,7 @@ function ProfileForm({
             width="100%"
           />
           <NumericField
+            unmasked="rate"
             label={t('settings.profile.withholdingTaxRate')}
             value={withholding}
             onChange={setWithholding}
@@ -241,6 +246,7 @@ function ProfileForm({
             width="100%"
           />
           <NumericField
+            unmasked="count"
             label={t('settings.profile.retirementAge')}
             inputMode="numeric"
             value={retirementAge}

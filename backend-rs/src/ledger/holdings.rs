@@ -122,7 +122,7 @@ pub async fn distinct_tickers<'e>(
 /// (providers::NEVER_MARKET_PRICED and synced Linxea contracts): their fund codes are quoted
 /// nowhere. Their ISINs stay in distinct_isins, whose history the holding chart shows.
 pub async fn distinct_market_priced_tickers<'e>(db: impl DbExec<'e>) -> db::Result<Vec<String>> {
-    crate::db::query_scalar(db::sql!(
+    crate::db::query_scalar(db::sql_any_member!(
         "SELECT DISTINCT h.ticker FROM account_holding h JOIN account a ON a.id = h.account_id \
          WHERE h.ticker IS NOT NULL AND a.deleted_at IS NULL \
          AND (a.provider IS NULL OR NOT (a.provider IN (SELECT value FROM json_each(?1)))) \
@@ -138,7 +138,7 @@ pub async fn distinct_market_priced_tickers<'e>(db: impl DbExec<'e>) -> db::Resu
 
 /// Distinct ISINs held on live non-crypto accounts: the lines priced by ISIN (#701).
 pub async fn distinct_isins<'e>(db: impl DbExec<'e>) -> db::Result<Vec<String>> {
-    crate::db::query_scalar(db::sql!(
+    crate::db::query_scalar(db::sql_any_member!(
         "SELECT DISTINCT h.isin FROM account_holding h JOIN account a ON a.id = h.account_id \
          WHERE h.isin IS NOT NULL AND a.deleted_at IS NULL AND a.type <> ?1 \
          ORDER BY h.isin"
@@ -151,7 +151,7 @@ pub async fn distinct_isins<'e>(db: impl DbExec<'e>) -> db::Result<Vec<String>> 
 /// The ISIN of every held ticker, upper-cased, outside crypto accounts.
 pub async fn isins_by_ticker<'e>(db: impl DbExec<'e>) -> db::Result<HashMap<String, String>> {
     // Two listings of one ticker: the last ISIN in order, the same one on every pass.
-    let rows: Vec<(String, String)> = db::query_as(db::sql!(
+    let rows: Vec<(String, String)> = db::query_as(db::sql_any_member!(
         "SELECT DISTINCT UPPER(TRIM(h.ticker)), h.isin FROM account_holding h \
          JOIN account a ON a.id = h.account_id \
          WHERE h.isin IS NOT NULL AND a.deleted_at IS NULL AND a.type <> ?1 \

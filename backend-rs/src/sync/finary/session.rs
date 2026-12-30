@@ -56,7 +56,7 @@ pub async fn replace_credentials<'e>(
     now: DateTime<Utc>,
 ) -> db::Result<()> {
     db::query(
-        db::sql!("UPDATE finary_session SET email = ?2, password = ?3, status = 'CONNECTED', updated_at = ?4 WHERE id = ?1"),
+        db::sql_any_member!("UPDATE finary_session SET email = ?2, password = ?3, status = 'CONNECTED', updated_at = ?4 WHERE id = ?1"),
     )
     .bind(id)
     .bind(email)
@@ -76,7 +76,7 @@ pub async fn update_status<'e>(
     now: DateTime<Utc>,
 ) -> db::Result<()> {
     db::query(
-        db::sql!("UPDATE finary_session SET status = ?2, last_synced_at = COALESCE(?3, last_synced_at), updated_at = ?4 WHERE id = ?1"),
+        db::sql_any_member!("UPDATE finary_session SET status = ?2, last_synced_at = COALESCE(?3, last_synced_at), updated_at = ?4 WHERE id = ?1"),
     )
     .bind(id)
     .bind(status)
@@ -95,7 +95,7 @@ pub async fn delete_if_password<'e>(
     id: i64,
     password: &str,
 ) -> db::Result<bool> {
-    let done = db::query(db::sql!(
+    let done = db::query(db::sql_any_member!(
         "DELETE FROM finary_session WHERE id = ?1 AND password = ?2"
     ))
     .bind(id)
@@ -106,9 +106,11 @@ pub async fn delete_if_password<'e>(
 }
 
 pub async fn delete<'e>(db: impl DbExec<'e>, id: i64) -> db::Result<()> {
-    db::query(db::sql!("DELETE FROM finary_session WHERE id = ?1"))
-        .bind(id)
-        .execute(db)
-        .await?;
+    db::query(db::sql_any_member!(
+        "DELETE FROM finary_session WHERE id = ?1"
+    ))
+    .bind(id)
+    .execute(db)
+    .await?;
     Ok(())
 }

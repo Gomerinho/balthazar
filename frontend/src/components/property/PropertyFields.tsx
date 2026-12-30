@@ -206,6 +206,7 @@ export function PropertySizeFields({ draft, onChange, errors }: PropertyFieldsPr
     options: { optional?: boolean; whole?: boolean } = {},
   ) => (
     <NumericField
+      unmasked="count"
       label={label}
       value={draft[field] as string}
       onChange={(value) => onChange({ [field]: value })}
@@ -237,6 +238,7 @@ export function PropertyDetailFields({ draft, onChange, errors }: PropertyFields
   const isApartment = draft.propertyType === 'APARTMENT'
   const whole = (field: keyof PropertyDraft, label: string) => (
     <NumericField
+      unmasked="count"
       label={label}
       value={draft[field] as string}
       onChange={(value) => onChange({ [field]: value })}

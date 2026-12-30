@@ -46,7 +46,7 @@ pub async fn target_of<'e>(
 
 /// Every instrument some alias follows, upper-cased and deduplicated, for the price backfill.
 pub async fn all_targets<'e>(db: impl DbExec<'e>) -> db::Result<Vec<String>> {
-    let targets: Vec<String> = db::query_scalar(db::sql!(
+    let targets: Vec<String> = db::query_scalar(db::sql_any_member!(
         "SELECT DISTINCT target FROM price_alias ORDER BY target"
     ))
     .fetch_all(db)

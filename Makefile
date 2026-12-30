@@ -4,7 +4,7 @@ BUN  := $(shell command -v bun || echo npx --yes bun@1)
 DATA := $(CURDIR)/backend-rs/.local
 
 .PHONY: help dev dev-backend dev-frontend dev-data check check-backend check-frontend check-services \
-        check-types check-layers types fix deps warm new-migration deploy
+        check-repo check-types check-layers types fix deps warm new-migration deploy
 .DEFAULT_GOAL := help
 
 help: ## this list
@@ -31,7 +31,7 @@ dev-frontend: | frontend/node_modules
 	cd frontend && $(BUN) run dev
 
 check: warm ## everything there is to run before a commit
-	@$(MAKE) --no-print-directory -j4 check-backend check-frontend check-services check-types
+	@$(MAKE) --no-print-directory -j4 check-backend check-frontend check-services check-types check-repo
 	@backend-rs/scripts/target-cache save
 
 check-backend: check-layers ## layers, rustfmt and clippy
@@ -52,12 +52,15 @@ TYPES := src ../frontend/src/types/api.gen.ts
 types: ## rewrite the TypeScript types from the Rust ones (after a change to what a route answers)
 	$(TYPEGEN) $(TYPES)
 
+check-repo: ## what no compiler sees: shipped migrations, dead links to documents, tests, account numbers
+	@./check-repo
+
 check-types: ## the generated TypeScript types match the Rust ones
 	$(TYPEGEN) $(TYPES) --check
 	cd backend-rs/typegen && cargo fmt --check
 
-check-layers: ## no backend module names one of a higher layer (docs/ARCHITECTURE.md)
-	$(TYPEGEN) layers src ../docs/ARCHITECTURE.md
+check-layers: ## no backend module names one of a higher layer (backend-rs/layers.tsv)
+	$(TYPEGEN) layers src layers.tsv
 
 fix: | frontend/node_modules ## format everything, apply the safe lint fixes
 	cd backend-rs && cargo fmt

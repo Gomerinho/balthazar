@@ -268,14 +268,14 @@ async fn gather(
 
     let (real_estate, valuations) = if account.account_type == AccountType::RealEstate {
         let valuations: Vec<PropertyValuation> = crate::db::query_as(
-            crate::db::sql!("SELECT valued_at, estimated_value, low_value, high_value, price_per_sqm, provider, confidence, \
+            crate::db::sql_any_member!("SELECT valued_at, estimated_value, low_value, high_value, price_per_sqm, provider, confidence, \
              sample_size, source_year FROM property_valuation WHERE account_id = ?1 ORDER BY valued_at DESC, id DESC"),
         )
         .bind(id)
         .fetch_all(&mut *conn)
         .await?;
         let meta: Option<RealEstate> = crate::db::query_as(
-            crate::db::sql!("SELECT purchase_price, purchase_date, agency_fees, notary_fees, works_cost, property_type, category, \
+            crate::db::sql_any_member!("SELECT purchase_price, purchase_date, agency_fees, notary_fees, works_cost, property_type, category, \
              address, postal_code, city, country, surface_area, land_area, construction_year, rooms, energy_class, \
              rental_income, valuation_mode FROM real_estate_metadata WHERE account_id = ?1"),
         )
@@ -372,7 +372,7 @@ async fn peer_loan(
         .map_err(|e| AppError::BadRequest(e.to_string()))?
         .map(|p| p.planned_interest);
     let (counterparty, closed_at): (Option<String>, Option<NaiveDate>) = crate::db::query_as(
-        crate::db::sql!("SELECT c.name, t.closed_at FROM peer_loan_terms t LEFT JOIN peer_counterparty c ON c.id = t.counterparty_id \
+        crate::db::sql_any_member!("SELECT c.name, t.closed_at FROM peer_loan_terms t LEFT JOIN peer_counterparty c ON c.id = t.counterparty_id \
          WHERE t.id = ?1"),
     )
     .bind(terms.id)

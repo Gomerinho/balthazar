@@ -226,7 +226,7 @@ impl PropertyDetails {
             // Start from account so a valuation without metadata (and vice versa)
             // survives. One round trip also covers a portfolio with just one home.
             for row in crate::db::query_as::<Metadata>(
-                crate::db::sql!("SELECT a.id AS account_id, m.purchase_price, m.agency_fees, m.notary_fees, \
+                crate::db::sql_any_member!("SELECT a.id AS account_id, m.purchase_price, m.agency_fees, m.notary_fees, \
                  m.works_cost, m.property_type, m.category, m.city, m.surface_area, m.rental_income, \
                  m.valuation_mode, v.valued_at, v.confidence FROM account a \
                  LEFT JOIN real_estate_metadata m ON m.account_id = a.id \
@@ -465,7 +465,7 @@ pub async fn valuations(
     let mut conn = state.db.pool_handle();
     access::require_readable(&mut conn, account_id, auth.member_id).await?;
     let rows = crate::db::query_as::<ValuationHistoryEntry>(
-        crate::db::sql!("SELECT valued_at, estimated_value, low_value, high_value, price_per_sqm, provider, confidence, \
+        crate::db::sql_any_member!("SELECT valued_at, estimated_value, low_value, high_value, price_per_sqm, provider, confidence, \
          sample_size, source_year FROM property_valuation WHERE account_id = ?1 ORDER BY valued_at DESC"),
     )
     .bind(account_id)

@@ -192,7 +192,7 @@ pub async fn create(
 }
 
 async fn save<'e>(db: impl DbExec<'e>, c: &Category, now: DateTime<Utc>) -> crate::db::Result<()> {
-    crate::db::query(crate::db::sql!(
+    crate::db::query(crate::db::sql_any_member!(
         "UPDATE category SET parent_id = ?2, name = ?3, kind = ?4, color = ?5, icon = ?6, \
          archived = ?7, sort_order = ?8, updated_at = ?9 WHERE id = ?1"
     ))

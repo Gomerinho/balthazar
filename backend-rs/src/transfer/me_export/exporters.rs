@@ -506,7 +506,7 @@ pub async fn goal_account_ids(
     conn: &mut DbHandle<'_>,
     goal_id: i64,
 ) -> Result<Vec<i64>, crate::db::Error> {
-    crate::db::query_scalar(crate::db::sql!(
+    crate::db::query_scalar(crate::db::sql_any_member!(
         "SELECT ga.account_id FROM goal_account ga \
          JOIN account a ON a.id = ga.account_id AND a.deleted_at IS NULL \
          WHERE ga.goal_id = ?1 ORDER BY ga.account_id"

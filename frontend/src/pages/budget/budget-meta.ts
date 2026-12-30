@@ -1,3 +1,4 @@
+import { POSITIVE_AMOUNT_CLASS } from '@/lib/money'
 import type { CategoryKind, RecurringCadence } from '@/types/api'
 
 /**
@@ -11,7 +12,7 @@ export const FALLBACK_COLOR = '#6366f1'
 
 /** i18n key + semantic tone for each category kind. */
 export const KIND_META: Record<CategoryKind, { labelKey: string; tone: string }> = {
-  INCOME: { labelKey: 'budget.kind.income', tone: 'text-emerald-700 dark:text-emerald-400' },
+  INCOME: { labelKey: 'budget.kind.income', tone: POSITIVE_AMOUNT_CLASS },
   EXPENSE: { labelKey: 'budget.kind.expense', tone: 'text-foreground' },
   TRANSFER: { labelKey: 'budget.kind.transfer', tone: 'text-muted-foreground' },
 }

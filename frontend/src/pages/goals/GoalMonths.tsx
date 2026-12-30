@@ -315,7 +315,8 @@ function LegendMark({ kind }: { kind: 'met' | 'short' | 'objective' | 'future' |
 function fieldValue(value: number | undefined, locale: string): string {
   return value == null
     ? ''
-    : new Intl.NumberFormat(locale, { useGrouping: false, maximumFractionDigits: 2 }).format(value)
+    : // oxlint-disable-next-line app/masked-amount -- a field's text, masked by its field
+      new Intl.NumberFormat(locale, { useGrouping: false, maximumFractionDigits: 2 }).format(value)
 }
 
 /**

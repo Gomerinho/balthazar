@@ -15,7 +15,7 @@ pub mod release_cli;
 mod seed;
 mod value;
 
-pub use picsou_db_macros::{DbFromRow, sql};
+pub use picsou_db_macros::{DbFromRow, sql, sql_any_member};
 
 pub use self::engine::{Db, DbHandle, DbTx, initialize_library};
 pub use self::error::{Error, Result, is_unique_violation};

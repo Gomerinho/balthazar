@@ -237,7 +237,7 @@ pub async fn save<'e>(
     now: DateTime<Utc>,
 ) -> db::Result<()> {
     db::query(
-        db::sql!("UPDATE lbp_session SET session_state = ?2, encrypted_identifier = ?3, last_validated_at = ?4, \
+        db::sql_any_member!("UPDATE lbp_session SET session_state = ?2, encrypted_identifier = ?3, last_validated_at = ?4, \
          is_active = ?5, sync_status = ?6, last_sync_started_at = ?7, last_sync_completed_at = ?8, \
          last_sync_error = ?9, unsupported_products = ?10, updated_at = ?11, last_successful_sync_at = ?12 WHERE id = ?1"),
     )
@@ -259,7 +259,7 @@ pub async fn save<'e>(
 }
 
 pub async fn delete<'e>(db: impl DbExec<'e>, id: i64) -> db::Result<()> {
-    db::query(db::sql!("DELETE FROM lbp_session WHERE id = ?1"))
+    db::query(db::sql_any_member!("DELETE FROM lbp_session WHERE id = ?1"))
         .bind(id)
         .execute(db)
         .await?;
@@ -272,7 +272,7 @@ pub async fn mark_interrupted_failed<'e>(
     db: impl DbExec<'e>,
     completed_at: DateTime<Utc>,
 ) -> db::Result<u64> {
-    db::query(db::sql!(
+    db::query(db::sql_any_member!(
         "UPDATE lbp_session SET sync_status = 'FAILED', last_sync_completed_at = ?1, \
          last_sync_error = 'INTERNAL_ERROR' WHERE sync_status IN ('QUEUED', 'RUNNING')"
     ))
