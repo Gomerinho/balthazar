@@ -31,6 +31,7 @@ mod wealth;
 mod wiring;
 
 use std::net::SocketAddr;
+use std::num::NonZeroUsize;
 use std::time::{Duration, Instant};
 
 use crate::app::{AppState, Inner};
@@ -39,9 +40,25 @@ use crate::env::Env;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
 const HEALTHCHECK_TIMEOUT: Duration = Duration::from_secs(2);
+/// The fewest async workers, so that one long computation or compression does not stop every
+/// other request on a one-CPU host.
+const MIN_WORKERS: usize = 4;
 
-#[tokio::main]
-async fn main() {
+fn main() {
+    let mut runtime = tokio::runtime::Builder::new_multi_thread();
+    // Unset, Tokio starts one worker per available CPU. Set, it keeps reading the variable.
+    if std::env::var_os("TOKIO_WORKER_THREADS").is_none() {
+        let cpus = std::thread::available_parallelism().map_or(1, NonZeroUsize::get);
+        runtime.worker_threads(cpus.max(MIN_WORKERS));
+    }
+    runtime
+        .enable_all()
+        .build()
+        .expect("the async runtime starts")
+        .block_on(run());
+}
+
+async fn run() {
     let _ = app::PROCESS_START.set(Instant::now());
     // Before any HTTP client: reqwest is built without a provider and panics without this one.
     rustls::crypto::ring::default_provider()
