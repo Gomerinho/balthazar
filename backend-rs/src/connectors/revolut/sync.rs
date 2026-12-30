@@ -638,11 +638,10 @@ async fn detach_pockets_of_kept_wallets(
     for wallet in accounts::find_all_by_member(&mut *conn, member_id).await? {
         if wallet.is_kept_by_hand() {
             crate::db::query(crate::db::sql_any_member!(
-                "UPDATE account SET parent_account_id = NULL, updated_at = ?3 \
-                 WHERE parent_account_id = ?1 AND provider = ?2"
+                "UPDATE account SET parent_account_id = NULL, updated_at = ?2 \
+                 WHERE parent_account_id = ?1"
             ))
             .bind(wallet.id)
-            .bind(PROVIDER)
             .bind(now)
             .execute(&mut *conn)
             .await?;
