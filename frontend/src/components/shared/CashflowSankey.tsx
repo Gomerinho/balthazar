@@ -250,15 +250,15 @@ function FlowDataTable({
           </tr>
         </thead>
         <tbody>
-          {sources.map((bar, i) => (
-            <tr key={`in-${bar.node.key}-${i}`}>
+          {sources.map((bar) => (
+            <tr key={`in-${bar.node.key}`}>
               <td>{t('budget.flow.inflows')}</td>
               <td>{flowNodeLabel(bar.node, t, labelContext)}</td>
               <td>{money.amount(bar.value)}</td>
             </tr>
           ))}
-          {sinks.map((bar, i) => (
-            <tr key={`out-${bar.node.key}-${i}`}>
+          {sinks.map((bar) => (
+            <tr key={`out-${bar.node.key}`}>
               <td>{t('budget.flow.outflows')}</td>
               <td>{flowNodeLabel(bar.node, t, labelContext)}</td>
               <td>{money.amount(bar.value)}</td>
@@ -311,8 +311,11 @@ export function CashflowSankey({ flow }: { flow: CashflowFlowResponse }) {
 
   // Layout effect: the observer's first report lands before paint, so nothing flashes.
   useLayoutEffect(() => {
-    const observer = new ResizeObserver(([entry]) => setWidth(entry.contentRect.width))
-    observer.observe(box.current!)
+    if (!box.current) return
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry) setWidth(entry.contentRect.width)
+    })
+    observer.observe(box.current)
     return () => observer.disconnect()
   }, [])
 

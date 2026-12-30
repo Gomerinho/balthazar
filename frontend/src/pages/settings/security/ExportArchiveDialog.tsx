@@ -4,7 +4,7 @@ import { Banner } from '@astryxdesign/core/Banner'
 import { Button } from '@astryxdesign/core/Button'
 import { Icon } from '@astryxdesign/core/Icon'
 import { TextInput } from '@astryxdesign/core/TextInput'
-import { DownloadSimple } from '@phosphor-icons/react'
+import { DownloadSimpleIcon } from '@phosphor-icons/react'
 import { DialogActions, DialogLayout } from '@/components/shared/DialogForm'
 import { useExportArchive } from '@/features/export/hooks'
 import { useMfaStatus } from '@/features/mfa/hooks'
@@ -73,7 +73,7 @@ function ExportArchiveForm({ close }: { close: () => void }) {
     onClose: close,
   }
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.SubmitEvent) => {
     e.preventDefault()
     if (exportMutation.isPending) return
     if (!canSubmit) {
@@ -118,7 +118,7 @@ function ExportArchiveForm({ close }: { close: () => void }) {
             <Button
               type="submit"
               label={t('settings.archive.download')}
-              icon={<Icon icon={DownloadSimple} />}
+              icon={<Icon icon={DownloadSimpleIcon} />}
               variant="primary"
               isLoading={exportMutation.isPending}
               className="picsou-touch-hit"

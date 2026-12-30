@@ -160,10 +160,12 @@ export const ServerErrorPage = lazy(() =>
 
 export function SuspensePage({
   children,
-  fallback = <RouteFallback />,
+  fallback,
 }: {
   children: React.ReactNode
   fallback?: React.ReactNode
 }) {
-  return <Suspense fallback={fallback}>{children}</Suspense>
+  return (
+    <Suspense fallback={fallback === undefined ? <RouteFallback /> : fallback}>{children}</Suspense>
+  )
 }

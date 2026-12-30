@@ -118,10 +118,10 @@ function ValueTooltip({
       : '')
   const rows = [
     amount?.value != null ? { name: seriesName, value: amount.value } : null,
-    plan?.value != null ? { name: planName!, value: plan.value } : null,
+    plan?.value != null ? { name: planName ?? '', value: plan.value } : null,
     // Where the curve meets the forecast, today, both carry the same amount: one row is enough.
     forecast?.value != null && forecast.value !== amount?.value
-      ? { name: forecastName!, value: forecast.value }
+      ? { name: forecastName ?? '', value: forecast.value }
       : null,
   ].filter((row) => row != null)
   return (
@@ -222,7 +222,7 @@ export function ValueChart({
     <div className={fillHeight ? 'h-full min-h-[220px] w-full' : 'h-[220px] w-full'}>
       <ResponsiveContainer width="100%" height="100%" onResize={(w) => setWidth(w)}>
         <ComposedChart
-          data={points as ValuePoint[]}
+          data={points}
           margin={{
             top: marker ? MARKER_MARGIN : 8,
             right: SIDE_MARGIN,
@@ -254,7 +254,7 @@ export function ValueChart({
           />
           <YAxis
             orientation="right"
-            domain={[yTicks[0], yTicks[yTicks.length - 1]]}
+            domain={[yTicks[0] ?? 0, yTicks.at(-1) ?? 0]}
             ticks={yTicks}
             tickFormatter={yFormat}
             width={axis.yWidth}

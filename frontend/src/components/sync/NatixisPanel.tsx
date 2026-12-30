@@ -1,4 +1,4 @@
-import { EnvelopeSimple } from '@phosphor-icons/react'
+import { EnvelopeSimpleIcon } from '@phosphor-icons/react'
 import { useTranslation } from 'react-i18next'
 import { SidecarSessionPanel } from '@/components/sync/SidecarSessionPanel'
 
@@ -14,7 +14,7 @@ export function NatixisPanel({ onConnected }: NatixisPanelProps = {}) {
       provider="natixis"
       translationPrefix="sync.natixis"
       fieldIdPrefix="natixis"
-      loginIcon={EnvelopeSimple}
+      loginIcon={EnvelopeSimpleIcon}
       otpRetryable
       extraInput={{
         id: 'companyNumber',

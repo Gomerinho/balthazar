@@ -52,7 +52,7 @@ function finaryKey(row: { finaryCategory?: string; finaryId?: string }): string 
  */
 export function initialFinaryMappings(preview: FinaryPreviewResponse): FinaryAccountMapping[] {
   const suggestedByKey = new Map(
-    (preview.suggestedMappings ?? []).filter((m) => m.finaryId).map((m) => [finaryKey(m), m]),
+    preview.suggestedMappings.filter((m) => m.finaryId).map((m) => [finaryKey(m), m]),
   )
   const suggestions = preview.accounts.map((account) => suggestedByKey.get(finaryKey(account)))
 
@@ -71,9 +71,10 @@ export function initialFinaryMappings(preview: FinaryPreviewResponse): FinaryAcc
     return s.targetAccountId
   })
 
-  const existing = preview.existingPicsouAccounts ?? []
   return preview.accounts.map((account, i) => {
-    const target = suggestions[i] ? backendTargets[i] : nameMatch(account, existing, claimed)
+    const target = suggestions[i]
+      ? backendTargets[i]
+      : nameMatch(account, preview.existingPicsouAccounts, claimed)
     if (target == null) return createNewMapping(account, i)
     return {
       finaryId: account.finaryId,
@@ -96,16 +97,16 @@ function nameMatch(
   claimed: Set<number>,
 ): number | undefined {
   const needle = (account.finaryName ?? '').trim().toLowerCase()
-  const hits = existing.filter(
+  const [hit, ...others] = existing.filter(
     (acc) =>
       acc.isManual &&
       !claimed.has(acc.id) &&
       acc.name.trim().toLowerCase() === needle &&
       typesCompatible(account.finaryCategory, acc.type),
   )
-  if (hits.length !== 1) return undefined
-  claimed.add(hits[0].id)
-  return hits[0].id
+  if (!hit || others.length > 0) return undefined
+  claimed.add(hit.id)
+  return hit.id
 }
 
 /**

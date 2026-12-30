@@ -18,7 +18,7 @@ import {
   useSyncWise,
   useDisconnectWise,
 } from '@/features/sync/hooks'
-import { extractErrorMessage, getErrorCode } from '@/lib/errors'
+import { extractErrorMessage, getErrorCode, formatApiError } from '@/lib/errors'
 import { formatDateTime } from '@/lib/utils'
 
 const CREATE_TOKEN_URL = 'https://wise.com/your-account/integrations-and-tools/api-tokens'
@@ -43,7 +43,13 @@ export function WisePanel({ onConnected }: WisePanelProps = {}) {
   const [error, setError] = useState<string | null>(null)
   const [showDisconnectConfirm, setShowDisconnectConfirm] = useState(false)
 
-  const { data: status, isLoading: statusLoading } = useWiseStatus()
+  const {
+    data: status,
+    isLoading: statusLoading,
+    isLoadingError,
+    error: statusError,
+    refetch,
+  } = useWiseStatus()
 
   const isConnected = status?.connected ?? false
   const tokenRefused = status?.status === STATUS_REAUTH_REQUIRED
@@ -58,7 +64,7 @@ export function WisePanel({ onConnected }: WisePanelProps = {}) {
     return key ? t(key) : extractErrorMessage(err, t(fallbackKey))
   }
 
-  async function handleConnect(e: React.FormEvent) {
+  async function handleConnect(e: React.SubmitEvent) {
     e.preventDefault()
     if (!token.trim()) return
     setError(null)
@@ -77,6 +83,11 @@ export function WisePanel({ onConnected }: WisePanelProps = {}) {
       <Text type="supporting" color="secondary">
         {t('common.loading')}
       </Text>
+    )
+  }
+  if (isLoadingError) {
+    return (
+      <ConnectorErrorCard message={formatApiError(statusError, t)} onRetry={() => void refetch()} />
     )
   }
 

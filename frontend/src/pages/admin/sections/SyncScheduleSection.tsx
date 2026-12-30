@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useState, type SubmitEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { Banner } from '@astryxdesign/core/Banner'
@@ -8,7 +8,7 @@ import { Icon } from '@astryxdesign/core/Icon'
 import { Text } from '@astryxdesign/core/Text'
 import { TimeInput } from '@astryxdesign/core/TimeInput'
 import type { ISOTimeString } from '@astryxdesign/core/utils'
-import { Plus, X } from '@phosphor-icons/react'
+import { PlusIcon, XIcon } from '@phosphor-icons/react'
 import { CardHeader } from '@/components/shared/CardHeader'
 import { extractErrorMessage } from '@/lib/errors'
 import { readableTimeZone } from '@/lib/time-zone'
@@ -20,7 +20,7 @@ const MAX_TIMES = 4
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/
 const SUGGESTED_TIMES = ['08:00', '12:00', '18:00', '22:00']
 
-const canonical = (times: string[]) => [...times].sort().join(',')
+const canonical = (times: string[]) => times.toSorted().join(',')
 
 /**
  * Settings → Synchronisation, for an administrator: the times of the day the server syncs every
@@ -42,7 +42,7 @@ export function SyncScheduleSection({ settings }: { settings: AdminSyncScheduleS
     setTimes((prev) => [...prev, SUGGESTED_TIMES.find((time) => !prev.includes(time)) ?? '12:00'])
   }
 
-  function onSubmit(event: FormEvent) {
+  function onSubmit(event: SubmitEvent) {
     event.preventDefault()
     // A wrong or repeated time is already said under the times: Save then saves nothing. It is
     // greyed out only while there is nothing to save.
@@ -63,6 +63,7 @@ export function SyncScheduleSection({ settings }: { settings: AdminSyncScheduleS
       <form onSubmit={onSubmit} className="flex flex-col gap-4" noValidate>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
           {times.map((time, index) => (
+            // oxlint-disable-next-line react/no-array-index-key -- a time being typed has no id, and a key made of it would drop the focus at each digit
             <div key={index} className="flex items-center gap-1">
               <TimeInput
                 label={t('admin.syncSchedule.timeLabel', { index: index + 1 })}
@@ -87,7 +88,7 @@ export function SyncScheduleSection({ settings }: { settings: AdminSyncScheduleS
                   variant="ghost"
                   size="sm"
                   isIconOnly
-                  icon={<Icon icon={X} />}
+                  icon={<Icon icon={XIcon} />}
                   className="picsou-touch-hit"
                   label={t('admin.syncSchedule.removeTime', { index: index + 1 })}
                   onClick={() => setTimes((prev) => prev.filter((_, i) => i !== index))}
@@ -100,7 +101,7 @@ export function SyncScheduleSection({ settings }: { settings: AdminSyncScheduleS
               type="button"
               variant="secondary"
               size="sm"
-              icon={<Icon icon={Plus} />}
+              icon={<Icon icon={PlusIcon} />}
               className="picsou-touch-hit"
               label={t('admin.syncSchedule.addTime')}
               onClick={addTime}

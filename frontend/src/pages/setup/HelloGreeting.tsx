@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { cn } from '@/lib/utils'
 
@@ -40,18 +40,18 @@ export function HelloGreeting({ onFinish, dwellMs = 400, transitionMs = 250 }: H
   const [finished, setFinished] = useState(false)
   const finishedRef = useRef(false)
 
-  const skip = () => {
+  const skip = useEffectEvent(() => {
     if (finishedRef.current) return
     finishedRef.current = true
     setFinished(true)
     onFinish()
-  }
+  })
 
   useEffect(() => {
     if (prefersReducedMotion) {
       // Honour the reduced-motion preference: skip the cycle but still
       // give the user a beat to read before the wizard content shows.
-      const id = window.setTimeout(skip, 600)
+      const id = window.setTimeout(() => skip(), 600)
       return () => window.clearTimeout(id)
     }
 
@@ -73,8 +73,7 @@ export function HelloGreeting({ onFinish, dwellMs = 400, transitionMs = 250 }: H
       window.clearTimeout(t1)
       window.clearTimeout(t2)
     }
-    // oxlint-disable-next-line react/exhaustive-deps -- the cycle advances on index only; skip is a fresh closure every render
-  }, [index])
+  }, [index, greetings.length, prefersReducedMotion, dwellMs, transitionMs])
 
   useEffect(() => {
     const onAnyKey = () => skip()
@@ -84,13 +83,12 @@ export function HelloGreeting({ onFinish, dwellMs = 400, transitionMs = 250 }: H
     // Watchdog: if the cycle hasn't finished after 5 s (i18n stuck, font failed,
     // animation paused by the browser, etc.), force-finish so the wizard can
     // never be visually empty for an undefined amount of time.
-    const watchdog = window.setTimeout(skip, 5000)
+    const watchdog = window.setTimeout(() => skip(), 5000)
     return () => {
       window.removeEventListener('keydown', onAnyKey)
       window.removeEventListener('click', onClick)
       window.clearTimeout(watchdog)
     }
-    // oxlint-disable-next-line react/exhaustive-deps -- bound once at mount; skip is a fresh closure, finishedRef makes it run once
   }, [])
 
   if (finished) return null

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Bank, DeviceMobile, QrCode } from '@phosphor-icons/react'
+import { BankIcon, DeviceMobileIcon, QrCodeIcon } from '@phosphor-icons/react'
 import { useTranslation } from 'react-i18next'
 import { Text } from '@astryxdesign/core/Text'
 import {
@@ -168,6 +168,7 @@ export function BoursoPanel({ onConnected }: BoursoPanelProps = {}) {
           <Text weight="medium">{t('sync.bourso.skipped.title')}</Text>
           <ul className="flex flex-col gap-1">
             {unreadable.map((entry, index) => (
+              // oxlint-disable-next-line react/no-array-index-key -- what could not be read has no id, and a row holds no state
               <li key={index}>
                 <Text type="supporting" color="secondary">
                   {entry.accountName && entry.lastSyncedAt
@@ -276,7 +277,7 @@ export function BoursoPanel({ onConnected }: BoursoPanelProps = {}) {
             id="bourso-customer-id"
             kind="login"
             format="digits"
-            icon={Bank}
+            icon={BankIcon}
             label={t('sync.bourso.customerId')}
             value={customerId}
             onChange={setCustomerId}
@@ -300,7 +301,7 @@ export function BoursoPanel({ onConnected }: BoursoPanelProps = {}) {
 
       {!connected && authState === 'AWAITING_APP' && (
         <ConnectorWaiting
-          icon={qrCode ? QrCode : DeviceMobile}
+          icon={qrCode ? QrCodeIcon : DeviceMobileIcon}
           title={qrCode ? t('sync.bourso.qrCodePrompt') : t('sync.bourso.appValidationPrompt')}
           hint={qrCode ? t('sync.bourso.qrCodeHint') : t('sync.bourso.appValidationHint')}
         >

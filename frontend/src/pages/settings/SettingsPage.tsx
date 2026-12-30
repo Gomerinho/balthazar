@@ -92,6 +92,7 @@ export function SettingsPage() {
   // The layout resets the scroll on a change of page only, and a section is the same page.
   useLayoutEffect(() => {
     if (!location.hash) document.getElementById('astryx-app-shell-main')?.scrollTo(0, 0)
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- the change of section is the trigger
   }, [shownId, location.hash])
 
   const install = !installed ? <InstallPicsouButton /> : undefined

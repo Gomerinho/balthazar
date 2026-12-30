@@ -41,11 +41,11 @@ export function ScpiSyncSummary({
   const count = (outcome: ScpiFundOutcome) =>
     run.filter((fund) => fund.lastOutcome === outcome).length
   const listed = run.filter((fund) => fund.lastOutcome !== 'MISSING_AT_PROVIDER')
-  const applied = run.filter((fund) => APPLIED.has(fund.lastOutcome!)).length
+  const applied = run.filter((fund) => fund.lastOutcome && APPLIED.has(fund.lastOutcome)).length
   const parts = (['CREATED', 'LINKED', 'UPDATED'] as const)
     .filter((outcome) => count(outcome) > 0)
     .map((outcome) => t(`scpi.sync.outcome.${outcome}`, { count: count(outcome) }))
-  const notable = run.filter((fund) => NOTABLE.includes(fund.lastOutcome!))
+  const notable = run.filter((fund) => fund.lastOutcome && NOTABLE.includes(fund.lastOutcome))
 
   return (
     <div className="mt-2 space-y-1 text-sm" data-testid="scpi-sync-summary">

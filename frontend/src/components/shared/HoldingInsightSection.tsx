@@ -38,13 +38,14 @@ export function HoldingInsightSection({
   line = null,
 }: HoldingInsightSectionProps) {
   const { t, i18n } = useTranslation()
+  // oxlint-disable-next-line app/query-error -- most lines have no composition at all, and the section is a bonus: a failed read hides it too
   const { data, isLoading } = useSecurityInsight(ticker, name, open, line)
-  const language = i18n?.resolvedLanguage ?? i18n?.language
+  const language = i18n.resolvedLanguage ?? i18n.language
 
   // Nothing while it loads: most lines are shares, which have no composition, and a placeholder
   // would only make the panel jump when it goes away. Demo mode and unknown tickers return an
   // empty object, which shows nothing either.
-  if (!ticker || isLoading || !data || !data.assetType) return null
+  if (!ticker || isLoading || !data?.assetType) return null
   const composition = data.composition
   if (!composition && data.assetType !== 'ETF') return null
 
@@ -128,10 +129,10 @@ interface CompositionListProps {
 function CompositionList({ axis, slices, t, language }: CompositionListProps) {
   const [showsAll, setShowsAll] = useState(false)
   const titleId = useId()
-  if (!slices || slices.length === 0) return null
+  if (slices.length === 0) return null
 
   const labelNs = LABEL_NAMESPACES[axis]
-  const named = (labelNs ? slices.filter((s) => s.label !== 'other') : [...slices]).sort(
+  const named = (labelNs ? slices.filter((s) => s.label !== 'other') : slices).toSorted(
     (a, b) => b.percent - a.percent,
   )
   const sum = named.reduce((acc, s) => acc + s.percent, 0)
@@ -185,6 +186,7 @@ function CompositionList({ axis, slices, t, language }: CompositionListProps) {
       ) : (
         <ul aria-labelledby={titleId} className="flex flex-col">
           {visible.map((row, i) => (
+            // oxlint-disable-next-line react/no-array-index-key -- two companies may share a name, and a row holds no state
             <li key={`${row.label}-${i}`} className="flex flex-col gap-1.5 py-2">
               <SliceRow
                 label={row.label}

@@ -5,8 +5,9 @@ import { Button } from '@astryxdesign/core/Button'
 import { Icon } from '@astryxdesign/core/Icon'
 import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { Text } from '@astryxdesign/core/Text'
-import { DeviceMobile, Monitor, SignOut } from '@phosphor-icons/react'
+import { DeviceMobileIcon, MonitorIcon, SignOutIcon } from '@phosphor-icons/react'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
+import { ErrorState } from '@/components/shared/ErrorState'
 import {
   useSessions,
   useRevokeSession,
@@ -24,7 +25,7 @@ import { ActionRow } from './ActionRow'
  */
 export function SessionsList() {
   const { t } = useTranslation()
-  const { data: sessions, isLoading } = useSessions()
+  const { data: sessions, isLoading, isLoadingError, error, refetch } = useSessions()
   const revoke = useRevokeSession()
   const revokeOthers = useRevokeAllSessionsExceptCurrent()
   const [confirmRevokeAll, setConfirmRevokeAll] = useState(false)
@@ -41,6 +42,11 @@ export function SessionsList() {
   }
 
   if (isLoading) return <Skeleton height={64} />
+  if (isLoadingError) {
+    return (
+      <ErrorState messageOnly message={formatApiError(error, t)} onRetry={() => void refetch()} />
+    )
+  }
 
   if (!Array.isArray(sessions) || sessions.length === 0) {
     return (
@@ -119,7 +125,7 @@ function SessionRow({
 
   return (
     <ActionRow
-      icon={isProbablyMobile(session.userAgent) ? DeviceMobile : Monitor}
+      icon={isProbablyMobile(session.userAgent) ? DeviceMobileIcon : MonitorIcon}
       label={
         <span className="flex flex-wrap items-center gap-2">
           <span className="break-words">{name}</span>
@@ -141,7 +147,7 @@ function SessionRow({
       {!session.current && (
         <Button
           label={t('settings.sessionsRevoke')}
-          icon={<Icon icon={SignOut} />}
+          icon={<Icon icon={SignOutIcon} />}
           variant="secondary"
           size="sm"
           isLoading={busy}

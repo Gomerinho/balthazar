@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react'
 import { useBudgetSettings } from '@/features/budget/hooks'
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { skipToken, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { QueryKey } from '@tanstack/react-query'
 import { useInvalidatingMutation } from '@/hooks/use-invalidating-mutation'
+import { useReadOnlyMutation } from '@/hooks/use-read-only-mutation'
 import { accountsApi, realEstateApi, type PriceLine } from './api'
 import type {
   AccountRequest,
@@ -83,7 +84,7 @@ export function holdingToPortfolioLine(
     heldSince: holding.heldSince,
     priceUpdatedAt: holding.priceUpdatedAt,
     priceAsOf: holding.priceAsOf ?? null,
-    priceStale: holding.priceStale ?? false,
+    priceStale: holding.priceStale,
   }
 }
 
@@ -99,9 +100,7 @@ function recomputeWithLivePrice(
   // Math.abs: a short position has a negative cost basis — dividing by it would flip
   // the sign and show a winning short as a loss. Mirrors the backend formula.
   const pnlPercent =
-    costBasisEur != null && costBasisEur !== 0
-      ? (pnlEur! / Math.abs(costBasisEur)) * 100
-      : undefined
+    pnlEur != null && costBasisEur ? (pnlEur / Math.abs(costBasisEur)) * 100 : undefined
   return { currentValueEur, costBasisEur, pnlEur, pnlPercent }
 }
 
@@ -229,7 +228,7 @@ export function usePortfolio() {
       // Share the ['accounts'] query cache/in-flight request with useAccounts() (e.g.
       // FavouriteAccounts on Dashboard) instead of issuing a second parallel GET /api/accounts,
       // while still refreshing stale data on the 2-minute portfolio poll.
-      const accounts = await queryClient.fetchQuery({
+      const accounts = await queryClient.query({
         queryKey: ['accounts'],
         queryFn: accountsApi.list,
         staleTime: QUERY_STALE_TIMES.accounts,
@@ -269,7 +268,7 @@ export function usePortfolio() {
               heldSince: h.heldSince,
               priceUpdatedAt: h.priceUpdatedAt,
               priceAsOf: h.priceAsOf ?? null,
-              priceStale: h.priceStale ?? false,
+              priceStale: h.priceStale,
             })
           }
         }
@@ -394,8 +393,9 @@ export function useAccountTree(accounts: Account[] | undefined): AccountTree {
     const pocketsByParent = new Map<number, Account[]>()
     for (const a of accounts ?? []) {
       if (a.parentAccountId != null && accountIds.has(a.parentAccountId)) {
-        if (!pocketsByParent.has(a.parentAccountId)) pocketsByParent.set(a.parentAccountId, [])
-        pocketsByParent.get(a.parentAccountId)!.push(a)
+        const pockets = pocketsByParent.get(a.parentAccountId)
+        if (pockets) pockets.push(a)
+        else pocketsByParent.set(a.parentAccountId, [a])
       }
     }
 
@@ -403,9 +403,10 @@ export function useAccountTree(accounts: Account[] | undefined): AccountTree {
       (a) => a.parentAccountId == null || !accountIds.has(a.parentAccountId),
     )
 
-    const walletGroups = nonPocketAccounts
-      .filter((a) => pocketsByParent.has(a.id))
-      .map((wallet) => ({ wallet, pockets: pocketsByParent.get(wallet.id)! }))
+    const walletGroups = nonPocketAccounts.flatMap((wallet) => {
+      const pockets = pocketsByParent.get(wallet.id)
+      return pockets ? [{ wallet, pockets }] : []
+    })
 
     const standaloneAccounts = nonPocketAccounts.filter((a) => !pocketsByParent.has(a.id))
 
@@ -503,9 +504,10 @@ export function useHoldingsWithLivePrices(id: number, enabled = true) {
     queryFn: async (): Promise<HoldingResponse[]> => {
       const [holdings, account] = await Promise.all([
         accountsApi.holdings(id),
-        queryClient.ensureQueryData({
+        queryClient.query({
           queryKey: ['accounts', id],
           queryFn: () => accountsApi.get(id),
+          staleTime: 'static',
         }),
       ])
       const pricedByTicker = (h: HoldingResponse) =>
@@ -621,8 +623,10 @@ export function useUpdateAccount() {
 export function useAccountDeletionImpact(accountId: number | null) {
   return useQuery({
     queryKey: ['accounts', accountId, 'deletion-impact'],
-    queryFn: () => accountsApi.deletionImpact(accountId!),
-    enabled: accountId !== null && isValidAccountId(accountId),
+    queryFn:
+      accountId !== null && isValidAccountId(accountId)
+        ? () => accountsApi.deletionImpact(accountId)
+        : skipToken,
   })
 }
 
@@ -709,21 +713,11 @@ export function useIgnoreScpiFund() {
 }
 
 export function useUpdateScpiPosition() {
-  const queryClient = useQueryClient()
-  return useMutation({
+  return useInvalidatingMutation({
     mutationFn: ({ id, data }: { id: number; data: ScpiPositionRequest }) =>
       accountsApi.updateScpiPosition(id, data),
-    onSuccess: (_data, variables) => {
-      void queryClient.invalidateQueries({ queryKey: ['accounts'] })
-      void queryClient.invalidateQueries({ queryKey: ['accounts', variables.id] })
-      void queryClient.invalidateQueries({ queryKey: scpiFundsKey })
-      void queryClient.invalidateQueries({ queryKey: ['real-estate'] })
-      void invalidatePortfolioDependentQueries(queryClient, [variables.id])
-      void queryClient.invalidateQueries({ queryKey: ['analysis'] })
-      void queryClient.invalidateQueries({ queryKey: ['goals'] })
-      // The declared distribution and its frequency drive the SCPI dividend forecast.
-      void queryClient.invalidateQueries({ queryKey: ['dividends'] })
-    },
+    // The declared distribution and its frequency drive the SCPI dividend forecast.
+    invalidates: [...HOLDING_VIEWS, scpiFundsKey, ['real-estate']],
   })
 }
 
@@ -849,7 +843,7 @@ export function useDeleteHolding(accountId: number) {
 // ---------------------------------------------------------------------------
 
 export function usePreviewImport(accountId: number) {
-  return useMutation({
+  return useReadOnlyMutation({
     mutationFn: (file: File) => accountsApi.importPreview(accountId, file),
   })
 }
@@ -899,8 +893,8 @@ export function useSecurityInsight(
 ) {
   return useQuery({
     queryKey: ['security-insight', ticker, line?.accountId ?? null, line?.ticker ?? null],
-    queryFn: () => accountsApi.securityInsight(ticker!, name, line),
-    enabled: enabled && !!ticker,
+    queryFn: ticker ? () => accountsApi.securityInsight(ticker, name, line) : skipToken,
+    enabled,
     staleTime: 24 * 60 * 60 * 1000,
   })
 }
@@ -921,18 +915,17 @@ export function usePriceHistory(
       line?.ticker ?? null,
       is24H ? 'intraday' : months,
     ],
-    queryFn: async (): Promise<PricePoint[]> => {
-      if (is24H) {
-        const data = await accountsApi.priceIntraday(ticker!, line)
-        return data.map((p) => ({
-          date: p.timestamp,
-          priceEur: p.priceEur,
-          ...(p.followed ? { followed: p.followed } : {}),
-        }))
-      }
-      return accountsApi.priceHistory(ticker!, months, line)
-    },
-    enabled: !!ticker,
+    queryFn: ticker
+      ? async (): Promise<PricePoint[]> => {
+          if (!is24H) return accountsApi.priceHistory(ticker, months, line)
+          const data = await accountsApi.priceIntraday(ticker, line)
+          return data.map((p) => ({
+            date: p.timestamp,
+            priceEur: p.priceEur,
+            ...(p.followed ? { followed: p.followed } : {}),
+          }))
+        }
+      : skipToken,
     staleTime: 2 * 60 * 1000,
   })
 }

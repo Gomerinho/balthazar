@@ -65,11 +65,12 @@ export function DialogLayout({
     if (step === shownStep.current) return
     shownStep.current = step
     const dialog = contentRef.current?.closest('dialog')
+    if (!dialog) return
     // A step that puts the focus in a field of its own, a search, keeps it there.
-    const focused = dialog?.ownerDocument.activeElement
-    if (focused && focused !== dialog && dialog?.contains(focused)) return
+    const focused = dialog.ownerDocument.activeElement
+    if (focused && focused !== dialog && dialog.contains(focused)) return
     // Astryx draws the title as a focusable h2 (tabIndex -1), the one it focuses on opening.
-    dialog?.querySelector<HTMLElement>('h2[tabindex="-1"]')?.focus()
+    dialog.querySelector<HTMLElement>('h2[tabindex="-1"]')?.focus()
   }, [step])
 
   return (

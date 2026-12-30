@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Globe } from '@phosphor-icons/react'
+import { GlobeIcon } from '@phosphor-icons/react'
 
 /**
  * Codes that name a country: `XA` to `XZ` are private in ISO 3166-1 (`XU` is « unlisted » here),
@@ -23,7 +23,7 @@ export function CountryFlag({ code }: { code: string | null }) {
         data-slot="country-flag-fallback"
         className="flex size-4.5 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground"
       >
-        <Globe className="size-3" />
+        <GlobeIcon className="size-3" />
       </span>
     )
   }

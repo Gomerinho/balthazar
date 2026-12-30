@@ -4,7 +4,7 @@ import { Button } from '@astryxdesign/core/Button'
 import { CodeBlock } from '@astryxdesign/core/CodeBlock'
 import { Icon } from '@astryxdesign/core/Icon'
 import { Text } from '@astryxdesign/core/Text'
-import { Check, Copy, DownloadSimple } from '@phosphor-icons/react'
+import { CheckIcon, CopyIcon, DownloadSimpleIcon } from '@phosphor-icons/react'
 
 /**
  * The public part of a key Picsou made on the server, to paste into the Enable Banking
@@ -62,7 +62,7 @@ export function EnableBankingPublicKey({ pem }: { pem: string }) {
           type="button"
           variant="secondary"
           size="sm"
-          icon={<Icon icon={copied ? Check : Copy} />}
+          icon={<Icon icon={copied ? CheckIcon : CopyIcon} />}
           className="picsou-touch-hit"
           label={copied ? t('common.copied') : t('admin.enableBanking.key.copy')}
           onClick={() => void copy()}
@@ -71,7 +71,7 @@ export function EnableBankingPublicKey({ pem }: { pem: string }) {
           type="button"
           variant="secondary"
           size="sm"
-          icon={<Icon icon={DownloadSimple} />}
+          icon={<Icon icon={DownloadSimpleIcon} />}
           className="picsou-touch-hit"
           label={t('admin.enableBanking.key.download')}
           onClick={download}

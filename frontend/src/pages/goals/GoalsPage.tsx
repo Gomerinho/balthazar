@@ -19,7 +19,13 @@ import { Icon } from '@astryxdesign/core/Icon'
 import { MoreMenu } from '@astryxdesign/core/MoreMenu'
 import { Skeleton } from '@astryxdesign/core/Skeleton'
 import type { DropdownMenuOption } from '@astryxdesign/core/DropdownMenu'
-import { CalendarBlank, PencilSimple, Plus, Target, Trash } from '@phosphor-icons/react'
+import {
+  CalendarBlankIcon,
+  PencilSimpleIcon,
+  PlusIcon,
+  TargetIcon,
+  TrashIcon,
+} from '@phosphor-icons/react'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { ErrorState } from '@/components/shared/ErrorState'
 import { PageHeader } from '@/components/shared/PageHeader'
@@ -217,17 +223,21 @@ export function GoalsPage() {
       ? [
           {
             label: t('goals.viewCalendar'),
-            icon: <Icon icon={CalendarBlank} />,
+            icon: <Icon icon={CalendarBlankIcon} />,
             onClick: () =>
               navigate(`/goals/${goal.id}/calendar`, { state: buildBackState(location) }),
           },
         ]
       : []),
-    { label: t('common.edit'), icon: <Icon icon={PencilSimple} />, onClick: () => openEdit(goal) },
+    {
+      label: t('common.edit'),
+      icon: <Icon icon={PencilSimpleIcon} />,
+      onClick: () => openEdit(goal),
+    },
     { type: 'divider' as const },
     {
       label: t('common.delete'),
-      icon: <Icon icon={Trash} />,
+      icon: <Icon icon={TrashIcon} />,
       variant: 'destructive' as const,
       onClick: () => {
         setDeleteError(null)
@@ -253,7 +263,7 @@ export function GoalsPage() {
         <Button
           label={t('goals.addGoal')}
           variant="primary"
-          icon={<Icon icon={Plus} />}
+          icon={<Icon icon={PlusIcon} />}
           onClick={openCreate}
         />
       }
@@ -290,7 +300,7 @@ export function GoalsPage() {
   const recurringPlans = goalList
     .filter((g) => g.type === 'RECURRING_INVESTMENT')
     .map((goal) => ({ goal, status: planStatus(goal, today) }))
-    .sort((a, b) => statusOrder[a.status] - statusOrder[b.status])
+    .toSorted((a, b) => statusOrder[a.status] - statusOrder[b.status])
 
   return (
     // A container, so the cards go two by two from the page's own width, not the window's: the
@@ -300,7 +310,7 @@ export function GoalsPage() {
 
       {goalList.length === 0 ? (
         <Card padding={5}>
-          <EmptyState icon={<Icon icon={Target} />} title={t('goals.noGoals')} />
+          <EmptyState icon={<Icon icon={TargetIcon} />} title={t('goals.noGoals')} />
         </Card>
       ) : (
         <div className="flex flex-col gap-8">

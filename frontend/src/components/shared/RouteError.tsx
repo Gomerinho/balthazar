@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { EmptyState } from '@astryxdesign/core/EmptyState'
 import { Icon } from '@astryxdesign/core/Icon'
-import { WarningCircle } from '@phosphor-icons/react'
+import { WarningCircleIcon } from '@phosphor-icons/react'
 import { useTranslation } from 'react-i18next'
 import { useRouteError } from 'react-router'
 import { isChunkLoadError } from '@/lib/chunk-reload'
@@ -27,7 +27,7 @@ export function RouteError({ inApp = false }: { inApp?: boolean }) {
   return (
     <div className="flex flex-1 items-center justify-center p-2">
       <EmptyState
-        icon={<Icon icon={WarningCircle} />}
+        icon={<Icon icon={WarningCircleIcon} />}
         title={t('error.crashTitle')}
         headingLevel={1}
         description={description}

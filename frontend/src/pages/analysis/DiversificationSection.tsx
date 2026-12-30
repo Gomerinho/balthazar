@@ -1,6 +1,12 @@
 import { useId, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ArrowsClockwise, CaretRight, ChartDonut, List, SquaresFour } from '@phosphor-icons/react'
+import {
+  ArrowsClockwiseIcon,
+  CaretRightIcon,
+  ChartDonutIcon,
+  ListIcon,
+  SquaresFourIcon,
+} from '@phosphor-icons/react'
 import { toast } from 'sonner'
 import { Button } from '@astryxdesign/core/Button'
 import { Card } from '@astryxdesign/core/Card'
@@ -51,10 +57,10 @@ const MAX_UNCLASSIFIED_SHOWN = 8
 const CLOSE_TO_INDEX_POINTS = 5
 
 // The donut first: a few shapes say at a glance what leads. The list has every slice and the index.
-const VIEWS: { value: BreakdownView; icon: typeof List; labelKey: string }[] = [
-  { value: 'donut', icon: ChartDonut, labelKey: 'analysis.diversification.views.donut' },
-  { value: 'bar', icon: List, labelKey: 'analysis.diversification.views.bar' },
-  { value: 'treemap', icon: SquaresFour, labelKey: 'analysis.diversification.views.treemap' },
+const VIEWS: { value: BreakdownView; icon: typeof ListIcon; labelKey: string }[] = [
+  { value: 'donut', icon: ChartDonutIcon, labelKey: 'analysis.diversification.views.donut' },
+  { value: 'bar', icon: ListIcon, labelKey: 'analysis.diversification.views.bar' },
+  { value: 'treemap', icon: SquaresFourIcon, labelKey: 'analysis.diversification.views.treemap' },
 ]
 
 const VIEW_STORAGE_KEY = 'picsou.diversification.view'
@@ -95,7 +101,7 @@ function mergeOtherSlice(
     }
   }
   const contributors: DiversificationSlice['contributors'] = [...byTicker.entries()]
-    .sort((a, b) => b[1] - a[1])
+    .toSorted((a, b) => b[1] - a[1])
     .map(([ticker, val]) => ({
       ticker,
       valueEur: Math.round(val * 100) / 100,
@@ -133,7 +139,7 @@ function UnclassifiedButton({
       variant="secondary"
       size="sm"
       label={ariaLabel}
-      endContent={<Icon icon={CaretRight} />}
+      endContent={<Icon icon={CaretRightIcon} />}
       onClick={onClick}
     >
       {t('analysis.diversification.unclassifiedAmount', {
@@ -196,7 +202,7 @@ function BreakdownAxis({
   const { t, i18n } = useTranslation()
   const [selected, setSelected] = useState<string | null>(null)
   const headingId = useId()
-  const language = i18n?.resolvedLanguage ?? i18n?.language
+  const language = i18n.resolvedLanguage ?? i18n.language
   const labelNs =
     axis === 'sectors' ? 'holdings.insight.sectorNames' : 'holdings.insight.countryNames'
 
@@ -232,7 +238,7 @@ function BreakdownAxis({
 
   const rawOpenSlice = selected === null ? null : breakdown.slices.find((s) => s.label === selected)
   const openSlice =
-    rawOpenSlice != null && rawOpenSlice.label === 'other' && mergedOtherPercent !== null
+    rawOpenSlice?.label === 'other' && mergedOtherPercent !== null
       ? mergeOtherSlice(rawOpenSlice, hairlines, mergedOtherPercent)
       : rawOpenSlice
   const openItem = items.find((i) => i.key === selected)
@@ -282,7 +288,7 @@ function BreakdownAxis({
               </Text>
             </li>
           )}
-          {items.map((item, i) => {
+          {items.map((item) => {
             const isOpen = item.key !== null && selected === item.key
             const row = (
               <SliceRow
@@ -294,7 +300,7 @@ function BreakdownAxis({
               />
             )
             return (
-              <li key={`${item.label}-${i}`} className="flex flex-col">
+              <li key={item.key ?? 'remainder'} className="flex flex-col">
                 {item.key === null ? (
                   // The folded remainder has nothing behind it to open.
                   <SliceLine>{row}</SliceLine>
@@ -310,7 +316,7 @@ function BreakdownAxis({
                   >
                     <SliceLine
                       chevron={
-                        <CaretRight
+                        <CaretRightIcon
                           aria-hidden
                           className={cn('size-4 transition-transform', isOpen && 'rotate-90')}
                         />
@@ -340,8 +346,8 @@ function BreakdownAxis({
             <>
               <BreakdownTreemap items={items} selected={selected} onSelect={setSelected} />
               <ul className="flex flex-wrap gap-x-1 gap-y-1">
-                {items.map((item, i) => (
-                  <li key={`${item.label}-${i}`}>
+                {items.map((item) => (
+                  <li key={item.key ?? 'remainder'}>
                     <button
                       type="button"
                       disabled={item.key === null}
@@ -386,7 +392,7 @@ function RefreshProfilesButton({ label }: { label: string }) {
     <Button
       variant="secondary"
       size="sm"
-      icon={<Icon icon={ArrowsClockwise} />}
+      icon={<Icon icon={ArrowsClockwiseIcon} />}
       label={label}
       isLoading={refresh.isPending}
       onClick={() =>
@@ -581,7 +587,7 @@ export function DiversificationSection({ data }: { data: Diversification }) {
   const [editing, setEditing] = useState<ClassificationTarget | null>(null)
   const [dialogAxis, setDialogAxis] = useState<DiversificationAxis | null>(null)
   const [view, setView] = useState<BreakdownView>(storedView)
-  const language = i18n?.resolvedLanguage ?? i18n?.language
+  const language = i18n.resolvedLanguage ?? i18n.language
 
   function chooseView(next: BreakdownView) {
     setView(next)

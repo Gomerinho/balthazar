@@ -40,7 +40,12 @@ import { useRevolutDiscovery, useRevolutWebview } from '@/features/sync/use-revo
 import { RevolutSelectionCard } from '@/components/sync/RevolutSelectionCard'
 import { RevolutLoginDialog } from '@/components/sync/RevolutLoginDialog'
 import { revolutPhaseLabel } from '@/features/sync/revolut-phase'
-import { ArrowLeft, CheckCircle, ArrowsClockwise, Bank } from '@phosphor-icons/react'
+import {
+  ArrowLeftIcon,
+  CheckCircleIcon,
+  ArrowsClockwiseIcon,
+  BankIcon,
+} from '@phosphor-icons/react'
 
 // ---------------------------------------------------------------------------
 // Shared: Back button + Success state
@@ -55,7 +60,7 @@ export function BackButton({ onClick }: { onClick: () => void }) {
         label={t('common.back')}
         variant="ghost"
         size="sm"
-        icon={<Icon icon={ArrowLeft} />}
+        icon={<Icon icon={ArrowLeftIcon} />}
         onClick={onClick}
       />
     </div>
@@ -65,7 +70,7 @@ export function BackButton({ onClick }: { onClick: () => void }) {
 function SuccessState({ message }: { message: string }) {
   return (
     <div className="flex flex-col items-center gap-3 py-10 text-center">
-      <CheckCircle className="size-8 text-[var(--color-text-success)]" />
+      <CheckCircleIcon className="size-8 text-[var(--color-text-success)]" />
       <p className="text-sm font-medium">{message}</p>
     </div>
   )
@@ -243,7 +248,13 @@ export function RevolutWizard({ onDone, onBack }: { onDone: () => void; onBack: 
   // possibly stale cached progress from an earlier discovery elsewhere) from an actual result.
   const [resultReady, setResultReady] = useState(false)
 
-  const { data: status, isLoading: statusLoading } = useRevolutStatus()
+  const {
+    data: status,
+    isLoading: statusLoading,
+    isLoadingError,
+    error: statusError,
+    refetch,
+  } = useRevolutStatus()
   const confirmSync = useConfirmRevolutSync()
 
   const { errorMsg, errorCode, setErrorMsg, isSyncing, progress, attachDiscovery } =
@@ -359,9 +370,16 @@ export function RevolutWizard({ onDone, onBack }: { onDone: () => void; onBack: 
           </Text>
         )}
 
+        {!resultReady && !webviewInProgress && isLoadingError && (
+          <ConnectorErrorCard
+            message={formatApiError(statusError, t)}
+            onRetry={() => void refetch()}
+          />
+        )}
+
         {!resultReady &&
           !webviewInProgress &&
-          !statusLoading &&
+          status &&
           (webviewSupported ? (
             <ConnectorSection>
               <Text color="secondary">{t('sync.revolut.webview.hint')}</Text>
@@ -369,7 +387,7 @@ export function RevolutWizard({ onDone, onBack }: { onDone: () => void; onBack: 
                 label={
                   webviewStarting ? t('sync.revolut.syncing') : t('sync.revolut.webview.connect')
                 }
-                icon={<Icon icon={Bank} />}
+                icon={<Icon icon={BankIcon} />}
                 variant="primary"
                 width="100%"
                 isLoading={webviewStarting}
@@ -391,7 +409,13 @@ export function RevolutWizard({ onDone, onBack }: { onDone: () => void; onBack: 
 
 export function FinaryWizard({ onDone, onBack }: { onDone: () => void; onBack: () => void }) {
   const { t } = useTranslation()
-  const { data: connectionStatus, isLoading: statusLoading } = useFinaryConnectionStatus()
+  const {
+    data: connectionStatus,
+    isLoading: statusLoading,
+    isLoadingError,
+    error: statusError,
+    refetch,
+  } = useFinaryConnectionStatus()
   const loginMutation = useFinaryLogin()
   const checkTotpMutation = useCheckFinaryTotp()
 
@@ -409,9 +433,9 @@ export function FinaryWizard({ onDone, onBack }: { onDone: () => void; onBack: (
     loginMutation.mutate(credentials, {
       onSuccess: () => {
         checkTotpMutation.mutate(undefined, {
-          onSuccess: ({ totpRequired }) => {
+          onSuccess: (session) => {
             wizard.setLoading(false)
-            if (totpRequired) {
+            if (session.totpRequired) {
               wizard.setTotpRequired(true)
             } else {
               wizard.previewApiSync()
@@ -449,7 +473,14 @@ export function FinaryWizard({ onDone, onBack }: { onDone: () => void; onBack: (
           </Text>
         )}
 
-        {step === 1 && !statusLoading && (
+        {step === 1 && isLoadingError && (
+          <ConnectorErrorCard
+            message={formatApiError(statusError, t)}
+            onRetry={() => void refetch()}
+          />
+        )}
+
+        {step === 1 && connectionStatus && (
           <ConnectorSection>
             {!isConnected ? (
               <FinaryLoginForm busy={loading} onLogin={handleLogin} autoFocus />
@@ -457,7 +488,7 @@ export function FinaryWizard({ onDone, onBack }: { onDone: () => void; onBack: (
               <>
                 {/* The same head as the Finary page: a bare address would not say it is signed in. */}
                 <ConnectorStatus connected activeLabel={t('sync.finary.connected')}>
-                  {connectionStatus?.maskedEmail && (
+                  {connectionStatus.maskedEmail && (
                     <ConnectorNote>{connectionStatus.maskedEmail}</ConnectorNote>
                   )}
                 </ConnectorStatus>
@@ -473,7 +504,7 @@ export function FinaryWizard({ onDone, onBack }: { onDone: () => void; onBack: (
                 ) : (
                   <Button
                     label={loading ? t('sync.finary.syncing') : t('sync.finary.sync')}
-                    icon={<Icon icon={ArrowsClockwise} />}
+                    icon={<Icon icon={ArrowsClockwiseIcon} />}
                     variant="primary"
                     width="100%"
                     isLoading={loading}

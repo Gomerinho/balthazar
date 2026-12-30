@@ -6,7 +6,7 @@ import { Icon } from '@astryxdesign/core/Icon'
 import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { Switch } from '@astryxdesign/core/Switch'
 import { Text } from '@astryxdesign/core/Text'
-import { CaretDown, CaretUp } from '@phosphor-icons/react'
+import { CaretDownIcon, CaretUpIcon } from '@phosphor-icons/react'
 import { CardTitleRow } from '@/components/shared/CardTitleRow'
 import { CashflowSankey } from '@/components/shared/CashflowSankey'
 import { CurrencyDisplay } from '@/components/shared/CurrencyDisplay'
@@ -143,7 +143,7 @@ function buildDisplay(categories: CategorySpend[]): DisplayItem[] {
       amount: group.amount,
       group,
     })),
-  ].sort((a, b) => b.amount - a.amount)
+  ].toSorted((a, b) => b.amount - a.amount)
 }
 
 /** Render the parent as a (drillable) header row, then its children indented beneath a guide line. */
@@ -257,7 +257,7 @@ export function SpendingSection() {
                 label={t(flowOpen ? 'budget.flow.hideDiagram' : 'budget.flow.showDiagram')}
                 variant="ghost"
                 size="sm"
-                endContent={<Icon icon={flowOpen ? CaretUp : CaretDown} />}
+                endContent={<Icon icon={flowOpen ? CaretUpIcon : CaretDownIcon} />}
                 onClick={toggleFlow}
                 aria-expanded={flowOpen}
                 aria-controls="budget-flow-diagram"

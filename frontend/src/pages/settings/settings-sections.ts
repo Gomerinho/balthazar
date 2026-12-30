@@ -1,16 +1,16 @@
 import {
-  ArrowsClockwise,
-  Bank,
-  Globe,
-  HardDrives,
+  ArrowsClockwiseIcon,
+  BankIcon,
+  GlobeIcon,
+  HardDrivesIcon,
   type Icon as PhosphorIcon,
-  PaintBrush,
-  PlugsConnected,
-  Pulse,
-  ShieldCheck,
-  Sparkle,
-  UserCircle,
-  Wallet,
+  PaintBrushIcon,
+  PlugsConnectedIcon,
+  PulseIcon,
+  ShieldCheckIcon,
+  SparkleIcon,
+  UserCircleIcon,
+  WalletIcon,
 } from '@phosphor-icons/react'
 import { settingsPath, type SettingsSectionId } from './settings-paths'
 
@@ -25,17 +25,17 @@ export interface SettingsSection {
 // The order a member reads them in: how Picsou looks, who they are, how their account is kept
 // safe, then their data, and last the instance's own settings.
 const SETTINGS_SECTIONS: readonly SettingsSection[] = [
-  { id: 'appearance', labelKey: 'settings.tabs.appearance', icon: PaintBrush, admin: false },
-  { id: 'profile', labelKey: 'settings.tabs.profile', icon: UserCircle, admin: false },
-  { id: 'security', labelKey: 'settings.tabs.security', icon: ShieldCheck, admin: false },
-  { id: 'sync', labelKey: 'settings.tabs.sync', icon: ArrowsClockwise, admin: false },
-  { id: 'budget', labelKey: 'settings.tabs.budget', icon: Wallet, admin: false },
-  { id: 'api', labelKey: 'settings.tabs.api', icon: PlugsConnected, admin: false },
-  { id: 'system', labelKey: 'settings.tabs.system', icon: HardDrives, admin: false },
-  { id: 'access', labelKey: 'admin.tabs.access', icon: Globe, admin: true },
-  { id: 'integrations', labelKey: 'admin.tabs.integrations', icon: Bank, admin: true },
-  { id: 'ai', labelKey: 'admin.tabs.ai', icon: Sparkle, admin: true },
-  { id: 'diagnostics', labelKey: 'admin.tabs.system', icon: Pulse, admin: true },
+  { id: 'appearance', labelKey: 'settings.tabs.appearance', icon: PaintBrushIcon, admin: false },
+  { id: 'profile', labelKey: 'settings.tabs.profile', icon: UserCircleIcon, admin: false },
+  { id: 'security', labelKey: 'settings.tabs.security', icon: ShieldCheckIcon, admin: false },
+  { id: 'sync', labelKey: 'settings.tabs.sync', icon: ArrowsClockwiseIcon, admin: false },
+  { id: 'budget', labelKey: 'settings.tabs.budget', icon: WalletIcon, admin: false },
+  { id: 'api', labelKey: 'settings.tabs.api', icon: PlugsConnectedIcon, admin: false },
+  { id: 'system', labelKey: 'settings.tabs.system', icon: HardDrivesIcon, admin: false },
+  { id: 'access', labelKey: 'admin.tabs.access', icon: GlobeIcon, admin: true },
+  { id: 'integrations', labelKey: 'admin.tabs.integrations', icon: BankIcon, admin: true },
+  { id: 'ai', labelKey: 'admin.tabs.ai', icon: SparkleIcon, admin: true },
+  { id: 'diagnostics', labelKey: 'admin.tabs.system', icon: PulseIcon, admin: true },
 ]
 
 export interface SectionAccess {

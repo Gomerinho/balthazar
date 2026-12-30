@@ -1,4 +1,4 @@
-import { Buildings } from '@phosphor-icons/react'
+import { BuildingsIcon } from '@phosphor-icons/react'
 import { SidecarSessionPanel } from '@/components/sync/SidecarSessionPanel'
 import { ScpiSyncSummary } from '@/components/scpi/ScpiSyncSummary'
 import { lifeRun } from '@/components/scpi/scpi-sync-run'
@@ -33,7 +33,7 @@ export function CorumPanel({ onConnected }: CorumPanelProps = {}) {
       provider="corum"
       translationPrefix="sync.corum"
       fieldIdPrefix="corum"
-      loginIcon={Buildings}
+      loginIcon={BuildingsIcon}
       rememberCredentials
       onConnected={onConnected}
       successSummary={

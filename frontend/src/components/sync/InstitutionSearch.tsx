@@ -9,7 +9,7 @@ import { BankCountrySelect } from '@/components/shared/BankCountrySelect'
 import { DEFAULT_BANK_COUNTRY } from '@/features/sync/bank-countries'
 import { List, ListItem } from '@astryxdesign/core/List'
 import { TextInput } from '@astryxdesign/core/TextInput'
-import { Bank, CaretRight, MagnifyingGlass } from '@phosphor-icons/react'
+import { BankIcon, CaretRightIcon, MagnifyingGlassIcon } from '@phosphor-icons/react'
 import { SourceDisc } from '@/components/shared/AddAccountSourceList'
 import { extractErrorMessage, formatApiError, getErrorCode, getErrorDetail } from '@/lib/errors'
 import { useBankCountries, useSearchInstitutions } from '@/features/sync/hooks'
@@ -48,7 +48,7 @@ function InstitutionLogo({ logoUrl }: { logoUrl?: string | null }) {
       src={logoUrl}
       alt=""
       className="size-5 rounded-sm"
-      fallback={<Bank className="size-5" />}
+      fallback={<BankIcon className="size-5" />}
     />
   )
 }
@@ -116,7 +116,7 @@ export function InstitutionSearch({
             label={t('sync.banks.search')}
             isLabelHidden={modal}
             placeholder={t('sync.banks.searchPlaceholder')}
-            startIcon={MagnifyingGlass}
+            startIcon={MagnifyingGlassIcon}
             value={searchQuery}
             onChange={setSearchQuery}
             hasClear
@@ -170,7 +170,6 @@ export function InstitutionSearch({
 
       {searchEnabled &&
         searchFailed &&
-        !searchLoading &&
         !(enableBankingNotConfigured && isEnableBankingNotConfigured(searchError)) && (
           <Banner
             status="error"
@@ -204,7 +203,7 @@ export function InstitutionSearch({
               }
               endContent={
                 modal ? (
-                  <CaretRight
+                  <CaretRightIcon
                     data-slot="source-arrow"
                     className="size-4 shrink-0 text-muted-foreground"
                     aria-hidden="true"
@@ -224,15 +223,11 @@ export function InstitutionSearch({
         </List>
       )}
 
-      {searchEnabled &&
-        !searchFailed &&
-        institutions &&
-        institutions.length === 0 &&
-        !searchLoading && (
-          <Text type="supporting" color="secondary">
-            {t('sync.banks.noResults')}
-          </Text>
-        )}
+      {searchEnabled && !searchFailed && institutions?.length === 0 && (
+        <Text type="supporting" color="secondary">
+          {t('sync.banks.noResults')}
+        </Text>
+      )}
 
       {/* Last: the results come right under the search, the administrator's note after them. */}
       {showRestrictedModeNote && (

@@ -1,6 +1,8 @@
 #!/usr/bin/env node
-// fr.json and en.json say the same things, and the French follows the house style.
+// fr.json and en.json say the same things, the French follows the house style, and nothing lies
+// around unused: neither a text no code shows, nor a source file nothing imports.
 import fs from 'node:fs'
+import path from 'node:path'
 
 const read = (code) =>
   JSON.parse(fs.readFileSync(new URL(`src/i18n/locales/${code}.json`, import.meta.url), 'utf8'))
@@ -21,15 +23,89 @@ for (const key of new Set([...fr.keys(), ...en.keys()])) {
     errors.push(`${key}: the two languages do not take the same {{values}}`)
 }
 
+const plural = /_(?:zero|one|two|few|many|other)$/
+// "2 sur 5", "2 more": the words around the number stay the same whatever it is.
+const counted = /\{\{count\}\}\s+(?!(?:de plus|sur|more|of)\b)\p{L}/u
+for (const [file, texts] of [['fr.json', fr], ['en.json', en]]) {
+  for (const [key, text] of texts) {
+    if (/\p{L}\((?:s|es|x)\)/u.test(text))
+      errors.push(`${file} ${key}: no "(s)", write ${key.replace(plural, '')}_one and _other with {{count}}`)
+    if (counted.test(text) && !plural.test(key))
+      errors.push(`${file} ${key}: reads wrong with 1, write ${key}_one and ${key}_other`)
+    const twin = key.endsWith('_one') ? key.replace(/_one$/, '_other') : key.replace(/_other$/, '_one')
+    if (!texts.has(twin)) errors.push(`${file} ${key}: needs ${twin} beside it`)
+  }
+}
+
 const style = [
   [/—/, 'no em dash'],
   [/[→←]/, 'no arrow'],
   [/ & (?!Rep)/, 'write "et", not "&"'],
   [/\bIA\b/, 'say what it does, not "IA"'],
+  [/[^\s] [?!;:](?=\s|$)/, 'no-break space before ? ! ; : (U+00A0), or the sign starts a line alone'],
+  [/(?<!\p{L})(?:Epargne|Echeance|Etat|Evolution|Etape)(?!\p{L})/u, 'a capital keeps its accent: Épargne, État'],
   [/(?<![\p{L}-])(?:tu|toi|ton|tes)(?![\p{L}])/iu, 'the member is "vous"'],
 ]
 for (const [key, text] of fr) {
   for (const [pattern, why] of style) if (pattern.test(text)) errors.push(`fr.json ${key}: ${why}`)
+}
+
+const src = new URL('src/', import.meta.url).pathname
+const sources = new Map(
+  fs
+    .readdirSync(src, { recursive: true })
+    .filter((name) => /\.tsx?$/.test(name))
+    .map((name) => [name, fs.readFileSync(path.join(src, name), 'utf8')]),
+)
+
+// A key is read as a whole ('a.b') or built at run time. A purge of "dead" keys once broke the 2FA
+// sign-up, whose keys are built: a `a.${x}.b` keeps all it can name, and a `${prefix}.b` keeps
+// 'any.string.of.the.code' + '.b'.
+const words = new Set()
+const templates = new Set()
+for (const text of sources.values()) {
+  for (const [, word] of text.matchAll(/['"`]([\w.-]+)['"`]/g)) words.add(word)
+  for (const [, template] of text.matchAll(/`([^`\n]*\$\{[^`\n]*)`/g)) templates.add(template)
+}
+const built = [...templates]
+  .map((template) => template.split(/\$\{(?:[^{}]|\{[^{}]*\})*\}/))
+  .filter((parts) => /^[\w.-]*\.[\w.-]*$/.test(parts.join('')))
+  .map((parts) => ({
+    named: /\w/.test(parts.join('')),
+    startsBuilt: parts[0] === '',
+    pattern: new RegExp(`^${parts.map((part) => part.replaceAll('.', '\\.')).join('(.+)')}$`),
+    rest: new RegExp(`^${parts.slice(1).map((part) => part.replaceAll('.', '\\.')).join('(.+)')}$`),
+  }))
+const isRead = (key) =>
+  words.has(key) ||
+  built.some(({ named, startsBuilt, pattern, rest }) => {
+    if (!startsBuilt) return pattern.test(key)
+    for (let dot = key.indexOf('.'); dot > 0; dot = key.indexOf('.', dot + 1)) {
+      const tail = words.has(key.slice(0, dot)) && rest.exec(key.slice(dot))
+      if (tail && (named || tail.slice(1).every((part) => words.has(part)))) return true
+    }
+    return false
+  })
+for (const key of fr.keys()) {
+  if (!isRead(key) && !isRead(key.replace(plural, '')))
+    errors.push(`${key}: no code shows it. Read how its neighbours are used, then delete it from both languages`)
+}
+
+const reached = new Set()
+const visit = (name) => {
+  if (reached.has(name)) return
+  reached.add(name)
+  for (const [, target] of sources.get(name).matchAll(/(?:from|import)\s*\(?\s*['"]([@.][^'"]+)['"]/g)) {
+    const base = target.startsWith('@/') ? target.slice(2) : path.join(path.dirname(name), target)
+    const found = [base, `${base}.ts`, `${base}.tsx`, `${base}/index.ts`, `${base}/index.tsx`]
+    const next = found.find((file) => sources.has(file))
+    if (next) visit(next)
+  }
+}
+visit('main.tsx')
+visit('astryx/theme.ts') // compiled by check-theme
+for (const name of sources.keys()) {
+  if (!reached.has(name) && !name.endsWith('.d.ts')) errors.push(`src/${name}: nothing imports it, delete it`)
 }
 
 if (errors.length > 0) {

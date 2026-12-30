@@ -38,11 +38,14 @@ export function RouterLink({
         onFocus={onFocus}
         onTouchStart={onTouchStart}
         {...rest}
-      />
+      >
+        {rest.children}
+      </a>
     )
   }
   return (
     <Link
+      // oxlint-disable-next-line app/link-ref -- known leak of detached nodes, fixed on its own in pull request 82
       ref={ref}
       to={href}
       state={buildBackState(location)}

@@ -132,7 +132,7 @@ export const SUPPORTED_CURRENCIES = [
   'OMR',
 ] as const
 
-export const ACCOUNT_COLORS = [
+export const ACCOUNT_COLORS: readonly [string, ...string[]] = [
   '#6366f1',
   '#8b5cf6',
   '#a855f7',

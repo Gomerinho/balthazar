@@ -10,13 +10,12 @@ import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/Segme
 import { Selector } from '@astryxdesign/core/Selector'
 import { Text } from '@astryxdesign/core/Text'
 import { TextInput } from '@astryxdesign/core/TextInput'
-import { ArrowLeft, FileText } from '@phosphor-icons/react'
+import { ArrowLeftIcon, FileTextIcon } from '@phosphor-icons/react'
 import { useMoney } from '@/hooks/use-money'
 import {
   ACCOUNT_COLORS,
   ACCOUNT_TYPES,
   NON_LEDGER_ACCOUNT_TYPES,
-  SUPPORTED_CURRENCIES,
   accountTypeLabelKey,
 } from '@/lib/constants'
 import { formatDate } from '@/lib/utils'
@@ -37,12 +36,7 @@ import type { AccountType } from '@/types/api'
 const allowedAccountTypes = ACCOUNT_TYPES.filter(
   ({ value }) => !NON_LEDGER_ACCOUNT_TYPES.includes(value),
 )
-const intlSupportedValuesOf = (
-  Intl as typeof Intl & { supportedValuesOf?: (key: 'currency') => string[] }
-).supportedValuesOf
-const validCurrencyCodes = new Set(
-  intlSupportedValuesOf?.call(Intl, 'currency') ?? SUPPORTED_CURRENCIES,
-)
+const validCurrencyCodes = new Set(Intl.supportedValuesOf('currency'))
 
 function isValidCurrencyCode(code: string) {
   return validCurrencyCodes.has(code)
@@ -110,7 +104,6 @@ export function HomeBankTab() {
         currency: isQif ? normalizedCurrency : undefined,
       })
       if (
-        !data ||
         typeof data.fileToken !== 'string' ||
         !Array.isArray(data.accounts) ||
         !Array.isArray(data.categories) ||
@@ -188,7 +181,7 @@ export function HomeBankTab() {
       updateAccount(index, {
         action,
         targetAccountId: undefined,
-        newAccount: mapping.newAccount ?? newAccountFor(account),
+        newAccount: mapping?.newAccount ?? newAccountFor(account),
       })
   }
 
@@ -308,7 +301,7 @@ export function HomeBankTab() {
           {file && (
             <span className="flex min-w-0 items-center gap-2">
               <span aria-hidden className="flex shrink-0 text-muted-foreground">
-                <Icon icon={FileText} size="sm" />
+                <Icon icon={FileTextIcon} size="sm" />
               </span>
               <Text maxLines={1}>{file.name}</Text>
             </span>
@@ -390,6 +383,8 @@ export function HomeBankTab() {
             <ul className="flex flex-col divide-y divide-border">
               {preview.accounts.map((account, index) => {
                 const mapping = accountMappings[index]
+                if (!mapping) return null
+                const { newAccount } = mapping
                 const compatible = preview.existingAccounts.filter(
                   (item) => item.currency === account.currency && isLedgerType(item.type),
                 )
@@ -475,15 +470,15 @@ export function HomeBankTab() {
                       />
                     )}
 
-                    {mapping.action === 'CREATE_NEW' && mapping.newAccount && (
+                    {mapping.action === 'CREATE_NEW' && newAccount && (
                       <div className="grid gap-3 sm:grid-cols-2">
                         <TextInput
                           id={`homebank-new-name-${index}`}
                           label={t('sync.homebank.accountName')}
-                          value={mapping.newAccount.name ?? ''}
+                          value={newAccount.name ?? ''}
                           onChange={(value) =>
                             updateAccount(index, {
-                              newAccount: { ...mapping.newAccount!, name: value },
+                              newAccount: { ...newAccount, name: value },
                             })
                           }
                         />
@@ -494,10 +489,10 @@ export function HomeBankTab() {
                             value: type.value,
                             label: t(type.labelKey),
                           }))}
-                          value={mapping.newAccount.type ?? undefined}
+                          value={newAccount.type ?? undefined}
                           onChange={(value) =>
                             updateAccount(index, {
-                              newAccount: { ...mapping.newAccount!, type: value as AccountType },
+                              newAccount: { ...newAccount, type: value as AccountType },
                             })
                           }
                           presentation="adaptive"
@@ -519,6 +514,7 @@ export function HomeBankTab() {
             <ul className="flex flex-col divide-y divide-border">
               {preview.categories.map((category, index) => {
                 const mapping = categoryMappings[index]
+                if (!mapping) return null
                 return (
                   <li
                     key={category.sourceId}
@@ -651,7 +647,7 @@ export function HomeBankTab() {
           <div className="flex justify-between gap-2">
             <Button
               label={t('sync.homebank.restart')}
-              icon={<Icon icon={ArrowLeft} />}
+              icon={<Icon icon={ArrowLeftIcon} />}
               variant="secondary"
               isDisabled={busy}
               onClick={resetWizard}

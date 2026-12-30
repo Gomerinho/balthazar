@@ -9,7 +9,7 @@ import { MoreMenu } from '@astryxdesign/core/MoreMenu'
 import { ProgressBar } from '@astryxdesign/core/ProgressBar'
 import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { Text } from '@astryxdesign/core/Text'
-import { PencilSimple, Plus, Trash, Wallet } from '@phosphor-icons/react'
+import { PencilSimpleIcon, PlusIcon, TrashIcon, WalletIcon } from '@phosphor-icons/react'
 import { EmptyState } from '@/components/shared/EmptyState'
 import { ErrorState } from '@/components/shared/ErrorState'
 import {
@@ -21,7 +21,7 @@ import {
 import { useMoney } from '@/hooks/use-money'
 import { extractErrorMessage } from '@/lib/errors'
 import { NEGATIVE_AMOUNT_CLASS } from '@/lib/money'
-import { formatLocalDate, getLocale, localeFromLanguage, toLocalIsoDate } from '@/lib/utils'
+import { formatLocalDate, localeFromLanguage, toLocalIsoDate } from '@/lib/utils'
 import type { Budget } from '@/types/api'
 import { CardHeader } from '@/components/shared/CardHeader'
 import { useBudgetPeriod } from './BudgetPeriodContext'
@@ -118,11 +118,11 @@ function EnvelopeRow({
         <MoreMenu
           label={t('common.actionsFor', { name: budget.categoryName })}
           items={[
-            { label: t('common.edit'), icon: <Icon icon={PencilSimple} />, onClick: onEdit },
+            { label: t('common.edit'), icon: <Icon icon={PencilSimpleIcon} />, onClick: onEdit },
             { type: 'divider' as const },
             {
               label: t('common.delete'),
-              icon: <Icon icon={Trash} />,
+              icon: <Icon icon={TrashIcon} />,
               variant: 'destructive' as const,
               onClick: onDelete,
             },
@@ -143,7 +143,7 @@ function EnvelopeRow({
 export function EnvelopesTab() {
   const { t, i18n } = useTranslation()
   const money = useMoney()
-  const locale = localeFromLanguage(i18n?.resolvedLanguage ?? i18n?.language ?? getLocale())
+  const locale = localeFromLanguage(i18n.resolvedLanguage ?? i18n.language)
   const { anchor, setAnchor } = useBudgetPeriod()
   const { data: budgets, isLoading, isError, refetch } = useBudgets(anchor)
   const { data: settings } = useBudgetSettings()
@@ -219,7 +219,7 @@ export function EnvelopesTab() {
           actions={
             <Button
               label={t('budget.envelope.add')}
-              icon={<Icon icon={Plus} />}
+              icon={<Icon icon={PlusIcon} />}
               variant="primary"
               onClick={() => setForm({ open: true, editing: null })}
             />
@@ -233,7 +233,7 @@ export function EnvelopesTab() {
         {budgets && budgets.length === 0 && (
           <EmptyState
             className="py-8"
-            icon={<Wallet className="size-8" />}
+            icon={<WalletIcon className="size-8" />}
             title={t('budget.envelope.empty')}
             description={t('budget.envelope.emptyHint')}
           />

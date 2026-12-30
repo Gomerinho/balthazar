@@ -7,7 +7,7 @@ import type { Budget, Category } from '@/types/api'
  * month shows are the four this list starts with.
  */
 export function sortEnvelopes(budgets: readonly Budget[]): Budget[] {
-  return [...budgets].sort(
+  return budgets.toSorted(
     (a, b) => b.percent - a.percent || a.categoryName.localeCompare(b.categoryName),
   )
 }
@@ -37,7 +37,7 @@ export function envelopeCategoryOptions(
   const names = new Map(expense.map((c) => [c.id, c.name]))
   const bySort = (a: Category, b: Category) =>
     a.sortOrder - b.sortOrder || a.name.localeCompare(b.name)
-  const childrenOf = (id: number) => expense.filter((c) => c.parentId === id).sort(bySort)
+  const childrenOf = (id: number) => expense.filter((c) => c.parentId === id).toSorted(bySort)
 
   const option = (c: Category): SelectorOptionData | null => {
     if (budgeted.has(c.id)) return null
@@ -67,7 +67,7 @@ export function envelopeCategoryOptions(
     }
   }
 
-  const roots = expense.filter((c) => c.parentId == null || !names.has(c.parentId)).sort(bySort)
+  const roots = expense.filter((c) => c.parentId == null || !names.has(c.parentId)).toSorted(bySort)
   const listed = roots
     .flatMap((root) => [root, ...childrenOf(root.id)])
     .map(option)

@@ -45,7 +45,7 @@ export function YomoniPanel({ onConnected }: YomoniPanelProps = {}) {
   const syncMutation = useSyncYomoni()
   const disconnectMutation = useDisconnectYomoni()
 
-  function handleConnect(e: React.FormEvent) {
+  function handleConnect(e: React.SubmitEvent) {
     e.preventDefault()
     if (!email.trim() || !password) return
     setError(null)

@@ -46,8 +46,8 @@ const MAX_HEIGHT = 1200
  * the previous size is kept, so the remote session is not resized under the user's fingers. A change
  * of width is a rotation: the height is then read from the window at that moment.
  */
-export function followWindow(previous: RemoteViewport, coarsePointer: boolean): RemoteViewport {
+export function followWindow(previous: RemoteViewport, coarse: boolean): RemoteViewport {
   const next = remoteViewport()
-  if (coarsePointer && next.width === previous.width) return previous
+  if (coarse && next.width === previous.width) return previous
   return next.width === previous.width && next.height === previous.height ? previous : next
 }

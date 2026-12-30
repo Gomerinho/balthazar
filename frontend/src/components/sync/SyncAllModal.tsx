@@ -2,7 +2,7 @@ import { useState, useCallback, useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
-import { useQueryClient } from '@tanstack/react-query'
+import { useQueryClient, type UseQueryResult } from '@tanstack/react-query'
 import { isLostConfirmation } from '@/features/sync/use-lost-confirmation'
 import { useNoAccountsMessageKey } from '@/features/sync/use-no-accounts-message'
 import { Badge, type BadgeVariant } from '@astryxdesign/core/Badge'
@@ -17,15 +17,15 @@ import { TextInput } from '@astryxdesign/core/TextInput'
 import { DialogActions, DialogLayout } from '@/components/shared/DialogForm'
 import { SourceDisc } from '@/components/shared/AddAccountSourceList'
 import {
-  ArrowsClockwise,
-  ArrowSquareOut,
-  Bank,
-  Coins,
-  Wallet,
-  Buildings,
-  ChartLineUp,
-  CreditCard,
-  PiggyBank,
+  ArrowsClockwiseIcon,
+  ArrowSquareOutIcon,
+  BankIcon,
+  CoinsIcon,
+  WalletIcon,
+  BuildingsIcon,
+  ChartLineUpIcon,
+  CreditCardIcon,
+  PiggyBankIcon,
 } from '@phosphor-icons/react'
 import {
   useBankSyncStatus,
@@ -59,8 +59,8 @@ import {
   useSyncLouve,
 } from '@/features/sync/hooks'
 import { useAccounts } from '@/features/accounts/hooks'
+import { omit } from '@/lib/omit'
 import { formatDateTime, formatSince, isHttpUrl } from '@/lib/utils'
-import type { Account, SidecarSessionStatus } from '@/types/api'
 import { ConnectorDiagnostic } from './ConnectorDiagnostic'
 import type { SidecarProviderId } from '@/features/sync/providers'
 import {
@@ -84,7 +84,7 @@ import {
   TR_PIN_MAX_LENGTH,
   TR_VERIFICATION_CODE_LENGTH,
 } from '@/lib/constants'
-import type { TrAuthInitResponse } from '@/types/api'
+import type { Account, SidecarSessionStatus, TrAuthInitResponse } from '@/types/api'
 
 const REVOLUT_CONNECTION_ID = 'revolut'
 
@@ -164,30 +164,30 @@ const ProviderIcon: Record<
   SyncConnection['providerType'],
   React.ComponentType<{ className?: string }>
 > = {
-  bank: Bank,
-  exchange: Coins,
-  wallet: Wallet,
-  tr: Buildings,
-  finary: ChartLineUp,
-  bourso: Buildings,
-  revolut: CreditCard,
-  amundi: PiggyBank,
-  fortuneo: PiggyBank,
-  'bourse-direct': ChartLineUp,
-  degiro: ChartLineUp,
-  ibkr: ChartLineUp,
-  simplefin: Bank,
-  yomoni: ChartLineUp,
-  wise: PiggyBank,
-  corum: Buildings,
-  sofidy: Buildings,
-  louve: Buildings,
-  'caisse-epargne': Bank,
-  'banque-populaire': Bank,
-  lbp: Bank,
-  cmes: PiggyBank,
-  natixis: PiggyBank,
-  cic: PiggyBank,
+  bank: BankIcon,
+  exchange: CoinsIcon,
+  wallet: WalletIcon,
+  tr: BuildingsIcon,
+  finary: ChartLineUpIcon,
+  bourso: BuildingsIcon,
+  revolut: CreditCardIcon,
+  amundi: PiggyBankIcon,
+  fortuneo: PiggyBankIcon,
+  'bourse-direct': ChartLineUpIcon,
+  degiro: ChartLineUpIcon,
+  ibkr: ChartLineUpIcon,
+  simplefin: BankIcon,
+  yomoni: ChartLineUpIcon,
+  wise: PiggyBankIcon,
+  corum: BuildingsIcon,
+  sofidy: BuildingsIcon,
+  louve: BuildingsIcon,
+  'caisse-epargne': BankIcon,
+  'banque-populaire': BankIcon,
+  lbp: BankIcon,
+  cmes: PiggyBankIcon,
+  natixis: PiggyBankIcon,
+  cic: PiggyBankIcon,
 }
 
 /**
@@ -274,6 +274,17 @@ function SyncTime({ label, at }: { label: string; at: string }) {
   )
 }
 
+/** A failed status read gives no evidence that the provider wants a fresh login: its row says so. */
+function statusFailure({
+  isLoadingError,
+  error,
+  refetch,
+}: Pick<UseQueryResult, 'isLoadingError' | 'error' | 'refetch'>) {
+  return isLoadingError
+    ? { retryStatus: () => void refetch(), failureCode: extractTypedErrorCode(error) }
+    : undefined
+}
+
 // Keep one mutation observer per bank. Sharing one observer across a batch would
 // only run the last mutate call's callbacks, leaving the other rows spinning.
 function useSidecarRow(
@@ -282,9 +293,9 @@ function useSidecarRow(
   provider: string | null = name,
   ownsAccount?: (account: Account) => boolean,
 ): SessionProvider {
-  const { data, isLoading, isError, error, refetch } = useProviderStatus(id)
+  const query = useProviderStatus(id)
+  const { data, isLoading } = query
   const { mutate } = useProviderSync(id)
-  const unavailable = !data && isError
   const failed = data?.syncStatus === 'FAILED'
   return {
     type: SIDECAR_PROVIDER_TO_CONNECTOR_ID[id],
@@ -293,24 +304,15 @@ function useSidecarRow(
     ownsAccount,
     active: data?.isActive === true,
     isLoading,
-    // A failed status GET gives no evidence that the bank wants a fresh login.
-    retryStatus: unavailable
-      ? () => {
-          void refetch()
-        }
-      : undefined,
     // A first import can fail before the connector has created a single account.
     hasSession:
       data != null &&
       (data.syncStatus !== 'IDLE' || ('savedIdentifier' in data && data.savedIdentifier != null)),
-    canReconnect: data != null && 'canReconnect' in data && data.canReconnect === true,
+    canReconnect: data != null && 'canReconnect' in data && data.canReconnect,
     ...sessionDates(data),
     failed,
-    failureCode: unavailable
-      ? extractTypedErrorCode(error)
-      : failed
-        ? sanitizeConnectorErrorCode(data.lastSyncError)
-        : undefined,
+    failureCode: failed ? sanitizeConnectorErrorCode(data.lastSyncError) : undefined,
+    ...statusFailure(query),
     running: isJobRunning(data?.syncStatus),
     syncSidecar: mutate,
   }
@@ -359,18 +361,28 @@ export function SyncAllModal({
   const noAccountsKey = useNoAccountsMessageKey()
 
   // Queries
-  const { data: banks, isLoading: banksLoading } = useBankSyncStatus()
-  const { data: exchanges, isLoading: exchangesLoading } = useCryptoExchangeStatuses()
-  const { data: wallets, isLoading: walletsLoading } = useCryptoWallets()
-  const { data: trStatus, isLoading: trLoading } = useTrSessionStatus()
+  const banksQuery = useBankSyncStatus()
+  const exchangesQuery = useCryptoExchangeStatuses()
+  const walletsQuery = useCryptoWallets()
+  const { data: banks } = banksQuery
+  const { data: exchanges } = exchangesQuery
+  const { data: wallets } = walletsQuery
+  const trQuery = useTrSessionStatus()
+  const { data: trStatus } = trQuery
   const { data: revolutStatus } = useRevolutStatus()
   const { data: finaryStatus } = useFinaryConnectionStatus()
-  const { data: degiroStatus, isLoading: degiroLoading } = useDegiroSessionStatus()
-  const { data: ibkrStatus, isLoading: ibkrLoading } = useIbkrStatus()
-  const { data: simplefinStatus, isLoading: simplefinLoading } = useSimplefinStatus()
-  const { data: yomoniStatus, isLoading: yomoniLoading } = useYomoniStatus()
-  const { data: wiseStatus, isLoading: wiseLoading } = useWiseStatus()
-  const { data: louveStatus, isLoading: louveLoading } = useLouveStatus()
+  const degiroQuery = useDegiroSessionStatus()
+  const { data: degiroStatus } = degiroQuery
+  const ibkrQuery = useIbkrStatus()
+  const { data: ibkrStatus } = ibkrQuery
+  const simplefinQuery = useSimplefinStatus()
+  const { data: simplefinStatus } = simplefinQuery
+  const yomoniQuery = useYomoniStatus()
+  const { data: yomoniStatus } = yomoniQuery
+  const wiseQuery = useWiseStatus()
+  const { data: wiseStatus } = wiseQuery
+  const louveQuery = useLouveStatus()
+  const { data: louveStatus } = louveQuery
   const { data: accounts } = useAccounts()
 
   // Show TR in modal if: there are active TR accounts, the session is active, or the session
@@ -416,6 +428,7 @@ export function SyncAllModal({
       failed: degiroStatus?.status === 'FAILED',
       // DEGIRO says so explicitly; the others only ever report an inactive session.
       reauth: degiroStatus?.status === 'REAUTH_REQUIRED',
+      ...statusFailure(degiroQuery),
     },
     {
       // `connected` stays true through a failed sync -- the Flex connection exists, it is the
@@ -428,6 +441,7 @@ export function SyncAllModal({
       failed: ibkrStatus?.status === 'ERROR' || ibkrStatus?.status === 'REAUTH_REQUIRED',
       // A refused Flex token (expired, revoked or mistyped) only clears with a new one, pasted on the IBKR tab.
       reauth: ibkrStatus?.status === 'REAUTH_REQUIRED',
+      ...statusFailure(ibkrQuery),
     },
     {
       type: 'simplefin' as const,
@@ -436,6 +450,7 @@ export function SyncAllModal({
       active: simplefinStatus?.connected ?? false,
       lastSyncedAt: simplefinStatus?.lastSyncedAt ?? null,
       failed: simplefinStatus?.status === 'ERROR',
+      ...statusFailure(simplefinQuery),
     },
     {
       type: 'yomoni' as const,
@@ -445,6 +460,7 @@ export function SyncAllModal({
       lastSyncedAt: yomoniStatus?.lastSyncedAt ?? null,
       failed: yomoniStatus?.status === 'ERROR' || yomoniStatus?.status === 'REAUTH_REQUIRED',
       reauth: yomoniStatus?.status === 'REAUTH_REQUIRED',
+      ...statusFailure(yomoniQuery),
     },
     {
       type: 'wise' as const,
@@ -455,6 +471,7 @@ export function SyncAllModal({
       failed: wiseStatus?.status === 'ERROR' || wiseStatus?.status === 'REAUTH_REQUIRED',
       // A refused token only clears with a new one, pasted on the Wise Jars tab.
       reauth: wiseStatus?.status === 'REAUTH_REQUIRED',
+      ...statusFailure(wiseQuery),
     },
     useSidecarRow('corum', 'CORUM', 'CORUM', (a) => a.scpi?.corumFundCode != null),
     useSidecarRow('sofidy', 'Sofidy', 'Sofidy', (a) => a.scpi?.sofidyFundCode != null),
@@ -468,6 +485,7 @@ export function SyncAllModal({
       failed: louveStatus?.status === 'ERROR' || louveStatus?.status === 'REAUTH_REQUIRED',
       // A refused grant only clears with a new consent, given from the Louve Invest tab.
       reauth: louveStatus?.status === 'REAUTH_REQUIRED',
+      ...statusFailure(louveQuery),
     },
     useSidecarRow(
       'cmes',
@@ -546,14 +564,17 @@ export function SyncAllModal({
   )
 
   const areStatusesLoading =
-    trLoading ||
-    degiroLoading ||
-    ibkrLoading ||
-    simplefinLoading ||
-    yomoniLoading ||
-    wiseLoading ||
-    louveLoading
-  const isLoading = banksLoading || exchangesLoading || walletsLoading
+    trQuery.isLoading ||
+    degiroQuery.isLoading ||
+    ibkrQuery.isLoading ||
+    simplefinQuery.isLoading ||
+    yomoniQuery.isLoading ||
+    wiseQuery.isLoading ||
+    louveQuery.isLoading
+  const listQueries = [banksQuery, exchangesQuery, walletsQuery]
+  const isLoading = listQueries.some((query) => query.isLoading)
+  // Banks, exchanges and wallets have no row to say it on: one line stands for the missing ones.
+  const failedLists = listQueries.filter((query) => query.isLoadingError)
 
   const connections: SyncConnection[] = []
   if (banks) {
@@ -599,19 +620,23 @@ export function SyncAllModal({
   // Show TR when user has a TR account, regardless of session status
   if (hasTrAccount) {
     const trAccount = accounts?.find((a) => a.provider === 'Trade Republic')
+    const trFailure = statusFailure(trQuery)
     connections.push({
       id: 'tr',
       providerType: 'tr',
       name: 'Trade Republic',
-      status: !trStatus?.isActive
-        ? 'SESSION_EXPIRED'
-        : trStatus.syncStatus === 'FAILED'
-          ? 'FAILED'
-          : 'active',
+      status: trFailure
+        ? 'ERROR'
+        : !trStatus?.isActive
+          ? 'SESSION_EXPIRED'
+          : trStatus.syncStatus === 'FAILED'
+            ? 'FAILED'
+            : 'active',
       failureCode:
         trStatus?.syncStatus === 'FAILED'
           ? sanitizeConnectorErrorCode(trStatus.lastSyncError)
-          : undefined,
+          : trFailure?.failureCode,
+      retryStatus: trFailure?.retryStatus,
       running: isJobRunning(trStatus?.syncStatus),
       ...(hasTrSession
         ? sessionDates(trStatus)
@@ -685,10 +710,7 @@ export function SyncAllModal({
 
   const clearRowErrorById = useCallback((id: string) => {
     setRowErrors((prev) => {
-      if (!(id in prev)) return prev
-      const next = { ...prev }
-      delete next[id]
-      return next
+      return id in prev ? omit(prev, [id]) : prev
     })
   }, [])
 
@@ -806,6 +828,21 @@ export function SyncAllModal({
           // Unreachable: both always own their tab (see `ownTab`). Kept so the switch stays exhaustive.
           clearSyncing()
           break
+        case 'amundi':
+        case 'banque-populaire':
+        case 'bourse-direct':
+        case 'bourso':
+        case 'caisse-epargne':
+        case 'cic':
+        case 'cmes':
+        case 'corum':
+        case 'natixis':
+        case 'sofidy':
+        case 'fortuneo':
+        case 'lbp':
+          // Unreachable: `syncSidecar` above synced them.
+          clearSyncing()
+          break
       }
     },
     [
@@ -905,7 +942,16 @@ export function SyncAllModal({
       handleSync(accountConnection)
     }, 0)
     return () => clearTimeout(start)
-  }, [open, account, isLoading, areStatusesLoading, accountConnection, syncingIds, handleSync])
+  }, [
+    open,
+    account,
+    isLoading,
+    areStatusesLoading,
+    accountConnection,
+    syncingIds,
+    handleSync,
+    startedFor,
+  ])
 
   // With only Finary rows and expired sessions in the list there is nothing for "Sync all" to
   // do, and an enabled button that quietly does nothing reads as a broken one.
@@ -961,7 +1007,7 @@ export function SyncAllModal({
     )
   }
 
-  function handleTrInitiate(e: React.FormEvent) {
+  function handleTrInitiate(e: React.SubmitEvent) {
     e.preventDefault()
     const callbacks = {
       onSuccess: (data: TrAuthInitResponse) => {
@@ -995,7 +1041,7 @@ export function SyncAllModal({
     else initiateTrMutation.mutate({ phoneNumber: trPhone, pin: trPin }, callbacks)
   }
 
-  function handleTrComplete(e: React.FormEvent) {
+  function handleTrComplete(e: React.SubmitEvent) {
     e.preventDefault()
     if (!trProcessId) return
     if (trTan.length !== trCodeLength) {
@@ -1035,7 +1081,7 @@ export function SyncAllModal({
               <Button
                 label={t('sync.all.syncAll')}
                 variant="primary"
-                icon={<Icon icon={ArrowsClockwise} />}
+                icon={<Icon icon={ArrowsClockwiseIcon} />}
                 isLoading={isSyncAll}
                 isDisabled={isLoading || !hasBatchSyncable}
                 onClick={handleSyncAll}
@@ -1044,11 +1090,28 @@ export function SyncAllModal({
           )
         }
       >
+        {failedLists.length > 0 && (
+          <Banner
+            status="error"
+            title={formatApiError(failedLists[0]?.error, t)}
+            role="alert"
+            endContent={
+              <Button
+                label={t('common.retry')}
+                variant="secondary"
+                size="sm"
+                onClick={() => {
+                  for (const query of failedLists) void query.refetch()
+                }}
+              />
+            }
+          />
+        )}
         {isLoading ? (
           <ul className="flex flex-col" aria-busy="true">
-            {Array.from({ length: 3 }).map((_, i) => (
+            {['first', 'second', 'third'].map((line) => (
               <li
-                key={i}
+                key={line}
                 className="flex items-center gap-3 border-b border-[var(--color-border)] py-3 last:border-b-0"
               >
                 {/* The provider's disc, round as on a loaded row. */}
@@ -1063,7 +1126,7 @@ export function SyncAllModal({
             ))}
           </ul>
         ) : connections.length === 0 ? (
-          <Text color="secondary">{t('sync.all.noConnections')}</Text>
+          failedLists.length === 0 && <Text color="secondary">{t('sync.all.noConnections')}</Text>
         ) : (
           // One list with dividers, as in the dialogs that list accounts: a card per connection
           // boxed every row and pushed the action of a short row to the far side of a long one.
@@ -1078,7 +1141,7 @@ export function SyncAllModal({
               const revolutNeedsEnrolment =
                 isRevolut && revolutStatus?.webviewLoginSupported !== true
               const tab = ownTab(connection)
-              const trSignIn = isTr && !trStatus?.isActive
+              const trSignIn = isTr && !connection.retryStatus && !trStatus?.isActive
               // The accessible name says which connection and where the button leads; the visible
               // words are the short verb, contained in that name.
               const action = connection.retryStatus
@@ -1151,11 +1214,13 @@ export function SyncAllModal({
                     <div className="col-start-2 flex flex-wrap gap-2 sm:col-start-3 sm:justify-end">
                       {bankNeedsReconnect &&
                         (() => {
+                          const { syncId } = connection
+                          if (syncId === undefined) return null
                           // Pending state scoped to THIS row — the mutation is shared,
                           // so isPending alone would spin every bank's button at once.
                           const isReconnecting =
                             reconnectBankMutation.isPending &&
-                            reconnectBankMutation.variables === connection.syncId
+                            reconnectBankMutation.variables === syncId
                           return (
                             <Button
                               label={t('sync.banks.reconnect')}
@@ -1163,7 +1228,7 @@ export function SyncAllModal({
                               size="sm"
                               isLoading={isReconnecting}
                               onClick={() =>
-                                reconnectBankMutation.mutate(connection.syncId!, {
+                                reconnectBankMutation.mutate(syncId, {
                                   onSuccess: (data) => {
                                     clearRowErrorById(connection.id)
                                     if (!data.authLink) return
@@ -1198,7 +1263,9 @@ export function SyncAllModal({
                           variant="secondary"
                           size="sm"
                           isLoading={isSyncing}
-                          endContent={tab ? <Icon icon={ArrowSquareOut} size="sm" /> : undefined}
+                          endContent={
+                            tab ? <Icon icon={ArrowSquareOutIcon} size="sm" /> : undefined
+                          }
                           onClick={() => handleSync(connection)}
                         >
                           {action.text}

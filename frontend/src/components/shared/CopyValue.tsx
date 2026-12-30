@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Button } from '@astryxdesign/core/Button'
 import { CodeBlock } from '@astryxdesign/core/CodeBlock'
 import { Icon } from '@astryxdesign/core/Icon'
-import { Check, Copy } from '@phosphor-icons/react'
+import { CheckIcon, CopyIcon } from '@phosphor-icons/react'
 
 interface CopyValueProps {
   /** What to paste elsewhere: an address, a key, a link. */
@@ -54,7 +54,7 @@ export function CopyValue({ value, copyLabel }: CopyValueProps) {
         </div>
         <Button
           label={copied ? t('common.copied') : copyLabel}
-          icon={<Icon icon={copied ? Check : Copy} />}
+          icon={<Icon icon={copied ? CheckIcon : CopyIcon} />}
           variant="secondary"
           onClick={() => void copy()}
           className="picsou-touch-hit shrink-0"

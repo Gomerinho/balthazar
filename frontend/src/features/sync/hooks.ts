@@ -1,8 +1,9 @@
 import { useEffect, useRef } from 'react'
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { skipToken, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { QueryKey, UseMutationResult, UseQueryResult } from '@tanstack/react-query'
 import { QUERY_STALE_TIMES } from '@/lib/constants'
 import { useInvalidatingMutation } from '@/hooks/use-invalidating-mutation'
+import { useReadOnlyMutation } from '@/hooks/use-read-only-mutation'
 import { type LostConfirmationHandlers, useLostConfirmation } from './use-lost-confirmation'
 import {
   bankSyncApi,
@@ -184,8 +185,8 @@ export function useTrSessionStatus() {
     queryFn: trApi.getSessionStatus,
     staleTime: 30_000,
     // The sync is only queued by POST /tr/sync: follow it closely until it settles.
-    refetchInterval: (query) => {
-      const state = query.state.data?.syncStatus
+    refetchInterval: ({ state: { data } }) => {
+      const state = data?.syncStatus
       return state === 'QUEUED' || state === 'RUNNING' ? 1_500 : 60_000
     },
   })
@@ -203,14 +204,14 @@ export function useTrSessionStatus() {
 }
 
 export function useInitiateTrAuth() {
-  return useMutation({
+  return useReadOnlyMutation({
     mutationFn: ({ phoneNumber, pin }: { phoneNumber: string; pin: string }) =>
       trApi.initiateAuth(phoneNumber, pin),
   })
 }
 
 export function useReconnectTrAuth() {
-  return useMutation({
+  return useReadOnlyMutation({
     mutationFn: ({ pin }: { pin: string }) => trApi.reconnectAuth(pin),
   })
 }
@@ -336,8 +337,7 @@ export function useProviderComplete<I extends SidecarProviderId>(
 export function useBoursoQrCode(processId: string | null) {
   return useQuery({
     queryKey: syncKeys.boursoQrCode(processId),
-    queryFn: () => boursoApi.getQrCode(processId!),
-    enabled: processId !== null,
+    queryFn: processId !== null ? () => boursoApi.getQrCode(processId) : skipToken,
     refetchInterval: 2_000,
     retry: false,
     staleTime: 0,
@@ -501,7 +501,7 @@ export function useDegiroSessionStatus() {
 }
 
 export function useInitiateDegiroAuth() {
-  return useMutation({
+  return useReadOnlyMutation({
     mutationFn: ({ username, password }: { username: string; password: string }) =>
       degiroApi.initiateAuth(username, password),
   })
@@ -786,7 +786,7 @@ export function useFinaryLogin() {
 }
 
 export function useCheckFinaryTotp() {
-  return useMutation({
+  return useReadOnlyMutation({
     mutationFn: finaryApi.checkTotp,
   })
 }
@@ -799,7 +799,7 @@ export function useFinaryDeleteSession() {
 }
 
 export function usePreviewFinaryFile() {
-  return useMutation({
+  return useReadOnlyMutation({
     mutationFn: (file: File) => finaryApi.previewFile(file),
   })
 }

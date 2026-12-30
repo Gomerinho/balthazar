@@ -4,7 +4,7 @@ import { Button } from '@astryxdesign/core/Button'
 import { Dialog } from '@astryxdesign/core/Dialog'
 import { Icon } from '@astryxdesign/core/Icon'
 import { Text } from '@astryxdesign/core/Text'
-import { DownloadSimple } from '@phosphor-icons/react'
+import { DownloadSimpleIcon } from '@phosphor-icons/react'
 import { DialogActions, DialogLayout } from '@/components/shared/DialogForm'
 import { requestWebInstall, useWebInstallStore } from '@/stores/web-install-store'
 
@@ -79,7 +79,7 @@ export function InstallPicsouButton() {
       <Button
         label={t('settings.install.action')}
         variant="secondary"
-        icon={<Icon icon={DownloadSimple} />}
+        icon={<Icon icon={DownloadSimpleIcon} />}
         isLoading={prompting}
         onClick={() => void install()}
         className="w-full sm:w-auto"

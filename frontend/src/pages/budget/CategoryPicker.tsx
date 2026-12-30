@@ -1,7 +1,7 @@
 import { memo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Selector, type SelectorOptionType } from '@astryxdesign/core/Selector'
-import { CaretDown } from '@phosphor-icons/react'
+import { CaretDownIcon } from '@phosphor-icons/react'
 
 /**
  * An operation's category, chosen in place: in a cell of the Operations table (`cell`, a ghost
@@ -92,7 +92,7 @@ export const CategoryPicker = memo(function CategoryPicker({
         >
           {shown}
         </span>
-        <CaretDown aria-hidden className="size-4 shrink-0 text-[var(--color-icon-secondary)]" />
+        <CaretDownIcon aria-hidden className="size-4 shrink-0 text-[var(--color-icon-secondary)]" />
       </button>
     </div>
   )

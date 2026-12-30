@@ -1,5 +1,5 @@
 import { Text } from '@astryxdesign/core/Text'
-import { TrendDown, TrendUp } from '@phosphor-icons/react'
+import { TrendDownIcon, TrendUpIcon } from '@phosphor-icons/react'
 import { useMoney } from '@/hooks/use-money'
 import { signedAmountClass } from '@/lib/money'
 import { cn, formatPercent } from '@/lib/utils'
@@ -29,7 +29,7 @@ export function PeriodChange({
   const money = useMoney()
   const tone = neutral ? '' : signedAmountClass(delta)
   const sign = delta > 0 ? '+' : delta < 0 ? '-' : ''
-  const Arrow = delta >= 0 ? TrendUp : TrendDown
+  const Arrow = delta >= 0 ? TrendUpIcon : TrendDownIcon
   return (
     <div className="flex items-center gap-1.5">
       <Arrow aria-hidden className={cn('size-4 shrink-0', tone || 'text-muted-foreground')} />

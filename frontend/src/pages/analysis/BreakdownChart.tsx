@@ -2,8 +2,9 @@ import { useCallback, useRef, useState } from 'react'
 import { OTHERS_SLICE_COLOR, sliceColor, sliceInk } from '@/lib/chart-palette'
 import { Text } from '@astryxdesign/core/Text'
 import { useTranslation } from 'react-i18next'
-import { Cell, Pie, PieChart } from 'recharts'
+import { Pie, PieChart, Sector, type PieSectorShapeProps } from 'recharts'
 import { ChartContainer, type ChartConfig } from '@/components/shared/chart'
+import { omit } from '@/lib/omit'
 import { squarify } from '@/lib/treemap'
 import { cn, formatPercent } from '@/lib/utils'
 
@@ -34,12 +35,13 @@ function donutItems(items: ChartItem[], othersLabel: string): ChartItem[] {
   const rest = items.filter((i) => !shown.includes(i))
   // Every other step of the ramp: neighbours stand further apart than in a chart of ten.
   const donut = shown.map((item, i) => ({ ...item, color: sliceColor(i * 2) }))
-  if (rest.length === 0) return donut
+  const [only, ...others] = rest
+  if (!only) return donut
   return [
     ...donut,
     {
       // One slice alone keeps its key, so it still opens; several folded together have none.
-      ...(rest.length === 1 ? rest[0] : { key: null, label: othersLabel }),
+      ...(others.length === 0 ? only : { key: null, label: othersLabel }),
       percent: rest.reduce((acc, i) => acc + i.percent, 0),
       color: OTHERS_SLICE_COLOR,
       index: donut.length,
@@ -83,16 +85,19 @@ export function BreakdownDonut({
                   const key = data[i]?.key ?? null
                   if (key !== null) toggle(key)
                 }}
-              >
-                {data.map((item) => (
-                  <Cell
-                    key={item.label}
-                    fill={item.color}
-                    opacity={selected === null || selected === item.key ? 1 : 0.35}
-                    className={item.key === null ? undefined : 'cursor-pointer'}
-                  />
-                ))}
-              </Pie>
+                shape={(sector: PieSectorShapeProps) => {
+                  const item = sector.payload as ChartItem
+                  return (
+                    <Sector
+                      // Recharts leaves its own `key` among them, which React refuses in a spread.
+                      {...omit(sector, ['key'])}
+                      fill={item.color}
+                      opacity={selected === null || selected === item.key ? 1 : 0.35}
+                      className={item.key === null ? undefined : 'cursor-pointer'}
+                    />
+                  )
+                }}
+              />
             </PieChart>
           </ChartContainer>
           {/* The legend says the same to a screen reader. */}
@@ -101,9 +106,9 @@ export function BreakdownDonut({
             className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-9 text-center"
           >
             <span className="text-2xl font-semibold tabular-nums">
-              {formatPercent(center.percent, { fractionDigits: 0 })}
+              {center && formatPercent(center.percent, { fractionDigits: 0 })}
             </span>
-            <span className="text-xs text-balance text-muted-foreground">{center.label}</span>
+            <span className="text-xs text-balance text-muted-foreground">{center?.label}</span>
           </div>
         </div>
         <ul className="flex w-full min-w-0 flex-1 flex-col">
@@ -172,10 +177,10 @@ function labelLines(label: string, width: number): number | null {
  * The width of the element the returned ref is attached to, kept current as it resizes; zero
  * until measured (and in jsdom, which has no layout).
  */
-function useBoxWidth<T extends HTMLElement>(): [(node: T | null) => void, number] {
+function useBoxWidth(): [(node: HTMLElement | null) => void, number] {
   const [width, setWidth] = useState(0)
   const observer = useRef<ResizeObserver | null>(null)
-  const ref = useCallback((node: T | null) => {
+  const ref = useCallback((node: HTMLElement | null) => {
     observer.current?.disconnect()
     observer.current = null
     if (!node) return
@@ -198,7 +203,7 @@ export function BreakdownTreemap({
   selected: string | null
   onSelect: (key: string | null) => void
 }) {
-  const [ref, width] = useBoxWidth<HTMLDivElement>()
+  const [ref, width] = useBoxWidth()
   // Laid out for the box's real shape: squares in a square are slivers in a box 2.5 times wider.
   // Unmeasured, a square stands in.
   const aspect = width > 0 ? width / TREEMAP_HEIGHT : 1

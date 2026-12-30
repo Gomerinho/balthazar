@@ -1,4 +1,3 @@
-import { useMutation } from '@tanstack/react-query'
 import {
   exportApi,
   type AccountsExportRequest,
@@ -6,9 +5,10 @@ import {
   type ExportRequest,
 } from './api'
 import { triggerBlobDownload } from '@/lib/download'
+import { useReadOnlyMutation } from '@/hooks/use-read-only-mutation'
 
 export function useExportData() {
-  return useMutation({
+  return useReadOnlyMutation({
     mutationFn: async (req: ExportRequest) => {
       const { blob, filename } = await exportApi.download(req)
       triggerBlobDownload(blob, filename)
@@ -18,7 +18,7 @@ export function useExportData() {
 }
 
 export function useExportAccountsXlsx() {
-  return useMutation({
+  return useReadOnlyMutation({
     mutationFn: async (req: AccountsExportRequest) => {
       const { blob, filename } = await exportApi.downloadAccountsXlsx(req)
       triggerBlobDownload(blob, filename)
@@ -28,7 +28,7 @@ export function useExportAccountsXlsx() {
 }
 
 export function useExportArchive() {
-  return useMutation({
+  return useReadOnlyMutation({
     mutationFn: async (req: ArchiveExportRequest) => {
       const { blob, filename } = await exportApi.downloadArchive(req)
       triggerBlobDownload(blob, filename)

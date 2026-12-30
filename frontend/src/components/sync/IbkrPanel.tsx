@@ -4,7 +4,7 @@ import { toast } from 'sonner'
 import { Text } from '@astryxdesign/core/Text'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { IbkrFlexGuide } from '@/components/sync/IbkrFlexGuide'
-import { Hash, Key } from '@phosphor-icons/react'
+import { HashIcon, KeyIcon } from '@phosphor-icons/react'
 import {
   ConnectorField,
   ConnectorNote,
@@ -19,7 +19,7 @@ import {
   useSyncIbkr,
   useDisconnectIbkr,
 } from '@/features/sync/hooks'
-import { extractErrorMessage, getErrorCode } from '@/lib/errors'
+import { extractErrorMessage, getErrorCode, formatApiError } from '@/lib/errors'
 import { formatDateTime } from '@/lib/utils'
 
 /** IBKR refused the Flex token (expired, revoked or mistyped): only a new one clears it. */
@@ -38,7 +38,13 @@ export function IbkrPanel({ onConnected }: IbkrPanelProps = {}) {
   const [error, setError] = useState<string | null>(null)
   const [showDisconnectConfirm, setShowDisconnectConfirm] = useState(false)
 
-  const { data: status, isLoading: statusLoading } = useIbkrStatus()
+  const {
+    data: status,
+    isLoading: statusLoading,
+    isLoadingError,
+    error: statusError,
+    refetch,
+  } = useIbkrStatus()
 
   const isConnected = status?.connected ?? false
   const isError = status?.status === 'ERROR'
@@ -55,7 +61,7 @@ export function IbkrPanel({ onConnected }: IbkrPanelProps = {}) {
       : extractErrorMessage(err, t(fallbackKey))
   }
 
-  function handleConnect(e: React.FormEvent) {
+  function handleConnect(e: React.SubmitEvent) {
     e.preventDefault()
     // A removal still in flight would delete the token stored meanwhile, or come after it.
     if (!token.trim() || !queryId.trim() || changingConnection) return
@@ -78,6 +84,11 @@ export function IbkrPanel({ onConnected }: IbkrPanelProps = {}) {
       <Text type="supporting" color="secondary">
         {t('common.loading')}
       </Text>
+    )
+  }
+  if (isLoadingError) {
+    return (
+      <ConnectorErrorCard message={formatApiError(statusError, t)} onRetry={() => void refetch()} />
     )
   }
 
@@ -114,7 +125,7 @@ export function IbkrPanel({ onConnected }: IbkrPanelProps = {}) {
           <ConnectorField
             id="ibkr-token"
             kind="text"
-            icon={Key}
+            icon={KeyIcon}
             label={t('sync.ibkr.token')}
             placeholder={t('sync.ibkr.tokenPlaceholder')}
             value={token}
@@ -123,7 +134,7 @@ export function IbkrPanel({ onConnected }: IbkrPanelProps = {}) {
           <ConnectorField
             id="ibkr-query"
             kind="text"
-            icon={Hash}
+            icon={HashIcon}
             label={t('sync.ibkr.queryId')}
             placeholder={t('sync.ibkr.queryIdPlaceholder')}
             value={queryId}

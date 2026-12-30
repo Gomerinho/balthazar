@@ -74,7 +74,7 @@ export function useFinaryImport({ errorMessage, onImported }: FinaryImportOption
         setTotpRequired(false)
         setTotpCode('')
 
-        if (data.autoMapped && data.suggestedMappings) {
+        if (data.autoMapped) {
           executeWithMappings(data.fileToken, data.suggestedMappings, true)
         } else {
           setStep(2)

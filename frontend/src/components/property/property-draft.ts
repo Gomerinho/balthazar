@@ -1,4 +1,5 @@
 import type { TFunction } from 'i18next'
+import { omit } from '@/lib/omit'
 import { editableAmount, parseAmount } from '@/lib/utils'
 import type {
   GeocodeSuggestion,
@@ -128,16 +129,16 @@ export function draftFromMetadata(
     parkingCount: whole(metadata.parkingCount),
     energyClass: metadata.energyClass ?? '',
     hasElevator: metadata.hasElevator ?? false,
-    hasGarden: metadata.hasGarden ?? false,
-    hasTerrace: metadata.hasTerrace ?? false,
-    hasBalcony: metadata.hasBalcony ?? false,
+    hasGarden: metadata.hasGarden,
+    hasTerrace: metadata.hasTerrace,
+    hasBalcony: metadata.hasBalcony,
     purchasePrice: editableAmount(metadata.purchasePrice, locale),
     purchaseDate: metadata.purchaseDate ?? '',
     agencyFees: editableAmount(metadata.agencyFees, locale),
     notaryFees: editableAmount(metadata.notaryFees, locale),
     worksCost: editableAmount(metadata.worksCost, locale),
     rentalIncome: editableAmount(metadata.rentalIncome, locale),
-    valuationMode: metadata.valuationMode ?? 'ESTIMATED',
+    valuationMode: metadata.valuationMode,
   }
 }
 
@@ -163,12 +164,10 @@ export function errorsAfterChange<E extends Partial<Record<keyof PropertyDraft, 
   errors: E,
   patch: Partial<PropertyDraft>,
 ): E {
-  const next = { ...errors }
-  const touched = Object.keys(patch) as (keyof PropertyDraft)[]
+  const touched = Object.keys(patch)
   if (touched.includes('propertyType') || touched.includes('valuationMode'))
     touched.push('address', 'surfaceArea')
-  for (const key of touched) delete next[key]
-  return next
+  return omit(errors, touched)
 }
 
 type FieldCheck = (draft: PropertyDraft, t: TFunction) => string | undefined

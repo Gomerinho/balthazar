@@ -10,7 +10,7 @@ import { List, ListItem } from '@astryxdesign/core/List'
 import { MoreMenu } from '@astryxdesign/core/MoreMenu'
 import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { Text } from '@astryxdesign/core/Text'
-import { CalendarCheck, MagnifyingGlass, Plus, Repeat } from '@phosphor-icons/react'
+import { CalendarCheckIcon, MagnifyingGlassIcon, PlusIcon, RepeatIcon } from '@phosphor-icons/react'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { CurrencyDisplay } from '@/components/shared/CurrencyDisplay'
 import { EmptyState } from '@/components/shared/EmptyState'
@@ -25,13 +25,7 @@ import {
 import { useMoney } from '@/hooks/use-money'
 import { formatBankLabel } from '@/lib/bank-label'
 import { extractErrorMessage, formatApiError } from '@/lib/errors'
-import {
-  formatLocalDate,
-  formatNumber,
-  getLocale,
-  isoDateInDays,
-  toLocalIsoDate,
-} from '@/lib/utils'
+import { formatLocalDate, formatNumber, isoDateInDays, toLocalIsoDate } from '@/lib/utils'
 import type { RecurringOccurrence, RecurringSeries } from '@/types/api'
 import { CardHeader } from '@/components/shared/CardHeader'
 import { FactRow, FactTable } from '@/components/shared/FactTable'
@@ -119,7 +113,7 @@ export function RecurringTab() {
                 items={[
                   {
                     label: t('budget.recurring.detect'),
-                    icon: <Icon icon={MagnifyingGlass} />,
+                    icon: <Icon icon={MagnifyingGlassIcon} />,
                     isDisabled: detect.isPending,
                     onClick: () => void runDetect(),
                   },
@@ -129,7 +123,7 @@ export function RecurringTab() {
               />
               <Button
                 label={t('budget.recurring.add')}
-                icon={<Icon icon={Plus} />}
+                icon={<Icon icon={PlusIcon} />}
                 variant="primary"
                 onClick={() => setAdding(true)}
               />
@@ -143,7 +137,7 @@ export function RecurringTab() {
         {ready && followed === 0 && (
           <EmptyState
             className="py-8"
-            icon={<Repeat className="size-8" />}
+            icon={<RepeatIcon className="size-8" />}
             title={t('budget.recurring.noSeries')}
             description={t('budget.recurring.noSeriesHint')}
           />
@@ -265,7 +259,7 @@ function UpcomingCard({
 }) {
   const { t, i18n } = useTranslation()
   const money = useMoney()
-  const language = i18n?.resolvedLanguage ?? i18n?.language ?? getLocale()
+  const language = i18n.resolvedLanguage ?? i18n.language
   const until = formatLocalDate(isoDateInDays(CALENDAR_HORIZON_DAYS))
   // Money in leads with "+", as on the rows; hidden amounts keep their sign hidden too.
   const total = money.hidden || net <= 0 ? money.amount(net) : `+${money.amount(net)}`
@@ -280,7 +274,7 @@ function UpcomingCard({
       {!isLoading && !isError && occurrences.length === 0 && (
         <EmptyState
           className="py-8"
-          icon={<CalendarCheck className="size-8" />}
+          icon={<CalendarCheckIcon className="size-8" />}
           title={t('budget.recurring.noUpcoming', { date: until })}
         />
       )}
@@ -345,7 +339,7 @@ function DeleteSeriesDialog({
   const { t, i18n } = useTranslation()
   const remove = useDeleteRecurring()
   const [error, setError] = useState<string | null>(null)
-  const language = i18n?.resolvedLanguage ?? i18n?.language ?? getLocale()
+  const language = i18n.resolvedLanguage ?? i18n.language
   const name = series
     ? formatBankLabel(series.label, language, (key, opts) => t(key, opts)).title
     : ''

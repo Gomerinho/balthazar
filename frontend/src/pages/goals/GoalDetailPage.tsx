@@ -9,7 +9,7 @@ import { Icon } from '@astryxdesign/core/Icon'
 import { MoreMenu } from '@astryxdesign/core/MoreMenu'
 import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { Text } from '@astryxdesign/core/Text'
-import { PencilSimple, Trash } from '@phosphor-icons/react'
+import { PencilSimpleIcon, TrashIcon } from '@phosphor-icons/react'
 import { useDeleteGoal, useGoal } from '@/features/goals/hooks'
 import { useHistory } from '@/features/history/hooks'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
@@ -49,13 +49,14 @@ function goalPoints(
   const points: ValuePoint[] = history
     .map((point) => ({ t: toDate(point.date).getTime(), total: point.total }))
     .filter((point) => point.t >= startMs)
-  if (points.length === 0) return points
-  const last = points[points.length - 1]
-  if (last.t < todayMs) points.push({ t: todayMs, total: goal.currentTotal })
+  const last = points.at(-1)
+  if (!last) return points
+  const today: ValuePoint = { t: todayMs, total: goal.currentTotal }
+  const now = last.t < todayMs ? today : last
+  if (now === today) points.push(today)
   const deadlineMs = goal.deadline ? toDate(goal.deadline).getTime() : null
   if (deadlineMs == null || deadlineMs <= todayMs) return points
   if (forecast && goal.avgMonthlyContribution != null) {
-    const now = points[points.length - 1]
     now.forecast = now.total
     points.push({
       t: deadlineMs,
@@ -147,7 +148,13 @@ export function GoalDetailPage({ initialSection = 'overview' }: { initialSection
     refetch,
   } = useGoal(hasValidGoalId ? goalId : 0)
   const accountIds = useMemo(() => goal?.accounts.map((a) => a.id) ?? [], [goal])
-  const { data: history, isLoading: historyLoading } = useHistory(accountIds, 1200)
+  const {
+    data: history,
+    isLoading: historyLoading,
+    isLoadingError: historyFailed,
+    error: historyError,
+    refetch: refetchHistory,
+  } = useHistory(accountIds, 1200)
   const deleteGoal = useDeleteGoal()
 
   // Captured once, so today's point, the marker and the month in progress agree for the visit.
@@ -239,7 +246,7 @@ export function GoalDetailPage({ initialSection = 'overview' }: { initialSection
   const menuItems: DropdownMenuOption[] = [
     {
       label: t('common.delete'),
-      icon: <Icon icon={Trash} />,
+      icon: <Icon icon={TrashIcon} />,
       variant: 'destructive',
       onClick: () => {
         setDeleteError(null)
@@ -250,6 +257,12 @@ export function GoalDetailPage({ initialSection = 'overview' }: { initialSection
 
   const chart = historyLoading ? (
     <Skeleton height={220} />
+  ) : historyFailed ? (
+    <ErrorState
+      messageOnly
+      message={formatApiError(historyError, t)}
+      onRetry={() => void refetchHistory()}
+    />
   ) : points.length > 1 ? (
     <ValueChart
       points={points}
@@ -281,14 +294,14 @@ export function GoalDetailPage({ initialSection = 'overview' }: { initialSection
           <Button
             label={t('common.edit')}
             variant="secondary"
-            icon={<Icon icon={PencilSimple} />}
+            icon={<Icon icon={PencilSimpleIcon} />}
             onClick={() =>
               // Replaces this entry: saving returns here, and Back from here still goes to the list.
               navigate(`/goals?edit=${goal.id}`, {
                 replace: true,
                 state: {
                   returnTo: `${location.pathname}${location.search}`,
-                  returnState: location.state,
+                  returnState: location.state as unknown,
                 },
               })
             }

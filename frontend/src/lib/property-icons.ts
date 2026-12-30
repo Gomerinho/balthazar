@@ -1,10 +1,10 @@
 import {
-  Building,
-  Buildings,
-  House,
-  MapTrifold,
-  LetterCircleP,
-  Storefront,
+  BuildingIcon,
+  BuildingsIcon,
+  HouseIcon,
+  MapTrifoldIcon,
+  LetterCirclePIcon,
+  StorefrontIcon,
   type Icon,
 } from '@phosphor-icons/react'
 import type { PropertyKind } from '@/types/api'
@@ -27,10 +27,10 @@ import type { PropertyKind } from '@/types/api'
  * keeping a second alias table in step with the Java one.
  */
 export const PROPERTY_KIND_ICONS: Record<PropertyKind, Icon> = {
-  HOUSE: House,
-  APARTMENT: Buildings,
-  BUILDING: Building,
-  LAND: MapTrifold,
-  PARKING: LetterCircleP,
-  COMMERCIAL: Storefront,
+  HOUSE: HouseIcon,
+  APARTMENT: BuildingsIcon,
+  BUILDING: BuildingIcon,
+  LAND: MapTrifoldIcon,
+  PARKING: LetterCirclePIcon,
+  COMMERCIAL: StorefrontIcon,
 }

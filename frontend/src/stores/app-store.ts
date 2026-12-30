@@ -1,3 +1,4 @@
+import { omit } from '@/lib/omit'
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 
@@ -49,12 +50,11 @@ export const useAppStore = create<AppState>()(
       toggleHideAmounts: () => set((s) => ({ hideAmounts: !s.hideAmounts })),
       setHideAmounts: (hidden) => set({ hideAmounts: hidden }),
       setProfilePhoto: (key, dataUrl) =>
-        set((s) => {
-          const next = { ...s.profilePhotos }
-          if (dataUrl) next[key] = dataUrl
-          else delete next[key]
-          return { profilePhotos: next }
-        }),
+        set((s) => ({
+          profilePhotos: dataUrl
+            ? { ...s.profilePhotos, [key]: dataUrl }
+            : omit(s.profilePhotos, [key]),
+        })),
       setChristmasMode: (christmasMode) => set({ christmasMode }),
     }),
     {

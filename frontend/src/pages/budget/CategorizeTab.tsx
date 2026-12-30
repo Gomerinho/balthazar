@@ -22,12 +22,12 @@ import { Text } from '@astryxdesign/core/Text'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import type { SelectorOptionType } from '@astryxdesign/core/Selector'
 import {
-  ArrowsClockwise,
-  GearSix,
-  MagnifyingGlass,
-  SlidersHorizontal,
-  Sparkle,
-  Tray,
+  ArrowsClockwiseIcon,
+  GearSixIcon,
+  MagnifyingGlassIcon,
+  SlidersHorizontalIcon,
+  SparkleIcon,
+  TrayIcon,
 } from '@phosphor-icons/react'
 import { toast } from 'sonner'
 import { CurrencyDisplay } from '@/components/shared/CurrencyDisplay'
@@ -78,17 +78,17 @@ function formatTransactionDisplay(
     .trim()
 
   if (lang.toLowerCase().startsWith('fr')) {
-    const incoming = cleaned.match(/^Incoming\s+Transfer\s+From\s+(.+)$/i)
-    const outgoing = cleaned.match(/^Outgoing\s+Transfer\s+(?:To|For)\s+(.+)$/i)
-    const dividendIsin = cleaned.match(/^Cash\s+Dividend\s+For\s+Isin\s+([A-Z0-9]+)$/i)
+    const incoming = cleaned.match(/^Incoming\s+Transfer\s+From\s+(.+)$/i)?.[1]
+    const outgoing = cleaned.match(/^Outgoing\s+Transfer\s+(?:To|For)\s+(.+)$/i)?.[1]
+    const dividendIsin = cleaned.match(/^Cash\s+Dividend\s+For\s+Isin\s+([A-Z0-9]+)$/i)?.[1]
     if (incoming) {
-      cleaned = `Virement entrant de ${incoming[1].trim()}`
+      cleaned = `Virement entrant de ${incoming.trim()}`
     } else if (outgoing) {
-      cleaned = `Virement sortant vers ${outgoing[1].trim()}`
+      cleaned = `Virement sortant vers ${outgoing.trim()}`
     } else if (/^Interest\s+Payment(\s+For\s+Payout\s+Collection)?$/i.test(cleaned)) {
       cleaned = "Versement d'intérêts"
     } else if (dividendIsin) {
-      cleaned = `Dividende (${dividendIsin[1].toUpperCase()})`
+      cleaned = `Dividende (${dividendIsin.toUpperCase()})`
     } else if (/^Dividend$/i.test(cleaned)) {
       cleaned = 'Dividende'
     } else if (/^Savings\s+Plan\s+Execution/i.test(cleaned)) {
@@ -110,9 +110,9 @@ function formatTransactionDisplay(
         ? 'Opération sans libellé'
         : 'Untitled transaction'
       : trimmed)
-  const ibanMatch = trimmed.match(/\(([a-z]{2}\d{2}[a-z0-9]{10,30})\)/i)
-  const detail = ibanMatch
-    ? `IBAN …${ibanMatch[1].slice(-4).toUpperCase()}`
+  const iban = trimmed.match(/\(([a-z]{2}\d{2}[a-z0-9]{10,30})\)/i)?.[1]
+  const detail = iban
+    ? `IBAN …${iban.slice(-4).toUpperCase()}`
     : isPureUuid
       ? null
       : finalTitle !== trimmed
@@ -238,7 +238,7 @@ export function CategorizeTab({ leading }: { leading?: ReactNode }) {
   // focus falls back to the page and a keyboard user starts over from the top.
   const focusNext = useRef<number | null>(null)
 
-  const lang = i18n?.resolvedLanguage ?? i18n?.language ?? 'fr'
+  const lang = i18n.resolvedLanguage ?? i18n.language
   const dateLocale = localeFromLanguage(lang)
   const options = useMemo(() => categoryOptions(categories, t), [categories, t])
 
@@ -318,6 +318,7 @@ export function CategorizeTab({ leading }: { leading?: ReactNode }) {
     listRef.current
       ?.querySelector<HTMLElement>(`[data-tx="${id}"] [aria-haspopup="listbox"]`)
       ?.focus()
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- the list drawn without the filed row is the trigger
   }, [hidden])
 
   const confirmRule = useCallback(
@@ -370,20 +371,18 @@ export function CategorizeTab({ leading }: { leading?: ReactNode }) {
       void qc.invalidateQueries({ queryKey: ['budget'] })
       void qc.invalidateQueries({ queryKey: ['dashboard'] })
       void qc.invalidateQueries({
-        predicate: (query) =>
-          query.queryKey[0] === 'accounts' && query.queryKey[2] === 'transactions',
+        predicate: ({ queryKey }) => queryKey[0] === 'accounts' && queryKey[2] === 'transactions',
       })
     }
     prevRunningRef.current = running
-    // oxlint-disable-next-line react/exhaustive-deps -- reacts to the running flag only; qc is stable
-  }, [aiStatus.data?.running])
+  }, [aiStatus.data?.running, qc])
 
   const automate: DropdownMenuOption[] = [
     ...(canRunAi
       ? [
           {
             label: t('budget.categorize.categorizeAi'),
-            icon: <Icon icon={Sparkle} />,
+            icon: <Icon icon={SparkleIcon} />,
             isDisabled: startAi.isPending,
             onClick: () => startAi.mutate(),
           },
@@ -391,7 +390,7 @@ export function CategorizeTab({ leading }: { leading?: ReactNode }) {
       : []),
     {
       label: t('budget.categorize.recategorize'),
-      icon: <Icon icon={ArrowsClockwise} />,
+      icon: <Icon icon={ArrowsClockwiseIcon} />,
       isDisabled: recategorize.isPending,
       onClick: () =>
         recategorize.mutate(undefined, {
@@ -406,7 +405,7 @@ export function CategorizeTab({ leading }: { leading?: ReactNode }) {
     },
     {
       label: t('budget.categorize.manageRules'),
-      icon: <Icon icon={SlidersHorizontal} />,
+      icon: <Icon icon={SlidersHorizontalIcon} />,
       onClick: () => navigate(`${BUDGET_SETTINGS_PATH}#rules`),
     },
     ...(isAdmin
@@ -416,7 +415,7 @@ export function CategorizeTab({ leading }: { leading?: ReactNode }) {
             label: canRunAi
               ? t('budget.categorize.aiSettings')
               : t('budget.categorize.configureAi'),
-            icon: <Icon icon={GearSix} />,
+            icon: <Icon icon={GearSixIcon} />,
             onClick: () => navigate(settingsPath('ai'), { state: buildBackState(location) }),
           },
         ]
@@ -450,7 +449,7 @@ export function CategorizeTab({ leading }: { leading?: ReactNode }) {
               label={t('common.search')}
               isLabelHidden
               placeholder={t('common.search')}
-              startIcon={MagnifyingGlass}
+              startIcon={MagnifyingGlassIcon}
               value={query}
               onChange={setQuery}
               hasClear
@@ -473,7 +472,7 @@ export function CategorizeTab({ leading }: { leading?: ReactNode }) {
               button={{
                 label: t('budget.categorize.automate'),
                 variant: 'secondary',
-                icon: <Icon icon={Sparkle} />,
+                icon: <Icon icon={SparkleIcon} />,
               }}
               hasChevron
               items={automate}
@@ -500,9 +499,9 @@ export function CategorizeTab({ leading }: { leading?: ReactNode }) {
               className="py-10"
               icon={
                 remaining === 0 ? (
-                  <Tray className="size-10" />
+                  <TrayIcon className="size-10" />
                 ) : (
-                  <MagnifyingGlass className="size-10" />
+                  <MagnifyingGlassIcon className="size-10" />
                 )
               }
               title={remaining === 0 ? t('budget.categorize.empty') : t('common.noResults')}

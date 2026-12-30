@@ -1,4 +1,4 @@
-import { Package } from '@phosphor-icons/react'
+import { PackageIcon } from '@phosphor-icons/react'
 import { Button } from '@astryxdesign/core/Button'
 import { cn } from '@/lib/utils'
 
@@ -16,7 +16,9 @@ interface EmptyStateProps {
 export function EmptyState({ icon, title, description, className, action }: EmptyStateProps) {
   return (
     <div className={cn('flex flex-col items-center justify-center py-12 text-center', className)}>
-      <div className="mb-4 text-muted-foreground/50">{icon || <Package className="size-12" />}</div>
+      <div className="mb-4 text-muted-foreground/50">
+        {icon || <PackageIcon className="size-12" />}
+      </div>
       <h3 className="text-base font-semibold">{title}</h3>
       {description && (
         <p className="mt-1.5 max-w-md text-sm/relaxed text-muted-foreground">{description}</p>

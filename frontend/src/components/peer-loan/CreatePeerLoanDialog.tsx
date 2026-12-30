@@ -64,7 +64,7 @@ function CreatePeerLoanForm({
   const money = useMoney()
   const label = transaction.merchantLabel || transaction.description
   // The borrower is usually who the money went to: the label is the best first guess.
-  const [beneficiary, setBeneficiary] = useState(label ?? '')
+  const [beneficiary, setBeneficiary] = useState(label)
   // The name becomes the loan account's, held to the 100 characters an account name has.
   const [problem, setProblem] = useState<'missing' | 'tooLong' | null>(null)
   const [error, setError] = useState<string | null>(null)

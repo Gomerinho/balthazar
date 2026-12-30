@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { DeviceMobile } from '@phosphor-icons/react'
+import { DeviceMobileIcon } from '@phosphor-icons/react'
 import { useTranslation } from 'react-i18next'
 import { Icon } from '@astryxdesign/core/Icon'
 import { Spinner } from '@astryxdesign/core/Spinner'
@@ -34,7 +34,7 @@ export function TrAppConfirmation({ countdownInSeconds, className }: TrAppConfir
 
   return (
     <div className={`flex items-start gap-3 ${className ?? ''}`} data-testid="tr-app-confirmation">
-      <Icon icon={DeviceMobile} color="secondary" />
+      <Icon icon={DeviceMobileIcon} color="secondary" />
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <Text>{t('sync.tr.appConfirmPrompt')}</Text>
         <Text type="supporting" color="secondary">

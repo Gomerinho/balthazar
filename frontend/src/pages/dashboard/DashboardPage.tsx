@@ -16,7 +16,7 @@ import { PageHeader } from '@/components/shared/PageHeader'
 import { ErrorState } from '@/components/shared/ErrorState'
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
 import { lazyWithRetry } from '@/lib/chunk-reload'
-import { Plus } from '@phosphor-icons/react'
+import { PlusIcon } from '@phosphor-icons/react'
 import { AllocationCard } from './AllocationCard'
 import { FavouriteAccounts } from './FavouriteAccounts'
 import { GoalsCard } from './GoalsCard'
@@ -172,7 +172,7 @@ export function DashboardPage() {
             </div>
             <AstryxButton
               label={t('dashboard.emptyState.cta')}
-              icon={<Icon icon={Plus} />}
+              icon={<Icon icon={PlusIcon} />}
               variant="primary"
               onClick={() => {
                 setAddAccountMounted(true)

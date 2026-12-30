@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ArrowsClockwise } from '@phosphor-icons/react'
+import { ArrowsClockwiseIcon } from '@phosphor-icons/react'
 import { Banner } from '@astryxdesign/core/Banner'
 import { Button } from '@astryxdesign/core/Button'
 import { Card } from '@astryxdesign/core/Card'
@@ -51,7 +51,8 @@ export function PropertyValuationCard({
   const refresh = useRefreshValuation()
   const [result, setResult] = useState<PropertyValuation | null>(null)
   const isManual = metadata.valuationMode === 'MANUAL'
-  const valued = metadata.lastValuedAt != null
+  const { lastValuedAt } = metadata
+  const valued = lastValuedAt != null
   // A property just added has no estimate yet, and a manual one is not estimated: a line under
   // the title says which. An estimated one gets its date and reliability as lines of the table.
   const status = isManual
@@ -88,7 +89,7 @@ export function PropertyValuationCard({
           label={valued ? t('property.valuation.refresh') : t('property.valuation.estimateNow')}
           variant="secondary"
           size="sm"
-          icon={<Icon icon={ArrowsClockwise} />}
+          icon={<Icon icon={ArrowsClockwiseIcon} />}
           isLoading={refresh.isPending}
           onClick={onRefresh}
         />
@@ -120,13 +121,13 @@ export function PropertyValuationCard({
         </div>
       )}
 
-      {(estimate || (valued && !isManual)) && (
+      {(estimate !== null || (valued && !isManual)) && (
         <FactTable className="mt-4">
           {valued && !isManual && (
             <FactRow
               id="lastValued"
               label={t('property.valuation.lastValuedLabel')}
-              value={formatDate(metadata.lastValuedAt!, locale)}
+              value={formatDate(lastValuedAt, locale)}
             />
           )}
           {/* Said in words, without a colour: a low confidence is a caveat, not a failure. */}

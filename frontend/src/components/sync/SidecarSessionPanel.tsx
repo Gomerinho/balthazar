@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { Button } from '@astryxdesign/core/Button'
 import { CheckboxInput } from '@astryxdesign/core/CheckboxInput'
 import { Field } from '@astryxdesign/core/Field'
@@ -8,7 +8,11 @@ import { Text } from '@astryxdesign/core/Text'
 import { ConnectorErrorCard } from './ConnectorDiagnostic'
 import type { ReactNode } from 'react'
 import type { UseMutationResult, UseQueryResult } from '@tanstack/react-query'
-import { ArrowsClockwise, DeviceMobile, type Icon as LucideIcon } from '@phosphor-icons/react'
+import {
+  ArrowsClockwiseIcon,
+  DeviceMobileIcon,
+  type Icon as LucideIcon,
+} from '@phosphor-icons/react'
 import { useTranslation } from 'react-i18next'
 import {
   ConnectorField,
@@ -290,12 +294,12 @@ export function SidecarSessionPanel({
     return () => clearInterval(timer)
   }, [lostConfirmationAt, onConnected, refetchStatus, setError, t, translationPrefix])
 
+  const reconnectOnOpen = useEffectEvent(() => startReconnect())
   useEffect(() => {
     if (!autoReconnect || autoReconnectHandled.current || status.isLoading) return
     autoReconnectHandled.current = true
     onAutoReconnectStarted?.()
-    if (!connected && canReconnect && authState === 'IDLE') startReconnect()
-    // oxlint-disable-next-line react/exhaustive-deps -- startReconnect is a fresh closure every render; the ref makes this run once
+    if (!connected && canReconnect && authState === 'IDLE') reconnectOnOpen()
   }, [autoReconnect, status.isLoading, connected, canReconnect, authState, onAutoReconnectStarted])
 
   useEffect(() => {
@@ -399,7 +403,7 @@ export function SidecarSessionPanel({
             <Button
               type="button"
               label={reconnect.isPending ? t(key('connecting')) : t(key('reconnect'))}
-              icon={<Icon icon={ArrowsClockwise} />}
+              icon={<Icon icon={ArrowsClockwiseIcon} />}
               variant="secondary"
               isLoading={reconnect.isPending}
               onClick={() => {
@@ -506,7 +510,7 @@ export function SidecarSessionPanel({
 
       {!connected && authState === 'AWAITING_APP' && (
         <ConnectorWaiting
-          icon={DeviceMobile}
+          icon={DeviceMobileIcon}
           title={t(key('appValidationPrompt'))}
           hint={t(key('appValidationHint'))}
         />

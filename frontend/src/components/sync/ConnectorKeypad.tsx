@@ -109,6 +109,7 @@ export function ConnectorKeypad({
         >
           {keys.map((face, index) => (
             <button
+              // oxlint-disable-next-line react/no-array-index-key -- a key of the pad is its place
               key={index}
               type="button"
               aria-label={keyLabel(index)}

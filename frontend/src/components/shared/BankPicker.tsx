@@ -4,7 +4,7 @@ import { List, ListItem } from '@astryxdesign/core/List'
 import { Selector } from '@astryxdesign/core/Selector'
 import { Text } from '@astryxdesign/core/Text'
 import { TextInput } from '@astryxdesign/core/TextInput'
-import { Bank } from '@phosphor-icons/react'
+import { BankIcon } from '@phosphor-icons/react'
 import type { AccountType } from '@/types/api'
 import { LogoImage } from '@/components/shared/LogoImage'
 import { DEFAULT_BANK_COUNTRY, useBankCountryOptions } from '@/features/sync/bank-countries'
@@ -116,14 +116,14 @@ export function BankPicker({
   const listRef = useRef<HTMLDivElement>(null)
   const hasSuggestions = suggestions.length > 0
   useEffect(() => {
-    if (hasSuggestions) listRef.current?.scrollIntoView?.({ block: 'nearest' })
+    if (hasSuggestions) listRef.current?.scrollIntoView({ block: 'nearest' })
   }, [hasSuggestions])
 
   return (
     <div
       className="grid min-w-0 grid-cols-1 items-start gap-4 sm:grid-cols-2"
       onBlur={(e) => {
-        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+        if (!e.currentTarget.contains(e.relatedTarget)) {
           setShowSuggestions(false)
         }
       }}
@@ -168,7 +168,7 @@ export function BankPicker({
                       src={item.logoUrl}
                       alt=""
                       className="size-5 rounded-sm"
-                      fallback={<Bank className="size-5 text-muted-foreground" />}
+                      fallback={<BankIcon className="size-5 text-muted-foreground" />}
                     />
                   }
                   endContent={

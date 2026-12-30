@@ -66,7 +66,7 @@ export interface RecurringGroups {
 
 /** Splits the series by what the page does with each: one place per series, never two. */
 export function groupSeries(series: readonly RecurringSeries[]): RecurringGroups {
-  const sorted = [...series].sort(byMonthlyWeight)
+  const sorted = series.toSorted(byMonthlyWeight)
   return {
     toConfirm: sorted.filter((s) => s.status === 'SUGGESTED'),
     // A zero amount, which the form refuses but an old row may hold, still gets a place.

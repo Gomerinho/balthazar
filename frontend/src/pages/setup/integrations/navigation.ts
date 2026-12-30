@@ -28,9 +28,6 @@ const INTEGRATION_SUBSTEP_ORDER: Array<{
  */
 export function nextIntegrationRoute(current: IntegrationKey, selected: IntegrationKey[]): string {
   const currentIdx = INTEGRATION_SUBSTEP_ORDER.findIndex((s) => s.key === current)
-  for (let i = currentIdx + 1; i < INTEGRATION_SUBSTEP_ORDER.length; i++) {
-    const candidate = INTEGRATION_SUBSTEP_ORDER[i]
-    if (selected.includes(candidate.key)) return candidate.route
-  }
-  return '/setup/done'
+  const next = INTEGRATION_SUBSTEP_ORDER.slice(currentIdx + 1).find((s) => selected.includes(s.key))
+  return next?.route ?? '/setup/done'
 }

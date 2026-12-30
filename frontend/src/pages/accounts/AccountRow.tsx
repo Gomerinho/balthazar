@@ -4,9 +4,9 @@ import { Badge } from '@astryxdesign/core/Badge'
 import { ListItem } from '@astryxdesign/core/List'
 import { Text } from '@astryxdesign/core/Text'
 import {
-  ArrowsClockwise,
-  CreditCard,
-  Warning,
+  ArrowsClockwiseIcon,
+  CreditCardIcon,
+  WarningIcon,
   type Icon as PhosphorIcon,
 } from '@phosphor-icons/react'
 import { useMoney } from '@/hooks/use-money'
@@ -32,7 +32,7 @@ import { listedAmount } from './account-list'
 import { GROUP_ICON } from './group-icon'
 
 const TYPE_ICON: Partial<Record<AccountType, PhosphorIcon>> = {
-  CREDIT_CARD: CreditCard,
+  CREDIT_CARD: CreditCardIcon,
 }
 
 /**
@@ -98,7 +98,7 @@ function FigureAge({ account }: { account: Account }) {
     if (level !== 'stale' && level !== 'old') return null
     return (
       <span className={cn('flex items-center gap-1 text-xs', FRESHNESS_TEXT_CLASS[level])}>
-        <Warning className="size-3.5 shrink-0" aria-hidden />
+        <WarningIcon className="size-3.5 shrink-0" aria-hidden />
         {t('common.labelColon', { label: t('accounts.lastValuation') })} {formatDate(valuedAt)}
       </span>
     )
@@ -108,7 +108,7 @@ function FigureAge({ account }: { account: Account }) {
   if (account.isManual || !account.lastSyncedAt) return null
   const level = freshnessLevel(account.lastSyncedAt, SYNC_FRESHNESS_BOUNDS_MS, now)
   const stale = level === 'stale' || level === 'old'
-  const Glyph = stale ? Warning : ArrowsClockwise
+  const Glyph = stale ? WarningIcon : ArrowsClockwiseIcon
   // No tooltip: the whole row is a link, and a tab stop inside a link is a second, nested
   // control. The account's page, one click away, has the reconnect button.
   return (
@@ -212,7 +212,7 @@ export function AccountRow({
           {account.sharePercent != null && (
             <Badge
               label={t('accounts.shareBadge', {
-                percent: formatPercent(Number(account.sharePercent), {
+                percent: formatPercent(account.sharePercent, {
                   fractionDigits: 0,
                 }),
               })}

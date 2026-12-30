@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react'
 import { WEALTH_TIER_COLOR } from '@/lib/asset-colors'
 import { useTranslation } from 'react-i18next'
-import { Info } from '@phosphor-icons/react'
+import { InfoIcon } from '@phosphor-icons/react'
 import { Badge } from '@astryxdesign/core/Badge'
 import { Button } from '@astryxdesign/core/Button'
 import { Card } from '@astryxdesign/core/Card'
@@ -106,7 +106,7 @@ function Alerts({ alerts }: { alerts: WealthAlert[] }) {
         {alerts.map((alert) => (
           <li key={`${alert.code}-${alert.label ?? ''}`} className="flex items-start gap-2.5">
             <span className="mt-0.5 flex shrink-0 text-muted-foreground" aria-hidden>
-              <Icon icon={Info} />
+              <Icon icon={InfoIcon} />
             </span>
             <Text color="secondary">
               {t(`analysis.alerts.${alert.code}`, {

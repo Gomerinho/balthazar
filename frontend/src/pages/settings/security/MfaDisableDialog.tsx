@@ -33,7 +33,7 @@ function MfaDisableForm({ close }: { close: () => void }) {
   // The button is never greyed out: a press says under each field what is missing.
   const [attempted, setAttempted] = useState(false)
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.SubmitEvent) => {
     e.preventDefault()
     if (disable.isPending) return
     if (!ready) {

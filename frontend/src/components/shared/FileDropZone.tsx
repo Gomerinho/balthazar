@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import { Button } from '@astryxdesign/core/Button'
 import { Icon } from '@astryxdesign/core/Icon'
 import { Text } from '@astryxdesign/core/Text'
-import { UploadSimple } from '@phosphor-icons/react'
+import { UploadSimpleIcon } from '@phosphor-icons/react'
 import { cn } from '@/lib/utils'
 
 interface FileDropZoneProps {
@@ -51,12 +51,12 @@ export function FileDropZone({
       onDrop={(event) => {
         event.preventDefault()
         setDragOver(false)
-        const file = event.dataTransfer.files?.[0]
+        const file = event.dataTransfer.files[0]
         if (file && !disabled) onFile(file)
       }}
     >
       <span aria-hidden className="flex text-muted-foreground">
-        <Icon icon={UploadSimple} size="md" />
+        <Icon icon={UploadSimpleIcon} size="md" />
       </span>
       <div className="flex flex-col gap-1">
         <Text weight="medium">{title}</Text>
@@ -66,7 +66,7 @@ export function FileDropZone({
       </div>
       <Button
         label={chooseLabel}
-        icon={<Icon icon={UploadSimple} />}
+        icon={<Icon icon={UploadSimpleIcon} />}
         variant="secondary"
         isDisabled={disabled}
         onClick={() => inputRef.current?.click()}

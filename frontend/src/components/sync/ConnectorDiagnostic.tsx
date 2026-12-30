@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { CaretDown } from '@phosphor-icons/react'
+import { CaretDownIcon } from '@phosphor-icons/react'
 import { useTranslation } from 'react-i18next'
 import { Banner } from '@astryxdesign/core/Banner'
 import { Button } from '@astryxdesign/core/Button'
@@ -26,7 +26,7 @@ function ConnectorErrorCode({ code }: { code?: string | null }) {
         size="sm"
         aria-expanded={expanded}
         endContent={
-          <Icon icon={CaretDown} size="sm" className={expanded ? 'rotate-180' : undefined} />
+          <Icon icon={CaretDownIcon} size="sm" className={expanded ? 'rotate-180' : undefined} />
         }
         onClick={() => setExpanded(!expanded)}
       />

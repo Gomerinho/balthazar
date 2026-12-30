@@ -31,16 +31,14 @@ export function Confetti({ count = 40 }: ConfettiProps) {
         <span
           key={p.key}
           className="confetti-piece"
-          style={
-            {
-              backgroundColor: p.color,
-              animationDelay: `${p.delay}ms`,
-              // CSS custom props consumed by the confetti-burst keyframe
-              ['--dx' as string]: `${p.dx}px`,
-              ['--dy' as string]: `${p.dy}px`,
-              ['--rot' as string]: `${p.rot}deg`,
-            } as React.CSSProperties
-          }
+          style={{
+            backgroundColor: p.color,
+            animationDelay: `${p.delay}ms`,
+            // CSS custom props consumed by the confetti-burst keyframe
+            ['--dx' as string]: `${p.dx}px`,
+            ['--dy' as string]: `${p.dy}px`,
+            ['--rot' as string]: `${p.rot}deg`,
+          }}
         />
       ))}
     </div>

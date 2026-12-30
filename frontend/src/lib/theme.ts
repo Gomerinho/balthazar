@@ -1,7 +1,7 @@
 export type Theme = 'light' | 'dark' | 'system'
 
 export function getStoredTheme(): Theme {
-  return (localStorage.getItem('theme') as Theme) ?? 'system'
+  return (localStorage.getItem('theme') as Theme | null) ?? 'system'
 }
 
 export function applyTheme(theme: Theme) {

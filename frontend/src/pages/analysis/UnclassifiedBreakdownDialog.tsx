@@ -1,6 +1,6 @@
 import { Fragment } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ArrowsClockwise, Tag } from '@phosphor-icons/react'
+import { ArrowsClockwiseIcon, TagIcon } from '@phosphor-icons/react'
 import { toast } from 'sonner'
 import { Badge } from '@astryxdesign/core/Badge'
 import { Button } from '@astryxdesign/core/Button'
@@ -65,7 +65,7 @@ export function UnclassifiedBreakdownDialog({
           <div className="flex w-full justify-end">
             <Button
               variant="secondary"
-              icon={<Icon icon={ArrowsClockwise} />}
+              icon={<Icon icon={ArrowsClockwiseIcon} />}
               label={t('analysis.classification.refresh')}
               isLoading={refresh.isPending}
               onClick={() =>
@@ -154,6 +154,7 @@ export function UnclassifiedBreakdownDialog({
                           className="[overflow-wrap:anywhere]"
                         >
                           {meta.map((part, i) => (
+                            // oxlint-disable-next-line react/no-array-index-key -- two parts may read the same, and none holds a state
                             <Fragment key={i}>
                               {i > 0 && ', '}
                               <span>{part}</span>
@@ -179,7 +180,7 @@ export function UnclassifiedBreakdownDialog({
                         <Button
                           variant="secondary"
                           size="sm"
-                          icon={<Icon icon={Tag} />}
+                          icon={<Icon icon={TagIcon} />}
                           label={t('analysis.classification.editAria', { ticker: item.ticker })}
                           onClick={() => onClassify(item)}
                         >

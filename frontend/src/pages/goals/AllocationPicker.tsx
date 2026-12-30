@@ -3,6 +3,8 @@ import { Button } from '@astryxdesign/core/Button'
 import { CheckboxInput } from '@astryxdesign/core/CheckboxInput'
 import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { Text } from '@astryxdesign/core/Text'
+import { formatApiError } from '@/lib/errors'
+import { ErrorState } from '@/components/shared/ErrorState'
 import { useHoldingsWithLivePrices } from '@/features/accounts/hooks'
 import { PrivateAmountField } from '@/components/shared/PrivateAmountField'
 import { useMoney } from '@/hooks/use-money'
@@ -48,7 +50,13 @@ export function AllocationPicker({
       Number.isInteger(Math.round(value * 100) / 100) ? { maximumFractionDigits: 0 } : undefined,
     )
   // `enabled: !!id` inside the hook covers the no-account-yet case; 0 is never a real id.
-  const { data: holdings, isLoading } = useHoldingsWithLivePrices(accountId ?? 0)
+  const {
+    data: holdings,
+    isLoading,
+    isLoadingError,
+    error,
+    refetch,
+  } = useHoldingsWithLivePrices(accountId ?? 0)
 
   const allocated = allocatedTotal(allocations)
   const remainder = monthlyAmount - allocated
@@ -91,6 +99,8 @@ export function AllocationPicker({
         <Text color="secondary">{t('goals.allocation.pickAccountFirst')}</Text>
       ) : isLoading ? (
         <Skeleton height={40} />
+      ) : isLoadingError ? (
+        <ErrorState messageOnly message={formatApiError(error, t)} onRetry={() => void refetch()} />
       ) : !holdings || holdings.length === 0 ? (
         <Text color="secondary">{t('goals.allocation.noHoldings')}</Text>
       ) : (

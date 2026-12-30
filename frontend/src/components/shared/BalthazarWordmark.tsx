@@ -19,6 +19,7 @@ export function BalthazarWordmark({ className }: BalthazarWordmarkProps) {
         'inline-block aspect-[1572/258] shrink-0 text-foreground select-none [&_svg]:block [&_svg]:size-full',
         className,
       )}
+      // oxlint-disable-next-line react/no-danger -- the logo's own file, inline so that it follows the theme
       dangerouslySetInnerHTML={{ __html: wordmarkSvg }}
     />
   )
@@ -35,6 +36,7 @@ export function BalthazarLockup({ className }: BalthazarWordmarkProps) {
       <span
         aria-hidden
         className="w-[68%] text-foreground select-none [&_svg]:block [&_svg]:w-full"
+        // oxlint-disable-next-line react/no-danger -- the logo's own file, inline so that it follows the theme
         dangerouslySetInnerHTML={{ __html: taglineSvg }}
       />
     </span>

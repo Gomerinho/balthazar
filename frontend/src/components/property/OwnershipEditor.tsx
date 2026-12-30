@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { PencilSimple, Warning } from '@phosphor-icons/react'
+import { PencilSimpleIcon, WarningIcon } from '@phosphor-icons/react'
 import { Button } from '@astryxdesign/core/Button'
 import { Card } from '@astryxdesign/core/Card'
 import { Dialog } from '@astryxdesign/core/Dialog'
@@ -9,6 +9,7 @@ import { Icon } from '@astryxdesign/core/Icon'
 import { List, ListItem } from '@astryxdesign/core/List'
 import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { Text } from '@astryxdesign/core/Text'
+import { ErrorState } from '@/components/shared/ErrorState'
 import { DialogForm } from '@/components/shared/DialogForm'
 import { NumericField } from '@/components/shared/NumericInput'
 import { useOwnership, useUpdateOwnership } from '@/features/accounts/hooks'
@@ -41,13 +42,21 @@ interface Row {
  */
 export function OwnershipEditor({ accountId, canEdit }: OwnershipEditorProps) {
   const { t } = useTranslation()
-  const { data, isLoading } = useOwnership(accountId)
+  const { data, isLoading, isLoadingError, error, refetch } = useOwnership(accountId)
   const [editing, setEditing] = useState(false)
 
   if (isLoading) {
     return (
       <Card padding={5}>
         <Skeleton height={96} />
+      </Card>
+    )
+  }
+  if (isLoadingError) {
+    return (
+      <Card padding={5}>
+        <Heading level={2}>{t('property.ownership.title')}</Heading>
+        <ErrorState messageOnly message={formatApiError(error, t)} onRetry={() => void refetch()} />
       </Card>
     )
   }
@@ -78,7 +87,7 @@ export function OwnershipEditor({ accountId, canEdit }: OwnershipEditorProps) {
                 label={t('property.ownership.edit')}
                 variant="ghost"
                 size="sm"
-                icon={<Icon icon={PencilSimple} />}
+                icon={<Icon icon={PencilSimpleIcon} />}
                 onClick={() => setEditing(true)}
               >
                 {t('common.edit')}
@@ -233,7 +242,7 @@ function OwnershipForm({
 
         {overAllocated ? (
           <Text role="alert" color="inherit" className="flex items-center gap-2 text-destructive">
-            <Icon icon={Warning} />
+            <Icon icon={WarningIcon} />
             {t('property.ownership.overAllocated')}
           </Text>
         ) : unassigned > 0.01 ? (

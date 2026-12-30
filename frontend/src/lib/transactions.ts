@@ -42,7 +42,7 @@ export function isCorumLifeOperation(
 ): boolean {
   const onCorumAccount = accountProvider === CORUM_PROVIDER
   return (
-    (transaction.budgetNeutral === true &&
+    (transaction.budgetNeutral &&
       (onCorumAccount ||
         (transaction.type != null && CORUM_LIFE_OPERATION_TYPES.includes(transaction.type)))) ||
     // A manual BUY/SELL typed on a CORUM Life line keeps its own trade label.

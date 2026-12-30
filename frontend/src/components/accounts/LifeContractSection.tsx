@@ -48,7 +48,7 @@ export function LifeContractSection({ account }: { account: Account }) {
   const net = contract.netInvestedEur
   const schedule =
     contract.scheduledPaymentEur != null && contract.scheduledPaymentCadence != null
-      ? { amount: contract.scheduledPaymentEur, cadence: contract.scheduledPaymentCadence }
+      ? { amountEur: contract.scheduledPaymentEur, cadence: contract.scheduledPaymentCadence }
       : null
 
   return (
@@ -85,7 +85,7 @@ export function LifeContractSection({ account }: { account: Account }) {
             label={t('accounts.lifeContract.scheduledPayment')}
             value={
               <>
-                <CurrencyDisplay value={schedule.amount} />
+                <CurrencyDisplay value={schedule.amountEur} />
                 {t(CADENCE_SUFFIX_KEY[schedule.cadence])}
               </>
             }

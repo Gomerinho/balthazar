@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Button } from '@astryxdesign/core/Button'
 import { FormLayoutContext } from '@astryxdesign/core/FormLayout'
 import { Icon } from '@astryxdesign/core/Icon'
-import { Eye, EyeSlash } from '@phosphor-icons/react'
+import { EyeIcon, EyeSlashIcon } from '@phosphor-icons/react'
 import { NumericField } from '@/components/shared/NumericInput'
 import { useMoney } from '@/hooks/use-money'
 import { cn } from '@/lib/utils'
@@ -112,7 +112,7 @@ export function PrivateAmountField({
         <span ref={eyeRef} className={cn('flex shrink-0', layout.eye)}>
           <Button
             label={t(masked ? 'common.showAmount' : 'common.hideAmount')}
-            icon={<Icon icon={masked ? Eye : EyeSlash} />}
+            icon={<Icon icon={masked ? EyeIcon : EyeSlashIcon} />}
             isIconOnly
             variant="secondary"
             onClick={() => setRevealed((shown) => !shown)}

@@ -12,8 +12,9 @@ import {
   useToggleAccountVisibility,
   useAccountTree,
 } from '@/features/accounts/hooks'
+import { ErrorState } from '@/components/shared/ErrorState'
 import { useMoney } from '@/hooks/use-money'
-import { extractErrorMessage } from '@/lib/errors'
+import { extractErrorMessage, formatApiError } from '@/lib/errors'
 import type { Account } from '@/types/api'
 
 /**
@@ -27,7 +28,7 @@ import type { Account } from '@/types/api'
 export function AccountsVisibilityTab() {
   const { t } = useTranslation()
   const money = useMoney()
-  const { data: accounts, isLoading } = useAllAccounts()
+  const { data: accounts, isLoading, isLoadingError, error, refetch } = useAllAccounts()
   const { walletGroups, standaloneAccounts } = useAccountTree(accounts)
   const toggle = useToggleAccountVisibility()
   // What the member asked for, by account id, until the list catches up; a stale entry agrees
@@ -56,16 +57,18 @@ export function AccountsVisibilityTab() {
   const byProvider = new Map<string, Account[]>()
   for (const a of standaloneAccounts) {
     const key = a.provider ?? t('sync.visibility.manualGroup')
-    if (!byProvider.has(key)) byProvider.set(key, [])
-    byProvider.get(key)!.push(a)
+    const listed = byProvider.get(key)
+    if (listed) listed.push(a)
+    else byProvider.set(key, [a])
   }
   const walletsByProvider = new Map<string, typeof walletGroups>()
   for (const g of walletGroups) {
     const key = g.wallet.provider ?? t('sync.visibility.manualGroup')
-    if (!walletsByProvider.has(key)) walletsByProvider.set(key, [])
-    walletsByProvider.get(key)!.push(g)
+    const listed = walletsByProvider.get(key)
+    if (listed) listed.push(g)
+    else walletsByProvider.set(key, [g])
   }
-  const providers = [...new Set([...byProvider.keys(), ...walletsByProvider.keys()])].sort()
+  const providers = [...new Set([...byProvider.keys(), ...walletsByProvider.keys()])].toSorted()
 
   const row = (account: Account, pocket = false) => (
     <ListItem
@@ -90,11 +93,14 @@ export function AccountsVisibilityTab() {
   if (isLoading) {
     return (
       <div role="status" aria-label={t('common.loading')} className="flex flex-col gap-3">
-        {Array.from({ length: 4 }).map((_, i) => (
-          <Skeleton key={i} height={56} />
+        {['first', 'second', 'third', 'fourth'].map((line) => (
+          <Skeleton key={line} height={56} />
         ))}
       </div>
     )
+  }
+  if (isLoadingError) {
+    return <ErrorState message={formatApiError(error, t)} onRetry={() => void refetch()} />
   }
 
   return (

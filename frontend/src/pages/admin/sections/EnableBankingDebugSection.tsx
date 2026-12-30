@@ -1,6 +1,11 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ArrowClockwise, ClockCounterClockwise, DownloadSimple, Trash } from '@phosphor-icons/react'
+import {
+  ArrowClockwiseIcon,
+  ClockCounterClockwiseIcon,
+  DownloadSimpleIcon,
+  TrashIcon,
+} from '@phosphor-icons/react'
 import { Badge } from '@astryxdesign/core/Badge'
 import { Banner } from '@astryxdesign/core/Banner'
 import { Button } from '@astryxdesign/core/Button'
@@ -13,7 +18,7 @@ import { Text } from '@astryxdesign/core/Text'
 import { CardHeader } from '@/components/shared/CardHeader'
 import { DetailPanel } from '@/components/shared/DetailPanel'
 import { useEbCallLog, useClearEbCallLog } from '@/features/admin/hooks'
-import { formatDate, localeFromLanguage } from '@/lib/utils'
+import { formatDate, localeFromLanguage, getCachedDateTimeFormat } from '@/lib/utils'
 import type { EbCallEntry } from '@/features/admin/api'
 import { buildEbCallLogExport, tryPretty } from './ebCallLogExport'
 
@@ -93,7 +98,7 @@ function CallRow({
 }) {
   const ok = entry.responseStatus >= 200 && entry.responseStatus < 300
   // The calls of one sync land within seconds of each other: the time keeps its seconds.
-  const when = `${formatDate(entry.timestamp, locale)} ${new Date(entry.timestamp).toLocaleTimeString(locale)}`
+  const when = `${formatDate(entry.timestamp, locale)} ${getCachedDateTimeFormat(locale, 'time', { timeStyle: 'medium' }).format(new Date(entry.timestamp))}`
   return (
     <li className="border-b border-border last:border-b-0">
       <Collapsible
@@ -150,7 +155,7 @@ function CallLogPanel({ isOpen, onClose }: { isOpen: boolean; onClose: () => voi
           <Button
             variant="secondary"
             size="sm"
-            icon={<Icon icon={Trash} />}
+            icon={<Icon icon={TrashIcon} />}
             label={t('admin.ebDebug.clear')}
             isLoading={clear.isPending}
             isDisabled={!hasCalls}
@@ -160,7 +165,7 @@ function CallLogPanel({ isOpen, onClose }: { isOpen: boolean; onClose: () => voi
             <Button
               variant="secondary"
               size="sm"
-              icon={<Icon icon={ArrowClockwise} />}
+              icon={<Icon icon={ArrowClockwiseIcon} />}
               label={t('admin.ebDebug.refresh')}
               // A word less, so the three actions keep one line on a phone.
               isIconOnly
@@ -170,7 +175,7 @@ function CallLogPanel({ isOpen, onClose }: { isOpen: boolean; onClose: () => voi
             <Button
               variant="secondary"
               size="sm"
-              icon={<Icon icon={DownloadSimple} />}
+              icon={<Icon icon={DownloadSimpleIcon} />}
               label={t('admin.ebDebug.export')}
               isDisabled={!hasCalls}
               onClick={() => data && exportTxt(data)}
@@ -201,7 +206,7 @@ function CallLogPanel({ isOpen, onClose }: { isOpen: boolean; onClose: () => voi
           <ul className="flex flex-col">
             {data.map((entry, idx) => (
               <CallRow
-                // The log has no id: a call is its time and its place, newest first.
+                // oxlint-disable-next-line react/no-array-index-key -- the log has no id: a call is its time and its place, newest first
                 key={`${entry.timestamp}-${idx}`}
                 entry={entry}
                 locale={locale}
@@ -234,7 +239,7 @@ export function EnableBankingDebugSection() {
             <Button
               variant="secondary"
               size="sm"
-              icon={<Icon icon={ClockCounterClockwise} />}
+              icon={<Icon icon={ClockCounterClockwiseIcon} />}
               label={t('admin.ebDebug.view')}
               onClick={() => setOpen(true)}
             />

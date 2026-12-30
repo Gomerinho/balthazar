@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Archive } from '@phosphor-icons/react'
+import { ArchiveIcon } from '@phosphor-icons/react'
 import { toast } from 'sonner'
 import { Icon } from '@astryxdesign/core/Icon'
 import type { DropdownMenuOption } from '@astryxdesign/core/DropdownMenu'
@@ -39,7 +39,7 @@ export function useClosePeerLoanItem(
   return {
     item: {
       label: t('peerLoan.actions.close'),
-      icon: <Icon icon={Archive} />,
+      icon: <Icon icon={ArchiveIcon} />,
       onClick: () => setOpen(true),
     },
     dialog: (

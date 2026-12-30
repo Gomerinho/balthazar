@@ -26,7 +26,7 @@ function normalizeDecimal(value: string | null | undefined): string {
   const text = value ?? ''
   const last = Math.max(text.lastIndexOf('.'), text.lastIndexOf(','))
   if (last === -1) return text
-  const sep = text[last]
+  const sep = text.charAt(last)
   if (text.indexOf(sep) !== last && THOUSANDS.test(text)) return text.replace(/[.,]/g, '')
   const head = text.slice(0, last)
   if (!head.includes(sep) && THOUSANDS.test(head))
@@ -356,9 +356,10 @@ export function deriveMonogram(label: string | null | undefined): string {
   const rawWords = clean.split(/\s+/).filter(Boolean)
   const strippedWords = rawWords.map((word) => word.replace(EDGE_PUNCT, '')).filter(Boolean)
   const words = strippedWords.length > 0 ? strippedWords : rawWords
-  return words.length >= 2
-    ? firstGraphemes(words[0]!.toUpperCase(), 1) + firstGraphemes(words[1]!.toUpperCase(), 1)
-    : firstGraphemes(words[0]!.toUpperCase(), 2)
+  const [first = '', second] = words
+  return second
+    ? firstGraphemes(first.toUpperCase(), 1) + firstGraphemes(second.toUpperCase(), 1)
+    : firstGraphemes(first.toUpperCase(), 2)
 }
 
 export function formatLocalDate(
@@ -420,8 +421,8 @@ export function ageAt(birthDate: string, at: string): number | null {
   if (born.length !== 3 || on.length !== 3) return null
   if ([...born, ...on].some((part) => !Number.isFinite(part))) return null
 
-  const [bornYear, bornMonth, bornDay] = born
-  const [year, month, day] = on
+  const [bornYear = NaN, bornMonth = NaN, bornDay = NaN] = born
+  const [year = NaN, month = NaN, day = NaN] = on
   const hadBirthday = month > bornMonth || (month === bornMonth && day >= bornDay)
   return year - bornYear - (hadBirthday ? 0 : 1)
 }
@@ -501,7 +502,7 @@ export const FRESHNESS_TEXT_CLASS: Record<FreshnessLevel, string> = {
 }
 
 export function safeRedirect(redirect: string | null, fallback = '/'): string {
-  if (!redirect || !redirect.startsWith('/')) return fallback
+  if (!redirect?.startsWith('/')) return fallback
   // S10: `//host` is protocol-relative (open redirect), `/\host` is the same through
   // backslash-tolerant parsers, and control characters smuggle header/script bytes.
   if (redirect.startsWith('//') || redirect.startsWith('/\\')) return fallback

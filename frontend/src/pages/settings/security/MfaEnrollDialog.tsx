@@ -45,7 +45,7 @@ function MfaEnrollForm({ close, locked, setLocked }: RecoveryCodeControls & { cl
   // only, and the buttons are never greyed out.
   const [attempted, setAttempted] = useState<Step | null>(null)
 
-  const handleStep1 = async (e: React.FormEvent) => {
+  const handleStep1 = async (e: React.SubmitEvent) => {
     e.preventDefault()
     if (enrollInit.isPending) return
     if (!currentPassword) {
@@ -66,7 +66,7 @@ function MfaEnrollForm({ close, locked, setLocked }: RecoveryCodeControls & { cl
     }
   }
 
-  const handleStep3 = async (e: React.FormEvent) => {
+  const handleStep3 = async (e: React.SubmitEvent) => {
     e.preventDefault()
     if (locked) return
     if (code.length !== 6) {
@@ -124,7 +124,7 @@ function MfaEnrollForm({ close, locked, setLocked }: RecoveryCodeControls & { cl
       ),
     },
     2: {
-      onSubmit: (e: React.FormEvent) => {
+      onSubmit: (e: React.SubmitEvent) => {
         e.preventDefault()
         setStep(3)
       },
