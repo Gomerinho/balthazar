@@ -247,6 +247,7 @@ async fn do_sync(
     let today = state.clock.today();
     let start = bridge_start(
         bank_import::shared_history_start(today, DEFAULT_INITIAL_HISTORY_DAYS),
+        // allowed(local-day): the bridge counts the days of its window in UTC
         state.clock.now().date_naive(),
     );
     let set = client::fetch_accounts(&state.sync.simplefin, &access_url, start).await?;

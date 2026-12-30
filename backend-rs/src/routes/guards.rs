@@ -297,12 +297,16 @@ pub(super) async fn setup_gate(
     request: Request,
     next: Next,
 ) -> Response {
-    if setup::is_complete_cached(&state).await {
+    let complete = setup::is_complete_cached(&state).await;
+    if matches!(complete, Ok(true)) {
         return next.run(request).await;
     }
     let path = decoded_path(request.uri().path());
     if allowed_during_setup(&path) || !is_backend_path(&path) {
         return next.run(request).await;
+    }
+    if let Err(e) = complete {
+        return e.into_response();
     }
     let mut response = raw::response(StatusCode::SERVICE_UNAVAILABLE, raw::SETUP_REQUIRED);
     response

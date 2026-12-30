@@ -234,6 +234,8 @@ fn parse_accounts(response: &Value) -> Result<Vec<RevolutAccountData>, JobError>
         let currency = node
             .get("currency")
             .filter(|c| !c.is_null())
+            // allowed(invented-currency): `harvest.py` writes a currency on every account, and
+            // euros itself on the one Revolut gives none for
             .map_or_else(|| "EUR".to_owned(), as_text);
         let mut txns = Vec::new();
         for tx in elements(node.get("transactions")) {

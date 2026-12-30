@@ -136,7 +136,7 @@ pub async fn get(
     let mut conn = state.db.pool_handle();
     match repo::find_terms(&mut conn, account_id).await? {
         Some(terms) => build(&mut conn, &account, &terms, state.clock.today(), &[]).await,
-        None => Ok(unconfigured(&account)),
+        None => Ok(unconfigured(&account, state.clock.zone())),
     }
 }
 
@@ -1253,13 +1253,13 @@ fn case_insensitive(a: &str, b: &str) -> Ordering {
     left.cmp(right)
 }
 
-fn unconfigured(account: &Account) -> PeerLoanDetailResponse {
+fn unconfigured(account: &Account, zone: chrono_tz::Tz) -> PeerLoanDetailResponse {
     PeerLoanDetailResponse {
         account_id: account.id,
         account_name: account.name.clone(),
         configured: false,
         principal: crate::accounts::scale::column(account.current_balance, 8),
-        lent_at: Some(account.created_at.date_naive()),
+        lent_at: Some(account.created_at.with_timezone(&zone).date_naive()),
         expected_back: None,
         annual_rate: None,
         rate_period: PeerLoanRatePeriod::Annual,

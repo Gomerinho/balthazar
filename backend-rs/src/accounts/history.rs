@@ -47,7 +47,7 @@ pub struct NetWorthPoint {
     pub invested: Option<Decimal>,
     #[serde(with = "jdecimal::option")]
     pub pnl: Option<Decimal>,
-    pub accounts: Option<HashMap<i64, AccountPoint>>,
+    pub accounts: Option<BTreeMap<i64, AccountPoint>>,
 }
 
 #[serde_with::skip_serializing_none]
@@ -290,7 +290,7 @@ pub(crate) async fn build_history_preloaded(
         let mut agg_invested = Decimal::ZERO;
         let mut agg_pnl = Decimal::ZERO;
         let mut unknown = false;
-        let mut points = split.then(HashMap::new);
+        let mut points = split.then(BTreeMap::new);
         for account in list {
             let id = account.id;
             let is_loan = account.account_type == AccountType::Loan;
@@ -347,7 +347,7 @@ pub(crate) async fn build_history_preloaded(
     let mut live_invested = Decimal::ZERO;
     let mut live_pnl = Decimal::ZERO;
     let mut unknown_live = false;
-    let mut live_points = split.then(HashMap::new);
+    let mut live_points = split.then(BTreeMap::new);
     for account in list {
         let id = account.id;
         let v = valuations[&id];

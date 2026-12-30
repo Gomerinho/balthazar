@@ -49,6 +49,7 @@ pub async fn keys(
     if ids.is_empty() {
         return Ok(HashMap::new());
     }
+    // allowed(any-member): the caller loaded these accounts for its member
     let rows: Vec<(i64, String)> = db::query_as::<(i64, String)>(&format!(
         "SELECT a.id, COALESCE({LINKED_TICKER}, a.tracked_isin) FROM account a \
          WHERE a.id IN (SELECT value FROM json_each(?1)) AND a.tracked_isin IS NOT NULL \
@@ -77,6 +78,7 @@ pub async fn tracked_tickers(
     if ids.is_empty() {
         return Ok(HashMap::new());
     }
+    // allowed(any-member): the caller loaded these accounts for its member
     let rows: Vec<(i64, Option<String>)> = db::query_as::<(i64, Option<String>)>(&format!(
         "SELECT a.id, {LINKED_TICKER} FROM account a \
          WHERE a.id IN (SELECT value FROM json_each(?1)) AND a.tracked_isin IS NOT NULL"
@@ -150,6 +152,7 @@ pub fn spawn_resolution(state: AppState, isin: String) {
 /// The weekly retry: links every tracked ISIN of a live account that has no ticker yet.
 /// Returns how many were newly linked.
 pub async fn resolve_pending(state: &AppState) -> usize {
+    // allowed(any-member): a job that links the funds of every member, and gives no one their rows
     let pending: Vec<String> = match db::query_scalar::<String>(&format!(
         "SELECT DISTINCT a.tracked_isin FROM account a \
          WHERE a.tracked_isin IS NOT NULL AND a.deleted_at IS NULL AND {LINKED_TICKER} IS NULL"
@@ -183,6 +186,7 @@ pub async fn resolve_pending(state: &AppState) -> usize {
 
 /// The keys of the live tracked accounts (linked ticker, else ISIN), for the profile refresh.
 pub async fn profile_tickers<'e>(db: impl DbExec<'e>) -> db::Result<Vec<String>> {
+    // allowed(any-member): a job that links the funds of every member, and gives no one their rows
     let keys: Vec<String> = db::query_scalar::<String>(&format!(
         "SELECT DISTINCT COALESCE({LINKED_TICKER}, a.tracked_isin) FROM account a \
          WHERE a.tracked_isin IS NOT NULL AND a.deleted_at IS NULL"

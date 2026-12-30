@@ -248,6 +248,8 @@ fn parse_transaction(node: &Value) -> Option<SimplefinTransaction> {
     }
     let amount = decimal(text(node, "amount").as_deref())?;
     let description = text(node, "description").unwrap_or_else(|| "Transaction".to_owned());
+    // allowed(local-day): the bridge names no time zone, and `bridge_start` counts its days in UTC;
+    // another reading would move the rows already stored to another day
     let date = DateTime::from_timestamp(posted, 0)?.date_naive();
     // A bank posting outside this span is a bad timestamp, including one the milliseconds guess did not fix.
     if !(1900..=2200).contains(&date.year()) {

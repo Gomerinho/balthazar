@@ -91,7 +91,9 @@ pub async fn integration_effectively_enabled(
     if integration_enabled(state, key).await? {
         return Ok(true);
     }
-    let sidecar_active = "SELECT count(*) FROM sidecar_session WHERE bank = ?1 AND is_active";
+    let sidecar_active = crate::db::sql_any_member!(
+        "SELECT count(*) FROM sidecar_session WHERE bank = ?1 AND is_active"
+    );
     Ok(match key {
         "enablebanking" => {
             let eb = EnableBankingSettings::new(state);
@@ -103,19 +105,19 @@ pub async fn integration_effectively_enabled(
         "traderepublic" => {
             count(
                 state,
-                "SELECT count(*) FROM sidecar_session WHERE bank = ?1",
+                crate::db::sql_any_member!("SELECT count(*) FROM sidecar_session WHERE bank = ?1"),
                 Some("TRADE_REPUBLIC"),
                 None,
             )
             .await?
                 > 0
         }
-        "finary" => count(state, "SELECT count(*) FROM finary_session", None, None).await? > 0,
+        "finary" => count(state, crate::db::sql_any_member!("SELECT count(*) FROM finary_session"), None, None).await? > 0,
         "boursedirect" => count(state, sidecar_active, Some("BOURSE_DIRECT"), None).await? > 0,
         "boursobank" => count(state, sidecar_active, Some("BOURSO"), None).await? > 0,
         "fortuneo" => count(
             state,
-            "SELECT count(*) FROM sidecar_session WHERE bank = ?1 AND member_id = ?2 AND is_active",
+            crate::db::sql!("SELECT count(*) FROM sidecar_session WHERE bank = ?1 AND member_id = ?2 AND is_active"),
             Some("FORTUNEO"),
             Some(member_id),
         )
@@ -124,7 +126,7 @@ pub async fn integration_effectively_enabled(
         "lbp" => {
             count(
                 state,
-                "SELECT count(*) FROM lbp_session WHERE member_id = ?1 AND is_active",
+                crate::db::sql!("SELECT count(*) FROM lbp_session WHERE member_id = ?1 AND is_active"),
                 None,
                 Some(member_id),
             )

@@ -89,6 +89,8 @@ fn fallback_currency(account_currency: Option<&str>) -> String {
     account_currency
         .map(java_trim)
         .filter(|c| !java_is_blank(c))
+        // allowed(invented-currency): euro-area banks leave it out, and the entry then takes the
+        // currency its account is stored with
         .unwrap_or("EUR")
         .to_owned()
 }
@@ -107,6 +109,8 @@ fn statements(items: &[Option<TransactionItem>], fallback: &str) -> Vec<Statemen
             Some(_) if is_booked(item) => Some(entry_currency(item, fallback)),
             _ => None,
         };
+        // allowed(invented-zero): without an amount `currency` is None, and the statement then keeps
+        // no total
         let amount = amount.unwrap_or_default();
         let bought = parse_date(&item.transaction_date);
         match result.iter_mut().find(|s| s.debit_date == day) {

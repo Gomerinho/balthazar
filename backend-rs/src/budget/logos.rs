@@ -64,7 +64,7 @@ impl DuckDuckGo {
                 .redirect(reqwest::redirect::Policy::none())
                 .timeout(Duration::from_secs(5))
                 .build()
-                .unwrap_or_default(),
+                .expect("a client without a proxy or a certificate to read"),
         }
     }
 }

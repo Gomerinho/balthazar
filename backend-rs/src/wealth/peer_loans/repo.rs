@@ -56,15 +56,19 @@ pub async fn save_terms<'e>(
     now: DateTime<Utc>,
 ) -> crate::db::Result<i64> {
     let sql = if terms.id == 0 {
-        "INSERT INTO peer_loan_terms (account_id, counterparty_id, principal, lent_at, expected_back, \
+        crate::db::sql!(
+            "INSERT INTO peer_loan_terms (account_id, counterparty_id, principal, lent_at, expected_back, \
          annual_rate, rate_period, planned_monthly_amount, planned_months, linked_account_id, \
          lending_transaction_id, note, closed_at, created_at, updated_at) \
          VALUES (?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?15) RETURNING id"
+        )
     } else {
-        "UPDATE peer_loan_terms SET account_id = ?2, counterparty_id = ?3, principal = ?4, lent_at = ?5, \
+        crate::db::sql!(
+            "UPDATE peer_loan_terms SET account_id = ?2, counterparty_id = ?3, principal = ?4, lent_at = ?5, \
          expected_back = ?6, annual_rate = ?7, rate_period = ?8, planned_monthly_amount = ?9, \
          planned_months = ?10, linked_account_id = ?11, lending_transaction_id = ?12, note = ?13, \
          closed_at = ?14, updated_at = ?15 WHERE id = ?1 RETURNING id"
+        )
     };
     crate::db::query_scalar::<i64>(sql)
         .bind(terms.id)

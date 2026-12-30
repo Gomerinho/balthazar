@@ -829,6 +829,8 @@ async fn upsert_account(
     // holdings-driven account with no holding is worth its cash (zero without a Cash Report).
     // The valuation adds the cash to the holdings otherwise.
     let live_eur = if persisted == 0 {
+        // allowed(invented-zero): a statement without a Cash Report lists no cash, and nothing is
+        // held: the account is worth zero
         account.cash_balance.unwrap_or_default()
     } else {
         valuation::live_balance_eur(&mut *conn, prices, &account, today).await?
@@ -1354,6 +1356,8 @@ fn trade_row(account_id: i64, line: &TradeLine, external_id: String) -> Option<N
                 Some(price) => price.checked_mul(trade.quantity)?,
                 None => Decimal::ZERO,
             };
+            // allowed(invented-zero): a trade without a commission line has none; the stored fee stays
+            // empty
             let fees = fees.unwrap_or_default();
             if trade.is_buy {
                 -gross.checked_add(fees)?
@@ -1367,6 +1371,8 @@ fn trade_row(account_id: i64, line: &TradeLine, external_id: String) -> Option<N
     if let Some(price) = price {
         price
             .checked_mul(trade.quantity)?
+            // allowed(invented-zero): a trade without a commission line has none; the stored fee stays
+            // empty
             .checked_add(fees.unwrap_or_default())?;
     }
     // Skip a

@@ -283,15 +283,7 @@ pub fn introspect_sqlite_schema(
 }
 
 fn ensure_history_table(conn: &Connection) -> Result<(), rusqlite::Error> {
-    conn.execute_batch(
-        "CREATE TABLE IF NOT EXISTS picsou_sqlite_migrations (
-             version TEXT PRIMARY KEY,
-             description TEXT NOT NULL,
-             checksum TEXT NOT NULL,
-             applied_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%f000Z', 'now')),
-             execution_time_ms INTEGER NOT NULL
-         );",
-    )
+    conn.execute_batch(include_str!("history.sql"))
 }
 
 fn applied_map(conn: &Connection) -> Result<BTreeMap<String, (String, String)>, rusqlite::Error> {

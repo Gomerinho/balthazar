@@ -378,6 +378,7 @@ pub async fn month_amounts(
     table: MonthTable,
     goal_id: i64,
 ) -> crate::db::Result<HashMap<String, Decimal>> {
+    // allowed(any-member): the caller loaded the goal of its member
     let rows: Vec<(String, Decimal)> = crate::db::query_as::<(String, Decimal)>(&format!(
         "SELECT year_month, amount FROM {} WHERE goal_id = ?1",
         table.name()
@@ -397,6 +398,7 @@ pub async fn month_amounts_for_goals(
     if goal_ids.is_empty() {
         return Ok(HashMap::new());
     }
+    // allowed(any-member): the caller loaded the goal of its member
     let rows: Vec<(i64, String, Decimal)> = crate::db::query_as(&format!(
         "SELECT goal_id, year_month, amount FROM {} WHERE goal_id IN (SELECT value FROM json_each(?1))",
         table.name()
@@ -418,6 +420,7 @@ pub async fn month_amount(
     goal_id: i64,
     year_month: &str,
 ) -> crate::db::Result<Option<Decimal>> {
+    // allowed(any-member): the caller loaded the goal of its member
     crate::db::query_scalar::<Decimal>(&format!(
         "SELECT amount FROM {} WHERE goal_id = ?1 AND year_month = ?2",
         table.name()
@@ -464,6 +467,7 @@ pub async fn delete_month_amount(
     goal_id: i64,
     year_month: &str,
 ) -> crate::db::Result<()> {
+    // allowed(any-member): the caller loaded the goal of its member
     crate::db::query(&format!(
         "DELETE FROM {} WHERE goal_id = ?1 AND year_month = ?2",
         table.name()

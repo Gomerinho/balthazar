@@ -215,7 +215,7 @@ async fn classify(
     let saved: HoldingClassification = match existing {
         Some(row) => db::query_as(&format!(
             "UPDATE holding_classification SET ticker = ?2, wealth_tier = ?3, sector_key = ?4, \
-             country_key = ?5, updated_at = ?6 WHERE id = ?1 RETURNING {COLUMNS}"
+             country_key = ?5, updated_at = ?6 WHERE id = ?1 AND member_id = ?7 RETURNING {COLUMNS}"
         ))
         .bind(row.id)
         .bind(&upper)
@@ -223,6 +223,7 @@ async fn classify(
         .bind(&request.sector_key)
         .bind(&request.country_key)
         .bind(now)
+        .bind(auth.member_id)
         .fetch_one(&mut tx)
         .await?,
         None => db::query_as(&format!(

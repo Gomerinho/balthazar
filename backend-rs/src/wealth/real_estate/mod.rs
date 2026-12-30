@@ -31,7 +31,18 @@ pub fn register(routes: &mut Routes) {
     routes
         .get("/api/real-estate/summary", summary)
         .get("/api/real-estate/{accountId}/valuations", valuations)
+        .post("/api/accounts/{id}/valuation/refresh", refresh_valuation)
         .get("/api/geocode", geocode);
+}
+
+async fn refresh_valuation(
+    AxumState(state): AxumState<AppState>,
+    auth: Auth,
+    Path(id): Path<i64>,
+) -> AppResult<axum::Json<valuation::PropertyValuationResponse>> {
+    Ok(axum::Json(
+        valuation::estimate(&state, id, auth.member_id).await?,
+    ))
 }
 
 fn scale(value: Decimal) -> Decimal {

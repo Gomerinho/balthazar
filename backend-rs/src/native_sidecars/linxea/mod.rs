@@ -699,12 +699,12 @@ impl NativeLinxea {
         if url.origin() != spa.origin() {
             return Err(LinxeaError::format("login sent to an unexpected host"));
         }
-        let query = |key: &str| {
+        let param = |key: &str| {
             url.query_pairs()
                 .find(|(k, _)| k == key)
                 .map(|(_, v)| v.into_owned())
         };
-        if let Some(error) = query("error") {
+        if let Some(error) = param("error") {
             if !ERROR_CODE_RE.is_match(&error) {
                 return Err(LinxeaError::format("login error=unreadable"));
             }
@@ -723,23 +723,23 @@ impl NativeLinxea {
         match url.path() {
             MFA_PATH => {
                 // Only the e-mail code is known; another second factor is not guessed at.
-                if query("mfa_type").is_some_and(|t| !t.to_ascii_lowercase().contains("mail")) {
+                if param("mfa_type").is_some_and(|t| !t.to_ascii_lowercase().contains("mail")) {
                     return Err(LinxeaError::new(
                         StatusCode::NOT_IMPLEMENTED,
                         "MFA_TYPE_UNSUPPORTED",
                         "second factor other than e-mail",
                     ));
                 }
-                query("mfa_verification_token")
+                param("mfa_verification_token")
                     .filter(|t| !t.is_empty())
                     .map(Hop::Mfa)
                     .ok_or_else(|| LinxeaError::format("code page without a verification token"))
             }
             REDIRECT_PATH => {
-                if query("state").as_deref() != Some(oauth_state) {
+                if param("state").as_deref() != Some(oauth_state) {
                     return Err(LinxeaError::format("authorization state mismatch"));
                 }
-                query("code")
+                param("code")
                     .filter(|c| !c.is_empty())
                     .map(Hop::Authorized)
                     .ok_or_else(|| LinxeaError::format("callback without a code"))

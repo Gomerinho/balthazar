@@ -55,8 +55,9 @@ async fn session_count(state: &AppState, bank: SidecarBank, sessions: Sessions) 
             .fetch_one(&state.db)
             .await
         }
-        Sessions::Table(table) => {
-            crate::db::query_scalar::<i64>(&format!("SELECT count(*) FROM {table}"))
+        Sessions::Table { count } => {
+            // allowed(unchecked-sql): the registry writes each of these with `sql_any_member!`
+            crate::db::query_scalar::<i64>(count)
                 .fetch_one(&state.db)
                 .await
         }
@@ -128,7 +129,7 @@ async fn probe(
         .connect_timeout(PROBE_TIMEOUT)
         .timeout(PROBE_TIMEOUT)
         .build()
-        .ok()?;
+        .expect("a client without a proxy or a certificate to read");
     let health = format!("{}/health", url.trim().trim_end_matches('/'));
     match client.get(&health).send().await {
         Ok(response) if response.status().is_success() => {

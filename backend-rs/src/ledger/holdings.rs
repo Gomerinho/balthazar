@@ -88,6 +88,7 @@ pub async fn find_positive_by_accounts<'e>(
     account_ids: &[i64],
 ) -> db::Result<Vec<AccountHolding>> {
     let qty_pred = "dec_cmp(h.quantity, '0') > 0";
+    // allowed(any-member): the caller found these accounts from its member
     crate::db::query_as(&format!(
         "SELECT {HOLDING_COLUMNS} FROM account_holding h JOIN account a ON a.id = h.account_id \
          WHERE a.id IN (SELECT value FROM json_each(?1)) AND a.deleted_at IS NULL AND {qty_pred} ORDER BY h.id"
@@ -111,6 +112,7 @@ pub async fn distinct_tickers<'e>(
         "SELECT DISTINCT h.ticker FROM account_holding h JOIN account a ON a.id = h.account_id \
          WHERE h.ticker IS NOT NULL AND a.deleted_at IS NULL{filter} ORDER BY h.ticker"
     );
+    // allowed(any-member): the price jobs quote the lines of every member
     let query = crate::db::query_scalar(&sql);
     match account_type {
         Some((t, _)) => query.bind(t).fetch_all(db).await,
@@ -122,6 +124,8 @@ pub async fn distinct_tickers<'e>(
 /// (providers::NEVER_MARKET_PRICED and synced Linxea contracts): their fund codes are quoted
 /// nowhere. Their ISINs stay in distinct_isins, whose history the holding chart shows.
 pub async fn distinct_market_priced_tickers<'e>(db: impl DbExec<'e>) -> db::Result<Vec<String>> {
+    // allowed(provider-label): at worst a renamed account asks for quotes that do not exist
+    // (`NEVER_MARKET_PRICED`)
     crate::db::query_scalar(db::sql_any_member!(
         "SELECT DISTINCT h.ticker FROM account_holding h JOIN account a ON a.id = h.account_id \
          WHERE h.ticker IS NOT NULL AND a.deleted_at IS NULL \
@@ -232,6 +236,8 @@ pub async fn link_known_isins<'e>(db: impl DbExec<'e>, account_id: Option<i64>) 
          WHERE p.ticker = UPPER(TRIM(account_holding.ticker)) AND p.isin IS NOT NULL \
          AND p.isin NOT LIKE 'XF000%'))"
     );
+    // allowed(any-member): the start-up job covers every member, and the other callers hold the
+    // account
     let query = crate::db::query(&sql).bind(AccountType::Crypto);
     let query = match account_id {
         Some(id) => query.bind(id),

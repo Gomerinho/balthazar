@@ -266,10 +266,14 @@ export function FinaryMappingStep({
                   </Text>
                 </div>
                 <Text weight="semibold" hasTabularNumbers className="shrink-0">
-                  <CurrencyDisplay
-                    value={account.currentBalance}
-                    currency={account.nativeCurrency}
-                  />
+                  {account.currentBalance != null ? (
+                    <CurrencyDisplay
+                      value={account.currentBalance}
+                      currency={account.nativeCurrency}
+                    />
+                  ) : (
+                    '—'
+                  )}
                 </Text>
               </div>
 

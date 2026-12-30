@@ -164,6 +164,7 @@ impl DbDecode for NaiveDateTime {
     fn from_sql(value: &Value) -> Result<Self> {
         let raw = text::<Self>(value)?.trim();
         if let Ok(at) = DateTime::parse_from_rfc3339(raw) {
+            // allowed(local-day): this reads back a date-time stored in UTC, and keeps its time
             return Ok(at.naive_utc());
         }
         Self::parse_from_str(raw, "%Y-%m-%d %H:%M:%S%.f")

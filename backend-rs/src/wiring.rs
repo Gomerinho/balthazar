@@ -11,7 +11,7 @@ use serde_json::Value;
 use crate::accounts::analysis::etf_sources;
 use crate::accounts::seams::{
     BankLogos as AccountBankLogos, ConnectionKind, ConnectionRef, ConnectionRemoval,
-    DashboardGoals, PropertyValuer, RemovalLock, RemovedConnection,
+    DashboardGoals, RemovalLock, RemovedConnection,
 };
 use crate::connectors::registry;
 use crate::connectors::seams::BankLogos as ConnectorBankLogos;
@@ -41,7 +41,6 @@ pub(crate) fn wire_all(inner: &mut Inner) -> StateRef {
     inner.accounts.goals = Arc::new(WealthDashboardGoals);
     inner.accounts.bank_logos = bank_logos.clone();
     inner.accounts.connections = Arc::new(SyncConnectionRemoval(state_ref.clone()));
-    inner.accounts.property_valuation = Arc::new(WealthPropertyValuer);
     inner.accounts.analysis.etf_compositions = etf_sources::providers(&inner.market);
     inner.connectors.seams.bank_logos = bank_logos;
 
@@ -128,23 +127,6 @@ impl DashboardGoals for WealthDashboardGoals {
             .into_iter()
             .map(|g| serde_json::to_value(g).map_err(AppError::internal))
             .collect()
-    }
-}
-
-/// A trait because `wealth` reads `accounts`: a direct call back would be a cycle.
-struct WealthPropertyValuer;
-
-#[async_trait]
-impl PropertyValuer for WealthPropertyValuer {
-    async fn estimate(
-        &self,
-        state: &AppState,
-        account_id: i64,
-        member_id: i64,
-    ) -> AppResult<Value> {
-        let resp =
-            crate::wealth::real_estate::valuation::estimate(state, account_id, member_id).await?;
-        serde_json::to_value(resp).map_err(AppError::internal)
     }
 }
 

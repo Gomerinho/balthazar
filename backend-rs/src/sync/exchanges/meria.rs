@@ -305,10 +305,12 @@ fn contract_positions(
         let Some(symbol) = symbol_of(contract.currency_code.as_deref()) else {
             continue;
         };
+        // allowed(invented-zero): the next line skips an entry without a quantity
         let quantity = contract.quantity.unwrap_or(Decimal::ZERO);
         if quantity <= Decimal::ZERO {
             continue;
         }
+        // allowed(invented-zero): Meria leaves it out until a contract has earned something
         let reward = contract.reward.unwrap_or(Decimal::ZERO);
         let decomposable = reward >= Decimal::ZERO && reward <= quantity;
         let position = ExchangePosition {
@@ -335,14 +337,8 @@ fn contract_positions(
 fn merge(a: ExchangePosition, b: ExchangePosition) -> Result<ExchangePosition, FetchError> {
     let sum = |left, right| checked_quantity_sum(ExchangeType::Meria, left, right);
     let quantity = sum(a.quantity, b.quantity)?;
-    let (principal, interest) = match (a.principal, b.principal) {
-        (Some(pa), Some(pb)) => (
-            Some(sum(pa, pb)?),
-            Some(sum(
-                a.interest.unwrap_or(Decimal::ZERO),
-                b.interest.unwrap_or(Decimal::ZERO),
-            )?),
-        ),
+    let (principal, interest) = match (a.principal.zip(a.interest), b.principal.zip(b.interest)) {
+        (Some((pa, ia)), Some((pb, ib))) => (Some(sum(pa, pb)?), Some(sum(ia, ib)?)),
         _ => (None, None),
     };
     Ok(ExchangePosition {

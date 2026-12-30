@@ -3,9 +3,14 @@
 //!
 //! `picsou-typegen <backend src> <output> [--check]`
 //!
-//! It also holds the check of the backend's layers (`layers.rs`), which reads the same sources.
+//! It also holds the check of the backend's layers (`layers.rs`) and the rules clippy cannot express
+//! (`rules.rs`), which read the same sources.
 
 mod layers;
+mod rules;
+#[path = "../../macros/src/sql.rs"]
+mod sql;
+mod statements;
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fmt::Write as _;
@@ -57,10 +62,12 @@ struct Sources {
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    if let [command, root, table] = args.as_slice()
-        && command == "layers"
-    {
-        let checked = layers::check(Path::new(root), Path::new(table));
+    let checked = match args.iter().map(String::as_str).collect::<Vec<_>>()[..] {
+        ["layers", root, table] => Some(layers::check(Path::new(root), Path::new(table))),
+        ["rules", root] => Some(rules::check(Path::new(root))),
+        _ => None,
+    };
+    if let Some(checked) = checked {
         return match checked {
             Ok(()) => ExitCode::SUCCESS,
             Err(errors) => {
@@ -95,6 +102,11 @@ fn main() -> ExitCode {
             ExitCode::FAILURE
         }
     }
+}
+
+/// Where `sql.rs` finds the schema.
+fn source_dir() -> Result<PathBuf, String> {
+    Ok(Path::new(env!("CARGO_MANIFEST_DIR")).join("../src"))
 }
 
 fn generate(root: &Path) -> Result<String, String> {

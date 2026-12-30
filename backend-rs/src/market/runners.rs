@@ -542,6 +542,7 @@ pub async fn rewrite_isin_history(
     settings: &dyn AppSettings,
 ) -> AppResult<usize> {
     let positive = "dec_cmp(h.quantity, '0') > 0";
+    // allowed(any-member): a start-up job that rewrites the history of every member
     let lines: Vec<IsinLine> = crate::db::query_as(&format!(
         "SELECT h.account_id, h.ticker, h.isin, h.quantity FROM account_holding h \
          JOIN account a ON a.id = h.account_id \
@@ -630,12 +631,12 @@ async fn rewrite_cutoff(state: &AppState, settings: &dyn AppSettings) -> AppResu
 /// When this instance applied the migration that shipped with pricing by ISIN, from the migration
 /// history (`applied_at`, UTC).
 async fn isin_pricing_installed_at(db: &Db) -> AppResult<Option<DateTime<Utc>>> {
-    let sql = format!(
-        "SELECT applied_at FROM picsou_sqlite_migrations WHERE version = '{ISIN_PRICING_MIGRATION}'"
-    );
-    let Some(raw) = crate::db::query_scalar::<String>(&sql)
-        .fetch_optional(db)
-        .await?
+    let Some(raw) = crate::db::query_scalar::<String>(crate::db::sql!(
+        "SELECT applied_at FROM picsou_sqlite_migrations WHERE version = ?1"
+    ))
+    .bind(ISIN_PRICING_MIGRATION)
+    .fetch_optional(db)
+    .await?
     else {
         return Ok(None);
     };

@@ -216,6 +216,7 @@ pub async fn sums_by_categories_between<'e>(
          GROUP BY t.category_id, t.native_currency",
         member_join()
     );
+    // allowed(any-member): the categories come from budgets read by `member_id`
     let rows: Vec<(i64, String, Option<Decimal>)> = crate::db::query_as(&sql)
         .bind(category_ids)
         .bind(from)

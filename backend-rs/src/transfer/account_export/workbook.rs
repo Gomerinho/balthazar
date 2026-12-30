@@ -410,14 +410,15 @@ async fn recurring_plans(conn: &mut DbHandle<'_>, member_id: i64) -> AppResult<V
     .bind(member_id)
     .fetch_all(&mut *conn)
     .await?;
-    let first_sql = "SELECT a.id, a.name FROM goal_account ga JOIN account a ON a.id = ga.account_id \
-         WHERE ga.goal_id = ?1 AND a.deleted_at IS NULL ORDER BY ga.rowid LIMIT 1";
     let mut out = Vec::new();
     for plan in plans {
-        let first: Option<(i64, String)> = crate::db::query_as(first_sql)
-            .bind(plan.id)
-            .fetch_optional(&mut *conn)
-            .await?;
+        let first: Option<(i64, String)> = crate::db::query_as(crate::db::sql_any_member!(
+            "SELECT a.id, a.name FROM goal_account ga JOIN account a ON a.id = ga.account_id \
+             WHERE ga.goal_id = ?1 AND a.deleted_at IS NULL ORDER BY ga.rowid LIMIT 1"
+        ))
+        .bind(plan.id)
+        .fetch_optional(&mut *conn)
+        .await?;
         let lines: Vec<(String, Decimal)> = crate::db::query_as(crate::db::sql!(
             "SELECT ticker, monthly_amount FROM goal_allocation WHERE goal_id = ?1 ORDER BY id"
         ))

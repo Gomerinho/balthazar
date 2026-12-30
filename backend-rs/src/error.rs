@@ -201,6 +201,16 @@ impl From<crate::db::Error> for AppError {
                 code: "DB_BUSY".to_owned(),
                 detail: "Database is temporarily busy. Please try again.".to_owned(),
             },
+            // Two requests stored the same thing at once: the second finds it there. Logged like a 500,
+            // since it may also be a statement that should have been an upsert.
+            other if crate::db::is_unique_violation(&other) => {
+                tracing::error!("database: {other}");
+                Self::Coded {
+                    status: StatusCode::CONFLICT,
+                    code: "ALREADY_EXISTS".to_owned(),
+                    detail: "This already exists. Reload the page and try again.".to_owned(),
+                }
+            }
             other => Self::Internal(format!("database: {other}")),
         }
     }

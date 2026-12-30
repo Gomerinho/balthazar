@@ -389,11 +389,6 @@ async fn prepare_accounts(
         let Some(balance_eur) = account.balance_eur else {
             return Err(invalid("Fortuneo returned incomplete account values"));
         };
-        let cash_balance = match (account.cash_balance, balance_only) {
-            (Some(cash), _) => Some(cash),
-            (None, true) => None,
-            (None, false) => return Err(invalid("Fortuneo returned incomplete account values")),
-        };
         let (positions, cash_balance, invested_amount_eur) = if balance_only {
             // A life insurance or a PER has one number: no cash is invented for it. Funds are
             // optional; None means they were not read, so stored holdings stay untouched.
@@ -415,11 +410,12 @@ async fn prepare_accounts(
                 }
             }
         } else {
-            let Some(raw_positions) = account.positions else {
+            let (Some(raw_positions), Some(cash_balance)) =
+                (account.positions, account.cash_balance)
+            else {
                 return Err(invalid("Fortuneo returned incomplete account values"));
             };
             let positions = prepare_positions(state, raw_positions).await?;
-            let cash_balance = cash_balance.unwrap_or_default();
             if matches!(account_type, AccountType::Checking | AccountType::Savings) {
                 // The whole balance is cash: nothing to reconcile against positions.
                 if !positions.is_empty() {

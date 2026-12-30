@@ -812,6 +812,8 @@ fn account_currency_after_upsert(stored: Option<&Account>, data: &AccountData) -
         .is_some_and(|balance| !(stored_card && balance > Decimal::ZERO));
     match stored {
         Some(account) if !resets => account.currency.clone(),
+        // allowed(invented-currency): the write stores the account in euros when the bank names no
+        // currency
         _ => data.currency.clone().unwrap_or_else(|| "EUR".to_owned()),
     }
 }
@@ -864,6 +866,8 @@ async fn ask_first(
                 account_currency_after_upsert(None, d),
             ),
         };
+        // allowed(invented-currency): the write stores the account in euros when the bank names no
+        // currency
         needs.currency(d.currency.as_deref().unwrap_or("EUR"));
         asked.push(ask_transactions(state, d, session_id, since, &currency).await);
     }
@@ -1062,6 +1066,8 @@ async fn match_account(
     data: &AccountData,
     member_id: i64,
 ) -> crate::db::Result<Stored> {
+    // allowed(invented-currency): the write stores the account in euros when the bank names no
+    // currency
     let currency = data.currency.as_deref().unwrap_or("EUR");
     // A card may carry the IBAN of the account it is debited from: never match it on the card.
     let iban = data
@@ -1189,6 +1195,8 @@ async fn upsert_account(
             draft.card_nature = data.card_nature.filter(|_| is_card);
             draft.provider = req.institution_name.clone();
             draft.currency = currency.clone();
+            // allowed(invented-zero): a new account whose bank gives no balance starts at zero, so
+            // that its transactions can still be imported
             draft.current_balance = balance.unwrap_or(Decimal::ZERO);
             draft.last_synced_at = Some(now);
             draft.external_account_id = Some(data.external_id.clone());

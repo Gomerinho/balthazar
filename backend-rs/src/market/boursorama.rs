@@ -70,7 +70,7 @@ impl Boursorama {
             .redirect(reqwest::redirect::Policy::none())
             .timeout(TIMEOUT)
             .build()
-            .unwrap_or_else(|_| http.clone());
+            .expect("a client without a proxy or a certificate to read");
         Self {
             http,
             no_redirect,

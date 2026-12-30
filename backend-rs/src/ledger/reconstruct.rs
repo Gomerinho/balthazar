@@ -886,37 +886,21 @@ async fn currency_needs(
             // id) and the allow-listed id prefixes only — never a user-editable provider
             // label (#1447). Exact prefix comparison via substr, not LIKE, where `_` is a
             // wildcard.
-            let clauses: Vec<String> = super::providers::COMPLETE_LEDGER_ID_PREFIXES
-                .iter()
-                .enumerate()
-                .map(|(i, _)| {
-                    let p = 3 + i;
-                    format!("substr(a.external_account_id, 1, length(?{p})) = ?{p}")
-                })
-                .collect();
-            let prefix_clause = if clauses.is_empty() {
-                "FALSE".to_owned()
-            } else {
-                clauses.join(" OR ")
-            };
-            let kept = format!("AND (a.requisition_id IS NOT NULL OR {prefix_clause})");
-            let query = format!(
-                "SELECT DISTINCT a.currency FROM account a \
+            crate::db::query_scalar(crate::db::sql!(
+                "WITH kept AS (SELECT a.id, a.currency FROM account a \
                  WHERE a.member_id = ?1 AND a.deleted_at IS NULL AND a.is_manual = false \
-                   AND a.type IN (SELECT value FROM json_each(?2)) {kept} \
-                 UNION SELECT DISTINCT t.native_currency FROM \"transaction\" t \
-                 JOIN account a ON a.id = t.account_id \
-                 WHERE a.member_id = ?1 AND a.deleted_at IS NULL AND a.is_manual = false \
-                   AND a.type IN (SELECT value FROM json_each(?2)) {kept} \
-                   AND t.is_manual = false AND t.native_currency IS NOT NULL"
-            );
-            let mut q = crate::db::query_scalar(&query)
-                .bind(member_id)
-                .bind(&eligible_types);
-            for prefix in super::providers::COMPLETE_LEDGER_ID_PREFIXES {
-                q = q.bind(*prefix);
-            }
-            q.fetch_all(&mut *conn).await?
+                   AND a.type IN (SELECT value FROM json_each(?2)) \
+                   AND (a.requisition_id IS NOT NULL OR EXISTS (SELECT 1 FROM json_each(?3) p \
+                     WHERE substr(a.external_account_id, 1, length(p.value)) = p.value))) \
+                 SELECT currency FROM kept \
+                 UNION SELECT t.native_currency FROM \"transaction\" t JOIN kept ON kept.id = t.account_id \
+                 WHERE t.is_manual = false AND t.native_currency IS NOT NULL"
+            ))
+            .bind(member_id)
+            .bind(&eligible_types)
+            .bind(super::providers::COMPLETE_LEDGER_ID_PREFIXES)
+            .fetch_all(&mut *conn)
+            .await?
         }
     };
     let mut needs = PriceNeeds::default();

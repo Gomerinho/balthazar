@@ -781,14 +781,24 @@ pub async fn to_response(
 
 /// The AccountResponse a sync or a savings route answers with: no viewer, and the account's figures at
 /// the scale their columns store.
+pub async fn as_stored(
+    conn: &mut DbHandle<'_>,
+    prices: &dyn PriceRead,
+    account: &Account,
+    today: NaiveDate,
+) -> AppResult<AccountResponse> {
+    let fixed = super::scale::fixed(account.clone());
+    to_response(conn, prices, &fixed, None, None, today).await
+}
+
+/// [`as_stored`] in JSON, for an answer that lists it beside others.
 pub async fn to_json(
     conn: &mut DbHandle<'_>,
     prices: &dyn PriceRead,
     account: &Account,
     today: NaiveDate,
 ) -> AppResult<serde_json::Value> {
-    let fixed = super::scale::fixed(account.clone());
-    let response = to_response(conn, prices, &fixed, None, None, today).await?;
+    let response = as_stored(conn, prices, account, today).await?;
     serde_json::to_value(response).map_err(AppError::internal)
 }
 

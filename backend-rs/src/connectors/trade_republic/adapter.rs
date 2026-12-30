@@ -438,89 +438,57 @@ fn extract_value(node: &Value) -> Result<Decimal, ()> {
     big_decimal(&text).ok_or(())
 }
 
-fn parse_cash_value(json: &str) -> Decimal {
+/// The cash of an `availableCash` answer: zero when it lists none, `Err` when a figure in it cannot be
+/// read. The caller then leaves the stored balance as it is.
+fn parse_cash_value(json: &str) -> Result<Decimal, ()> {
     if is_blank(json) {
-        return Decimal::ZERO;
+        return Ok(Decimal::ZERO);
     }
-    let read = || -> Result<Option<Decimal>, ()> {
-        let root: Value = serde_json::from_str(json).map_err(|_| ())?;
-        let array = if root.is_array() {
-            &root
-        } else {
-            root.get("availableCash").unwrap_or(&root)
-        };
-        match array {
-            Value::Array(items) => {
-                for item in items {
-                    let value = extract_value(item)?;
-                    if value >= Decimal::ZERO {
-                        return Ok(Some(value));
-                    }
-                }
-            }
-            Value::Object(_) => {
-                let value = extract_value(array)?;
-                if value >= Decimal::ZERO {
-                    return Ok(Some(value));
-                }
-            }
-            _ => {}
-        }
-        Ok(None)
-    };
-    match read() {
-        Ok(value) => value.unwrap_or(Decimal::ZERO),
-        Err(()) => {
-            tracing::error!("Failed to parse TR availableCash");
-            Decimal::ZERO
+    let root: Value = serde_json::from_str(json).map_err(|_| ())?;
+    let target = root.get("availableCash").unwrap_or(&root);
+    first_cash(match target {
+        Value::Array(items) => items,
+        Value::Object(_) => std::slice::from_ref(target),
+        _ => &[],
+    })
+}
+
+/// The first figure that is not negative, or zero.
+fn first_cash<'a>(pockets: impl IntoIterator<Item = &'a Value>) -> Result<Decimal, ()> {
+    for pocket in pockets {
+        let value = extract_value(pocket)?;
+        if value >= Decimal::ZERO {
+            return Ok(value);
         }
     }
+    Ok(Decimal::ZERO)
 }
 
 /// Reads the balance of one scoped cash pocket. When TR answers with an array or object carrying
 /// `accountNumber` entries, only the matching pocket is read so an unscoped response can never
 /// leak another account's balance or double-count across multiple pockets.
-fn parse_scoped_cash_value(json: &str, account_number: &str) -> Decimal {
+fn parse_scoped_cash_value(json: &str, account_number: &str) -> Result<Decimal, ()> {
     if is_blank(json) {
-        return Decimal::ZERO;
+        return Ok(Decimal::ZERO);
     }
-    if let Ok(root) = serde_json::from_str::<Value>(json) {
-        let target = if root.is_array() {
-            &root
-        } else {
-            root.get("availableCash").unwrap_or(&root)
-        };
-        match target {
-            Value::Array(items)
-                if items.iter().any(|item| {
-                    as_text_or_none(item.get("accountNumber")).is_some_and(|n| !is_blank(&n))
-                }) =>
-            {
-                for item in items {
-                    if as_text_or_none(item.get("accountNumber")).as_deref() == Some(account_number)
-                        && let Ok(value) = extract_value(item)
-                        && value >= Decimal::ZERO
-                    {
-                        return value;
-                    }
-                }
-                return Decimal::ZERO;
-            }
-            Value::Object(obj)
-                if as_text_or_none(obj.get("accountNumber")).is_some_and(|n| !is_blank(&n)) =>
-            {
-                if as_text_or_none(obj.get("accountNumber")).as_deref() == Some(account_number)
-                    && let Ok(value) = extract_value(target)
-                    && value >= Decimal::ZERO
-                {
-                    return value;
-                }
-                return Decimal::ZERO;
-            }
-            _ => {}
-        }
+    let root: Value = serde_json::from_str(json).map_err(|_| ())?;
+    let target = root.get("availableCash").unwrap_or(&root);
+    let pockets = match target {
+        Value::Array(items) => items.as_slice(),
+        Value::Object(_) => std::slice::from_ref(target),
+        _ => &[],
+    };
+    let number = |pocket: &Value| {
+        as_text_or_none(pocket.get("accountNumber")).filter(|number| !is_blank(number))
+    };
+    if pockets.iter().all(|pocket| number(pocket).is_none()) {
+        return first_cash(pockets);
     }
-    parse_cash_value(json)
+    first_cash(
+        pockets
+            .iter()
+            .filter(|pocket| number(pocket).as_deref() == Some(account_number)),
+    )
 }
 
 struct Valued {
@@ -534,6 +502,8 @@ fn value_portfolio(
     ticker_prices: &HashMap<String, Decimal>,
     cash_pocket: Option<Decimal>,
 ) -> Result<Valued, String> {
+    // allowed(invented-zero): most accounts have no pocket of their own; an unknown one keeps its
+    // stored cash (`cash_eur` is None)
     let mut total = cash_pocket.unwrap_or(Decimal::ZERO);
     let mut positions = Vec::new();
     let mut priced = 0;
@@ -1168,8 +1138,14 @@ impl<'a> Exchange<'a> {
         let mut total = Decimal::ZERO;
         for (ws_id, cash_no) in subs {
             if let Some(payload) = self.scoped_cash_json.get(&ws_id) {
+                let Ok(cash) = parse_scoped_cash_value(payload, cash_no) else {
+                    tracing::warn!(
+                        "TR availableCash of a PEA could not be read -- keeping the previous cash balance"
+                    );
+                    return None;
+                };
                 any_ok = true;
-                total += parse_scoped_cash_value(payload, cash_no);
+                total += cash;
             }
         }
         any_ok.then_some(total)
@@ -1390,16 +1366,18 @@ fn build_accounts(exchange: &Exchange<'_>) -> JobResult<TrPortfolio> {
     if let Some(cash) = &exchange.cash_json
         && accounts.iter().all(|a| a.external_id != EXTERNAL_ID_CASH)
     {
-        let value = parse_cash_value(cash);
-        if value >= Decimal::ZERO {
-            accounts.push(TrAccountData {
+        match parse_cash_value(cash) {
+            Ok(value) => accounts.push(TrAccountData {
                 external_id: EXTERNAL_ID_CASH.to_owned(),
                 name: "TR Cash".to_owned(),
                 account_type: AccountType::Checking,
                 balance_eur: value,
                 positions: Vec::new(),
                 cash_eur: None,
-            });
+            }),
+            Err(()) => tracing::warn!(
+                "TR availableCash could not be read -- keeping the previous cash balance"
+            ),
         }
     }
     if accounts.is_empty() {

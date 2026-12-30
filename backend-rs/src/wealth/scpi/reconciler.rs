@@ -340,10 +340,11 @@ async fn apply_fund(
         }
     };
     crate::db::query(&format!(
-        "UPDATE scpi_position SET {column} = ?2 WHERE id = ?1"
+        "UPDATE scpi_position SET {column} = ?2 WHERE id = ?1 AND member_id = ?3"
     ))
     .bind(position_id)
     .bind(&fund.fund_code)
+    .bind(member_id)
     .execute(&mut *conn)
     .await?;
     apply(conn, position_id, account_id, fund, now).await?;

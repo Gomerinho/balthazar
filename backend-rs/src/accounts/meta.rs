@@ -1,20 +1,16 @@
-//! The per-type metadata of an account: real estate, SCPI position, loan terms and schedule,
-//! and the property valuation refresh.
+//! The per-type metadata of an account: real estate, SCPI position, loan terms and schedule.
 
 use std::sync::LazyLock;
 
-use async_trait::async_trait;
 use axum::extract::State;
 use chrono::{DateTime, NaiveDate, Utc};
 use rust_decimal::Decimal;
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 
 use super::dto::{
-    DebtResponse, REAL_ESTATE_COLUMNS, RealEstateMetadata, RealEstateMetadataResponse,
-    ScpiPosition, ScpiPositionResponse, last_valued_at, real_estate_of, scpi_position_of,
-    withdrawal_value,
+    DebtResponse, RealEstateMetadata, RealEstateMetadataResponse, ScpiPosition,
+    ScpiPositionResponse, last_valued_at, real_estate_of, scpi_position_of, withdrawal_value,
 };
-use super::seams::PropertyValuer;
 use super::validation::{Check, ValidJson, ValidateAt};
 use crate::AppState;
 use crate::auth::Auth;
@@ -851,78 +847,4 @@ async fn save_scpi(db: impl DbExec<'_>, p: &ScpiPosition, at: DateTime<Utc>) -> 
     .execute(db)
     .await?;
     Ok(())
-}
-
-pub async fn refresh_valuation(
-    State(state): State<AppState>,
-    auth: Auth,
-    Path(id): Path<i64>,
-) -> AppResult<axum::Json<serde_json::Value>> {
-    {
-        let mut conn = state.db.pool_handle();
-        let account =
-            super::scale::fixed(access::require_owner(&mut conn, id, auth.member_id).await?);
-        if account.account_type != AccountType::RealEstate {
-            return Err(AppError::BadRequest(
-                "Account is not a real estate account".to_owned(),
-            ));
-        }
-        if real_estate_of(&mut conn, id).await?.is_none() {
-            return Err(AppError::internal("Property has no metadata yet"));
-        }
-    }
-    let valuer = state.accounts.property_valuation.clone();
-    Ok(axum::Json(
-        valuer.estimate(&state, id, auth.member_id).await?,
-    ))
-}
-
-/// PropertyValuationResponse.failed.
-#[serde_with::skip_serializing_none]
-#[derive(Debug, Serialize)]
-#[serde(rename_all = "camelCase")]
-struct FailedValuation {
-    status: &'static str,
-    mode: ValuationMode,
-    applied_to_balance: bool,
-    adjustments: Vec<serde_json::Value>,
-}
-
-/// app.valuation.enabled=false: PROVIDER_UNAVAILABLE, after seeding an unvalued property from
-/// its cost basis (withCostBasisFloor). The default until track T4 wires the estimator.
-pub struct ValuationDisabled;
-
-#[async_trait]
-impl PropertyValuer for ValuationDisabled {
-    async fn estimate(
-        &self,
-        state: &AppState,
-        account_id: i64,
-        member_id: i64,
-    ) -> AppResult<serde_json::Value> {
-        let mut tx = state.db.begin().await?;
-        let mut account = super::scale::fixed(
-            access::require_owner(&mut tx.as_handle(), account_id, member_id).await?,
-        );
-        let meta = db::query_as::<RealEstateMetadata>(&format!(
-            "SELECT {REAL_ESTATE_COLUMNS} FROM real_estate_metadata WHERE account_id = ?1"
-        ))
-        .bind(account_id)
-        .fetch_optional(&mut tx)
-        .await?
-        .ok_or_else(|| AppError::internal("Property has no metadata yet"))?;
-        let cost_basis = meta.cost_basis();
-        if account.current_balance.is_zero() && cost_basis > Decimal::ZERO {
-            account.current_balance = cost_basis;
-            accounts::update(&mut tx, &account, state.clock.now()).await?;
-        }
-        tx.commit().await?;
-        serde_json::to_value(FailedValuation {
-            status: "PROVIDER_UNAVAILABLE",
-            mode: meta.valuation_mode,
-            applied_to_balance: false,
-            adjustments: Vec::new(),
-        })
-        .map_err(AppError::internal)
-    }
 }
