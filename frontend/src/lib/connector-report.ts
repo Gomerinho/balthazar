@@ -1,7 +1,7 @@
 import { getErrorCode, getErrorDetail, getErrorStatus } from '@/lib/errors'
 import type { SidecarProviderId } from '@/features/sync/providers'
 
-const PICSOU_NEW_ISSUE_URL = 'https://github.com/Cloeille/picsou-finance/issues/new'
+const PICSOU_NEW_ISSUE_URL = 'https://github.com/Gomerinho/balthazar/issues/new'
 
 /**
  * Canonical connector slugs allowed in a broken-connector GitHub issue report.
@@ -88,8 +88,8 @@ const KNOWN_CONNECTOR_ERROR_CODES: ReadonlySet<string> = new Set([
   'UNKNOWN',
 ])
 
-const SAFE_VERSION_RE =
-  /^v?\d{1,4}\.\d{1,4}\.\d{1,4}(?:-[0-9A-Za-z.-]{1,20})?(?:\+[0-9A-Za-z.-]{1,20})?$/
+/** `2026-12-30-3d5d81c93` from docker/deploy, `1.5.1` from package.json in development. */
+const SAFE_VERSION_RE = /^(?:\d{4}-\d{2}-\d{2}-[0-9a-f]{7,40}|\d{1,4}\.\d{1,4}\.\d{1,4})$/
 
 /** Returns the code if it is in the typed allowlist, otherwise `'UNKNOWN'`. */
 export function sanitizeConnectorErrorCode(code?: string | null): string {
