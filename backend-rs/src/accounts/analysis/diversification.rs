@@ -10,7 +10,7 @@ use rust_decimal::Decimal;
 use serde::Serialize;
 
 use super::java_hash::hash_order;
-use super::math::{jmin, percent_of, rounded_int, scale2};
+use super::math::{percent_of, scale2};
 use super::profiles::{self, ProfileSlice};
 use crate::accounts::classification::{HoldingClassification, overrides_of};
 use crate::accounts::tracked_fund;
@@ -26,8 +26,6 @@ use crate::ledger::valuation::{self, ValuationBatch};
 
 const SCALE: u32 = 8;
 const MAX_CONTRIBUTORS_PER_SLICE: usize = 12;
-const SECTOR_TARGET: i64 = 6;
-const COUNTRY_TARGET: i64 = 3;
 /// Bucket for the disclosed tail of a known top-N look-through (e.g. countries #11+, or justETF's
 /// "Other" remainder) so known funds are not misreported as unclassified.
 const OTHER_SLICE_LABEL: &str = "other";
@@ -56,6 +54,17 @@ pub struct DiversificationResponse {
     sectors: Breakdown,
     countries: Breakdown,
     securities: Vec<SecurityInfo>,
+    /// Absent until the reference fund's weights have been fetched.
+    reference: Option<ReferenceIndex>,
+}
+
+/// The world index the breakdowns are compared with.
+#[serde_with::skip_serializing_none]
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ReferenceIndex {
+    name: &'static str,
+    as_of: Option<NaiveDate>,
 }
 
 /// A holding a breakdown could not fully place, with what the editor needs to fix it.
@@ -113,10 +122,9 @@ struct AxisUnclassifiedItem {
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 struct Breakdown {
-    score: i64,
+    /// How many equally weighted slices would be as concentrated (inverse Herfindahl).
     #[serde(with = "crate::accounts::jdecimal")]
     effective_count: Decimal,
-    target_count: i64,
     basis: &'static str,
     /// What this axis alone could place. Not the same as the other axis's: a share often has a
     /// known sector and no domicile, and a fund may disclose its countries far more completely than
@@ -142,6 +150,10 @@ struct Slice {
     label: String,
     #[serde(with = "crate::accounts::jdecimal")]
     percent: Decimal,
+    /// The slice's weight in the reference index. Absent when the source does not publish it,
+    /// which is not a weight of zero: it lists ten countries and ten sectors.
+    #[serde(with = "crate::accounts::jdecimal::option")]
+    reference_percent: Option<Decimal>,
     #[serde(with = "crate::accounts::jdecimal")]
     value_eur: Decimal,
     contributors: Vec<Contributor>,
@@ -483,9 +495,13 @@ pub async fn diversification(
         value_by_ticker
             .iter()
             .map(|(t, _)| t.as_str())
-            .chain(followed.values().map(String::as_str)),
+            .chain(followed.values().map(String::as_str))
+            .chain([profiles::REFERENCE_FUND_ISIN]),
     )
     .await?;
+    let reference = loaded
+        .get(profiles::REFERENCE_FUND_ISIN)
+        .filter(|p| !p.slices.is_empty());
     let mut sector_totals = AxisTotals::default();
     let mut country_totals = AxisTotals::default();
     let mut unclassified: Vec<UnclassifiedLine> = Vec::new();
@@ -691,7 +707,7 @@ pub async fn diversification(
         sector_totals,
         sector_classified,
         total,
-        SECTOR_TARGET,
+        &reference_weights(reference, "SECTOR"),
         sector_mixed,
         sector_unclassified,
     );
@@ -699,7 +715,7 @@ pub async fn diversification(
         country_totals,
         country_classified,
         total,
-        COUNTRY_TARGET,
+        &reference_weights(reference, "COUNTRY"),
         country_mixed,
         country_unclassified,
     );
@@ -725,7 +741,24 @@ pub async fn diversification(
         sectors,
         countries,
         securities,
+        reference: reference.map(|p| ReferenceIndex {
+            name: profiles::REFERENCE_INDEX_NAME,
+            as_of: p.as_of,
+        }),
     })
+}
+
+/// The reference fund's published weight of each named slice of `kind`.
+fn reference_weights<'a>(
+    reference: Option<&'a profiles::SecurityProfile>,
+    kind: &str,
+) -> HashMap<&'a str, Decimal> {
+    reference
+        .into_iter()
+        .flat_map(|p| &p.slices)
+        .filter(|s| s.kind == kind && s.label != OTHER_SLICE_LABEL)
+        .map(|s| (s.label.as_str(), s.percent))
+        .collect()
 }
 
 /// Places a holding across its published slices:
@@ -840,7 +873,7 @@ fn breakdown(
     totals: AxisTotals,
     classified: Decimal,
     total: Decimal,
-    target: i64,
+    reference: &HashMap<&str, Decimal>,
     mixed: bool,
     unclassified: Vec<AxisUnclassifiedItem>,
 ) -> Breakdown {
@@ -856,9 +889,7 @@ fn breakdown(
     );
     if classified <= Decimal::ZERO {
         return Breakdown {
-            score: 0,
             effective_count: Decimal::ZERO,
-            target_count: target,
             basis,
             classified_value_eur: Decimal::ZERO,
             unclassified_value_eur,
@@ -869,7 +900,7 @@ fn breakdown(
     }
     // Inverse Herfindahl over named slices only: exclude "other" and renormalize weights across
     // the named buckets, because "other" aggregates unknown holdings/sectors/countries and
-    // counting it as a single bucket would artificially inflate N_eff and the score.
+    // counting it as a single bucket would artificially inflate N_eff.
     let named_total: Decimal = totals
         .labels
         .iter()
@@ -891,10 +922,6 @@ fn breakdown(
     } else {
         divide(Decimal::ONE, herfindahl, SCALE, HALF_UP)
     };
-    let score = rounded_int(jmin(
-        divide(effective, Decimal::from(target), SCALE, HALF_UP) * Decimal::ONE_HUNDRED,
-        Decimal::ONE_HUNDRED,
-    ));
     let entries = hash_order(
         totals
             .labels
@@ -905,6 +932,7 @@ fn breakdown(
     let mut slices: Vec<Slice> = entries
         .into_iter()
         .map(|(label, (value, tickers))| Slice {
+            reference_percent: reference.get(label.as_str()).copied(),
             label,
             percent: scale2(percent_of(value, classified)),
             value_eur: scale2(value),
@@ -920,9 +948,7 @@ fn breakdown(
             .then_with(|| b.percent.cmp(&a.percent))
     });
     Breakdown {
-        score,
         effective_count: set_scale(effective, 2, HALF_UP),
-        target_count: target,
         basis,
         classified_value_eur: scale2(classified),
         unclassified_value_eur,

@@ -51,7 +51,7 @@ pub fn specs() -> Vec<ToolSpec> {
         },
         ToolSpec {
             name: "get_portfolio_diversification",
-            description: "Read-only. How the equity sleeve spreads across sectors and regions; holdings with no known profile are listed as unclassified.",
+            description: "Read-only. How the equity sleeve spreads across sectors and countries, with each one's weight in the MSCI ACWI world index when published; holdings with no known profile are listed as unclassified.",
             scope: "analysis:read",
             input_schema: schema_empty(),
         },
