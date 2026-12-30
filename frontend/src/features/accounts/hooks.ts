@@ -222,9 +222,19 @@ function invalidatePortfolioDependentQueries(
  * for: a slow provider would otherwise keep the screen empty. A later read keeps the figures
  * already on screen until the new ones are complete.
  */
-function showWhilePricing<T>(queryClient: QueryClient, queryKey: QueryKey, known: T) {
-  if (queryClient.getQueryData(queryKey) === undefined) queryClient.setQueryData(queryKey, known)
+function showWhilePricing<T extends object>(
+  queryClient: QueryClient,
+  queryKey: QueryKey,
+  known: T,
+) {
+  if (queryClient.getQueryData(queryKey) !== undefined) return
+  provisional.add(known)
+  queryClient.setQueryData(queryKey, known)
 }
+
+// Figures shown before their live prices: the first complete read differs from them without any
+// price having moved, so nothing downstream is to be read again for it.
+const provisional = new WeakSet<object>()
 
 // Balance and price screens opt into focus refetching: a mounted page in an installed web
 // app must refresh when it comes back to the foreground. staleTime still gates each refetch,
@@ -368,7 +378,7 @@ export function usePortfolio() {
 
     const previous = previousPortfolio.current
     previousPortfolio.current = query.data
-    if (!previous) return
+    if (!previous || provisional.has(previous)) return
 
     const affectedAccountIds = portfolioValueChangedAccountIds(previous, query.data)
     if (affectedAccountIds.length === 0) return
@@ -562,8 +572,8 @@ export function useHoldingsWithLivePrices(id: number, enabled = true) {
 
     const previous = previousHoldings.current
     previousHoldings.current = { accountId: id, holdings: current }
-    if (!previous || previous.accountId !== id || !holdingsValueChanged(previous.holdings, current))
-      return
+    if (!previous || previous.accountId !== id || provisional.has(previous.holdings)) return
+    if (!holdingsValueChanged(previous.holdings, current)) return
 
     void Promise.all([
       queryClient.invalidateQueries({ queryKey: ['accounts', id], exact: true }),
