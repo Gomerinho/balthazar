@@ -77,6 +77,30 @@ function MonthBars({
   const buttons = useRef<(HTMLButtonElement | null)[]>([])
   const scroller = useRef<HTMLDivElement>(null)
 
+  // Which sides hold more months than the box shows: each fades, so that a month cut at the edge
+  // reads as "scroll for more".
+  const [hidden, setHidden] = useState({ left: false, right: false })
+  function measure() {
+    const box = scroller.current
+    if (!box) return
+    const left = box.scrollLeft > 1
+    const right = box.scrollWidth - box.clientWidth - box.scrollLeft > 1
+    setHidden((was) => (was.left === left && was.right === right ? was : { left, right }))
+  }
+  useLayoutEffect(() => {
+    const box = scroller.current
+    if (!box || typeof ResizeObserver === 'undefined') return
+    // Reports once on observing, then on every change of the box's or the months' width.
+    const observer = new ResizeObserver(measure)
+    observer.observe(box)
+    if (box.firstElementChild) observer.observe(box.firstElementChild)
+    return () => observer.disconnect()
+  }, [])
+  const fade =
+    hidden.left || hidden.right
+      ? `linear-gradient(to right, transparent, black ${hidden.left ? '2rem' : '0px'}, black calc(100% - ${hidden.right ? '2rem' : '0px'}), transparent)`
+      : undefined
+
   // Opens on today: a goal that runs three years would otherwise open on its first months.
   // Scrolled by hand, since scrollIntoView would also move the page to the chart.
   useLayoutEffect(() => {
@@ -109,7 +133,12 @@ function MonthBars({
   return (
     <div className="flex items-start gap-2">
       {/* Room on every side for a month's focus ring, which the scrolling box would otherwise cut. */}
-      <div ref={scroller} className="min-w-0 flex-1 overflow-x-auto p-1.5">
+      <div
+        ref={scroller}
+        onScroll={measure}
+        className="min-w-0 flex-1 scroll-px-8 overflow-x-auto p-1.5"
+        style={{ maskImage: fade }}
+      >
         <div
           role="group"
           aria-label={t('goals.months.chartLabel')}
@@ -182,11 +211,11 @@ function MonthBars({
                   aria-current={isCurrent ? 'date' : undefined}
                   onFocus={() => setFocusIndex(index)}
                   onClick={() => onSelect(entry.yearMonth)}
-                  // 24 px a month at least, the smallest target WCAG 2.5.8 allows between
-                  // touching neighbours, so a long goal scrolls rather than crushing its bars;
-                  // the months share the rest, and the bars stop at 28 px so a short goal does
-                  // not draw slabs.
-                  className="group relative flex min-w-6 flex-[1_0_1.5rem] cursor-pointer flex-col items-center rounded-md"
+                  // 36 px a month under a finger, 24 px at least from a wider card (the smallest
+                  // target WCAG 2.5.8 allows between touching neighbours), so a long goal scrolls
+                  // rather than crushing its bars; the months share the rest, and the bars stop at
+                  // 28 px so a short goal does not draw slabs.
+                  className="group relative flex min-w-9 shrink-0 grow basis-9 cursor-pointer flex-col items-center rounded-md @2xl:min-w-6 @2xl:basis-6"
                 >
                   <span className="relative block w-full" style={{ height: PLOT_BOX }}>
                     <span
@@ -253,12 +282,14 @@ function MonthBars({
                       ),
                     )}
                   </span>
-                  {/* The year under its January, and under the first month so the row starts dated. */}
+                  {/* The year under its January, and under the first month so the row starts dated,
+                      unless January is right beside it: the two years would run together. */}
                   <span
                     aria-hidden
                     className="h-4 text-xs leading-4 whitespace-nowrap text-[var(--color-text-secondary)]"
                   >
-                    {index === 0 || entry.yearMonth.endsWith('-01')
+                    {entry.yearMonth.endsWith('-01') ||
+                    (index === 0 && !months[1]?.yearMonth.endsWith('-01'))
                       ? entry.yearMonth.slice(0, 4)
                       : ''}
                   </span>
