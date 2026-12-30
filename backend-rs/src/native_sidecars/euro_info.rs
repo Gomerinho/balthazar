@@ -16,9 +16,10 @@ use url::Url;
 
 use super::NativeSidecarError;
 use super::common::{
-    MAX_RESPONSE_BYTES, MemoryCookieJar, PendingStore, build_http_client, html_text,
-    normalize_base_url, read_capped_text, safe_log, same_origin_url, unescape_html,
+    MemoryCookieJar, PendingStore, build_http_client, html_text, normalize_base_url, safe_log,
+    same_origin_url, unescape_html,
 };
+use crate::http::body::{MAX_RESPONSE_BYTES, read_capped_text};
 
 pub const LOGIN_FORM: &str = "bloc_ident";
 pub const TRUST_COOKIE: &str = "auth_client_state";
@@ -98,8 +99,7 @@ fn parse_attrs(raw: &str) -> HashMap<String, String> {
         let val = cap
             .name("dq")
             .or_else(|| cap.name("sq"))
-            .map(|m| unescape_html(m.as_str()))
-            .unwrap_or_default();
+            .map_or_default(|m| unescape_html(m.as_str()));
         map.insert(name, val);
     }
     map
@@ -109,19 +109,12 @@ fn has_checked_attr(raw_attrs: &str) -> bool {
     let stripped = QUOTED_RE.replace_all(raw_attrs, "\"\"");
     let lower = stripped.to_ascii_lowercase();
     let bytes = lower.as_bytes();
-    let needle = b"checked";
-    let mut pos = 0;
-    while let Some(idx) = lower[pos..].find("checked") {
-        let start = pos + idx;
-        let end = start + needle.len();
-        let before_ok = start == 0 || !is_attr_char(bytes[start - 1]);
-        let after_ok = end == bytes.len() || !is_attr_char(bytes[end]);
-        if before_ok && after_ok {
-            return true;
-        }
-        pos = end;
-    }
-    false
+    lower.match_indices("checked").any(|(start, found)| {
+        (start == 0 || !is_attr_char(bytes[start - 1]))
+            && bytes
+                .get(start + found.len())
+                .is_none_or(|b| !is_attr_char(*b))
+    })
 }
 
 fn is_attr_char(b: u8) -> bool {
@@ -136,8 +129,7 @@ pub fn parse_forms(page: &str) -> Vec<Form> {
             action: attrs.get("action").cloned().unwrap_or_default(),
             method: attrs
                 .get("method")
-                .map(|m| m.to_ascii_lowercase())
-                .unwrap_or_else(|| "get".to_owned()),
+                .map_or_else(|| "get".to_owned(), |m| m.to_ascii_lowercase()),
             name: attrs.get("name").cloned().unwrap_or_default(),
             fields: HashMap::new(),
             buttons: HashMap::new(),
@@ -150,8 +142,7 @@ pub fn parse_forms(page: &str) -> Vec<Form> {
             };
             let kind = field_attrs
                 .get("type")
-                .map(|t| t.to_ascii_lowercase())
-                .unwrap_or_default();
+                .map_or_default(|t| t.to_ascii_lowercase());
             match kind.as_str() {
                 "submit" => {
                     form.buttons
@@ -389,9 +380,8 @@ impl EuroInfoClient {
         &self.base_url
     }
 
-    pub fn new_session_client(
-        &self,
-    ) -> Result<(reqwest::Client, Arc<MemoryCookieJar>), NativeSidecarError> {
+    pub fn new_session_client()
+    -> Result<(reqwest::Client, Arc<MemoryCookieJar>), NativeSidecarError> {
         let jar = MemoryCookieJar::new();
         let client = build_http_client(
             jar.clone(),
@@ -566,7 +556,7 @@ impl EuroInfoClient {
 
         self.pending.expire().await;
         let process_id = uuid::Uuid::new_v4().to_string();
-        let (client, jar) = self.new_session_client()?;
+        let (client, jar) = Self::new_session_client()?;
 
         let trusted = jar.restore_previous(
             req.session_state.as_deref(),
@@ -610,7 +600,7 @@ impl EuroInfoClient {
                 .into_sidecar_error());
             }
             let pending = self
-                .build_sms_pending(client, jar, &landing, sms_form)
+                .build_sms_pending(client, jar, &landing, &sms_form)
                 .map_err(UpstreamError::into_sidecar_error)?;
             self.pending
                 .put_or_err(process_id.clone(), pending, "UPSTREAM_UNAVAILABLE")
@@ -798,20 +788,19 @@ impl EuroInfoClient {
         if landing.url.path() == self.site.login_path {
             // Sent back to the login form: the site answers a wrong password this way once the
             // form itself was accepted.
-            let code = match login_refusal(&login_page.text, &landing.text) {
-                Some(refusal) => self.log_refusal(&refusal, typed),
-                None => {
-                    tracing::info!(
-                        "{}: login refused without an error banner (sent back to the login form); new text: {}",
-                        self.site.name,
-                        loggable(
-                            &landing.text,
-                            &new_text(&login_page.text, &landing.text),
-                            typed
-                        )
-                    );
-                    "INVALID_CREDENTIALS"
-                }
+            let code = if let Some(refusal) = login_refusal(&login_page.text, &landing.text) {
+                self.log_refusal(&refusal, typed)
+            } else {
+                tracing::info!(
+                    "{}: login refused without an error banner (sent back to the login form); new text: {}",
+                    self.site.name,
+                    loggable(
+                        &landing.text,
+                        &new_text(&login_page.text, &landing.text),
+                        typed
+                    )
+                );
+                "INVALID_CREDENTIALS"
             };
             return Err(UpstreamError::new(code, "Login refused").into_sidecar_error());
         }
@@ -925,7 +914,7 @@ impl EuroInfoClient {
         client: reqwest::Client,
         jar: Arc<MemoryCookieJar>,
         page: &HttpPage,
-        form: Form,
+        form: &Form,
     ) -> Result<PendingMfa, UpstreamError> {
         let btn_names: Vec<&str> = form.buttons.keys().take(10).map(String::as_str).collect();
         tracing::info!(
@@ -939,7 +928,7 @@ impl EuroInfoClient {
             &form.action
         };
         let final_url = self.same_origin(&page.url, action)?;
-        let final_fields = sms_fields(&form);
+        let final_fields = sms_fields(form);
         Ok(PendingMfa {
             client,
             jar,
@@ -1030,8 +1019,7 @@ impl EuroInfoClient {
         if let Some(retry) = otp_form(&landing.text) {
             let message = OTP_ERROR_RE
                 .captures(&landing.text)
-                .map(|c| html_text(&c["text"]).to_lowercase())
-                .unwrap_or_default();
+                .map_or_default(|c| html_text(&c["text"]).to_lowercase());
             if message.contains("bloqué") || message.contains("erreurs de saisie") {
                 return Err(UpstreamError::new(
                     "ACTION_REQUIRED",
@@ -1058,12 +1046,16 @@ impl EuroInfoClient {
         };
         let mut fields = HashMap::new();
         fields.insert("transactionId".to_owned(), tx_id.clone());
-        match post_resending_once(&state.client, cancel_url, &fields).await {
-            Ok(_) => tracing::info!("{}: withdrew the confirmation request", self.site.name),
-            Err(_) => tracing::info!(
+        if post_resending_once(&state.client, cancel_url, &fields)
+            .await
+            .is_ok()
+        {
+            tracing::info!("{}: withdrew the confirmation request", self.site.name);
+        } else {
+            tracing::info!(
                 "{} could not withdraw the confirmation request",
                 self.site.name
-            ),
+            );
         }
     }
 
@@ -1159,10 +1151,10 @@ impl EuroInfoClient {
                     .into_sidecar_error());
                 }
                 "PENDING" => {
-                    if !self.site.app_validation_poll.is_zero() {
-                        tokio::time::sleep(self.site.app_validation_poll).await;
-                    } else {
+                    if self.site.app_validation_poll.is_zero() {
                         tokio::task::yield_now().await;
+                    } else {
+                        tokio::time::sleep(self.site.app_validation_poll).await;
                     }
                 }
                 _ => {

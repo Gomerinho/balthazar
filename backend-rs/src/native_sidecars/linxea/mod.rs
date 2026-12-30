@@ -39,9 +39,9 @@ use uuid::Uuid;
 
 use self::portfolio::{ContractPayload, ID_RE, PortfolioError, build_contract, listed_contracts};
 use crate::clock::{Clock, SystemClock};
+use crate::http::body::{MAX_RESPONSE_BYTES, ReadBodyError, read_capped_bytes};
 use crate::native_sidecars::common::{
-    MAX_RESPONSE_BYTES, MemoryCookieJar, PendingStore, ReadBodyError, StoredCookie,
-    build_http_client, read_capped_bytes,
+    MemoryCookieJar, PendingStore, StoredCookie, build_http_client,
 };
 use crate::native_sidecars::{NativeError, NativeResponse, method_not_allowed, not_found};
 
@@ -211,8 +211,9 @@ pub struct SessionState {
 impl SessionState {
     /// Refuses a state `parse_session` would refuse for its size, so a login or a refresh never
     /// hands back a session the next `/portfolio` cannot read.
-    fn serialize(&self) -> Result<String, LinxeaError> {
-        let raw = serde_json::to_string(self).expect("SessionState serializes");
+    fn to_text(&self) -> Result<String, LinxeaError> {
+        let raw = serde_json::to_string(self)
+            .map_err(|_| LinxeaError::format("session state not serializable"))?;
         if raw.len() > MAX_SESSION_STATE_BYTES {
             return Err(LinxeaError::format("session state over its size cap"));
         }
@@ -465,8 +466,7 @@ impl NativeLinxea {
             .session_state
             .as_deref()
             .and_then(|s| parse_session(s).ok())
-            .map(|previous| previous.device_cookies)
-            .unwrap_or_default()
+            .map_or_default(|previous| previous.device_cookies)
             .into_iter()
             .filter(|c| self.trusted_domain(&c.domain))
             .collect();
@@ -660,7 +660,7 @@ impl NativeLinxea {
                     return Err(err);
                 }
             };
-            Ok(json!({ "sessionState": next.serialize()?, "contracts": contracts }))
+            Ok(json!({ "sessionState": next.to_text()?, "contracts": contracts }))
         })
         .await?;
         Ok(NativeResponse::ok(body))
@@ -920,7 +920,7 @@ impl NativeLinxea {
             user_id,
             device_cookies,
         }
-        .serialize()
+        .to_text()
     }
 
     async fn token(

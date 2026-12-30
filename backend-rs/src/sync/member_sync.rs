@@ -125,12 +125,11 @@ async fn execute_source(
     member_id: i64,
 ) -> SourceSyncResult {
     let run = AssertUnwindSafe(run_source(state, source, member_id)).catch_unwind();
-    match run.await {
-        Ok(result) => result,
-        Err(_) => {
-            tracing::error!("{source} sync failed unexpectedly for member {member_id}");
-            result(source, SyncStatus::Failed, "Unexpected sync error")
-        }
+    if let Ok(result) = run.await {
+        result
+    } else {
+        tracing::error!("{source} sync failed unexpectedly for member {member_id}");
+        result(source, SyncStatus::Failed, "Unexpected sync error")
     }
 }
 
@@ -178,7 +177,7 @@ fn wallets_result(summary: &wallets::ResyncSummary) -> SourceSyncResult {
 }
 
 fn finary_result(status: finary::AutoSyncStatus) -> SourceSyncResult {
-    use finary::AutoSyncStatus::*;
+    use finary::AutoSyncStatus::{NeedsMapping, NotConnected, Ok, TotpRequired};
     match status {
         Ok => result("finary", SyncStatus::Synced, ""),
         TotpRequired => result("finary", SyncStatus::NeedsReauth, "TOTP required"),

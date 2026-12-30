@@ -176,7 +176,11 @@ impl JobState {
             applied: self.applied.load(Ordering::SeqCst),
             suggested: self.suggested.load(Ordering::SeqCst),
             done: self.done.load(Ordering::SeqCst),
-            error: self.error.lock().unwrap_or_else(|e| e.into_inner()).clone(),
+            error: self
+                .error
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .clone(),
         }
     }
 }
@@ -274,7 +278,10 @@ pub async fn start(state: &AppState, member_id: i64) -> AppResult<AiJobStatus> {
             .and_then(|run| run.map_err(|e| e.to_string()))
             .err();
         if let Some(message) = failure {
-            *fresh.error.lock().unwrap_or_else(|e| e.into_inner()) = Some(message);
+            *fresh
+                .error
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(message);
             fresh.done.store(true, Ordering::SeqCst);
         }
         fresh.running.store(false, Ordering::SeqCst);
@@ -284,7 +291,10 @@ pub async fn start(state: &AppState, member_id: i64) -> AppResult<AiJobStatus> {
 
 impl Jobs {
     fn running(&self, member_id: i64) -> Option<Arc<JobState>> {
-        let jobs = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        let jobs = self
+            .0
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         jobs.get(&member_id)
             .filter(|j| j.running.load(Ordering::SeqCst))
             .cloned()
@@ -292,7 +302,10 @@ impl Jobs {
 
     /// Installs the job unless one is running, and returns whichever is current.
     fn claim(&self, member_id: i64, fresh: Arc<JobState>) -> Arc<JobState> {
-        let mut jobs = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        let mut jobs = self
+            .0
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         if let Some(current) = jobs.get(&member_id)
             && current.running.load(Ordering::SeqCst)
         {
@@ -305,7 +318,7 @@ impl Jobs {
     fn get(&self, member_id: i64) -> Option<Arc<JobState>> {
         self.0
             .lock()
-            .unwrap_or_else(|e| e.into_inner())
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .get(&member_id)
             .cloned()
     }
@@ -555,7 +568,10 @@ async fn run_job(
     Ok(())
 }
 
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "one call of the model: what was asked, what it answered and what was kept"
+)]
 async fn log_calls(
     state: &AppState,
     member_id: i64,

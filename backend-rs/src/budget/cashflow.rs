@@ -80,16 +80,15 @@ pub async fn compute(
         .filter(|tx| refs.accounts.contains_key(&tx.account_id) && !tx.is_transfer(&refs))
     {
         let cycle = cycle::cycle_for(tx.date, day);
-        let index = match buckets.iter().position(|b| b.cycle.start == cycle.start) {
-            Some(i) => i,
-            None => {
-                buckets.push(Accumulator {
-                    cycle,
-                    income: Decimal::ZERO,
-                    expense: Decimal::ZERO,
-                });
-                buckets.len() - 1
-            }
+        let index = if let Some(i) = buckets.iter().position(|b| b.cycle.start == cycle.start) {
+            i
+        } else {
+            buckets.push(Accumulator {
+                cycle,
+                income: Decimal::ZERO,
+                expense: Decimal::ZERO,
+            });
+            buckets.len() - 1
         };
         let bucket = &mut buckets[index];
         if tx.amount.is_sign_negative() && !tx.amount.is_zero() {

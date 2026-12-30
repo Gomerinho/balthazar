@@ -55,7 +55,7 @@ pub fn java_big_decimal(value: &Decimal) -> String {
     let scale = i64::from(value.scale());
     let digits = value.mantissa().unsigned_abs().to_string();
     let sign = if value.mantissa() < 0 { "-" } else { "" };
-    let adjusted = (digits.len() as i64 - 1) - scale;
+    let adjusted = i64::try_from(digits.len()).unwrap_or(i64::MAX) - 1 - scale;
     if scale == 0 || adjusted >= -6 {
         return value.to_string();
     }

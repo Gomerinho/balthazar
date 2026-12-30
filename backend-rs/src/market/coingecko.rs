@@ -6,6 +6,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use crate::db::Db;
+use crate::http::body::{MAX_RESPONSE_BYTES, read_capped_json};
 use chrono::{DateTime, NaiveDate, NaiveDateTime, TimeZone, Utc};
 use rust_decimal::Decimal;
 use serde_json::Value;
@@ -223,7 +224,10 @@ impl CoinGecko {
         let mut result = HashMap::new();
         let mut missing_ids: BTreeSet<String> = BTreeSet::new();
         {
-            let cache = self.logo_cache.lock().unwrap_or_else(|e| e.into_inner());
+            let cache = self
+                .logo_cache
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
             for (ticker, id) in &ids {
                 let cached = cache.get(id).and_then(|(url, at)| {
                     let ttl = if url.is_some() {
@@ -275,7 +279,10 @@ impl CoinGecko {
             .collect();
         let fetched_at = self.clock.now();
         {
-            let mut cache = self.logo_cache.lock().unwrap_or_else(|e| e.into_inner());
+            let mut cache = self
+                .logo_cache
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
             for id in &missing_ids {
                 let url = by_id.get(id).cloned();
                 if url.is_none()
@@ -554,37 +561,33 @@ impl CoinGecko {
             tracing::warn!("CoinGecko {operation} answered {}", response.status());
             return None;
         }
-        match response.json::<Value>().await {
-            Ok(v) => Some(v),
-            Err(_) => {
-                tracing::warn!("CoinGecko returned an unreadable body for {operation}");
-                None
-            }
+        let body = read_capped_json(response, MAX_RESPONSE_BYTES).await;
+        if body.is_none() {
+            tracing::warn!("CoinGecko returned an unreadable body for {operation}");
         }
+        body
     }
 }
 
 fn parse_market_entries(body: &Value) -> Vec<MarketEntry> {
-    body.as_array()
-        .map(|arr| {
-            arr.iter()
-                .map(|entry| MarketEntry {
-                    id: entry.get("id").and_then(Value::as_str).map(str::to_owned),
-                    image: entry
-                        .get("image")
-                        .and_then(Value::as_str)
-                        .map(str::to_owned),
-                    symbol: entry
-                        .get("symbol")
-                        .and_then(Value::as_str)
-                        .map(str::to_owned),
-                    name: entry.get("name").and_then(Value::as_str).map(str::to_owned),
-                    rank: entry.get("market_cap_rank").and_then(json_i64),
-                    market_cap: entry.get("market_cap").and_then(json_decimal),
-                })
-                .collect()
-        })
-        .unwrap_or_default()
+    body.as_array().map_or_default(|arr| {
+        arr.iter()
+            .map(|entry| MarketEntry {
+                id: entry.get("id").and_then(Value::as_str).map(str::to_owned),
+                image: entry
+                    .get("image")
+                    .and_then(Value::as_str)
+                    .map(str::to_owned),
+                symbol: entry
+                    .get("symbol")
+                    .and_then(Value::as_str)
+                    .map(str::to_owned),
+                name: entry.get("name").and_then(Value::as_str).map(str::to_owned),
+                rank: entry.get("market_cap_rank").and_then(json_i64),
+                market_cap: entry.get("market_cap").and_then(json_decimal),
+            })
+            .collect()
+    })
 }
 
 fn ends_uncapped(page: &[MarketEntry]) -> bool {
@@ -646,8 +649,7 @@ fn local_datetime_epoch(zone: chrono_tz::Tz, naive: NaiveDateTime) -> i64 {
     zone.from_local_datetime(&naive)
         .earliest()
         .or_else(|| zone.from_local_datetime(&naive).latest())
-        .map(|dt| dt.timestamp())
-        .unwrap_or_else(|| naive.and_utc().timestamp())
+        .map_or_else(|| naive.and_utc().timestamp(), |dt| dt.timestamp())
 }
 
 /// Clamps `[from_epoch, to_epoch]` to CoinGecko's public v3 365-day lookback window (with a 24 h

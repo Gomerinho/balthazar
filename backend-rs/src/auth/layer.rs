@@ -25,7 +25,7 @@ use crate::http::{decoded_path, is_backend_path};
 #[derive(Clone)]
 pub struct SecurityState {
     pub app: AppState,
-    pub permits: Arc<Vec<PermitRule>>,
+    pub permits: Arc<[PermitRule]>,
 }
 
 fn bearer(headers: &HeaderMap) -> Option<String> {

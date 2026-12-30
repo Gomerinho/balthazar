@@ -823,13 +823,12 @@ pub async fn to_responses_batch(
         .collect();
 
     let owned_batch;
-    let batch = match preloaded_batch {
-        Some(b) => b,
-        None => {
-            owned_batch = valuation::ValuationBatch::load(&mut *conn, &unique).await?;
-            valuation::prefetch_batch(prices, &unique, &owned_batch, today).await;
-            &owned_batch
-        }
+    let batch = if let Some(b) = preloaded_batch {
+        b
+    } else {
+        owned_batch = valuation::ValuationBatch::load(&mut *conn, &unique).await?;
+        valuation::prefetch_batch(prices, &unique, &owned_batch, today).await;
+        &owned_batch
     };
     let real_estate = real_estate_of_accounts(&mut *conn, &real_estate_ids).await?;
     let valued_ids: Vec<i64> = real_estate.keys().copied().collect();

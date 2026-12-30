@@ -25,7 +25,7 @@ pub(crate) struct StateRef(Arc<OnceLock<Weak<Inner>>>);
 
 impl StateRef {
     pub(crate) fn set(&self, state: &AppState) {
-        let _ = self.0.set(state.downgrade());
+        drop(self.0.set(state.downgrade()));
     }
 
     fn get(&self) -> Option<AppState> {
@@ -214,13 +214,13 @@ impl ConnectionRemoval for SyncConnectionRemoval {
                     crate::sync::louve::service::delete_connection_in(&state, conn, member_id)
                         .await?;
                 let removed = removal.removed;
-                let after_commit = removed.then(|| {
+                let after_commit = removed.then(|| -> Box<dyn FnOnce() + Send> {
                     let revoke_state = state.clone();
                     Box::new(move || {
                         tokio::spawn(async move {
                             removal.revoke_after_commit(&revoke_state).await;
                         });
-                    }) as Box<dyn FnOnce() + Send>
+                    })
                 });
                 return Ok(RemovedConnection {
                     removed,

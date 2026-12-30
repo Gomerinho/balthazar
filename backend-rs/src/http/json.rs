@@ -46,8 +46,7 @@ impl Lang {
             let tag = pieces.next().unwrap_or_default().trim();
             let q = pieces
                 .find_map(|p| p.trim().strip_prefix("q="))
-                .map(quality_millis)
-                .unwrap_or(1000);
+                .map_or(1000, quality_millis);
             if !tag.is_empty() && best.is_none_or(|(_, bq)| q > bq) {
                 best = Some((tag, q));
             }
@@ -354,6 +353,10 @@ pub fn null_as_false<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Resul
 
 /// Tells a field sent as JSON `null` (`Some(None)`) from one left out (`None`): pair it with
 /// `#[serde(default)]`, which a plain `Option` cannot do since both read as `None`.
+#[expect(
+    clippy::option_option,
+    reason = "telling null from a field left out is what this is for"
+)]
 pub fn present<'de, D, T>(deserializer: D) -> Result<Option<Option<T>>, D::Error>
 where
     D: serde::Deserializer<'de>,

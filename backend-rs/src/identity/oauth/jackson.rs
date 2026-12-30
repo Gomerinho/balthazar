@@ -128,14 +128,13 @@ fn typed_items(value: Option<&Value>) -> Vec<String> {
         Some(Value::Array(pair)) => pair
             .get(1)
             .and_then(Value::as_array)
-            .map(|items| {
+            .map_or_default(|items| {
                 items
                     .iter()
                     .filter_map(Value::as_str)
                     .map(str::to_owned)
                     .collect()
-            })
-            .unwrap_or_default(),
+            }),
         _ => Vec::new(),
     }
 }

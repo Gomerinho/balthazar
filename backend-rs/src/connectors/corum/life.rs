@@ -442,19 +442,16 @@ async fn write_contract(
     );
 
     let today = state.clock.today();
-    match contract.net_invested_eur.or(lines_invested) {
-        Some(invested) => {
-            snapshots::upsert(&mut *conn, saved.id, total, invested, today, now).await?;
-        }
-        None => {
-            // A line without its paid-in amount leaves the cost basis to the ledger's derivation.
-            let ctx = SnapshotContext {
-                prices: &*state.ledger.prices,
-                today,
-                now,
-            };
-            valuation::upsert_snapshot(&mut *conn, &ctx, &saved, total, today).await?;
-        }
+    if let Some(invested) = contract.net_invested_eur.or(lines_invested) {
+        snapshots::upsert(&mut *conn, saved.id, total, invested, today, now).await?;
+    } else {
+        // A line without its paid-in amount leaves the cost basis to the ledger's derivation.
+        let ctx = SnapshotContext {
+            prices: &*state.ledger.prices,
+            today,
+            now,
+        };
+        valuation::upsert_snapshot(&mut *conn, &ctx, &saved, total, today).await?;
     }
     Ok(outcome)
 }

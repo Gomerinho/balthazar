@@ -117,7 +117,7 @@ pub async fn initiate_auth(
         .as_deref()
         .is_none_or(|p| p.trim().is_empty())
     {
-        return Err(sidecar.coded(
+        return Err(SyncError::new(
             SidecarErrorCode::UpstreamFormatChanged,
             "Trade Republic did not return an authentication attempt",
         ));
@@ -147,7 +147,7 @@ pub async fn complete_auth(
         .session_state
         .filter(|s| !s.trim().is_empty())
         .ok_or_else(|| {
-            sidecar.coded(
+            SyncError::new(
                 SidecarErrorCode::UpstreamFormatChanged,
                 "Trade Republic did not return a session",
             )
@@ -172,7 +172,7 @@ pub async fn open_session(state: &AppState, session_state: &str) -> Result<TrSes
         .as_deref()
         .is_none_or(|t| t.trim().is_empty())
     {
-        return Err(sidecar.coded(
+        return Err(SyncError::new(
             SidecarErrorCode::UpstreamFormatChanged,
             "Trade Republic returned no session token",
         ));
@@ -203,7 +203,10 @@ pub async fn fetch_transactions_csv(
         return Err(sidecar.map_status(MESSAGE, &response, Some(SidecarErrorCode::SessionExpired)));
     }
     if response.body.is_empty() {
-        return Err(sidecar.coded(SidecarErrorCode::UpstreamUnavailable, MESSAGE));
+        return Err(SyncError::new(
+            SidecarErrorCode::UpstreamUnavailable,
+            MESSAGE,
+        ));
     }
     Ok(String::from_utf8_lossy(&response.body).into_owned())
 }
@@ -372,16 +375,14 @@ pub fn should_persist(total: Decimal, no_positions: bool, answered: bool, errore
 pub fn describe_frame(text: &str) -> String {
     let frame = text.trim();
     let length = text.encode_utf16().count();
-    let Some(first) = frame.find(' ') else {
+    let Some((id, rest)) = frame.split_once(' ') else {
         return if frame.encode_utf16().count() <= 16 {
             frame.to_owned()
         } else {
             format!("({length} chars)")
         };
     };
-    let rest = &frame[first + 1..];
-    let id = &frame[..first];
-    let kind = rest.find(' ').map_or(rest, |second| &rest[..second]);
+    let kind = rest.split(' ').next().unwrap_or(rest);
     if id.is_empty() || !id.chars().all(|c| c.is_ascii_digit()) || kind.chars().count() != 1 {
         return format!("({length} chars)");
     }
@@ -389,28 +390,20 @@ pub fn describe_frame(text: &str) -> String {
 }
 
 fn extract_ws_id(text: &str) -> i64 {
-    match text.find(' ') {
-        Some(space) if space > 0 => text[..space].parse::<i32>().map_or(-1, i64::from),
-        _ => -1,
-    }
+    text.split_once(' ')
+        .and_then(|(id, _)| id.parse::<i32>().ok())
+        .map_or(-1, i64::from)
 }
 
 fn extract_ws_payload(text: &str) -> &str {
-    let Some(first) = text.find(' ') else {
+    let Some((_, rest)) = text.split_once(' ') else {
         return text;
     };
-    match text[first + 1..].find(' ') {
-        Some(second) => &text[first + 1 + second + 1..],
-        None => &text[first + 1..],
-    }
+    rest.split_once(' ').map_or(rest, |(_, payload)| payload)
 }
 
 fn extract_ws_type(text: &str) -> &str {
-    let Some(first) = text.find(' ') else {
-        return "";
-    };
-    let rest = &text[first + 1..];
-    rest.find(' ').map_or(rest, |second| &rest[..second])
+    text.split(' ').nth(1).unwrap_or_default()
 }
 
 fn decimal_of(node: Option<&Value>) -> Result<Decimal, String> {
@@ -468,12 +461,11 @@ fn parse_cash_value(json: &str) -> Decimal {
         }
         Ok(None)
     };
-    match read() {
-        Ok(value) => value.unwrap_or(Decimal::ZERO),
-        Err(()) => {
-            tracing::error!("Failed to parse TR availableCash");
-            Decimal::ZERO
-        }
+    if let Ok(value) = read() {
+        value.unwrap_or(Decimal::ZERO)
+    } else {
+        tracing::error!("Failed to parse TR availableCash");
+        Decimal::ZERO
     }
 }
 
@@ -798,13 +790,11 @@ struct Exchange<'a> {
 
 /// `E {"errors":[{"errorCode":"FORBIDDEN"}]}`: TR refuses a sub-account it closed.
 fn is_forbidden_error(payload: &str) -> bool {
-    serde_json::from_str::<Value>(payload)
-        .ok()
-        .is_some_and(|root| {
-            elements(root.get("errors"))
-                .iter()
-                .any(|e| e.get("errorCode").and_then(Value::as_str) == Some("FORBIDDEN"))
-        })
+    serde_json::from_str::<Value>(payload).is_ok_and(|root| {
+        elements(root.get("errors"))
+            .iter()
+            .any(|e| e.get("errorCode").and_then(Value::as_str) == Some("FORBIDDEN"))
+    })
 }
 
 fn put_position(list: &mut Vec<(String, Value)>, isin: &str, position: &Value) {
@@ -1031,31 +1021,28 @@ impl<'a> Exchange<'a> {
             .remove(&(index, sec_no.to_owned()));
         self.crypto_positions.remove(&(index, sec_no.to_owned()));
         let mut positions: Vec<(String, &Value)> = Vec::new();
-        match root.get("categories") {
-            Some(Value::Array(categories)) => {
-                for category in categories {
-                    let category_type = as_text(category.get("categoryType"), "");
-                    let bond_category = is_bond(&category_type);
-                    for position in elements(category.get("positions")) {
-                        if bond_category {
-                            let isin = position_isin(position);
-                            if !isin.is_empty() {
-                                self.bond_isins.insert(isin);
-                            }
+        if let Some(Value::Array(categories)) = root.get("categories") {
+            for category in categories {
+                let category_type = as_text(category.get("categoryType"), "");
+                let bond_category = is_bond(&category_type);
+                for position in elements(category.get("positions")) {
+                    if bond_category {
+                        let isin = position_isin(position);
+                        if !isin.is_empty() {
+                            self.bond_isins.insert(isin);
                         }
-                        positions.push((category_type.clone(), position));
                     }
+                    positions.push((category_type.clone(), position));
                 }
             }
-            _ => {
-                let array = if root.is_array() {
-                    Some(&root)
-                } else {
-                    root.get("positions")
-                };
-                if let Some(Value::Array(items)) = array {
-                    positions.extend(items.iter().map(|p| (String::new(), p)));
-                }
+        } else {
+            let array = if root.is_array() {
+                Some(&root)
+            } else {
+                root.get("positions")
+            };
+            if let Some(Value::Array(items)) = array {
+                positions.extend(items.iter().map(|p| (String::new(), p)));
             }
         }
         if positions.is_empty() {
@@ -1135,14 +1122,15 @@ impl<'a> Exchange<'a> {
                     "TR bond {isin}: one-sided or placeholder book -- current price left empty"
                 );
             }
-            Some(text) => match big_decimal(&text) {
-                Some(quoted) => {
+            Some(text) => {
+                if let Some(quoted) = big_decimal(&text) {
                     let bond = self.bond_isins.contains(isin);
                     self.ticker_prices
                         .insert(isin.to_owned(), ticker_price_in_eur(quoted, bond));
+                } else {
+                    tracing::warn!("Failed to parse ticker for {isin}");
                 }
-                None => tracing::warn!("Failed to parse ticker for {isin}"),
-            },
+            }
             None => tracing::warn!("TR ticker for {isin} -- no last.price"),
         }
     }
@@ -1205,9 +1193,8 @@ where
     let deadline = tokio::time::Instant::now() + WS_WAIT_CAP;
     loop {
         let text = match tokio::time::timeout_at(deadline, client.next_text()).await {
-            Err(_) => return,
             Ok(Ok(Some(text))) => text,
-            Ok(Ok(None)) => return,
+            Err(_) | Ok(Ok(None)) => return,
             Ok(Err(e)) => {
                 tracing::warn!(
                     "TR WebSocket read ended early ({:?}), continuing with the frames received so far",

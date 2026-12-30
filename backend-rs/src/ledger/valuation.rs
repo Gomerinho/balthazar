@@ -63,17 +63,16 @@ impl Valuation {
         let currency = account.currency.as_str();
         let ticker = account.ticker.as_deref();
         let balance = account.current_balance;
-        match prices
+        if let Some(eur) = prices
             .to_eur_if_known(balance, currency, ticker, today)
             .await
         {
-            Some(eur) => Self::plain(eur, eur),
-            None => {
-                log_unconverted(currency, ticker);
-                Self {
-                    any_priced: false,
-                    ..Self::plain(balance, balance)
-                }
+            Self::plain(eur, eur)
+        } else {
+            log_unconverted(currency, ticker);
+            Self {
+                any_priced: false,
+                ..Self::plain(balance, balance)
             }
         }
     }
@@ -140,7 +139,11 @@ async fn loan_valuation(
     let mut valuation = Valuation::of_balance(prices, account, today).await;
     if let Some(debt) = debt.filter(|d| loans::has_schedule(d)) {
         let remaining = loans::compute_remaining_balance(debt, today);
-        valuation.live_eur = prices
+        #[expect(
+            clippy::disallowed_methods,
+            reason = "without a rate the loan counts unconverted, and the log says so"
+        )]
+        let live_eur = prices
             .to_eur(
                 Some(remaining),
                 &account.currency,
@@ -148,6 +151,7 @@ async fn loan_valuation(
                 today,
             )
             .await;
+        valuation.live_eur = live_eur;
     }
     valuation
 }
@@ -186,8 +190,7 @@ pub fn read_needs_for_batch(accounts: &[Account], batch: &ValuationBatch) -> Pri
         let lines = batch
             .holdings
             .get(&account.id)
-            .map(Vec::as_slice)
-            .unwrap_or(&[]);
+            .map_or_default(Vec::as_slice);
         if lines.is_empty() {
             if account.provider_invested_eur.is_some()
                 && account.is_synced_insurer_contract_with_cost_basis()
@@ -256,8 +259,7 @@ pub async fn valuation_from_batch(
                 let repayments = batch
                     .peer_repayments
                     .get(&account.id)
-                    .map(Vec::as_slice)
-                    .unwrap_or(&[]);
+                    .map_or_default(Vec::as_slice);
                 peer_loans::principal_remaining(terms, repayments)
             });
             return match remaining {
@@ -271,8 +273,7 @@ pub async fn valuation_from_batch(
     let lines = batch
         .holdings
         .get(&account.id)
-        .map(Vec::as_slice)
-        .unwrap_or(&[]);
+        .map_or_default(Vec::as_slice);
     valuation_with_holdings(prices, account, lines, today).await
 }
 
@@ -343,7 +344,7 @@ pub(crate) async fn valuation_with_quotes(
     holdings: &[AccountHolding],
     quotes: &HashMap<String, Quote>,
 ) -> Valuation {
-    debug_assert!(!holdings.is_empty());
+    debug_assert_ne!(holdings, []);
     let currency = account.currency.as_str();
     let mut value = value_holdings(account, holdings, quotes);
     if value.any_cost_basis_unknown {
@@ -376,7 +377,7 @@ struct HoldingsValue {
 fn value_holdings(
     account: &Account,
     holdings: &[AccountHolding],
-    quotes: &std::collections::HashMap<String, Quote>,
+    quotes: &HashMap<String, Quote>,
 ) -> HoldingsValue {
     let cash_balance = account.cash_balance.unwrap_or(Decimal::ZERO);
     let mut live = cash_balance;
@@ -777,9 +778,9 @@ pub async fn quotes_for(
     account: &Account,
     holdings: &[AccountHolding],
     today: NaiveDate,
-) -> std::collections::HashMap<String, Quote> {
+) -> HashMap<String, Quote> {
     if providers::is_never_market_priced(account) {
-        return Default::default();
+        return HashMap::default();
     }
     let crypto = account.account_type == AccountType::Crypto;
     let mut tickers = BTreeSet::new();
@@ -792,12 +793,12 @@ pub async fn quotes_for(
         };
     }
     let isin_quotes = if isins.is_empty() {
-        Default::default()
+        HashMap::default()
     } else {
         prices.isin_quotes(&isins, today).await
     };
     let mut quotes = if tickers.is_empty() {
-        Default::default()
+        HashMap::default()
     } else {
         prices.quotes(&tickers, crypto, today).await
     };
@@ -1122,14 +1123,13 @@ pub async fn upsert_synced_snapshot(
         .prices
         .to_eur_if_known(native_balance, &account.currency, ticker, ctx.today)
         .await;
-    match eur {
-        Some(eur) => {
-            store_from_native(conn, ctx, account, native_balance, eur, date, None).await?;
-        }
-        None => tracing::warn!(
+    if let Some(eur) = eur {
+        store_from_native(conn, ctx, account, native_balance, eur, date, None).await?;
+    } else {
+        tracing::warn!(
             "No EUR rate for account {} -- its balance is saved, without a point on its history",
             account.id
-        ),
+        );
     }
     Ok(())
 }
@@ -1169,6 +1169,10 @@ async fn write_from_native(
     date: NaiveDate,
     statement_zone: Option<Tz>,
 ) -> crate::db::Result<BalanceSnapshot> {
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "without a rate the day is stored unconverted, and the log says so"
+    )]
     let eur = ctx
         .prices
         .to_eur(

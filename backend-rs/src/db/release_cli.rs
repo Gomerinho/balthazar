@@ -1,6 +1,12 @@
 //! `picsou migrate`, `picsou verify`, `picsou export-archive <out>` and
 //! `picsou import-archive <in> [--replace]`: database maintenance subcommands.
 
+#![expect(
+    clippy::print_stdout,
+    clippy::print_stderr,
+    reason = "commands of the terminal, which answer there"
+)]
+
 use std::path::Path;
 
 use crate::config::DatabaseConfig;

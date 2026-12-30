@@ -15,8 +15,8 @@ use super::port::{
     scalar_text, truncate,
 };
 use crate::AppState;
+use crate::http::body::{ReadBodyError, read_capped_bytes};
 use crate::ledger::sync_values::java_is_blank;
-use crate::native_sidecars::common::{ReadBodyError, read_capped_bytes};
 
 const TIMEOUT: Duration = Duration::from_secs(10);
 const API_KEY_HEADER: &str = "API-KEY";
@@ -194,6 +194,10 @@ struct Envelope {
 }
 
 /// Jackson's Boolean: true, false, or their names as a string.
+#[expect(
+    clippy::option_option,
+    reason = "the outer None is a value of the wrong type, the inner one a null"
+)]
 fn json_bool(value: Option<&Value>) -> Option<Option<bool>> {
     match value {
         None | Some(Value::Null) => Some(None),
@@ -208,6 +212,10 @@ fn json_bool(value: Option<&Value>) -> Option<Option<bool>> {
     }
 }
 
+#[expect(
+    clippy::option_option,
+    reason = "the outer None is a value of the wrong type, the inner one a null"
+)]
 fn json_string(value: Option<&Value>) -> Option<Option<String>> {
     match value {
         None => Some(None),
@@ -215,6 +223,10 @@ fn json_string(value: Option<&Value>) -> Option<Option<String>> {
     }
 }
 
+#[expect(
+    clippy::option_option,
+    reason = "the outer None is a value of the wrong type, the inner one a null"
+)]
 fn json_integer(value: Option<&Value>) -> Option<Option<i64>> {
     match value {
         None | Some(Value::Null) => Some(None),
@@ -321,7 +333,7 @@ fn contract_positions(
         };
         match by_currency.remove(&symbol) {
             Some(existing) => {
-                by_currency.insert(symbol, merge(existing, position)?);
+                by_currency.insert(symbol, merge(existing, &position)?);
             }
             None => {
                 by_currency.insert(symbol, position);
@@ -332,7 +344,7 @@ fn contract_positions(
 }
 
 /// One undecomposable side makes the merged position undecomposable.
-fn merge(a: ExchangePosition, b: ExchangePosition) -> Result<ExchangePosition, FetchError> {
+fn merge(a: ExchangePosition, b: &ExchangePosition) -> Result<ExchangePosition, FetchError> {
     let sum = |left, right| checked_quantity_sum(ExchangeType::Meria, left, right);
     let quantity = sum(a.quantity, b.quantity)?;
     let (principal, interest) = match (a.principal, b.principal) {
@@ -435,12 +447,11 @@ impl ExchangePort for Meria<'_> {
             );
             return Ok(false);
         }
-        match serde_json::from_slice::<Value>(&body) {
-            Ok(body) => Ok(as_boolean(body.get("success"))),
-            Err(_) => {
-                tracing::warn!("Meria connection test failed: unreadable body from GET /status");
-                Ok(false)
-            }
+        if let Ok(body) = serde_json::from_slice::<Value>(&body) {
+            Ok(as_boolean(body.get("success")))
+        } else {
+            tracing::warn!("Meria connection test failed: unreadable body from GET /status");
+            Ok(false)
         }
     }
 }

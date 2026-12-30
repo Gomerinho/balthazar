@@ -239,7 +239,10 @@ pub async fn build_history(
 }
 
 /// buildHistory over accounts, shares, holdings/debts, and live valuations already loaded by the caller.
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the caller has loaded each of these, to read none of them twice"
+)]
 pub(crate) async fn build_history_preloaded(
     state: &AppState,
     conn: &mut DbHandle<'_>,
@@ -267,8 +270,7 @@ pub(crate) async fn build_history_preloaded(
         let lines = batch
             .holdings
             .get(&account.id)
-            .map(Vec::as_slice)
-            .unwrap_or(&[]);
+            .map_or_default(Vec::as_slice);
         if !has_complete_cost_basis(account, lines) {
             unknown_basis.insert(account.id);
         }
@@ -505,8 +507,7 @@ pub async fn get_intraday(
             let lines = batch
                 .holdings
                 .get(&account.id)
-                .map(Vec::as_slice)
-                .unwrap_or(&[]);
+                .map_or_default(Vec::as_slice);
             if lines.is_empty() {
                 // The current hour is valued live even when a snapshot exists, so the FX
                 // rate of the account's currency may be needed.
@@ -537,7 +538,7 @@ pub async fn get_intraday(
 
     for account in &list {
         let id = account.id;
-        let lines = batch.holdings.get(&id).map(Vec::as_slice).unwrap_or(&[]);
+        let lines = batch.holdings.get(&id).map_or_default(Vec::as_slice);
         if providers::is_insurer_contract(account) {
             per_ids.insert(id);
             if share_of(&shares, id) > Decimal::ZERO && !has_complete_cost_basis(account, lines) {
@@ -696,10 +697,7 @@ pub async fn get_intraday(
                 continue;
             }
             observed = true;
-            let lines = account_holdings
-                .get(&id)
-                .map(Vec::as_slice)
-                .unwrap_or_default();
+            let lines = account_holdings.get(&id).map_or_default(Vec::as_slice);
             if lines.is_empty() {
                 let balance = if ts == current_hour {
                     bank_live.get(&id).copied().unwrap_or(Decimal::ZERO)
@@ -812,8 +810,7 @@ pub async fn get_pnl(
         let lines = batch
             .holdings
             .get(&account.id)
-            .map(Vec::as_slice)
-            .unwrap_or(&[]);
+            .map_or_default(Vec::as_slice);
         let per = providers::is_insurer_contract(account);
         let v = valuation::valuation_from_batch(prices, account, &batch, today).await;
         let live = weigh(v.live_eur, &shares, account.id);
@@ -879,8 +876,7 @@ pub async fn get_pnl(
         let lines = batch
             .holdings
             .get(&account.id)
-            .map(Vec::as_slice)
-            .unwrap_or(&[]);
+            .map_or_default(Vec::as_slice);
         // Sorted by account, then by date.
         let first = moves.partition_point(|t| t.account_id < account.id);
         let last = moves.partition_point(|t| t.account_id <= account.id);

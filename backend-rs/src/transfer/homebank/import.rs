@@ -1092,7 +1092,10 @@ pub async fn execute(
     }
 }
 
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "one import: the file, the choices of the user and what is already stored"
+)]
 async fn write_import(
     state: &AppState,
     conn: &mut DbHandle<'_>,

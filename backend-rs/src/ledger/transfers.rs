@@ -223,7 +223,7 @@ fn is_pairable(tx: &Transaction) -> bool {
     !(tx.category_manual || (tx.is_manual && tx.category_id.is_some()))
         && matches!(
             tx.tx_type,
-            None | Some(TransactionType::Deposit) | Some(TransactionType::Withdrawal)
+            None | Some(TransactionType::Deposit | TransactionType::Withdrawal)
         )
 }
 

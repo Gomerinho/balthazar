@@ -152,37 +152,32 @@ pub async fn compute_projection(
         };
         native.map(|bal| (s, bal))
     });
-    let starting_capital = match anchor {
-        Some((snap, anchor_balance)) => {
-            // A figure the member typed or Finary gave says when: it does not hold the rows of its
-            // day stored since. Any other point holds the whole day.
-            let entered_at = match snap.source {
-                SnapshotSource::Manual => {
-                    Some(snap.statement_entered_at.unwrap_or(snap.created_at))
-                }
-                SnapshotSource::Derived => snap.statement_entered_at,
-            };
-            let holds = |t: &Transaction| {
-                t.date < snap.date
-                    || (t.date == snap.date && entered_at.is_none_or(|at| t.created_at <= at))
-            };
-            let booked: Decimal = tx_rows.iter().filter(|t| holds(t)).map(|t| t.amount).sum();
-            anchor_balance - booked
-        }
-        None => {
-            // Synced accounts reflect today's balance without future-dated transactions, whereas
-            // manual-ledger accounts include all booked transactions in `current_balance`.
-            let booked: Decimal = if account.is_manual {
-                movements.iter().map(|(_, a)| *a).sum()
-            } else {
-                movements
-                    .iter()
-                    .filter(|(d, _)| *d <= as_of)
-                    .map(|(_, a)| *a)
-                    .sum()
-            };
-            account.current_balance - booked
-        }
+    let starting_capital = if let Some((snap, anchor_balance)) = anchor {
+        // A figure the member typed or Finary gave says when: it does not hold the rows of its
+        // day stored since. Any other point holds the whole day.
+        let entered_at = match snap.source {
+            SnapshotSource::Manual => Some(snap.statement_entered_at.unwrap_or(snap.created_at)),
+            SnapshotSource::Derived => snap.statement_entered_at,
+        };
+        let holds = |t: &Transaction| {
+            t.date < snap.date
+                || (t.date == snap.date && entered_at.is_none_or(|at| t.created_at <= at))
+        };
+        let booked: Decimal = tx_rows.iter().filter(|t| holds(t)).map(|t| t.amount).sum();
+        anchor_balance - booked
+    } else {
+        // Synced accounts reflect today's balance without future-dated transactions, whereas
+        // manual-ledger accounts include all booked transactions in `current_balance`.
+        let booked: Decimal = if account.is_manual {
+            movements.iter().map(|(_, a)| *a).sum()
+        } else {
+            movements
+                .iter()
+                .filter(|(d, _)| *d <= as_of)
+                .map(|(_, a)| *a)
+                .sum()
+        };
+        account.current_balance - booked
     };
     Ok(project(config, starting_capital, &movements, as_of))
 }

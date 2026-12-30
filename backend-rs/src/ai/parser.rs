@@ -44,20 +44,9 @@ fn strip_markdown_code_block(input: &str) -> String {
     let trimmed = input.trim();
     if trimmed.len() >= 6 && trimmed.starts_with("```") && trimmed.ends_with("```") {
         let mut inner = match trimmed.split_once('\n') {
-            Some((first, rest)) => {
-                if first.trim().len() > 3 {
-                    rest
-                } else {
-                    &trimmed[3..]
-                }
-            }
-            None => {
-                if trimmed.len() > 3 {
-                    ""
-                } else {
-                    &trimmed[3..]
-                }
-            }
+            Some((first, rest)) if first.trim().len() > 3 => rest,
+            Some(_) => trimmed.strip_prefix("```").unwrap_or(trimmed),
+            None => "",
         };
         if let Some(stripped) = inner.strip_suffix("```") {
             inner = stripped;

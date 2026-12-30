@@ -213,7 +213,7 @@ impl Default for Seams {
             connections: Arc::new(NoSyncConnections),
             property_valuation: Arc::new(super::meta::ValuationDisabled),
             institution_logos: Arc::default(),
-            analysis: Default::default(),
+            analysis: super::analysis::seams::AnalysisSeams::default(),
         }
     }
 }

@@ -41,7 +41,7 @@ impl std::fmt::Debug for PendingEntry {
         f.debug_struct("PendingEntry")
             .field("created_at", &self.created_at)
             .field("ready", &self.ready)
-            .finish()
+            .finish_non_exhaustive()
     }
 }
 
@@ -87,7 +87,9 @@ impl PendingStore {
     }
 
     fn lock(&self) -> MutexGuard<'_, Attempts> {
-        self.attempts.lock().unwrap_or_else(|e| e.into_inner())
+        self.attempts
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
     fn cutoff(&self) -> DateTime<Utc> {

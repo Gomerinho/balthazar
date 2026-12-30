@@ -15,7 +15,7 @@ use super::entries::{self, TransactionsResponse};
 use super::error::EbError;
 use super::wire::{fingerprint, java_split, safe};
 use crate::AppState;
-use crate::native_sidecars::common::{ReadBodyError, read_capped_text};
+use crate::http::body::{ReadBodyError, read_capped_text};
 
 use crate::setup_auth::enable_banking::sign_jwt;
 
@@ -129,7 +129,7 @@ tokio::task_local! {
 /// Tags all outbound Enable Banking calls recorded to `state.admin.eb_calls` within `fut` with the
 /// member whose bank data is being accessed, so the admin call log can filter out independent
 /// family members' private responses.
-pub(crate) async fn with_member_scope<F: std::future::Future>(member_id: i64, fut: F) -> F::Output {
+pub(crate) async fn with_member_scope<F: Future>(member_id: i64, fut: F) -> F::Output {
     CALL_MEMBER_ID.scope(member_id, fut).await
 }
 
@@ -606,8 +606,7 @@ pub async fn search_institutions(
     );
     let params: Vec<(&str, String)> = country
         .filter(|c| !crate::ledger::sync_values::java_is_blank(c))
-        .map(|c| vec![("country", c.to_owned())])
-        .unwrap_or_default();
+        .map_or_default(|c| vec![("country", c.to_owned())]);
     let response: Option<AspspsResponse> = call(
         state,
         Method::GET,
@@ -646,7 +645,7 @@ fn to_institutions(
     fallback_country: Option<&str>,
     key: fn(&str) -> String,
 ) -> Vec<InstitutionData> {
-    let q = query.map(key).unwrap_or_default();
+    let q = query.map_or_default(key);
     if q.is_empty() && query.is_some_and(|text| !text.is_empty()) {
         // Combining marks alone have no searchable letters.
         return Vec::new();
@@ -701,7 +700,7 @@ pub async fn list_countries(state: &AppState) -> Result<Vec<String>, EbError> {
         .enable_banking
         .countries
         .lock()
-        .unwrap_or_else(|e| e.into_inner())
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
         .clone();
     if let Some((countries, at)) = &cached
         && now <= *at + chrono::Duration::seconds(COUNTRIES_CACHE_TTL_SECONDS)
@@ -718,17 +717,14 @@ pub async fn list_countries(state: &AppState) -> Result<Vec<String>, EbError> {
         Report::StatusAndBody,
     )
     .await?;
-    let countries = match response.and_then(|r| r.countries) {
-        Some(mut countries) => {
-            countries.sort();
-            countries
-        }
-        None => {
-            tracing::warn!(
-                "Enable Banking /application returned no countries — not caching this result"
-            );
-            Vec::new()
-        }
+    let countries = if let Some(mut countries) = response.and_then(|r| r.countries) {
+        countries.sort();
+        countries
+    } else {
+        tracing::warn!(
+            "Enable Banking /application returned no countries — not caching this result"
+        );
+        Vec::new()
     };
     if !countries.is_empty() {
         *state
@@ -736,7 +732,7 @@ pub async fn list_countries(state: &AppState) -> Result<Vec<String>, EbError> {
             .enable_banking
             .countries
             .lock()
-            .unwrap_or_else(|e| e.into_inner()) = Some((countries.clone(), now));
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = Some((countries.clone(), now));
         return Ok(countries);
     }
     Ok(cached.map_or(countries, |(c, _)| c))

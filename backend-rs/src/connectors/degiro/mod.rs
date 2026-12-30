@@ -664,7 +664,7 @@ async fn fetch_portfolio(state: &AppState, blob: &str) -> Result<Portfolio, Fail
     let positions = response
         .get("positions")
         .and_then(Value::as_array)
-        .map(|list| {
+        .map_or_default(|list| {
             list.iter()
                 .map(|p| Position {
                     isin: Some(as_text(p, "isin")).filter(|s| !s.trim().is_empty()),
@@ -677,11 +677,9 @@ async fn fetch_portfolio(state: &AppState, blob: &str) -> Result<Portfolio, Fail
                     current_price: Some(decimal(p.get("currentPrice"))),
                 })
                 .collect()
-        })
-        .unwrap_or_default();
-    let cash_balances = match response.get("cashBalances").and_then(Value::as_array) {
-        Some(list) => list
-            .iter()
+        });
+    let cash_balances = if let Some(list) = response.get("cashBalances").and_then(Value::as_array) {
+        list.iter()
             .filter_map(|entry| {
                 let currency = normalize_currency(&as_text(entry, "currency"));
                 if currency.is_empty() || currency.eq_ignore_ascii_case("NULL") {
@@ -693,17 +691,16 @@ async fn fetch_portfolio(state: &AppState, blob: &str) -> Result<Portfolio, Fail
                 }
                 Some(CashBalance { currency, amount })
             })
-            .collect(),
-        None => {
-            let cash_eur = decimal(response.get("cashEur"));
-            if cash_eur.is_zero() {
-                Vec::new()
-            } else {
-                vec![CashBalance {
-                    currency: "EUR".to_owned(),
-                    amount: cash_eur,
-                }]
-            }
+            .collect()
+    } else {
+        let cash_eur = decimal(response.get("cashEur"));
+        if cash_eur.is_zero() {
+            Vec::new()
+        } else {
+            vec![CashBalance {
+                currency: "EUR".to_owned(),
+                amount: cash_eur,
+            }]
         }
     };
     Ok(Portfolio {
@@ -886,7 +883,7 @@ async fn upsert_account(
     conn: &mut DbHandle<'_>,
     data: &ResolvedPortfolio,
     member_id: i64,
-) -> AppResult<crate::ledger::model::Account> {
+) -> AppResult<Account> {
     let total = data.total;
     let now = state.clock.now();
     let account =

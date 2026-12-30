@@ -502,6 +502,10 @@ pub async fn update_synced<'e>(
     write_back(db, tx, &category, Some(read_category)).await
 }
 
+#[expect(
+    clippy::option_option,
+    reason = "the outer None writes the category whatever it was, the inner one expects a row without any"
+)]
 async fn write_back<'e>(
     db: impl DbExec<'e>,
     tx: &Transaction,

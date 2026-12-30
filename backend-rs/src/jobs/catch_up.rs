@@ -421,7 +421,10 @@ impl CatchUpScheduler {
 
     async fn run_job(&self, state: Option<&AppState>, name: &'static str) -> bool {
         {
-            let mut running = self.running.lock().unwrap_or_else(|e| e.into_inner());
+            let mut running = self
+                .running
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
             if !running.insert(name) {
                 tracing::info!("{name} is already running -- skipping");
                 return false;
@@ -435,7 +438,7 @@ impl CatchUpScheduler {
             fn drop(&mut self) {
                 self.running
                     .lock()
-                    .unwrap_or_else(|e| e.into_inner())
+                    .unwrap_or_else(std::sync::PoisonError::into_inner)
                     .remove(self.name);
             }
         }
@@ -467,7 +470,10 @@ impl CatchUpScheduler {
     /// or the count cannot be read. A failed save keeps the count in memory until restart.
     async fn take_daily_sync_quota(&self) -> Quota {
         let today = self.clock.today();
-        let cached = *self.daily_syncs.lock().unwrap_or_else(|e| e.into_inner());
+        let cached = *self
+            .daily_syncs
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let (day, used) = match cached {
             Some(count) => count,
             None => match self.store.load(DAILY_SYNC_COUNT_KEY).await {
@@ -493,7 +499,10 @@ impl CatchUpScheduler {
             );
             return Quota::Exhausted;
         }
-        *self.daily_syncs.lock().unwrap_or_else(|e| e.into_inner()) = Some((today, used + 1));
+        *self
+            .daily_syncs
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = Some((today, used + 1));
         let value = format!("{today}={}", used + 1);
         if let Err(e) = self.store.save(DAILY_SYNC_COUNT_KEY, &value).await {
             tracing::error!(
@@ -507,28 +516,25 @@ impl CatchUpScheduler {
         if let Some(&cached) = self
             .last_runs
             .lock()
-            .unwrap_or_else(|e| e.into_inner())
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .get(name)
         {
             return Ok(cached);
         }
         let key = format!("{KEY_PREFIX}{name}");
-        let stored =
-            self.store
-                .load(&key)
-                .await?
-                .and_then(|raw| match DateTime::parse_from_rfc3339(&raw) {
-                    Ok(dt) => Some(dt.with_timezone(&Utc)),
-                    Err(_) => {
-                        tracing::warn!("Unreadable last run {raw} for {name} -- starting from now");
-                        None
-                    }
-                });
+        let stored = self.store.load(&key).await?.and_then(|raw| {
+            if let Ok(dt) = DateTime::parse_from_rfc3339(&raw) {
+                Some(dt.with_timezone(&Utc))
+            } else {
+                tracing::warn!("Unreadable last run {raw} for {name} -- starting from now");
+                None
+            }
+        });
         match stored {
             Some(at) => {
                 self.last_runs
                     .lock()
-                    .unwrap_or_else(|e| e.into_inner())
+                    .unwrap_or_else(std::sync::PoisonError::into_inner)
                     .insert(name, at);
                 Ok(at)
             }
@@ -540,7 +546,7 @@ impl CatchUpScheduler {
     async fn record(&self, name: &'static str, at: DateTime<Utc>) -> DateTime<Utc> {
         self.last_runs
             .lock()
-            .unwrap_or_else(|e| e.into_inner())
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .insert(name, at);
         let key = format!("{KEY_PREFIX}{name}");
         let value = at.to_rfc3339_opts(chrono::SecondsFormat::AutoSi, true);

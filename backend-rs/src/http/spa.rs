@@ -13,7 +13,7 @@ use md5::{Digest, Md5};
 use crate::clock::{Clock, SystemClock};
 
 const INDEX: &str = "index.html";
-const ASSET_MAX_AGE: Duration = Duration::from_secs(365 * 86_400);
+const ASSET_MAX_AGE: Duration = Duration::from_hours(8760);
 const STATIC_EXTENSIONS: &[&str] = &[
     "js",
     "css",

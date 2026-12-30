@@ -43,16 +43,22 @@ struct Binary {
     s: i64,
 }
 
-fn pow10(n: u32) -> BigUint {
+/// 10^|n|. `parse` refuses an exponent past 400 before it gets here.
+fn pow10(n: i64) -> BigUint {
+    let n = u32::try_from(n.unsigned_abs()).expect("an exponent within a double's range");
     BigUint::from(10u32).pow(n)
+}
+
+fn count(text: &str) -> i64 {
+    i64::try_from(text.len()).unwrap_or(i64::MAX)
 }
 
 /// The exact rational m * 10^e as num / den.
 fn rational(m: &BigUint, e: i64) -> (BigUint, BigUint) {
     if e >= 0 {
-        (m * pow10(e as u32), BigUint::from(1u32))
+        (m * pow10(e), BigUint::from(1u32))
     } else {
-        (m.clone(), pow10((-e) as u32))
+        (m.clone(), pow10(e))
     }
 }
 
@@ -64,12 +70,12 @@ fn nearest(num: &BigUint, den: &BigUint) -> Option<Binary> {
             s: 0,
         });
     }
-    let mut s: i64 = 53 - (num.bits() as i64 - den.bits() as i64);
+    let mut s: i64 = 53 - (num.bits().cast_signed() - den.bits().cast_signed());
     let scaled = |s: i64| -> (BigUint, BigUint) {
         if s >= 0 {
-            (num << (s as usize), den.clone())
+            (num << s.unsigned_abs(), den.clone())
         } else {
-            (num.clone(), den << ((-s) as usize))
+            (num.clone(), den << s.unsigned_abs())
         }
     };
     let two52 = BigUint::from(1u64) << 52usize;
@@ -110,19 +116,15 @@ fn nearest(num: &BigUint, den: &BigUint) -> Option<Binary> {
 fn parse_literal(text: &str) -> Option<(bool, BigUint, i64)> {
     let t = text.trim_matches(|c: char| c <= ' ');
     let t = t.strip_suffix(['d', 'D', 'f', 'F']).unwrap_or(t);
-    let (neg, body) = match t.as_bytes().first()? {
-        b'-' => (true, &t[1..]),
-        b'+' => (false, &t[1..]),
-        _ => (false, t),
+    let (neg, body) = match t.strip_prefix('-') {
+        Some(rest) => (true, rest),
+        None => (false, t.strip_prefix('+').unwrap_or(t)),
     };
-    let (mantissa, exponent) = match body.find(['e', 'E']) {
-        Some(i) => (&body[..i], Some(&body[i + 1..])),
+    let (mantissa, exponent) = match body.split_once(['e', 'E']) {
+        Some((mantissa, exponent)) => (mantissa, Some(exponent)),
         None => (body, None),
     };
-    let (int, frac) = match mantissa.find('.') {
-        Some(i) => (&mantissa[..i], &mantissa[i + 1..]),
-        None => (mantissa, ""),
-    };
+    let (int, frac) = mantissa.split_once('.').unwrap_or((mantissa, ""));
     if int.is_empty() && frac.is_empty() {
         return None;
     }
@@ -144,7 +146,7 @@ fn parse_literal(text: &str) -> Option<(bool, BigUint, i64)> {
         }
         None => 0,
     };
-    e -= frac.len() as i64;
+    e -= count(frac);
     let digits = format!("{int}{frac}");
     let m = BigUint::parse_bytes(digits.as_bytes(), 10)?;
     Some((neg, m, e))
@@ -153,18 +155,19 @@ fn parse_literal(text: &str) -> Option<(bool, BigUint, i64)> {
 /// v = q * 2^-s as num / den.
 fn binary_rational(b: &Binary) -> (BigUint, BigUint) {
     if b.s >= 0 {
-        (b.q.clone(), BigUint::from(1u32) << (b.s as usize))
+        (b.q.clone(), BigUint::from(1u32) << b.s.unsigned_abs())
     } else {
-        (&b.q << ((-b.s) as usize), BigUint::from(1u32))
+        (&b.q << b.s.unsigned_abs(), BigUint::from(1u32))
     }
 }
 
 /// The shortest decimal digits (no trailing zeros) and exponent k with v = 0.d1d2... * 10^k, as
-/// Double.toString (JDK 19+) selects them.
-fn shortest(b: &Binary) -> (String, i64) {
+/// Double.toString (JDK 19+) selects them. 17 digits always read back as the same double: None is
+/// for a fault in this file.
+fn shortest(b: &Binary) -> Option<(String, i64)> {
     let (num, den) = binary_rational(b);
     // k: 10^(k-1) <= v < 10^k.
-    let mut k = num.to_string().len() as i64 - den.to_string().len() as i64;
+    let mut k = count(&num.to_string()) - count(&den.to_string());
     loop {
         let (n, d) = rational(&BigUint::from(1u32), k - 1);
         if &num * &d < &n * &den {
@@ -192,11 +195,11 @@ fn shortest(b: &Binary) -> (String, i64) {
                 text.pop();
             }
             // D * 10^exp with D of p digits: v = 0.D * 10^(exp + len).
-            exp += digits.to_string().len() as i64;
-            return (text, exp);
+            exp += count(&digits.to_string());
+            return Some((text, exp));
         }
     }
-    unreachable!("17 significant digits always round-trip a double")
+    None
 }
 
 /// Among the p-digit decimals bracketing v (as D * 10^(k-p)), the closest one that reads back as
@@ -211,9 +214,9 @@ fn closest_round_trip(
     let exp = k - p;
     // floor(v / 10^exp)
     let (fn_, fd) = if exp >= 0 {
-        (num.clone(), den * pow10(exp as u32))
+        (num.clone(), den * pow10(exp))
     } else {
-        (num * pow10((-exp) as u32), den.clone())
+        (num * pow10(exp), den.clone())
     };
     let floor = &fn_ / &fd;
     let exact = &floor * &fd == fn_;
@@ -253,22 +256,19 @@ fn format_java(neg: bool, digits: &str, k: i64) -> String {
     let sign = if neg { "-" } else { "" };
     // Scientific exponent: v = d1.d2... * 10^(k-1).
     let e10 = k - 1;
-    if (-3..7).contains(&e10) {
-        if e10 >= 0 {
-            let int_len = (e10 + 1) as usize;
-            let (int, frac) = if digits.len() > int_len {
-                (digits[..int_len].to_owned(), digits[int_len..].to_owned())
-            } else {
-                (format!("{digits:0<int_len$}"), "0".to_owned())
-            };
-            format!("{sign}{int}.{frac}")
-        } else {
-            let zeros = "0".repeat((-e10 - 1) as usize);
-            format!("{sign}0.{zeros}{digits}")
+    if (0..7).contains(&e10) {
+        let int_len = usize::try_from(k).unwrap_or_default();
+        match digits.split_at_checked(int_len) {
+            Some((int, frac)) if !frac.is_empty() => format!("{sign}{int}.{frac}"),
+            _ => format!("{sign}{digits:0<int_len$}.0"),
         }
+    } else if (-3..0).contains(&e10) {
+        let zeros = "0".repeat(usize::try_from(-k).unwrap_or_default());
+        format!("{sign}0.{zeros}{digits}")
     } else {
-        let frac = if digits.len() > 1 { &digits[1..] } else { "0" };
-        format!("{sign}{}.{frac}E{e10}", &digits[..1])
+        let (first, rest) = digits.split_at(1);
+        let frac = if rest.is_empty() { "0" } else { rest };
+        format!("{sign}{first}.{frac}E{e10}")
     }
 }
 
@@ -293,20 +293,19 @@ pub fn parse(text: &str) -> Option<JavaDouble> {
             value: Decimal::ZERO,
         });
     }
-    let (digits, k) = shortest(&b);
+    let (digits, k) = shortest(&b)?;
     let text = format_java(neg, &digits, k);
     // value = digits * 10^(k - len)
-    let scale = digits.len() as i64 - k;
+    let scale = count(&digits) - k;
     let mantissa: i128 = digits.parse().ok()?;
     let mantissa = if neg { -mantissa } else { mantissa };
     let value = if scale >= 0 {
-        if scale > 28 {
-            scaled_down(mantissa, scale)?
-        } else {
-            Decimal::try_from_i128_with_scale(mantissa, scale as u32).ok()?
+        match u32::try_from(scale) {
+            Ok(scale @ ..=28) => Decimal::try_from_i128_with_scale(mantissa, scale).ok()?,
+            _ => scaled_down(mantissa, scale)?,
         }
     } else {
-        let factor = 10i128.checked_pow((-scale) as u32)?;
+        let factor = 10i128.checked_pow(u32::try_from(-scale).ok()?)?;
         Decimal::try_from_i128_with_scale(mantissa.checked_mul(factor)?, 0).ok()?
     };
     Some(JavaDouble { text, value })

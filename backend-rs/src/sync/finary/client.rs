@@ -14,8 +14,8 @@ use super::upstream::{
 };
 use crate::AppState;
 use crate::error::AppError;
+use crate::http::body::{ReadBodyError, read_capped_text};
 use crate::ledger::sync_values::java_is_blank;
-use crate::native_sidecars::common::{ReadBodyError, read_capped_text};
 
 const CLERK_QUERY_PARAMS: &str = "?__clerk_api_version=2025-11-10&_clerk_js_version=5.125.4";
 const USER_AGENT: &str = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/136.0.0.0 Safari/537.36";
@@ -141,10 +141,10 @@ impl FinaryClient {
     /// A client with a fresh Clerk cookie jar, as each Java sign-in builds its own.
     pub fn new(state: &AppState) -> Result<Self, Failure> {
         let build = |cookies: bool| {
-            reqwest::Client::builder()
+            crate::http::http_client_builder(Some(TIMEOUT))
                 .cookie_store(cookies)
+                .redirect(crate::http::same_origin_redirects())
                 .connect_timeout(TIMEOUT)
-                .timeout(TIMEOUT)
                 .build()
                 .map_err(|e| Failure::App(AppError::internal(e)))
         };
@@ -295,7 +295,7 @@ impl FinaryClient {
                     member.member_type.as_deref().unwrap_or("null")
                 );
                 return Ok(OrgContext {
-                    org_id: org.id.clone().unwrap_or_else(|| "null".to_owned()),
+                    org_id: org.id.unwrap_or_else(|| "null".to_owned()),
                     membership_id: member.id.unwrap_or_else(|| "null".to_owned()),
                 });
             }
@@ -353,17 +353,9 @@ impl FinaryClient {
         Ok(envelope.result.unwrap_or_default())
     }
 
-    fn clerk_request(&self, request: RequestBuilder) -> RequestBuilder {
-        request
-            .header("User-Agent", USER_AGENT)
-            .header("Origin", ORIGIN)
-            .header("Referer", REFERER)
-            .header("Accept-Language", ACCEPT_LANGUAGE)
-    }
-
     async fn clerk_get(&self, path: &str) -> Result<String, Step> {
         let url = format!("{}{path}{CLERK_QUERY_PARAMS}", self.clerk_base);
-        clerk_outcome(send_with_retry(|| self.clerk_request(self.clerk.get(&url))).await?)
+        clerk_outcome(send_with_retry(|| clerk_request(self.clerk.get(&url))).await?)
     }
 
     async fn clerk_post(&self, path: &str, form_body: String) -> Result<String, Step> {
@@ -374,7 +366,7 @@ impl FinaryClient {
     async fn clerk_post_raw(&self, path: &str, form_body: String) -> Result<(u16, String), Step> {
         let url = format!("{}{path}{CLERK_QUERY_PARAMS}", self.clerk_base);
         send_with_retry(|| {
-            self.clerk_request(self.clerk.post(&url))
+            clerk_request(self.clerk.post(&url))
                 .header("Content-Type", "application/x-www-form-urlencoded")
                 .body(form_body.clone())
         })
@@ -401,6 +393,14 @@ impl FinaryClient {
         }
         parse(&body)
     }
+}
+
+fn clerk_request(request: RequestBuilder) -> RequestBuilder {
+    request
+        .header("User-Agent", USER_AGENT)
+        .header("Origin", ORIGIN)
+        .header("Referer", REFERER)
+        .header("Accept-Language", ACCEPT_LANGUAGE)
 }
 
 /// Clerk's answer to the password step (POST sign_ins): a 401, or a 422 naming a wrong email or

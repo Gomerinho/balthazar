@@ -58,7 +58,10 @@ impl Hooks {
     /// Runs the import unless one is already running for the wallet: the next sync picks up
     /// whatever that one misses. A shutdown drops it, and it writes in one transaction only.
     fn spawn_history(&self, wallet_id: i64, import: impl Future<Output = ()> + Send + 'static) {
-        let mut runs = self.history.lock().unwrap_or_else(|e| e.into_inner());
+        let mut runs = self
+            .history
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         runs.retain(|_, run| !run.is_finished());
         runs.entry(wallet_id)
             .or_insert_with(|| tokio::spawn(import));

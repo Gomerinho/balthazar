@@ -217,7 +217,7 @@ pub type AppResult<T> = Result<T, AppError>;
 /// The fixed bodies the Java security chain writes by hand, byte for byte (some carry the
 /// leading indentation and trailing newline of their Java text blocks).
 pub mod raw {
-    use super::*;
+    use super::{HeaderValue, IntoResponse, Response, StatusCode, header};
 
     pub const ISO_PROBLEM_JSON: &str = "application/problem+json;charset=ISO-8859-1";
 

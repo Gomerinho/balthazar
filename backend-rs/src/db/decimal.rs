@@ -262,7 +262,8 @@ pub fn register_decimal_functions(conn: &Connection) -> rusqlite::Result<()> {
 /// The triggers are TEMP: they belong to the connection, not to the file, so the schema stays
 /// the one the migrations describe. Only the writer connection needs them.
 pub fn install_write_rounding(conn: &Connection) -> rusqlite::Result<()> {
-    let mut by_table: std::collections::BTreeMap<&str, Vec<(&str, u32)>> = Default::default();
+    let mut by_table: std::collections::BTreeMap<&str, Vec<(&str, u32)>> =
+        std::collections::BTreeMap::new();
     let schema = super::migrate::introspect_sqlite_schema(conn)?;
     for (table, column) in schema.keys() {
         if let Some(scale) = decimal_column_scale(&format!("FROM {table}"), column) {

@@ -245,12 +245,11 @@ pub trait PriceRead: Send + Sync {
         let Some(balance) = balance else {
             return Decimal::ZERO;
         };
-        match self.to_eur_if_known(balance, currency, ticker, today).await {
-            Some(eur) => eur,
-            None => {
-                log_unconverted(currency, ticker);
-                balance
-            }
+        if let Some(eur) = self.to_eur_if_known(balance, currency, ticker, today).await {
+            eur
+        } else {
+            log_unconverted(currency, ticker);
+            balance
         }
     }
 

@@ -49,7 +49,10 @@ struct Write<'a> {
     rows: HashMap<String, Rows>,
 }
 
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "one commit: where it writes, for whom, and what the bank sent"
+)]
 pub async fn write(
     state: &AppState,
     conn: &mut DbHandle<'_>,
@@ -556,6 +559,10 @@ impl Write<'_> {
 
     /// The category a loan row gets, loaded at most once and only when a row actually needs it:
     /// exactly one candidate without a category yet.
+    #[expect(
+        clippy::option_option,
+        reason = "the outer None is a category not loaded yet, the inner one a member without it"
+    )]
     async fn loan_category(
         &self,
         cache: &mut Option<Option<Category>>,
@@ -627,20 +634,16 @@ async fn upsert_transactions(
         .filter_map(|row| row.external_id.clone().map(|id| (id, row)))
         .collect();
     for tx in prepared {
-        let row = match stored.remove(&tx.external_id) {
-            Some(mut row) => {
-                row.date = tx.date;
-                row.description.clone_from(&tx.label);
-                row.amount = tx.amount;
-                transactions::update_synced(&mut *conn, &row, row.category_id).await?
-            }
-            None => {
-                let mut draft =
-                    NewTransaction::new(account.id, tx.date, tx.label.clone(), tx.amount);
-                draft.external_id = Some(tx.external_id.clone());
-                draft.native_currency = "EUR".to_owned();
-                transactions::insert(&mut *conn, &draft, now).await?
-            }
+        let row = if let Some(mut row) = stored.remove(&tx.external_id) {
+            row.date = tx.date;
+            row.description.clone_from(&tx.label);
+            row.amount = tx.amount;
+            transactions::update_synced(&mut *conn, &row, row.category_id).await?
+        } else {
+            let mut draft = NewTransaction::new(account.id, tx.date, tx.label.clone(), tx.amount);
+            draft.external_id = Some(tx.external_id.clone());
+            draft.native_currency = "EUR".to_owned();
+            transactions::insert(&mut *conn, &draft, now).await?
         };
         upserted.insert(tx.external_id.clone(), row);
     }

@@ -278,27 +278,28 @@ static SECTION_PATTERNS: LazyLock<[(&'static str, Regex); 6]> = LazyLock::new(||
     [
         (
             "banking",
-            Regex::new(r"(?s)data-summary-bank>(.*?)</div>").unwrap(),
+            Regex::new(r"(?s)data-summary-bank>(.*?)</div>").expect("static regex"),
         ),
         (
             "savings",
-            Regex::new(r"(?s)data-summary-savings>(.*?)</ul>").unwrap(),
+            Regex::new(r"(?s)data-summary-savings>(.*?)</ul>").expect("static regex"),
         ),
         (
             "trading",
-            Regex::new(r"(?s)data-summary-trading>(.*?)</div>").unwrap(),
+            Regex::new(r"(?s)data-summary-trading>(.*?)</div>").expect("static regex"),
         ),
         (
             "loans",
-            Regex::new(r"(?s)data-summary-loan>(.*?)</div>").unwrap(),
+            Regex::new(r"(?s)data-summary-loan>(.*?)</div>").expect("static regex"),
         ),
         (
             "insurance",
-            Regex::new(r"(?s)data-summary-(?:insurance|assurance)>(.*?)</div>").unwrap(),
+            Regex::new(r"(?s)data-summary-(?:insurance|assurance)>(.*?)</div>")
+                .expect("static regex"),
         ),
         (
             "children",
-            Regex::new(r"(?s)data-summary-child>(.*?)</div>").unwrap(),
+            Regex::new(r"(?s)data-summary-child>(.*?)</div>").expect("static regex"),
         ),
     ]
 });
@@ -322,24 +323,27 @@ static SAVINGS_PATTERNS: LazyLock<[(AccountKind, Regex); 6]> = LazyLock::new(|| 
     [
         (
             AccountKind::Lep,
-            Regex::new(r"\bLEP\b|EPARGNE POPULAIRE").unwrap(),
+            Regex::new(r"\bLEP\b|EPARGNE POPULAIRE").expect("static regex"),
         ),
-        (AccountKind::LivretA, Regex::new(r"\bLIVRET A\b").unwrap()),
+        (
+            AccountKind::LivretA,
+            Regex::new(r"\bLIVRET A\b").expect("static regex"),
+        ),
         (
             AccountKind::Ldds,
-            Regex::new(r"\bLDDS?\b|DEVELOPPEMENT DURABLE").unwrap(),
+            Regex::new(r"\bLDDS?\b|DEVELOPPEMENT DURABLE").expect("static regex"),
         ),
         (
             AccountKind::LivretJeune,
-            Regex::new(r"\bLIVRET JEUNE\b").unwrap(),
+            Regex::new(r"\bLIVRET JEUNE\b").expect("static regex"),
         ),
         (
             AccountKind::Pel,
-            Regex::new(r"\bPEL\b|PLAN\b.{0,3}EPARGNE LOGEMENT").unwrap(),
+            Regex::new(r"\bPEL\b|PLAN\b.{0,3}EPARGNE LOGEMENT").expect("static regex"),
         ),
         (
             AccountKind::Cel,
-            Regex::new(r"\bCEL\b|COMPTE\b.{0,3}EPARGNE LOGEMENT").unwrap(),
+            Regex::new(r"\bCEL\b|COMPTE\b.{0,3}EPARGNE LOGEMENT").expect("static regex"),
         ),
     ]
 });
@@ -411,7 +415,7 @@ pub fn parse_dashboard(html: &str) -> Result<(Vec<DashboardAccount>, usize), Acc
                         FORMAT_CHANGED,
                         format!(
                             "Account card {}… is missing a required field",
-                            &account_id[..account_id.len().min(8)]
+                            short_id(&account_id)
                         ),
                     ));
                 };
@@ -433,7 +437,7 @@ pub fn parse_dashboard(html: &str) -> Result<(Vec<DashboardAccount>, usize), Acc
                         FORMAT_CHANGED,
                         format!(
                             "Account card {}… has no matching href",
-                            &account_id[..account_id.len().min(8)]
+                            short_id(&account_id)
                         ),
                     ));
                 };
@@ -479,45 +483,48 @@ pub fn parse_dashboard(html: &str) -> Result<(Vec<DashboardAccount>, usize), Acc
 
 // ─── Operations & RIB ───────────────────────────────────────────────────────
 
-static UL_TAG_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)<ul\b[^>]*>").unwrap());
+static UL_TAG_RE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?i)<ul\b[^>]*>").expect("static regex"));
 static CLASS_ATTR_DOUBLE_RE: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r#"(?i)\bclass\s*=\s*"([^"]*)""#).unwrap());
+    LazyLock::new(|| Regex::new(r#"(?i)\bclass\s*=\s*"([^"]*)""#).expect("static regex"));
 static CLASS_ATTR_SINGLE_RE: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"(?i)\bclass\s*=\s*'([^']*)'").unwrap());
+    LazyLock::new(|| Regex::new(r"(?i)\bclass\s*=\s*'([^']*)'").expect("static regex"));
 static LIST_MOVEMENT_WORD_RE: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"(?i)\blist__movement\b").unwrap());
+    LazyLock::new(|| Regex::new(r"(?i)\blist__movement\b").expect("static regex"));
 
-static MOVEMENT_ROW_RE: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"(?si)<li\b(?P<attrs>[^>]*)>(?P<body>.*?)</li>").unwrap());
+static MOVEMENT_ROW_RE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(?si)<li\b(?P<attrs>[^>]*)>(?P<body>.*?)</li>").expect("static regex")
+});
 static ATTR_DOUBLE_RE: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r#"(?i)\b(?P<name>data-id|data-custom-id|data-operations-next-pagination)\s*=\s*"(?P<value>[^"]*)""#)
-        .unwrap()
+        .expect("static regex")
 });
 static ATTR_SINGLE_RE: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"(?i)\b(?P<name>data-id|data-custom-id|data-operations-next-pagination)\s*=\s*'(?P<value>[^']*)'")
-        .unwrap()
+        .expect("static regex")
 });
 static AMOUNT_RE: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r#"(?si)<[^>]*class="[^"]*list-operation-item__amount[^"]*"[^>]*>(?P<value>.*?)</"#)
-        .unwrap()
+        .expect("static regex")
 });
 static DESCRIPTION_RE: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(
         r#"(?si)<(?:span|div)[^>]*class="[^"]*(?:list__movement--label-(?:initial|user)|list-operation-item__label-name)[^"]*"[^>]*>(?P<value>.*?)</(?:span|div)>"#,
     )
-    .unwrap()
+    .expect("static regex")
 });
 static MOVEMENT_DATE_RE: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"(?P<day>\d{1,2})\s+(?P<month>[a-zéû]+)\s+(?P<year>\d{4})").unwrap()
+    Regex::new(r"(?P<day>\d{1,2})\s+(?P<month>[a-zéû]+)\s+(?P<year>\d{4})").expect("static regex")
 });
-static VIR_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(?:VIR|VIREMENT)\b").unwrap());
+static VIR_RE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"^(?:VIR|VIREMENT)\b").expect("static regex"));
 
 fn has_movement_container(html: &str) -> bool {
     for mat in UL_TAG_RE.find_iter(html) {
         let tag = mat.as_str();
         for pat in [&*CLASS_ATTR_DOUBLE_RE, &*CLASS_ATTR_SINGLE_RE] {
             if let Some(cap) = pat.captures(tag)
-                && LIST_MOVEMENT_WORD_RE.is_match(cap.get(1).unwrap().as_str())
+                && LIST_MOVEMENT_WORD_RE.is_match(&cap[1])
             {
                 return true;
             }
@@ -574,8 +581,8 @@ fn extract_li_attributes(attrs: &str) -> HashMap<String, String> {
     let mut map = HashMap::new();
     for pat in [&*ATTR_DOUBLE_RE, &*ATTR_SINGLE_RE] {
         for cap in pat.captures_iter(attrs) {
-            let name = cap.name("name").unwrap().as_str().to_ascii_lowercase();
-            let value = html_unescape(cap.name("value").unwrap().as_str());
+            let name = cap["name"].to_ascii_lowercase();
+            let value = html_unescape(&cap["value"]);
             map.insert(name, value);
         }
     }
@@ -605,8 +612,8 @@ pub fn parse_operations(
     let mut next_token: Option<String> = None;
 
     for cap in MOVEMENT_ROW_RE.captures_iter(html) {
-        let attrs = cap.name("attrs").unwrap().as_str();
-        let body = cap.name("body").unwrap().as_str();
+        let attrs = &cap["attrs"];
+        let body = &cap["body"];
 
         if attrs.contains("date-line") {
             current_date = parse_movement_date(body);
@@ -644,11 +651,10 @@ pub fn parse_operations(
 
         let amount = AMOUNT_RE
             .captures(body)
-            .and_then(|c| parse_amount(&plain_text(c.name("value").unwrap().as_str())));
+            .and_then(|c| parse_amount(&plain_text(&c["value"])));
         let description = DESCRIPTION_RE
             .captures(body)
-            .map(|c| plain_text(c.name("value").unwrap().as_str()))
-            .unwrap_or_default();
+            .map_or_default(|c| plain_text(&c["value"]));
 
         let (Some(date), Some(amount)) = (current_date, amount) else {
             return Err(OperationsParseError::Invalid(
@@ -719,6 +725,11 @@ static BUSINESS_IDENTITY_RE: LazyLock<Regex> = LazyLock::new(|| {
     .expect("business identity regex")
 });
 
+/// The start of an account id, enough to tell the accounts apart in the log.
+pub(super) fn short_id(account_id: &str) -> &str {
+    account_id.get(..8).unwrap_or(account_id)
+}
+
 /// Origin-aware variant so wiremock tests running on `http://127.0.0.1:<port>` can also test
 /// absolute identity-switch links while keeping production strictly bound to `clients.boursobank.com`.
 pub fn choose_personal_identity_for_origin(
@@ -735,6 +746,10 @@ pub fn choose_personal_identity_for_origin(
             regex::escape(origin)
         )
     };
+    #[expect(
+        clippy::unwrap_in_result,
+        reason = "the origin in the pattern is escaped, so it always compiles"
+    )]
     let anchor_re = Regex::new(&format!(
         r#"(?si)<a\b[^>]*?href="(?:{origin_alt})?/connexion/changer-identite/(?P<token>[^"]*)"[^>]*>(?P<body>.*?)</a>"#
     ))
@@ -744,8 +759,8 @@ pub fn choose_personal_identity_for_origin(
     let mut order: Vec<String> = Vec::new();
     let mut labels: HashMap<String, Vec<String>> = HashMap::new();
     for cap in anchor_re.captures_iter(html) {
-        let token = html_unescape(cap.name("token").unwrap().as_str());
-        let text = clean_text(cap.name("body").unwrap().as_str(), 200).unwrap_or_default();
+        let token = html_unescape(&cap["token"]);
+        let text = clean_text(&cap["body"], 200).unwrap_or_default();
         if !labels.contains_key(&token) {
             order.push(token.clone());
         }
@@ -754,7 +769,7 @@ pub fn choose_personal_identity_for_origin(
 
     let linked: HashSet<String> = ANY_IDENTITY_LINK_RE
         .captures_iter(html)
-        .map(|cap| html_unescape(cap.name("token").unwrap().as_str()))
+        .map(|cap| html_unescape(&cap["token"]))
         .collect();
     let parsed_keys: HashSet<String> = labels.keys().cloned().collect();
     if labels.is_empty() || linked != parsed_keys {
@@ -957,7 +972,7 @@ fn parse_single_fund(
         ));
     };
 
-    let short_id = &account_id[..account_id.len().min(8)];
+    let short_id = short_id(account_id);
     let balance_node = account.get("balance");
     let total =
         summary_money(balance_node, "balance", true)?.expect("required summary_money returns Some");
@@ -1078,7 +1093,7 @@ pub fn parse_trading_summary(
     let valuation = summary_money(account.get("valuation"), "valuation", true)?.expect("valuation");
     let total = summary_money(account.get("total"), "total", true)?.expect("total");
 
-    let short_id = &account_id[..account_id.len().min(8)];
+    let short_id = short_id(account_id);
     if let Some(currency) = summary_currency(account.get("total"))
         && currency != "EUR"
     {
@@ -1247,22 +1262,24 @@ static LI_TABLE_RE: LazyLock<Regex> = LazyLock::new(|| {
         .expect("li table regex")
 });
 static LI_TBODY_RE: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"(?s)<tbody\b[^>]*>(?P<rows>.*?)</tbody>").unwrap());
+    LazyLock::new(|| Regex::new(r"(?s)<tbody\b[^>]*>(?P<rows>.*?)</tbody>").expect("static regex"));
 static LI_ROW_RE: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"(?s)<tr\b[^>]*>(?P<row>.*?)</tr>").unwrap());
+    LazyLock::new(|| Regex::new(r"(?s)<tr\b[^>]*>(?P<row>.*?)</tr>").expect("static regex"));
 static LI_CELL_RE: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"(?s)<td\b[^>]*>(?P<cell>.*?)</td>").unwrap());
+    LazyLock::new(|| Regex::new(r"(?s)<td\b[^>]*>(?P<cell>.*?)</td>").expect("static regex"));
 static LI_LABEL_RE: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r#"(?s)class="c-link__label[^"]*">(?P<label>.*?)</span>"#).unwrap()
+    Regex::new(r#"(?s)class="c-link__label[^"]*">(?P<label>.*?)</span>"#).expect("static regex")
 });
 static LI_MENTION_RE: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r#"(?s)class="c-table__mention[^"]*">(?P<mention>.*?)</span>"#).unwrap()
+    Regex::new(r#"(?s)class="c-table__mention[^"]*">(?P<mention>.*?)</span>"#)
+        .expect("static regex")
 });
 static LI_HREF_DOUBLE_RE: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r#"(?s)href="(?P<url>[^"]*)""#).unwrap());
+    LazyLock::new(|| Regex::new(r#"(?s)href="(?P<url>[^"]*)""#).expect("static regex"));
 static LI_HREF_SINGLE_RE: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"(?s)href='(?P<url>[^']*)'").unwrap());
-static LI_EURO_FUND_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)\bEUROS?\b").unwrap());
+    LazyLock::new(|| Regex::new(r"(?s)href='(?P<url>[^']*)'").expect("static regex"));
+static LI_EURO_FUND_RE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?i)\bEUROS?\b").expect("static regex"));
 
 fn java_length(text: &str) -> usize {
     text.encode_utf16().count()
@@ -1290,7 +1307,7 @@ fn li_symbol(quote_symbol: Option<&str>, isin: Option<&str>, label: &str) -> Str
         prefix.push(ch);
     }
     let digest = hex::encode(Sha256::digest(label.as_bytes()));
-    format!("{}-{}", prefix.trim_end(), &digest[..LI_DIGEST_LENGTH])
+    format!("{}-{digest:.LI_DIGEST_LENGTH$}", prefix.trim_end())
 }
 
 /// Match `(?:/(?!cours/)[^/]*)*/cours/(?P<symbol>[^/]+)/?` against the URL path alone.
@@ -1333,7 +1350,7 @@ fn li_quote_symbol(cell: &str, subject: &str) -> Result<Option<String>, Accounts
     let mut symbols: HashSet<String> = HashSet::new();
     for pat in [&*LI_HREF_DOUBLE_RE, &*LI_HREF_SINGLE_RE] {
         for cap in pat.captures_iter(cell) {
-            let unescaped = html_unescape(cap.name("url").unwrap().as_str());
+            let unescaped = html_unescape(&cap["url"]);
             let path = url_path_of(&unescaped);
             if let Some(sym) = extract_cours_symbol_from_path(&path) {
                 symbols.insert(sym);
@@ -1390,7 +1407,7 @@ pub fn parse_life_insurance(html: &str) -> Result<LineValuedSummary, AccountsFor
             "Assurance-vie page has no valuation or no supports table",
         ));
     };
-    let total_text = clean_text(valuation.name("amount").unwrap().as_str(), 100);
+    let total_text = clean_text(&valuation["amount"], 100);
     let total = total_text
         .as_deref()
         .and_then(|t| parse_amount(&t.replace('€', "")))
@@ -1398,13 +1415,12 @@ pub fn parse_life_insurance(html: &str) -> Result<LineValuedSummary, AccountsFor
             AccountsFormatError::new(FORMAT_CHANGED, "Assurance-vie valuation is unreadable")
         })?;
 
-    let body_html = LI_TBODY_RE
-        .captures(table.name("body").unwrap().as_str())
-        .map(|c| c.name("rows").unwrap().as_str())
-        .unwrap_or("");
+    let body_html = LI_TBODY_RE.captures(&table["body"]).map_or("", |c| {
+        c.name("rows").expect("a group of every match").as_str()
+    });
     let rows: Vec<&str> = LI_ROW_RE
         .captures_iter(body_html)
-        .map(|c| c.name("row").unwrap().as_str())
+        .map(|c| c.name("row").expect("a group of every match").as_str())
         .collect();
 
     let mut positions = Vec::new();
@@ -1413,7 +1429,7 @@ pub fn parse_life_insurance(html: &str) -> Result<LineValuedSummary, AccountsFor
     for row in &rows {
         let cells: Vec<&str> = LI_CELL_RE
             .captures_iter(row)
-            .map(|c| c.name("cell").unwrap().as_str())
+            .map(|c| c.name("cell").expect("a group of every match").as_str())
             .collect();
         if cells.len() < 7 {
             return Err(AccountsFormatError::new(
@@ -1421,17 +1437,16 @@ pub fn parse_life_insurance(html: &str) -> Result<LineValuedSummary, AccountsFor
                 format!("Assurance-vie line has {} cells, expected 8", cells.len()),
             ));
         }
-        let label_source = LI_LABEL_RE
-            .captures(cells[0])
-            .map(|c| c.name("label").unwrap().as_str())
-            .unwrap_or(cells[0]);
+        let label_source = LI_LABEL_RE.captures(cells[0]).map_or(cells[0], |c| {
+            c.name("label").expect("a group of every match").as_str()
+        });
         let full_label =
             clean_text(label_source, label_source.chars().count()).ok_or_else(|| {
                 AccountsFormatError::new(FORMAT_CHANGED, "Assurance-vie line has no label")
             })?;
         let isin = LI_MENTION_RE
             .captures(cells[0])
-            .and_then(|c| clean_text(c.name("mention").unwrap().as_str(), 20))
+            .and_then(|c| clean_text(&c["mention"], 20))
             .filter(|m| ISIN_RE.is_match(m));
         let symbol = li_quote_symbol(cells[0], "Assurance-vie")?;
         let value = li_amount(cells[5], "amount", true, "Assurance-vie")?.expect("amount");
@@ -1500,8 +1515,9 @@ static PER_SOLDE_RE: LazyLock<Regex> = LazyLock::new(|| {
         .expect("per solde regex")
 });
 static PER_HEADER_RE: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"(?s)<th\b[^>]*>(?P<head>.*?)</th>").unwrap());
-static PER_TOTAL_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^\s*TOTAL\s*:?\s*$").unwrap());
+    LazyLock::new(|| Regex::new(r"(?s)<th\b[^>]*>(?P<head>.*?)</th>").expect("static regex"));
+static PER_TOTAL_RE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"^\s*TOTAL\s*:?\s*$").expect("static regex"));
 
 const PER_HEADER: [&str; PER_CELLS] = ["VALEUR", "QUANTIT", "PX", "COURS", "+/-", "+/-", "MONTANT"];
 
@@ -1514,7 +1530,7 @@ fn per_compartment(table: &str) -> bool {
     let heads: Vec<String> = PER_HEADER_RE
         .captures_iter(table)
         .map(|cap| {
-            let text = clean_text(cap.name("head").unwrap().as_str(), 40).unwrap_or_default();
+            let text = clean_text(&cap["head"], 40).unwrap_or_default();
             deaccent(&text).trim().to_owned()
         })
         .collect();
@@ -1545,12 +1561,11 @@ fn per_merge(
     unique_seq: &mut usize,
     line: PositionPayload,
 ) -> Result<(), AccountsFormatError> {
-    let key = match &line.isin {
-        Some(isin) => PerKey::Isin(isin.clone()),
-        None => {
-            *unique_seq += 1;
-            PerKey::Unique(*unique_seq)
-        }
+    let key = if let Some(isin) = &line.isin {
+        PerKey::Isin(isin.clone())
+    } else {
+        *unique_seq += 1;
+        PerKey::Unique(*unique_seq)
     };
     let Some(held) = merged.get_mut(&key) else {
         order.push(key.clone());
@@ -1601,7 +1616,7 @@ pub fn parse_per(html: &str) -> Result<LineValuedSummary, AccountsFormatError> {
     let plain = plain_text(html);
     let soldes: HashSet<Option<Decimal>> = PER_SOLDE_RE
         .captures_iter(&plain)
-        .map(|cap| parse_amount(cap.name("amount").unwrap().as_str()))
+        .map(|cap| parse_amount(&cap["amount"]))
         .collect();
     let solde = if soldes.len() == 1 {
         soldes.into_iter().next().flatten()
@@ -1614,7 +1629,7 @@ pub fn parse_per(html: &str) -> Result<LineValuedSummary, AccountsFormatError> {
 
     let tables: Vec<&str> = LI_TABLE_RE
         .captures_iter(html)
-        .map(|c| c.name("body").unwrap().as_str())
+        .map(|c| c.name("body").expect("a group of every match").as_str())
         .filter(|body| per_compartment(body))
         .collect();
     if tables.is_empty() {
@@ -1642,8 +1657,8 @@ pub fn parse_per(html: &str) -> Result<LineValuedSummary, AccountsFormatError> {
 
         for row_cap in LI_ROW_RE.captures_iter(table) {
             let cells: Vec<&str> = LI_CELL_RE
-                .captures_iter(row_cap.name("row").unwrap().as_str())
-                .map(|c| c.name("cell").unwrap().as_str())
+                .captures_iter(&row_cap["row"])
+                .map(|c| c.name("cell").expect("a group of every match").as_str())
                 .collect();
             if cells.is_empty() {
                 continue;
@@ -1683,15 +1698,14 @@ pub fn parse_per(html: &str) -> Result<LineValuedSummary, AccountsFormatError> {
                 continue;
             }
 
-            let label_source = LI_LABEL_RE
-                .captures(cells[0])
-                .map(|c| c.name("label").unwrap().as_str())
-                .unwrap_or(cells[0]);
+            let label_source = LI_LABEL_RE.captures(cells[0]).map_or(cells[0], |c| {
+                c.name("label").expect("a group of every match").as_str()
+            });
             let full_label = clean_text(label_source, label_source.chars().count())
                 .ok_or_else(|| AccountsFormatError::new(FORMAT_CHANGED, "PER line has no label"))?;
             let isin = LI_MENTION_RE
                 .captures(cells[0])
-                .and_then(|c| clean_text(c.name("mention").unwrap().as_str(), 20))
+                .and_then(|c| clean_text(&c["mention"], 20))
                 .filter(|m| ISIN_RE.is_match(m));
             let quantity = per_amount(cells[1], "quantity", false)?;
             let buying = per_amount(cells[2], "buying price", false)?;

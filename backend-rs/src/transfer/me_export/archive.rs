@@ -38,7 +38,7 @@ impl Write for Pending {
     fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
         self.0
             .lock()
-            .unwrap_or_else(|e| e.into_inner())
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .extend_from_slice(buf);
         Ok(buf.len())
     }
@@ -64,7 +64,13 @@ impl Archive {
     /// Hands what the ZIP holds so far to the response; the bounded channel is the
     /// back-pressure that keeps a slow download from buffering the whole export.
     async fn flush(&mut self) -> Result<(), ExportError> {
-        let chunk = std::mem::take(&mut *self.pending.0.lock().unwrap_or_else(|e| e.into_inner()));
+        let chunk = std::mem::take(
+            &mut *self
+                .pending
+                .0
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner),
+        );
         if chunk.is_empty() {
             return Ok(());
         }
@@ -86,13 +92,15 @@ pub(super) fn spawn(
     let pending = Pending::default();
     let local = exported_at.with_timezone(&Local);
     let mut options = SimpleFileOptions::default().compression_method(CompressionMethod::Deflated);
+    // Each is under 60. A date the ZIP format cannot hold leaves the entries undated.
+    let part = |value: u32| u8::try_from(value).unwrap_or_default();
     if let Ok(time) = zip::DateTime::from_date_and_time(
         u16::try_from(local.year()).unwrap_or(1980),
-        local.month() as u8,
-        local.day() as u8,
-        local.hour() as u8,
-        local.minute() as u8,
-        local.second() as u8,
+        part(local.month()),
+        part(local.day()),
+        part(local.hour()),
+        part(local.minute()),
+        part(local.second()),
     ) {
         options = options.last_modified_time(time);
     }

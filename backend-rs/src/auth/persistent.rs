@@ -83,11 +83,11 @@ fn constant_time_eq(a: &str, b: &str) -> bool {
 
 /// (series, token) from a cookie value; None when malformed.
 pub fn parse_cookie(value: &str) -> Option<(Uuid, &str)> {
-    let idx = value.find(':')?;
-    if idx == 0 || idx == value.len() - 1 {
+    let (series, token) = value.split_once(':')?;
+    if token.is_empty() {
         return None;
     }
-    Some((Uuid::parse_str(&value[..idx]).ok()?, &value[idx + 1..]))
+    Some((Uuid::parse_str(series).ok()?, token))
 }
 
 pub fn series_from_cookie(value: &str) -> Option<Uuid> {
@@ -100,11 +100,7 @@ pub fn ip_prefix(remote: &str) -> Option<String> {
         return None;
     }
     if remote.contains('.') {
-        let dots: Vec<usize> = remote.match_indices('.').map(|(i, _)| i).take(3).collect();
-        return Some(match dots.get(2) {
-            Some(third) => remote[..=*third].to_owned(),
-            None => remote.to_owned(),
-        });
+        return Some(remote.split_inclusive('.').take(3).collect());
     }
     let mut out = String::new();
     let mut kept = 0;

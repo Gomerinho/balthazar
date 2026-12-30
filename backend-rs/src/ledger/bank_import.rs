@@ -392,11 +392,9 @@ fn select_against(
 fn re_describes(a: &str, b: &str) -> bool {
     let (short, long) = if a.len() <= b.len() { (a, b) } else { (b, a) };
     !short.is_empty()
-        && long.starts_with(short)
-        && long[short.len()..]
-            .chars()
-            .next()
-            .is_none_or(|c| !c.is_alphanumeric())
+        && long
+            .strip_prefix(short)
+            .is_some_and(|rest| !rest.starts_with(char::is_alphanumeric))
 }
 
 fn consume_next(candidates: Option<&mut VecDeque<usize>>, consumed: &[bool]) -> Option<usize> {
@@ -492,13 +490,9 @@ fn dedup_key_for(data: &TransactionData, currency: &str) -> String {
     let canonical = format!(
         "{}|{}|{}|{}",
         data.date
-            .map(|d| d.to_string())
-            .unwrap_or_else(|| "null".to_owned()),
-        data.amount.map(canonical_amount).unwrap_or_default(),
-        data.description
-            .as_deref()
-            .map(java_trim)
-            .unwrap_or_default(),
+            .map_or_else(|| "null".to_owned(), |d| d.to_string()),
+        data.amount.map_or_default(canonical_amount),
+        data.description.as_deref().map_or_default(java_trim),
         currency
     );
     format!("{FINGERPRINT_PREFIX}{}", sha256_hex(&canonical))

@@ -1314,7 +1314,7 @@ const fn compute_seed_fingerprint() -> i32 {
         h = fnv1a_bytes(h, kind.as_bytes());
         i += 1;
     }
-    let fp = (h & 0x7fff_ffff) as i32;
+    let fp = (h & 0x7fff_ffff).cast_signed();
     if fp == 0 { 1 } else { fp }
 }
 

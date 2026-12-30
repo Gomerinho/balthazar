@@ -18,11 +18,9 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 use url::Url;
 
-use super::common::{
-    MAX_RESPONSE_BYTES, MemoryCookieJar, PendingStore, build_http_client, normalize_base_url,
-    read_capped_bytes,
-};
+use super::common::{MemoryCookieJar, PendingStore, build_http_client, normalize_base_url};
 use super::{NativeSidecar, NativeSidecarError};
+use crate::http::body::{MAX_RESPONSE_BYTES, read_capped_bytes};
 
 pub const DEFAULT_BASE_URL: &str = "https://trader.degiro.nl";
 
@@ -61,9 +59,8 @@ impl NativeDegiro {
         }
     }
 
-    fn new_client(
-        &self,
-    ) -> Result<(reqwest::Client, std::sync::Arc<MemoryCookieJar>), NativeSidecarError> {
+    fn new_client() -> Result<(reqwest::Client, std::sync::Arc<MemoryCookieJar>), NativeSidecarError>
+    {
         let jar = MemoryCookieJar::new();
         let client = build_http_client(
             jar.clone(),
@@ -247,21 +244,18 @@ impl NativeDegiro {
             .get("cashFunds")
             .and_then(|v| v.get("value"))
             .and_then(Value::as_array)
-            .map(Vec::as_slice)
-            .unwrap_or(&[]);
+            .map_or_default(Vec::as_slice);
         let portfolio_rows = data
             .get("portfolio")
             .and_then(|v| v.get("value"))
             .and_then(Value::as_array)
-            .map(Vec::as_slice)
-            .unwrap_or(&[]);
+            .map_or_default(Vec::as_slice);
 
         let cash_balances = parse_cash_balances(cash_rows);
         let cash_eur = cash_balances
             .iter()
             .find(|b| b.currency == "EUR")
-            .map(|b| b.amount)
-            .unwrap_or(Decimal::ZERO);
+            .map_or(Decimal::ZERO, |b| b.amount);
         let raw_positions = parse_raw_positions(portfolio_rows);
         let product_ids: Vec<String> = raw_positions
             .iter()
@@ -350,7 +344,7 @@ impl NativeDegiro {
         self.pending.expire().await;
         tracing::info!("DEGIRO auth initiate");
 
-        let (client, jar) = self.new_client()?;
+        let (client, jar) = Self::new_client()?;
         let outcome = self
             .login(&client, &jar, &req.username, &req.password, None)
             .await?;
@@ -402,7 +396,7 @@ impl NativeDegiro {
         };
 
         tracing::info!("DEGIRO TOTP complete");
-        let (client, jar) = self.new_client()?;
+        let (client, jar) = Self::new_client()?;
         let outcome = self
             .login(
                 &client,
@@ -450,7 +444,7 @@ impl NativeDegiro {
             .and_then(parse_int_account)
             .ok_or_else(bad_blob)?;
 
-        let (client, jar) = self.new_client()?;
+        let (client, jar) = Self::new_client()?;
         let host = self.base_url.host_str().unwrap_or("trader.degiro.nl");
         jar.set("JSESSIONID", session_id, host, "/");
         let portfolio = self
@@ -570,7 +564,6 @@ fn sanitize_string(value: Option<&Value>) -> Option<String> {
 fn parse_decimal_opt(value: Option<&Value>) -> Option<Decimal> {
     let val = value?;
     match val {
-        Value::Null => None,
         Value::Number(n) => {
             let s = n.to_string();
             s.parse::<Decimal>()
@@ -661,7 +654,6 @@ pub fn is_real_product_id(product_id: Option<&Value>) -> bool {
         return false;
     };
     let s = match val {
-        Value::Null => return false,
         Value::String(s) => s.trim().to_owned(),
         Value::Number(n) => n.to_string(),
         _ => return false,

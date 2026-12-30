@@ -773,7 +773,7 @@ where
         Err(e) => return Err(e),
     };
     if let Err(e) = write_and_sync(file, encoded.as_bytes(), enforce_mode) {
-        let _ = std::fs::remove_file(path);
+        drop(std::fs::remove_file(path));
         return Err(e);
     }
     Ok(true)

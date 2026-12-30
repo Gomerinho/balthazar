@@ -113,7 +113,7 @@ fn sse_stream(
                 ticker.tick().await;
                 loop {
                     tokio::select! {
-                        _ = tx.closed() => break,
+                        () = tx.closed() => break,
                         msg = rx.recv() => {
                             let Some(data) = msg else { break; };
                             if tx.send(Ok(Event::default().event("message").data(data))).await.is_err() {
@@ -131,7 +131,7 @@ fn sse_stream(
             }
             None => loop {
                 tokio::select! {
-                    _ = tx.closed() => break,
+                    () = tx.closed() => break,
                     msg = rx.recv() => {
                         let Some(data) = msg else { break; };
                         if tx
@@ -154,7 +154,7 @@ fn async_stream<F, Fut>(
 ) -> impl Stream<Item = Result<Event, Infallible>> + Send + 'static
 where
     F: FnOnce(mpsc::Sender<Result<Event, Infallible>>) -> Fut + Send + 'static,
-    Fut: std::future::Future<Output = ()> + Send + 'static,
+    Fut: Future<Output = ()> + Send + 'static,
 {
     let (tx, rx) = mpsc::channel(64);
     tokio::spawn(async move {

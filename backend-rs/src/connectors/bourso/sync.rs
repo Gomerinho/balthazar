@@ -989,9 +989,11 @@ fn is_verified_iban(iban: Option<&str>) -> bool {
     if !IBAN_SHAPE.is_match(&normalized) {
         return false;
     }
-    let rearranged = format!("{}{}", &normalized[4..], &normalized[..4]);
+    let Some((country_and_key, account)) = normalized.split_at_checked(4) else {
+        return false;
+    };
     let mut remainder: u32 = 0;
-    for c in rearranged.bytes() {
+    for c in account.bytes().chain(country_and_key.bytes()) {
         remainder = if c.is_ascii_digit() {
             (remainder * 10 + u32::from(c - b'0')) % 97
         } else {
@@ -1139,26 +1141,23 @@ async fn upsert_account(
         .collect();
     holdings::replace_all(&mut *conn, account.id, &drafts, now).await?;
     let today = state.clock.today();
-    match data.invested_amount_eur {
-        Some(invested) => {
-            snapshots::upsert(
-                &mut *conn,
-                account.id,
-                data.balance_eur,
-                invested,
-                today,
-                now,
-            )
-            .await?;
-        }
-        None => {
-            let ctx = SnapshotContext {
-                prices: &*state.ledger.prices,
-                today,
-                now,
-            };
-            valuation::upsert_snapshot(&mut *conn, &ctx, &account, data.balance_eur, today).await?;
-        }
+    if let Some(invested) = data.invested_amount_eur {
+        snapshots::upsert(
+            &mut *conn,
+            account.id,
+            data.balance_eur,
+            invested,
+            today,
+            now,
+        )
+        .await?;
+    } else {
+        let ctx = SnapshotContext {
+            prices: &*state.ledger.prices,
+            today,
+            now,
+        };
+        valuation::upsert_snapshot(&mut *conn, &ctx, &account, data.balance_eur, today).await?;
     }
     Ok(())
 }

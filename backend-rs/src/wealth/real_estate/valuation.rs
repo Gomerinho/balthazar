@@ -424,10 +424,7 @@ pub async fn estimate(
         ));
     }
     let metadata = load_metadata(&state.db, account_id).await?.ok_or_else(|| {
-        AppError::status(
-            axum::http::StatusCode::CONFLICT,
-            "Property has no metadata yet",
-        )
+        AppError::status(http::StatusCode::CONFLICT, "Property has no metadata yet")
     })?;
     estimate_for(state, &account, metadata).await
 }
@@ -532,7 +529,7 @@ async fn estimate_for(
 
     let input = to_input(&metadata, kind);
     let cerema = state.market.cerema();
-    if !cerema.supports(&input) {
+    if !crate::market::cerema::CeremaDv3f::supports(&input) {
         return finish_failed(
             state,
             account,
@@ -604,7 +601,7 @@ async fn estimate_for(
     let high_scaled = high.map(scale2);
 
     let detail = method_detail_json(&raw, &adjusted, reindex_ratio);
-    let provider_name = cerema.provider_name();
+    let provider_name = crate::market::cerema::PROVIDER_NAME;
     let now = state.clock.now();
     let prices = &*state.ledger.prices;
     // Whatever the mode: it is read again below, and may have become ESTIMATED meanwhile.

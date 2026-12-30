@@ -3,8 +3,6 @@
 
 mod guards;
 
-use std::sync::Arc;
-
 use axum::Router;
 use axum::middleware::{from_fn, from_fn_with_state};
 use tower_http::compression::predicate::{Predicate, SizeAbove};
@@ -40,7 +38,7 @@ pub fn build(routes: Routes, state: AppState) -> Router {
     let (router, permits) = routes.into_parts();
     let security = SecurityState {
         app: state.clone(),
-        permits: Arc::new(permits),
+        permits: permits.into(),
     };
     router
         .method_not_allowed_fallback(http::method_not_allowed)

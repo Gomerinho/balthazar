@@ -30,8 +30,7 @@ pub fn property_points(
 ) -> BTreeMap<NaiveDate, Decimal> {
     purchase_date
         .filter(|_| purchase_price > Decimal::ZERO)
-        .map(|date| BTreeMap::from([(date, purchase_price)]))
-        .unwrap_or_default()
+        .map_or_default(|date| BTreeMap::from([(date, purchase_price)]))
 }
 
 /// The native amounts to carry back for a loan: the borrowed amount on its start date, then the
@@ -86,16 +85,14 @@ pub async fn refresh(
             .bind(account.id)
             .fetch_optional(&mut *conn)
             .await?;
-            row.map(|(date, price)| property_points(date, price))
-                .unwrap_or_default()
+            row.map_or_default(|(date, price)| property_points(date, price))
         }
         AccountType::Loan if financed_property_is_undated(conn, account.id).await? => {
             BTreeMap::new()
         }
         AccountType::Loan => liabilities::debt_of_account(&mut *conn, account.id)
             .await?
-            .map(|debt| loan_points(&debt, today))
-            .unwrap_or_default(),
+            .map_or_default(|debt| loan_points(&debt, today)),
         _ => return Ok(0),
     };
     rewrite(conn, prices, account.id, &currency, &points, today, now).await
@@ -202,19 +199,16 @@ async fn rewrite(
     let due: Vec<(NaiveDate, Decimal)> = points.range(..bound).map(|(d, a)| (*d, *a)).collect();
     let rate = if due.is_empty() {
         Decimal::ONE
+    } else if let Some(rate) = rate_to_eur(prices, currency).await {
+        rate
     } else {
-        match rate_to_eur(prices, currency).await {
-            Some(rate) => rate,
-            None => {
-                // The stored ones may come from an older date, schedule or currency.
-                tracing::warn!(
-                    "No EUR rate for account {account_id} ({currency}) -- its days before it was \
-                     added are not drawn"
-                );
-                forget(conn, account_id).await?;
-                return Ok(0);
-            }
-        }
+        // The stored ones may come from an older date, schedule or currency.
+        tracing::warn!(
+            "No EUR rate for account {account_id} ({currency}) -- its days before it was \
+             added are not drawn"
+        );
+        forget(conn, account_id).await?;
+        return Ok(0);
     };
     // To the column's scale, so both engines store the same figure. Terms that never repay can grow
     // past the column: nothing is drawn, and what was being saved still is.

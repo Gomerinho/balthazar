@@ -1,6 +1,7 @@
 //! The HTTP pieces that know nothing of who calls: the route registry type, JSON, the client
 //! address, rate limits, response headers, compression and the SPA fallback.
 
+pub mod body;
 pub mod client_ip;
 pub mod json;
 pub mod params;
@@ -9,6 +10,7 @@ pub mod routes;
 pub mod spa;
 
 use std::panic::AssertUnwindSafe;
+use std::time::Duration;
 
 use axum::extract::{Request, State};
 use axum::http::{HeaderMap, HeaderValue, Method, StatusCode, header};
@@ -20,7 +22,10 @@ use crate::AppState;
 use crate::error::{PendingProblem, Problem};
 use client_ip::RequestOrigin;
 use futures::FutureExt;
+use reqwest::redirect::Policy;
 
+/// What reqwest follows by default.
+const MAX_REDIRECTS: usize = 10;
 const BACKEND_PREFIXES: &[&str] = &[
     "/api",
     "/oauth2",
@@ -40,11 +45,40 @@ const COMPRESSIBLE: &[&str] = &[
     "image/svg+xml",
 ];
 
-/// What every outbound client starts from: the app's name, and a bound on connecting.
-pub fn http_client_builder() -> reqwest::ClientBuilder {
-    reqwest::Client::builder()
-        .user_agent(concat!("picsou/", env!("CARGO_PKG_VERSION")))
-        .connect_timeout(std::time::Duration::from_secs(10))
+pub const APP_USER_AGENT: &str = concat!("picsou/", env!("CARGO_PKG_VERSION"));
+pub const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
+
+/// What every outbound client starts from. It follows no redirect, which could hand a login to
+/// another host. `total` bounds a whole request, its body included; `None` is for a client whose
+/// requests each set their own, or stay open (a WebSocket).
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the one place that starts a client, for the timeout and the redirects to be chosen"
+)]
+pub fn http_client_builder(total: Option<Duration>) -> reqwest::ClientBuilder {
+    let builder = reqwest::Client::builder().redirect(Policy::none());
+    match total {
+        Some(total) => builder.timeout(total),
+        None => builder,
+    }
+}
+
+/// Follows a redirect within the scheme, host and port first asked, and fails on any other: a 307
+/// sends the body again, a password included.
+pub fn same_origin_redirects() -> Policy {
+    Policy::custom(|attempt| {
+        let same = attempt
+            .previous()
+            .first()
+            .is_some_and(|first| first.origin() == attempt.url().origin());
+        if !same {
+            attempt.error("redirected to another host")
+        } else if attempt.previous().len() > MAX_REDIRECTS {
+            attempt.error("too many redirects")
+        } else {
+            attempt.follow()
+        }
+    })
 }
 
 /// SpaPaths.isBackend: the URL space the SPA never answers.

@@ -190,7 +190,7 @@ pub fn plan(
     let total_months = planned_months.min(MAX_MONTHS);
     let monthly_rate = divide64(rate(terms.annual_rate), TWELVE);
     let elapsed = months_between(terms.lent_at, as_of);
-    let paid_months = elapsed.min(i64::from(total_months)).max(0) as u32;
+    let paid_months = u32::try_from(elapsed.min(i64::from(total_months))).unwrap_or(0);
 
     let scheduled = if monthly_rate.is_zero() {
         principal - monthly * Decimal::from(paid_months)
@@ -215,12 +215,12 @@ pub fn plan(
             0,
             CEILING,
         );
-        // BigDecimal.intValue keeps the low 32 bits.
-        behind.mantissa() as i32
+        // A count that does not fit is left out: its low 32 bits would read as another count.
+        i32::try_from(behind.mantissa()).ok()
     });
     Ok(Some(Plan {
         scheduled_remaining: scheduled,
-        installments_behind,
+        installments_behind: installments_behind.flatten(),
         planned_interest: scale(planned_interest),
     }))
 }

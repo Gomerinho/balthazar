@@ -317,7 +317,7 @@ impl Credentials {
     /// credentials are never sent to a site they were not typed for.
     fn parse(plain: &str) -> Option<Self> {
         let node: Value = serde_json::from_str(plain).ok()?;
-        let text = |key: &str| node.get(key).map(as_text).unwrap_or_default();
+        let text = |key: &str| node.get(key).map_or_default(as_text);
         let (login, password) = (text("login"), text("password"));
         let site = Site::parse(stored_bank(&node).as_deref())?;
         (!login.trim().is_empty() && !password.trim().is_empty()).then_some(Self {
@@ -546,12 +546,11 @@ async fn previous_plain_state(state: &AppState, member_id: i64, site: Site) -> O
         .ok()
         .flatten()
         .filter(|stored| Site::of_session(state, stored) == Some(site))?;
-    match state.crypto.decrypt(&stored.session_state) {
-        Ok(plain) => Some(plain),
-        Err(_) => {
-            tracing::info!("Could not reuse the previous CIC session (member={member_id})");
-            None
-        }
+    if let Ok(plain) = state.crypto.decrypt(&stored.session_state) {
+        Some(plain)
+    } else {
+        tracing::info!("Could not reuse the previous CIC session (member={member_id})");
+        None
     }
 }
 
@@ -665,7 +664,7 @@ async fn fetch_accounts(state: &AppState, plain_state: &str, site: Site) -> JobR
         let accounts = listed
             .into_iter()
             .collect::<Option<Vec<_>>>()
-            .ok_or_else(|| client.coded(SidecarErrorCode::UpstreamUnavailable, FETCH_MESSAGE))?;
+            .ok_or_else(|| SyncError::new(SidecarErrorCode::UpstreamUnavailable, FETCH_MESSAGE))?;
         return Ok(Listing {
             accounts,
             categories_read: None,
@@ -676,7 +675,7 @@ async fn fetch_accounts(state: &AppState, plain_state: &str, site: Site) -> JobR
     }
     let value: Value = client
         .decode(FETCH_MESSAGE, &response)?
-        .ok_or_else(|| client.coded(SidecarErrorCode::UpstreamUnavailable, FETCH_MESSAGE))?;
+        .ok_or_else(|| SyncError::new(SidecarErrorCode::UpstreamUnavailable, FETCH_MESSAGE))?;
     let (accounts, categories_read) = match value {
         Value::Array(_) => (value, None),
         Value::Object(mut fields) => {
@@ -690,12 +689,10 @@ async fn fetch_accounts(state: &AppState, plain_state: &str, site: Site) -> JobR
     };
     if accounts.as_array().is_none_or(Vec::is_empty) {
         // Nothing back means the read fell short, not an empty portfolio.
-        return Err(client
-            .coded(SidecarErrorCode::PortfolioIncomplete, NO_ACCOUNT)
-            .into());
+        return Err(SyncError::new(SidecarErrorCode::PortfolioIncomplete, NO_ACCOUNT).into());
     }
     let parsed: Vec<Option<AccountData>> = serde_json::from_value(accounts).map_err(|_| {
-        client.coded(
+        SyncError::new(
             SidecarErrorCode::InvalidData,
             "CIC returned unreadable accounts",
         )

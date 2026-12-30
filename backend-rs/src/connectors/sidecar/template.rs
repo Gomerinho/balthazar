@@ -610,7 +610,7 @@ impl<S: SyncStrategy> SyncTemplate<S> {
                         SidecarSyncStatus::Queued,
                         SidecarErrorCode::InternalError,
                     )
-                    .await
+                    .await;
             });
             return Err(error(
                 SidecarErrorCode::InternalError,
@@ -659,7 +659,7 @@ impl<S: SyncStrategy> SyncTemplate<S> {
                 // ledger would draw permanently wrong days. Fortuneo is left to its own
                 // after_commit pass, which scopes to complete ledgers. A failure never fails
                 // the import.
-                if self.bank != crate::ledger::sidecar::SidecarBank::Fortuneo
+                if self.bank != SidecarBank::Fortuneo
                     && crate::ledger::providers::COMPLETE_LEDGER_PREFIXES
                         .contains(&self.bank.id_prefix())
                     && let Err(e) = crate::ledger::reconstruct::reconstruct_provider_accounts(

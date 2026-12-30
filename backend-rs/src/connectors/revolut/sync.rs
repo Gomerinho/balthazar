@@ -442,8 +442,7 @@ pub async fn confirm_sync(
             let forms = data
                 .external_id
                 .as_deref()
-                .map(external_id_forms)
-                .unwrap_or_default();
+                .map_or_default(external_id_forms);
             accounts::restore_soft_deleted_revolut_account(
                 &mut tx,
                 member_id,
@@ -570,29 +569,26 @@ async fn mark_session_synced(
     member_id: i64,
 ) -> AppResult<()> {
     let now = state.clock.now();
-    match find_session(&mut *conn, member_id).await? {
-        Some(session) => {
-            crate::db::query(crate::db::sql_any_member!(
-                "UPDATE revolut_session SET last_synced_at = ?2, updated_at = ?2 WHERE id = ?1"
-            ))
-            .bind(session.id)
-            .bind(now)
-            .execute(&mut *conn)
-            .await?;
+    if let Some(session) = find_session(&mut *conn, member_id).await? {
+        crate::db::query(crate::db::sql_any_member!(
+            "UPDATE revolut_session SET last_synced_at = ?2, updated_at = ?2 WHERE id = ?1"
+        ))
+        .bind(session.id)
+        .bind(now)
+        .execute(&mut *conn)
+        .await?;
+    } else {
+        if members::find_by_id(&mut *conn, member_id).await?.is_none() {
+            return Err(AppError::NotFound("Family member not found".to_owned()));
         }
-        None => {
-            if members::find_by_id(&mut *conn, member_id).await?.is_none() {
-                return Err(AppError::NotFound("Family member not found".to_owned()));
-            }
-            crate::db::query(crate::db::sql!(
-                "INSERT INTO revolut_session (member_id, last_synced_at, created_at, updated_at) \
-                 VALUES (?1, ?2, ?2, ?2)"
-            ))
-            .bind(member_id)
-            .bind(now)
-            .execute(&mut *conn)
-            .await?;
-        }
+        crate::db::query(crate::db::sql!(
+            "INSERT INTO revolut_session (member_id, last_synced_at, created_at, updated_at) \
+             VALUES (?1, ?2, ?2, ?2)"
+        ))
+        .bind(member_id)
+        .bind(now)
+        .execute(&mut *conn)
+        .await?;
     }
     Ok(())
 }
@@ -846,29 +842,26 @@ async fn ensure_session_row(
     member_id: i64,
 ) -> AppResult<()> {
     let now = state.clock.now();
-    match find_session(&mut *conn, member_id).await? {
-        Some(session) => {
-            crate::db::query(crate::db::sql_any_member!(
-                "UPDATE revolut_session SET updated_at = ?2 WHERE id = ?1"
-            ))
-            .bind(session.id)
-            .bind(now)
-            .execute(&mut *conn)
-            .await?;
+    if let Some(session) = find_session(&mut *conn, member_id).await? {
+        crate::db::query(crate::db::sql_any_member!(
+            "UPDATE revolut_session SET updated_at = ?2 WHERE id = ?1"
+        ))
+        .bind(session.id)
+        .bind(now)
+        .execute(&mut *conn)
+        .await?;
+    } else {
+        if members::find_by_id(&mut *conn, member_id).await?.is_none() {
+            return Err(AppError::NotFound("Family member not found".to_owned()));
         }
-        None => {
-            if members::find_by_id(&mut *conn, member_id).await?.is_none() {
-                return Err(AppError::NotFound("Family member not found".to_owned()));
-            }
-            crate::db::query(crate::db::sql!(
-                "INSERT INTO revolut_session (member_id, last_synced_at, created_at, updated_at) \
-                 VALUES (?1, NULL, ?2, ?2)"
-            ))
-            .bind(member_id)
-            .bind(now)
-            .execute(&mut *conn)
-            .await?;
-        }
+        crate::db::query(crate::db::sql!(
+            "INSERT INTO revolut_session (member_id, last_synced_at, created_at, updated_at) \
+             VALUES (?1, NULL, ?2, ?2)"
+        ))
+        .bind(member_id)
+        .bind(now)
+        .execute(&mut *conn)
+        .await?;
     }
     Ok(())
 }
@@ -980,9 +973,10 @@ async fn cancel_bridge_webview(state: &AppState, process_id: &str) {
     }
     let http = SidecarHttp::new(state, SERVICE, PROVIDER);
     let path = format!("/remote/cancel/{process_id}");
-    let _ = http
-        .send::<Value>(Method::POST, &path, Some(&json!({})), WEBVIEW_TIMEOUT)
-        .await;
+    drop(
+        http.send::<Value>(Method::POST, &path, Some(&json!({})), WEBVIEW_TIMEOUT)
+            .await,
+    );
 }
 
 pub async fn poll_webview_status(
@@ -1178,9 +1172,10 @@ pub async fn disconnect(state: &AppState, member_id: i64) -> AppResult<()> {
     if !state.connectors.base_url(SERVICE).is_empty() {
         let http = SidecarHttp::new(state, SERVICE, PROVIDER);
         let path = format!("/session/{member_id}");
-        let _ = http
-            .send::<Value>(Method::DELETE, &path, None, Duration::from_secs(5))
-            .await;
+        drop(
+            http.send::<Value>(Method::DELETE, &path, None, Duration::from_secs(5))
+                .await,
+        );
     }
     forget_remote_profile(state, member_id).await;
     tracing::info!("Revolut session cleared for member {member_id}");

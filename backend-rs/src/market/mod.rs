@@ -122,9 +122,8 @@ impl Market {
         let instrument_logos = Arc::new(InstrumentLogos::new(
             db.clone(),
             clock.clone(),
-            reqwest::Client::builder()
-                .redirect(reqwest::redirect::Policy::none())
-                .connect_timeout(std::time::Duration::from_secs(10))
+            crate::http::http_client_builder(None)
+                .connect_timeout(crate::http::CONNECT_TIMEOUT)
                 .build()
                 .expect("the TLS backend the shared client already started"),
             &config.yahoo_quote_page_base_url,

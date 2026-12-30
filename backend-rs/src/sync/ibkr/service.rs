@@ -145,17 +145,16 @@ pub async fn resync_reporting(state: &AppState, member_id: i64) -> SourceSyncRes
     match outcome {
         Ok(false) => result(SyncStatus::SkippedNotConnected, "No connection"),
         Ok(true) => result(SyncStatus::Synced, ""),
-        Err(error) => match sync_error_message(&error) {
-            Some((code, message)) => {
+        Err(error) => {
+            if let Some((code, message)) = sync_error_message(&error) {
                 SourceSyncResult::from_sync_exception(SOURCE, code, Some(message))
-            }
-            None => {
+            } else {
                 tracing::error!(
                     "IBKR scheduled sync failed unexpectedly for member {member_id}: {error}"
                 );
                 result(SyncStatus::Failed, "Unexpected sync error")
             }
-        },
+        }
     }
 }
 
@@ -592,7 +591,7 @@ async fn import_trade_history(
                                 "IBKR: {undrawn} past day(s) of account {} could not be drawn \
                                  again with their cash and keep their balance",
                                 masked_account(&covered.ibkr_id)
-                            )
+                            );
                         }
                         reconstruct::Redrawn::Drawn { .. } => {}
                     }
@@ -715,31 +714,28 @@ async fn upsert_account(
         (cash, _) => cash,
     };
 
-    let mut account = match existing {
-        Some(mut account) => {
-            account.last_synced_at = Some(now);
-            // The statement's cash, or none when the query has no Cash Report section.
-            account.cash_balance = cash;
-            accounts::update(&mut *conn, &account, now).await?
-        }
-        None => {
-            members::find_by_id(&mut *conn, member_id)
-                .await?
-                .ok_or_else(member_not_found)?;
-            let mut draft = NewAccount::new(
-                member_id,
-                format!("IBKR {}", data.account_id),
-                AccountType::CompteTitres,
-            );
-            draft.provider = Some("Interactive Brokers".to_owned());
-            draft.current_balance = Decimal::ZERO;
-            draft.cash_balance = cash;
-            draft.last_synced_at = Some(now);
-            draft.external_account_id = Some(external_id);
-            draft.is_manual = false;
-            draft.color = "#d81222".to_owned();
-            accounts::insert(&mut *conn, &draft, now).await?
-        }
+    let mut account = if let Some(mut account) = existing {
+        account.last_synced_at = Some(now);
+        // The statement's cash, or none when the query has no Cash Report section.
+        account.cash_balance = cash;
+        accounts::update(&mut *conn, &account, now).await?
+    } else {
+        members::find_by_id(&mut *conn, member_id)
+            .await?
+            .ok_or_else(member_not_found)?;
+        let mut draft = NewAccount::new(
+            member_id,
+            format!("IBKR {}", data.account_id),
+            AccountType::CompteTitres,
+        );
+        draft.provider = Some("Interactive Brokers".to_owned());
+        draft.current_balance = Decimal::ZERO;
+        draft.cash_balance = cash;
+        draft.last_synced_at = Some(now);
+        draft.external_account_id = Some(external_id);
+        draft.is_manual = false;
+        draft.color = "#d81222".to_owned();
+        accounts::insert(&mut *conn, &draft, now).await?
     };
 
     // The statement is the full current picture.
@@ -1047,7 +1043,7 @@ async fn fetch_trade_history(
     // fetch of their own: one IBKR refuses (an old window) does not stop the last days; the
     // attempt is recorded, and asked again once later days of cash are stored.
     let usual_from = incremental.unwrap_or(to + Days::new(1));
-    for covered in accounts.iter_mut() {
+    for covered in &mut accounts {
         covered.opening_apart =
             covered.asked_again && covered.opened.is_some_and(|opened| opened < usual_from);
     }
@@ -1333,7 +1329,6 @@ fn trade_row(account_id: i64, line: &TradeLine, external_id: String) -> Option<N
             .is_some_and(|t| t.eq_ignore_ascii_case(c))
     };
     let (fees, fees_outside_cash) = match (trade.commission, trade.commission_currency.as_deref()) {
-        (None, _) => (None, Decimal::ZERO),
         (Some(c), None) => (Some(c.checked_mul(rate)?), Decimal::ZERO),
         (Some(c), Some(cur)) if same_currency(cur) => (Some(c.checked_mul(rate)?), Decimal::ZERO),
         // netCash leaves out a EUR commission only when it is in another currency.
@@ -1345,21 +1340,20 @@ fn trade_row(account_id: i64, line: &TradeLine, external_id: String) -> Option<N
                 Decimal::ZERO
             },
         ),
-        (Some(_), Some(_)) => (None, Decimal::ZERO),
+        _ => (None, Decimal::ZERO),
     };
-    let amount = match trade.net_cash {
-        Some(cash) => cash.checked_mul(rate)?.checked_sub(fees_outside_cash)?,
-        None => {
-            let gross = match price {
-                Some(price) => price.checked_mul(trade.quantity)?,
-                None => Decimal::ZERO,
-            };
-            let fees = fees.unwrap_or_default();
-            if trade.is_buy {
-                -gross.checked_add(fees)?
-            } else {
-                gross.checked_sub(fees)?
-            }
+    let amount = if let Some(cash) = trade.net_cash {
+        cash.checked_mul(rate)?.checked_sub(fees_outside_cash)?
+    } else {
+        let gross = match price {
+            Some(price) => price.checked_mul(trade.quantity)?,
+            None => Decimal::ZERO,
+        };
+        let fees = fees.unwrap_or_default();
+        if trade.is_buy {
+            -gross.checked_add(fees)?
+        } else {
+            gross.checked_sub(fees)?
         }
     };
     // The rebuild multiplies the stored quantity by the price and by every day's quote: refuse a
@@ -1553,7 +1547,7 @@ fn clip(value: &str, max: usize) -> String {
     for (index, c) in value.char_indices() {
         units += c.len_utf16();
         if units > max {
-            return value[..index].to_owned();
+            return value.get(..index).unwrap_or_default().to_owned();
         }
     }
     value.to_owned()

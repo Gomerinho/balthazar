@@ -113,18 +113,17 @@ pub async fn connection_status(state: &AppState, member_id: i64) -> AppResult<Co
             masked_token: None,
         });
     };
-    let (status, masked) = match state.crypto.decrypt(&stored.access_url) {
-        Ok(plain) => (stored.status, urls::mask(&plain)),
-        Err(_) => {
-            tracing::error!(
-                "SimpleFIN: cannot decrypt stored access for connection {}",
-                stored.id
-            );
-            (
-                "ERROR".to_owned(),
-                "\u{2022}\u{2022}\u{2022}\u{2022}".to_owned(),
-            )
-        }
+    let (status, masked) = if let Ok(plain) = state.crypto.decrypt(&stored.access_url) {
+        (stored.status, urls::mask(&plain))
+    } else {
+        tracing::error!(
+            "SimpleFIN: cannot decrypt stored access for connection {}",
+            stored.id
+        );
+        (
+            "ERROR".to_owned(),
+            "\u{2022}\u{2022}\u{2022}\u{2022}".to_owned(),
+        )
     };
     Ok(ConnectionStatus {
         connected: true,
@@ -355,43 +354,40 @@ async fn upsert_account(
     let today = state.clock.today();
     let now = state.clock.now();
 
-    let mut account = match existing {
-        Some(mut account) => {
-            account.current_balance = data.balance;
-            account.currency = currency;
-            account.last_synced_at = Some(now);
-            // Backfills accounts synced before the institution was recorded. The type is the
-            // member's, whatever the bridge reports.
-            apply_institution(
-                &mut account.institution_name,
-                &mut account.institution_domain,
-                data,
-            );
-            accounts::update(&mut *conn, &account, now).await?
-        }
-        None => {
-            // A new account holding a position is a brokerage account; one whose only holding
-            // is a sweep fund stays a checking account.
-            let account_type = if mapped.positions.is_empty() {
-                AccountType::Checking
-            } else {
-                AccountType::Brokerage
-            };
-            let mut new = NewAccount::new(
-                member_id,
-                account_name(data.connection_name.as_deref(), Some(&data.name)),
-                account_type,
-            );
-            new.provider = Some(PROVIDER.to_owned());
-            new.currency = currency;
-            new.current_balance = data.balance;
-            new.last_synced_at = Some(now);
-            new.external_account_id = Some(data.external_id.clone());
-            new.is_manual = false;
-            new.color = COLOR.to_owned();
-            apply_institution(&mut new.institution_name, &mut new.institution_domain, data);
-            accounts::insert(&mut *conn, &new, now).await?
-        }
+    let mut account = if let Some(mut account) = existing {
+        account.current_balance = data.balance;
+        account.currency = currency;
+        account.last_synced_at = Some(now);
+        // Backfills accounts synced before the institution was recorded. The type is the
+        // member's, whatever the bridge reports.
+        apply_institution(
+            &mut account.institution_name,
+            &mut account.institution_domain,
+            data,
+        );
+        accounts::update(&mut *conn, &account, now).await?
+    } else {
+        // A new account holding a position is a brokerage account; one whose only holding
+        // is a sweep fund stays a checking account.
+        let account_type = if mapped.positions.is_empty() {
+            AccountType::Checking
+        } else {
+            AccountType::Brokerage
+        };
+        let mut new = NewAccount::new(
+            member_id,
+            account_name(data.connection_name.as_deref(), Some(&data.name)),
+            account_type,
+        );
+        new.provider = Some(PROVIDER.to_owned());
+        new.currency = currency;
+        new.current_balance = data.balance;
+        new.last_synced_at = Some(now);
+        new.external_account_id = Some(data.external_id.clone());
+        new.is_manual = false;
+        new.color = COLOR.to_owned();
+        apply_institution(&mut new.institution_name, &mut new.institution_domain, data);
+        accounts::insert(&mut *conn, &new, now).await?
     };
     // Java answers with the figure it was handed, not the column's 8-place rendering.
     account.current_balance = data.balance;
@@ -494,12 +490,13 @@ async fn replace_holdings(
     for line in &lines {
         let p = line.position;
         let existing = stored.get(&p.ticker);
-        let mut draft = existing
-            .map(HoldingDraft::from)
-            .unwrap_or_else(|| HoldingDraft {
+        let mut draft = existing.map_or_else(
+            || HoldingDraft {
                 ticker: p.ticker.clone(),
                 ..HoldingDraft::default()
-            });
+            },
+            HoldingDraft::from,
+        );
         if p.name.is_some() {
             draft.name.clone_from(&p.name);
         }

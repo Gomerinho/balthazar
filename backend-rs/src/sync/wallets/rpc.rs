@@ -8,7 +8,7 @@ use rust_decimal::prelude::ToPrimitive;
 use serde_json::Value;
 
 use crate::AppState;
-use crate::native_sidecars::common::{ReadBodyError, read_capped_bytes};
+use crate::http::body::{ReadBodyError, read_capped_bytes};
 
 /// Every upstream call is bounded by this, as the Java adapters' WebClient timeouts.
 pub const CALL_TIMEOUT: Duration = Duration::from_secs(10);

@@ -143,6 +143,10 @@ pub async fn estimate(
             excluded += 1;
             continue;
         }
+        #[expect(
+            clippy::disallowed_methods,
+            reason = "without a rate the average counts the amount unconverted, and the log says so"
+        )]
         let eur = prices
             .to_eur(Some(t.amount.abs()), &t.native_currency, None, today)
             .await;

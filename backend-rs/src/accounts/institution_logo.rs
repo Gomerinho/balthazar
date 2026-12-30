@@ -166,24 +166,26 @@ impl InstitutionLogos {
         now: DateTime<Utc>,
     ) -> Option<LogoImage> {
         let slot = {
-            let mut slots = self.slots.lock().unwrap_or_else(|e| e.into_inner());
-            match slots.get(domain) {
-                Some(slot) => Some(slot.clone()),
-                None => {
-                    if slots.len() >= MAX_CACHE_ENTRIES {
-                        // A slot being filled is kept; an expired or empty one goes.
-                        slots.retain(|_, s| {
-                            s.try_lock()
-                                .map_or(true, |c| c.as_ref().is_some_and(|c| now < c.expires_at))
-                        });
-                    }
-                    if slots.len() >= MAX_CACHE_ENTRIES {
-                        None
-                    } else {
-                        let slot = Slot::default();
-                        slots.insert(domain.to_owned(), slot.clone());
-                        Some(slot)
-                    }
+            let mut slots = self
+                .slots
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            if let Some(slot) = slots.get(domain) {
+                Some(slot.clone())
+            } else {
+                if slots.len() >= MAX_CACHE_ENTRIES {
+                    // A slot being filled is kept; an expired or empty one goes.
+                    slots.retain(|_, s| {
+                        s.try_lock()
+                            .map_or(true, |c| c.as_ref().is_some_and(|c| now < c.expires_at))
+                    });
+                }
+                if slots.len() >= MAX_CACHE_ENTRIES {
+                    None
+                } else {
+                    let slot = Slot::default();
+                    slots.insert(domain.to_owned(), slot.clone());
+                    Some(slot)
                 }
             }
         };

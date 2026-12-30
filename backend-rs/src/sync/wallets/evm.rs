@@ -67,7 +67,13 @@ const fn zchf(contract: &'static str, savings: &'static str) -> Erc20Token {
 
 /// The call data of a read taking the address alone.
 pub(super) fn call_data(selector: &str, address: &str) -> String {
-    format!("{selector}{:0>64}", address[2..].to_ascii_lowercase())
+    format!(
+        "{selector}{:0>64}",
+        address
+            .strip_prefix("0x")
+            .unwrap_or(address)
+            .to_ascii_lowercase()
+    )
 }
 
 /// The first 32-byte word of an answer: a struct getter returns several.
@@ -153,9 +159,9 @@ pub(super) const NETWORKS: &[EvmNetwork] = &[
 ];
 
 pub(super) fn is_evm_address(address: &str) -> bool {
-    address.len() == 42
-        && address.starts_with("0x")
-        && address[2..].bytes().all(|b| b.is_ascii_hexdigit())
+    address
+        .strip_prefix("0x")
+        .is_some_and(|hex| hex.len() == 40 && hex.bytes().all(|b| b.is_ascii_hexdigit()))
 }
 
 /// The add-wallet gate: a typo is a 400 naming the expected format.
@@ -374,10 +380,9 @@ async fn call(
 pub(super) fn parse_hex(hex: &str, context: &str) -> Result<i128, WalletError> {
     let malformed = || WalletError::rpc(format!("{context}: malformed hex '{hex}'"));
     let digits = hex.strip_prefix("0x").ok_or_else(malformed)?;
-    let (negative, digits) = match digits.as_bytes().first() {
-        Some(b'-') => (true, &digits[1..]),
-        Some(b'+') => (false, &digits[1..]),
-        _ => (false, digits),
+    let (negative, digits) = match digits.strip_prefix('-') {
+        Some(rest) => (true, rest),
+        None => (false, digits.strip_prefix('+').unwrap_or(digits)),
     };
     if digits.is_empty() || !digits.bytes().all(|b| b.is_ascii_hexdigit()) {
         return Err(malformed());

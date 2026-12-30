@@ -71,7 +71,8 @@ pub fn digits(
     };
     let stripped = value.normalize();
     let scale = stripped.scale();
-    let digits = stripped.mantissa().unsigned_abs().to_string().len() as u32;
+    let digits =
+        u32::try_from(stripped.mantissa().unsigned_abs().to_string().len()).unwrap_or(u32::MAX);
     let integer_len = digits.saturating_sub(scale);
     if integer_len > integer || scale > fraction {
         let message = message.map_or_else(

@@ -197,7 +197,7 @@ where
     let outcome = write_and_sync(file, pem.as_bytes(), enforce_mode)
         .and_then(|()| std::fs::rename(&temp, path));
     if outcome.is_err() {
-        let _ = std::fs::remove_file(&temp);
+        drop(std::fs::remove_file(&temp));
     }
     outcome
 }
