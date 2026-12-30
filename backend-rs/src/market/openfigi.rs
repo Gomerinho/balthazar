@@ -176,11 +176,21 @@ impl OpenFigi {
     /// else quotes the ISIN, so the ISIN-as-ticker fallback is no verdict.
     async fn lookup(&self, normalized: &str) -> Lookup {
         if let Some(symbol) = TR_CRYPTO.captures(normalized).map(|c| c[1].to_owned()) {
-            if let Some(name) = self.coingecko.display_name(&symbol).await {
-                return Lookup::Answered(TickerResult {
-                    ticker: symbol,
-                    name: Some(name),
-                });
+            match self.coingecko.display_name(&symbol).await {
+                Ok(Some(name)) => {
+                    return Lookup::Answered(TickerResult {
+                        ticker: symbol,
+                        name: Some(name),
+                    });
+                }
+                Ok(None) => {}
+                Err(e) => {
+                    tracing::warn!("Could not read the crypto registry: {e}");
+                    return Lookup::Failed(TickerResult {
+                        ticker: normalized.to_owned(),
+                        name: None,
+                    });
+                }
             }
             tracing::warn!(
                 "TR-native crypto ISIN {normalized} has an unknown symbol, falling back to OpenFIGI"

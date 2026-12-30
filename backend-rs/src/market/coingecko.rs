@@ -98,15 +98,13 @@ impl CoinGecko {
     }
 
     /// The registry's display name of a known coin (BTC to "Bitcoin").
-    pub async fn display_name(&self, ticker: &str) -> Option<String> {
+    pub async fn display_name(&self, ticker: &str) -> crate::db::Result<Option<String>> {
         crate::db::query_scalar::<String>(crate::db::sql!(
             "SELECT name FROM crypto_asset WHERE upper(ticker) = upper(?1)"
         ))
         .bind(ticker)
         .fetch_optional(&self.db)
         .await
-        .ok()
-        .flatten()
     }
 
     /// The CoinGecko ids of the upper-cased tickers the registry knows.
@@ -131,15 +129,13 @@ impl CoinGecko {
         }
     }
 
-    async fn coin_id(&self, ticker: &str) -> Option<String> {
+    async fn coin_id(&self, ticker: &str) -> crate::db::Result<Option<String>> {
         crate::db::query_scalar::<String>(crate::db::sql!(
             "SELECT coingecko_id FROM crypto_asset WHERE upper(ticker) = upper(?1)"
         ))
         .bind(ticker)
         .fetch_optional(&self.db)
         .await
-        .ok()
-        .flatten()
     }
 
     /// CryptoAssetRegistry.learn: persists a learned coin if absent and drops any Yahoo-era
@@ -347,8 +343,13 @@ impl CoinGecko {
         key_of: impl Fn(i64) -> Option<K>,
         in_range: impl Fn(&K) -> bool,
     ) -> Vec<(K, Decimal)> {
-        let Some(coin_id) = self.coin_id(ticker).await else {
-            return Vec::new();
+        let coin_id = match self.coin_id(ticker).await {
+            Ok(Some(coin_id)) => coin_id,
+            Ok(None) => return Vec::new(),
+            Err(e) => {
+                tracing::warn!("Could not read the crypto registry: {e}");
+                return Vec::new();
+            }
         };
         if self.cooldown.active() {
             return Vec::new();

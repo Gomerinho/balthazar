@@ -414,7 +414,7 @@ impl YahooFinance {
                 if amount <= Decimal::ZERO || date <= 0 {
                     continue;
                 }
-                // Epoch seconds read in UTC: a midnight-UTC ex-date must not move a day back.
+                // allowed(local-day): epoch seconds read in UTC: a midnight-UTC ex-date must not move a day back.
                 let Some(ex_date) = DateTime::from_timestamp(date, 0).map(|t| t.date_naive())
                 else {
                     continue;
@@ -865,24 +865,22 @@ impl YahooFinance {
         else {
             return Vec::new();
         };
-        let meta = chart.get("meta").filter(|m| m.is_object());
-        let fx = match meta {
-            Some(meta) => {
-                let currency = meta.get("currency").and_then(Value::as_str);
-                let rate = self.fx_rate_to_eur(currency).await;
-                if rate.is_none() {
-                    tracing::warn!(
-                        "Skipping {series_name} series for {}: FX rate unavailable for {}",
-                        safe(ticker),
-                        safe(currency.unwrap_or("null"))
-                    );
-                    return Vec::new();
-                }
-                rate
-            }
-            None => Some(Decimal::ONE),
+        let Some(meta) = chart.get("meta").filter(|m| m.is_object()) else {
+            tracing::warn!(
+                "Skipping {series_name} series for {}: Yahoo did not say its currency",
+                safe(ticker)
+            );
+            return Vec::new();
         };
-        let fx = fx.unwrap_or(Decimal::ONE);
+        let currency = meta.get("currency").and_then(Value::as_str);
+        let Some(fx) = self.fx_rate_to_eur(currency).await else {
+            tracing::warn!(
+                "Skipping {series_name} series for {}: FX rate unavailable for {}",
+                safe(ticker),
+                safe(currency.unwrap_or("null"))
+            );
+            return Vec::new();
+        };
         let mut prices = Vec::new();
         for (timestamp, close) in timestamps.iter().zip(closes.iter()) {
             let Some(close) = json_double(close).filter(|c| *c > Decimal::ZERO) else {
@@ -1034,13 +1032,8 @@ impl YahooFinance {
     }
 }
 
-/// meta.regularMarketPrice as BigDecimal.valueOf(double); Jackson's primitive default is 0.
 fn market_price(meta: &Value) -> Option<Decimal> {
-    Some(
-        meta.get("regularMarketPrice")
-            .and_then(json_double)
-            .unwrap_or(Decimal::ZERO),
-    )
+    meta.get("regularMarketPrice").and_then(json_double)
 }
 
 /// An upstream failure as a log line, without the URL (it can carry a user's ticker list).

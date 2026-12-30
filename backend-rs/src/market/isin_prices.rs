@@ -422,7 +422,7 @@ impl BoursoramaIsinPriceSource {
             .redirect(reqwest::redirect::Policy::none())
             .timeout(BOURSORAMA_TIMEOUT)
             .build()
-            .unwrap_or_default();
+            .expect("a client without a proxy or a certificate to read");
         Self {
             http,
             base_url: base_url.trim_end_matches('/').to_owned(),
