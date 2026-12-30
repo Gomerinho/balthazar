@@ -1,4 +1,4 @@
-import { type ComponentType, type SVGProps } from 'react'
+import { type ComponentType, type ReactNode, type SVGProps } from 'react'
 import { Link, useLocation } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { Avatar } from '@astryxdesign/core/Avatar'
@@ -8,6 +8,7 @@ import {
   DropdownMenuItem,
 } from '@astryxdesign/core/DropdownMenu'
 import { Icon } from '@astryxdesign/core/Icon'
+import { MobileNav } from '@astryxdesign/core/MobileNav'
 import { SideNav, SideNavItem, SideNavSection } from '@astryxdesign/core/SideNav'
 import { CaretUpDown, Shield, SignOut, UserCircle } from '@phosphor-icons/react'
 import type { Icon as PhosphorIcon } from '@phosphor-icons/react'
@@ -17,7 +18,13 @@ import { useAppStore } from '@/stores/app-store'
 import { ChristmasTree } from '@/components/christmas/ChristmasTree'
 import { BalthazarWordmark } from '@/components/shared/BalthazarWordmark'
 import { settingsPath } from '@/pages/settings/settings-paths'
-import { SECONDARY_NAV_ITEMS, NAV_ITEMS, isNavActive, type NavEntry } from './sidebar-nav-items'
+import {
+  DRAWER_NAV_ITEMS,
+  SECONDARY_NAV_ITEMS,
+  NAV_ITEMS,
+  isNavActive,
+  type NavEntry,
+} from './sidebar-nav-items'
 import { PrivacyToggle } from './PrivacyToggle'
 
 // Phosphor draws a filled variant of each glyph, which marks the current page. Astryx's Icon
@@ -33,7 +40,7 @@ function filled(glyph: PhosphorIcon) {
   return wrapped
 }
 
-function NavRows({ items }: { items: readonly NavEntry[] }) {
+function NavRows({ items, className }: { items: readonly NavEntry[]; className?: string }) {
   const { t } = useTranslation()
   const { pathname } = useLocation()
   return items.map((item) => (
@@ -44,6 +51,7 @@ function NavRows({ items }: { items: readonly NavEntry[] }) {
       icon={<Icon icon={item.icon} />}
       selectedIcon={<Icon icon={filled(item.icon)} />}
       isSelected={isNavActive(item, pathname)}
+      className={className}
     />
   ))
 }
@@ -81,12 +89,14 @@ function AccountMenu() {
     >
       <DropdownMenuItem
         label={t('settings.tabs.profile')}
+        className="max-lg:min-h-11"
         icon={<Icon icon={UserCircle} />}
         href="/settings?tab=profile"
       />
       {showAdmin && (
         <DropdownMenuItem
           label={t('nav.admin')}
+          className="max-lg:min-h-11"
           icon={<Icon icon={Shield} />}
           href={settingsPath('access')}
         />
@@ -94,6 +104,7 @@ function AccountMenu() {
       <DropdownMenuDivider />
       <DropdownMenuItem
         label={t('settings.logout')}
+        className="max-lg:min-h-11"
         icon={<Icon icon={SignOut} />}
         isDisabled={logoutMutation.isPending}
         onClick={() => logoutMutation.mutate()}
@@ -102,39 +113,47 @@ function AccountMenu() {
   )
 }
 
+/** The bottom of the menu: the account row, under the tree at Christmas. */
+function MenuFooter({ children }: { children?: ReactNode }) {
+  const christmas = useAppStore((s) => s.christmasMode) !== 'off'
+  return (
+    <div className="flex flex-col gap-2">
+      {/* One block, whose last margin is the card's own: as the card collapses, the tree
+          comes down onto the account row in one move, without a gap left to jump at the end. */}
+      <div className="-mb-2 flex flex-col">{christmas && <ChristmasTree />}</div>
+      <div className="flex items-center gap-1">
+        <AccountMenu />
+        {children}
+      </div>
+    </div>
+  )
+}
+
 /**
- * The menu: the app's destinations, then Settings. On a phone,
- * AppShell moves this same component into the drawer that the tab bar's More button opens.
- * The sync state is not repeated here: the sync button carries it, and a failure is reported
- * where it can be fixed.
+ * The menu from 1024 px: the app's destinations, then Settings. Smaller screens have
+ * `MobileMenu` instead. The sync state is not repeated here: the sync button carries it, and a
+ * failure is reported where it can be fixed.
  */
 export function AppSidebar() {
   const { t } = useTranslation()
-  const christmas = useAppStore((s) => s.christmasMode) !== 'off'
   return (
     <SideNav
       header={
-        // From 1024 px the menu stands beside the page: 16 px more above the wordmark sets it on
-        // the page title's line (the page starts 24 px down, the menu 8), and 2 px less under
-        // it brings the first item level with the top of the first card. The drawer of smaller
-        // screens has no page beside it and keeps its own spacing.
-        <Link to="/" className="block w-fit rounded-md px-2 pt-1 pb-3 lg:pt-5 lg:pb-2.5">
+        // The menu stands beside the page: 16 px more above the wordmark sets it on the page
+        // title's line (the page starts 24 px down, the menu 8), and 2 px less under it brings
+        // the first item level with the top of the first card.
+        <Link
+          to="/"
+          aria-label={t('nav.homeLink')}
+          className="block w-fit rounded-md px-2 pt-5 pb-2.5"
+        >
           <BalthazarWordmark className="h-7" />
         </Link>
       }
       footer={
-        <div className="flex flex-col gap-2">
-          {/* One block, whose last margin is the card's own: as the card collapses, the tree
-              comes down onto the account row in one move, without a gap left to jump at the end. */}
-          <div className="-mb-2 flex flex-col">{christmas && <ChristmasTree />}</div>
-          <div className="flex items-center gap-1">
-            <AccountMenu />
-            {/* Below 1024 px the top bar carries the eye, and this footer sits in the drawer. */}
-            <span className="max-lg:hidden">
-              <PrivacyToggle />
-            </span>
-          </div>
-        </div>
+        <MenuFooter>
+          <PrivacyToggle />
+        </MenuFooter>
       }
     >
       <SideNavSection title={t('nav.main')} isHeaderHidden>
@@ -144,5 +163,23 @@ export function AppSidebar() {
         <NavRows items={SECONDARY_NAV_ITEMS} />
       </SideNavSection>
     </SideNav>
+  )
+}
+
+/**
+ * The drawer the tab bar's More button opens, below 1024 px. Its title is text: the top bar's
+ * logo stays visible beside the drawer. The eye is in that bar too.
+ */
+export function MobileMenu() {
+  const { t } = useTranslation()
+  return (
+    <MobileNav header={t('nav.more')}>
+      <div className="flex min-h-full flex-col justify-between gap-4 pb-[env(safe-area-inset-bottom)]">
+        <SideNavSection title={t('nav.main')} isHeaderHidden>
+          <NavRows items={DRAWER_NAV_ITEMS} className="min-h-11" />
+        </SideNavSection>
+        <MenuFooter />
+      </div>
+    </MobileNav>
   )
 }

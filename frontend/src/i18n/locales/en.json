@@ -55,7 +55,8 @@
     "more": "More",
     "tabBar": "Main navigation",
     "privacyShortcut": "Alt+Shift+H",
-    "topBar": "Quick access"
+    "topBar": "Quick access",
+    "homeLink": "Balthazar, home"
   },
   "auth": {
     "login": "Sign in",
@@ -1724,7 +1725,7 @@
       "yomoni": "Suravenir life insurance in discretionary management, with fund holdings",
       "property": "House, apartment, land…",
       "fortuneo": "Sync your Fortuneo accounts",
-      "caisseEpargne": "Current account, Livret A, LDDS, PEL, LEP, PER, life insurance, loans and cards at Caisse d'Epargne",
+      "caisseEpargne": "Current account, Livret A, LDDS, PEL, LEP, PER, life insurance, loans and cards at Caisse d'Épargne",
       "banquePopulaire": "Current account, Livret A, Livret Jeune, LDDS, Compte sur Livret, PEL, LEP, term deposit, cooperative shares, PER, and personal and home loans at Banque Populaire",
       "lbp": "Current account, Livret A and LEP at La Banque Postale"
     },
@@ -2350,7 +2351,7 @@
       "notImported_other": "{{count}} contracts not imported, details below."
     },
     "caisseEpargne": {
-      "title": "Caisse d'Epargne",
+      "title": "Caisse d'Épargne",
       "customerId": "Identifier",
       "rememberedIdentifier": "Identifier remembered",
       "useAnotherIdentifier": "Use another identifier",
@@ -2360,17 +2361,17 @@
       "sync": "Sync",
       "queued": "Sync queued…",
       "syncing": "Syncing…",
-      "syncSuccess": "Caisse d'Epargne accounts synced.",
+      "syncSuccess": "Caisse d'Épargne accounts synced.",
       "clearSession": "Disconnect",
-      "disconnectConfirm": "This deletes the session stored in Balthazar. The Caisse d'Epargne session itself is not ended and may stay active until it expires.",
+      "disconnectConfirm": "This deletes the session stored in Balthazar. The Caisse d'Épargne session itself is not ended and may stay active until it expires.",
       "disconnectConfirmAction": "Delete the stored session",
       "noSession": "No active session",
       "sessionActive": "Session active",
-      "scope": "Syncs your Caisse d'Epargne current accounts, Livret A, LDDS, PEL, LEP, PER (with its funds when the insurer details are available), life insurance, personal loans and cards. Balthazar syncs on schedule while your session is valid. Sign in again if it expires. Balthazar encrypts your session and identifier and never stores your password. Contracts Balthazar cannot import are listed but never created.",
+      "scope": "Syncs your Caisse d'Épargne current accounts, Livret A, LDDS, PEL, LEP, PER (with its funds when the insurer details are available), life insurance, personal loans and cards. Balthazar syncs on schedule while your session is valid. Sign in again if it expires. Balthazar encrypts your session and identifier and never stores your password. Contracts Balthazar cannot import are listed but never created.",
       "notice": {
         "neverStored": "Balthazar never sees or stores your password. You click it on the bank's keypad yourself; only the positions of the keys are sent, once.",
         "noRetry": "Balthazar never retries a sign-in. If it fails, nothing is sent again until you submit the form yourself.",
-        "lockRisk": "Wrong attempts count against your bank access and can lock your Caisse d'Epargne account. Check your identifier and the digits you click on the keypad before validating."
+        "lockRisk": "Wrong attempts count against your bank access and can lock your Caisse d'Épargne account. Check your identifier and the digits you click on the keypad before validating."
       },
       "securPassPrompt": "Approve the sign-in in your Sécur'Pass app.",
       "securPassHint": "Balthazar does not touch your phone. This page continues on its own once you approve.",
@@ -2384,10 +2385,10 @@
         "keypadChanged": "The keypad changed, please start again. Nothing was sent.",
         "appValidationTimeout": "The sign-in was not approved in Sécur'Pass in time. Start over if you want to try again.",
         "authAttemptExpired": "The sign-in attempt expired. Start over if you want to try again.",
-        "sessionExpired": "The Caisse d'Epargne session expired. Please reconnect.",
-        "formatChanged": "The Caisse d'Epargne website format changed. Your existing data was kept.",
+        "sessionExpired": "The Caisse d'Épargne session expired. Please reconnect.",
+        "formatChanged": "The Caisse d'Épargne website format changed. Your existing data was kept.",
         "invalidSessionState": "The stored session could not be read. Please reconnect.",
-        "serverError": "Could not reach Caisse d'Epargne. Please try again later.",
+        "serverError": "Could not reach Caisse d'Épargne. Please try again later.",
         "keypadExpired": "The keypad expired before you validated. Start over if you want to try again.",
         "invalidPositions": "The keypad entry was not accepted. Start over and enter 6 to 12 keys."
       },

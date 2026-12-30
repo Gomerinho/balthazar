@@ -372,7 +372,8 @@ export function SyncAllModal({ open, onOpenChange, onActiveSyncChange }: SyncAll
     useSidecarRow('amundi', 'Amundi', 'Amundi Épargne Salariale'),
     useSidecarRow('fortuneo', 'Fortuneo'),
     useSidecarRow('bourso', 'BoursoBank'),
-    useSidecarRow('caisseEpargne', "Caisse d'Epargne"),
+    // The second name is the `provider` stored on its accounts, written without the accent.
+    useSidecarRow('caisseEpargne', "Caisse d'Épargne", "Caisse d'Epargne"),
     // Manual accounts picked from the regional bank catalog are not imports.
     useSidecarRow(
       'banquePopulaire',
