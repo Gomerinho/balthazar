@@ -15,7 +15,7 @@ same time, rebuilds and restarts only what changed, saves the database (the last
 `~/.local/share/picsou-backups`), and puts everything back if a new container does not answer. Going back to an
 older state on purpose is a `git revert`, then `make deploy`.
 
-It reads `~/.config/containers/systemd/`: `picsou.container` for the app, `picsou-<name>.container` for each
+It reads `~/.config/containers/systemd/`: `balthazar.container` for the app, `picsou-<name>.container` for each
 connector you use, built from `services/<name>-auth`. Each says `Image=localhost/<unit>:live`, and the app keeps
 its data in the `picsou_data` volume.
 

@@ -7,6 +7,7 @@ cd "$(dirname "$0")/.."
 
 UNITS="${XDG_CONFIG_HOME:-$HOME/.config}/containers/systemd"
 BACKUPS="${XDG_DATA_HOME:-$HOME/.local/share}/picsou-backups"
+APP=balthazar
 VOLUME=picsou_data
 
 die() { echo "✗ $*" >&2; exit 1; }
@@ -19,7 +20,7 @@ head="$(git rev-parse HEAD)"
 [ -z "$(git status --porcelain)" ] || die "commit first: what is live must be in git"
 # The last commit that touched the app, so that a connector or a document does not restart it.
 version="$(git log -1 --date=short --format=%cd-%h --abbrev=9 -- frontend backend-rs docker/Dockerfile)"
-live="$(podman exec picsou printenv APP_VERSION)" || die "picsou is not running"
+live="$(podman exec "$APP" printenv APP_VERSION)" || die "$APP is not running"
 if live_commit="$(git rev-parse -q --verify "${live##*-}^{commit}")"; then
   git merge-base --is-ancestor "$live_commit" HEAD || die "$live is live and is not in this branch: merge it first"
 fi
@@ -66,7 +67,7 @@ done
 
 echo "Checking and building $version"
 step checks make --no-print-directory check & jobs=($!)
-step app image -f docker/Dockerfile --build-arg APP_VERSION="$version" -t localhost/picsou:next . & jobs+=($!)
+step app image -f docker/Dockerfile --build-arg APP_VERSION="$version" -t "localhost/$APP:next" . & jobs+=($!)
 if [ ${#names[@]} -gt 0 ]; then step connectors connectors "${names[@]}" & jobs+=($!); fi
 failed=0
 for job in "${jobs[@]}"; do wait "$job" || failed=1; done
@@ -76,7 +77,7 @@ for job in "${jobs[@]}"; do wait "$job" || failed=1; done
 # Compared with what runs, not with a tag: an interrupted deploy is picked up by the next one.
 declare -A old
 changed=()
-for unit in picsou "${names[@]/#/picsou-}"; do
+for unit in "$APP" "${names[@]/#/picsou-}"; do
   old[$unit]="$(podman container inspect --format '{{.Image}}' "$unit")" || die "$unit is not running"
   [ "${old[$unit]}" = "$(podman image inspect --format '{{.Id}}' "localhost/$unit:next")" ] || changed+=("$unit")
 done
@@ -135,7 +136,7 @@ trap roll_back EXIT
 trap 'exit 1' INT TERM HUP
 systemctl --user daemon-reload
 systemctl --user stop "${changed[@]}"
-if [[ " ${changed[*]} " == *" picsou "* ]]; then
+if [[ " ${changed[*]} " == *" $APP "* ]]; then
   file="$BACKUPS/deploy-$(date +%Y%m%d-%H%M%S).tar"
   podman volume export "$VOLUME" -o "$BACKUPS/partial.tar"
   tar -tf "$BACKUPS/partial.tar" | grep -x '\(\./\)\?picsou\.db' >/dev/null
@@ -146,7 +147,7 @@ for unit in "${changed[@]}"; do podman tag "localhost/$unit:next" "localhost/$un
 systemctl --user start "${changed[@]}"
 for unit in "${changed[@]}"; do answers "$unit"; done
 if [ -n "$backup" ]; then
-  curl -fsS "http://$(podman port picsou 8080)/" | grep 'id="root"' >/dev/null
+  curl -fsS "http://$(podman port "$APP" 8080)/" | grep 'id="root"' >/dev/null
 fi
 trap 'rm -rf "$logs"' EXIT
 trap - INT TERM HUP
