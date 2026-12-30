@@ -43,6 +43,10 @@ const HEALTHCHECK_TIMEOUT: Duration = Duration::from_secs(2);
 #[tokio::main]
 async fn main() {
     let _ = app::PROCESS_START.set(Instant::now());
+    // Before any HTTP client: reqwest is built without a provider and panics without this one.
+    rustls::crypto::ring::default_provider()
+        .install_default()
+        .expect("no TLS provider is installed yet");
     // `picsou healthcheck [--port <PORT>]` and database maintenance subcommands
     // (`picsou migrate|verify|export-sqlite|export-archive|import-archive`).
     if let Some(command) = std::env::args().nth(1) {
