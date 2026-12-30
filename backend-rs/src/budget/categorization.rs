@@ -126,6 +126,10 @@ pub struct CategorizeRequest {
     /// Left out: refused, as it always was. `null`: the operation goes back to the ones to
     /// categorize, which is how a client undoes a categorization. A number: that category.
     #[serde(default, deserialize_with = "crate::http::json::present")]
+    #[expect(
+        clippy::option_option,
+        reason = "left out is refused, null takes the category off"
+    )]
     category_id: Option<Option<i64>>,
     #[serde(default, deserialize_with = "crate::http::json::null_as_false")]
     create_rule: bool,

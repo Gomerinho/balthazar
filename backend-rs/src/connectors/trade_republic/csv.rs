@@ -42,23 +42,13 @@ fn lines(text: &str) -> impl Iterator<Item = &str> {
         if rest.is_empty() {
             return None;
         }
-        match rest.find(['\n', '\r']) {
-            Some(end) => {
-                let line = &rest[..end];
-                let skip = if rest[end..].starts_with("\r\n") {
-                    2
-                } else {
-                    1
-                };
-                rest = &rest[end + skip..];
-                Some(line)
-            }
-            None => {
-                let line = rest;
-                rest = "";
-                Some(line)
-            }
-        }
+        let Some((line, after)) = rest.split_once(['\n', '\r']) else {
+            return Some(std::mem::take(&mut rest));
+        };
+        // `\r\n` is one end of line: the `\n` is not an empty line of its own.
+        let crlf = rest.as_bytes().get(line.len()) == Some(&b'\r');
+        rest = after.strip_prefix('\n').filter(|_| crlf).unwrap_or(after);
+        Some(line)
     })
 }
 
@@ -305,9 +295,8 @@ fn is_tr_crypto_isin(isin: &str) -> bool {
     let Some(rest) = upper.strip_prefix(TR_CRYPTO_ISIN_PREFIX) else {
         return false;
     };
-    let letters = rest.chars().take_while(char::is_ascii_uppercase).count();
-    let digits = &rest[letters..];
-    letters > 0 && !digits.is_empty() && digits.chars().all(|c| c.is_ascii_digit())
+    let digits = rest.trim_start_matches(|c: char| c.is_ascii_uppercase());
+    digits.len() < rest.len() && !digits.is_empty() && digits.chars().all(|c| c.is_ascii_digit())
 }
 
 fn is_crypto_trading_row(
@@ -373,7 +362,10 @@ fn validated_row(
     })
 }
 
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "one argument for each column of the row it builds"
+)]
 fn leg(
     account_id: i64,
     date: NaiveDate,

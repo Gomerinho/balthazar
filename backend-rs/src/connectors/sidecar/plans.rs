@@ -299,12 +299,12 @@ impl PlanRules {
                 .unwrap_or_default()
                 .as_bytes(),
         );
-        let hash = hex::encode_upper(digest)[..LABEL_HASH_LENGTH].to_owned();
+        let mut hash = hex::encode_upper(digest);
+        hash.truncate(LABEL_HASH_LENGTH);
         let room = MAX_TICKER_LENGTH - LABEL_HASH_LENGTH - 1;
-        let prefix = if label.len() <= room {
-            label
-        } else {
-            label[..room].trim_end_matches('-').to_owned()
+        let prefix = match label.get(..room) {
+            Some(cut) if label.len() > room => cut.trim_end_matches('-'),
+            _ => &label,
         };
         Ok(format!("{prefix}-{hash}"))
     }

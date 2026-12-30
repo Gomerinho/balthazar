@@ -53,7 +53,7 @@ pub struct Stores {
 impl Stores {
     pub fn new(clock: &AppClock) -> Self {
         Self {
-            previews: PreviewStore::new(clock.clone(), Duration::from_secs(30 * 60), 8, 3),
+            previews: PreviewStore::new(clock.clone(), Duration::from_mins(30), 8, 3),
             decode_slots: Arc::new(Semaphore::new(2)),
         }
     }
@@ -75,15 +75,12 @@ impl Stores {
         if bytes.is_empty() || bytes.len() > MAX_FILE_BYTES {
             return Err(bad("HomeBank file size is invalid"));
         }
-        let lower = filename.map(str::to_lowercase).unwrap_or_default();
-        let kind = if lower.ends_with(".hbk") {
-            Kind::Clear
-        } else if lower.ends_with(".hbexport") {
-            Kind::Encrypted
-        } else if lower.ends_with(".qif") {
-            Kind::Qif
-        } else {
-            return Err(bad("Unsupported HomeBank file extension"));
+        let lower = filename.map_or_default(str::to_lowercase);
+        let kind = match lower.rsplit_once('.') {
+            Some((_, "hbk")) => Kind::Clear,
+            Some((_, "hbexport")) => Kind::Encrypted,
+            Some((_, "qif")) => Kind::Qif,
+            _ => return Err(bad("Unsupported HomeBank file extension")),
         };
         if password.is_some_and(|p| jlen(p) > MAX_PASSWORD_CHARS) {
             return Err(bad("HomeBank password is too long"));

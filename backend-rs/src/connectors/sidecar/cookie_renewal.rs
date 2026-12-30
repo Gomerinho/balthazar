@@ -11,7 +11,10 @@ pub(crate) fn verified_renewal(
     replacement: &str,
     code: &str,
 ) -> Option<SidecarErrorCode> {
-    use SidecarErrorCode::*;
+    use SidecarErrorCode::{
+        InternalError, InvalidData, PortfolioIncomplete, RateLimited, UpstreamFormatChanged,
+        UpstreamUnavailable,
+    };
     let code = bank.parse(Some(code))?;
     if !matches!(
         code,

@@ -59,21 +59,19 @@ pub async fn profile_for<'e>(db: impl DbExec<'e>, member_id: i64) -> db::Result<
     .bind(member_id)
     .fetch_optional(db)
     .await?;
-    Ok(row
-        .map(|mut p| {
-            use crate::accounts::scale::column as column_scale;
-            p.monthly_essential_expenses = p.monthly_essential_expenses.map(|v| column_scale(v, 2));
-            for pct in [
-                &mut p.real_estate_pct,
-                &mut p.equity_pct,
-                &mut p.crypto_pct,
-                &mut p.alternative_pct,
-            ] {
-                *pct = column_scale(*pct, 2);
-            }
-            p
-        })
-        .unwrap_or_default())
+    Ok(row.map_or_default(|mut p| {
+        use crate::accounts::scale::column as column_scale;
+        p.monthly_essential_expenses = p.monthly_essential_expenses.map(|v| column_scale(v, 2));
+        for pct in [
+            &mut p.real_estate_pct,
+            &mut p.equity_pct,
+            &mut p.crypto_pct,
+            &mut p.alternative_pct,
+        ] {
+            *pct = column_scale(*pct, 2);
+        }
+        p
+    }))
 }
 
 #[serde_with::skip_serializing_none]

@@ -39,8 +39,8 @@ fn complete_snapshot(acc: &FinaryAccount) -> bool {
         && acc.precious_metals.is_some()
 }
 
-fn flatten(list: &Option<Vec<Option<Position>>>) -> impl Iterator<Item = &Position> {
-    list.iter().flatten().flatten()
+fn flatten(list: Option<&Vec<Option<Position>>>) -> impl Iterator<Item = &Position> {
+    list.into_iter().flatten().flatten()
 }
 
 /// Every non-fiat list, in the importer's order.
@@ -54,7 +54,7 @@ fn positions(acc: &FinaryAccount) -> Vec<&Position> {
         &acc.precious_metals,
     ]
     .into_iter()
-    .flat_map(flatten)
+    .flat_map(|list| flatten(list.as_ref()))
     .collect()
 }
 
@@ -86,7 +86,7 @@ pub fn is_cash(position: &Position) -> bool {
 
 /// None when a cash line has no EUR value: counting it as zero would understate the cash.
 fn sum_cash(acc: &FinaryAccount) -> Option<Decimal> {
-    flatten(&acc.fiats)
+    flatten(acc.fiats.as_ref())
         .chain(positions(acc).into_iter().filter(|p| is_cash(p)))
         .try_fold(Decimal::ZERO, |sum, line| {
             Some(sum + line.display_current_value?)
@@ -293,27 +293,24 @@ pub async fn import(
             current_price: price_eur,
             name,
         };
-        match lines.get_mut(&ticker) {
-            Some(line) => {
-                line.agg = merge_lines(&line.agg, &agg);
-                if line.isin.is_none() {
-                    line.isin = isin;
-                }
-                line.value_eur = add(line.value_eur, value_eur);
-                line.pnl_eur = add(line.pnl_eur, pnl_eur);
+        if let Some(line) = lines.get_mut(&ticker) {
+            line.agg = merge_lines(&line.agg, &agg);
+            if line.isin.is_none() {
+                line.isin = isin;
             }
-            None => {
-                order.push(ticker.clone());
-                lines.insert(
-                    ticker,
-                    Line {
-                        agg,
-                        isin,
-                        value_eur,
-                        pnl_eur,
-                    },
-                );
-            }
+            line.value_eur = add(line.value_eur, value_eur);
+            line.pnl_eur = add(line.pnl_eur, pnl_eur);
+        } else {
+            order.push(ticker.clone());
+            lines.insert(
+                ticker,
+                Line {
+                    agg,
+                    isin,
+                    value_eur,
+                    pnl_eur,
+                },
+            );
         }
     }
 

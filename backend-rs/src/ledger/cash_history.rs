@@ -72,7 +72,7 @@ pub fn merged(stored: &CashByDay, read: &CashByDay) -> CashByDay {
 pub fn keeping(after: &CashByDay, before: &CashByDay, kept: &[NaiveDate]) -> CashByDay {
     let mut cash = after.clone();
     // The day after a kept one goes on with the cash now known.
-    for next in kept.iter().filter_map(|day| day.succ_opt()) {
+    for next in kept.iter().filter_map(NaiveDate::succ_opt) {
         cash.entry(next).or_insert_with(|| on(after, next));
     }
     for day in kept {

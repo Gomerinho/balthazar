@@ -114,7 +114,7 @@ fn applied(operation: &LifeOperation, kind: &str, fund_names: &HashMap<String, S
         None
     };
     let name = ticker.as_ref().map(|t| {
-        let fallback = format!("CORUM {}", &t[TICKER_PREFIX.len()..]);
+        let fallback = format!("CORUM {}", t.strip_prefix(TICKER_PREFIX).unwrap_or(t));
         truncate(fund_names.get(t).unwrap_or(&fallback), NAME_MAX)
     });
     Applied {
@@ -260,42 +260,39 @@ pub async fn reconcile(
             unknown += 1;
         }
         let fields = applied(operation, kind, &names);
-        match stored_by_id.remove(key) {
-            Some(mut row) => {
-                row.date = fields.date;
-                row.description = fields.description;
-                row.amount = fields.amount;
-                row.kind = Some(fields.kind);
-                row.tx_type = fields.tx_type;
-                row.ticker = fields.ticker;
-                row.name = fields.name;
-                row.budget_neutral = fields.budget_neutral;
-                updates.push(row);
-            }
-            None => {
-                let mut row =
-                    NewTransaction::new(account.id, fields.date, fields.description, fields.amount);
-                row.external_id = Some(key.clone());
-                row.external_transaction_id = Some(key.clone());
-                row.native_currency = "EUR".to_owned();
-                row.kind = Some(fields.kind);
-                row.tx_type = fields.tx_type;
-                row.ticker = fields.ticker;
-                row.name = fields.name;
-                row.budget_neutral = fields.budget_neutral;
-                if PAYMENTS.contains(&kind) {
-                    if investment.is_none() {
-                        investment = Some(investment_category(state, conn, member_id).await?);
-                    }
-                    // Set on insert only: a category the member chose later is theirs.
-                    row.category_id = investment.flatten();
+        if let Some(mut row) = stored_by_id.remove(key) {
+            row.date = fields.date;
+            row.description = fields.description;
+            row.amount = fields.amount;
+            row.kind = Some(fields.kind);
+            row.tx_type = fields.tx_type;
+            row.ticker = fields.ticker;
+            row.name = fields.name;
+            row.budget_neutral = fields.budget_neutral;
+            updates.push(row);
+        } else {
+            let mut row =
+                NewTransaction::new(account.id, fields.date, fields.description, fields.amount);
+            row.external_id = Some(key.clone());
+            row.external_transaction_id = Some(key.clone());
+            row.native_currency = "EUR".to_owned();
+            row.kind = Some(fields.kind);
+            row.tx_type = fields.tx_type;
+            row.ticker = fields.ticker;
+            row.name = fields.name;
+            row.budget_neutral = fields.budget_neutral;
+            if PAYMENTS.contains(&kind) {
+                if investment.is_none() {
+                    investment = Some(investment_category(state, conn, member_id).await?);
                 }
-                if let Some(predecessor) = predecessor_of(key, &obsolete_by_id) {
-                    row.category_id = predecessor.category_id;
-                    row.category_manual = predecessor.category_manual;
-                }
-                inserts.push(row);
+                // Set on insert only: a category the member chose later is theirs.
+                row.category_id = investment.flatten();
             }
+            if let Some(predecessor) = predecessor_of(key, &obsolete_by_id) {
+                row.category_id = predecessor.category_id;
+                row.category_manual = predecessor.category_manual;
+            }
+            inserts.push(row);
         }
     }
 

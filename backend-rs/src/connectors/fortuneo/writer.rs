@@ -53,7 +53,7 @@ fn blank(value: Option<&str>) -> bool {
 /// the budget. An untyped row naming no instrument may be such a cash leg: it stays too, so
 /// transfer pairing can still match it with the current account. Cash accounts have no such row.
 pub fn is_internal(account_type: AccountType, row: &impl LedgerRow) -> bool {
-    use TransactionType::*;
+    use TransactionType::{Buy, Deposit, Dividend, Fee, Interest, Sell, Withdrawal};
     account_type.is_investment()
         && match row.tx_type() {
             Some(Buy | Sell | Fee) => true,

@@ -393,18 +393,17 @@ fn parse_positions(
 
     for (option, fund_id) in fund_lines(plan)? {
         let label = parse_text(option.get("label"), "Fund label")?;
-        let key = match fund_id {
-            Some(id) => PositionKey::FundId(id),
-            None => {
-                let k = PositionKey::Label(label.clone());
-                if index_by_key.contains_key(&k) {
-                    return Err(SavingsFormatError::new(
-                        FORMAT_CHANGED,
-                        "Two fund lines share a label and have no fund id",
-                    ));
-                }
-                k
+        let key = if let Some(id) = fund_id {
+            PositionKey::FundId(id)
+        } else {
+            let k = PositionKey::Label(label.clone());
+            if index_by_key.contains_key(&k) {
+                return Err(SavingsFormatError::new(
+                    FORMAT_CHANGED,
+                    "Two fund lines share a label and have no fund id",
+                ));
             }
+            k
         };
         let quantity = parse_decimal(option.get("units"), "Fund units")?;
         let value = parse_amount(option, "amount", "Fund amount")?;
@@ -436,8 +435,7 @@ fn parse_positions(
                     .get(&id)
                     .and_then(|c| c.as_deref())
                     .filter(|c| !c.is_empty())
-                    .map(str::to_owned)
-                    .unwrap_or_else(|| format!("NIE-{id}"))
+                    .map_or_else(|| format!("NIE-{id}"), str::to_owned)
             });
             let idx = merged.len();
             merged.push(PositionPayload {

@@ -42,8 +42,8 @@ impl YearMonth {
     pub fn plus_months(self, months: i64) -> Self {
         let index = self.index() + months;
         Self {
-            year: index.div_euclid(12) as i32,
-            month: index.rem_euclid(12) as u32 + 1,
+            year: i32::try_from(index.div_euclid(12)).expect("a year near the first one"),
+            month: u32::try_from(index.rem_euclid(12)).expect("under twelve") + 1,
         }
     }
 

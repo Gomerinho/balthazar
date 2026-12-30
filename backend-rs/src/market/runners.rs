@@ -230,7 +230,7 @@ pub async fn schedule_security_profile_recheck(state: &AppState) -> AppResult<u6
             ) \
           ORDER BY id"
     );
-    let affected: Vec<(i64, Option<chrono::DateTime<chrono::Utc>>)> =
+    let affected: Vec<(i64, Option<DateTime<Utc>>)> =
         crate::db::query_as(&select_sql).fetch_all(&mut tx).await?;
 
     let now = state.clock.now();
@@ -403,9 +403,8 @@ pub async fn isin_ticker_repair(state: &AppState, settings: &dyn AppSettings) ->
 }
 
 async fn resume_position(candidates: &[String], settings: &dyn AppSettings) -> usize {
-    let cursor = match settings.value(ISIN_CURSOR_KEY).await {
-        Ok(Some(c)) => c,
-        _ => return 0,
+    let Ok(Some(cursor)) = settings.value(ISIN_CURSOR_KEY).await else {
+        return 0;
     };
     let mut position = 0;
     while position < candidates.len() && candidates[position] <= cursor {

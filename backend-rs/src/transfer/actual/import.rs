@@ -306,7 +306,9 @@ fn require_ledger(
 }
 
 fn valid_color(color: &str) -> bool {
-    color.len() == 7 && color.starts_with('#') && color[1..].bytes().all(|b| b.is_ascii_hexdigit())
+    color
+        .strip_prefix('#')
+        .is_some_and(|hex| hex.len() == 6 && hex.bytes().all(|b| b.is_ascii_hexdigit()))
 }
 
 fn require_new_account(details: Option<&NewAccountDetails>, currency: &str) -> AppResult<()> {
@@ -715,14 +717,14 @@ pub(super) async fn execute(
                 .execute(&mut tx)
                 .await?;
         }
-        let mut moved = 0;
+        let mut moved = 0u64;
         for (row_id, source) in &plan.to_move {
             let target = &resolved.targets[source];
             moved += crate::db::query(crate::db::sql!("UPDATE \"transaction\" SET account_id = ?2 WHERE id = ?1"))
                 .bind(row_id)
                 .bind(target.id)
                 .execute(&mut tx)
-                .await? as usize;
+                .await?;
         }
 
         let source_categories: HashMap<&str, &SourceCategory> = budget
@@ -815,7 +817,7 @@ pub(super) async fn execute(
             transactions_imported: plan.to_add.len(),
             transactions_skipped: not_importable + plan.unchanged + plan.kept_moved,
             transactions_deleted: plan.to_delete.len(),
-            transactions_moved: moved,
+            transactions_moved: usize::try_from(moved).unwrap_or(usize::MAX),
             warnings: plan.warnings(),
         })
     }
@@ -897,29 +899,28 @@ async fn create_categories(
         }
         let mut parent_id = None;
         if let Some(group_id) = &source.group_id {
-            let parent = match resolved.group_parents.get(group_id) {
-                Some(parent) => parent.clone(),
-                None => {
-                    let parent = insert_category(
-                        &mut *conn,
-                        member_id,
-                        &truncate(
-                            &name_or(source.group_name.as_deref(), "Actual Budget"),
-                            MAX_NAME,
-                        ),
-                        &format!("{PREFIX}group_{group_id}"),
-                        kind_of(source),
-                        DEFAULT_COLOR,
-                        None,
-                        now,
-                    )
-                    .await?;
-                    resolved
-                        .group_parents
-                        .insert(group_id.clone(), parent.clone());
-                    counts.categories_created += 1;
-                    parent
-                }
+            let parent = if let Some(parent) = resolved.group_parents.get(group_id) {
+                parent.clone()
+            } else {
+                let parent = insert_category(
+                    &mut *conn,
+                    member_id,
+                    &truncate(
+                        &name_or(source.group_name.as_deref(), "Actual Budget"),
+                        MAX_NAME,
+                    ),
+                    &format!("{PREFIX}group_{group_id}"),
+                    kind_of(source),
+                    DEFAULT_COLOR,
+                    None,
+                    now,
+                )
+                .await?;
+                resolved
+                    .group_parents
+                    .insert(group_id.clone(), parent.clone());
+                counts.categories_created += 1;
+                parent
             };
             parent_id = Some(parent.id);
         }
@@ -943,7 +944,10 @@ async fn create_categories(
 }
 
 /// Category.builder() with its defaults: no icon, not default, not archived, sort order 0.
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "one argument for each column it writes"
+)]
 async fn insert_category(
     exec: impl crate::db::DbExec<'_>,
     member_id: i64,

@@ -37,9 +37,7 @@ impl Cookies {
 
     /// None omits Max-Age, giving a browser-session cookie.
     pub fn add(&mut self, name: &str, value: &str, max_age: Option<u64>) -> &mut Self {
-        let max_age = max_age
-            .map(|m| format!(" Max-Age={m};"))
-            .unwrap_or_default();
+        let max_age = max_age.map_or_default(|m| format!(" Max-Age={m};"));
         let secure = if self.secure { "; Secure" } else { "" };
         self.headers.push(format!(
             "{name}={value};{max_age} Path=/; HttpOnly; SameSite=Lax{secure}"

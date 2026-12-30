@@ -291,30 +291,31 @@ async fn apply_fund(
         );
         return Ok(Outcome::Ambiguous);
     }
-    let (account_id, outcome) = match candidates.first() {
-        Some(id) => (*id, Outcome::Linked),
-        None => {
-            let name = fund
-                .label
-                .as_deref()
-                .map(str::trim)
-                .filter(|l| !l.is_empty())
-                .map(str::to_owned)
-                .unwrap_or_else(|| format!("{} {}", provider.display_name(), fund.fund_code));
-            let mut draft = NewAccount::new(
-                member_id,
-                truncate(&name, ACCOUNT_NAME_MAX),
-                AccountType::Scpi,
+    let (account_id, outcome) = if let Some(id) = candidates.first() {
+        (*id, Outcome::Linked)
+    } else {
+        let name = fund
+            .label
+            .as_deref()
+            .map(str::trim)
+            .filter(|l| !l.is_empty())
+            .map_or_else(
+                || format!("{} {}", provider.display_name(), fund.fund_code),
+                str::to_owned,
             );
-            draft.provider = Some(provider.display_name().to_owned());
-            draft.currency = "EUR".to_owned();
-            draft.is_manual = true;
-            draft.color = SCPI_COLOR.to_owned();
-            (
-                accounts::insert(&mut *conn, &draft, now).await?.id,
-                Outcome::Created,
-            )
-        }
+        let mut draft = NewAccount::new(
+            member_id,
+            truncate(&name, ACCOUNT_NAME_MAX),
+            AccountType::Scpi,
+        );
+        draft.provider = Some(provider.display_name().to_owned());
+        draft.currency = "EUR".to_owned();
+        draft.is_manual = true;
+        draft.color = SCPI_COLOR.to_owned();
+        (
+            accounts::insert(&mut *conn, &draft, now).await?.id,
+            Outcome::Created,
+        )
     };
     let existing: Option<i64> = crate::db::query_scalar::<i64>(crate::db::sql!(
         "SELECT id FROM scpi_position WHERE account_id = ?1 AND member_id = ?2"

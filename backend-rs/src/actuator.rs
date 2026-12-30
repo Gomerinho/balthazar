@@ -11,7 +11,7 @@ use crate::http::routes::Routes;
 
 const ACTUATOR_V3: &str = "application/vnd.spring-boot.actuator.v3+json";
 
-fn actuator_json(headers: &HeaderMap, status: StatusCode, body: Value) -> Response {
+fn actuator_json(headers: &HeaderMap, status: StatusCode, body: &Value) -> Response {
     let accept = headers
         .get(header::ACCEPT)
         .and_then(|v| v.to_str().ok())
@@ -43,13 +43,13 @@ async fn health(State(state): State<AppState>, headers: HeaderMap) -> Response {
     actuator_json(
         &headers,
         status,
-        json!({"status": label, "groups": ["liveness", "readiness"]}),
+        &json!({"status": label, "groups": ["liveness", "readiness"]}),
     )
 }
 
 /// Once started, neither probe looks at the database: an outage must not restart the pod.
 async fn probe(headers: HeaderMap) -> Response {
-    actuator_json(&headers, StatusCode::OK, json!({"status": "UP"}))
+    actuator_json(&headers, StatusCode::OK, &json!({"status": "UP"}))
 }
 
 async fn info(State(state): State<AppState>, headers: HeaderMap) -> Response {
@@ -59,7 +59,7 @@ async fn info(State(state): State<AppState>, headers: HeaderMap) -> Response {
         "version".into(),
         Value::from(state.config.app_version.clone()),
     );
-    actuator_json(&headers, StatusCode::OK, json!({ "app": app }))
+    actuator_json(&headers, StatusCode::OK, &json!({ "app": app }))
 }
 
 pub fn register(routes: &mut Routes) {

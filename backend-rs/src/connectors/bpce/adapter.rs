@@ -159,14 +159,14 @@ pub async fn fetch_accounts(
             Some(SidecarErrorCode::SessionExpired),
         )
         .await?;
-    let invalid = || client.coded(SidecarErrorCode::UpstreamUnavailable, &message);
+    let invalid = || SyncError::new(SidecarErrorCode::UpstreamUnavailable, &message);
     if payload.get("sessionState").is_some() || payload.get("collectionError").is_some() {
         let (plain, failure) =
             account_renewal(bank.codes, &job.plain_state, &payload).ok_or_else(invalid)?;
         // Persist only a rotation of the same session, even if balance validation later fails.
         bank.template().save_renewal(state, job, plain).await?;
         if let Some(code) = failure {
-            return Err(client.coded(code, &message).into());
+            return Err(SyncError::new(code, &message).into());
         }
     }
     Ok(serde_json::from_value(payload).map_err(|_| invalid())?)
@@ -174,7 +174,10 @@ pub async fn fetch_accounts(
 
 /// One request, no retry. The statuses only the login contract defines (408, 409, 422, 429) are
 /// resolved here, everything else by the shared client.
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "each step of the sign-in has its own wording, timeout and error codes"
+)]
 async fn auth_post<T: DeserializeOwned, B: Serialize + Sync + ?Sized>(
     state: &AppState,
     bank: &Bank,
@@ -211,5 +214,5 @@ async fn auth_post<T: DeserializeOwned, B: Serialize + Sync + ?Sized>(
     }
     client
         .decode(message, &response)?
-        .ok_or_else(|| client.coded(SidecarErrorCode::UpstreamUnavailable, message))
+        .ok_or_else(|| SyncError::new(SidecarErrorCode::UpstreamUnavailable, message))
 }

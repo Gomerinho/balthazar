@@ -186,8 +186,7 @@ pub async fn get_settings(
 ) -> AppResult<axum::Json<SettingsResponse>> {
     let origins = settings::read(&state, settings::CORS_ALLOWED_ORIGINS)
         .await?
-        .map(|s| s.split(',').map(str::to_owned).collect())
-        .unwrap_or_default();
+        .map_or_default(|s| s.split(',').map(str::to_owned).collect());
     let secure_cookies = settings::read(&state, settings::SECURE_COOKIES)
         .await?
         .is_some_and(|v| settings::parse_bool(&v));
@@ -589,12 +588,12 @@ pub async fn update_ai(
         .unwrap_or_default();
     let saved_effective_base = {
         let trimmed = saved_base_url.trim();
-        if !trimmed.is_empty() {
-            trimmed
-        } else {
+        if trimmed.is_empty() {
             saved_provider
-                .and_then(|p| p.default_base_url())
+                .and_then(AiProvider::default_base_url)
                 .unwrap_or_default()
+        } else {
+            trimmed
         }
     };
     let next_effective_base = req
@@ -602,7 +601,7 @@ pub async fn update_ai(
         .as_deref()
         .map(str::trim)
         .filter(|u| !u.is_empty())
-        .or_else(|| next_provider.and_then(|p| p.default_base_url()))
+        .or_else(|| next_provider.and_then(AiProvider::default_base_url))
         .unwrap_or_default();
     let host_changed = saved_provider != next_provider
         || !super::ai::same_origin(saved_effective_base, next_effective_base);

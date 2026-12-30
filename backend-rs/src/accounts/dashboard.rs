@@ -91,7 +91,7 @@ pub fn range_months(range: Option<&str>, today: NaiveDate) -> i32 {
     match range.unwrap_or("1Y") {
         "7D" | "1M" => 1,
         "3M" => 3,
-        "YTD" => today.month() as i32,
+        "YTD" => today.month().cast_signed(),
         "ALL" => 1200,
         _ => 12,
     }
@@ -174,6 +174,10 @@ pub async fn get_dashboard(
         valuations.insert(a.id, val);
         let value = match a.account_type {
             AccountType::Loan => val.live_eur,
+            #[expect(
+                clippy::disallowed_methods,
+                reason = "without a rate the card counts unconverted, and the log says so"
+            )]
             AccountType::CreditCard => {
                 -prices
                     .to_eur(
@@ -184,6 +188,10 @@ pub async fn get_dashboard(
                     )
                     .await
             }
+            #[expect(
+                clippy::disallowed_methods,
+                reason = "without a rate the balance counts unconverted, and the log says so"
+            )]
             _ if holding_counts[&a.id] == 0 => {
                 prices
                     .to_eur(
@@ -249,18 +257,24 @@ pub async fn get_dashboard(
         let (mut due_amount, mut due_date) = (None, None);
         if a.account_type == AccountType::CreditCard {
             if let Some(amount) = a.payment_due_amount {
-                due_amount = Some(access::weigh(
-                    prices
-                        .to_eur(Some(amount), &a.currency, a.ticker.as_deref(), today)
-                        .await,
-                    share,
-                ));
+                #[expect(
+                    clippy::disallowed_methods,
+                    reason = "without a rate the payment due shows unconverted, and the log says so"
+                )]
+                let due_eur = prices
+                    .to_eur(Some(amount), &a.currency, a.ticker.as_deref(), today)
+                    .await;
+                due_amount = Some(access::weigh(due_eur, share));
             }
             due_date = a.payment_due_date;
         }
         let (mut monthly, mut percent_paid) = (None, None);
         if let Some(debt) = debts.get(&a.id) {
             if let Some(m) = loans::resolve_monthly_payment(debt) {
+                #[expect(
+                    clippy::disallowed_methods,
+                    reason = "without a rate the payment shows unconverted, and the log says so"
+                )]
                 let monthly_eur = prices
                     .to_eur(Some(m), &a.currency, a.ticker.as_deref(), today)
                     .await;

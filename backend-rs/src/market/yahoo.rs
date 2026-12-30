@@ -19,6 +19,7 @@ use serde_json::Value;
 use tokio::sync::watch;
 
 use crate::clock::AppClock;
+use crate::http::body::{MAX_RESPONSE_BYTES, read_capped_json};
 use crate::ledger::decimal::{HALF_UP, divide, set_scale};
 use crate::ledger::instrument::normalize_isin;
 use crate::ledger::providers;
@@ -161,12 +162,15 @@ struct FxFlightGuard<'a> {
     tx: Option<watch::Sender<FxFlight>>,
 }
 
-impl<'a> FxFlightGuard<'a> {
+impl FxFlightGuard<'_> {
     fn complete(mut self, state: FxFlight) {
-        let mut map = self.map.lock().unwrap_or_else(|e| e.into_inner());
+        let mut map = self
+            .map
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         map.remove(&self.currency);
         if let Some(tx) = self.tx.take() {
-            let _ = tx.send(state);
+            drop(tx.send(state));
         }
     }
 }
@@ -174,9 +178,12 @@ impl<'a> FxFlightGuard<'a> {
 impl Drop for FxFlightGuard<'_> {
     fn drop(&mut self) {
         if let Some(tx) = self.tx.take() {
-            let mut map = self.map.lock().unwrap_or_else(|e| e.into_inner());
+            let mut map = self
+                .map
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
             map.remove(&self.currency);
-            let _ = tx.send(FxFlight::Cancelled);
+            drop(tx.send(FxFlight::Cancelled));
         }
     }
 }
@@ -255,10 +262,9 @@ impl YahooFinance {
                 retry_after,
             });
         }
-        response
-            .json::<Value>()
+        read_capped_json(response, MAX_RESPONSE_BYTES)
             .await
-            .map_err(|_| YahooError::Transport("unreadable response body".to_owned()))
+            .ok_or_else(|| YahooError::Transport("unreadable response body".to_owned()))
     }
 
     /// The first chart result, None when the payload carries none.
@@ -355,15 +361,14 @@ impl YahooFinance {
             return Ok(None);
         };
         let currency = meta.get("currency").and_then(Value::as_str);
-        match self.fx_rate_to_eur_checked(currency).await? {
-            Some(rate) => Ok(Some(price * rate)),
-            None => {
-                tracing::warn!(
-                    "Skipping price {price} in {}: FX rate unavailable",
-                    currency.unwrap_or("null")
-                );
-                Ok(None)
-            }
+        if let Some(rate) = self.fx_rate_to_eur_checked(currency).await? {
+            Ok(Some(price * rate))
+        } else {
+            tracing::warn!(
+                "Skipping price {price} in {}: FX rate unavailable",
+                currency.unwrap_or("null")
+            );
+            Ok(None)
         }
     }
 
@@ -716,7 +721,10 @@ impl YahooFinance {
 
     fn store_fx_cache(&self, upper: &str, rate: Option<Decimal>) -> Option<Decimal> {
         let fetched_at = self.clock.now();
-        let mut cache = self.fx_cache.lock().unwrap_or_else(|e| e.into_inner());
+        let mut cache = self
+            .fx_cache
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         // Never let a late miss overwrite a fresh hit written by a concurrent caller.
         if rate.is_none()
             && let Some((Some(existing), at)) = cache.get(upper)
@@ -732,13 +740,19 @@ impl YahooFinance {
         loop {
             let role = {
                 // Lock order is strictly `fx_in_flight` -> `fx_cache`.
-                let mut flights = self.fx_in_flight.lock().unwrap_or_else(|e| e.into_inner());
+                let mut flights = self
+                    .fx_in_flight
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner);
                 if let Some(tx) = flights.get(upper) {
                     Err(tx.subscribe())
                 } else {
                     let now = self.clock.now();
                     let cached = {
-                        let cache = self.fx_cache.lock().unwrap_or_else(|e| e.into_inner());
+                        let cache = self
+                            .fx_cache
+                            .lock()
+                            .unwrap_or_else(std::sync::PoisonError::into_inner);
                         cache.get(upper).and_then(|(rate, at)| {
                             let ttl = if rate.is_some() {
                                 FX_CACHE_TTL
@@ -763,8 +777,7 @@ impl YahooFinance {
                     let state = rx
                         .wait_for(|s| !matches!(s, FxFlight::Pending))
                         .await
-                        .map(|s| s.clone())
-                        .unwrap_or(FxFlight::Cancelled);
+                        .map_or(FxFlight::Cancelled, |s| s.clone());
                     match state {
                         FxFlight::Done(rate) => return Ok(rate),
                         FxFlight::RateLimited(retry_after) => {

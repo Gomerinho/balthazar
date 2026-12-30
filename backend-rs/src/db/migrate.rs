@@ -130,7 +130,7 @@ impl<'a> ForeignKeysOffGuard<'a> {
 impl Drop for ForeignKeysOffGuard<'_> {
     fn drop(&mut self) {
         if !self.restored {
-            let _ = self.conn.pragma_update(None, "foreign_keys", "ON");
+            drop(self.conn.pragma_update(None, "foreign_keys", "ON"));
         }
     }
 }

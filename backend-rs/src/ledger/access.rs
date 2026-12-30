@@ -117,7 +117,7 @@ pub async fn shares_for<'e>(
     Ok(accounts
         .iter()
         .map(|a| {
-            let rows = by_account.get(&a.id).map(Vec::as_slice).unwrap_or_default();
+            let rows = by_account.get(&a.id).map_or_default(Vec::as_slice);
             (a.id, share_from(rows, a, member_id))
         })
         .collect())

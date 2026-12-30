@@ -12,6 +12,7 @@ use serde_json::{Value, json};
 
 use super::coingecko::CoinGecko;
 use super::yahoo::{YahooFinance, safe, transport_message};
+use crate::http::body::{MAX_RESPONSE_BYTES, read_capped_json};
 use crate::ledger::instrument::TickerResult;
 
 const TIMEOUT: Duration = Duration::from_secs(5);
@@ -153,7 +154,7 @@ impl OpenFigi {
             Lookup::Failed(fallback) => self
                 .cache
                 .lock()
-                .unwrap_or_else(|e| e.into_inner())
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
                 .entry(normalized)
                 .or_insert(fallback)
                 .clone(),
@@ -221,7 +222,7 @@ impl OpenFigi {
     fn cached(&self, isin: &str) -> Option<TickerResult> {
         self.cache
             .lock()
-            .unwrap_or_else(|e| e.into_inner())
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .get(isin)
             .cloned()
     }
@@ -229,7 +230,7 @@ impl OpenFigi {
     fn remember(&self, isin: &str, result: &TickerResult) {
         self.cache
             .lock()
-            .unwrap_or_else(|e| e.into_inner())
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .insert(isin.to_owned(), result.clone());
     }
 
@@ -292,13 +293,10 @@ impl OpenFigi {
                 return Err(LookupFailed);
             }
         };
-        let body: Value = response.json().await.map_err(|e| {
-            tracing::warn!(
-                "OpenFIGI API answer unreadable for ISIN {isin}: {}",
-                transport_message(&e)
-            );
-            LookupFailed
-        })?;
+        let Some(body) = read_capped_json::<Value>(response, MAX_RESPONSE_BYTES).await else {
+            tracing::warn!("OpenFIGI API answer unreadable for ISIN {isin}");
+            return Err(LookupFailed);
+        };
         let Some(first) = body.as_array().and_then(|a| a.first()) else {
             return Ok(None);
         };

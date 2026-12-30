@@ -15,6 +15,7 @@ use rust_decimal::Decimal;
 use super::cerema::PropertyKind;
 use super::yahoo::transport_message;
 use crate::clock::AppClock;
+use crate::http::body::{MAX_RESPONSE_BYTES, read_capped_text};
 use crate::ledger::decimal::{HALF_UP, divide};
 
 const TIMEOUT: Duration = Duration::from_secs(15);
@@ -38,7 +39,7 @@ impl YearMonth {
 
     /// Sortable YYYYQ key, e.g. 2026-01 -> 20261.
     const fn quarter_key(self) -> i32 {
-        self.year * 10 + ((self.month as i32 - 1) / 3 + 1)
+        self.year * 10 + ((self.month.cast_signed() - 1) / 3 + 1)
     }
 }
 
@@ -90,7 +91,10 @@ impl InseeBdm {
     async fn series(&self, id_bank: &'static str) -> Option<BTreeMap<i32, Decimal>> {
         let now = self.clock.now();
         let stale = {
-            let cache = self.cache.lock().unwrap_or_else(|e| e.into_inner());
+            let cache = self
+                .cache
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
             if let Some(entry) = cache.get(id_bank) {
                 if now <= entry.fetched_at + CACHE_TTL {
                     return Some(entry.values.clone());
@@ -101,13 +105,16 @@ impl InseeBdm {
             }
         };
         if let Some(fetched) = self.fetch(id_bank).await {
-            self.cache.lock().unwrap_or_else(|e| e.into_inner()).insert(
-                id_bank,
-                CachedSeries {
-                    values: fetched.clone(),
-                    fetched_at: now,
-                },
-            );
+            self.cache
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .insert(
+                    id_bank,
+                    CachedSeries {
+                        values: fetched.clone(),
+                        fetched_at: now,
+                    },
+                );
             return Some(fetched);
         }
         // Serve a stale series rather than nothing on an outage.
@@ -140,7 +147,7 @@ impl InseeBdm {
                 return None;
             }
         };
-        let xml = match response.text().await {
+        let xml = match read_capped_text(response, MAX_RESPONSE_BYTES).await {
             Ok(text) if !text.trim().is_empty() => text,
             _ => return None,
         };
@@ -221,11 +228,11 @@ fn observation(e: &BytesStart<'_>) -> Option<(i32, Decimal)> {
 
 /// `2026-Q1` to `20261`. None for annual or monthly periods.
 fn parse_period(period: &str) -> Option<i32> {
-    let bytes = period.as_bytes();
-    if bytes.len() != 7 || bytes[4] != b'-' || bytes[5] != b'Q' {
+    let (year, quarter) = period.split_once("-Q")?;
+    if year.len() != 4 || quarter.len() != 1 {
         return None;
     }
-    let year: i32 = period[..4].parse().ok()?;
-    let quarter: i32 = period[6..].parse().ok()?;
+    let year: i32 = year.parse().ok()?;
+    let quarter: i32 = quarter.parse().ok()?;
     (1..=4).contains(&quarter).then_some(year * 10 + quarter)
 }

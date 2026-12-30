@@ -109,7 +109,7 @@ pub async fn received(
     }
     let by_id: HashMap<i64, &Account> = readable.iter().map(|a| (a.id, a)).collect();
     let ids: Vec<i64> = by_id.keys().copied().collect();
-    let from = today - Days::new(clamp_days(days) as u64);
+    let from = today - Days::new(clamp_days(days).unsigned_abs().into());
     let rows: Vec<Transaction> =
         transactions::find_by_accounts_between(&mut conn, &ids, from, today)
             .await?
@@ -253,7 +253,7 @@ fn per_share(
     let shift = places(currency) - places(source_currency);
     let mut amount = event.amount;
     match shift.cmp(&0) {
-        std::cmp::Ordering::Greater => amount *= Decimal::from(10i64.pow(shift as u32)),
+        std::cmp::Ordering::Greater => amount *= Decimal::from(10i64.pow(shift.unsigned_abs())),
         std::cmp::Ordering::Less => {
             let scale = amount.scale() + shift.unsigned_abs();
             amount.set_scale(scale).ok()?;
@@ -507,7 +507,7 @@ fn is_classifiable(tx: &Transaction, kinds: &HashMap<i64, CategoryKind>) -> bool
             .is_some_and(|c| c.eq_ignore_ascii_case("TRADING"))
         && matches!(
             tx.tx_type,
-            None | Some(TransactionType::Deposit) | Some(TransactionType::Dividend)
+            None | Some(TransactionType::Deposit | TransactionType::Dividend)
         )
 }
 

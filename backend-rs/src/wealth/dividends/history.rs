@@ -345,15 +345,14 @@ async fn complement(
             }
             if row.ex_date > today {
                 existing.declared = true;
-                match rate_for(state, needed.as_deref(), rate, currency).await {
-                    Some(r) => {
-                        existing.amount = row.amount;
-                        existing.amount_eur = set_scale(row.amount * r, MONEY_SCALE, HALF_UP);
-                    }
-                    None => tracing::warn!(
+                if let Some(r) = rate_for(state, needed.as_deref(), rate, currency).await {
+                    existing.amount = row.amount;
+                    existing.amount_eur = set_scale(row.amount * r, MONEY_SCALE, HALF_UP);
+                } else {
+                    tracing::warn!(
                         "Nasdaq amount for {ticker} on {} left unchanged: no FX rate",
                         row.ex_date
-                    ),
+                    );
                 }
             }
             continue;

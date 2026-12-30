@@ -6,34 +6,7 @@ use rust_decimal::Decimal;
 use serde::Serializer;
 use serde::ser::SerializeStruct;
 
-/// BigDecimal.toString() of the same unscaled value and scale.
-pub fn to_java_string(value: &Decimal) -> String {
-    let scale = value.scale() as i64;
-    let unscaled = value.mantissa();
-    let negative = unscaled < 0;
-    let digits = unscaled.unsigned_abs().to_string();
-    let adjusted = digits.len() as i64 - 1 - scale;
-    let sign = if negative { "-" } else { "" };
-    if scale == 0 {
-        return format!("{sign}{digits}");
-    }
-    if adjusted >= -6 {
-        let point = digits.len() as i64 - scale;
-        return if point > 0 {
-            let (int, frac) = digits.split_at(point as usize);
-            format!("{sign}{int}.{frac}")
-        } else {
-            format!("{sign}0.{}{digits}", "0".repeat((-point) as usize))
-        };
-    }
-    let (first, rest) = digits.split_at(1);
-    let mantissa = if rest.is_empty() {
-        first.to_owned()
-    } else {
-        format!("{first}.{rest}")
-    };
-    format!("{sign}{mantissa}E{adjusted}")
-}
+pub use crate::budget::jdec::java_string as to_java_string;
 
 /// Writes the number token itself (serde_json's arbitrary_precision), as rust_decimal does.
 pub fn serialize<S: Serializer>(value: &Decimal, serializer: S) -> Result<S::Ok, S::Error> {
@@ -46,6 +19,7 @@ pub mod option {
     use rust_decimal::Decimal;
     use serde::Serializer;
 
+    #[expect(clippy::ref_option, reason = "serde passes a field by reference")]
     pub fn serialize<S: Serializer>(
         value: &Option<Decimal>,
         serializer: S,
@@ -86,6 +60,7 @@ pub mod double {
         use rust_decimal::Decimal;
         use serde::Serializer;
 
+        #[expect(clippy::ref_option, reason = "serde passes a field by reference")]
         pub fn serialize<S: Serializer>(
             value: &Option<Decimal>,
             serializer: S,

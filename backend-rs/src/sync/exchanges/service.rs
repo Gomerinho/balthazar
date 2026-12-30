@@ -47,14 +47,6 @@ fn sync_error(detail: impl Into<String>) -> AppError {
     AppError::status(StatusCode::UNPROCESSABLE_ENTITY, detail)
 }
 
-fn unsupported() -> AppError {
-    sync_error("This exchange isn't supported yet.")
-}
-
-fn adapter_of(state: &AppState, exchange: ExchangeType) -> AppResult<Box<dyn ExchangePort + '_>> {
-    port::adapter(state, exchange).ok_or_else(unsupported)
-}
-
 fn trim_to_null(value: Option<&str>) -> Option<String> {
     value
         .map(java_trim)
@@ -106,7 +98,7 @@ pub async fn add_exchange(
     supplied: SuppliedCredentials,
     member_id: i64,
 ) -> AppResult<Value> {
-    let adapter = adapter_of(state, exchange)?;
+    let adapter = port::adapter(state, exchange);
     let key = trim_to_null(supplied.api_key.as_deref());
     let secret = trim_to_null(supplied.api_secret.as_deref());
     let passphrase = supplied.api_passphrase.filter(|p| !java_is_blank(p));
@@ -214,8 +206,9 @@ pub async fn sync(state: &AppState, session_id: i64, member_id: i64) -> AppResul
     let session = store::session_of_member(&state.db, session_id, member_id)
         .await?
         .ok_or_else(session_not_found)?;
-    let exchange = ExchangeType::parse(&session.exchange_type).ok_or_else(unsupported)?;
-    let adapter = adapter_of(state, exchange)?;
+    let exchange = ExchangeType::parse(&session.exchange_type)
+        .ok_or_else(|| sync_error("This exchange isn't supported yet."))?;
+    let adapter = port::adapter(state, exchange);
     let credentials = credentials_of(state, &session)?;
     let account = run_sync(
         state,
@@ -484,16 +477,15 @@ async fn value<'a>(
         )
     };
     for (ticker, quantity) in &quantities {
-        match prices.get(ticker) {
-            Some(&price) => {
-                let line = quantity
-                    .checked_mul(price)
-                    .ok_or_else(valuation_out_of_range)?;
-                total = total
-                    .checked_add(set_scale(line, 2, HALF_UP))
-                    .ok_or_else(valuation_out_of_range)?;
-            }
-            None => tracing::warn!("No EUR price for {ticker} -- skipping in total"),
+        if let Some(&price) = prices.get(ticker) {
+            let line = quantity
+                .checked_mul(price)
+                .ok_or_else(valuation_out_of_range)?;
+            total = total
+                .checked_add(set_scale(line, 2, HALF_UP))
+                .ok_or_else(valuation_out_of_range)?;
+        } else {
+            tracing::warn!("No EUR price for {ticker} -- skipping in total");
         }
     }
     if !port::fits_numeric_20_8(total) {
@@ -552,34 +544,30 @@ async fn apply(
         );
     }
 
-    let mut account = match existing {
-        Some(mut account) => {
-            account.current_balance = total;
-            account.last_synced_at = Some(now);
-            accounts::update(&mut *conn, &account, now).await?
+    let mut account = if let Some(mut account) = existing {
+        account.current_balance = total;
+        account.last_synced_at = Some(now);
+        accounts::update(&mut *conn, &account, now).await?
+    } else {
+        if accounts::exists_soft_deleted_by_external_id(&mut *conn, &external_id, member_id).await?
+        {
+            tracing::info!(
+                "Crypto exchange: account externalId={external_id} was soft-deleted, skipping sync"
+            );
+            return Err(Failure::AccountDeleted);
         }
-        None => {
-            if accounts::exists_soft_deleted_by_external_id(&mut *conn, &external_id, member_id)
-                .await?
-            {
-                tracing::info!(
-                    "Crypto exchange: account externalId={external_id} was soft-deleted, skipping sync"
-                );
-                return Err(Failure::AccountDeleted);
-            }
-            members::find_by_id(&mut *conn, member_id)
-                .await?
-                .ok_or_else(|| Failure::Generic("Family member not found".into()))?;
-            let mut draft =
-                NewAccount::new(member_id, format!("{exchange} Crypto"), AccountType::Crypto);
-            draft.provider = Some(exchange.as_str().to_owned());
-            draft.current_balance = total;
-            draft.last_synced_at = Some(now);
-            draft.external_account_id = Some(external_id);
-            draft.is_manual = false;
-            draft.color = "#f59e0b".to_owned();
-            accounts::insert(&mut *conn, &draft, now).await?
-        }
+        members::find_by_id(&mut *conn, member_id)
+            .await?
+            .ok_or_else(|| Failure::Generic("Family member not found".into()))?;
+        let mut draft =
+            NewAccount::new(member_id, format!("{exchange} Crypto"), AccountType::Crypto);
+        draft.provider = Some(exchange.as_str().to_owned());
+        draft.current_balance = total;
+        draft.last_synced_at = Some(now);
+        draft.external_account_id = Some(external_id);
+        draft.is_manual = false;
+        draft.color = "#f59e0b".to_owned();
+        accounts::insert(&mut *conn, &draft, now).await?
     };
     // The response reports the balance as computed, not at the column's scale.
     account.current_balance = total;

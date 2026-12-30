@@ -12,6 +12,7 @@ use unicode_normalization::UnicodeNormalization;
 
 use super::openfigi::is_isin;
 use super::yahoo::{QUERY_VALUE, safe, transport_message};
+use crate::http::body::{MAX_RESPONSE_BYTES, read_capped_text};
 use crate::ledger::decimal::{HALF_UP, set_scale};
 
 const SOURCE: &str = "justETF";
@@ -43,7 +44,7 @@ static COMPANY_PCT: LazyLock<Regex> = LazyLock::new(|| {
         .expect("regex")
 });
 static COMPANY_NAME: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r#">([^<>]{2,80})</a>|<td[^>]*>\s*([^<>]{2,80}?)\s*</td>"#).expect("regex")
+    Regex::new(r">([^<>]{2,80})</a>|<td[^>]*>\s*([^<>]{2,80}?)\s*</td>").expect("regex")
 });
 static NUMBER: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"(-?[0-9]+(?:[.,][0-9]+)?)").expect("regex"));
@@ -171,7 +172,7 @@ impl JustEtf {
                 return None;
             }
         };
-        let html = response.text().await.ok()?;
+        let html = read_capped_text(response, MAX_RESPONSE_BYTES).await.ok()?;
         parse(&html, isin)
     }
 }
@@ -309,11 +310,7 @@ fn parse_companies(html: &str) -> Vec<WeightedSlice> {
         let (Some(p), Some(n)) = (COMPANY_PCT.captures(cell), COMPANY_NAME.captures(cell)) else {
             continue;
         };
-        let raw_name = n
-            .get(1)
-            .or_else(|| n.get(2))
-            .map(|m| m.as_str())
-            .unwrap_or("");
+        let raw_name = n.get(1).or_else(|| n.get(2)).map_or("", |m| m.as_str());
         let label = html_unescape(raw_name).trim().to_owned();
         if let Some(percent) = parse_percent(&p[1])
             && !label.is_empty()
@@ -326,12 +323,10 @@ fn parse_companies(html: &str) -> Vec<WeightedSlice> {
 
 fn value(html: &str, test_id: &str) -> Option<String> {
     let needle = format!("data-testid=\"{test_id}\"");
-    let start = html.find(&needle)? + needle.len();
-    let rest = &html[start..];
-    let gt = rest.find('>')? + 1;
-    let content = &rest[gt..];
-    let lt = content.find('<')?;
-    let raw = html_unescape(&content[..lt]).trim().to_owned();
+    let (_, rest) = html.split_once(&needle)?;
+    let (_, content) = rest.split_once('>')?;
+    let (text, _) = content.split_once('<')?;
+    let raw = html_unescape(text).trim().to_owned();
     (!raw.is_empty() && raw != "-").then_some(raw)
 }
 
@@ -356,8 +351,7 @@ fn html_unescape(raw: &str) -> String {
             None
         };
         code.and_then(char::from_u32)
-            .map(|c| c.to_string())
-            .unwrap_or_else(|| caps[0].to_owned())
+            .map_or_else(|| caps[0].to_owned(), |c| c.to_string())
     });
     decoded
         .replace("&amp;", "&")
@@ -602,7 +596,7 @@ pub fn proxy_isin_for_index(
     {
         return None;
     }
-    let idx = index_name.map(normalize).unwrap_or_default();
+    let idx = index_name.map_or_default(normalize);
     if idx.is_empty() {
         return None;
     }
@@ -632,16 +626,15 @@ pub fn country_key(english_label: &str) -> Option<String> {
     if normalized.is_empty() {
         return None;
     }
-    match COUNTRIES.get(normalized.as_str()) {
-        Some(code) => Some((*code).to_owned()),
-        None => {
-            tracing::debug!(
-                source = SOURCE,
-                raw_label = english_label.trim(),
-                "Unrecognized country label"
-            );
-            None
-        }
+    if let Some(code) = COUNTRIES.get(normalized.as_str()) {
+        Some((*code).to_owned())
+    } else {
+        tracing::debug!(
+            source = SOURCE,
+            raw_label = english_label.trim(),
+            "Unrecognized country label"
+        );
+        None
     }
 }
 

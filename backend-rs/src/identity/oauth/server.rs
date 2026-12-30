@@ -266,7 +266,6 @@ async fn issue_code(
 }
 
 /// GET (or POST with response_type) /oauth2/authorize, and the consent POST.
-#[allow(clippy::too_many_arguments)]
 pub async fn authorize(
     State(state): State<AppState>,
     origin: RequestOrigin,
@@ -567,7 +566,8 @@ fn confidential_attempt(headers: &HeaderMap, params: &HashMap<String, Vec<String
     let basic = headers
         .get(header::AUTHORIZATION)
         .and_then(|v| v.to_str().ok())
-        .is_some_and(|v| v.len() >= 6 && v[..6].eq_ignore_ascii_case("basic "));
+        .and_then(|v| v.get(..6))
+        .is_some_and(|scheme| scheme.eq_ignore_ascii_case("basic "));
     if basic || params.contains_key("client_secret") || params.contains_key("client_assertion") {
         ClientAuth::Rejected
     } else {

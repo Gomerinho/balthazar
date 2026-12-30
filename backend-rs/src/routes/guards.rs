@@ -20,7 +20,7 @@ use crate::http::{decoded_path, header_str, is_backend_path, is_same_origin};
 use crate::setup_auth::{archive, setup};
 
 const ANONYMOUS_BODY_PREFIXES: &[&str] = &["/api/setup", "/api/auth/", "/oauth2/register"];
-const MAX_ANONYMOUS_BODY: u64 = 1024 * 1024;
+const MAX_ANONYMOUS_BODY: u32 = 1024 * 1024;
 
 /// Wraps `Limited` so `anonymous_body_limit` can tell when a streaming body tripped the 1 MiB
 /// cap even if the inner extractor turned the body error into a 400.
@@ -72,7 +72,7 @@ pub(super) async fn anonymous_body_limit(request: Request, next: Next) -> Respon
         let version = request.version();
         let length = header_str(request.headers(), header::CONTENT_LENGTH)
             .and_then(|v| v.parse::<u64>().ok());
-        if length.is_some_and(|l| l > MAX_ANONYMOUS_BODY)
+        if length.is_some_and(|l| l > u64::from(MAX_ANONYMOUS_BODY))
             || request.headers().contains_key(header::TRANSFER_ENCODING)
         {
             return payload_too_large(version);

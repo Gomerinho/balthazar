@@ -291,7 +291,6 @@ macro_rules! string_enum {
         }
 
         impl $name {
-            #[allow(dead_code, reason = "not every enum has its values listed")]
             pub const ALL: &'static [$name] = &[$($name::$variant),+];
 
             pub fn as_str(self) -> &'static str {
@@ -305,10 +304,11 @@ macro_rules! string_enum {
             type Err = $crate::db::UnknownVariant;
 
             fn from_str(value: &str) -> Result<Self, Self::Err> {
-                match value {
-                    $($text => Ok($name::$variant),)+
-                    _ => Err($crate::db::UnknownVariant { kind: stringify!($name), value: value.to_owned() }),
-                }
+                Self::ALL
+                    .iter()
+                    .find(|variant| variant.as_str() == value)
+                    .copied()
+                    .ok_or_else(|| $crate::db::UnknownVariant { kind: stringify!($name), value: value.to_owned() })
             }
         }
 

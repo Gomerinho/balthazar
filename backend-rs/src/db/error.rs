@@ -9,6 +9,10 @@ pub type Result<T, E = Error> = std::result::Result<T, E>;
 type Source = Box<dyn std::error::Error + Send + Sync>;
 
 #[derive(Debug, thiserror::Error)]
+#[expect(
+    clippy::error_impl_error,
+    reason = "read as `db::Error` everywhere, like `std::io::Error`"
+)]
 pub enum Error {
     #[error("no row matches a query that needs one")]
     RowNotFound,

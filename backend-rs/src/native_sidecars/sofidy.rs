@@ -19,10 +19,11 @@ use serde_json::{Value, json};
 use url::Url;
 
 use super::common::{
-    MAX_RESPONSE_BYTES, MemoryCookieJar, PendingStore, build_http_client, normalize_base_url,
-    read_capped_text, safe_log, same_origin_url, unescape_then_strip_html_text,
+    MemoryCookieJar, PendingStore, build_http_client, normalize_base_url, safe_log,
+    same_origin_url, unescape_then_strip_html_text,
 };
 use super::{NativeSidecar, NativeSidecarError};
+use crate::http::body::{MAX_RESPONSE_BYTES, read_capped_text};
 
 pub const DEFAULT_BASE_URL: &str = "https://moncompte.sofidy.com";
 pub const HOME_PATH: &str = "/1,accueil.html";
@@ -75,7 +76,7 @@ impl NativeSofidy {
         }
     }
 
-    fn new_client(&self) -> Result<(reqwest::Client, Arc<MemoryCookieJar>), NativeSidecarError> {
+    fn new_client() -> Result<(reqwest::Client, Arc<MemoryCookieJar>), NativeSidecarError> {
         let jar = MemoryCookieJar::new();
         let client = build_http_client(
             jar.clone(),
@@ -221,7 +222,7 @@ impl NativeSofidy {
         }
 
         self.pending.expire().await;
-        let (client, jar) = self.new_client()?;
+        let (client, jar) = Self::new_client()?;
         self.fetch_home(&client).await?;
 
         let mut form = HashMap::new();
@@ -344,7 +345,7 @@ impl NativeSofidy {
             ));
         }
 
-        let (client, jar) = self.new_client()?;
+        let (client, jar) = Self::new_client()?;
         jar.restore_json(session_state, "INVALID_REQUEST")?;
 
         let home = self.fetch_home(&client).await?;

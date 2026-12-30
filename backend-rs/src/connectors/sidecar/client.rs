@@ -236,12 +236,11 @@ impl SidecarClient {
             return Err(self.map_status(message, &response, auth_failure));
         }
         self.decode(message, &response)?
-            .ok_or_else(|| self.coded(SidecarErrorCode::UpstreamUnavailable, message))
+            .ok_or_else(|| SyncError::new(SidecarErrorCode::UpstreamUnavailable, message))
     }
 
     /// POSTs `body` and decodes a non-empty array: these endpoints only answer once the sidecar
     /// has a complete snapshot, so an empty one means the scrape fell short.
-    #[allow(clippy::too_many_arguments)]
     pub async fn post_for_list<T: DeserializeOwned, B: Serialize + ?Sized>(
         &self,
         path: &str,
@@ -260,7 +259,7 @@ impl SidecarClient {
         }
         match self.decode::<Vec<T>>(message, &response)? {
             Some(list) if !list.is_empty() => Ok(list),
-            _ => Err(self.coded(empty_code, empty_message)),
+            _ => Err(SyncError::new(empty_code, empty_message)),
         }
     }
 
@@ -290,7 +289,7 @@ impl SidecarClient {
                 "{message}: could not decode the {} sidecar answer: {e}",
                 self.bank.label()
             );
-            self.coded(SidecarErrorCode::UpstreamUnavailable, message)
+            SyncError::new(SidecarErrorCode::UpstreamUnavailable, message)
         })
     }
 
@@ -308,7 +307,7 @@ impl SidecarClient {
                 "{message}: the {} sidecar answered malformed JSON",
                 self.bank.label()
             );
-            self.coded(SidecarErrorCode::UpstreamUnavailable, message)
+            SyncError::new(SidecarErrorCode::UpstreamUnavailable, message)
         })?;
         if value.is_null() {
             return Ok(None);
@@ -322,9 +321,9 @@ impl SidecarClient {
             CallError::Unauthorized(error) => error,
             CallError::Timeout => {
                 tracing::warn!("{message}: sidecar request timed out");
-                self.coded(
+                SyncError::new(
                     SidecarErrorCode::UpstreamUnavailable,
-                    &format!(
+                    format!(
                         "{} took too long to respond. Please try again.",
                         self.bank.label()
                     ),
@@ -332,14 +331,14 @@ impl SidecarClient {
             }
             CallError::Unreachable => {
                 tracing::warn!("{message}: sidecar is unreachable");
-                let mut error = self.coded(SidecarErrorCode::UpstreamUnavailable, message);
+                let mut error = SyncError::new(SidecarErrorCode::UpstreamUnavailable, message);
                 // A missing in-process handler is a configuration error.
                 error.transient = !self.http.native_configured;
                 error
             }
             CallError::Transport(detail) => {
                 tracing::error!("{message}: {detail}");
-                self.coded(SidecarErrorCode::UpstreamUnavailable, message)
+                SyncError::new(SidecarErrorCode::UpstreamUnavailable, message)
             }
         }
     }
@@ -385,7 +384,7 @@ impl SidecarClient {
             return error;
         }
         tracing::error!("{message} (status {})", response.status.as_u16());
-        self.coded(SidecarErrorCode::UpstreamUnavailable, message)
+        SyncError::new(SidecarErrorCode::UpstreamUnavailable, message)
     }
 
     /// The code this bank declared in the body's `detail`; None when the body has none, is not
@@ -417,10 +416,6 @@ impl SidecarClient {
             );
         }
         declared
-    }
-
-    pub fn coded(&self, code: SidecarErrorCode, message: &str) -> SyncError {
-        SyncError::new(code, message)
     }
 
     /// The code with the bank's own wording for it.

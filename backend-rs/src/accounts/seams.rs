@@ -199,7 +199,7 @@ impl Default for Seams {
             bank_logos: Arc::new(NoBankLogos),
             connections: Arc::new(NoSyncConnections),
             institution_logos: Arc::default(),
-            analysis: Default::default(),
+            analysis: super::analysis::seams::AnalysisSeams::default(),
         }
     }
 }

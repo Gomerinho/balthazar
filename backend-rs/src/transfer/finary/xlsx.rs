@@ -298,19 +298,19 @@ fn utf_decode(value: String) -> String {
     }
     let mut out = String::with_capacity(value.len());
     let mut rest = value.as_str();
-    while let Some(i) = rest.find("_x") {
-        let candidate = rest.get(i + 2..i + 7);
-        match candidate {
-            Some(c) if c.ends_with('_') && c[..4].bytes().all(|b| b.is_ascii_hexdigit()) => {
-                out.push_str(&rest[..i]);
-                let code = u32::from_str_radix(&c[..4], 16).unwrap_or(0xFFFD);
-                out.push(char::from_u32(code).unwrap_or('\u{FFFD}'));
-                rest = &rest[i + 7..];
-            }
-            _ => {
-                out.push_str(&rest[..i + 2]);
-                rest = &rest[i + 2..];
-            }
+    while let Some((before, after)) = rest.split_once("_x") {
+        out.push_str(before);
+        let escape = after.split_once('_').and_then(|(hex, tail)| {
+            let valid = hex.len() == 4 && hex.bytes().all(|b| b.is_ascii_hexdigit());
+            let code = u32::from_str_radix(hex, 16).ok().filter(|_| valid)?;
+            Some((char::from_u32(code).unwrap_or('\u{FFFD}'), tail))
+        });
+        if let Some((decoded, tail)) = escape {
+            out.push(decoded);
+            rest = tail;
+        } else {
+            out.push_str("_x");
+            rest = after;
         }
     }
     out.push_str(rest);
@@ -321,7 +321,7 @@ fn utf_decode(value: String) -> String {
 fn rich_text(node: &Node) -> String {
     let runs: Vec<&Node> = node.nodes().filter(|n| n.name == "r").collect();
     let text = if runs.is_empty() {
-        node.child("t").map(Node::text).unwrap_or_default()
+        node.child("t").map_or_default(Node::text)
     } else {
         runs.iter()
             .filter_map(|r| r.child("t"))
@@ -364,7 +364,7 @@ fn cell(c: &Node, shared: &[String]) -> Cell {
             v.and_then(|v| v.trim().parse::<usize>().ok())
                 .and_then(|i| shared.get(i).cloned()),
         ),
-        "inlineStr" => Cell::Text(Some(c.child("is").map(rich_text).unwrap_or_default())),
+        "inlineStr" => Cell::Text(Some(c.child("is").map_or_default(rich_text))),
         "str" => Cell::Text(Some(v.unwrap_or_default())),
         _ => Cell::Other,
     }

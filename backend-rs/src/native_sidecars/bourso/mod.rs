@@ -31,6 +31,7 @@ use self::cookies::SessionCookieJar;
 use self::html::html_unescape;
 use self::virtual_pad::{encode_password, extract_challenge, parse_virtual_pad};
 use crate::clock::{Clock, SystemClock};
+use crate::http::body::{MAX_RESPONSE_BYTES, ReadBodyError, read_capped_text};
 use crate::native_sidecars::common;
 use crate::native_sidecars::{NativeError, NativeResponse, method_not_allowed, not_found};
 
@@ -77,34 +78,36 @@ const BAD_CREDENTIALS_MARKERS: [&str; 3] = [
 ];
 
 static BRS_MIT_RE: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r#"__brs_mit=(?P<value>[^;"'\s]+)"#).unwrap());
+    LazyLock::new(|| Regex::new(r#"__brs_mit=(?P<value>[^;"'\s]+)"#).expect("static regex"));
 static FORM_TOKEN_RE: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(
         r#"name="form\[_token\]"[^>]*?value="(?P<token>[^"]*)"|value="(?P<token_first>[^"]*)"[^>]*?name="form\[_token\]""#,
     )
-    .unwrap()
+    .expect("static regex")
 });
 static API_URL_RE: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r#""API_URL"\s*:\s*"(?P<url>[^"]+)""#).unwrap());
+    LazyLock::new(|| Regex::new(r#""API_URL"\s*:\s*"(?P<url>[^"]+)""#).expect("static regex"));
 static USER_HASH_RE: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r#""USER_HASH"\s*:\s*"(?P<hash>[^"]+)""#).unwrap());
+    LazyLock::new(|| Regex::new(r#""USER_HASH"\s*:\s*"(?P<hash>[^"]+)""#).expect("static regex"));
 static STRONG_AUTH_RE: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r#"data-strong-authentication-payload="(?P<payload>[^"]*)""#).unwrap()
+    Regex::new(r#"data-strong-authentication-payload="(?P<payload>[^"]*)""#).expect("static regex")
 });
 static OTHER_OTP_RE: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"brs-otp-(?P<kind>sms|email)").unwrap());
+    LazyLock::new(|| Regex::new(r"brs-otp-(?P<kind>sms|email)").expect("static regex"));
 static REFERER_FEATURE_RE: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r#""API_REFERER_FEATURE_ID"\s*:\s*"(?P<feature>[a-z0-9_.-]{1,100})""#).unwrap()
+    Regex::new(r#""API_REFERER_FEATURE_ID"\s*:\s*"(?P<feature>[a-z0-9_.-]{1,100})""#)
+        .expect("static regex")
 });
 static DATA_ATTRIBUTE_RE: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"\s(data-[a-z-]{1,40})").unwrap());
+    LazyLock::new(|| Regex::new(r"\s(data-[a-z-]{1,40})").expect("static regex"));
 static HREF_DOUBLE_RE: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r#"(?i)href\s*=\s*"([^"]+)""#).unwrap());
+    LazyLock::new(|| Regex::new(r#"(?i)href\s*=\s*"([^"]+)""#).expect("static regex"));
 static HREF_SINGLE_RE: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"(?i)href\s*=\s*'([^']+)'").unwrap());
-static CURRENCY_CODE_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[A-Z]{3}$").unwrap());
+    LazyLock::new(|| Regex::new(r"(?i)href\s*=\s*'([^']+)'").expect("static regex"));
+static CURRENCY_CODE_RE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"^[A-Z]{3}$").expect("static regex"));
 static SAFE_PATH_SEGMENT_RE: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"^[A-Za-z0-9_-]{1,128}$").unwrap());
+    LazyLock::new(|| Regex::new(r"^[A-Za-z0-9_-]{1,128}$").expect("static regex"));
 
 /// The application's calendar day at `now`: Bourso's movement window is a civil-date range.
 fn civil_today(now: DateTime<Utc>, zone: chrono_tz::Tz) -> NaiveDate {
@@ -370,11 +373,9 @@ impl SessionClient {
             http::HeaderValue::from_static("fr-FR,fr;q=0.9"),
         );
 
-        let no_redirect = reqwest::Client::builder()
+        let no_redirect = crate::http::http_client_builder(Some(config.request_timeout))
             .default_headers(headers)
             .cookie_provider(cookies.clone())
-            .redirect(reqwest::redirect::Policy::none())
-            .timeout(config.request_timeout)
             .build()
             .map_err(|_| NativeError::new(StatusCode::INTERNAL_SERVER_ERROR, "INTERNAL_ERROR"))?;
 
@@ -408,7 +409,7 @@ impl SessionClient {
             .get(url.clone())
             .send()
             .await
-            .map_err(http_err)?;
+            .map_err(|e| http_err(&e))?;
         if !follow_redirects {
             return Ok(resp);
         }
@@ -435,7 +436,7 @@ impl SessionClient {
                 .get(url.clone())
                 .send()
                 .await
-                .map_err(http_err)?;
+                .map_err(|e| http_err(&e))?;
         }
         Err(NativeError::new(StatusCode::BAD_GATEWAY, FORMAT_CHANGED))
     }
@@ -453,7 +454,7 @@ impl SessionClient {
             .header(header_name, header_value)
             .send()
             .await
-            .map_err(http_err)
+            .map_err(|e| http_err(&e))
     }
 }
 
@@ -795,7 +796,7 @@ pub fn notice_dismiss_link(page: &str, base_url: &str) -> Option<String> {
     let origin = Url::parse(base_url).ok()?;
     for pat in [&*HREF_DOUBLE_RE, &*HREF_SINGLE_RE] {
         for cap in pat.captures_iter(page) {
-            let link = html_unescape(cap.get(1).unwrap().as_str());
+            let link = html_unescape(&cap[1]);
             if let Ok(resolved) = origin.join(&link)
                 && resolved.path().starts_with(DISMISS_NOTICE_PATH)
             {
@@ -1018,7 +1019,7 @@ impl NativeBourso {
             ));
         }
         if self.awaits_second_factor(&state.session).await? {
-            return Err(format_err(AccountsFormatError::new(
+            return Err(format_err(&AccountsFormatError::new(
                 FORMAT_CHANGED,
                 "The accounts still ask for the second factor after the app validation",
             )));
@@ -1081,7 +1082,7 @@ impl NativeBourso {
         password: &str,
     ) -> Result<(), NativeError> {
         let login_page = self.bootstrap(session).await?;
-        let form_token = extract_form_token(&login_page).map_err(format_err)?;
+        let form_token = extract_form_token(&login_page).map_err(|e| format_err(&e))?;
 
         let pad_resp = session.get(VIRTUAL_PAD_PATH, false).await?;
         let pad_page = read_text(pad_resp).await?;
@@ -1116,7 +1117,7 @@ impl NativeBourso {
             .multipart(form)
             .send()
             .await
-            .map_err(http_err)?;
+            .map_err(|e| http_err(&e))?;
 
         if response.status() != StatusCode::FOUND {
             let status = response.status();
@@ -1162,7 +1163,7 @@ impl NativeBourso {
         &self,
         session: &SessionClient,
     ) -> Result<AppPushChallenge, NativeError> {
-        let _ = session.get(SECURISATION_PATH, true).await?;
+        drop(session.get(SECURISATION_PATH, true).await?);
         let validation_resp = session.get(VALIDATION_PATH, true).await?;
         let page = read_text(validation_resp).await?;
 
@@ -1170,7 +1171,7 @@ impl NativeBourso {
             if let Some(cap) = OTHER_OTP_RE.captures(&page) {
                 tracing::info!(
                     "BoursoBank asked for an unsupported second factor: {}",
-                    cap.name("kind").unwrap().as_str()
+                    &cap["kind"]
                 );
                 return Err(NativeError::new(
                     StatusCode::NOT_IMPLEMENTED,
@@ -1184,10 +1185,11 @@ impl NativeBourso {
             ));
         }
 
-        let (raw_api_url, user_hash) = extract_brs_config(&page).map_err(format_err)?;
-        let api_url = validate_api_url(&raw_api_url, &self.config.base_url).map_err(format_err)?;
-        let (resource_id, form_state) = strong_auth_params(&page).map_err(format_err)?;
-        let check_params = strong_auth_check_params(&page).map_err(format_err)?;
+        let (raw_api_url, user_hash) = extract_brs_config(&page).map_err(|e| format_err(&e))?;
+        let api_url =
+            validate_api_url(&raw_api_url, &self.config.base_url).map_err(|e| format_err(&e))?;
+        let (resource_id, form_state) = strong_auth_params(&page).map_err(|e| format_err(&e))?;
+        let check_params = strong_auth_check_params(&page).map_err(|e| format_err(&e))?;
         let referer_feature = REFERER_FEATURE_RE
             .captures(&page)
             .map(|cap| cap["feature"].to_owned());
@@ -1196,7 +1198,7 @@ impl NativeBourso {
             "BoursoBank app validation: check parameters [{check_names}], origin feature: {}",
             referer_feature.is_some()
         );
-        let validation_token = extract_form_token(&page).map_err(format_err)?;
+        let validation_token = extract_form_token(&page).map_err(|e| format_err(&e))?;
 
         let url = format!(
             "{api_url}/fr-FR/_user_/_{user_hash}_/session/challenge/startwebtoapp/{resource_id}"
@@ -1213,7 +1215,7 @@ impl NativeBourso {
             .body(payload)
             .send()
             .await
-            .map_err(http_err)?;
+            .map_err(|e| http_err(&e))?;
 
         let status = response.status();
         let text = read_text(response).await?;
@@ -1265,7 +1267,7 @@ impl NativeBourso {
             if let Some(feature) = &state.referer_feature {
                 request = request.header("X-Referer-Feature-Id", feature);
             }
-            let response = request.send().await.map_err(http_err)?;
+            let response = request.send().await.map_err(|e| http_err(&e))?;
 
             let status = response.status();
             let text = read_text(response).await?;
@@ -1304,7 +1306,7 @@ impl NativeBourso {
     ) -> Result<(), NativeError> {
         let origin = self.config.base_url.trim_end_matches('/');
         let referer = format!("{origin}{VALIDATION_PATH}");
-        let _ = session
+        session
             .no_redirect
             .post(session.url(VALIDATION_PATH))
             .header(http::header::ORIGIN, origin)
@@ -1312,7 +1314,7 @@ impl NativeBourso {
             .form(&[("form[_token]", validation_token)])
             .send()
             .await
-            .map_err(http_err)?;
+            .map_err(|e| http_err(&e))?;
         Ok(())
     }
 
@@ -1381,7 +1383,7 @@ impl NativeBourso {
             .unwrap_or("unknown");
 
         let Some(link) = notice_dismiss_link(&page_text, &self.config.base_url) else {
-            return Err(format_err(AccountsFormatError::new(
+            return Err(format_err(&AccountsFormatError::new(
                 FORMAT_CHANGED,
                 format!(
                     "BoursoBank served the '{notice}' notice in place of the dashboard and it cannot be postponed: open the BoursoBank website once to answer it"
@@ -1391,7 +1393,7 @@ impl NativeBourso {
 
         let dismiss_url = same_origin_url(&link, final_url.as_str(), &self.config.base_url)
             .map_err(|_| NativeError::new(StatusCode::BAD_GATEWAY, FORMAT_CHANGED))?;
-        let _ = session.get(&dismiss_url, true).await?;
+        drop(session.get(&dismiss_url, true).await?);
         tracing::info!(
             "BoursoBank: postponed the '{notice}' notice served in place of the dashboard"
         );
@@ -1402,7 +1404,7 @@ impl NativeBourso {
             .get(http::header::LOCATION)
             .and_then(|v| v.to_str().ok());
         if redirects_to_profile_notice(next.status(), next_loc, &self.config.base_url) {
-            return Err(format_err(AccountsFormatError::new(
+            return Err(format_err(&AccountsFormatError::new(
                 FORMAT_CHANGED,
                 format!("BoursoBank served the '{notice}' notice again after postponing it"),
             )));
@@ -1432,8 +1434,8 @@ impl NativeBourso {
         let selector_resp = session.get(IDENTITY_SELECTOR_PATH, true).await?;
         let selector = read_text(selector_resp).await?;
         let switch_path = choose_personal_identity_for_origin(&selector, &self.config.base_url)
-            .map_err(format_err)?;
-        let _ = session.get(&switch_path, true).await?;
+            .map_err(|e| format_err(&e))?;
+        drop(session.get(&switch_path, true).await?);
 
         let after = self.get_dashboard(session).await?;
         let after_loc = after
@@ -1441,7 +1443,7 @@ impl NativeBourso {
             .get(http::header::LOCATION)
             .and_then(|v| v.to_str().ok());
         if redirects_to_identity_selector(after.status(), after_loc, &self.config.base_url) {
-            return Err(format_err(AccountsFormatError::new(
+            return Err(format_err(&AccountsFormatError::new(
                 FORMAT_CHANGED,
                 "Identity selector was served again after switching identity",
             )));
@@ -1460,7 +1462,7 @@ impl NativeBourso {
         user_hash: &str,
         account_id: &str,
     ) -> Result<Result<accounts_parser::TradingSummary, AccountsFormatError>, NativeError> {
-        validate_path_segment(account_id, "accountId").map_err(format_err)?;
+        validate_path_segment(account_id, "accountId").map_err(|e| format_err(&e))?;
         let url = format!("{api_url}/_user_/_{user_hash}_/trading/accounts/summary/{account_id}");
         let response = session
             .no_redirect
@@ -1473,7 +1475,7 @@ impl NativeBourso {
             .header(http::header::ACCEPT, "application/json")
             .send()
             .await
-            .map_err(http_err)?;
+            .map_err(|e| http_err(&e))?;
 
         let status = response.status();
         let location = response
@@ -1487,7 +1489,7 @@ impl NativeBourso {
             ));
         }
         if status != StatusCode::OK {
-            let short = &account_id[..account_id.len().min(8)];
+            let short = accounts_parser::short_id(account_id);
             tracing::warn!(
                 "BoursoBank trading summary failed for account {short}… (HTTP {})",
                 status.as_u16()
@@ -1700,23 +1702,21 @@ impl NativeBourso {
     }
 
     async fn read_history(&self, session: &SessionClient, entry: &mut AccountPayload, href: &str) {
-        match self.fetch_iban(session, href).await {
-            Ok(Some(iban)) => entry.iban = Some(iban),
+        if let Ok(Some(iban)) = self.fetch_iban(session, href).await {
+            entry.iban = Some(iban);
+        } else {
             // Fixed code only: the URL and the page carry the account id and the IBAN.
-            _ => tracing::warn!("BoursoBank IBAN: IBAN_UNAVAILABLE"),
+            tracing::warn!("BoursoBank IBAN: IBAN_UNAVAILABLE");
         }
-        match self.fetch_operations(session, href, None).await {
-            Ok((txs, truncated)) => {
-                entry.transactions = txs;
-                if truncated {
-                    entry.transaction_warning = Some("TRANSACTIONS_INCOMPLETE".to_owned());
-                    tracing::warn!("BoursoBank transaction history: TRANSACTIONS_INCOMPLETE");
-                }
+        if let Ok((txs, truncated)) = self.fetch_operations(session, href, None).await {
+            entry.transactions = txs;
+            if truncated {
+                entry.transaction_warning = Some("TRANSACTIONS_INCOMPLETE".to_owned());
+                tracing::warn!("BoursoBank transaction history: TRANSACTIONS_INCOMPLETE");
             }
-            Err(_) => {
-                entry.transaction_warning = Some("TRANSACTIONS_UNAVAILABLE".to_owned());
-                tracing::warn!("BoursoBank transaction history: TRANSACTIONS_UNAVAILABLE");
-            }
+        } else {
+            entry.transaction_warning = Some("TRANSACTIONS_UNAVAILABLE".to_owned());
+            tracing::warn!("BoursoBank transaction history: TRANSACTIONS_UNAVAILABLE");
         }
     }
 
@@ -1738,15 +1738,16 @@ impl NativeBourso {
         if switched {
             home = self.home(session).await?;
         }
-        let (raw_api_url, user_hash) = extract_brs_config(&home).map_err(format_err)?;
-        let api_url = validate_api_url(&raw_api_url, &self.config.base_url).map_err(format_err)?;
+        let (raw_api_url, user_hash) = extract_brs_config(&home).map_err(|e| format_err(&e))?;
+        let api_url =
+            validate_api_url(&raw_api_url, &self.config.base_url).map_err(|e| format_err(&e))?;
 
         let (accounts, third_party) = parse_dashboard(&dashboard_html).map_err(|exc| {
             tracing::warn!(
                 "BoursoBank dashboard shape: {}",
                 dashboard_shape(&dashboard_html)
             );
-            format_err(exc)
+            format_err(&exc)
         })?;
         if third_party > 0 {
             tracing::info!(
@@ -1816,7 +1817,7 @@ impl NativeBourso {
                     entry.valuation_line_count = portfolio.valuation_line_count;
                 }
                 Err(exc) => {
-                    let short = &account.id[..account.id.len().min(8)];
+                    let short = accounts_parser::short_id(&account.id);
                     // The message carries the failing check, never an amount.
                     tracing::warn!(
                         "BoursoBank: {:?} {short}… unreadable, skipped ({}: {})",
@@ -1923,9 +1924,8 @@ async fn read_dashboard(response: reqwest::Response) -> Result<String, NativeErr
             .get(http::header::LOCATION)
             .and_then(|v| v.to_str().ok())
             .and_then(|location| response.url().join(location).ok())
-            .map(|url| format!(" to {}", redacted_path(&url)))
-            .unwrap_or_default();
-        return Err(format_err(AccountsFormatError::new(
+            .map_or_default(|url| format!(" to {}", redacted_path(&url)));
+        return Err(format_err(&AccountsFormatError::new(
             FORMAT_CHANGED,
             format!("Dashboard answered HTTP {}{target}", status.as_u16()),
         )));
@@ -1967,7 +1967,7 @@ pub fn dashboard_shape(html: &str) -> String {
     )
 }
 
-fn format_err(exc: AccountsFormatError) -> NativeError {
+fn format_err(exc: &AccountsFormatError) -> NativeError {
     tracing::warn!(
         "BoursoBank payload rejected (code={}): {}",
         exc.code,
@@ -1977,22 +1977,22 @@ fn format_err(exc: AccountsFormatError) -> NativeError {
 }
 
 async fn read_text(response: reqwest::Response) -> Result<String, NativeError> {
-    common::read_capped_text(response, common::MAX_RESPONSE_BYTES)
+    read_capped_text(response, MAX_RESPONSE_BYTES)
         .await
         .map_err(|err| match err {
-            common::ReadBodyError::Transport(e) => http_err(e),
-            common::ReadBodyError::TooLarge { limit } => {
+            ReadBodyError::Transport(e) => http_err(&e),
+            ReadBodyError::TooLarge { limit } => {
                 tracing::warn!("BoursoBank upstream response exceeded {limit} bytes");
                 NativeError::new(StatusCode::BAD_GATEWAY, FORMAT_CHANGED)
             }
         })
 }
 
-fn http_err(err: reqwest::Error) -> NativeError {
+fn http_err(err: &reqwest::Error) -> NativeError {
     tracing::warn!(
         "BoursoBank upstream HTTP request failed (timeout={}, connect={})",
         err.is_timeout(),
         err.is_connect()
     );
-    NativeError::request_failed(&err)
+    NativeError::request_failed(err)
 }

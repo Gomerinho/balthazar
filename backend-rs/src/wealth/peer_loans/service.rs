@@ -6,7 +6,12 @@ use std::collections::HashMap;
 use chrono::{Datelike, Months, NaiveDate};
 use rust_decimal::Decimal;
 
-use super::dto::*;
+use super::dto::{
+    CurvePoint, LoanEntry, OverviewPoint, PeerLoanDetailResponse, PeerLoanFromTransactionRequest,
+    PeerLoanOpenResponse, PeerLoanRepaymentFromTransactionRequest, PeerLoanRepaymentRequest,
+    PeerLoanRepaymentResponse, PeerLoanSimulationRequest, PeerLoanSimulationResponse,
+    PeerLoanTermsRequest, PeerLoansOverviewResponse,
+};
 use super::repo;
 use crate::AppState;
 use crate::accounts::history::build_history;
@@ -53,7 +58,7 @@ fn bad(message: impl Into<String>) -> AppError {
     AppError::BadRequest(message.into())
 }
 
-fn calc_error(error: PeerLoanError) -> AppError {
+fn calc_error(error: &PeerLoanError) -> AppError {
     bad(error.to_string())
 }
 
@@ -144,7 +149,7 @@ pub fn simulate(req: &PeerLoanSimulationRequest) -> AppResult<PeerLoanSimulation
     let simulation = match (req.months, req.monthly_payment) {
         (Some(months), None) => {
             let months =
-                i32::try_from(months).map_err(|_| calc_error(PeerLoanError::TooManyMonths))?;
+                i32::try_from(months).map_err(|_| calc_error(&PeerLoanError::TooManyMonths))?;
             peer_loans::simulate_by_months(req.principal, req.annual_rate, months)
         }
         (None, Some(payment)) => {
@@ -152,7 +157,7 @@ pub fn simulate(req: &PeerLoanSimulationRequest) -> AppResult<PeerLoanSimulation
         }
         _ => return Err(bad("Provide exactly one of months or monthlyPayment")),
     }
-    .map_err(calc_error)?;
+    .map_err(|e| calc_error(&e))?;
     Ok(PeerLoanSimulationResponse {
         monthly_payment: simulation.monthly_payment,
         months: simulation.months,
@@ -212,7 +217,7 @@ pub async fn overview(
         let repayments = repo::repayments(&state.db, account.id).await?;
         let computed = peer_loans::compute(&terms, &repayments, today);
         let plan = peer_loans::plan(&terms, Some(computed.principal_remaining), today)
-            .map_err(calc_error)?;
+            .map_err(|e| calc_error(&e))?;
         if terms.closed_at.is_none() {
             open_count += 1;
             total_outstanding += computed.principal_remaining;
@@ -470,7 +475,11 @@ pub async fn save_terms(
     terms.annual_rate = Some(peer_loans::rate(req.annual_rate));
     terms.rate_period = req.rate_period.unwrap_or(PeerLoanRatePeriod::Annual);
     terms.planned_monthly_amount = req.planned_monthly_amount;
-    terms.planned_months = req.planned_months.map(|m| m as i32);
+    terms.planned_months = req
+        .planned_months
+        .map(i32::try_from)
+        .transpose()
+        .map_err(|_| calc_error(&PeerLoanError::TooManyMonths))?;
     terms.linked_account_id = Some(linked.id);
     terms.note = req.note.clone();
     terms.id = repo::save_terms(&mut tx, &terms, now).await?;
@@ -1113,7 +1122,7 @@ async fn owned_transaction(
     conn: &mut DbHandle<'_>,
     transaction_id: i64,
     member_id: i64,
-) -> AppResult<(crate::ledger::model::Transaction, Account)> {
+) -> AppResult<(Transaction, Account)> {
     let not_found = || AppError::NotFound("Transaction not found".to_owned());
     let transaction = transactions::find_by_id_and_member(&mut *conn, transaction_id, member_id)
         .await?
@@ -1222,10 +1231,7 @@ async fn counterparty(
     Ok(repo::counterparty_id(conn, member_id, normalized, now).await?)
 }
 
-fn beneficiary_name(
-    requested: Option<&str>,
-    transaction: &crate::ledger::model::Transaction,
-) -> String {
+fn beneficiary_name(requested: Option<&str>, transaction: &Transaction) -> String {
     fn pick(value: Option<&str>) -> Option<&str> {
         value.filter(|v| !java_is_blank(v)).map(java_trim)
     }
@@ -1300,8 +1306,8 @@ async fn build(
         }
     }
     let computed = peer_loans::compute(terms, &repayments, as_of);
-    let plan =
-        peer_loans::plan(terms, Some(computed.principal_remaining), as_of).map_err(calc_error)?;
+    let plan = peer_loans::plan(terms, Some(computed.principal_remaining), as_of)
+        .map_err(|e| calc_error(&e))?;
     let splits: HashMap<i64, _> = computed
         .splits
         .iter()
@@ -1384,8 +1390,8 @@ fn curve_point(
     date: NaiveDate,
 ) -> AppResult<CurvePoint> {
     let computed = peer_loans::compute(terms, &up_to(repayments, date), date);
-    let plan =
-        peer_loans::plan(terms, Some(computed.principal_remaining), date).map_err(calc_error)?;
+    let plan = peer_loans::plan(terms, Some(computed.principal_remaining), date)
+        .map_err(|e| calc_error(&e))?;
     Ok(CurvePoint {
         date,
         actual: computed.principal_remaining,

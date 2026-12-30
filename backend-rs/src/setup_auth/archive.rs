@@ -31,7 +31,7 @@ const MAX_PASSPHRASE_BYTES: usize = 1024;
 /// The whole upload must arrive within this time. The slot of `AppState::archive_upload` is held
 /// while it is read, so a client that stalls would otherwise block every other import. Ten
 /// minutes carry the default 192 MiB cap over a 3 Mbit/s uplink.
-const UPLOAD_READ_TIMEOUT: Duration = Duration::from_secs(10 * 60);
+const UPLOAD_READ_TIMEOUT: Duration = Duration::from_mins(10);
 /// The archive buffer grows by this much at a time when the request announces no length.
 const GROWTH_STEP: usize = 8 << 20;
 
@@ -81,8 +81,8 @@ struct Accepted {
     rows: u64,
 }
 
-fn refused(error: ArchiveError) -> AppError {
-    let status = match &error {
+fn refused(error: &ArchiveError) -> AppError {
+    let status = match error {
         ArchiveError::PassphraseMissing
         | ArchiveError::PassphraseTooShort
         | ArchiveError::Decrypt
@@ -262,7 +262,7 @@ async fn import(
         ));
     }
     let Some(data_dir) = state.config.data_dir() else {
-        return Err(refused(ArchiveError::StagingUnavailable));
+        return Err(refused(&ArchiveError::StagingUnavailable));
     };
     // One upload at a time: the file is held in memory while it is opened.
     let Ok(_one_at_a_time) = state.archive_upload.try_lock() else {
@@ -286,7 +286,7 @@ async fn import(
         state.config.archive_env.env(),
     )
     .await
-    .map_err(refused)?;
+    .map_err(|e| refused(&e))?;
     tracing::info!(
         "setup.archive.staged tables={} rows={}",
         summary.tables,

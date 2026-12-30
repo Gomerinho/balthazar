@@ -63,9 +63,12 @@ struct FlightGuard<'a> {
     owned: Vec<(String, watch::Sender<FlightState>, Arc<AtomicBool>)>,
 }
 
-impl<'a> FlightGuard<'a> {
+impl FlightGuard<'_> {
     fn complete(mut self, fetched: &HashMap<String, Decimal>) {
-        let mut map = self.map.lock().unwrap_or_else(|e| e.into_inner());
+        let mut map = self
+            .map
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         for (ticker, tx, _) in self.owned.drain(..) {
             map.remove(&ticker);
             let _ = tx.send(FlightState::Done(fetched.get(&ticker).copied()));
@@ -78,7 +81,10 @@ impl Drop for FlightGuard<'_> {
         if self.owned.is_empty() {
             return;
         }
-        let mut map = self.map.lock().unwrap_or_else(|e| e.into_inner());
+        let mut map = self
+            .map
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         for (ticker, tx, _) in self.owned.drain(..) {
             map.remove(&ticker);
             let _ = tx.send(FlightState::Cancelled);
@@ -122,9 +128,16 @@ impl PriceService {
     }
 
     /// A fresh cache entry: Some(price) for a hit, Some(None) for a recent miss.
+    #[expect(
+        clippy::option_option,
+        reason = "the outer None is a ticker not cached, the inner one a recent miss"
+    )]
     fn cached(&self, ticker: &str) -> Option<Option<Decimal>> {
         let now = self.clock.now();
-        let cache = self.cache.lock().unwrap_or_else(|e| e.into_inner());
+        let cache = self
+            .cache
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         cache.get(ticker).and_then(|(price, at)| {
             let ttl = if price.is_some() {
                 CACHE_TTL
@@ -137,13 +150,16 @@ impl PriceService {
 
     /// clearPriceCache.
     pub fn clear_cache(&self) {
-        self.cache.lock().unwrap_or_else(|e| e.into_inner()).clear();
+        self.cache
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clear();
     }
 
     fn remember(&self, ticker: &str, price: Option<Decimal>) {
         self.cache
             .lock()
-            .unwrap_or_else(|e| e.into_inner())
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .insert(ticker.to_owned(), (price, self.clock.now()));
     }
 
@@ -215,7 +231,10 @@ impl PriceService {
 
             {
                 // Lock order is strictly `in_flight` -> `cache` (never reversed).
-                let mut flights = self.in_flight.lock().unwrap_or_else(|e| e.into_inner());
+                let mut flights = self
+                    .in_flight
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner);
                 for ticker in std::mem::take(&mut remaining) {
                     if let Some(entry) = flights.get(&ticker) {
                         if remember_misses {
@@ -270,8 +289,7 @@ impl PriceService {
                 let state = rx
                     .wait_for(|s| !matches!(s, FlightState::Pending))
                     .await
-                    .map(|s| *s)
-                    .unwrap_or(FlightState::Cancelled);
+                    .map_or(FlightState::Cancelled, |s| *s);
                 match state {
                     FlightState::Done(Some(price)) => {
                         resolved.insert(ticker, price);
@@ -303,7 +321,10 @@ impl PriceService {
         }
         let already_known = self.crypto_of(&raw_candidates).await;
         let to_probe: Vec<String> = {
-            let mut retries = self.retry_after.lock().unwrap_or_else(|e| e.into_inner());
+            let mut retries = self
+                .retry_after
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
             retries.retain(|_, next| now < *next);
             raw_candidates
                 .iter()
@@ -326,13 +347,13 @@ impl PriceService {
                 QuoteProbe::Quoted => {
                     self.retry_after
                         .lock()
-                        .unwrap_or_else(|e| e.into_inner())
+                        .unwrap_or_else(std::sync::PoisonError::into_inner)
                         .insert(ticker, now + DECIDED_RETRY);
                 }
                 QuoteProbe::Unavailable => {
                     self.retry_after
                         .lock()
-                        .unwrap_or_else(|e| e.into_inner())
+                        .unwrap_or_else(std::sync::PoisonError::into_inner)
                         .insert(ticker, now + UNDECIDED_RETRY);
                 }
                 QuoteProbe::UnknownSymbol => {
@@ -353,7 +374,7 @@ impl PriceService {
             let Some(coin) = resolution.accepted.get(&ticker) else {
                 self.retry_after
                     .lock()
-                    .unwrap_or_else(|e| e.into_inner())
+                    .unwrap_or_else(std::sync::PoisonError::into_inner)
                     .insert(ticker, now + wait);
                 continue;
             };
@@ -361,18 +382,18 @@ impl PriceService {
                 Ok(_) => {
                     self.retry_after
                         .lock()
-                        .unwrap_or_else(|e| e.into_inner())
+                        .unwrap_or_else(std::sync::PoisonError::into_inner)
                         .remove(&ticker);
                     self.cache
                         .lock()
-                        .unwrap_or_else(|e| e.into_inner())
+                        .unwrap_or_else(std::sync::PoisonError::into_inner)
                         .remove(&ticker);
                 }
                 Err(e) => {
                     tracing::warn!("Could not store crypto asset {ticker}: {e}");
                     self.retry_after
                         .lock()
-                        .unwrap_or_else(|e| e.into_inner())
+                        .unwrap_or_else(std::sync::PoisonError::into_inner)
                         .insert(ticker, now + UNDECIDED_RETRY);
                 }
             }
@@ -525,7 +546,7 @@ impl PriceService {
                     Ok(true) => saved += 1,
                     Ok(false) => {}
                     Err(e) => {
-                        tracing::error!("Could not record a historical price of {ticker}: {e}")
+                        tracing::error!("Could not record a historical price of {ticker}: {e}");
                     }
                 }
             }

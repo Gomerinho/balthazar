@@ -35,9 +35,9 @@ impl Rolling {
 
     fn rotate(&mut self) -> io::Result<()> {
         let numbered = |i: usize| PathBuf::from(format!("{}.{i}", self.path.display()));
-        let _ = fs::remove_file(numbered(KEPT_FILES));
+        drop(fs::remove_file(numbered(KEPT_FILES)));
         for i in (1..KEPT_FILES).rev() {
-            let _ = fs::rename(numbered(i), numbered(i + 1));
+            drop(fs::rename(numbered(i), numbered(i + 1)));
         }
         fs::rename(&self.path, numbered(1))?;
         self.file = OpenOptions::new()
@@ -61,7 +61,10 @@ impl RollingFile {
 
 impl Write for RollingFile {
     fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
-        let mut inner = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        let mut inner = self
+            .0
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         if inner.written + buf.len() as u64 > MAX_FILE_BYTES && inner.written > 0 {
             inner.rotate()?;
         }
@@ -73,7 +76,7 @@ impl Write for RollingFile {
     fn flush(&mut self) -> io::Result<()> {
         self.0
             .lock()
-            .unwrap_or_else(|e| e.into_inner())
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .file
             .flush()
     }
@@ -117,6 +120,10 @@ impl<W: Write> Write for OneLine<W> {
 static FILE_GUARD: OnceLock<tracing_appender::non_blocking::WorkerGuard> = OnceLock::new();
 
 /// Installs the global subscriber once; later calls are ignored (tests start many apps).
+#[expect(
+    clippy::print_stderr,
+    reason = "the log file did not open, and the log itself is not set up yet"
+)]
 pub fn init(log_file: Option<&Path>) {
     let filter = EnvFilter::try_from_env("RUST_LOG").unwrap_or_else(|_| EnvFilter::new("info"));
     let stdout = tracing_subscriber::fmt::layer()
@@ -125,7 +132,7 @@ pub fn init(log_file: Option<&Path>) {
     let file = log_file.and_then(|path| match RollingFile::open(path) {
         Ok(writer) => {
             let (writer, guard) = tracing_appender::non_blocking(writer);
-            let _ = FILE_GUARD.set(guard);
+            drop(FILE_GUARD.set(guard));
             Some(
                 tracing_subscriber::fmt::layer()
                     .with_ansi(false)
@@ -137,9 +144,11 @@ pub fn init(log_file: Option<&Path>) {
             None
         }
     });
-    let _ = tracing_subscriber::registry()
-        .with(filter)
-        .with(stdout)
-        .with(file)
-        .try_init();
+    drop(
+        tracing_subscriber::registry()
+            .with(filter)
+            .with(stdout)
+            .with(file)
+            .try_init(),
+    );
 }

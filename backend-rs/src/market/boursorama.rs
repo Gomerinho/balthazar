@@ -23,6 +23,7 @@ use unicode_normalization::UnicodeNormalization;
 use super::justetf::{AmbiguousSectorCollision, EtfComposition, WeightedSlice};
 use super::openfigi::is_isin;
 use super::yahoo::{QUERY_VALUE, safe, transport_message};
+use crate::http::body::{MAX_RESPONSE_BYTES, read_capped_text};
 use crate::ledger::decimal::{HALF_UP, set_scale};
 
 const HOST: &str = "https://www.boursorama.com";
@@ -66,11 +67,9 @@ impl Boursorama {
     }
 
     pub fn with_base_url(http: reqwest::Client, base_url: &str) -> Self {
-        let no_redirect = reqwest::Client::builder()
-            .redirect(reqwest::redirect::Policy::none())
-            .timeout(TIMEOUT)
+        let no_redirect = crate::http::http_client_builder(Some(TIMEOUT))
             .build()
-            .expect("a client without a proxy or a certificate to read");
+            .expect("the TLS backend the shared client already started");
         Self {
             http,
             no_redirect,
@@ -149,7 +148,7 @@ impl Boursorama {
             Ok(r) if r.status().is_success() => r,
             _ => return None,
         };
-        let html = resp.text().await.ok()?;
+        let html = read_capped_text(resp, MAX_RESPONSE_BYTES).await.ok()?;
         isin_from_quote_html(&html, &symbol)
     }
 
@@ -169,7 +168,7 @@ impl Boursorama {
                 Ok(r) if r.status().is_success() => r,
                 _ => continue,
             };
-            if let Ok(body) = resp.text().await
+            if let Ok(body) = read_capped_text(resp, MAX_RESPONSE_BYTES).await
                 && body.contains("amChartData")
             {
                 return Some(body);
@@ -188,8 +187,8 @@ pub fn symbol_from_location(location: &str) -> Option<String> {
 
 /// Strips the exchange suffix from a ticker (`PUST.PA` → `PUST`). ISINs have no dot and stay intact.
 pub fn bare_ticker(identifier: &str) -> &str {
-    match identifier.find('.') {
-        Some(dot) if dot > 0 => &identifier[..dot],
+    match identifier.split_once('.') {
+        Some((ticker, _)) if !ticker.is_empty() => ticker,
         _ => identifier,
     }
 }
@@ -202,18 +201,15 @@ pub fn parse(html: &str) -> EtfComposition {
     let mut sectors_other = None;
     let mut ambiguous_sectors = Vec::new();
     for cap in AMCHART_RE.captures_iter(html) {
-        match &cap[1] {
-            "regional" => {
-                let parsed = parse_slices(&cap[2], country_key, false);
-                countries = parsed.slices;
-                countries_other = parsed.explicit_other;
-            }
-            _ => {
-                let parsed = parse_slices(&cap[2], sector_key, true);
-                sectors = parsed.slices;
-                sectors_other = parsed.explicit_other;
-                ambiguous_sectors = parsed.ambiguous_sectors;
-            }
+        if &cap[1] == "regional" {
+            let parsed = parse_slices(&cap[2], country_key, false);
+            countries = parsed.slices;
+            countries_other = parsed.explicit_other;
+        } else {
+            let parsed = parse_slices(&cap[2], sector_key, true);
+            sectors = parsed.slices;
+            sectors_other = parsed.explicit_other;
+            ambiguous_sectors = parsed.ambiguous_sectors;
         }
     }
     let companies = parse_holdings(html);
@@ -256,7 +252,7 @@ pub fn country_from_isin(isin: &str) -> Option<String> {
     if !is_isin(trimmed) {
         return None;
     }
-    let prefix = trimmed[..2].to_ascii_uppercase();
+    let prefix = trimmed.get(..2)?.to_ascii_uppercase();
     if matches!(prefix.as_str(), "XS" | "EU" | "EZ" | "XF" | "XU" | "ZZ") {
         return None;
     }
@@ -451,8 +447,7 @@ fn html_unescape(raw: &str) -> String {
             None
         };
         code.and_then(char::from_u32)
-            .map(|c| c.to_string())
-            .unwrap_or_else(|| caps[0].to_owned())
+            .map_or_else(|| caps[0].to_owned(), |c| c.to_string())
     });
     decoded
         .replace("&amp;", "&")
@@ -546,16 +541,15 @@ pub fn country_key(french_label: &str) -> Option<String> {
         return None;
     }
     let norm = normalize(trimmed);
-    match COUNTRIES.get(norm.as_str()) {
-        Some(code) => Some((*code).to_owned()),
-        None => {
-            tracing::debug!(
-                source = SOURCE,
-                raw_label = trimmed,
-                "Unrecognized country label"
-            );
-            Some(trimmed.to_owned())
-        }
+    if let Some(code) = COUNTRIES.get(norm.as_str()) {
+        Some((*code).to_owned())
+    } else {
+        tracing::debug!(
+            source = SOURCE,
+            raw_label = trimmed,
+            "Unrecognized country label"
+        );
+        Some(trimmed.to_owned())
     }
 }
 

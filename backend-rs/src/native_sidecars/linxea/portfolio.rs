@@ -213,12 +213,11 @@ pub fn build_contract(
     let mut by_code: HashMap<String, usize> = HashMap::new();
     for line in allocations {
         let holding = holding(line, &securities)?;
-        match by_code.get(&holding.code) {
-            Some(&index) => merge(&mut holdings[index], holding)?,
-            None => {
-                by_code.insert(holding.code.clone(), holdings.len());
-                holdings.push(holding);
-            }
+        if let Some(&index) = by_code.get(&holding.code) {
+            merge(&mut holdings[index], holding)?;
+        } else {
+            by_code.insert(holding.code.clone(), holdings.len());
+            holdings.push(holding);
         }
     }
 

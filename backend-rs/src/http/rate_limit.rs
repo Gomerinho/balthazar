@@ -49,7 +49,7 @@ macro_rules! policies {
 
 /// Every bucket of RateLimitConfig, with its budget in tokens per minutes.
 pub mod policies {
-    use super::*;
+    use super::{Duration, HOUR, Policy, per_minutes};
 
     policies! {
         LOGIN = "loginBuckets": [5 / 15];
@@ -106,7 +106,7 @@ pub mod policies {
     pub const MCP_MEMBER_SYNC: Policy = Policy {
         name: "mcpMemberSyncBuckets",
         limits: &[per_minutes(1, 15), per_minutes(4, 24 * 60)],
-        expire_after: Duration::from_secs(24 * 3600),
+        expire_after: Duration::from_hours(24),
         expire_after_write: true,
     };
 }
@@ -206,7 +206,10 @@ impl RateLimiter {
     /// The wait before the key's bucket has a token for every limit again, taking none.
     pub fn wait(&self, policy: &Policy, key: &str) -> Duration {
         let now = self.clock.now();
-        let stores = self.stores.lock().unwrap_or_else(|e| e.into_inner());
+        let stores = self
+            .stores
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let Some(mut state) = stores.get(policy.name).and_then(|s| s.get(key)).cloned() else {
             return Duration::ZERO;
         };
@@ -216,7 +219,10 @@ impl RateLimiter {
 
     pub fn probe(&self, policy: &Policy, key: &str) -> Probe {
         let now = self.clock.now();
-        let mut stores = self.stores.lock().unwrap_or_else(|e| e.into_inner());
+        let mut stores = self
+            .stores
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let store = stores.entry(policy.name).or_default();
         let expire =
             chrono::Duration::from_std(policy.expire_after).unwrap_or(chrono::Duration::MAX);

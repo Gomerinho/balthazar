@@ -594,7 +594,15 @@ impl SidecarBank {
     }
 
     fn messages(self) -> &'static [(SidecarErrorCode, &'static str)] {
-        use SidecarErrorCode::*;
+        use SidecarErrorCode::{
+            AccountInactive, ActionRequired, AppValidationCancelled, AppValidationTimeout,
+            AuthAttemptExpired, CaptchaBlocked, EmailUnreachable, FirstVisitPending,
+            FraudAckRequired, IdentitySelectionUnsupported, InternalError, InvalidCredentials,
+            InvalidData, InvalidOtp, InvalidPositions, InvalidSessionState,
+            InvestorProfileRequired, KeypadChanged, KeypadExpired, MfaInvalid, MfaTypeUnsupported,
+            MultipleContracts, PortfolioIncomplete, RateLimited, SessionExpired,
+            UpstreamFormatChanged, UpstreamUnavailable,
+        };
         match self {
             SidecarBank::Amundi => &[
                 (InvalidCredentials, "Amundi rejected the credentials"),

@@ -32,7 +32,7 @@ impl TryFrom<WalletRow> for Wallet {
         let chain = row
             .chain
             .parse()
-            .map_err(|_| AppError::internal(format!("wallet {} has an unknown chain", row.id)))?;
+            .map_err(|()| AppError::internal(format!("wallet {} has an unknown chain", row.id)))?;
         Ok(Self {
             id: row.id,
             chain,

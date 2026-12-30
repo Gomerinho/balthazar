@@ -115,8 +115,7 @@ impl NativeCic {
             .as_object_mut()
             .and_then(|fields| fields.remove("bank"));
         match bank.as_ref().map(Value::as_str) {
-            None => Ok(&self.cic),
-            Some(Some(BANK_CIC)) => Ok(&self.cic),
+            None | Some(Some(BANK_CIC)) => Ok(&self.cic),
             Some(Some(BANK_CREDIT_MUTUEL)) => Ok(&self.credit_mutuel),
             Some(_) => Err(NativeSidecarError::new(
                 StatusCode::BAD_REQUEST,
@@ -145,7 +144,7 @@ impl NativeCic {
         }
 
         let site = euro.site().name;
-        let (client, jar) = euro.new_session_client()?;
+        let (client, jar) = EuroInfoClient::new_session_client()?;
         jar.restore_json(&req.session_state, "INVALID_DATA")?;
 
         let page = euro.fetch_page(&client, ACCOUNTS_PATH, "Accounts").await?;
@@ -375,6 +374,10 @@ const VOID_TAGS: &[&str] = &[
 
 /// Strips `<script>...</script>`, `<style>...</style>`, HTML comments, and bogus `<!...>`
 /// declarations while respecting quoted attributes so `<div title="<script>">` never hides markup.
+#[expect(
+    clippy::string_slice,
+    reason = "every offset comes from `find`, from a character's length or from an ASCII byte"
+)]
 pub fn visible_html(page: &str) -> String {
     let bytes = page.as_bytes();
     let len = bytes.len();
@@ -457,16 +460,19 @@ fn scan_tag_end(bytes: &[u8], mut i: usize) -> usize {
         let b = bytes[i];
         match quote {
             Some(q) if b == q => quote = None,
-            Some(_) => {}
             None if b == b'"' || b == b'\'' => quote = Some(b),
             None if b == b'>' => return i + 1,
-            None => {}
+            _ => {}
         }
         i += 1;
     }
     len
 }
 
+#[expect(
+    clippy::string_slice,
+    reason = "every offset comes from `find`, from a character's length or from an ASCII byte"
+)]
 fn find_rawtext_close(page: &str, mut from: usize, tag_name: &str) -> Option<usize> {
     let bytes = page.as_bytes();
     let len = bytes.len();
@@ -566,6 +572,10 @@ impl TextState {
     }
 }
 
+#[expect(
+    clippy::string_slice,
+    reason = "every offset comes from `find`, from a character's length or from an ASCII byte"
+)]
 fn parse_text(fragment: &str) -> TextState {
     let mut state = TextState::new();
     let bytes = fragment.as_bytes();
@@ -661,6 +671,10 @@ fn parse_text(fragment: &str) -> TextState {
     state
 }
 
+#[expect(
+    clippy::string_slice,
+    reason = "every offset comes from `find`, from a character's length or from an ASCII byte"
+)]
 fn extract_class_tokens(raw_attrs: &str) -> Vec<String> {
     let bytes = raw_attrs.as_bytes();
     let len = bytes.len();
@@ -744,6 +758,10 @@ fn is_word_char(ch: char) -> bool {
     ch.is_alphanumeric() || ch == '_'
 }
 
+#[expect(
+    clippy::string_slice,
+    reason = "every offset comes from `find`, from a character's length or from an ASCII byte"
+)]
 fn match_currency_token(
     text: &str,
     pos: usize,
@@ -778,6 +796,10 @@ fn match_currency_token(
     Some((candidate, after))
 }
 
+#[expect(
+    clippy::string_slice,
+    reason = "every offset comes from `find`, from a character's length or from an ASCII byte"
+)]
 fn scan_balance_matches(text: &str) -> Vec<BalanceMatch<'_>> {
     let mut matches = Vec::new();
     let len = text.len();
@@ -854,6 +876,10 @@ fn is_known_currency(token: &str) -> bool {
     matches!(token, "€" | "$" | "£") || CURRENCY_CODES.contains(token.to_ascii_uppercase().as_str())
 }
 
+#[expect(
+    clippy::string_slice,
+    reason = "every offset comes from `find`, from a character's length or from an ASCII byte"
+)]
 fn has_money(text: &str, explicit: bool, contract: bool) -> bool {
     for m in scan_balance_matches(text) {
         let following = text[m.end..].chars().next();
@@ -894,6 +920,10 @@ fn has_money(text: &str, explicit: bool, contract: bool) -> bool {
 }
 
 /// Checks for `,\d{2}\b(?!\s*%)` in linear time.
+#[expect(
+    clippy::string_slice,
+    reason = "every offset comes from `find`, from a character's length or from an ASCII byte"
+)]
 fn has_bare_decimal(s: &str) -> bool {
     let bytes = s.as_bytes();
     let len = bytes.len();
@@ -940,6 +970,10 @@ fn balance_data(parser: &TextState, contract: bool) -> bool {
     )
 }
 
+#[expect(
+    clippy::string_slice,
+    reason = "every offset comes from `find`, from a character's length or from an ASCII byte"
+)]
 pub fn has_balance(fragment: &str) -> bool {
     let parser = parse_text(fragment);
     if balance_data(&parser, false) {
@@ -1064,6 +1098,10 @@ fn category_group(category: &str) -> Option<&'static str> {
     }
 }
 
+#[expect(
+    clippy::string_slice,
+    reason = "every offset comes from `find`, from a character's length or from an ASCII byte"
+)]
 fn unparsed_container_has_account_data(remainder: &str) -> bool {
     let mut pos = 0;
     while pos < remainder.len() {

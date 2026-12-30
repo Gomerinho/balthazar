@@ -122,7 +122,7 @@ pub async fn upcoming(
     if let Some(id) = account_id {
         access::require_readable(&mut conn, id, member_id).await?;
     }
-    let end = today + Days::new(clamp_horizon(horizon_days) as u64);
+    let end = today + Days::new(clamp_horizon(horizon_days).unsigned_abs().into());
     let readable = access::readable_accounts(&mut conn, member_id).await?;
     let scoped: Vec<Account> = readable
         .iter()
@@ -232,8 +232,10 @@ async fn holding_lines(
             .name
             .as_deref()
             .filter(|n| !n.trim().is_empty())
-            .map(|n| display_name(n, &holding.ticker))
-            .unwrap_or_else(|| holding.ticker.clone());
+            .map_or_else(
+                || holding.ticker.clone(),
+                |n| display_name(n, &holding.ticker),
+            );
         let lag = payment_lag_days(account.id, &holding.ticker, &source.events, &cash_dates);
         let currency = source.currency.clone().unwrap_or_else(|| "EUR".to_owned());
         let line = |date: NaiveDate,
@@ -275,7 +277,7 @@ async fn holding_lines(
             if payment.is_none()
                 && let Some(lag) = lag
             {
-                payment = Some(declared.ex_date + Days::new(lag as u64));
+                payment = Some(declared.ex_date + Days::new(lag.unsigned_abs()));
                 estimated = true;
             }
             lines.push(line(
@@ -301,7 +303,7 @@ async fn holding_lines(
             else {
                 break;
             };
-            let paid = lag.map(|l| projected + Days::new(l as u64));
+            let paid = lag.map(|l| projected + Days::new(l.unsigned_abs()));
             if projected > end && paid.is_none_or(|p| p > end) {
                 break;
             }
@@ -573,6 +575,6 @@ fn median(mut lags: Vec<i64>) -> Option<i64> {
     if lags.is_empty() {
         return None;
     }
-    lags.sort();
+    lags.sort_unstable();
     Some(lags[(lags.len() - 1) / 2])
 }

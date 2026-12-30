@@ -196,8 +196,7 @@ pub async fn find_all(
             .ok_or_else(category_not_found)?;
         let children = children_by_parent
             .get(&row.category_id)
-            .map(Vec::as_slice)
-            .unwrap_or(&[]);
+            .map_or_default(Vec::as_slice);
         let rollup = !children.is_empty();
         let mut signed = Decimal::ZERO;
         for id in std::iter::once(row.category_id).chain(children.iter().copied()) {

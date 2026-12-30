@@ -853,20 +853,17 @@ async fn upsert_account(
     } else {
         None
     };
-    match invested {
-        Some(invested) => {
-            snapshots::upsert(&mut *conn, saved.id, data.balance_eur, invested, today, now).await?;
-        }
-        None => {
-            // No cost basis from the provider: let the ledger derive it, as the other
-            // balance-only connectors do (the snapshot column is NOT NULL).
-            let ctx = SnapshotContext {
-                prices: &*state.ledger.prices,
-                today,
-                now,
-            };
-            valuation::upsert_snapshot(&mut *conn, &ctx, &saved, data.balance_eur, today).await?;
-        }
+    if let Some(invested) = invested {
+        snapshots::upsert(&mut *conn, saved.id, data.balance_eur, invested, today, now).await?;
+    } else {
+        // No cost basis from the provider: let the ledger derive it, as the other
+        // balance-only connectors do (the snapshot column is NOT NULL).
+        let ctx = SnapshotContext {
+            prices: &*state.ledger.prices,
+            today,
+            now,
+        };
+        valuation::upsert_snapshot(&mut *conn, &ctx, &saved, data.balance_eur, today).await?;
     }
     // A sync writes one point dated today; `Strategy::after_commit` rebuilds the days before from
     // the synced ledger in its own transaction so a reconstruction failure never rolls back the

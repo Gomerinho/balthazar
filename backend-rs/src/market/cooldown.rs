@@ -32,7 +32,10 @@ impl YahooCooldown {
         let pause = num::retry_after(retry_after);
         let candidate = self.clock.now()
             + chrono::Duration::from_std(pause).unwrap_or(chrono::Duration::zero());
-        let mut until = self.until.lock().unwrap_or_else(|e| e.into_inner());
+        let mut until = self
+            .until
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         if candidate > *until {
             *until = candidate;
         }
@@ -46,6 +49,9 @@ impl YahooCooldown {
 
     /// When the pause ends (the epoch when none was ever armed).
     pub fn until(&self) -> DateTime<Utc> {
-        *self.until.lock().unwrap_or_else(|e| e.into_inner())
+        *self
+            .until
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 }

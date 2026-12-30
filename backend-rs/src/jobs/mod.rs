@@ -61,7 +61,7 @@ pub fn spawn_schedulers(state: AppState, stop: watch::Receiver<bool>) -> Schedul
         tasks.spawn(async move {
             tokio::select! {
                 _ = startup::run_startup_sync(&s) => {}
-                _ = wait_for_stop(&mut rx) => {}
+                () = wait_for_stop(&mut rx) => {}
             }
         });
     }
@@ -137,7 +137,7 @@ pub fn spawn_schedulers(state: AppState, stop: watch::Receiver<bool>) -> Schedul
         let rx = stop.clone();
         tasks.spawn(fixed_delay_loop(
             Duration::from_secs(30),
-            Duration::from_secs(24 * 3600),
+            Duration::from_hours(24),
             rx,
             move || {
                 let s = s.clone();

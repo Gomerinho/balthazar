@@ -96,21 +96,18 @@ pub(super) fn fold(
     };
     let mut groups: Vec<(String, Vec<Member>)> = Vec::new();
     for (d, a) in data.iter().zip(asked) {
-        match &d.statement {
-            Some(statement) => {
-                let entry = (d.clone(), statement.clone(), a);
-                match groups
-                    .iter_mut()
-                    .find(|(key, _)| *key == statement.card_key)
-                {
-                    Some((_, members)) => members.push(entry),
-                    None => groups.push((statement.card_key.clone(), vec![entry])),
-                }
+        if let Some(statement) = &d.statement {
+            let entry = (d.clone(), statement.clone(), a);
+            match groups
+                .iter_mut()
+                .find(|(key, _)| *key == statement.card_key)
+            {
+                Some((_, members)) => members.push(entry),
+                None => groups.push((statement.card_key.clone(), vec![entry])),
             }
-            None => {
-                folded.data.push(d.clone());
-                folded.asked.push(a);
-            }
+        } else {
+            folded.data.push(d.clone());
+            folded.asked.push(a);
         }
     }
     for (_, mut members) in groups {
@@ -177,20 +174,17 @@ pub(super) fn fold(
                                 || row.currency.is_none()
                                 || r.currency == row.currency)
                     });
-                    match copy {
-                        Some(i) => {
-                            claimed[i] = true;
-                            // The bank named the operation's currency in one statement and not
-                            // the other: the copy kept takes what it reported, rather than the
-                            // account's currency at import.
-                            if rows[i].currency.is_none() {
-                                rows[i].currency.clone_from(&row.currency);
-                            }
+                    if let Some(i) = copy {
+                        claimed[i] = true;
+                        // The bank named the operation's currency in one statement and not
+                        // the other: the copy kept takes what it reported, rather than the
+                        // account's currency at import.
+                        if rows[i].currency.is_none() {
+                            rows[i].currency.clone_from(&row.currency);
                         }
-                        None => {
-                            rows.push(row);
-                            fallbacks.push((index > 0).then(|| currency.clone()));
-                        }
+                    } else {
+                        rows.push(row);
+                        fallbacks.push((index > 0).then(|| currency.clone()));
                     }
                 }
             }

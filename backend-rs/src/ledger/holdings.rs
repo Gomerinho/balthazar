@@ -21,7 +21,7 @@ pub async fn find_by_account<'e>(
     db: impl DbExec<'e>,
     account_id: i64,
 ) -> db::Result<Vec<AccountHolding>> {
-    crate::db::query_as(&format!("{} ORDER BY h.id", select("h.account_id = ?1")))
+    db::query_as(&format!("{} ORDER BY h.id", select("h.account_id = ?1")))
         .bind(account_id)
         .fetch_all(db)
         .await
@@ -35,7 +35,7 @@ pub async fn find_by_accounts<'e>(
     if account_ids.is_empty() {
         return Ok(HashMap::new());
     }
-    let rows: Vec<AccountHolding> = crate::db::query_as(&format!(
+    let rows: Vec<AccountHolding> = db::query_as(&format!(
         "{} ORDER BY h.account_id, h.id",
         select("h.account_id IN (SELECT value FROM json_each(?1))")
     ))
@@ -58,7 +58,7 @@ pub async fn account_ids_with_holdings<'e>(
     if account_ids.is_empty() {
         return Ok(HashSet::new());
     }
-    let ids: Vec<i64> = crate::db::query_scalar(db::sql!(
+    let ids: Vec<i64> = db::query_scalar(db::sql!(
         "SELECT DISTINCT h.account_id FROM account_holding h WHERE h.account_id IN (SELECT value FROM json_each(?1))"
     ))
     .bind(account_ids)
@@ -72,7 +72,7 @@ pub async fn find_by_account_and_ticker<'e>(
     account_id: i64,
     ticker: &str,
 ) -> db::Result<Option<AccountHolding>> {
-    crate::db::query_as(&format!(
+    db::query_as(&format!(
         "{} ORDER BY h.id LIMIT 1",
         select("h.account_id = ?1 AND h.ticker = ?2")
     ))
@@ -89,7 +89,7 @@ pub async fn find_positive_by_accounts<'e>(
 ) -> db::Result<Vec<AccountHolding>> {
     let qty_pred = "dec_cmp(h.quantity, '0') > 0";
     // allowed(any-member): the caller found these accounts from its member
-    crate::db::query_as(&format!(
+    db::query_as(&format!(
         "SELECT {HOLDING_COLUMNS} FROM account_holding h JOIN account a ON a.id = h.account_id \
          WHERE a.id IN (SELECT value FROM json_each(?1)) AND a.deleted_at IS NULL AND {qty_pred} ORDER BY h.id"
     ))
@@ -113,7 +113,7 @@ pub async fn distinct_tickers<'e>(
          WHERE h.ticker IS NOT NULL AND a.deleted_at IS NULL{filter} ORDER BY h.ticker"
     );
     // allowed(any-member): the price jobs quote the lines of every member
-    let query = crate::db::query_scalar(&sql);
+    let query = db::query_scalar(&sql);
     match account_type {
         Some((t, _)) => query.bind(t).fetch_all(db).await,
         None => query.fetch_all(db).await,
@@ -126,7 +126,7 @@ pub async fn distinct_tickers<'e>(
 pub async fn distinct_market_priced_tickers<'e>(db: impl DbExec<'e>) -> db::Result<Vec<String>> {
     // allowed(provider-label): at worst a renamed account asks for quotes that do not exist
     // (`NEVER_MARKET_PRICED`)
-    crate::db::query_scalar(db::sql_any_member!(
+    db::query_scalar(db::sql_any_member!(
         "SELECT DISTINCT h.ticker FROM account_holding h JOIN account a ON a.id = h.account_id \
          WHERE h.ticker IS NOT NULL AND a.deleted_at IS NULL \
          AND (a.provider IS NULL OR NOT (a.provider IN (SELECT value FROM json_each(?1)))) \
@@ -142,7 +142,7 @@ pub async fn distinct_market_priced_tickers<'e>(db: impl DbExec<'e>) -> db::Resu
 
 /// Distinct ISINs held on live non-crypto accounts: the lines priced by ISIN (#701).
 pub async fn distinct_isins<'e>(db: impl DbExec<'e>) -> db::Result<Vec<String>> {
-    crate::db::query_scalar(db::sql_any_member!(
+    db::query_scalar(db::sql_any_member!(
         "SELECT DISTINCT h.isin FROM account_holding h JOIN account a ON a.id = h.account_id \
          WHERE h.isin IS NOT NULL AND a.deleted_at IS NULL AND a.type <> ?1 \
          ORDER BY h.isin"
@@ -177,7 +177,7 @@ pub async fn record_ticker_isin<'e>(
     isin: &str,
     now: DateTime<Utc>,
 ) -> db::Result<()> {
-    crate::db::query(db::sql!(
+    db::query(db::sql!(
         "INSERT INTO security_profile (ticker, asset_type, isin, status, created_at, updated_at) \
          VALUES (?1, 'UNKNOWN', ?2, 'NEVER_FETCHED', ?3, ?3) \
          ON CONFLICT (ticker) DO UPDATE SET isin = EXCLUDED.isin, updated_at = EXCLUDED.updated_at \
@@ -238,7 +238,7 @@ pub async fn link_known_isins<'e>(db: impl DbExec<'e>, account_id: Option<i64>) 
     );
     // allowed(any-member): the start-up job covers every member, and the other callers hold the
     // account
-    let query = crate::db::query(&sql).bind(AccountType::Crypto);
+    let query = db::query(&sql).bind(AccountType::Crypto);
     let query = match account_id {
         Some(id) => query.bind(id),
         None => query,
@@ -252,7 +252,7 @@ pub async fn insert<'e>(
     holding: &HoldingDraft,
     now: DateTime<Utc>,
 ) -> db::Result<AccountHolding> {
-    crate::db::query_as(&format!(
+    db::query_as(&format!(
         "INSERT INTO account_holding (account_id, ticker, name, quantity, average_buy_in, current_price, \
          quote_currency, provider_value_eur, provider_price_date, provider_pnl_eur, last_synced_at, \
          provider_wealth_tier, isin, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, \
@@ -283,7 +283,7 @@ pub async fn update<'e>(
     holding: &HoldingDraft,
     now: DateTime<Utc>,
 ) -> db::Result<AccountHolding> {
-    crate::db::query_as(&format!(
+    db::query_as(&format!(
         "UPDATE account_holding SET ticker = ?2, name = ?3, quantity = ?4, average_buy_in = ?5, \
          current_price = ?6, quote_currency = ?7, provider_value_eur = ?8, provider_price_date = ?9, \
          provider_pnl_eur = ?10, last_synced_at = ?11, provider_wealth_tier = ?12, isin = ?13, updated_at = ?14 \
@@ -308,7 +308,7 @@ pub async fn update<'e>(
 }
 
 pub async fn delete_by_account<'e>(db: impl DbExec<'e>, account_id: i64) -> db::Result<u64> {
-    crate::db::query(db::sql!(
+    db::query(db::sql!(
         "DELETE FROM account_holding WHERE account_id = ?1"
     ))
     .bind(account_id)
@@ -321,7 +321,7 @@ pub async fn delete_by_account_except<'e>(
     account_id: i64,
     keep_tickers: &[String],
 ) -> db::Result<u64> {
-    crate::db::query(db::sql!(
+    db::query(db::sql!(
         "DELETE FROM account_holding WHERE account_id = ?1 AND NOT (ticker IN (SELECT value FROM json_each(?2)))"
     ))
     .bind(account_id)
@@ -335,7 +335,7 @@ pub async fn delete_by_accounts_and_tickers<'e>(
     account_ids: &[i64],
     tickers: &[String],
 ) -> db::Result<u64> {
-    crate::db::query(db::sql!(
+    db::query(db::sql!(
         "DELETE FROM account_holding WHERE account_id IN (SELECT value FROM json_each(?1)) AND ticker IN (SELECT value FROM json_each(?2))"
     ))
     .bind(account_ids)
@@ -362,7 +362,10 @@ pub async fn replace_all(
 /// AccountService.upsertHolding: updates quantity and price of the ticker's holding on the
 /// member's account and keeps its cost basis, or creates it with the price as its baseline cost
 /// (no P&L at first sync). 404 when the member does not own the account.
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "one argument for each column it writes"
+)]
 pub async fn upsert_holding(
     conn: &mut DbHandle<'_>,
     account_id: i64,

@@ -11,11 +11,11 @@ use serde_json::{Value, json};
 use uuid::Uuid;
 
 use crate::error::{AppError, AppResult};
+use crate::http::body::read_capped_bytes;
 use crate::ledger::bank_import::{clip, fits_ledger_amount};
 use crate::ledger::instrument::normalize_isin;
 use crate::ledger::model::RecurringCadence;
 use crate::ledger::sync_values::lines_close;
-use crate::native_sidecars::common::read_capped_bytes;
 
 const CLIENT_ID: &str = "3j13mdv6j1hilb53thbf2bbk58";
 const COGNITO_CONTENT_TYPE: &str = "application/x-amz-json-1.1";
@@ -30,9 +30,7 @@ pub(super) const CODE_PORTFOLIO_INCOMPLETE: &str = "PORTFOLIO_INCOMPLETE";
 pub(super) const CODE_UNSUPPORTED_CONTRACT: &str = "UNSUPPORTED_CONTRACT";
 
 pub(super) fn http_client() -> Client {
-    Client::builder()
-        .redirect(reqwest::redirect::Policy::none())
-        .timeout(Duration::from_secs(20))
+    crate::http::http_client_builder(Some(Duration::from_secs(20)))
         .build()
         .expect("Yomoni HTTP client")
 }
@@ -295,7 +293,7 @@ async fn get_json<T: DeserializeOwned>(client: &Client, url: &str, token: &str) 
 
 fn assemble(
     contract: Contract,
-    compartment: Compartment,
+    compartment: &Compartment,
     mut supports: Vec<Support>,
 ) -> AppResult<Snapshot> {
     let mut isins = HashSet::new();
@@ -318,6 +316,7 @@ fn assemble(
         sum = sum.checked_add(s.outstanding).ok_or_else(incomplete)?;
     }
 
+    let lines = i32::try_from(supports.len()).map_err(|_| incomplete())?;
     if contract.amount_euros < Decimal::ZERO
         || compartment.outstanding < Decimal::ZERO
         || !fits_ledger_amount(contract.amount_euros)
@@ -325,7 +324,7 @@ fn assemble(
         || !fits_ledger_amount(compartment.contribution_withdrawal)
         || (supports.is_empty()
             && (!contract.amount_euros.is_zero() || !compartment.outstanding.is_zero()))
-        || !lines_close(sum, compartment.outstanding, supports.len() as i32)
+        || !lines_close(sum, compartment.outstanding, lines)
         || !lines_close(compartment.outstanding, contract.amount_euros, 1)
     {
         return Err(incomplete());
@@ -394,7 +393,7 @@ pub(super) async fn fetch(
             token,
         )
         .await?;
-        result.push(assemble(contract, compartment, supports)?);
+        result.push(assemble(contract, &compartment, supports)?);
     }
     if result.is_empty() {
         return Err(incomplete());

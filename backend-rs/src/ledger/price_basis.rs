@@ -110,13 +110,12 @@ pub fn of_closed_holdings(
             if let Some((before, after)) = split
                 && let Some((from, ratios)) = open.take()
             {
-                match before.checked_div(after).filter(|_| ratios.is_empty()) {
-                    Some(restated) => waiting.push((from, day, restated)),
-                    None => {
-                        let basis = basis(&ratios);
-                        settle(&mut waiting, basis, &mut close);
-                        close(from, day, basis);
-                    }
+                if let Some(restated) = before.checked_div(after).filter(|_| ratios.is_empty()) {
+                    waiting.push((from, day, restated));
+                } else {
+                    let basis = basis(&ratios);
+                    settle(&mut waiting, basis, &mut close);
+                    close(from, day, basis);
                 }
                 open = Some((day, Vec::new()));
             }

@@ -893,7 +893,7 @@ async fn upsert_account(
     conn: &mut DbHandle<'_>,
     data: &ResolvedPortfolio,
     member_id: i64,
-) -> AppResult<crate::ledger::model::Account> {
+) -> AppResult<Account> {
     let total = data.total;
     let now = state.clock.now();
     let account =

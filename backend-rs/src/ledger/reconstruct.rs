@@ -44,7 +44,10 @@ pub struct Reconstructor<'a> {
 /// provider reported it: the last entry of `cash` on or before the day (none before the first).
 /// For a broker whose cash sits in the same account (IBKR's Cash Report), so the history meets
 /// today's balance, which counts the cash too.
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "what the history is drawn from: the ledger, the prices, the day it is anchored to and the cash"
+)]
 pub async fn reconstruct_with_cash(
     conn: &mut DbHandle<'_>,
     account: &Account,
@@ -171,7 +174,10 @@ pub enum Redrawn {
 /// row are not touched. Returns how many days were written, and the days kept: their figure still
 /// counts the cash known before, which the caller stores for them ([`cash_history::keeping`]) so
 /// that the next sync sees the difference again.
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "what the history is drawn from: the ledger, the prices, the day it is anchored to and the cash"
+)]
 async fn draw_with_cash(
     conn: &mut DbHandle<'_>,
     account: &Account,
@@ -313,7 +319,10 @@ pub(crate) fn is_drawn(row: &super::model::BalanceSnapshot, zone: Tz) -> bool {
 
 /// [`reconstruct_with_cash`] with the synced ledger already fetched: the sweep loads the ledgers
 /// of all its accounts in one query instead of one query per account.
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "what the history is drawn from: the ledger, the prices, the day it is anchored to and the cash"
+)]
 async fn reconstruct_with_ledger(
     conn: &mut DbHandle<'_>,
     account: &Account,
@@ -774,7 +783,7 @@ async fn sweep(
             let Some(anchor) = anchors.get(&account.id) else {
                 return Ok(None);
             };
-            let ledger = ledgers.get(&account.id).map(Vec::as_slice).unwrap_or(&[]);
+            let ledger = ledgers.get(&account.id).map_or_default(Vec::as_slice);
             // The days drawn before the first read already count the cash the orders prove: adding
             // the cash read to them would count it twice. The days older than the read keep it.
             let deduced = if stored_cash.is_empty() && !read_cash.is_empty() {
@@ -864,44 +873,41 @@ async fn currency_needs(
         .filter(|t| is_reconstructable_type(**t))
         .map(|t| t.as_str().to_owned())
         .collect();
-    let currencies: Vec<String> = match account_ids {
-        Some(ids) => {
-            crate::db::query_scalar(
-                crate::db::sql!("SELECT DISTINCT a.currency FROM account a \n                 WHERE a.member_id = ?1 AND a.deleted_at IS NULL AND a.is_manual = false \
-                   AND a.id IN (SELECT value FROM json_each(?2)) AND a.type IN (SELECT value FROM json_each(?3)) \
-                 UNION SELECT DISTINCT t.native_currency FROM \"transaction\" t \
-                 JOIN account a ON a.id = t.account_id \
-                 WHERE a.member_id = ?1 AND a.deleted_at IS NULL AND a.is_manual = false \
-                   AND a.id IN (SELECT value FROM json_each(?2)) AND a.type IN (SELECT value FROM json_each(?3)) \
-                   AND t.is_manual = false AND t.native_currency IS NOT NULL"),
-            )
-            .bind(member_id)
-            .bind(ids)
-            .bind(&eligible_types)
-            .fetch_all(&mut *conn)
-            .await?
-        }
-        None => {
-            // Same affirmative rule as kept_by_member_sweep: Enable Banking rows (requisition
-            // id) and the allow-listed id prefixes only — never a user-editable provider
-            // label (#1447). Exact prefix comparison via substr, not LIKE, where `_` is a
-            // wildcard.
-            crate::db::query_scalar(crate::db::sql!(
-                "WITH kept AS (SELECT a.id, a.currency FROM account a \
-                 WHERE a.member_id = ?1 AND a.deleted_at IS NULL AND a.is_manual = false \
-                   AND a.type IN (SELECT value FROM json_each(?2)) \
-                   AND (a.requisition_id IS NOT NULL OR EXISTS (SELECT 1 FROM json_each(?3) p \
-                     WHERE substr(a.external_account_id, 1, length(p.value)) = p.value))) \
-                 SELECT currency FROM kept \
-                 UNION SELECT t.native_currency FROM \"transaction\" t JOIN kept ON kept.id = t.account_id \
-                 WHERE t.is_manual = false AND t.native_currency IS NOT NULL"
-            ))
-            .bind(member_id)
-            .bind(&eligible_types)
-            .bind(super::providers::COMPLETE_LEDGER_ID_PREFIXES)
-            .fetch_all(&mut *conn)
-            .await?
-        }
+    let currencies: Vec<String> = if let Some(ids) = account_ids {
+        crate::db::query_scalar(
+            crate::db::sql!("SELECT DISTINCT a.currency FROM account a \n                 WHERE a.member_id = ?1 AND a.deleted_at IS NULL AND a.is_manual = false \
+               AND a.id IN (SELECT value FROM json_each(?2)) AND a.type IN (SELECT value FROM json_each(?3)) \
+             UNION SELECT DISTINCT t.native_currency FROM \"transaction\" t \
+             JOIN account a ON a.id = t.account_id \
+             WHERE a.member_id = ?1 AND a.deleted_at IS NULL AND a.is_manual = false \
+               AND a.id IN (SELECT value FROM json_each(?2)) AND a.type IN (SELECT value FROM json_each(?3)) \
+               AND t.is_manual = false AND t.native_currency IS NOT NULL"),
+        )
+        .bind(member_id)
+        .bind(ids)
+        .bind(&eligible_types)
+        .fetch_all(&mut *conn)
+        .await?
+    } else {
+        // Same affirmative rule as kept_by_member_sweep: Enable Banking rows (requisition
+        // id) and the allow-listed id prefixes only — never a user-editable provider
+        // label (#1447). Exact prefix comparison via substr, not LIKE, where `_` is a
+        // wildcard.
+        crate::db::query_scalar(crate::db::sql!(
+            "WITH kept AS (SELECT a.id, a.currency FROM account a \
+             WHERE a.member_id = ?1 AND a.deleted_at IS NULL AND a.is_manual = false \
+               AND a.type IN (SELECT value FROM json_each(?2)) \
+               AND (a.requisition_id IS NOT NULL OR EXISTS (SELECT 1 FROM json_each(?3) p \
+                 WHERE substr(a.external_account_id, 1, length(p.value)) = p.value))) \
+             SELECT currency FROM kept \
+             UNION SELECT t.native_currency FROM \"transaction\" t JOIN kept ON kept.id = t.account_id \
+             WHERE t.is_manual = false AND t.native_currency IS NOT NULL"
+        ))
+        .bind(member_id)
+        .bind(&eligible_types)
+        .bind(super::providers::COMPLETE_LEDGER_ID_PREFIXES)
+        .fetch_all(&mut *conn)
+        .await?
     };
     let mut needs = PriceNeeds::default();
     for currency in &currencies {
@@ -1118,7 +1124,10 @@ enum Purpose {
 /// when the new one is priced from that day on, a purchase of it: see [`conversions`]. The
 /// holdings anchor is computed after those, so a converted line is not also taken off before its
 /// conversion day.
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "what the history is drawn from: the ledger, the prices, the day it is anchored to and the cash"
+)]
 async fn securities(
     conn: &mut DbHandle<'_>,
     account: &Account,
@@ -2133,9 +2142,7 @@ fn conversion_schedule(
                         .is_some_and(|q| q < Decimal::ZERO && q.abs() == held)
             })
             .collect();
-        let exits: Vec<&Transaction> = if !signed_exits.is_empty() {
-            signed_exits
-        } else {
+        let exits: Vec<&Transaction> = if signed_exits.is_empty() {
             movements
                 .iter()
                 .copied()
@@ -2145,6 +2152,8 @@ fn conversion_schedule(
                         && tx.quantity.is_some_and(|q| q > Decimal::ZERO && q == held)
                 })
                 .collect()
+        } else {
+            signed_exits
         };
         let [exit] = exits.as_slice() else {
             continue;
@@ -2512,7 +2521,8 @@ async fn persist_replacing(
         .filter(|s| !stored_days.contains(&s.date))
         .cloned()
         .collect();
-    written += snapshots::insert_if_absent_batch(&mut *conn, &missing, now).await? as usize;
+    let added = snapshots::insert_if_absent_batch(&mut *conn, &missing, now).await?;
+    written += usize::try_from(added).unwrap_or(usize::MAX);
     tracing::info!(
         "Rebuilt {written} balance snapshot(s) from the ledger, {} {} it no longer draws (account={})",
         if remove_undrawn { "removed" } else { "kept" },
@@ -2579,5 +2589,5 @@ async fn persist(
         written,
         account.id
     );
-    Ok(written as usize)
+    Ok(usize::try_from(written).unwrap_or(usize::MAX))
 }

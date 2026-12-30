@@ -11,10 +11,13 @@ use crate::AppState;
 use crate::auth::settings;
 use crate::connectors::registry::{self, Sessions};
 use crate::error::AppResult;
+use crate::http::body::read_capped_json;
 use crate::ledger::sidecar::SidecarBank;
 use crate::single_flight::SingleFlight;
 
 const PROBE_TIMEOUT: Duration = Duration::from_secs(2);
+/// A `/health` answer is a few fields.
+const MAX_HEALTH_BYTES: usize = 64 * 1024;
 const OVERALL_DEADLINE: Duration = Duration::from_secs(3);
 
 /// The one-count-at-a-time flag.
@@ -124,16 +127,14 @@ async fn probe(
             .is_none()
             .then(|| issue(IssueCode::SidecarUnreachable));
     }
-    let client = reqwest::Client::builder()
-        .redirect(reqwest::redirect::Policy::none())
+    let client = crate::http::http_client_builder(Some(PROBE_TIMEOUT))
         .connect_timeout(PROBE_TIMEOUT)
-        .timeout(PROBE_TIMEOUT)
         .build()
         .expect("a client without a proxy or a certificate to read");
     let health = format!("{}/health", url.trim().trim_end_matches('/'));
     match client.get(&health).send().await {
         Ok(response) if response.status().is_success() => {
-            let body = response.json::<Value>().await.ok();
+            let body = read_capped_json::<Value>(response, MAX_HEALTH_BYTES).await;
             health_issue(body.as_ref(), name, expected)
         }
         Ok(response) => {

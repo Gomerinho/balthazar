@@ -27,10 +27,10 @@ pub type LockFn = fn(&AppState) -> BoxFuture<'_, Guard>;
 /// Whatever must stay alive while a connection is removed.
 pub type Guard = Box<dyn Any + Send + Sync>;
 /// Removes the member's connection in the caller's transaction; whether there was one.
-pub type RemoveFn = for<'a, 'c> fn(
+pub type RemoveFn = for<'a> fn(
     SidecarBank,
     &'a AppState,
-    &'a mut DbHandle<'c>,
+    &'a mut DbHandle<'_>,
     i64,
 ) -> BoxFuture<'a, AppResult<bool>>;
 

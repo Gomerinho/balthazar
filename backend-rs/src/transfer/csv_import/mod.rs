@@ -62,7 +62,7 @@ pub struct Stores {
 impl Stores {
     pub fn new(clock: &AppClock) -> Self {
         Self {
-            previews: PreviewStore::new(clock.clone(), Duration::from_secs(30 * 60), 32, 4),
+            previews: PreviewStore::new(clock.clone(), Duration::from_mins(30), 32, 4),
         }
     }
 
@@ -538,8 +538,8 @@ fn looks_like_header(row: &[String], style: DecimalStyle) -> bool {
 fn guess_mapping(header: &[String]) -> ColumnMapping {
     let mut m = ColumnMapping::default();
     let has = |h: &str, words: &[&str]| words.iter().any(|w| h.contains(w));
-    for (i, cell) in header.iter().enumerate() {
-        let i = Some(i as i64);
+    for (i, cell) in (0..).zip(header) {
+        let i = Some(i);
         let h = java_trim(&cell.to_lowercase()).to_owned();
         if m.date.is_none() && h.contains("date") {
             m.date = i;

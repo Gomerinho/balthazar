@@ -24,7 +24,7 @@ pub const BOOKED_BALANCE_TYPES: [&str; 2] = ["CLBD", "ITBD"];
 pub fn is_booked_balance_type(balance_type: Option<&str>) -> bool {
     balance_type
         .map(java_trim)
-        .map(|t| t.to_uppercase())
+        .map(str::to_uppercase)
         .is_some_and(|t| BOOKED_BALANCE_TYPES.contains(&t.as_str()))
 }
 /// account.name is VARCHAR(100).

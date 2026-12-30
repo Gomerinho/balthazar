@@ -292,7 +292,7 @@ async fn recategorize(
 
 /// Whether the rule matches the row, on the lower-cased counterparty, description and label.
 pub fn rule_matches(rule: &CategorizationRule, tx: &Transaction) -> bool {
-    let lower = |v: Option<&str>| v.map(str::to_lowercase).unwrap_or_default();
+    let lower = |v: Option<&str>| v.map_or_default(str::to_lowercase);
     categorize::matches(
         rule,
         &lower(tx.counterparty()),

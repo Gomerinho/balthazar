@@ -66,7 +66,7 @@ impl<T: serde::de::DeserializeOwned, S: Send + Sync> FromRequest<S> for Body<T> 
         let unreadable = || AppError::BadRequest("Failed to read request".to_owned());
         let content_type = request
             .headers()
-            .get(axum::http::header::CONTENT_TYPE)
+            .get(http::header::CONTENT_TYPE)
             .and_then(|v| v.to_str().ok())
             .map(str::to_owned);
         let (parts, body) = request.into_parts();

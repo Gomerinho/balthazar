@@ -19,7 +19,8 @@ pub fn java_string(value: &Decimal) -> String {
         let len = i64::try_from(digits.len()).unwrap_or(i64::MAX);
         if len > scale {
             let point = usize::try_from(len - scale).unwrap_or(0);
-            format!("{sign}{}.{}", &digits[..point], &digits[point..])
+            let (int, frac) = digits.split_at(point);
+            format!("{sign}{int}.{frac}")
         } else {
             let zeros = "0".repeat(usize::try_from(scale - len).unwrap_or(0));
             format!("{sign}0.{zeros}{digits}")
@@ -47,6 +48,7 @@ pub mod option {
     use rust_decimal::Decimal;
     use serde::Serializer;
 
+    #[expect(clippy::ref_option, reason = "serde passes a field by reference")]
     pub fn serialize<S: Serializer>(
         value: &Option<Decimal>,
         serializer: S,

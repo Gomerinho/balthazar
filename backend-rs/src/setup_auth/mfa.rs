@@ -88,7 +88,7 @@ fn match_step(state: &AppState, secret: &str, code: &str, min_step: Option<i64>)
     if code.chars().count() != 6 {
         return None;
     }
-    let current = state.clock.now().timestamp() / PERIOD as i64;
+    let current = state.clock.now().timestamp() / PERIOD.cast_signed();
     for delta in [0, -1, 1] {
         let step = current + delta;
         if min_step.is_some_and(|min| step <= min) {

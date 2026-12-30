@@ -232,8 +232,7 @@ pub async fn pyramid(
         let lines = batch
             .holdings
             .get(&account.id)
-            .map(Vec::as_slice)
-            .unwrap_or(&[]);
+            .map_or_default(Vec::as_slice);
 
         if lines.is_empty() {
             let live = valuation::valuation_from_batch(prices, account, &batch, today)

@@ -590,7 +590,7 @@ fn create_private_dir(dir: &Path, context: &'static str) -> Result<(), ArchiveEr
     }
     builder.create(dir).map_err(io_err(context))?;
     if let Err(err) = set_mode(dir, 0o700) {
-        let _ = std::fs::remove_dir(dir);
+        drop(std::fs::remove_dir(dir));
         return Err(err);
     }
     Ok(())
@@ -610,7 +610,7 @@ pub(super) fn write_private(path: &Path, bytes: &[u8]) -> Result<(), ArchiveErro
     let written = file.write_all(bytes).and_then(|()| file.sync_all());
     drop(file);
     if let Err(source) = written {
-        let _ = std::fs::remove_file(path);
+        drop(std::fs::remove_file(path));
         return Err(ArchiveError::Io {
             context: "cannot write a file",
             source,
@@ -649,7 +649,7 @@ impl Scratch {
 
 impl Drop for Scratch {
     fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.0);
+        drop(std::fs::remove_dir_all(&self.0));
     }
 }
 
@@ -696,21 +696,18 @@ fn read_bounded(
 /// The key as the server reads it: from `CRYPTO_ENCRYPTION_KEY`, else from
 /// `PICSOU_SECRETS_DIR/crypto_key`, without trailing newlines, and parseable.
 fn crypto_key_for_export(env: &Env) -> Result<Zeroizing<Vec<u8>>, ArchiveError> {
-    let raw = match env.raw("CRYPTO_ENCRYPTION_KEY").filter(|v| !v.is_empty()) {
-        Some(key) => {
-            check_size("the encryption key", key.len() as u64, MAX_KEY_BYTES)?;
-            Zeroizing::new(key.as_bytes().to_vec())
-        }
-        None => {
-            let file = crypto_key_file(env).ok_or(ArchiveError::NoCryptoKey)?;
-            read_bounded(
-                &file,
-                "the encryption key",
-                MAX_KEY_BYTES,
-                "cannot read the encryption key",
-            )?
-            .ok_or(ArchiveError::NoCryptoKey)?
-        }
+    let raw = if let Some(key) = env.raw("CRYPTO_ENCRYPTION_KEY").filter(|v| !v.is_empty()) {
+        check_size("the encryption key", key.len() as u64, MAX_KEY_BYTES)?;
+        Zeroizing::new(key.as_bytes().to_vec())
+    } else {
+        let file = crypto_key_file(env).ok_or(ArchiveError::NoCryptoKey)?;
+        read_bounded(
+            &file,
+            "the encryption key",
+            MAX_KEY_BYTES,
+            "cannot read the encryption key",
+        )?
+        .ok_or(ArchiveError::NoCryptoKey)?
     };
     let key = trim_newline(&raw);
     if key.is_empty() {
@@ -919,7 +916,7 @@ fn move_file_no_clobber(from: &Path, to: &Path) -> std::io::Result<()> {
     match std::fs::hard_link(from, to) {
         Ok(()) => {
             if let Err(e) = std::fs::remove_file(from) {
-                let _ = std::fs::remove_file(to);
+                drop(std::fs::remove_file(to));
                 return Err(e);
             }
             Ok(())
@@ -943,11 +940,11 @@ fn copy_then_remove(from: &Path, to: &Path) -> std::io::Result<()> {
     drop(dst);
     drop(src);
     if let Err(e) = copied {
-        let _ = std::fs::remove_file(to);
+        drop(std::fs::remove_file(to));
         return Err(e);
     }
     if let Err(e) = std::fs::remove_file(from) {
-        let _ = std::fs::remove_file(to);
+        drop(std::fs::remove_file(to));
         return Err(e);
     }
     Ok(())
@@ -1078,7 +1075,7 @@ impl Placement {
                 Ok(())
             }
             Err(e) => {
-                let _ = std::fs::remove_file(dest);
+                drop(std::fs::remove_file(dest));
                 Err(io_err("cannot inspect a file this import placed")(e))
             }
         }
@@ -1135,7 +1132,7 @@ impl Placement {
         if failures.is_empty()
             && let Some(dir) = self.backup_dir.take()
         {
-            let _ = std::fs::remove_dir(dir);
+            drop(std::fs::remove_dir(dir));
         }
         failures
     }
@@ -1551,7 +1548,7 @@ async fn place_in_staging(
 /// and any key already placed are kept and the start fails with the error, which names the key
 /// files.
 pub async fn apply_pending(
-    config: &crate::config::Config,
+    config: &Config,
     now: chrono::DateTime<chrono::Utc>,
 ) -> Result<Option<ImportOutcome>, ArchiveError> {
     let Some(data_dir) = config.data_dir() else {
@@ -1682,7 +1679,7 @@ fn set_aside(
         std::fs::rename(staging, &dest).is_ok()
     };
     if !moved {
-        let _ = std::fs::remove_dir_all(staging);
+        drop(std::fs::remove_dir_all(staging));
     }
     ImportOutcome::Failed { code }
 }

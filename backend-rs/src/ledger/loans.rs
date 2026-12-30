@@ -451,16 +451,15 @@ fn checked_term(
     if end <= start {
         return Ok(None);
     }
-    let months = months_between(start, end);
-    if months <= 0 {
+    let Ok(months @ 1..) = u32::try_from(months_between(start, end)) else {
         return Ok(None);
-    }
-    if months > i64::from(MAX_INSTALLMENTS) {
+    };
+    if months > MAX_INSTALLMENTS {
         return Err(LoanScheduleError::TermTooLong {
             max_installments: MAX_INSTALLMENTS,
         });
     }
-    Ok(Some((start, end, months as u32)))
+    Ok(Some((start, end, months)))
 }
 
 /// A user-entered payment already includes the insurance; a computed annuity does not, so it is

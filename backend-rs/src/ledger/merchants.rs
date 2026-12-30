@@ -184,9 +184,8 @@ const SMALL_WORDS: &[&str] = &[
 /// Empty only when both inputs are blank; falls back to the trimmed original when stripping
 /// removed everything.
 pub fn normalize(counterparty: Option<&str>, description: Option<&str>) -> String {
-    let base = match first_non_blank(counterparty, description) {
-        Some(base) => base,
-        None => return String::new(),
+    let Some(base) = first_non_blank(counterparty, description) else {
+        return String::new();
     };
     let without_card = MASKED_CARD.replace_all(java_trim(base), " ");
     let s = merchant_around_star(java_trim(&without_card));
@@ -212,8 +211,7 @@ pub fn order_payee(description: &str) -> Option<String> {
     if !BANK_ORDER.is_match(description) {
         return None;
     }
-    let start = LEADING_NOISE.find(description).map_or(0, |m| m.end());
-    let mut words = description[start..].split_ascii_whitespace();
+    let mut words = after(&LEADING_NOISE, description).split_ascii_whitespace();
     let first = words.next().filter(|word| !REFERENCE.is_match(word))?;
     let mut payee = first.to_owned();
     for word in words.take_while(|w| !REFERENCE.is_match(w) && !w.eq_ignore_ascii_case(first)) {
@@ -313,11 +311,22 @@ fn merchant_around_star(s: &str) -> &str {
 fn name_before_star(head: &str) -> &str {
     let head = TRAILING_DIGITS
         .find(head)
-        .map_or(head, |digits| &head[..digits.start()]);
-    let start = CARD_OR_DAY.find_iter(head).last().map_or(0, |m| m.end());
-    let name = java_trim(&head[start..]);
-    let noise = LEADING_NOISE.find(name).map_or(0, |m| m.end());
-    java_trim(&name[noise..])
+        .and_then(|digits| head.get(..digits.start()))
+        .unwrap_or(head);
+    let name = CARD_OR_DAY
+        .find_iter(head)
+        .last()
+        .and_then(|m| head.get(m.end()..))
+        .unwrap_or(head);
+    java_trim(after(&LEADING_NOISE, java_trim(name)))
+}
+
+/// What follows the first match of `pattern`, or the whole text without one.
+fn after<'a>(pattern: &Regex, text: &'a str) -> &'a str {
+    pattern
+        .find(text)
+        .and_then(|m| text.get(m.end()..))
+        .unwrap_or(text)
 }
 
 /// Drops a known glued processor prefix from the start of the first word when it is immediately
@@ -325,16 +334,16 @@ fn name_before_star(head: &str) -> &str {
 fn strip_glued_processor_prefix(s: &str) -> &str {
     let first_word = s.split(' ').next().unwrap_or("");
     for prefix in GLUED_PROCESSOR_PREFIXES {
-        if let Some(head) = first_word.get(..prefix.len())
+        if let Some((head, tail)) = first_word.split_at_checked(prefix.len())
             && head.eq_ignore_ascii_case(prefix)
-            && first_word[prefix.len()..]
+            && tail
                 .chars()
                 .take(GLUED_PROCESSOR_MIN_LETTERS)
                 .filter(|c| c.is_alphabetic())
                 .count()
                 == GLUED_PROCESSOR_MIN_LETTERS
         {
-            return &s[prefix.len()..];
+            return s.get(prefix.len()..).unwrap_or(s);
         }
     }
     s
@@ -506,22 +515,14 @@ impl KnowledgeBase {
 }
 
 /// True when needle occurs in haystack delimited by spaces or the string ends, so "paul" does
-/// not match "paula".
-fn contains_word(haystack: &str, needle: &str) -> bool {
+/// not match "paula". Looks at every place it starts, the overlapping ones too.
+pub fn contains_word(haystack: &str, needle: &str) -> bool {
     let bytes = haystack.as_bytes();
-    let mut from = 0;
-    while let Some(offset) = haystack[from..].find(needle) {
-        let idx = from + offset;
-        let end = idx + needle.len();
-        let left_ok = idx == 0 || bytes[idx - 1] == b' ';
-        let right_ok = end == haystack.len() || bytes[end] == b' ';
-        if left_ok && right_ok {
-            return true;
-        }
-        match haystack[idx..].chars().next() {
-            Some(c) => from = idx + c.len_utf8(),
-            None => return false,
-        }
-    }
-    false
+    haystack.char_indices().any(|(at, _)| {
+        haystack
+            .get(at..)
+            .is_some_and(|rest| rest.starts_with(needle))
+            && (at == 0 || bytes[at - 1] == b' ')
+            && bytes.get(at + needle.len()).is_none_or(|b| *b == b' ')
+    })
 }

@@ -3,6 +3,16 @@ disallowed-methods = [
   { path = "chrono::Utc::now", reason = "read time through state.clock (crate::clock::Clock)" },
   { path = "chrono::Local::now", reason = "read time through state.clock (crate::clock::Clock)" },
   { path = "std::time::SystemTime::now", reason = "read time through state.clock (crate::clock::Clock)" },
+  # An upstream that answers without end must not fill the memory.
+  { path = "reqwest::Response::text", reason = "read an upstream body with crate::http::body::read_capped_text" },
+  { path = "reqwest::Response::json", reason = "read an upstream body with crate::http::body::read_capped_json" },
+  { path = "reqwest::Response::bytes", reason = "read an upstream body with crate::http::body::read_capped_bytes" },
+  # A client without a timeout holds its caller for ever; one that follows redirects may hand over a login.
+  { path = "reqwest::Client::new", reason = "build it with crate::http::http_client_builder" },
+  { path = "reqwest::Client::builder", reason = "build it with crate::http::http_client_builder" },
+  { path = "reqwest::ClientBuilder::new", reason = "build it with crate::http::http_client_builder" },
+  # Without a rate it answers the balance unconverted: 100 USD counted as 100 EUR.
+  { path = "picsou::ledger::prices::PriceRead::to_eur", reason = "use to_eur_if_known, and show a gap when there is no rate" },
 ]
 
 # Money is exact. The few ratios and file formats that need a binary float say so where they do.

@@ -161,7 +161,9 @@ pub async fn initiate_auth(
             Some(SidecarErrorCode::InvalidCredentials),
         )
         .await?;
-    if !result.mfa_required {
+    if result.mfa_required {
+        template().wait_for_code(state, member_id, result.process_id.as_deref(), sign_in);
+    } else {
         let session_state = result
             .session_state
             .filter(|s| !s.trim().is_empty())
@@ -172,8 +174,6 @@ pub async fn initiate_auth(
                 )
             })?;
         store_session_and_queue(state, session_state, member_id, sign_in).await?;
-    } else {
-        template().wait_for_code(state, member_id, result.process_id.as_deref(), sign_in);
     }
     Ok(AuthInitResponse {
         process_id: result.process_id,
@@ -278,13 +278,12 @@ async fn prepare_accounts(
         if !external_ids.insert(external_id.clone()) {
             return Err(invalid("Bourse Direct returned duplicate accounts"));
         }
-        let account_type = match account.account_type {
-            Some(t @ (AccountType::Pea | AccountType::CompteTitres)) => t,
-            _ => {
-                return Err(invalid(
-                    "Bourse Direct returned an unsupported account type",
-                ));
-            }
+        let Some(account_type @ (AccountType::Pea | AccountType::CompteTitres)) =
+            account.account_type
+        else {
+            return Err(invalid(
+                "Bourse Direct returned an unsupported account type",
+            ));
         };
         let (Some(balance_eur), Some(cash_balance), Some(raw_positions)) =
             (account.balance_eur, account.cash_balance, account.positions)
