@@ -159,7 +159,7 @@ def parse_portfolio(
 
     securities = sum(
         (Decimal(position["currentValueEur"]) for position in positions),
-        Decimal("0"),
+        Decimal(0),
     )
     expected_securities = total - cash
     tolerance = max(Decimal("0.05"), abs(expected_securities) * Decimal("0.001"))

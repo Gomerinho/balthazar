@@ -14,50 +14,59 @@ import re
 import tempfile
 import time
 import uuid
-from urllib.parse import urlencode
 from datetime import date, timedelta
 from decimal import Decimal
-from typing import Any
-from typing import Literal
-from urllib.parse import parse_qs, quote, urlsplit
+from pathlib import Path
+from typing import Any, Literal
+from urllib.parse import parse_qs, quote, urlencode, urlsplit
 
 from fastapi import HTTPException
-from picsou_sidecar import PendingStore, configure_logging, create_app, otp_field_detail, upstream_unavailable
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 from playwright.async_api import (
     Browser,
     BrowserContext,
     Error as PlaywrightError,
-    StorageState,
+    Locator,
     Page,
     Playwright,
+    Request,
     Response,
+    StorageState,
     TimeoutError as PlaywrightTimeoutError,
     async_playwright,
 )
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
 from fortuneo_parser import (
-    PortfolioFormatError,
     BALANCE_ONLY_TYPES,
     PRODUCT_TYPE_TO_PORTFOLIO_SEGMENT,
-    decimal_value,
-    fingerprint_cash_history,
-    parse_cash_history,
-    parse_announced_cash,
-    parse_cash_history_total,
-    extract_accounts_from_equipment,
-    fold_cash_pockets_into_securities_accounts,
-    parse_equipment_multipart,
+    PortfolioFormatError,
     attach_securities_isins,
     classify_securities_operation,
+    decimal_value,
+    extract_accounts_from_equipment,
+    fingerprint_cash_history,
     fingerprint_securities_history,
+    fold_cash_pockets_into_securities_accounts,
     is_ignored_securities_operation,
-    parse_securities_history,
-    parse_securities_referential,
+    parse_announced_cash,
+    parse_cash_history,
+    parse_cash_history_total,
+    parse_equipment_multipart,
     parse_legacy_account_ids,
     parse_life_insurance_positions,
     parse_portfolio_positions,
     parse_portfolio_summary,
+    parse_securities_history,
+    parse_securities_referential,
+)
+from picsou_sidecar import (
+    PendingStore,
+    configure_logging,
+    create_app,
+    error_site,
+    otp_field_detail,
+    today_in_france,
+    upstream_unavailable,
 )
 
 log = configure_logging("fortuneo-auth")
@@ -362,21 +371,21 @@ DATA_REQUEST_TIMEOUT_MS = 30_000
 class InitiateRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    login: str = Field(min_length=1, max_length=100)
-    password: str = Field(min_length=1, max_length=100)
+    login: str = Field(min_length=1, max_length=100, repr=False)
+    password: str = Field(min_length=1, max_length=100, repr=False)
 
 
 class CompleteRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    processId: str = Field(min_length=1, max_length=100)
-    code: str = Field(pattern=r"^\d{6}$")
+    processId: str = Field(min_length=1, max_length=100, repr=False)
+    code: str = Field(pattern=r"^\d{6}$", repr=False)
 
 
 class AccountsRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    sessionState: str = Field(min_length=2, max_length=2_000_000)
+    sessionState: str = Field(min_length=2, max_length=2_000_000, repr=False)
 
 
 class PositionPayload(BaseModel):
@@ -460,16 +469,16 @@ class AccountPayload(BaseModel):
 class InitiateResponse(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    processId: str | None
+    processId: str | None = Field(repr=False)
     mfaRequired: bool
     mfaType: str | None
-    sessionState: str | None
+    sessionState: str | None = Field(repr=False)
 
 
 class SessionResponse(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    sessionState: str
+    sessionState: str = Field(repr=False)
 
 
 async def _close_resources(
@@ -489,8 +498,8 @@ async def _close_resources(
                 getattr(resource, close_method)(),
                 timeout=RESOURCE_CLOSE_TIMEOUT_SECONDS,
             )
-        except Exception:
-            log.warning("Fortuneo browser resource cleanup failed", exc_info=True)
+        except Exception as exc:  # noqa: BLE001 - a resource that does not close must not hide the result
+            log.warning("Fortuneo browser resource cleanup failed (%s)", error_site(exc))
 
 
 async def _dispose_pending_state(state: dict[str, Any]) -> None:
@@ -509,7 +518,7 @@ app = create_app(
 )
 
 
-async def _first_visible(page: Page, selectors: list[str], timeout_ms: int = 800):
+async def _first_visible(page: Page, selectors: list[str], timeout_ms: int = 800) -> Locator | None:
     """Return the first selector to become visible, actually waiting/polling
     up to `timeout_ms` per selector -- NOT `Locator.is_visible(timeout=...)`,
     which despite the parameter name does a single immediate check and
@@ -523,7 +532,7 @@ async def _first_visible(page: Page, selectors: list[str], timeout_ms: int = 800
         try:
             await locator.wait_for(state="visible", timeout=timeout_ms)
             return locator
-        except Exception:
+        except PlaywrightError:
             continue
     return None
 
@@ -537,7 +546,7 @@ async def _dismiss_cookie_consent(page: Page) -> None:
         button = page.locator(COOKIE_CONSENT_ACCEPT_SELECTOR).first
         await button.wait_for(state="visible", timeout=4_000)
         await button.click()
-    except Exception:
+    except PlaywrightError:
         pass
 
 
@@ -601,8 +610,8 @@ async def _defer_investor_profile_gate(page: Page) -> bool:
     try:
         await action.dispatch_event("click")
         return True
-    except PlaywrightError:
-        log.warning("Fortuneo investor-profile dismissal failed outright", exc_info=True)
+    except PlaywrightError as exc:
+        log.warning("Fortuneo investor-profile dismissal failed outright (%s)", error_site(exc))
         return False
 
 
@@ -632,7 +641,7 @@ def _attach_client_id_capture(context: BrowserContext) -> dict[str, Any]:
     # only stores the tokens the API calls need once that response is back.
     holder: dict[str, Any] = {"value": None, "token_status": None}
 
-    def on_request(request) -> None:
+    def on_request(request: Request) -> None:
         if request.method != "POST" or "/oauth-pkce/token" not in request.url:
             return
         post_data = request.post_data
@@ -640,13 +649,13 @@ def _attach_client_id_capture(context: BrowserContext) -> dict[str, Any]:
             return
         try:
             client_id = parse_qs(post_data).get("client_id", [None])[0]
-        except Exception:
-            log.debug("Could not parse Fortuneo token request body", exc_info=True)
+        except ValueError as exc:
+            log.debug("Could not parse Fortuneo token request body (%s)", error_site(exc))
             return
         if client_id:
             holder["value"] = client_id
 
-    def on_response(response) -> None:
+    def on_response(response: Response) -> None:
         if response.request.method == "POST" and "/oauth-pkce/token" in response.url:
             holder["token_status"] = response.status
 
@@ -729,7 +738,7 @@ async def _wait_for_session_settled(page: Page, holder: dict[str, Any]) -> None:
     capture goes ahead as before, so a slow page costs time, not the login.
     """
     deadline = time.monotonic() + TOKEN_RESPONSE_TIMEOUT_SECONDS
-    while holder.get("token_status") is None and time.monotonic() < deadline:
+    while holder.get("token_status") is None and time.monotonic() < deadline:  # noqa: ASYNC110 - a listener on the page sets it
         await asyncio.sleep(0.1)
     status = holder.get("token_status")
     if status is None:
@@ -785,7 +794,7 @@ def _session_state_json(
 
 
 # The OS temp dir: /tmp in the image, and still valid when the sidecar runs outside a container.
-DEBUG_ARTIFACT_DIR = os.path.join(tempfile.gettempdir(), "fortuneo-debug")
+DEBUG_ARTIFACT_DIR = Path(tempfile.gettempdir()) / "fortuneo-debug"
 DEBUG_ARTIFACTS_ENABLED = os.getenv("FORTUNEO_DEBUG_ARTIFACTS", "false").lower() == "true"
 
 
@@ -799,15 +808,15 @@ async def _capture_failure_diagnostics(page: Page, label: str) -> None:
     if not DEBUG_ARTIFACTS_ENABLED:
         return
     try:
-        os.makedirs(DEBUG_ARTIFACT_DIR, exist_ok=True)
         stamp = int(time.time())
-        await page.screenshot(path=f"{DEBUG_ARTIFACT_DIR}/{label}_{stamp}.png", full_page=True)
+        # Playwright creates the folder.
+        await page.screenshot(path=DEBUG_ARTIFACT_DIR / f"{label}_{stamp}.png", full_page=True)
         text = await page.locator("body").inner_text()
-        with open(f"{DEBUG_ARTIFACT_DIR}/{label}_{stamp}.txt", "w", encoding="utf-8") as f:
-            f.write(f"url: {page.url}\n\n{text}")
+        capture = DEBUG_ARTIFACT_DIR / f"{label}_{stamp}.txt"
+        await asyncio.to_thread(capture.write_text, f"url: {page.url}\n\n{text}", encoding="utf-8")
         log.info("Fortuneo diagnostic capture saved: %s_%s.{png,txt}", label, stamp)
-    except Exception:
-        log.warning("Fortuneo diagnostic capture failed", exc_info=True)
+    except Exception as exc:  # noqa: BLE001 - a failed capture must not replace the real error
+        log.warning("Fortuneo diagnostic capture failed (%s)", error_site(exc))
 
 
 def _save_debug_text(label: str, text: str) -> None:
@@ -820,13 +829,12 @@ def _save_debug_text(label: str, text: str) -> None:
     if not DEBUG_ARTIFACTS_ENABLED:
         return
     try:
-        os.makedirs(DEBUG_ARTIFACT_DIR, exist_ok=True)
+        DEBUG_ARTIFACT_DIR.mkdir(parents=True, exist_ok=True)
         stamp = int(time.time())
-        with open(f"{DEBUG_ARTIFACT_DIR}/{label}_{stamp}.html", "w", encoding="utf-8") as f:
-            f.write(text)
+        (DEBUG_ARTIFACT_DIR / f"{label}_{stamp}.html").write_text(text, encoding="utf-8")
         log.info("Fortuneo diagnostic capture saved: %s_%s.html", label, stamp)
-    except Exception:
-        log.warning("Fortuneo diagnostic capture failed", exc_info=True)
+    except Exception as exc:  # noqa: BLE001 - a failed capture must not replace the real error
+        log.warning("Fortuneo diagnostic capture failed (%s)", error_site(exc))
 
 
 async def _otp_visible(page: Page) -> bool:
@@ -896,7 +904,7 @@ async def _capture_api_key(
     timeout_seconds: float = 5,
 ) -> str:
     deadline = time.monotonic() + timeout_seconds
-    while client_id_holder["value"] is None and time.monotonic() < deadline:
+    while client_id_holder["value"] is None and time.monotonic() < deadline:  # noqa: ASYNC110 - a listener on the page sets it
         await asyncio.sleep(0.1)
     if not client_id_holder["value"]:
         raise HTTPException(status_code=502, detail="UPSTREAM_FORMAT_CHANGED")
@@ -1032,11 +1040,11 @@ async def initiate(req: InitiateRequest) -> dict:
         raise
     except PlaywrightError as exc:
         await _close_resources(context, browser, pw)
-        log.warning("Fortuneo authentication initiation failed", exc_info=True)
+        log.warning("Fortuneo authentication initiation failed (%s)", error_site(exc))
         raise HTTPException(status_code=502, detail="UPSTREAM_UNAVAILABLE") from exc
     except Exception as exc:
         await _close_resources(context, browser, pw)
-        log.exception("Unexpected Fortuneo authentication initiation failure")
+        log.error("Unexpected Fortuneo authentication initiation failure (%s)", error_site(exc))
         raise HTTPException(status_code=500, detail="INTERNAL_ERROR") from exc
 
 
@@ -1084,10 +1092,10 @@ async def complete(req: CompleteRequest) -> dict:
     except HTTPException:
         raise
     except PlaywrightError as exc:
-        log.warning("Fortuneo authentication completion failed", exc_info=True)
+        log.warning("Fortuneo authentication completion failed (%s)", error_site(exc))
         raise HTTPException(status_code=502, detail="UPSTREAM_UNAVAILABLE") from exc
     except Exception as exc:
-        log.exception("Unexpected Fortuneo authentication completion failure")
+        log.error("Unexpected Fortuneo authentication completion failure (%s)", error_site(exc))
         raise HTTPException(status_code=500, detail="INTERNAL_ERROR") from exc
     finally:
         await _dispose_pending_state(state)
@@ -1260,7 +1268,7 @@ async def _load_legacy_page(page: Page, url: str) -> str:
         try:
             await page.goto(url, wait_until="domcontentloaded", timeout=LEGACY_PAGE_TIMEOUT_MS)
         except PlaywrightError as exc:
-            log.warning("Fortuneo legacy page navigation failed", exc_info=True)
+            log.warning("Fortuneo legacy page navigation failed (%s)", error_site(exc))
             raise HTTPException(status_code=502, detail="UPSTREAM_UNAVAILABLE") from exc
         try:
             await page.wait_for_load_state("networkidle", timeout=15_000)
@@ -1503,7 +1511,7 @@ async def _open_legacy_frontend(context: BrowserContext) -> tuple[Page, dict[str
         # than a fixed sleep.
         await page.wait_for_url("**/fr/prive/**", timeout=LEGACY_PAGE_TIMEOUT_MS)
     except PlaywrightError as exc:
-        log.warning("Fortuneo legacy frontend handshake failed", exc_info=True)
+        log.warning("Fortuneo legacy frontend handshake failed (%s)", error_site(exc))
         await _capture_failure_diagnostics(page, "legacy_sso_failed")
         raise HTTPException(status_code=502, detail="UPSTREAM_UNAVAILABLE") from exc
     try:
@@ -1551,7 +1559,7 @@ async def _fetch_securities_history(
     rather than handing the backend a partial ledger to reconcile against.
     """
     url = SECURITIES_HISTORY_URL_TEMPLATE.format(segment=segment, ca=legacy_ca)
-    today = date.today()
+    today = today_in_france()
     since = SECURITIES_HISTORY_START_DATE.strftime("%d/%m/%Y")
     until = today.strftime("%d/%m/%Y")
     operations: list[dict[str, Any]] = []
@@ -1692,7 +1700,7 @@ async def _read_cash_history(
         "triColonne": "0",
         "sensTriColonne": "DESC",
         "dateDebut": SECURITIES_HISTORY_START_DATE.strftime("%d/%m/%Y"),
-        "dateFin": date.today().strftime("%d/%m/%Y"),
+        "dateFin": today_in_france().strftime("%d/%m/%Y"),
         "nbResultats": str(HISTORY_PAGE_SIZE),
     }
     form = {"content-type": "application/x-www-form-urlencoded"}
@@ -1810,7 +1818,7 @@ def _portfolio_snapshot(html: str) -> dict[str, Any] | None:
     if securities is None or cash is None or account_total is None:
         return None
     positions = parse_portfolio_positions(html)
-    total = sum((p["currentValueEur"] for p in positions), start=Decimal("0"))
+    total = sum((p["currentValueEur"] for p in positions), start=Decimal(0))
     if abs(total - securities) > PORTFOLIO_RECONCILE_TOLERANCE_EUR:
         return None
     if abs(account_total - securities - cash) > PORTFOLIO_RECONCILE_TOLERANCE_EUR:
@@ -1867,7 +1875,7 @@ async def _fetch_life_insurance_positions(
                 await asyncio.wait_for(av_page.close(), timeout=LIFE_INSURANCE_CLOSE_TIMEOUT_S)
             except (PlaywrightError, TimeoutError) as exc:
                 log.warning("Fortuneo life insurance page close failed: %s", type(exc).__name__)
-    total = sum((p["currentValueEur"] for p in positions), start=Decimal("0"))
+    total = sum((p["currentValueEur"] for p in positions), start=Decimal(0))
     if not positions or abs(total - balance) > LIFE_INSURANCE_RECONCILE_TOLERANCE_EUR:
         log.warning(
             "Fortuneo life insurance funds do not match the contract balance "
@@ -2053,7 +2061,7 @@ async def accounts(req: AccountsRequest) -> list[AccountPayload]:
                     "snapshotComplete": True,
                 }
             )
-            transaction_cutoff = date.today() - timedelta(days=90)
+            transaction_cutoff = today_in_france() - timedelta(days=90)
             older_than_window = sum(
                 1 for transaction in payload.transactions if date.fromisoformat(transaction.date) < transaction_cutoff
             )
@@ -2108,10 +2116,10 @@ async def accounts(req: AccountsRequest) -> list[AccountPayload]:
         log.warning("Fortuneo Equipment/transactions payload malformed: %s", reason)
         raise HTTPException(status_code=502, detail="INVALID_DATA") from exc
     except PlaywrightError as exc:
-        log.warning("Fortuneo portfolio browser failed", exc_info=True)
+        log.warning("Fortuneo portfolio browser failed (%s)", error_site(exc))
         raise HTTPException(status_code=502, detail="UPSTREAM_UNAVAILABLE") from exc
     except Exception as exc:
-        log.exception("Unexpected Fortuneo portfolio failure")
+        log.error("Unexpected Fortuneo portfolio failure (%s)", error_site(exc))
         raise HTTPException(status_code=500, detail="INTERNAL_ERROR") from exc
     finally:
         await _close_resources(context, browser, pw)

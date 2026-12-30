@@ -10,18 +10,18 @@ What counts as a signed-in page, and which domain's cookies matter, is per bank.
 """
 
 import json
-import os
 import shutil
 import sqlite3
 import tempfile
 import time
+from pathlib import Path
 from typing import Any
 
 MOZLZ4_MAGIC = b"mozLz40\0"
 # A session file is a few hundred KiB; the bound only stops a corrupt size field from allocating.
 MAX_DECOMPRESSED_BYTES = 64 * 1024 * 1024
 
-SESSION_RELATIVE_PATH = os.path.join("sessionstore-backups", "recovery.jsonlz4")
+SESSION_RELATIVE_PATH = "sessionstore-backups/recovery.jsonlz4"
 
 USER_JS = """\
 user_pref("browser.translations.enable", false);
@@ -116,12 +116,11 @@ def read_session_store(profile_dir: str, newer_than: float = 0.0) -> dict[str, A
     The profile survives between logins: a store written by an earlier attempt
     must never count as this attempt's page.
     """
-    path = os.path.join(profile_dir, SESSION_RELATIVE_PATH)
+    path = Path(profile_dir) / SESSION_RELATIVE_PATH
     try:
-        if os.stat(path).st_mtime < newer_than:
+        if path.stat().st_mtime < newer_than:
             return None
-        with open(path, "rb") as handle:
-            decoded = json.loads(decode_mozlz4(handle.read()))
+        decoded = json.loads(decode_mozlz4(path.read_bytes()))
     except (OSError, ValueError):
         return None
     return decoded if isinstance(decoded, dict) else None
@@ -194,19 +193,19 @@ def sqlite_cookies(profile_dir: str, now: float | None = None) -> list[dict[str,
     Firefox keeps the database open in WAL mode: the copy takes the `-wal` file
     too, so recent cookies are in it, and nothing is ever written to the profile.
     """
-    source = os.path.join(profile_dir, "cookies.sqlite")
-    if not os.path.exists(source):
+    source = Path(profile_dir) / "cookies.sqlite"
+    if not source.exists():
         return []
     now = time.time() if now is None else now
     with tempfile.TemporaryDirectory(prefix="firefox-cookies-") as scratch:
-        target = os.path.join(scratch, "cookies.sqlite")
+        target = Path(scratch) / "cookies.sqlite"
         # Firefox owns these files and may checkpoint, rename or delete them at any moment.
         try:
             shutil.copyfile(source, target)
         except OSError:
             return []
         try:
-            shutil.copyfile(source + "-wal", target + "-wal")
+            shutil.copyfile(f"{source}-wal", f"{target}-wal")
         except FileNotFoundError:
             pass
         except OSError:
@@ -233,7 +232,7 @@ def sqlite_cookies(profile_dir: str, now: float | None = None) -> list[dict[str,
             expiry //= 1000
         if expiry and expiry < now:
             continue
-        cookies.append(_cookie(name, value, host, path, expiry if expiry else -1, bool(http_only), bool(secure)))
+        cookies.append(_cookie(name, value, host, path, expiry or -1, bool(http_only), bool(secure)))
     return cookies
 
 
@@ -254,18 +253,14 @@ def prepare_profile(profile_dir: str) -> None:
     new one starts; the lock files name a process of an earlier container whose
     PID may belong to something else now. Cookies and the trusted-device state stay.
     """
-    os.makedirs(profile_dir, mode=0o700, exist_ok=True)
+    profile = Path(profile_dir)
+    profile.mkdir(mode=0o700, parents=True, exist_ok=True)
     # The profile holds the session cookies: tighten a directory that already existed too.
-    os.chmod(profile_dir, 0o700)
-    with open(os.path.join(profile_dir, "user.js"), "w", encoding="utf-8") as handle:
-        handle.write(USER_JS)
-    chrome_dir = os.path.join(profile_dir, "chrome")
-    os.makedirs(chrome_dir, mode=0o700, exist_ok=True)
-    with open(os.path.join(chrome_dir, "userChrome.css"), "w", encoding="utf-8") as handle:
-        handle.write(USER_CHROME_CSS)
-    shutil.rmtree(os.path.join(profile_dir, "sessionstore-backups"), ignore_errors=True)
+    profile.chmod(0o700)
+    (profile / "user.js").write_text(USER_JS, encoding="utf-8")
+    chrome_dir = profile / "chrome"
+    chrome_dir.mkdir(mode=0o700, exist_ok=True)
+    (chrome_dir / "userChrome.css").write_text(USER_CHROME_CSS, encoding="utf-8")
+    shutil.rmtree(profile / "sessionstore-backups", ignore_errors=True)
     for name in ("sessionstore.jsonlz4", "lock", ".parentlock"):
-        try:
-            os.remove(os.path.join(profile_dir, name))
-        except FileNotFoundError:
-            pass
+        (profile / name).unlink(missing_ok=True)

@@ -37,7 +37,7 @@ def proxy_from_env() -> "ProxySettings | None":
         return None
     host = f"[{parts.hostname}]" if ":" in parts.hostname else parts.hostname
     server = f"{parts.scheme}://{host}" + (f":{port}" if port else "")
-    proxy: "ProxySettings" = {"server": server}
+    proxy: ProxySettings = {"server": server}
     # Playwright wants the credentials apart; a URL with them is refused.
     if parts.username:
         proxy["username"] = unquote(parts.username)

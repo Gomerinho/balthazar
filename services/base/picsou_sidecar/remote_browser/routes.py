@@ -1,6 +1,7 @@
 """The `/remote/*` routes and the VNC websocket relay of the remote-browser login."""
 
 import asyncio
+from collections.abc import Awaitable, Callable
 from typing import Any
 
 import anyio
@@ -50,7 +51,7 @@ def make_router(attempts: Attempts) -> APIRouter:
     """`/remote/{start,status,cancel,forget,reconcile}` and the websocket `/remote/view`, bound to `attempts`."""
     router = APIRouter(prefix="/remote")
 
-    @router.post("/start", response_model=StartResponse)
+    @router.post("/start")
     async def start(req: StartRequest) -> StartResponse:
         viewport = req.viewport or Viewport()
         width, height = clamp_viewport(viewport.width, viewport.height)
@@ -64,7 +65,7 @@ def make_router(attempts: Attempts) -> APIRouter:
             raise HTTPException(status_code=404, detail="NOT_FOUND")
         return body
 
-    @router.post("/cancel/{process_id}", response_model=CancelResponse)
+    @router.post("/cancel/{process_id}")
     async def cancel(process_id: str) -> CancelResponse:
         return CancelResponse(cancelled=await attempts.cancel(process_id))
 
@@ -73,7 +74,7 @@ def make_router(attempts: Attempts) -> APIRouter:
         await attempts.forget(req.profileKey)
         return Response(status_code=204)
 
-    @router.post("/reconcile", response_model=ReconcileResponse)
+    @router.post("/reconcile")
     async def reconcile(req: ReconcileRequest) -> ReconcileResponse:
         return ReconcileResponse(deleted=await attempts.reconcile(req.keep))
 
@@ -106,7 +107,7 @@ def make_router(attempts: Attempts) -> APIRouter:
         try:
             async with anyio.create_task_group() as pumps:
 
-                async def run(pump, *args) -> None:
+                async def run(pump: Callable[..., Awaitable[None]], *args: Any) -> None:
                     try:
                         await pump(*args)
                     except (RuntimeError, WebSocketDisconnect, ConnectionError, OSError):

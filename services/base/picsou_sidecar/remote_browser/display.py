@@ -10,11 +10,10 @@ import asyncio
 import os
 import shutil
 import signal
-import stat
 import tempfile
 import time
 from asyncio.subprocess import Process
-from typing import Any
+from pathlib import Path
 
 from . import firefox_profile
 
@@ -25,8 +24,8 @@ FIREFOX_BINARY = "firefox"
 WINDOW_MANAGER_BINARY = "matchbox-window-manager"
 # Each attempt's VNC socket lives in its own mkdtemp directory (0700) under this one.
 SOCKET_DIR = tempfile.gettempdir()
-X_LOCK_PATTERN = "/tmp/.X{n}-lock"
-X_SOCKET_PATTERN = "/tmp/.X11-unix/X{n}"
+X_LOCK_PATTERN = "/tmp/.X{n}-lock"  # noqa: S108 - where every X server puts it
+X_SOCKET_PATTERN = "/tmp/.X11-unix/X{n}"  # noqa: S108 - as above
 FIRST_DISPLAY = 20
 LAST_DISPLAY = 199
 XVNC_READY_SECONDS = 10.0
@@ -55,8 +54,8 @@ def _claim_display_number() -> int:
     for number in range(FIRST_DISPLAY, LAST_DISPLAY + 1):
         if (
             number not in _display_numbers
-            and not os.path.exists(X_LOCK_PATTERN.format(n=number))
-            and not os.path.exists(X_SOCKET_PATTERN.format(n=number))
+            and not Path(X_LOCK_PATTERN.format(n=number)).exists()
+            and not Path(X_SOCKET_PATTERN.format(n=number)).exists()
         ):
             _display_numbers.add(number)
             return number
@@ -72,7 +71,7 @@ async def stop_process(process: Process, grace: float = STOP_GRACE_SECONDS) -> N
             pass
         try:
             await asyncio.wait_for(process.wait(), grace)
-        except asyncio.TimeoutError:
+        except TimeoutError:
             try:
                 process.kill()
             except ProcessLookupError:
@@ -135,7 +134,7 @@ class Display:
                 X_LOCK_PATTERN.format(n=self._number),
             ):
                 try:
-                    os.remove(path)
+                    Path(path).unlink()  # noqa: ASYNC240 - a small local file
                 except OSError:
                     pass
             if self._socket_dir is not None:
@@ -148,7 +147,7 @@ async def _wait_for_socket(path: str, xvnc: Process) -> None:
         if xvnc.returncode is not None:
             raise RuntimeError("Xvnc exited before it was ready")
         try:
-            if stat.S_ISSOCK(os.stat(path).st_mode):
+            if Path(path).is_socket():  # noqa: ASYNC240 - a small local file
                 _, writer = await asyncio.open_unix_connection(path)
                 writer.close()
                 await writer.wait_closed()
@@ -182,7 +181,7 @@ async def launch_display(
         # mkdtemp creates the directory 0700: no other user of the container can reach the socket.
         # Inside the try: a full or read-only temp dir must not keep the display number claimed.
         socket_dir = tempfile.mkdtemp(prefix=f"{socket_prefix}{attempt_id}-", dir=SOCKET_DIR)
-        socket_path = os.path.join(socket_dir, "vnc.sock")
+        socket_path = str(Path(socket_dir) / "vnc.sock")
         xvnc = await asyncio.create_subprocess_exec(
             XVNC_BINARY,
             f":{number}",

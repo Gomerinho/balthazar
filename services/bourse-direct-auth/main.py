@@ -11,30 +11,34 @@ import re
 import time
 import uuid
 from decimal import Decimal
-from typing import Any
-from typing import Literal
+from typing import Any, Literal
 from urllib.parse import urlencode, urlsplit
 
 from fastapi import HTTPException
-from picsou_sidecar import (
-    PendingStore,
-    configure_logging,
-    create_app,
-    otp_field_detail,
-    proxy_from_env,
-    upstream_unavailable,
-)
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from playwright.async_api import (
     Browser,
     BrowserContext,
     Error as PlaywrightError,
-    StorageState,
+    Locator,
     Page,
     Playwright,
+    StorageState,
     TimeoutError as PlaywrightTimeoutError,
+    WebSocket,
     async_playwright,
 )
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
+
+from picsou_sidecar import (
+    PendingStore,
+    configure_logging,
+    create_app,
+    error_site,
+    otp_field_detail,
+    proxy_from_env,
+    upstream_unavailable,
+)
+from picsou_sidecar.pages import first_visible
 from portfolio_parser import (
     PortfolioFormatError,
     decimal_value,
@@ -49,6 +53,8 @@ LOGIN_URL = f"{BASE_URL}/fr/login"
 PORTFOLIO_URL = f"{BASE_URL}/fr/page/portefeuille"
 NEWS_PATH = "/fr/actualites"
 PENDING_TTL_SECONDS = 600
+# For the cookie banner, a field or a button of a page that has just loaded.
+FIELD_TIMEOUT_SECONDS = 0.8
 MAX_ACCOUNTS = 20
 MFA_RESULT_TIMEOUT_SECONDS = 12
 SESSION_CHECK_TIMEOUT_SECONDS = 15
@@ -62,21 +68,21 @@ MONEY_RELATIVE_TOLERANCE = Decimal("0.001")
 class InitiateRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    login: str = Field(min_length=1, max_length=100)
-    password: str = Field(min_length=1, max_length=100)
+    login: str = Field(min_length=1, max_length=100, repr=False)
+    password: str = Field(min_length=1, max_length=100, repr=False)
 
 
 class CompleteRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    processId: str = Field(min_length=1, max_length=100)
-    code: str = Field(pattern=r"^\d{6}$")
+    processId: str = Field(min_length=1, max_length=100, repr=False)
+    code: str = Field(pattern=r"^\d{6}$", repr=False)
 
 
 class AccountsRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    sessionState: str = Field(min_length=2, max_length=2_000_000)
+    sessionState: str = Field(min_length=2, max_length=2_000_000, repr=False)
 
 
 class PositionPayload(BaseModel):
@@ -108,16 +114,16 @@ class AccountPayload(BaseModel):
 class InitiateResponse(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    processId: str | None
+    processId: str | None = Field(repr=False)
     mfaRequired: bool
     mfaType: str | None
-    sessionState: str | None
+    sessionState: str | None = Field(repr=False)
 
 
 class SessionResponse(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    sessionState: str
+    sessionState: str = Field(repr=False)
 
 
 def _raw_number(container: Any, *preferred_keys: str) -> Any:
@@ -205,7 +211,7 @@ class ModernPortfolioCollector:
         self._seen_pages.add(page_identity)
         page.on("websocket", self._on_websocket)
 
-    def _on_websocket(self, websocket) -> None:
+    def _on_websocket(self, websocket: WebSocket) -> None:
         if not urlsplit(websocket.url).path.rstrip("/").endswith("/backend/portfolio"):
             return
         socket_identity = id(websocket)
@@ -368,7 +374,7 @@ class ModernPortfolioCollector:
 
             valued_positions = sum(
                 (decimal_value(position["currentValueEur"], "position EUR valuation") for position in positions),
-                Decimal("0"),
+                Decimal(0),
             )
             if not _money_close(valued_positions, portfolio_value):
                 # The socket has no explicit end-of-snapshot event. Reconciliation
@@ -534,12 +540,12 @@ async def _click_portfolio_link(page: Page, portfolio_link: str) -> Page:
     return new_pages[-1] if new_pages else page
 
 
-async def _visible_link_by_text(page: Page, text: str):
+async def _visible_link_by_text(page: Page, text: str) -> tuple[Page, Locator] | None:
     for candidate_page in reversed(page.context.pages):
         for frame in candidate_page.frames:
             locator = frame.locator("a:visible", has_text=text).first
             try:
-                if await locator.is_visible(timeout=250):
+                if await locator.is_visible():
                     return candidate_page, locator
             except PlaywrightError:
                 continue
@@ -767,8 +773,8 @@ async def _close_resources(
                 getattr(resource, close_method)(),
                 timeout=RESOURCE_CLOSE_TIMEOUT_SECONDS,
             )
-        except Exception:
-            log.warning("Bourse Direct browser resource cleanup failed", exc_info=True)
+        except Exception as exc:  # noqa: BLE001 - a resource that does not close must not hide the result
+            log.warning("Bourse Direct browser resource cleanup failed (%s)", error_site(exc))
 
 
 async def _dispose_pending_state(state: dict[str, Any]) -> None:
@@ -785,17 +791,6 @@ app = create_app(
     background=_pending,
     validation_detail=otp_field_detail(),
 )
-
-
-async def _first_visible(page: Page, selectors: list[str]):
-    for selector in selectors:
-        locator = page.locator(selector).first
-        try:
-            if await locator.is_visible(timeout=800):
-                return locator
-        except Exception:
-            continue
-    return None
 
 
 async def _otp_visible(page: Page) -> bool:
@@ -871,39 +866,43 @@ async def initiate(req: InitiateRequest) -> dict:
         page = await context.new_page()
         await page.goto(LOGIN_URL, wait_until="domcontentloaded", timeout=30_000)
 
-        consent = await _first_visible(
+        consent = await first_visible(
             page,
             [
                 'button:has-text("Accepter tous les cookies")',
                 "#didomi-notice-agree-button",
             ],
+            FIELD_TIMEOUT_SECONDS,
         )
         if consent:
             await consent.click()
 
-        login = await _first_visible(
+        login = await first_visible(
             page,
             [
                 '[data-testid="input-username"]',
                 "#bd_auth_login_type_login",
                 'input[placeholder="Identifiant"]',
             ],
+            FIELD_TIMEOUT_SECONDS,
         )
-        password = await _first_visible(
+        password = await first_visible(
             page,
             [
                 '[data-testid="input-password"]',
                 "#bd_auth_login_type_password",
                 'input[type="password"]',
             ],
+            FIELD_TIMEOUT_SECONDS,
         )
-        submit = await _first_visible(
+        submit = await first_visible(
             page,
             [
                 '[data-testid="button-submit"]',
                 "#bd_auth_login_type_submit",
                 'button[type="submit"]',
             ],
+            FIELD_TIMEOUT_SECONDS,
         )
         if not login or not password or not submit:
             raise HTTPException(status_code=502, detail="UPSTREAM_FORMAT_CHANGED")
@@ -928,7 +927,7 @@ async def initiate(req: InitiateRequest) -> dict:
             return {"processId": process_id, "mfaRequired": True, "mfaType": "OTP", "sessionState": None}
         except PlaywrightTimeoutError:
             if "login" in page.url:
-                raise HTTPException(status_code=401, detail="INVALID_CREDENTIALS")
+                raise HTTPException(status_code=401, detail="INVALID_CREDENTIALS") from None
             state = await _wait_for_session_state(context, page)
             await _close_resources(context, browser, pw)
             return {"processId": None, "mfaRequired": False, "mfaType": None, "sessionState": state}
@@ -937,11 +936,11 @@ async def initiate(req: InitiateRequest) -> dict:
         raise
     except PlaywrightError as exc:
         await _close_resources(context, browser, pw)
-        log.warning("Bourse Direct authentication initiation failed", exc_info=True)
+        log.warning("Bourse Direct authentication initiation failed (%s)", error_site(exc))
         raise HTTPException(status_code=502, detail="UPSTREAM_UNAVAILABLE") from exc
     except Exception as exc:
         await _close_resources(context, browser, pw)
-        log.exception("Unexpected Bourse Direct authentication initiation failure")
+        log.error("Unexpected Bourse Direct authentication initiation failure (%s)", error_site(exc))
         raise HTTPException(status_code=500, detail="INTERNAL_ERROR") from exc
 
 
@@ -958,7 +957,8 @@ async def complete(req: CompleteRequest) -> dict:
         for index, digit in enumerate(req.code):
             await inputs.nth(index).fill(digit)
 
-        distrust = await _first_visible(
+        # No wait here: the page may have sent the code itself, and the next one has buttons too.
+        distrust = await first_visible(
             page,
             [
                 "#distrusted",
@@ -968,7 +968,7 @@ async def complete(req: CompleteRequest) -> dict:
         )
         if distrust:
             await distrust.check()
-        submit = await _first_visible(
+        submit = await first_visible(
             page,
             [
                 'button:has-text("Continuer")',
@@ -983,10 +983,10 @@ async def complete(req: CompleteRequest) -> dict:
     except HTTPException:
         raise
     except PlaywrightError as exc:
-        log.warning("Bourse Direct authentication completion failed", exc_info=True)
+        log.warning("Bourse Direct authentication completion failed (%s)", error_site(exc))
         raise HTTPException(status_code=502, detail="UPSTREAM_UNAVAILABLE") from exc
     except Exception as exc:
-        log.exception("Unexpected Bourse Direct authentication completion failure")
+        log.error("Unexpected Bourse Direct authentication completion failure (%s)", error_site(exc))
         raise HTTPException(status_code=500, detail="INTERNAL_ERROR") from exc
     finally:
         await _dispose_pending_state(state)
@@ -1053,10 +1053,10 @@ async def accounts(req: AccountsRequest) -> list[AccountPayload]:
     except HTTPException:
         raise
     except PlaywrightError as exc:
-        log.warning("Bourse Direct portfolio browser failed", exc_info=True)
+        log.warning("Bourse Direct portfolio browser failed (%s)", error_site(exc))
         raise HTTPException(status_code=502, detail="UPSTREAM_UNAVAILABLE") from exc
     except Exception as exc:
-        log.exception("Unexpected Bourse Direct portfolio failure")
+        log.error("Unexpected Bourse Direct portfolio failure (%s)", error_site(exc))
         raise HTTPException(status_code=500, detail="INTERNAL_ERROR") from exc
     finally:
         await _close_resources(context, browser, pw)

@@ -27,11 +27,11 @@ from urllib.parse import parse_qs, urljoin, urlparse, urlsplit
 
 import httpx
 from fastapi import HTTPException
-from picsou_sidecar import PendingStore
-from picsou_sidecar.renewal import renewal_or_raise
-from playwright.async_api import async_playwright
+from playwright.async_api import Error as PlaywrightError, async_playwright
 
 import parsers
+from picsou_sidecar import PendingStore, error_site
+from picsou_sidecar.renewal import renewal_or_raise
 
 log = logging.getLogger("lbp-auth")
 
@@ -124,10 +124,6 @@ MAX_PENDING = 8
 CHECK_EXPIRES_IN_SECONDS = 600
 
 
-class BankFlowUnverified(Exception):
-    """Kept for tests and for the explicit stub binding."""
-
-
 class BankClient(Protocol):
     async def initiate(self, customer_id: str) -> dict[str, Any]: ...
 
@@ -140,34 +136,11 @@ class BankClient(Protocol):
     async def accounts(self, session_state: str) -> dict[str, Any]: ...
 
 
-class UnverifiedBankClient:
-    """Refuses every call; used by tests and as a deliberate stub."""
-
-    async def initiate(self, customer_id: str) -> dict[str, Any]:
-        raise BankFlowUnverified()
-
-    async def keypad(self, process_id: str, positions: list[int]) -> None:
-        raise BankFlowUnverified()
-
-    async def complete(self, process_id: str) -> str:
-        raise BankFlowUnverified()
-
-    async def check(self, session_state: str) -> int:
-        raise BankFlowUnverified()
-
-    async def accounts(self, session_state: str) -> dict[str, Any]:
-        raise BankFlowUnverified()
-
-
 def _hostname_labels_valid(host: str | None) -> bool:
     """Every dot-separated label is `[a-z0-9-]+` (case-insensitive)."""
     if not host:
         return False
-    try:
-        labels = host.casefold().split(".")
-    except Exception:
-        return False
-    return all(_HOST_LABEL.fullmatch(label) for label in labels)
+    return all(_HOST_LABEL.fullmatch(label) for label in host.casefold().split("."))
 
 
 def _is_bank_document_url(url: Any) -> bool:
@@ -368,9 +341,7 @@ def _route_guard(extra: set[str] | None = None) -> Any:
             # Subframe documents (anti-fraud iframes) follow the asset rule:
             # bank-owned or admitted CDN, never anything else.
             allowed = _is_allowed_url(url, admitted)
-        if allowed or url.startswith("data:"):
-            await route.continue_()
-        elif _auto_admit_cdn_host(admitted, url, resource_type, top_level):
+        if allowed or url.startswith("data:") or _auto_admit_cdn_host(admitted, url, resource_type, top_level):
             await route.continue_()
         else:
             # Host and path only: never the URL, which may carry a session token.
@@ -413,7 +384,7 @@ async def _new_guarded_page(context: Any, extra: set[str] | None = None) -> Any:
     try:
         frame_tree = await session.send("Page.getFrameTree", {})
         main_frame_id: str | None = frame_tree["frameTree"]["frame"]["id"]
-    except Exception:
+    except (PlaywrightError, KeyError, TypeError):
         main_frame_id = None
 
     async def guard(event: dict[str, Any]) -> None:
@@ -842,8 +813,8 @@ class HttpxBankClient:
         if client is not None:
             try:
                 await client.aclose()
-            except Exception:  # pragma: no cover -- teardown must not raise
-                log.debug("La Banque Postale pending client close failed", exc_info=True)
+            except Exception as exc:  # noqa: BLE001 - a resource that does not close must not hide the result
+                log.debug("La Banque Postale pending client close failed (%s)", error_site(exc))
 
     @staticmethod
     def _serialize(client: httpx.AsyncClient) -> str:
@@ -970,7 +941,7 @@ class BrowserBankClient(HttpxBankClient):
         except HTTPException:
             await self.pending.close(process_id)
             raise
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 - the last resort of a route: a code, never the text
             log.warning("La Banque Postale browser initiate failed error_type=%s", type(exc).__name__)
             await self.pending.close(process_id)
             raise HTTPException(status_code=502, detail="UPSTREAM_UNAVAILABLE") from None
@@ -1059,8 +1030,8 @@ class BrowserBankClient(HttpxBankClient):
             step = "classify"
             try:
                 await page.wait_for_load_state("domcontentloaded", timeout=10_000)
-            except Exception:
-                pass
+            except PlaywrightError:
+                pass  # classified on what is there
             url = page.url
             self._raise_for_spa_message(url, during_login=not approval_started)
 
@@ -1085,7 +1056,7 @@ class BrowserBankClient(HttpxBankClient):
             # keep loading. No reload here: the flow state lives in this page.
             try:
                 body = await page.content()
-            except Exception:
+            except PlaywrightError:
                 body = ""
             if "formAccesCompte" in body:
                 raise HTTPException(status_code=401, detail="INVALID_CREDENTIALS")
@@ -1110,7 +1081,7 @@ class BrowserBankClient(HttpxBankClient):
         except HTTPException:
             await self._dispose(state)
             raise
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 - the last resort of a route: a code, never the text
             log.warning(
                 "La Banque Postale browser keypad failed step=%s error_type=%s",
                 step,
@@ -1186,7 +1157,7 @@ class BrowserBankClient(HttpxBankClient):
             for screen in screens:
                 try:
                     shown = await page.locator(screen).count()
-                except Exception:  # a navigation is replacing the document
+                except PlaywrightError:  # a navigation is replacing the document
                     shown = 0
                 if shown:
                     return screen, url
@@ -1217,7 +1188,7 @@ class BrowserBankClient(HttpxBankClient):
             return False
         try:
             body = await page.content()
-        except Exception:  # the page may be navigating
+        except PlaywrightError:  # the page may be navigating
             return False
         return any(marker in body for marker in LOGGED_IN_MARKERS)
 
@@ -1243,8 +1214,8 @@ class BrowserBankClient(HttpxBankClient):
             await page.wait_for_selector("#back-link", timeout=20_000)
             await page.click("#back-link")
             return
-        except Exception:
-            log.debug("La Banque Postale Continuer button not usable", exc_info=True)
+        except PlaywrightError as exc:
+            log.debug("La Banque Postale Continuer button not usable (%s)", error_site(exc))
         retour = parse_qs(urlparse(url).query).get("url_retour", [""])[0]
         if not retour:
             BrowserBankClient._log_failure_page("no-continue")
@@ -1290,5 +1261,5 @@ class BrowserBankClient(HttpxBankClient):
             if resource is not None:
                 try:
                     await getattr(resource, close)()
-                except Exception:  # pragma: no cover -- teardown must not raise
-                    log.debug("La Banque Postale browser resource close failed", exc_info=True)
+                except Exception as exc:  # noqa: BLE001 - a resource that does not close must not hide the result
+                    log.debug("La Banque Postale browser resource close failed (%s)", error_site(exc))

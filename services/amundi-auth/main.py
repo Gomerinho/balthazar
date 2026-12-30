@@ -17,28 +17,31 @@ import json
 import time
 import uuid
 from decimal import Decimal
-from typing import Any
-from typing import Literal
+from typing import Any, Literal
 
 from fastapi import HTTPException
-from picsou_sidecar import (
-    PendingStore,
-    configure_logging,
-    create_app,
-    otp_field_detail,
-    proxy_from_env,
-    upstream_unavailable,
-)
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from playwright.async_api import (
     Browser,
     BrowserContext,
     Error as PlaywrightError,
-    StorageState,
+    Locator,
     Page,
     Playwright,
+    StorageState,
     async_playwright,
 )
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
+
+from picsou_sidecar import (
+    PendingStore,
+    configure_logging,
+    create_app,
+    error_site,
+    otp_field_detail,
+    proxy_from_env,
+    upstream_unavailable,
+)
+from picsou_sidecar.pages import first_visible
 from positions_parser import PositionsFormatError, parse_plans
 
 log = configure_logging("amundi-auth")
@@ -61,6 +64,8 @@ TOKEN_CAPTURE_TIMEOUT_SECONDS = 30
 MFA_PROMPT_TIMEOUT_SECONDS = 20
 LOGIN_FORM_TIMEOUT_SECONDS = 25
 CONSENT_TIMEOUT_SECONDS = 8
+# For a field or a button of a screen that is already up.
+FIELD_TIMEOUT_SECONDS = 0.8
 PASSWORD_STEP_TIMEOUT_SECONDS = 20
 OTP_INPUT_TIMEOUT_SECONDS = 10
 # FriendlyCaptcha is proof-of-work and starts on its own; it settles in about a
@@ -103,23 +108,23 @@ async def _release_browser_slot() -> None:
 class InitiateRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    login: str = Field(min_length=1, max_length=100)
-    password: str = Field(min_length=1, max_length=100)
+    login: str = Field(min_length=1, max_length=100, repr=False)
+    password: str = Field(min_length=1, max_length=100, repr=False)
 
 
 class CompleteRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    processId: str = Field(min_length=1, max_length=100)
+    processId: str = Field(min_length=1, max_length=100, repr=False)
     # Absent for an app push: there is nothing to type, the user approves on
     # their phone and the page moves on by itself.
-    code: str | None = Field(default=None, pattern=r"^\d{6}$")
+    code: str | None = Field(default=None, pattern=r"^\d{6}$", repr=False)
 
 
 class PositionsRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    sessionState: str = Field(min_length=2, max_length=2_000_000)
+    sessionState: str = Field(min_length=2, max_length=2_000_000, repr=False)
 
 
 class PositionPayload(BaseModel):
@@ -149,16 +154,16 @@ class PlanPayload(BaseModel):
 class InitiateResponse(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    processId: str | None
+    processId: str | None = Field(repr=False)
     mfaRequired: bool
     mfaType: str | None
-    sessionState: str | None
+    sessionState: str | None = Field(repr=False)
 
 
 class SessionResponse(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    sessionState: str
+    sessionState: str = Field(repr=False)
 
 
 class TokenCollector:
@@ -223,8 +228,8 @@ async def _close_resources(
                 getattr(resource, close_method)(),
                 timeout=RESOURCE_CLOSE_TIMEOUT_SECONDS,
             )
-        except Exception:
-            log.warning("Amundi browser resource cleanup failed", exc_info=True)
+        except Exception as exc:  # noqa: BLE001 - a resource that does not close must not hide the result
+            log.warning("Amundi browser resource cleanup failed (%s)", error_site(exc))
 
 
 async def _dispose_pending_state(state: dict[str, Any]) -> None:
@@ -243,17 +248,6 @@ app = create_app(
 )
 
 
-async def _first_visible(page: Page, selectors: list[str]):
-    for selector in selectors:
-        locator = page.locator(selector).first
-        try:
-            if await locator.is_visible(timeout=800):
-                return locator
-        except Exception:
-            continue
-    return None
-
-
 CONSENT_SELECTORS = [
     "#popin_tc_privacy_button_2",
     'button:has-text("Tout accepter")',
@@ -261,16 +255,6 @@ CONSENT_SELECTORS = [
     'button:has-text("Continuer sans accepter")',
 ]
 CONSENT_OVERLAY = "#privacy-overlay"
-
-
-async def _wait_for_visible(page: Page, selectors: list[str], timeout_seconds: int):
-    """`_first_visible` only glances; this waits for a slow Angular boot."""
-    for _ in range(timeout_seconds * 4):
-        found = await _first_visible(page, selectors)
-        if found is not None:
-            return found
-        await asyncio.sleep(0.25)
-    return None
 
 
 async def _dismiss_consent(page: Page) -> None:
@@ -281,7 +265,7 @@ async def _dismiss_consent(page: Page) -> None:
     clicked, and Playwright spends its whole timeout retrying a click that can
     never land.
     """
-    consent = await _wait_for_visible(page, CONSENT_SELECTORS, CONSENT_TIMEOUT_SECONDS)
+    consent = await first_visible(page, CONSENT_SELECTORS, CONSENT_TIMEOUT_SECONDS)
     if consent is None:
         return
     await consent.click()
@@ -294,26 +278,27 @@ async def _dismiss_consent(page: Page) -> None:
         await asyncio.sleep(0.25)
 
 
-async def _captcha_solution_length(page: Page) -> int:
+async def _captcha_solved(page: Page) -> bool:
     try:
-        return await page.evaluate("() => (document.querySelector('input[name=captcha]')?.value || '').length")
+        length = await page.evaluate("() => (document.querySelector('input[name=captcha]')?.value || '').length")
     except PlaywrightError:
-        return 0
+        return False
+    return length >= MIN_CAPTCHA_SOLUTION_LENGTH
 
 
 async def _wait_for_captcha_solution(page: Page, timeout_seconds: int) -> bool:
     """FriendlyCaptcha computes its token in the page; just wait for it to land."""
     for _ in range(timeout_seconds * 4):
-        if await _captcha_solution_length(page) >= MIN_CAPTCHA_SOLUTION_LENGTH:
+        if await _captcha_solved(page):
             return True
         await asyncio.sleep(0.25)
     return False
 
 
-async def _wait_until_enabled(page: Page, selectors: list[str], timeout_seconds: int):
+async def _wait_until_enabled(page: Page, selectors: list[str], timeout_seconds: int) -> Locator | None:
     """The sign-in button stays disabled until Angular sees a valid form."""
     for _ in range(timeout_seconds * 4):
-        button = await _first_visible(page, selectors)
+        button = await first_visible(page, selectors)
         if button is not None and await button.is_enabled():
             return button
         await asyncio.sleep(0.25)
@@ -327,7 +312,7 @@ async def _type_into(page: Page, selectors: list[str], value: str) -> bool:
     as a single character, which leaves the form invalid and the submit button
     disabled with nothing on screen to explain why.
     """
-    field = await _first_visible(page, selectors)
+    field = await first_visible(page, selectors, FIELD_TIMEOUT_SECONDS)
     if field is None:
         return False
     await field.click()
@@ -336,20 +321,20 @@ async def _type_into(page: Page, selectors: list[str], value: str) -> bool:
     return True
 
 
-async def _otp_inputs(page: Page):
+async def _otp_inputs(page: Page) -> Locator | None:
     locator = page.locator(
         'input[autocomplete="one-time-code"], .code-input input, input[name*="otp" i], input[maxlength="1"]'
     )
     try:
-        if await locator.first.is_visible(timeout=800):
+        if await locator.first.is_visible():
             return locator
-    except Exception:
+    except PlaywrightError:
         return None
     return None
 
 
 async def _app_validation_visible(page: Page) -> bool:
-    prompt = await _first_visible(
+    prompt = await first_visible(
         page,
         [
             "text=/notification/i",
@@ -445,7 +430,7 @@ async def initiate(req: InitiateRequest) -> dict:
 
         # Angular paints the form a beat after domcontentloaded, and the consent
         # overlay lands after that; both have to settle before anything is typed.
-        if await _wait_for_visible(page, ["#identifiant"], LOGIN_FORM_TIMEOUT_SECONDS) is None:
+        if await first_visible(page, ["#identifiant"], LOGIN_FORM_TIMEOUT_SECONDS) is None:
             raise HTTPException(status_code=502, detail="UPSTREAM_FORMAT_CHANGED")
         await _dismiss_consent(page)
 
@@ -456,12 +441,13 @@ async def initiate(req: InitiateRequest) -> dict:
         # wrong-credentials accusation. The `name` attributes carry a per-load
         # UUID suffix, so only the ids are usable.
         typed = await _type_into(page, ["#identifiant", 'input[inputmode="numeric"]'], req.login)
-        next_button = await _first_visible(
+        next_button = await first_visible(
             page,
             [
                 'button[type="submit"]:has-text("Suivant")',
                 'button:has-text("Suivant")',
             ],
+            FIELD_TIMEOUT_SECONDS,
         )
         if not typed or not next_button:
             raise HTTPException(status_code=502, detail="UPSTREAM_FORMAT_CHANGED")
@@ -469,7 +455,7 @@ async def initiate(req: InitiateRequest) -> dict:
 
         password_field = None
         for _ in range(PASSWORD_STEP_TIMEOUT_SECONDS * 4):
-            password_field = await _first_visible(page, ["#password", 'input[type="password"]'])
+            password_field = await first_visible(page, ["#password", 'input[type="password"]'])
             if password_field is not None:
                 break
             await asyncio.sleep(0.25)
@@ -546,11 +532,11 @@ async def initiate(req: InitiateRequest) -> dict:
         raise
     except PlaywrightError as exc:
         await _close_resources(context, browser, pw)
-        log.warning("Amundi authentication initiation failed", exc_info=True)
+        log.warning("Amundi authentication initiation failed (%s)", error_site(exc))
         raise HTTPException(status_code=502, detail="UPSTREAM_UNAVAILABLE") from exc
     except Exception as exc:
         await _close_resources(context, browser, pw)
-        log.exception("Unexpected Amundi authentication initiation failure")
+        log.error("Unexpected Amundi authentication initiation failure (%s)", error_site(exc))
         raise HTTPException(status_code=500, detail="INTERNAL_ERROR") from exc
 
 
@@ -567,8 +553,7 @@ async def complete(req: CompleteRequest) -> dict:
         if mfa_type == "SMS":
             if req.code is None:
                 raise HTTPException(status_code=400, detail="INVALID_OTP")
-            # `is_visible`'s timeout is ignored in this Playwright version, so a
-            # single glance can miss inputs that render a beat late.
+            # `_otp_inputs` looks once, and the inputs can render a beat late.
             inputs = None
             for _ in range(OTP_INPUT_TIMEOUT_SECONDS * 4):
                 inputs = await _otp_inputs(page)
@@ -586,7 +571,8 @@ async def complete(req: CompleteRequest) -> dict:
             else:
                 raise HTTPException(status_code=502, detail="UPSTREAM_FORMAT_CHANGED")
 
-            submit = await _first_visible(
+            # No wait: the page may have sent the code itself, and the next one has buttons too.
+            submit = await first_visible(
                 page,
                 [
                     'button[type="submit"]',
@@ -612,10 +598,10 @@ async def complete(req: CompleteRequest) -> dict:
     except HTTPException:
         raise
     except PlaywrightError as exc:
-        log.warning("Amundi authentication completion failed", exc_info=True)
+        log.warning("Amundi authentication completion failed (%s)", error_site(exc))
         raise HTTPException(status_code=502, detail="UPSTREAM_UNAVAILABLE") from exc
     except Exception as exc:
-        log.exception("Unexpected Amundi authentication completion failure")
+        log.error("Unexpected Amundi authentication completion failure (%s)", error_site(exc))
         raise HTTPException(status_code=500, detail="INTERNAL_ERROR") from exc
     finally:
         await _dispose_pending_state(state)
@@ -651,7 +637,7 @@ async def positions(req: PositionsRequest) -> list[PlanPayload]:
             raise HTTPException(status_code=502, detail="UPSTREAM_FORMAT_CHANGED")
         try:
             payload = await response.json()
-        except Exception as exc:  # noqa: BLE001 - an HTML error page lands here
+        except Exception as exc:
             raise HTTPException(status_code=502, detail="UPSTREAM_FORMAT_CHANGED") from exc
         return [PlanPayload.model_validate(plan) for plan in parse_plans(payload)]
     except PositionsFormatError as exc:
@@ -662,10 +648,10 @@ async def positions(req: PositionsRequest) -> list[PlanPayload]:
     except HTTPException:
         raise
     except PlaywrightError as exc:
-        log.warning("Amundi positions browser failed", exc_info=True)
+        log.warning("Amundi positions browser failed (%s)", error_site(exc))
         raise HTTPException(status_code=502, detail="UPSTREAM_UNAVAILABLE") from exc
     except Exception as exc:
-        log.exception("Unexpected Amundi positions failure")
+        log.error("Unexpected Amundi positions failure (%s)", error_site(exc))
         raise HTTPException(status_code=500, detail="INTERNAL_ERROR") from exc
     finally:
         await _close_resources(context, browser, pw)

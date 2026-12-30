@@ -23,9 +23,10 @@ import copy
 import json
 import logging
 import urllib.parse
+from collections.abc import Awaitable, Callable
 from datetime import date, timedelta
 from decimal import Decimal
-from typing import Any, Awaitable, Callable, Optional
+from typing import Any
 
 import httpx
 
@@ -87,7 +88,7 @@ class FetchError(Exception):
     # reports another class's cause.
     cause = "unknown"
 
-    def __init__(self, message: Optional[str] = None, *, cause: Optional[str] = None):
+    def __init__(self, message: str | None = None, *, cause: str | None = None) -> None:
         super().__init__(message or self.code)
         if cause is not None:
             self.cause = cause
@@ -105,7 +106,7 @@ class UpstreamFormatChanged(FetchError):
 # --- Bounded GET ---------------------------------------------------------------
 
 
-async def _get_json(client: httpx.AsyncClient, url: str, params: dict, *, bearer: Optional[str] = None) -> Any:
+async def _get_json(client: httpx.AsyncClient, url: str, params: dict, *, bearer: str | None = None) -> Any:
     """GET and decode a JSON body capped at `replay.MAX_RESPONSE_BYTES`.
 
     `bearer` replaces the client's token for this one call (the loan detail).
@@ -138,7 +139,7 @@ async def _get_json(client: httpx.AsyncClient, url: str, params: dict, *, bearer
         raise UpstreamFormatChanged("Upstream answered a non-JSON body") from None
 
 
-def _next_page_token(page: Any) -> Optional[str]:
+def _next_page_token(page: Any) -> str | None:
     if not isinstance(page, dict) or not isinstance(page.get("data"), list):
         raise UpstreamFormatChanged("Transactions page has an unexpected shape")
     meta = page.get("meta")
@@ -176,7 +177,7 @@ def _accounting_dates(page: dict) -> list:
     return found
 
 
-async def _paginate(client: httpx.AsyncClient, url: str, query: dict, *, since: Optional[date] = None) -> list:
+async def _paginate(client: httpx.AsyncClient, url: str, query: dict, *, since: date | None = None) -> list:
     """Every page, or with `since` the pages down to the first row booked before it.
 
     The early stop needs newest-first rows. The sort direction was never observed
@@ -185,8 +186,8 @@ async def _paginate(client: httpx.AsyncClient, url: str, query: dict, *, since: 
     old row, or rows all booked on one day, prove no order: the account is paged on.
     """
     pages: list = []
-    token: Optional[str] = None
-    oldest: Optional[date] = None
+    token: str | None = None
+    oldest: date | None = None
     descending = False
     for _ in range(MAX_PAGES_PER_ACCOUNT):
         params = dict(query) if token is None else {**query, "pageToken": token}
@@ -240,15 +241,15 @@ def _dec(value: Decimal) -> str:
     return format(value, "f")  # never exponent notation, never a float
 
 
-def _money(money: Optional[dict]) -> Optional[str]:
+def _money(money: dict | None) -> str | None:
     return None if money is None else _dec(money["value"])
 
 
-def _iso(value: Optional[date]) -> Optional[str]:
+def _iso(value: date | None) -> str | None:
     return None if value is None else value.isoformat()
 
 
-def _serialise_loan(loan: Optional[dict]) -> Optional[dict]:
+def _serialise_loan(loan: dict | None) -> dict | None:
     if loan is None:
         return None
     return {
@@ -273,7 +274,7 @@ def _id_shape(external_id: str) -> str:
     return _mask(external_id.removeprefix(accounts_parser.CONTRACT_ID_PREFIX), cap=32, letters=_log_details())
 
 
-def _product_label(label: Optional[str]) -> str:
+def _product_label(label: str | None) -> str:
     """The bank's catalogue `productLabel`, masked and cut at 40 characters."""
     return _mask(label, cap=40, letters=True)
 
@@ -293,9 +294,7 @@ def _serialise_per(per: dict) -> dict:
     }
 
 
-def _serialise_account(
-    account: dict, transactions: list, loan: Optional[dict] = None, per: Optional[dict] = None
-) -> dict:
+def _serialise_account(account: dict, transactions: list, loan: dict | None = None, per: dict | None = None) -> dict:
     balance = account["balance"]
     kind = account["kind"]
     card = kind == "CARD"
@@ -345,7 +344,7 @@ PerDetailProvider = Callable[[str, str], Awaitable[Any]]
 _CURRENT_KIND = "CURRENT_ACCOUNT"
 
 
-async def _fetch_per_details(accounts: list, provider: Optional[PerDetailProvider]) -> tuple[dict, dict, dict]:
+async def _fetch_per_details(accounts: list, provider: PerDetailProvider | None) -> tuple[dict, dict, dict]:
     """`({externalId: parsed insurer detail}, {externalId: code})` for every PER and assurance vie.
 
     Complete positions, or that contract unavailable.
@@ -414,9 +413,9 @@ async def _fetch_loan_details(
     client: httpx.AsyncClient,
     base_url: str,
     accounts: list,
-    loan_token: Optional[LoanTokenProvider],
-    home_loan_token: Optional[LoanTokenProvider] = None,
-    home_loan_base_url: Optional[str] = None,
+    loan_token: LoanTokenProvider | None,
+    home_loan_token: LoanTokenProvider | None = None,
+    home_loan_base_url: str | None = None,
     *,
     provisional: bool = False,
 ) -> tuple[dict, dict]:
@@ -527,13 +526,13 @@ async def fetch_import(
     site: Site,
     access_token: str,
     *,
-    transport: Optional[httpx.AsyncBaseTransport] = None,
-    base_url: Optional[str] = None,
-    today: Optional[date] = None,
-    loan_token: Optional[LoanTokenProvider] = None,
-    per_detail: Optional[PerDetailProvider] = None,
-    home_loan_token: Optional[LoanTokenProvider] = None,
-    home_loan_base_url: Optional[str] = None,
+    transport: httpx.AsyncBaseTransport | None = None,
+    base_url: str | None = None,
+    today: date | None = None,
+    loan_token: LoanTokenProvider | None = None,
+    per_detail: PerDetailProvider | None = None,
+    home_loan_token: LoanTokenProvider | None = None,
+    home_loan_base_url: str | None = None,
 ) -> dict:
     """The `POST /accounts` response body, or a typed error.
 
@@ -688,7 +687,7 @@ async def fetch_import(
                 # demoted for a field it could not read, not a product never supported.
                 fields += " rejected=%s"
                 args.append(item["rejected"])
-            log.info("unsupported contract: " + fields, *args)
+            log.info("unsupported contract: %s", fields % tuple(args))
         return {
             "accounts": result_accounts,
             "unsupported": [

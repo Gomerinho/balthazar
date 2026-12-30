@@ -38,8 +38,9 @@ import secrets
 import time
 import urllib.parse
 import weakref
+from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Any, Callable, TypeGuard
+from typing import Any, TypeGuard
 
 import httpx
 
@@ -77,7 +78,7 @@ class ReplayError(Exception):
 
     code = "UPSTREAM_ERROR"
 
-    def __init__(self, message: str | None = None):
+    def __init__(self, message: str | None = None) -> None:
         super().__init__(message or self.code)
 
 
@@ -452,7 +453,7 @@ class TokenCache:
     used as dictionary keys; never persisted, never logged.
     """
 
-    def __init__(self, site: Site, clock: Callable[[], float] = time.monotonic):
+    def __init__(self, site: Site, clock: Callable[[], float] = time.monotonic) -> None:
         self._site = site
         self._clock = clock
         self._entries: dict[str, tuple[str, float]] = {}

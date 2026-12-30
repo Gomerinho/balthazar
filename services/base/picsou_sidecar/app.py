@@ -9,13 +9,15 @@ import logging
 import os
 import secrets
 import time
+from collections.abc import AsyncGenerator, Callable
 from contextlib import asynccontextmanager
-from typing import Callable, Protocol
+from typing import Any, Protocol
 
 import httpx
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
+from starlette.middleware.base import RequestResponseEndpoint
 
 from .logs import safe
 
@@ -82,7 +84,7 @@ def create_app(
     request_log: tuple[logging.Logger, str] | None = None,
     background: Background | None = None,
     validation_detail: ValidationDetail | None = None,
-    **fastapi_kwargs,
+    **fastapi_kwargs: Any,
 ) -> FastAPI:
     """A FastAPI app behind the shared sidecar key.
 
@@ -93,7 +95,7 @@ def create_app(
     """
 
     @asynccontextmanager
-    async def lifespan(_: FastAPI):
+    async def lifespan(_: FastAPI) -> AsyncGenerator[None]:
         if not sidecar_key():
             raise RuntimeError(f"{KEY_ENV} must be configured and non-blank")
         if background is None:
@@ -115,7 +117,7 @@ def create_app(
     # Before routing, body parsing or any upstream work: /docs, /openapi.json and
     # unknown paths are refused too. The header value is never logged.
     @app.middleware("http")
-    async def authenticate_sidecar_request(request: Request, call_next):
+    async def authenticate_sidecar_request(request: Request, call_next: RequestResponseEndpoint) -> Response:
         request.state.sidecar_authenticated = key_matches(request.headers.get(KEY_HEADER, ""))
         if request.url.path != HEALTH_PATH and not request.state.sidecar_authenticated:
             return JSONResponse(
@@ -130,7 +132,7 @@ def create_app(
 
         # Added after the key check, so it wraps it and logs refused calls too.
         @app.middleware("http")
-        async def log_request_duration(request: Request, call_next):
+        async def log_request_duration(request: Request, call_next: RequestResponseEndpoint) -> Response:
             started_at = time.monotonic()
             try:
                 return await call_next(request)

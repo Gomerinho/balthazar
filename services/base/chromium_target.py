@@ -4,18 +4,17 @@ import argparse
 import os
 from pathlib import Path
 
-
 # Playwright's Debian platform name and the ELF e_machine value for that CPU.
 TARGETS = {"amd64": ("debian12-x64", 62), "arm64": ("debian12-arm64", 183)}
 
 
-def platform_for(arch):
+def platform_for(arch: str) -> str:
     if arch not in TARGETS:
         raise ValueError(f"Unsupported Chromium architecture: {arch}")
     return TARGETS[arch][0]
 
 
-def verify(arch, directory):
+def verify(arch: str, directory: Path) -> None:
     machine = TARGETS[arch][1]
     # A future driver could ignore the override and silently package host executables.
     # Check both payloads without trying to run a foreign binary under QEMU.
@@ -38,6 +37,6 @@ if __name__ == "__main__":
     parser.add_argument("arch", choices=TARGETS)
     args = parser.parse_args()
     if args.action == "platform":
-        print(platform_for(args.arch))
+        print(platform_for(args.arch))  # noqa: T201 - the Dockerfile reads it
     else:
         verify(args.arch, Path(os.environ["PLAYWRIGHT_BROWSERS_PATH"]))

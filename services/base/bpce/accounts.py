@@ -2,9 +2,11 @@
 
 import asyncio
 import logging
+from typing import Any
 
 import httpx
 from fastapi import HTTPException
+
 from picsou_sidecar.renewal import renewal_or_raise
 
 from . import fetcher, per_client, replay
@@ -23,14 +25,14 @@ class AccountRead:
         transport: httpx.AsyncBaseTransport | None,
         state: str,
         deadline: float,
-    ):
+    ) -> None:
         self.site = site
         self.cache = cache
         self.transport = transport
         self.state = state
         self.deadline = deadline
 
-    async def _token(self, **kwargs) -> str:
+    async def _token(self, **kwargs: Any) -> str:
         result = await self.cache.get(self.state, transport=self.transport, **kwargs)
         if result.renewed_state is not None:
             self.state = result.renewed_state
@@ -113,7 +115,7 @@ class AccountRead:
             error = HTTPException(status_code=502, detail="UPSTREAM_UNAVAILABLE")
         except fetcher.FetchError as exc:
             error = HTTPException(status_code=502, detail=exc.code)
-        except Exception:
+        except Exception:  # noqa: BLE001 - the last resort of a route: a code, never the text
             log.error("accounts failed unexpectedly")
             error = HTTPException(status_code=500, detail="INTERNAL_ERROR")
 

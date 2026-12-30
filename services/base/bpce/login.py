@@ -32,12 +32,16 @@ import time
 import unicodedata
 import urllib.parse
 import uuid
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from typing import Any, cast
 
-from playwright.async_api import Error as PlaywrightError
-from playwright.async_api import TimeoutError as PlaywrightTimeoutError
-from playwright.async_api import async_playwright
+from playwright.async_api import (
+    Error as PlaywrightError,
+    PlaywrightContextManager,
+    TimeoutError as PlaywrightTimeoutError,
+    async_playwright,
+)
 
 from . import keypad_table, replay
 from .site import Site
@@ -193,7 +197,7 @@ async def _dispose(session: _Session) -> None:
             await asyncio.wait_for(getattr(resource, method)(), timeout=RESOURCE_CLOSE_TIMEOUT_SECONDS)
         except asyncio.CancelledError as exc:
             cancelled = exc
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 - a resource that does not close must not hide the result
             log.warning("Browser resource cleanup failed (%s)", type(exc).__name__)
     if cancelled is not None:
         raise cancelled
@@ -245,14 +249,14 @@ async def sweeper() -> None:
         await asyncio.sleep(PENDING_SWEEP_SECONDS)
         try:
             await cleanup_expired()
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 - one bad sweep must not end the task
             log.warning("Pending sweep failed (%s)", type(exc).__name__)
 
 
 # --- Helpers -------------------------------------------------------------------
 
 
-def _playwright_factory():
+def _playwright_factory() -> PlaywrightContextManager:
     """Test seam: tests return a fake with the same `.start()`."""
     return async_playwright()
 
@@ -292,7 +296,7 @@ def _classify_url(site: Site, page: Any) -> tuple[str, str]:
         return "none", "none"
     try:
         url = page.url
-    except Exception:
+    except Exception:  # noqa: BLE001 - describing a failure must not raise another
         return "none", "none"
     if not isinstance(url, str) or not url:
         return "none", "none"
@@ -344,7 +348,7 @@ def _needs_failure_log(exc: BaseException) -> bool:
 def _snapshot(session: _Session) -> tuple[str, str, str, int]:
     try:
         host, path = _classify_url(session.site, session.page)
-    except Exception:
+    except Exception:  # noqa: BLE001 - describing a failure must not raise another
         host, path = "none", "none"
     return session.stage, host, path, session.blocked_requests
 
@@ -390,7 +394,7 @@ def _to_login_error(exc: Exception, *, snapshot: tuple[str, str, str, int] | Non
     return LoginError(500, "INTERNAL_ERROR")
 
 
-def _route_guard(site: Site, session: _Session | None = None):
+def _route_guard(site: Site, session: _Session | None = None) -> Callable[[Any], Awaitable[None]]:
     async def guard(route: Any) -> None:
         url = route.request.url
         if replay.is_allowed_url(site, url) or url.startswith("data:"):
@@ -408,7 +412,7 @@ def _ws_as_https(url: str) -> str:
     return "https://" + url[len("wss://") :] if url.startswith("wss://") else url
 
 
-def _websocket_guard(site: Site, session: _Session | None = None):
+def _websocket_guard(site: Site, session: _Session | None = None) -> Callable[[Any], Awaitable[None]]:
     async def guard(ws: Any) -> None:
         """Connect a WebSocket to the real server only if its host is allow-listed."""
         if replay.is_allowed_url(site, _ws_as_https(ws.url)):
@@ -664,7 +668,7 @@ async def _submit_identifier(page: Any, customer_id: str, *, session: _Session |
         await asyncio.sleep(POLL_INTERVAL_SECONDS)
     if count > 0:
         _log_keypad_refusal(count, 0, [])
-        raise keypad_table.KeypadChanged()  # a pad that is not 10 keys
+        raise keypad_table.KeypadChanged  # a pad that is not 10 keys
     raise LoginError(502, "UPSTREAM_FORMAT_CHANGED", cause="keys_not_reached")
 
 
@@ -674,7 +678,7 @@ async def _read_pad(page: Any) -> tuple[list[str], list[str]]:
     count = await keys.count()
     if count != keypad_table.KEY_COUNT:
         _log_keypad_refusal(count, 0, [])
-        raise keypad_table.KeypadChanged()
+        raise keypad_table.KeypadChanged
     images: list[str] = []
     digests: list[str] = []
     for index in range(keypad_table.KEY_COUNT):
@@ -682,20 +686,22 @@ async def _read_pad(page: Any) -> tuple[list[str], list[str]]:
         parsed = keypad_table.parse_key_css(css)
         if parsed is None:
             _log_keypad_refusal(index + 1, len(digests), digests)
-            raise keypad_table.KeypadChanged()
+            raise keypad_table.KeypadChanged
         digest, uri = parsed
         digests.append(digest)
         images.append(uri)
     if len(set(digests)) != keypad_table.KEY_COUNT:
         _log_keypad_refusal(keypad_table.KEY_COUNT, keypad_table.KEY_COUNT, digests)
-        raise keypad_table.KeypadChanged()
+        raise keypad_table.KeypadChanged
     return images, digests
 
 
 def _log_keypad_refusal(keys_read: int, with_image: int, digests: list[str], expected: list[str] | None = None) -> None:
     """Why the pad was refused, as counts only. A digest or a CSS value never goes in a log."""
     matching = (
-        sum(1 for current, pinned in zip(digests, expected) if current == pinned) if expected is not None else None
+        sum(1 for current, pinned in zip(digests, expected, strict=False) if current == pinned)
+        if expected is not None
+        else None
     )
     log.warning(
         "Keypad refused (keys=%d, with_image=%d, distinct=%d%s)",
@@ -792,7 +798,7 @@ async def _click_positions(page: Any, positions: list[int], pinned: list[str]) -
         _, digests = await _read_pad(page)
         if digests != pinned:
             _log_keypad_refusal(keypad_table.KEY_COUNT, keypad_table.KEY_COUNT, digests, pinned)
-            raise keypad_table.KeypadChanged()
+            raise keypad_table.KeypadChanged
         await keys.nth(position).click(timeout=STEP_TIMEOUT_SECONDS * 1000)
 
 
@@ -815,7 +821,7 @@ async def complete(process_id: str) -> str:
             await _wait_for_client_space(session.site, session.page)
             human_wait_over = True
             return await _collect_session_state(session, started + COMPLETE_DEADLINE_SECONDS)
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 - _to_login_error gives each its code
         if isinstance(exc, TimeoutError) and deadline.expired() and not human_wait_over:
             raise LoginError(408, "APP_VALIDATION_TIMEOUT") from None
         snapshot = _snapshot(session) if _needs_failure_log(exc) else None

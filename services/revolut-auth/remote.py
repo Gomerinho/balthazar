@@ -14,17 +14,17 @@ Cookie values, URLs' query strings and payloads are never logged.
 
 import asyncio
 import time
-from typing import Any, Awaitable, Callable
+from collections.abc import Awaitable, Callable
+from typing import Any
 from urllib.parse import urlsplit
 
 import httpx
 from fastapi import APIRouter, HTTPException
-from picsou_sidecar.remote_browser import attempts as shared
-from picsou_sidecar.remote_browser import firefox_profile
-from picsou_sidecar.remote_browser.routes import make_router
 
 import harvest
 import session
+from picsou_sidecar.remote_browser import attempts as shared, firefox_profile
+from picsou_sidecar.remote_browser.routes import make_router
 
 START_URL = "https://app.revolut.com/"
 REVOLUT_DOMAIN = "revolut.com"
@@ -139,7 +139,7 @@ class Attempts(shared.Attempts):
             snapshot = await asyncio.wait_for(self._harvest(attempt, cookies), HARVEST_TIMEOUT_SECONDS)
         except session.SessionExpiredError:
             return shared.Failed("SESSION_EXPIRED")
-        except asyncio.TimeoutError:
+        except TimeoutError:
             self.log.warning("Revolut harvest timed out attempt=%s", attempt.process_id[:8])
             return shared.Failed("UPSTREAM_UNAVAILABLE")
         except HTTPException as exc:

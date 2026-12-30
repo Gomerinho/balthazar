@@ -6,18 +6,17 @@ accepted only when their euro and UC pockets reconcile to the insurer total.
 Cost basis is deliberately not imported from ``capitalGainView``.
 """
 
-from datetime import datetime, timedelta, timezone
-from decimal import Decimal, DecimalException
 import math
 import re
+from datetime import UTC, datetime, timedelta
+from decimal import Decimal, DecimalException
 from typing import Any, NoReturn
 
 from .accounts_parser import ParseError
 
-
 INVALID_PER_DETAIL = "INVALID_PER_DETAIL"
 _TOLERANCE = Decimal("0.02")
-_EPOCH = datetime(1970, 1, 1, tzinfo=timezone.utc)
+_EPOCH = datetime(1970, 1, 1, tzinfo=UTC)
 _ISIN_RE = re.compile(r"^[A-Z]{2}[A-Z0-9]{9}[0-9]$")
 
 
@@ -100,8 +99,8 @@ def parse_per_detail(payload: Any, *, currency: str = "EUR", undated_prices_ok: 
 
     positions = []
     identities = set()
-    uc_total = Decimal("0")
-    euro_lines_total = Decimal("0")
+    uc_total = Decimal(0)
+    euro_lines_total = Decimal(0)
     has_euro_lines = False
     for index, raw_support in enumerate(supports):
         where = f"supports[{index}]"

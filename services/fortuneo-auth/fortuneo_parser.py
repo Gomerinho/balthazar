@@ -231,7 +231,7 @@ def extract_accounts_from_equipment(equipment: dict[str, Any]) -> list[dict[str,
         raise PortfolioFormatError("Equipment root was not an object")
 
     accounts: list[dict[str, Any]] = []
-    paths = list(_EQUIPMENT_CATEGORY_ACCOUNT_TYPE.items()) + [(_EQUIPMENT_CASH_POCKET_PATH, None)]
+    paths = [*_EQUIPMENT_CATEGORY_ACCOUNT_TYPE.items(), (_EQUIPMENT_CASH_POCKET_PATH, None)]
     for (top, category), account_type in paths:
         top_node = equipment.get(top)
         if top_node is None:
@@ -542,7 +542,7 @@ def parse_securities_history(html: str) -> list[dict[str, Any]]:
         label, operation, place, raw_date, quantity, price, gross, fees, net, currency = cells
         parsed_date = _HISTORY_DATE.match(raw_date)
         if not parsed_date:
-            raise PortfolioFormatError(f"Fortuneo history row has an unparseable date: {raw_date!r}")
+            raise PortfolioFormatError(f"Fortuneo history row has an unparseable date (shape={_mask(raw_date)!r})")
         operations.append(
             {
                 "date": (f"{parsed_date.group('year')}-{parsed_date.group('month')}-{parsed_date.group('day')}"),
@@ -675,7 +675,7 @@ def fingerprint_securities_history(
 _CASH_COLUMNS = 6
 _CASH_TOTAL = re.compile(r"il y a (?P<total>\d[\d ]{0,11}) ?operation")
 _CASH_NOTHING_FOUND = "aucune valeur n'a ete trouvee"
-# "Solde au <date> (Titres + Espèces) : <total> EUR (<titres> + <espèces>)"
+# Reads « Solde au <date> (Titres + Espèces) : <total> EUR (<titres> + <espèces>) ».
 _CASH_ANNOUNCED = re.compile(r"\(titres \+ especes\) ?:[^()]*\([^()+]*\+ ?(?P<cash>-?[\d ]+(?:,\d+)?) ?\)")
 # The transfers in and out, the only movements the securities history does not
 # report. Matched as the whole label: a longer one ("versement dividende") may
@@ -992,8 +992,8 @@ def parse_life_insurance_positions(html: str) -> list[dict[str, Any]]:
                         "quantity": amount,
                         # The page reports no gain for a euro fund (interest is
                         # credited into the amount), so its cost is its amount.
-                        "buyingPriceEur": Decimal("1") if pnl is None else None,
-                        "currentPrice": Decimal("1"),
+                        "buyingPriceEur": Decimal(1) if pnl is None else None,
+                        "currentPrice": Decimal(1),
                         "quoteCurrency": "EUR",
                         "currentValueEur": amount,
                         "pnlEur": pnl,

@@ -16,8 +16,10 @@ import os
 import shutil
 import time
 import uuid
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
-from typing import Any, Awaitable, Callable
+from pathlib import Path
+from typing import Any
 
 from fastapi import HTTPException, WebSocket
 
@@ -165,8 +167,8 @@ class Attempts:
         if not PROFILE_KEY_RE.fullmatch(profile_key):
             raise ValueError("invalid profile key")
         root = os.path.realpath(self.profiles_root())
-        path = os.path.realpath(os.path.join(root, profile_key))
-        if not path.startswith(root + os.sep) or os.path.dirname(path) != root:
+        path = os.path.realpath(f"{root}/{profile_key}")
+        if not path.startswith(root + os.sep) or str(Path(path).parent) != root:
             raise ValueError("invalid profile key")
         return path
 
@@ -315,7 +317,9 @@ class Attempts:
                     continue
                 try:
                     path = self.profile_dir(key)
-                    if os.path.islink(path) or await asyncio.to_thread(self._recently_touched, path):
+                    if await asyncio.to_thread(
+                        lambda path=path: Path(path).is_symlink() or self._recently_touched(path)
+                    ):
                         continue
                     shutil.rmtree(path)
                     deleted += 1
@@ -338,7 +342,7 @@ class Attempts:
             await asyncio.sleep(SWEEP_SECONDS)
             try:
                 await self.expire()
-            except Exception as exc:
+            except Exception as exc:  # noqa: BLE001 - one bad sweep must not end the task
                 self.log.warning("%s remote sweep failed error_type=%s", self.bank.label, type(exc).__name__)
 
     async def expire(self) -> None:
@@ -401,7 +405,7 @@ class Attempts:
                 await asyncio.sleep(POLL_SECONDS)
         except asyncio.CancelledError:
             raise
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 - the member must see the attempt end
             self.log.error("%s remote login watcher failed error_type=%s", self.bank.label, type(exc).__name__)
             await self._end(attempt, FAILED, "INTERNAL_ERROR")
 

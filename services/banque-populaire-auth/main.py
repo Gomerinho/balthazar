@@ -40,12 +40,14 @@ Login (`/initiate`, `/keypad`, `/complete`): 400 INVALID_REQUEST (an unknown reg
 from typing import Literal
 
 import httpx
+from fastapi import HTTPException, Request
+from fastapi.exceptions import RequestValidationError
+from pydantic import BaseModel, ConfigDict, Field, StrictInt
+
 from bpce import login, replay
 from bpce.accounts import AccountRead
 from bpce.site import ChainProfile, HomeLoanApp, PerApp, Site
-from fastapi import HTTPException, Request
 from picsou_sidecar import configure_logging, create_app
-from pydantic import BaseModel, ConfigDict, Field, StrictInt
 
 # httpx logs every request URL at INFO and the authorize URL carries the
 # authorize parameters in its query string.
@@ -171,7 +173,7 @@ ACCOUNTS_DEADLINE_SECONDS: float = 100
 LOGIN_PATHS = {"/initiate", "/keypad", "/complete"}
 
 
-def _validation_detail(request: Request, _) -> str:
+def _validation_detail(request: Request, _: RequestValidationError) -> str:
     # Never echo the validation errors: they quote the offending input.
     return "INVALID_REQUEST" if request.url.path in LOGIN_PATHS else "INVALID_SESSION_STATE"
 
@@ -189,13 +191,13 @@ app = create_app(
 class TokenCheckRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    sessionState: str = Field(min_length=2, max_length=200_000)
+    sessionState: str = Field(min_length=2, max_length=200_000, repr=False)
 
 
 class AccountsRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    sessionState: str = Field(min_length=2, max_length=200_000)
+    sessionState: str = Field(min_length=2, max_length=200_000, repr=False)
 
 
 class TokenCheckResponse(BaseModel):
@@ -225,7 +227,7 @@ class KeypadRequest(BaseModel):
 class CompleteRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    processId: str = Field(min_length=1, max_length=200)
+    processId: str = Field(min_length=1, max_length=200, repr=False)
 
 
 # --- Routes -------------------------------------------------------------------
@@ -239,7 +241,7 @@ async def initiate(req: InitiateRequest) -> dict:
         return await login.initiate(SITE, req.customerId, region=req.region)
     except login.LoginError as exc:
         raise HTTPException(status_code=exc.status, detail=exc.code) from None
-    except Exception:
+    except Exception:  # noqa: BLE001 - the last resort of a route: a code, never the text
         log.error("initiate failed unexpectedly")  # no exception text: it may quote input
         raise HTTPException(status_code=500, detail="INTERNAL_ERROR") from None
 
@@ -252,7 +254,7 @@ async def keypad(req: KeypadRequest) -> dict:
         return await login.keypad(req.processId, req.positions)
     except login.LoginError as exc:
         raise HTTPException(status_code=exc.status, detail=exc.code) from None
-    except Exception:
+    except Exception:  # noqa: BLE001 - the last resort of a route: a code, never the text
         log.error("keypad failed unexpectedly")
         raise HTTPException(status_code=500, detail="INTERNAL_ERROR") from None
 
@@ -263,7 +265,7 @@ async def complete(req: CompleteRequest) -> dict:
         return {"sessionState": await login.complete(req.processId)}
     except login.LoginError as exc:
         raise HTTPException(status_code=exc.status, detail=exc.code) from None
-    except Exception:
+    except Exception:  # noqa: BLE001 - the last resort of a route: a code, never the text
         log.error("complete failed unexpectedly")
         raise HTTPException(status_code=500, detail="INTERNAL_ERROR") from None
 
@@ -278,7 +280,7 @@ async def token_check(req: TokenCheckRequest) -> dict:
         raise HTTPException(status_code=401, detail=exc.code) from None
     except replay.ReplayError:
         raise HTTPException(status_code=502, detail="UPSTREAM_ERROR") from None
-    except Exception:
+    except Exception:  # noqa: BLE001 - the last resort of a route: a code, never the text
         # Type only: the message may embed session data.
         log.error("token-check failed unexpectedly")
         raise HTTPException(status_code=500, detail="INTERNAL_ERROR") from None

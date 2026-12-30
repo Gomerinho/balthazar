@@ -45,7 +45,6 @@ import httpx
 from . import replay, shape
 from .site import Site
 
-
 log = logging.getLogger("bpce")
 
 CLIENT_TOKEN_PATH = "/natixis/assurance/assuranceVieAuth/v1/clientToken"
