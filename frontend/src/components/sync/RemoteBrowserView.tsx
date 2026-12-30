@@ -19,7 +19,6 @@ import { Text } from '@astryxdesign/core/Text'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { followWindow, remoteViewport } from '@/components/sync/remote-browser-viewport'
 import { useIsTouchDevice } from '@/hooks/use-touch-device'
-import { managedMemberId } from '@/lib/managed-member'
 
 const KEY_BACKSPACE = 0xff08
 const KEY_TAB = 0xff09
@@ -251,10 +250,7 @@ export function RemoteBrowserView({ processId, wsPath, digits }: RemoteBrowserVi
     const screen = screenRef.current
     if (!screen) return
     const scheme = window.location.protocol === 'https:' ? 'wss' : 'ws'
-    // The attempt of an admin-managed profile is registered under that member: the relay needs it, as the REST calls do.
-    const memberId = managedMemberId()
-    const query = memberId === null ? '' : `?memberId=${encodeURIComponent(String(memberId))}`
-    const url = `${scheme}://${window.location.host}${wsPath}/${encodeURIComponent(processId)}${query}`
+    const url = `${scheme}://${window.location.host}${wsPath}/${encodeURIComponent(processId)}`
     let retryTimer: ReturnType<typeof setTimeout> | null = null
     let failures = 0
     // Visibility reconnects since the last quiet period: the first is immediate, the next ones back off.

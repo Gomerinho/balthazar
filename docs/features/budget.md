@@ -429,7 +429,7 @@ each bank sidecar job, after a Revolut import and after a Finary import run from
   pairing) keeps its category, so a second run writes nothing. An `EXPENSE`/`INCOME` category set
   by a rule, the brand base or the AI is replaced, and a pending AI suggestion is cleared.
 - **Known limits**: it pairs within one member's owned accounts only, never across family members
-  or on co-owned accounts read through sharing. Manual and file imports (CSV, HomeBank, Actual
+  or on co-owned accounts. Manual and file imports (CSV, HomeBank, Actual
   Budget) and the first import of an Enable Banking connection are paired by the next sync, over
   its own window: older rows wait for a recategorize. A transfer whose legs differ (fees,
   currency conversion) is not detected. Deferred-debit card settlements (#363) are out of scope.

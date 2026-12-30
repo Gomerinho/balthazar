@@ -69,7 +69,7 @@ class Api:
 
 
 def fill(api, who):
-    """Everything one member owns. Amounts are round, and names say they are invented."""
+    """Everything the user owns. Amounts are round, and names say they are invented."""
     category = {c["name"]: c["id"] for c in api("GET", "/categories")}
 
     def account(name, kind, balance, color, ago=MONTHS):
@@ -137,12 +137,6 @@ ALICE = {
     "shares": [("CW8.PA", "Amundi MSCI World", 2, 500), ("AI.PA", "Air Liquide", 6, 150)],
     "budget": {"Courses": 500, "Restaurants": 100, "Logement": 1000, "Transport": 100, "Shopping": 100},
 }
-BOB = {
-    "name": "Bob", "checking": 2500, "savings": 4000, "salary": 2000, "rent": 600, "saved": 100,
-    "groceries": 50,
-    "shares": [("ESE.PA", "BNP Paribas Easy S&P 500", 20, 30)],
-    "budget": {"Courses": 150, "Restaurants": 150, "Logement": 700},
-}
 
 
 def wait_ready(backend, api):
@@ -176,13 +170,7 @@ def build(folder, log):
         admin("POST", "/setup/admin", {"username": "alice", "password": PASSWORD, "displayName": "Alice"})
         admin("POST", "/setup/complete")
         admin.login("alice")
-        member = admin("POST", "/family/members", {"displayName": "Bob", "avatarColor": "#f97316"})
-        link = admin("POST", f"/family/members/{member['id']}/activate")["activationLink"]
-        bob = Api(admin.base)
-        bob("POST", f"/auth{link}", {"password": PASSWORD, "acknowledgedWarning": True})
-        bob.login("bob")
         fill(admin, ALICE)
-        fill(bob, BOB)
     finally:
         backend.terminate()
         backend.wait(timeout=60)
@@ -210,7 +198,7 @@ def main():
             os.rename(folder, LOCAL)
         except OSError as error:
             sys.exit(f"✗ {LOCAL} was left as it is: {error.strerror}")
-    print(f"✓ {LOCAL}\n  Run `make dev`, then sign in as alice (admin) or bob, password {PASSWORD}")
+    print(f"✓ {LOCAL}\n  Run `make dev`, then sign in as alice, password {PASSWORD}")
 
 
 if __name__ == "__main__":

@@ -6,7 +6,6 @@ pub const ALL: &[&str] = &[
     "goals:read",
     "dashboard:read",
     "prices:read",
-    "family:read",
     "sync:read",
     "analysis:read",
     "budget:categories-read",

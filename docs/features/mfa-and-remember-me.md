@@ -1,12 +1,10 @@
 # Feature: 2FA (TOTP) and Remember Me
 
-> Last updated: 2026-12-17
+> Last updated: 2026-12-29 (no member can reset another's two-factor)
 > Status: ✅ Implemented (2026-04-26)
 >
 > Implementation notes vs. original design:
-> - `AdminMfaController` lives at `backend-rs/src/admin/members.rs` (flat) — the URL stays `/api/admin/members/{id}/mfa` so the security-config URL pattern is unchanged.
 > - `MfaController.regenerate` accepts only TOTP, not recovery codes (rejects `isRecoveryCode=true`) — extra paranoia: don't let one stolen recovery code mint a fresh batch of ten.
-> - `FamilyMemberResponse` was extended with `mfaEnabled: boolean` so the admin Members list can show a "2FA on" badge and gate the Reset 2FA button without an extra round-trip.
 > - Settings UI: `pages/settings/security/` (`SecuritySection`, `MfaEnrollDialog`, `MfaDisableDialog`, `RecoveryCodesDialog`, `RecoveryCodesView`, `SessionsList`) — split out of the design's flat `features/mfa/` proposal because the dialogs are tightly coupled to the settings page layout.
 > - Each opening starts a fresh form. Reopening during the closing animation cannot restore a previous password, enrollment secret or set of recovery codes.
 > - `MfaChallengePage` lives under `<PublicOnly>` (not anonymous-permitted): the user is mid-login (no `access_token`), so `RequireAuth` would loop.
@@ -18,7 +16,7 @@ Picsou stores sensitive financial data (bank balances, holdings, debts) and is e
 1. **TOTP-based 2FA**, opt-in per user, configurable from `/settings/`.
 2. **Remember Me** — a long-lived persistent cookie that keeps the user logged in for 90 days and, when the user explicitly chooses, marks the device as **trusted for 2FA** so subsequent logins from that device skip the TOTP prompt.
 
-Security target: high. Self-hosted with no support team, so the design must be self-recoverable for end users (backup codes) and admin-recoverable for members (admin can wipe a member's 2FA).
+Security target: high. Self-hosted with no support team, so the design must be self-recoverable (backup codes).
 
 ## Goals
 
@@ -47,7 +45,7 @@ AppUser (id, username, password_hash, role, member_id, ...)
   └── 1-1 FamilyMember (display info, sharing settings, scopes domain data)
 ```
 
-2FA is bound to **`AppUser`**, not to `FamilyMember`. An admin who switches to a managed profile (via `?memberId=X`) is still authenticated as the same `AppUser` — the 2FA state is unchanged. Managed (non-login) members have no `AppUser` row, hence no 2FA state.
+2FA is bound to **`AppUser`**, not to `FamilyMember`.
 
 ## How it works
 
@@ -198,7 +196,7 @@ On a **shared family browser**, login cookies from a *previous* user can outlive
 1. **MFA-required branch** — before issuing the `mfa_challenge`, it calls `AuthCookieWriter.clearSessionCookies` (access + refresh + persistent). The caller has proven a password but is **not** authenticated yet; any session cookies present must not bleed through while the second factor is pending or abandoned. A genuinely **trusted device** is detected first (`persistent::is_trusted_device_for`, user-scoped, verifying the secret token's SHA-256 in constant time against `token_hash` or `previous_token_hash` within the rotation grace window — never `series_id` alone) and is exempt — it falls through to a normal session.
 2. **Session-completion without Remember Me** — `SessionIssuer.issue` (shared by password and MFA sign-ins) drops a leftover `persistent_token` whose `series_id` resolves to a **different** `AppUser` (`PersistentSessionService.ownerUserId`, a series-only lookup that never validates the token hash and never grants access). A cookie belonging to the *same* user (a trusted device logging in without re-ticking Remember Me) is left intact so the device stays trusted.
 
-This is the server-side half of the shared-browser fix; the client-side half — resetting the cache + impersonation target when the new identity is written — lives in [multi-account-family.md](./multi-account-family.md#client-state-isolation-across-the-login-boundary).
+This is the server-side half of the shared-browser fix; the client-side half — resetting the cache when the new identity is written — lives in [member-scoping.md](./member-scoping.md#client-state-across-the-login-boundary).
 
 ### Endpoints
 
@@ -234,9 +232,6 @@ GET    /api/auth/sessions                     response: SessionResponse[]   // o
 DELETE /api/auth/sessions/{id}                response: 204                  // revoke own session
 DELETE /api/auth/sessions                     response: 204                  // revoke all of own sessions except current
 
-DELETE /api/admin/members/{memberId}/mfa      admin-only; target.id != admin.id
-                                              response: 204
-                                              side effects: same as user disable on target
 ```
 
 ### Filter chain order
@@ -339,7 +334,7 @@ All UIs are mobile-responsive (per repo convention).
 - `backend-rs/src/setup_auth/mfa.rs`, `UserMfaRecoveryCode.java`, `backend-rs/src/auth/persistent.rs`
 - `UserMfaRepository.java`, `UserMfaRecoveryCodeRepository.java`, `PersistentSessionRepository.java`
 - `backend-rs/src/setup_auth/mfa.rs`, `backend-rs/src/auth/persistent.rs`
-- `backend-rs/src/setup_auth/`, `backend-rs/src/setup_auth/`, `backend-rs/src/admin/members.rs`
+- `backend-rs/src/setup_auth/`, `backend-rs/src/setup_auth/`
 - `PersistentTokenAuthFilter.java`
 - `MfaDtos.java` — all MFA DTOs as nested records (`MfaStatusResponse`, `EnrollInitRequest`, `EnrollInitResponse`, `EnrollVerifyRequest`, `RecoveryCodesResponse`, `MfaVerifyRequest`, `DisableMfaRequest`, `RegenerateCodesRequest`) — plus `SessionResponse.java`
 - `backend-rs/migrations/V28__mfa_and_persistent_sessions.sql`
@@ -362,7 +357,6 @@ All UIs are mobile-responsive (per repo convention).
 **Frontend (modified):**
 - `frontend/src/pages/login/LoginPage.tsx` — add Remember Me checkbox; on `requires2fa=true` redirect to `/login/mfa`.
 - `frontend/src/pages/settings/SettingsPage.tsx` — add Security section.
-- `frontend/src/pages/admin/sections/MembersSection.tsx` — « Désactiver la double authentification » in the member's menu when they have it on (never on oneself), confirmed in a dialog named after them.
 - `App.tsx` / router — add `/login/mfa` route (anonymous-accessible).
 - `frontend/src/i18n/locales/{fr,en,de,es}.json` — all MFA strings (every locale kept in sync).
 
@@ -411,7 +405,6 @@ All UIs are mobile-responsive (per repo convention).
 - **`AuthController.refresh` must fall back to the `PersistentTokenAuthFilter`-set principal, and must honour it over a stale `refresh_token`**: fixed alongside the gotcha above. `refresh` accepts `@AuthenticationPrincipal AppUser` and, whenever no `refresh_token` cookie yields a valid rotation (missing, expired, wrong `tokenVersion`, deactivated user), falls back to that principal instead of an immediate 401 — this is also what lets a `tokenVersion` bump that didn't also revoke persistent sessions (e.g. `AdminRecoveryRunner`) still resolve to a valid session instead of a dead end. The endpoint always (re)mints access/refresh cookies whenever it returns 200 — never a "phantom" 200 with zero `Set-Cookie` — and never calls `clearAuthCookies` in that fallback path, since `PersistentTokenAuthFilter` may have *just* rotated `persistent_token` on the very same response; clearing it there would silently destroy Remember Me for a request that was otherwise fine.
 - **`access_token`/`refresh_token` persistence is derived per request, not just "did rememberMe get ticked at login"**: `SessionIssuer.isPersistentDevice()` checks whether the *current* request carries a `persistent_token` owned by the authenticated user. `change-password` always forces `persistent=false` (it also revokes all persistent sessions in the same call), `change-username` preserves whatever persistence the browser already had, and `refresh`/login derive it from the request each time.
 - **Revoking a device cuts its `refresh_token` chain, not only its `persistent_token`**: the `refresh_token` is an independent 7-day JWT, so on its own a session revoke (`/auth/sessions`) would not stop a device that keeps rotating it. To close that, a Remember-Me `refresh_token` carries the persistent session's `series_id` in a `sid` claim (`JwtUtil.generateRefreshToken(user, seriesId)`, propagated on every persistent mint: login/mfa-verify, the persistent-token filter, `refresh` rotation, `change-username`). `/auth/refresh` then enforces revocation two ways — a front guard on the request's `persistent_token` series, and a check on the refresh_token's own `sid` — both via `PersistentSessionService.isSeriesActive` (false when `revoked_at` is set or past the 90-day cap). The `sid` check is **decisive** (401 + clear, no fall-through to the access-principal re-mint), otherwise a still-valid `access_token` on the same device would re-establish the session. The `access_token` deliberately stays `sid`-free so its validation remains a pure signature/`tokenVersion` check with no per-request session lookup; the cost is that revocation lands within one access-token lifetime (≤15 min), not instantly. Non-"Remember Me" (session-scoped) refresh tokens carry no `sid` and are unaffected.
-- **`persistent_token` and `?memberId=X` are independent**: the persistent token authenticates the `AppUser`; `?memberId=X` is the admin's profile-switch overlay. Don't confuse them.
 - **A no-MFA "Remember Me" cookie survives someone else's login**: `PersistentTokenAuthFilter` only auto-clears a stale `persistent_token` for 2FA-enabled owners, so a no-MFA account's leftover cookie would re-authenticate it under the next person. `AuthController.login` therefore severs lingering session cookies on the MFA-required branch (`clearSessionCookies`) and drops a *foreign* `persistent_token` on no-Remember-Me completion (`ownerUserId` series check); a trusted device's **own** cookie is preserved. See "Cross-identity session bleed at login".
 - **`SECURE_COOKIES=false` on LAN HTTP**: persistent and challenge cookies must inherit the same `Secure` flag handling as access/refresh, otherwise they'll be silently dropped or sent over plaintext (matching existing behavior).
 - **Always log out through `useLogout()`, never the raw store action**: `frontend/src/pages/settings/SettingsPage.tsx` used to call `useAuthStore().logout()` directly, which only clears `sessionStorage` — it never calls `POST /auth/logout`, so the session cookies (and, before the fix above, a `persistent_token`) stay valid server-side. Combined with the session-probe, that meant a "logged out" tab could get silently re-authenticated on the next protected-route mount. `useLogout()` (`frontend/src/features/auth/hooks.ts`) is the only path that revokes the server session (`authApi.logout()`) *and*, only on success, clears local state and the query cache (`resetClientState` → `queryClient.clear()`, which also drops the cached `session-probe` result). If the server call fails, local state is deliberately left untouched — the user stays logged in client-side, matching the still-valid server session, rather than presenting a "logged out" UI that a probe would immediately contradict.
@@ -464,5 +457,4 @@ All UIs are mobile-responsive (per repo convention).
 - Related ADR: `docs/decisions/2026-01-01-single-user-jwt-cookies.md` (extended for MFA)
 - Related ADR: `docs/decisions/2026-03-01-aes-gcm-crypto-secrets.md` (reused for `totp_secret_enc`)
 - Related feature: `docs/features/security-cors-cookies.md` (cookie semantics)
-- Related feature: `docs/features/multi-account-family.md` (admin force-disable on members)
 - ADR: `docs/decisions/2026-04-26-totp-2fa-and-persistent-sessions.md` (active).

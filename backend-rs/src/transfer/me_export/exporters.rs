@@ -271,26 +271,6 @@ const PROPERTY_VALUATIONS: Table = Table {
           FROM property_valuation WHERE member_id = ?1 ORDER BY id",
 };
 
-const SHARED_RESOURCES: Table = Table {
-    name: "shared_resources",
-    columns: &[
-        ("id", Int),
-        ("resource_type", Text),
-        ("resource_id", Int),
-        ("created_at", Instant),
-    ],
-    scope: Scope::Member,
-    sql: "SELECT id, resource_type, resource_id, created_at FROM shared_resource \
-          WHERE owner_member_id = ?1 AND resource_type IN ('ACCOUNT', 'GOAL', 'DEBT', 'WALLET') \
-          ORDER BY CASE resource_type \
-              WHEN 'ACCOUNT' THEN 1 \
-              WHEN 'GOAL' THEN 2 \
-              WHEN 'DEBT' THEN 3 \
-              WHEN 'WALLET' THEN 4 \
-              ELSE 5 \
-          END, id",
-};
-
 const TRANSACTIONS: Table = Table {
     name: "transactions",
     columns: &[
@@ -332,7 +312,7 @@ const WALLET_ADDRESSES: Table = Table {
           FROM wallet_address WHERE member_id = ?1 ORDER BY id",
 };
 
-pub const EXPORTERS: [Exporter; 15] = [
+pub const EXPORTERS: [Exporter; 14] = [
     Exporter::Table(&ACCOUNT_OWNERSHIP),
     Exporter::Table(&ACCOUNTS),
     Exporter::Table(&BALANCE_SNAPSHOTS),
@@ -345,7 +325,6 @@ pub const EXPORTERS: [Exporter; 15] = [
     Exporter::Table(&PEER_LOAN_TERMS),
     Exporter::Profile,
     Exporter::Table(&PROPERTY_VALUATIONS),
-    Exporter::Table(&SHARED_RESOURCES),
     Exporter::Table(&TRANSACTIONS),
     Exporter::Table(&WALLET_ADDRESSES),
 ];

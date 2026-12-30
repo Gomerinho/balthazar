@@ -6,14 +6,12 @@ import { AiActivitySection } from './sections/AiActivitySection'
 import { AiCategorizationSection } from './sections/AiCategorizationSection'
 import { EnableBankingDebugSection } from './sections/EnableBankingDebugSection'
 import { EnableBankingSection } from './sections/EnableBankingSection'
-import { MembersSection } from './sections/MembersSection'
 import { SecuritySection } from './sections/SecuritySection'
 
-export type AdminSettingsSectionId = 'members' | 'integrations' | 'ai' | 'diagnostics'
+export type AdminSettingsSectionId = 'access' | 'integrations' | 'ai' | 'diagnostics'
 
 /**
- * One of Administration's sections of Settings, for an administrator: the members and how they
- * sign in, the bank connector, the AI, then diagnostics. They were the tabs of
+ * One of Administration's sections of Settings, for an administrator: how the site is reached, the bank connector, the AI, then diagnostics. They were the tabs of
  * a page of their own, reached from the account menu only.
  */
 export function AdminSettingsSection({ section }: { section: AdminSettingsSectionId }) {
@@ -26,12 +24,7 @@ export function AdminSettingsSection({ section }: { section: AdminSettingsSectio
 
   return (
     <div className="flex flex-col gap-6">
-      {section === 'members' && (
-        <>
-          <MembersSection />
-          <SecuritySection settings={data.security} />
-        </>
-      )}
+      {section === 'access' && <SecuritySection settings={data.security} />}
       {/* The sync times live in Synchronisation only, beside the sync they set. */}
       {section === 'integrations' && <EnableBankingSection settings={data.enableBanking} />}
       {section === 'ai' && (

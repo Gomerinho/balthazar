@@ -4,7 +4,6 @@
 
 pub mod ai;
 pub mod archive;
-pub mod members;
 pub mod recovery;
 pub mod settings;
 pub mod status;
@@ -138,21 +137,6 @@ impl EnableBankingCallLog {
             .collect()
     }
 
-    /// Removes every buffered call attributed to `member_id` (used when deleting a member).
-    pub fn remove_member(&self, member_id: i64) {
-        let mut buffer = self.0.lock().unwrap_or_else(|e| e.into_inner());
-        let mut removed_chars = 0usize;
-        buffer.entries.retain(|rec| {
-            if rec.member_id == Some(member_id) {
-                removed_chars += body_chars(&rec.entry);
-                false
-            } else {
-                true
-            }
-        });
-        buffer.body_chars = buffer.body_chars.saturating_sub(removed_chars);
-    }
-
     pub fn clear(&self) {
         *self.0.lock().unwrap_or_else(|e| e.into_inner()) = CallBuffer::default();
     }
@@ -162,23 +146,7 @@ async fn eb_call_log(
     State(state): State<AppState>,
     auth: crate::auth::Auth,
 ) -> crate::error::AppResult<axum::Json<Vec<CallEntry>>> {
-    let allowed: std::collections::HashSet<i64> = crate::db::query_scalar::<i64>(
-        crate::db::sql!("SELECT m.id FROM family_member m \
-         WHERE m.id = ?1 \
-            OR ( \
-                m.is_managed = true \
-                AND NOT EXISTS ( \
-                    SELECT 1 FROM app_user u \
-                    WHERE u.member_id = m.id \
-                      AND (u.is_activated = true OR u.role = 'ADMIN' OR trim(u.password_hash) <> '') \
-                ) \
-            )"),
-    )
-    .bind(auth.user.member_id)
-    .fetch_all(&state.db)
-    .await?
-    .into_iter()
-    .collect();
+    let allowed = std::collections::HashSet::from([auth.member_id]);
     Ok(axum::Json(state.admin.eb_calls.entries_allowed(&allowed)))
 }
 
@@ -222,11 +190,7 @@ pub fn register(routes: &mut Routes) {
         .get("/api/admin/ai-calls", ai::calls)
         .get("/api/admin/enablebanking/call-log", eb_call_log)
         .delete("/api/admin/enablebanking/call-log", clear_eb_call_log)
-        .get("/api/admin/instance-status", status::instance_status)
-        .delete(
-            "/api/admin/members/{memberId}/mfa",
-            members::force_disable_mfa,
-        );
+        .get("/api/admin/instance-status", status::instance_status);
 }
 
 /// Startup work of the admin module: the break-glass admin recovery.

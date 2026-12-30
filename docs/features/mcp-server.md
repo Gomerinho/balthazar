@@ -52,10 +52,8 @@ Three security properties are guaranteed structurally (not by per-call checks):
   returns `true` for any non-`/mcp` path, so a `psk_` token presented to `/api/**` is never even
   validated → 401. A key therefore cannot bypass the curated surface by calling excluded REST
   endpoints directly (e.g. bank-auth).
-- **B — No impersonation for keys.** The principal is the owning `AppUser` (so `UserContext` works
-  unchanged), but the `Authentication` is a distinct `AccessKeyAuthentication`;
-  `UserContext.getMemberIdOverride()` short-circuits to `null` for that type, so the admin
-  `?memberId=` override can never apply to a key — even an admin-owned one.
+- **B — A key reads its owner's data only.** The principal is the owning `AppUser`, and `Auth` always
+  gives that user's own member.
 - **C — Keys never carry `ROLE_ADMIN`.** Authorities are scope strings only → `/api/admin/**` and
   any `isAdmin()`-gated logic stay unreachable.
 
@@ -73,7 +71,6 @@ from an automation with a `transactions:write` key. See [Transaction hook](./tra
 - `AccessKeyAuthFilter.java` — validates the Bearer key for `/mcp/**` only; per-key Bucket4j throttle (429).
 - `SecurityConfig.java` — registers the filter (4th, anchored to `UsernamePasswordAuthenticationFilter`) and `requestMatchers("/mcp/**").authenticated()`.
 - `McpSecurityContextPropagationConfig.java` + `SecurityContextThreadLocalAccessor.java` — carry the authenticated `SecurityContext` from the servlet thread to Spring AI's reactive tool-execution thread (see Gotchas: scope enforcement across the thread hop).
-- `UserContext.java` — Property B guard at the top of `getMemberIdOverride()`.
 - `AccessKey.java` + `AccessKeyRepository.java` + `backend-rs/migrations/V37__access_keys.sql`.
 
 **Backend — MCP surface**
@@ -136,7 +133,7 @@ AI app / MCP client ──HTTP  GET /mcp (SSE)  +  POST /mcp/message──▶ Sp
    ▼                                       propagated there (McpSecurityContextPropagationConfig)
  @Tool method  ──@RequiresScope──▶ ScopeEnforcementAspect (throws MissingScopeException if absent)
    ▼
- userContext.currentMemberId()  ← AccessKeyAuthentication ⇒ override refused (Property B)
+ userContext.currentMemberId()  ← always the key owner's member (Property B)
    ▼
  existing service (findByIdAndMemberId(...)) → member-isolated data
 ```
@@ -175,7 +172,6 @@ by `delete_account`.
 | `transactions:read` | `list_account_transactions` |
 | `goals:read` | `list_goals`, `get_goal`, `get_goal_monthly_entries` |
 | `dashboard:read` | `get_dashboard`, `get_net_worth_history`, `get_profit_and_loss` |
-| `family:read` | `get_family_dashboard` |
 | `analysis:read` | `get_allocation`, `get_wealth_pyramid`, `get_portfolio_diversification`, `get_wealth_projection`, `get_allocation_targets`, `get_essential_expense_estimate`, `get_savings_suggestions`, `get_real_estate_summary` |
 | `sync:read` | `get_sync_status` |
 | `prices:read` | `get_price`, `get_security_insight` |
@@ -384,10 +380,6 @@ sessions/credentials as the documented side effect of deleting a connection's la
   `ping` to every open session; the client answers it on `/mcp/message` with its access key. Keep the
   interval well under 300 s. The proxies were ruled out: curl holds the stream for 7 min through a
   reverse proxy and directly against the backend.
-- **Property B lives in `UserContext`, not the filter.** The guard is the first statement in
-  `getMemberIdOverride()`: if the current `Authentication` is an `AccessKeyAuthentication`, return
-  `null` *before* `isAdmin()` can open the `?memberId=` override. Removing it would let an
-  admin-owned key impersonate another member via a query param.
 - **Scope enforcement is authority-based, not type-based** (`ScopeEnforcementAspect`). A cookie
   principal carries only `ROLE_*`, never a scope, so even if a tool were somehow reached over a
   cookie it would fail the scope check — defense in depth on top of Property A. This needs
@@ -456,4 +448,4 @@ verified by driving the same exchange against the public origin.
 ## Links
 
 - ADR: [Access-key auth + embedded MCP server](../decisions/2026-06-05-access-key-auth-and-embedded-mcp.md), [Dual-transport MCP (`AUTO`) by default](../decisions/2026-12-02-mcp-auto-dual-transport.md), [Transaction hook under `/mcp`](../decisions/2026-12-03-transaction-hook-under-mcp.md)
-- Related: [Multi-account family system](./multi-account-family.md), [2FA (TOTP) and Remember Me](./mfa-and-remember-me.md), [CORS & cookie security](./security-cors-cookies.md)
+- Related: [Member scoping](./member-scoping.md), [2FA (TOTP) and Remember Me](./mfa-and-remember-me.md), [CORS & cookie security](./security-cors-cookies.md)

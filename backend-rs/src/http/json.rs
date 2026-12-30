@@ -218,15 +218,6 @@ impl Errors {
         self
     }
 
-    /// @AssertTrue
-    pub fn assert_true(&mut self, field: &str, value: bool) -> &mut Self {
-        if !value {
-            let message = self.default_message("must be true", "doit être vrai");
-            self.add(field, message);
-        }
-        self
-    }
-
     pub fn into_result(self) -> Result<(), AppError> {
         if self.errors.is_empty() {
             Ok(())

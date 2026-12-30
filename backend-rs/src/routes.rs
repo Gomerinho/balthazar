@@ -23,7 +23,6 @@ pub fn all() -> Routes {
     crate::identity::register(&mut routes);
     crate::admin::register(&mut routes);
     crate::accounts::register(&mut routes);
-    crate::family::register(&mut routes);
     crate::budget::register(&mut routes);
     crate::wealth::register(&mut routes);
     crate::market::register(&mut routes);

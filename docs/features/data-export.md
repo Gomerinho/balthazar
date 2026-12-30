@@ -7,7 +7,7 @@
 
 Picsou stores personal financial data: bank balances, holdings, transactions, savings goals, debts, on-chain wallet addresses, etc. To be GDPR-compliant (Art. 15 right of access, Art. 20 right to data portability), each user must be able to export *all data tied to their account* in a structured, commonly used, machine-readable format.
 
-The export is **self-only**: a user exports their own data plus resources shared with them via `SharedResource`. It does not export data of other family members (admin-wide backups are out of scope).
+The export is **self-only**: a user exports their own data, never another member's (instance-wide backups are another feature).
 
 ## Goals
 
@@ -67,7 +67,7 @@ DataExportService.streamExport(user, options, OutputStream out)
    │     ProfileExporter, FamilyMembersExporter,
    │     AccountsExporter, HoldingsExporter, TransactionsExporter,
    │     GoalsExporter (with contributors / manual contribs / month overrides),
-   │     DebtsExporter, WalletAddressesExporter, LinkedIdentitiesExporter, SharedResourcesExporter,
+   │     DebtsExporter, WalletAddressesExporter, LinkedIdentitiesExporter,
    │     BankConnectionsMetadataExporter,
    │     BalanceSnapshotsExporter      (gated by options.includeBalanceSnapshots)
    ├─ writes data.json (hierarchical, assembled from all exporters)
@@ -113,7 +113,6 @@ Pretty-printed (2-space indent), camelCase, ISO-8601 UTC timestamps, decimal str
   ],
   "debts":            [ /* Debt */ ],
   "walletAddresses":  [ /* WalletAddress */ ],
-  "sharedResources":  [ /* SharedResource */ ],
   "bankConnections":  [ { "provider": "BoursoBank", "connectedAt": "...", "lastSyncAt": "...", "status": "ACTIVE" } ]
 }
 ```
@@ -125,7 +124,7 @@ RFC 4180: UTF-8 (no BOM), comma-separated, CRLF line endings, fields containing 
 | File                           | Source entity                          | Notable columns                                        |
 | ------------------------------ | -------------------------------------- | ------------------------------------------------------ |
 | `profile.csv`                  | `AppUser` (single row)                 | id, username, displayName, role, createdAt             |
-| `family_members.csv`           | `FamilyMember`                         | id, displayName, role, sharingLevel, ...               |
+| `family_members.csv`           | `FamilyMember`                         | id, displayName, role, ...                             |
 | `accounts.csv`                 | `Account` (+ flattened RE / loan)      | id, name, type, balance, currency, ownerMemberId, ...  |
 | `account_holdings.csv`         | `AccountHolding`                       | id, **accountId**, ticker, isin, quantity, costBasis, currency |
 | `transactions.csv`             | `Transaction`                          | id, **accountId**, date, amount, currency, type, description, category |
@@ -138,7 +137,6 @@ RFC 4180: UTF-8 (no BOM), comma-separated, CRLF line endings, fields containing 
 | `peer_loan_terms.csv`          | `PeerLoanTerms`                        | id, **accountId**, **counterpartyId**, principal, rate, plan |
 | `peer_loan_repayments.csv`     | `PeerLoanRepayment`                    | id, **accountId**, paidOn, amount, kind, cashLegOwned  |
 | `wallet_addresses.csv`         | `WalletAddress`                        | id, chain, address, label                              |
-| `shared_resources.csv`         | `SharedResource`                       | id, resourceType, resourceId, sharedWithMemberId       |
 | `bank_connections.csv`         | aggregator (Bourso / TR / Finary / EB) | provider, connectedAt, lastSyncAt, status              |
 | `balance_snapshots.csv`        | `BalanceSnapshot` (only if toggle on)  | date, **accountId**, balance, currency                 |
 
@@ -160,9 +158,9 @@ Never serialized in any form:
 
 `bank_connections.csv` shows only the *fact* that a provider was connected, with timestamps and status — never the secrets backing the connection.
 
-## Multi-account family edge case
+## One member only
 
-The export scope is **the data tied to the AppUser making the call**. If an admin is currently "managing" another member via `?memberId=X`, the export endpoint **ignores** that managed-profile context and always exports the AppUser's own perimeter (their `FamilyMember`, accounts they own, goals/debts/etc. they own, plus `SharedResource` rows where they are the recipient). This prevents a "switch profile then export" detour that would violate the self-only scope.
+The export is **the data tied to the AppUser making the call**: `?memberId=` has no effect on it or anywhere else.
 
 ## Key files
 
@@ -172,7 +170,7 @@ Backend:
 - `backend-rs/src/transfer/me_export/` — orchestrator: opens ZIP, drives all exporters
 - `backend-rs/src/transfer/me_export/reauth.rs` — verifies the password, or the TOTP code when 2FA is on; the archive export uses it too
 - `EntityExporter.java` — interface: `void writeJson(JsonGenerator g)` + `void writeCsv(Writer w)` + `String csvFileName()` + `String jsonKey()`
-- `backend-rs/src/transfer/me_export/exporters.rs` — one exporter per entity root: profile, accounts, holdings, transactions, goals, debts, wallet addresses, shared resources, bank connections, balance snapshots, peer counterparties, peer loan terms, peer loan repayments (family members are folded into the profile exporter)
+- `backend-rs/src/transfer/me_export/exporters.rs` — one exporter per entity root: profile, accounts, holdings, transactions, goals, debts, wallet addresses, bank connections, balance snapshots, peer counterparties, peer loan terms, peer loan repayments (family members are folded into the profile exporter)
 - `ExportRequest.java` — record `(ReAuthDto reAuth, boolean includeBalanceSnapshots)`
 - `ReAuthDto.java` — record `(String password, String totpCode)` (XOR depending on user)
 - `backend-rs/src/http/rate_limit.rs` — extend with the export bucket (5/h per userId)
@@ -203,8 +201,6 @@ Frontend:
 - **Client disconnect mid-stream** must be caught (`ClientAbortException`) and not propagated as an error — log debug, close the `ZipOutputStream` quietly.
 - **No `BeanSerializer` shortcut.** Do **not** serialize `AppUser` directly with Jackson — that risks leaking `passwordHash` or future secret fields. Each exporter explicitly enumerates the fields it writes.
 - **Currency separation.** Money is always written as `(decimal-string, currency-code)` — never as a localized string like `"1 234,56 €"` and never as a `Double`.
-- **`SharedResource` direction.** Only export rows where the AppUser's member is the **recipient** (data shared *with* me); rows where they share *outwards* are also relevant since they describe how my data is shared — both directions are exported, but always anchored on "my member id" so we never include third-party data we shouldn't.
-- **Managed-profile detour.** The export endpoint ignores any `?memberId=` query/cookie context — always anchors on the authenticated `AppUser`.
 - **`BalanceSnapshotsExporter` streams per account.** `writeCsv`/`writeJson` each iterate the member's accounts and, per account, query `balanceSnapshotRepository.findByAccountIdOrderByDateAsc` — instead of collecting the member's *entire* snapshot history into one list before writing anything. This is the table the class's own Javadoc calls out as able to "dwarf the rest of the archive" (years × many accounts), so heap must stay bounded to one account's history at a time rather than growing with total history size. Cost: each of the 2 passes (CSV, JSON) re-runs the same per-account queries — 2 passes total, unchanged from before. Accepted: the goal is bounded heap, not minimal query count. Row order (account insertion order, then date within account) is unchanged.
 
 ## Tests
@@ -235,4 +231,4 @@ Frontend:
 
 - Related: [`docs/features/encryption-at-rest.md`](./encryption-at-rest.md) — the data we exclude is what `encryption-at-rest` protects.
 - Related: [`docs/features/mfa-and-remember-me.md`](./mfa-and-remember-me.md) — re-auth pattern reused.
-- Related: [`docs/features/multi-account-family.md`](./multi-account-family.md) — sharing model that defines the self-only scope.
+- Related: [`docs/features/member-scoping.md`](./member-scoping.md) — the member filter that defines the self-only scope.

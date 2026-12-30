@@ -164,7 +164,6 @@ export interface AccountsInstitutionResponse {
 
 export interface ActivationRequest {
   password?: string | null
-  acknowledgedWarning?: boolean
 }
 
 export type ActivityType = 'AUTO_CONFIRMED' | 'PRICE_CHANGE'
@@ -922,12 +921,6 @@ export interface ConsentInfoResponse {
   state?: string
 }
 
-/** ContributionInfo and ContributionBreakdownResponse: the same two fields. */
-export interface ContributionInfo {
-  memberName: string
-  amount: number
-}
-
 /** One holding's share of one slice — why "France" is 8.4 %. */
 export interface Contributor {
   /** Null on the folded tail of small contributors, rendered as "and N others". */
@@ -1180,12 +1173,6 @@ export interface DiscoveredRevolutAccount {
   transactionCount: number
 }
 
-/**
- * The body of PUT /members/{id}, a Map<String, String>: Jackson turns a scalar into its text
- * and refuses an object or an array.
- */
-export type DisplayNameBody = Record<string, unknown>
-
 export interface DisplayOrderRequest {
   accountIds?: (number | null)[] | null
 }
@@ -1355,28 +1342,6 @@ export interface FailedValuation {
   mode: ValuationMode
   appliedToBalance: boolean
   adjustments: unknown[]
-}
-
-export interface FamilyDashboardResponse {
-  sharedAccounts: SharedAccountInfo[]
-  sharedGoals: SharedGoalInfo[]
-  totalSharedNetWorth: number
-}
-
-export interface FamilyMemberRequest {
-  displayName?: string | null
-  avatarColor?: string | null
-}
-
-export interface FamilyMemberResponse {
-  id: number
-  displayName: string
-  avatarColor: string
-  managed: boolean
-  hasLogin: boolean
-  activated: boolean
-  loginName?: string
-  mfaEnabled: boolean
 }
 
 export interface FinaryAccountContractResponse {
@@ -3171,39 +3136,6 @@ export interface SetupStatusResponse {
 export interface ShareRequest {
   memberId?: number | null
   sharePercent?: number | null
-}
-
-export interface SharedAccountInfo {
-  id: number
-  ownerName: string
-  name: string
-  type: string
-  currency: string
-  balance: number
-  balanceEur: number
-}
-
-export interface SharedGoalInfo {
-  id: number
-  ownerName: string
-  name: string
-  targetAmount?: number
-  currentTotal: number
-  contributions: ContributionInfo[]
-}
-
-export type SharingLevel = 'ALL' | 'NONE' | 'MANUAL'
-
-export interface SharingSettingsRequest {
-  resourceType?: string | null
-  sharingLevel?: SharingLevel | null
-  sharedResourceIds?: (number | null)[] | null
-}
-
-export interface SharingSettingsResponse {
-  resourceType: string
-  sharingLevel: SharingLevel
-  sharedResourceIds: number[]
 }
 
 /**

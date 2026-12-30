@@ -14,7 +14,6 @@ mod crypto;
 mod db;
 mod env;
 mod error;
-mod family;
 mod http;
 mod identity;
 mod jobs;

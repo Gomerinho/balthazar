@@ -21,7 +21,7 @@ const sameList = (a: string[], b: string[]) =>
   a.length === b.length && a.every((item, i) => item === b[i])
 
 /**
- * Administration → Members and access, "Site access": the addresses Picsou answers a signed-in
+ * Administration, "Site access": the addresses Picsou answers a signed-in
  * browser from (CORS origins), and whether the session cookie is kept to HTTPS. One save for
  * both; the server's own list, from its environment, is behind "Advanced".
  */

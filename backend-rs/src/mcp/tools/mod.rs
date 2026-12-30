@@ -122,11 +122,9 @@ pub async fn call(state: &AppState, auth: &Auth, name: &str, args: Value) -> Too
         | "delete_goal"
         | "set_goal_month_contribution" => goals::call(state, auth, name, &obj).await,
 
-        "get_dashboard"
-        | "get_net_worth_history"
-        | "get_profit_and_loss"
-        | "get_family_dashboard"
-        | "get_price" => insights::call(state, auth, name, &obj).await,
+        "get_dashboard" | "get_net_worth_history" | "get_profit_and_loss" | "get_price" => {
+            insights::call(state, auth, name, &obj).await
+        }
 
         "trigger_full_sync"
         | "trigger_bank_sync"

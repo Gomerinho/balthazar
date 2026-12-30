@@ -13,7 +13,6 @@ export const ALL_SCOPES = [
   'goals:read',
   'dashboard:read',
   'prices:read',
-  'family:read',
   'sync:read',
   'analysis:read',
   'budget:categories-read',
@@ -37,6 +36,9 @@ export const ALL_SCOPES = [
 ] as const
 
 export type Scope = (typeof ALL_SCOPES)[number]
+
+/** Scopes removed since a key or an app was given them: they open nothing and are not shown. */
+export const RETIRED_SCOPES: ReadonlySet<string> = new Set(['family:read'])
 
 export type ScopeGroup = 'read' | 'write'
 

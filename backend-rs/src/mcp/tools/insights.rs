@@ -1,4 +1,4 @@
-//! InsightTools (5 tools): net-worth dashboard, net-worth history, PnL, family dashboard, price.
+//! InsightTools (4 tools): net-worth dashboard, net-worth history, PnL, price.
 
 use std::collections::HashSet;
 
@@ -10,7 +10,7 @@ use crate::auth::Auth;
 use crate::error::{AppError, AppResult};
 use crate::mcp::tools::{
     ToolSpec, opt_date, opt_i32, opt_i64_vec, opt_str, prop_date, prop_int, prop_int_array,
-    prop_str, req_str, schema_empty, schema_obj, to_json_text,
+    prop_str, req_str, schema_obj, to_json_text,
 };
 
 const DEFAULT_HISTORY_MONTHS: i32 = 12;
@@ -64,12 +64,6 @@ pub fn specs() -> Vec<ToolSpec> {
                     false,
                 ),
             ]),
-        },
-        ToolSpec {
-            name: "get_family_dashboard",
-            description: "Get the shared family dashboard visible to the authenticated member: aggregated net worth across members who share with them. Only data the member is permitted to see is returned.",
-            scope: "family:read",
-            input_schema: schema_empty(),
         },
         ToolSpec {
             name: "get_price",
@@ -159,11 +153,6 @@ pub async fn call(
             )
             .await?;
             to_json_text(&pnl)
-        }
-        "get_family_dashboard" => {
-            let axum::Json(dash) =
-                crate::family::view::dashboard(State(state.clone()), auth.clone()).await?;
-            to_json_text(&dash)
         }
         "get_price" => {
             let ticker = req_str(args, "ticker")?;

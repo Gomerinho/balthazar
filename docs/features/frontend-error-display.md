@@ -135,10 +135,6 @@ Used by:
   `extractErrorMessage(error)`.
 - `frontend/src/pages/admin/sections/{Security,EnableBanking}Section.tsx` — TanStack
   Query mutation `error` rendered through the helper.
-- `frontend/src/pages/admin/sections/MembersSection.tsx` — member-delete failure shown
-  **inside** `ConfirmDialog` via `formatApiError(deleteMember.error, t)`.
-- `frontend/src/pages/settings/FamilySettingsPage.tsx` — a refused sharing save in a
-  notification, `formatApiError` as its description, the server's value refetched.
 - `frontend/src/pages/settings/security/{ExportDataDialog,RecoveryCodesDialog,MfaEnrollDialog}.tsx`
   — replaced raw `err.message` / `` `${status} — …` `` displays with
   `formatApiError(err, t)` (keeping their existing 401/429-specific branches).

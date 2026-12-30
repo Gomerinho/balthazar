@@ -9,7 +9,7 @@ import { Spinner } from '@astryxdesign/core/Spinner'
 import { Text } from '@astryxdesign/core/Text'
 import { formatApiError } from '@/lib/errors'
 import { useConsentInfo } from '@/features/oauthConsent/hooks'
-import { ALL_SCOPES, scopeGroup, scopeI18nKey } from '@/features/accessKeys/scopes'
+import { ALL_SCOPES, RETIRED_SCOPES, scopeGroup, scopeI18nKey } from '@/features/accessKeys/scopes'
 import { PublicCard, PublicPage } from '@/components/shared/PublicPage'
 
 // Astryx centres a checkbox on its label and hint together; a hint over two lines would leave the
@@ -125,7 +125,7 @@ export function ConsentPage() {
     formRef.current?.requestSubmit()
   }
 
-  const requestedScopes = data?.requestedScopes ?? []
+  const requestedScopes = (data?.requestedScopes ?? []).filter((s) => !RETIRED_SCOPES.has(s))
   // scopeGroup only knows Picsou's scopes and files anything else as a write. A standard scope
   // such as openid only asks who the member is, so it gets a group of its own.
   const picsouScopes = new Set<string>(ALL_SCOPES)

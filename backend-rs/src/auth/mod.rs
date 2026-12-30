@@ -15,7 +15,6 @@ use axum::http::request::Parts;
 use axum::response::{IntoResponse, Response};
 use http::StatusCode;
 
-use crate::AppState;
 use crate::error::{AppError, raw};
 pub use users::{AppUser, Role};
 
@@ -27,7 +26,7 @@ pub const MCP_AUDIENCE: &str = "picsou-mcp";
 pub enum AuthMethod {
     /// A web or native-app session: access JWT (cookie or Bearer) or a remember-me token.
     Session,
-    /// A personal access key (psk_), limited to its scopes, never impersonating.
+    /// A personal access key (psk_), limited to its scopes, limited to its owner.
     AccessKey { key_id: i64, scopes: Vec<String> },
     /// An OAuth2 token for the MCP surface, limited to its scopes.
     OAuthToken { scopes: Vec<String> },
@@ -59,20 +58,11 @@ impl Principal {
 pub struct Auth {
     pub user: AppUser,
     pub method: AuthMethod,
-    /// The member the request acts for: the user's own, or the managed profile an admin selected
-    /// with ?memberId= (UserContext.currentMemberId).
+    /// The member whose data the request reads and writes: always the signed-in user's own.
     pub member_id: i64,
 }
 
 impl Auth {
-    pub fn role(&self) -> Option<Role> {
-        matches!(self.method, AuthMethod::Session).then_some(self.user.role)
-    }
-
-    pub fn is_admin(&self) -> bool {
-        self.role() == Some(Role::Admin)
-    }
-
     pub fn has_scope(&self, scope: &str) -> bool {
         match &self.method {
             AuthMethod::Session => false,
@@ -81,56 +71,6 @@ impl Auth {
             }
         }
     }
-
-    /// The member override an admin asked for, applied only to managed (not yet activated)
-    /// members; a scoped credential never impersonates.
-    async fn effective_member(
-        state: &AppState,
-        principal: &Principal,
-        query: Option<&str>,
-    ) -> Result<i64, AppError> {
-        let own = principal.user.member_id;
-        if principal.role() != Some(Role::Admin) {
-            return Ok(own);
-        }
-        let Some(param) = query.and_then(member_id_param) else {
-            return Ok(own);
-        };
-        let Ok(requested) = param.parse::<i64>() else {
-            return Ok(own);
-        };
-        if requested == own {
-            return Ok(requested);
-        }
-        let independent = users::find_by_member_id(&state.db, requested)
-            .await?
-            .as_ref()
-            .is_some_and(is_independent_user);
-        if independent {
-            return Err(AppError::status(
-                StatusCode::FORBIDDEN,
-                "Cannot access an independent member's data",
-            ));
-        }
-        Ok(requested)
-    }
-}
-
-/// True when a user row represents an independent account that an admin may never impersonate via
-/// `?memberId=`: any activated user, any administrator (even while deactivated during
-/// `ADMIN_RECOVERY_ENABLED=true`), any user with a password hash set, or any non-managed profile.
-pub(crate) fn is_independent_user(user: &AppUser) -> bool {
-    user.activated
-        || user.role == Role::Admin
-        || !user.password_hash.trim().is_empty()
-        || !user.managed
-}
-
-fn member_id_param(query: &str) -> Option<String> {
-    url::form_urlencoded::parse(query.as_bytes())
-        .find(|(k, _)| k == "memberId")
-        .map(|(_, v)| v.into_owned())
-        .filter(|v| !v.trim().is_empty())
 }
 
 pub struct Unauthenticated;
@@ -141,58 +81,33 @@ impl IntoResponse for Unauthenticated {
     }
 }
 
-pub enum AuthRejection {
-    Unauthenticated,
-    Error(AppError),
-}
-
-impl IntoResponse for AuthRejection {
-    fn into_response(self) -> Response {
-        match self {
-            Self::Unauthenticated => Unauthenticated.into_response(),
-            Self::Error(e) => e.into_response(),
+impl Auth {
+    fn of(principal: Principal) -> Self {
+        Self {
+            member_id: principal.user.member_id,
+            user: principal.user,
+            method: principal.method,
         }
     }
 }
 
-impl FromRequestParts<AppState> for Auth {
-    type Rejection = AuthRejection;
+impl<S: Send + Sync> FromRequestParts<S> for Auth {
+    type Rejection = Unauthenticated;
 
-    async fn from_request_parts(
-        parts: &mut Parts,
-        state: &AppState,
-    ) -> Result<Self, Self::Rejection> {
-        let principal = parts
+    async fn from_request_parts(parts: &mut Parts, _: &S) -> Result<Self, Self::Rejection> {
+        parts
             .extensions
             .get::<Principal>()
             .cloned()
-            .ok_or(AuthRejection::Unauthenticated)?;
-        let member_id = Self::effective_member(state, &principal, parts.uri.query())
-            .await
-            .map_err(AuthRejection::Error)?;
-        Ok(Self {
-            user: principal.user,
-            method: principal.method,
-            member_id,
-        })
+            .map(Self::of)
+            .ok_or(Unauthenticated)
     }
 }
 
-impl OptionalFromRequestParts<AppState> for Auth {
+impl<S: Send + Sync> OptionalFromRequestParts<S> for Auth {
     type Rejection = AppError;
 
-    async fn from_request_parts(
-        parts: &mut Parts,
-        state: &AppState,
-    ) -> Result<Option<Self>, Self::Rejection> {
-        let Some(principal) = parts.extensions.get::<Principal>().cloned() else {
-            return Ok(None);
-        };
-        let member_id = Self::effective_member(state, &principal, parts.uri.query()).await?;
-        Ok(Some(Self {
-            user: principal.user,
-            method: principal.method,
-            member_id,
-        }))
+    async fn from_request_parts(parts: &mut Parts, _: &S) -> Result<Option<Self>, Self::Rejection> {
+        Ok(parts.extensions.get::<Principal>().cloned().map(Self::of))
     }
 }

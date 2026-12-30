@@ -38,8 +38,7 @@ impl Validate for ExportRequest {
     fn validate(&self, _: &mut Errors) {}
 }
 
-/// The account whose data is exported: always the signed-in user's own, never the managed
-/// profile an admin selected with ?memberId=.
+/// The account whose data is exported: the signed-in user's own.
 #[derive(Debug, Clone)]
 pub(crate) struct Exporting {
     pub user_id: i64,

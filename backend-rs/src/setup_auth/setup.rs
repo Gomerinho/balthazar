@@ -258,10 +258,7 @@ pub(crate) async fn seed_admin_on(
         ));
     }
     if users::count(&mut *tx).await? > 0 {
-        return Err(AppError::Internal(
-            "An account already exists; additional members are created from the Family admin UI."
-                .into(),
-        ));
+        return Err(AppError::Internal("An account already exists.".into()));
     }
     let claimed = crate::db::query(
         crate::db::sql!("UPDATE app_setting SET value = 'IN_PROGRESS' WHERE setting_key = ?1 AND value = 'PENDING_ADMIN'"),

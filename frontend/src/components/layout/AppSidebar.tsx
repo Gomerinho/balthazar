@@ -1,30 +1,23 @@
-import { useEffect, useMemo, type ComponentType, type SVGProps } from 'react'
+import { type ComponentType, type SVGProps } from 'react'
 import { Link, useLocation } from 'react-router'
 import { useTranslation } from 'react-i18next'
-import { useQueryClient } from '@tanstack/react-query'
 import { Avatar } from '@astryxdesign/core/Avatar'
 import {
   DropdownMenu,
   DropdownMenuDivider,
   DropdownMenuItem,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
 } from '@astryxdesign/core/DropdownMenu'
 import { Icon } from '@astryxdesign/core/Icon'
 import { SideNav, SideNavItem, SideNavSection } from '@astryxdesign/core/SideNav'
 import { CaretUpDown, Shield, SignOut, UserCircle } from '@phosphor-icons/react'
 import type { Icon as PhosphorIcon } from '@phosphor-icons/react'
-import { readAsNewProfile } from '@/features/family/profile-switch'
-import { useFamilyMembers } from '@/features/family/hooks'
-import { selectSwitchableMembers } from '@/features/family/members'
 import { useLogout } from '@/features/auth/hooks'
 import { useAuthStore } from '@/stores/auth-store'
 import { useAppStore } from '@/stores/app-store'
-import { useProfileStore } from '@/stores/profile-store'
 import { ChristmasTree } from '@/components/christmas/ChristmasTree'
 import { BalthazarWordmark } from '@/components/shared/BalthazarWordmark'
 import { settingsPath } from '@/pages/settings/settings-paths'
-import { HOUSEHOLD_NAV_ITEMS, NAV_ITEMS, isNavActive, type NavEntry } from './sidebar-nav-items'
+import { SECONDARY_NAV_ITEMS, NAV_ITEMS, isNavActive, type NavEntry } from './sidebar-nav-items'
 import { PrivacyToggle } from './PrivacyToggle'
 
 // Phosphor draws a filled variant of each glyph, which marks the current page. Astryx's Icon
@@ -55,70 +48,16 @@ function NavRows({ items }: { items: readonly NavEntry[] }) {
   ))
 }
 
-/**
- * The account row: who is signed in, or which family profile an admin is looking at, and the
- * actions that belong to the session rather than to a page (profile, administration, sign out).
- * The connections moved into Accounts, which they are about.
- * The switcher stays visible for admins so a managed-profile override can never stay hidden.
- */
+/** The account row: who is signed in, and the actions that belong to the session. */
 function AccountMenu() {
   const { t } = useTranslation()
-  const queryClient = useQueryClient()
   const user = useAuthStore((s) => s.user)
   const profilePhotos = useAppStore((s) => s.profilePhotos)
-  const activeMemberId = useProfileStore((s) => s.activeMemberId)
-  const setActiveMember = useProfileStore((s) => s.setActiveMember)
   const logoutMutation = useLogout()
 
-  // `/family/members` is admin-only: a member would be sent to the 403 page. The published demo
-  // keeps the switcher closed; the everything-on demo opens it on its managed profile.
-  const canSwitchProfile = user?.role === 'ADMIN'
   const showAdmin = user?.role === 'ADMIN'
-  const { data: familyMembers, isSuccess: familyMembersLoaded } = useFamilyMembers({
-    enabled: canSwitchProfile,
-  })
-  const switchableMembers = useMemo(
-    () => selectSwitchableMembers(familyMembers ?? []),
-    [familyMembers],
-  )
-  const activeMember = switchableMembers.find((member) => member.id === activeMemberId)
-
-  const ownName = user?.displayName ?? ''
-  const activeName =
-    activeMember?.displayName ?? (activeMemberId ? t('nav.unknownProfile') : ownName)
-  const activeDescription = activeMemberId
-    ? t('nav.managedProfile')
-    : user?.role === 'ADMIN'
-      ? t('family.settings.memberAdmin')
-      : t('nav.account')
-  const ownPhoto = profilePhotos[user?.memberId != null ? String(user.memberId) : 'self']
-  const activePhoto = activeMemberId != null ? profilePhotos[String(activeMemberId)] : ownPhoto
-
-  // A profile that was deleted, or that got its own login, can no longer be impersonated.
-  useEffect(() => {
-    if (!canSwitchProfile || !familyMembersLoaded || activeMemberId == null) return
-    if (!switchableMembers.some((member) => member.id === activeMemberId)) {
-      setActiveMember(null)
-      readAsNewProfile(queryClient)
-    }
-  }, [
-    canSwitchProfile,
-    familyMembersLoaded,
-    activeMemberId,
-    switchableMembers,
-    setActiveMember,
-    queryClient,
-  ])
-
-  function switchProfile(value: string) {
-    const nextMemberId = value === 'own' ? null : Number(value.replace('member-', ''))
-    if (nextMemberId !== null && !Number.isFinite(nextMemberId)) return
-    if (nextMemberId === activeMemberId) return
-    setActiveMember(nextMemberId)
-    readAsNewProfile(queryClient)
-  }
-
-  const showSwitcher = canSwitchProfile && (switchableMembers.length > 0 || activeMemberId != null)
+  const name = user?.displayName ?? ''
+  const photo = profilePhotos[user?.memberId != null ? String(user.memberId) : 'self']
 
   return (
     <DropdownMenu
@@ -131,36 +70,15 @@ function AccountMenu() {
           aria-label={t('nav.account')}
           className="flex min-h-11 min-w-0 flex-1 items-center gap-2.5 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-muted"
         >
-          <Avatar name={activeName} src={activePhoto} size={32} shape="rounded" tooltip={false} />
+          <Avatar name={name} src={photo} size={32} shape="rounded" tooltip={false} />
           <span className="flex min-w-0 flex-1 flex-col">
-            <span className="truncate text-sm font-semibold">{activeName}</span>
-            <span className="truncate text-xs text-muted-foreground">{activeDescription}</span>
+            <span className="truncate text-sm font-semibold">{name}</span>
+            <span className="truncate text-xs text-muted-foreground">{t('nav.account')}</span>
           </span>
           <CaretUpDown className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
         </button>
       )}
     >
-      {showSwitcher && (
-        <>
-          <DropdownMenuRadioGroup
-            label={t('nav.switchProfile')}
-            value={activeMemberId == null ? 'own' : `member-${activeMemberId}`}
-            onChange={switchProfile}
-          >
-            <DropdownMenuRadioItem value="own" label={ownName} description={t('nav.account')} />
-            {switchableMembers.map((member) => (
-              <DropdownMenuRadioItem
-                key={member.id}
-                value={`member-${member.id}`}
-                label={member.displayName}
-                description={t('nav.managedProfile')}
-              />
-            ))}
-          </DropdownMenuRadioGroup>
-          <DropdownMenuDivider />
-        </>
-      )}
-      {/* Always there: a member has no profile to switch or instance to administer. */}
       <DropdownMenuItem
         label={t('settings.tabs.profile')}
         icon={<Icon icon={UserCircle} />}
@@ -170,7 +88,7 @@ function AccountMenu() {
         <DropdownMenuItem
           label={t('nav.admin')}
           icon={<Icon icon={Shield} />}
-          href={settingsPath('members')}
+          href={settingsPath('access')}
         />
       )}
       <DropdownMenuDivider />
@@ -185,7 +103,7 @@ function AccountMenu() {
 }
 
 /**
- * The menu: the app's destinations, then the household group (family, settings). On a phone,
+ * The menu: the app's destinations, then Settings. On a phone,
  * AppShell moves this same component into the drawer that the tab bar's More button opens.
  * The sync state is not repeated here: the sync button carries it, and a failure is reported
  * where it can be fixed.
@@ -222,8 +140,8 @@ export function AppSidebar() {
       <SideNavSection title={t('nav.main')} isHeaderHidden>
         <NavRows items={NAV_ITEMS} />
       </SideNavSection>
-      <SideNavSection title={t('nav.household')}>
-        <NavRows items={HOUSEHOLD_NAV_ITEMS} />
+      <SideNavSection title={t('nav.settings')} isHeaderHidden>
+        <NavRows items={SECONDARY_NAV_ITEMS} />
       </SideNavSection>
     </SideNav>
   )

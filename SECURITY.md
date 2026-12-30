@@ -30,18 +30,15 @@ vulnerabilities are targeted for a patch within **7 days**.
 
 ## Threat Model
 
-Picsou is designed for **self-hosted deployment** by an individual or a small
-family. As of 1.0.0 the app supports **multiple authenticated members per
-instance**, but the underlying trust boundary is still the host: every member
-shares the same database, encryption key, and process. The app is **not**
-multi-tenant in the SaaS sense.
+Picsou is designed for **self-hosted deployment** by one person. The trust
+boundary is the host. A database made by an older version may hold several
+members: they share the same database, encryption key, and process.
 
 **In scope:**
 - Protection of financial data at rest (database, API secrets, bank session
   tokens)
 - Authenticated, member-scoped access — one member must not be able to read or
-  modify another member's accounts/holdings/transactions/goals/debts unless
-  explicitly shared via the sharing settings
+  modify another member's accounts/holdings/transactions/goals/debts
 - Secure authentication (JWT in HttpOnly cookies, optional TOTP 2FA, persistent
   "Remember Me" sessions with rotation and theft detection)
 - Input validation and injection prevention
@@ -58,8 +55,6 @@ multi-tenant in the SaaS sense.
   operator
 - DDoS / volumetric attacks (assumed to be handled by the operator's reverse
   proxy or hosting provider)
-- Defending one *administrator* member from another administrator on the same
-  instance — admins can reset passwords and 2FA for other members by design
 - Side-channel attacks against the Rust backend, SQLite, or the host OS
 
 ## Security Measures
@@ -68,13 +63,13 @@ multi-tenant in the SaaS sense.
 | ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
 | Authentication                     | JWT (`access_token` + `refresh_token`) in `HttpOnly; Secure; SameSite=Lax` cookies                                      |
 | Two-factor authentication          | TOTP (RFC 6238) with single-use recovery codes, anti-replay window, MFA-challenge JWT distinct from the access token    |
-| Persistent sessions ("Remember Me")| Opaque rotating tokens with theft detection; admins can force-disable sessions for any member                           |
+| Persistent sessions ("Remember Me")| Opaque rotating tokens with theft detection                           |
 | Stateless JWT invalidation         | `token_version` claim incremented on password change; old access/refresh tokens reject immediately                      |
 | Refresh token rotation             | Refresh token rotated on every `/api/auth/refresh` call                                                                 |
 | Setup wizard hardening             | First-launch wizard rejects wildcard CORS origins, generates a strong `CRYPTO_ENCRYPTION_KEY`, and audits each step     |
 | CORS                               | `Access-Control-Allow-Origin` defaults to empty (no cross-origin); never combined with `*` when credentials are allowed |
 | Cookies                            | `SECURE_COOKIES` (overridden by the setup wizard's `app.secure-cookies` setting) controls the `Secure` flag based on environment; `SameSite=Lax` for Safari/iOS compatibility |
-| Member-scoped authorization        | Every handler scopes queries by `auth.member_id` from the `Auth` extractor; family-shared resources are gated by `sharing_settings` + `shared_resource` |
+| Member-scoped authorization        | Every handler scopes queries by `auth.member_id` from the `Auth` extractor |
 | Rate limiting                      | Per-IP limits on login (5/15 min), MFA challenge, sync endpoints, GDPR export, and password reset                       |
 | Encryption at rest                 | AES-256-GCM for crypto-exchange API secrets, bank session tokens, and Finary credentials; key required at startup       |
 | SQL injection                      | Every value is a bound parameter; no SQL text is built from request data                                                |
