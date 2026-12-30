@@ -138,6 +138,27 @@ pub async fn security_headers(
     response
 }
 
+/// Marks an answer whose figures may predate the live prices: the screens' reader is fetching
+/// some behind it, or started to while it was built. The SPA reads such a screen again shortly.
+pub async fn mark_price_refresh(
+    State(state): State<AppState>,
+    request: Request,
+    next: Next,
+) -> Response {
+    if request.method() != Method::GET || !request.uri().path().starts_with("/api/") {
+        return next.run(request).await;
+    }
+    let (started_before, _) = state.market.prices().refresh_progress();
+    let mut response = next.run(request).await;
+    let (started, running) = state.market.prices().refresh_progress();
+    if running || started != started_before {
+        response
+            .headers_mut()
+            .insert("x-prices-refreshing", HeaderValue::from_static("1"));
+    }
+    response
+}
+
 /// Writes the body of every pending ProblemDetail with the request path as instance.
 pub async fn render_problems(request: Request, next: Next) -> Response {
     let instance = request.uri().path().to_owned();

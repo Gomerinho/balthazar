@@ -169,7 +169,7 @@ pub async fn projection(
             &mut conn,
             &account,
             &config,
-            &*state.ledger.prices,
+            &*state.ledger.screen_prices,
             state.clock.today(),
         )
         .await?,

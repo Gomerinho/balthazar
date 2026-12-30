@@ -215,7 +215,7 @@ pub async fn build_history(
     }
     let shares = assert_readable(&mut *conn, &list, member_id).await?;
     let today = state.clock.today();
-    let prices = &*state.ledger.prices;
+    let prices = &*state.ledger.screen_prices;
     let batch = valuation::ValuationBatch::load(&mut *conn, &list).await?;
     valuation::prefetch_batch(prices, &list, &batch, today).await;
     let mut valuations = HashMap::with_capacity(list.len());
@@ -467,7 +467,7 @@ pub async fn get_intraday(
         return Ok(axum::Json(Vec::new()));
     }
     let shares = assert_readable(&mut conn, &list, member_id).await?;
-    let prices = &*state.ledger.prices;
+    let prices = &*state.ledger.screen_prices;
     let now = state.clock.local_now();
     let from = now - Duration::hours(24);
     let today = state.clock.today();
@@ -795,7 +795,7 @@ pub async fn get_pnl(
         return Ok(axum::Json(empty(Decimal::ZERO)));
     }
     let shares = assert_readable(&mut conn, &list, auth.member_id).await?;
-    let prices = &*state.ledger.prices;
+    let prices = &*state.ledger.screen_prices;
     let today = state.clock.today();
     let batch = valuation::ValuationBatch::load(&mut conn, &list).await?;
     valuation::prefetch_batch(prices, &list, &batch, today).await;

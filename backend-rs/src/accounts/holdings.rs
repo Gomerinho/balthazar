@@ -507,7 +507,7 @@ async fn list_batch(
     let mut conn = state.db.pool_handle();
     let lines = owned_holdings_batch(
         &mut conn,
-        &*state.ledger.prices,
+        &*state.ledger.screen_prices,
         state.market.coingecko(),
         &ids,
         auth.member_id,
@@ -525,7 +525,7 @@ async fn list(
     let mut conn = state.db.pool_handle();
     let lines = owned_holdings(
         &mut conn,
-        &*state.ledger.prices,
+        &*state.ledger.screen_prices,
         state.market.coingecko(),
         id,
         auth.member_id,

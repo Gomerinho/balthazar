@@ -8,7 +8,7 @@ import { RouterProvider } from 'react-router/dom'
 import { Providers } from './app/providers'
 import { startBootPrefetch } from './app/boot-prefetch'
 import { router } from './app/routes'
-import { createQueryClient } from './lib/query-client'
+import { createQueryClient, followPriceRefreshes } from './lib/query-client'
 import { initSystemThemeListener, applyTheme, getStoredTheme } from './lib/theme'
 import { installChunkReloadListener } from './lib/chunk-reload'
 import { watchWebInstall } from './stores/web-install-store'
@@ -21,6 +21,7 @@ initSystemThemeListener()
 applyTheme(getStoredTheme())
 
 const queryClient = createQueryClient()
+followPriceRefreshes(queryClient)
 startBootPrefetch(queryClient, window.location)
 
 const root = document.getElementById('root')

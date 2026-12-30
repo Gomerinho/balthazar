@@ -26,6 +26,9 @@ use crate::clock::AppClock;
 use crate::ledger::prices::{self, MAX_FALLBACK_AGE_DAYS, PriceRead, Quote};
 use crate::ledger::sync_values::java_is_blank;
 
+mod screen;
+pub use screen::ScreenPrices;
+
 const CACHE_TTL: chrono::Duration = chrono::Duration::seconds(900);
 const MISS_CACHE_TTL: chrono::Duration = chrono::Duration::seconds(60);
 /// A recorded series with a hole wider than this is fetched again by the backfill; a range of
@@ -42,8 +45,13 @@ const ISIN_LOOKUPS_IN_FLIGHT: usize = 4;
 /// Longest ticker crypto_asset.ticker and price_snapshot.ticker can hold (VARCHAR(30)).
 const MAX_LEARNABLE_TICKER_LENGTH: usize = 30;
 
-/// A price or a miss, and when it was fetched.
-type CachedPrice = (Option<Decimal>, DateTime<Utc>);
+/// A price or a miss and when it was fetched, with the last price a later miss does not erase.
+#[derive(Clone, Copy)]
+struct CachedPrice {
+    price: Option<Decimal>,
+    at: DateTime<Utc>,
+    last_hit: Option<(Decimal, DateTime<Utc>)>,
+}
 
 #[derive(Clone, Copy, Debug)]
 enum FlightState {
@@ -97,6 +105,7 @@ pub struct PriceService {
     retry_after: Mutex<HashMap<String, DateTime<Utc>>>,
     /// Per-ticker single-flight registry so concurrent requests share one upstream fetch.
     in_flight: Mutex<HashMap<String, FlightEntry>>,
+    refreshes: Mutex<screen::Refreshes>,
 }
 
 impl PriceService {
@@ -118,6 +127,7 @@ impl PriceService {
             cache: Mutex::new(HashMap::new()),
             retry_after: Mutex::new(HashMap::new()),
             in_flight: Mutex::new(HashMap::new()),
+            refreshes: Mutex::new(screen::Refreshes::default()),
         }
     }
 
@@ -125,14 +135,20 @@ impl PriceService {
     fn cached(&self, ticker: &str) -> Option<Option<Decimal>> {
         let now = self.clock.now();
         let cache = self.cache.lock().unwrap_or_else(|e| e.into_inner());
-        cache.get(ticker).and_then(|(price, at)| {
-            let ttl = if price.is_some() {
+        cache.get(ticker).and_then(|entry| {
+            let ttl = if entry.price.is_some() {
                 CACHE_TTL
             } else {
                 MISS_CACHE_TTL
             };
-            (now <= *at + ttl).then_some(*price)
+            (now <= entry.at + ttl).then_some(entry.price)
         })
+    }
+
+    /// The last price a provider gave this process, however old, and when.
+    fn last_hit(&self, ticker: &str) -> Option<(Decimal, DateTime<Utc>)> {
+        let cache = self.cache.lock().unwrap_or_else(|e| e.into_inner());
+        cache.get(ticker).and_then(|entry| entry.last_hit)
     }
 
     /// clearPriceCache.
@@ -141,10 +157,19 @@ impl PriceService {
     }
 
     fn remember(&self, ticker: &str, price: Option<Decimal>) {
-        self.cache
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .insert(ticker.to_owned(), (price, self.clock.now()));
+        let at = self.clock.now();
+        let mut cache = self.cache.lock().unwrap_or_else(|e| e.into_inner());
+        let last_hit = price
+            .map(|price| (price, at))
+            .or_else(|| cache.get(ticker).and_then(|entry| entry.last_hit));
+        cache.insert(
+            ticker.to_owned(),
+            CachedPrice {
+                price,
+                at,
+                last_hit,
+            },
+        );
     }
 
     /// The upper-cased tickers the crypto registry maps (CoinGeckoPriceProvider.supports).

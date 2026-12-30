@@ -224,6 +224,11 @@ impl Market {
     pub fn price_read(&self) -> Arc<dyn PriceRead> {
         self.prices.clone()
     }
+
+    /// The price reader of the screens, which does not wait when a price is already known.
+    pub fn screen_price_read(&self) -> Arc<dyn PriceRead> {
+        Arc::new(prices::ScreenPrices(self.prices.clone()))
+    }
 }
 
 /// A BigDecimal as Jackson writes it: a JSON number with its scale.

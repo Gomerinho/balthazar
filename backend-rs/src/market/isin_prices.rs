@@ -603,8 +603,12 @@ impl IsinPriceSource for BoursoramaIsinPriceSource {
     }
 }
 
-/// An answer and when it expires.
-type CachedQuote = (Option<IsinQuote>, DateTime<Utc>);
+/// An answer and when it expires, with the last quote a later miss does not erase.
+struct CachedQuote {
+    quote: Option<IsinQuote>,
+    expires_at: DateTime<Utc>,
+    last_hit: Option<(IsinQuote, DateTime<Utc>)>,
+}
 
 #[derive(Clone)]
 enum IsinFlightState {
@@ -705,8 +709,20 @@ impl IsinPriceService {
 
     fn cached_at(&self, key: &str, now: DateTime<Utc>) -> Option<Option<IsinQuote>> {
         let cache = self.cache.lock().unwrap_or_else(|e| e.into_inner());
-        let (quote, expires_at) = cache.get(key)?;
-        (now < *expires_at).then(|| quote.clone())
+        let entry = cache.get(key)?;
+        (now < entry.expires_at).then(|| entry.quote.clone())
+    }
+
+    /// What the cache answers for `isin` without asking anyone: a quote or a recent miss.
+    pub fn fresh(&self, isin: &str) -> Option<Option<IsinQuote>> {
+        self.cached_at(&normalize(isin)?, self.clock.now())
+    }
+
+    /// The last quote a source gave this process, however old, and when.
+    pub fn last_hit(&self, isin: &str) -> Option<(IsinQuote, DateTime<Utc>)> {
+        let key = normalize(isin)?;
+        let cache = self.cache.lock().unwrap_or_else(|e| e.into_inner());
+        cache.get(&key)?.last_hit.clone()
     }
 
     /// The EUR quote for `isin`, None when no source has one (an unlisted fund, say).
@@ -779,10 +795,21 @@ impl IsinPriceService {
                 })
             };
             // Write cache before releasing `in_flight` so subsequent callers immediately hit cache.
-            self.cache
-                .lock()
-                .unwrap_or_else(|e| e.into_inner())
-                .insert(key, (found.clone(), expires_at));
+            {
+                let mut cache = self.cache.lock().unwrap_or_else(|e| e.into_inner());
+                let last_hit = found
+                    .clone()
+                    .map(|quote| (quote, now))
+                    .or_else(|| cache.get(&key).and_then(|entry| entry.last_hit.clone()));
+                cache.insert(
+                    key,
+                    CachedQuote {
+                        quote: found.clone(),
+                        expires_at,
+                        last_hit,
+                    },
+                );
+            }
             guard.complete(found.clone());
             return found;
         }

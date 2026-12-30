@@ -145,7 +145,7 @@ pub async fn get_dashboard(
     let range = Params::parse(query.as_deref()).string("range");
     let member_id = auth.member_id;
     let today = state.clock.today();
-    let prices = &*state.ledger.prices;
+    let prices = &*state.ledger.screen_prices;
     let mut conn = state.db.pool_handle();
     let mut visible = access::readable_accounts(&mut conn, member_id).await?;
     super::scale::fix_accounts(&mut visible);

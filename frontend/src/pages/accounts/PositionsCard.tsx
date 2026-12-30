@@ -17,6 +17,7 @@ import {
   formatDuration,
   formatPercent,
   formatQuantity,
+  toLocalIsoDate,
 } from '@/lib/utils'
 import { formatApiError } from '@/lib/errors'
 import { ErrorState } from '@/components/shared/ErrorState'
@@ -214,7 +215,7 @@ function PositionRow({
         <span className="flex flex-col gap-0.5">
           <span data-position-what>{what}</span>
           {/* Only a price that is not today's is worth a line: a live one needs none. */}
-          {line.priceStale && line.priceAsOf && (
+          {line.priceStale && line.priceAsOf && line.priceAsOf !== toLocalIsoDate() && (
             <span className={cn('flex items-center gap-1 text-xs', FRESHNESS_TEXT_CLASS.stale)}>
               <Warning className="size-3.5 shrink-0" aria-hidden />
               {t('accounts.positions.priceFrom', { date: formatDate(line.priceAsOf) })}

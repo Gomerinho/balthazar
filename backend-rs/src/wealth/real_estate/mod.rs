@@ -260,7 +260,7 @@ pub async fn summarize(
     }
     let shares = access::shares_for(&mut conn, &readable, member_id).await?;
     let today = state.clock.today();
-    let prices = &*state.ledger.prices;
+    let prices = &*state.ledger.screen_prices;
 
     let (mut gross_total, mut debt_total, mut cost_total, mut rent_total) =
         (Decimal::ZERO, Decimal::ZERO, Decimal::ZERO, Decimal::ZERO);

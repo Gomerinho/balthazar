@@ -92,6 +92,7 @@ impl AppState {
         let jobs = crate::jobs::JobsState::new(db.clone(), clock.clone());
         let mut ledger = crate::ledger::Ledger::new(db.clone());
         ledger.prices = market.price_read();
+        ledger.screen_prices = market.screen_price_read();
         ledger.dividends = crate::wealth::dividends::classifier();
         let budget = crate::budget::BudgetState::default();
         budget.ai.set(Arc::new(crate::ai::DynamicCategorizer::new(
@@ -249,6 +250,7 @@ pub async fn run(
     };
     let _ = stop_tx.send(true);
     schedulers.shutdown(std::time::Duration::from_secs(2)).await;
+    restart_state.market.prices().stop_refreshes().await;
     // A background task can hold a connection past the last request: do not wait on it forever.
     let _ = tokio::time::timeout(std::time::Duration::from_secs(5), db.close()).await;
     tracing::info!(

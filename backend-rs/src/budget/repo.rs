@@ -168,7 +168,7 @@ pub(super) async fn movements(
     for row in &mut rows {
         // Convert before aggregation. Rounding a whole currency subtotal can change cents.
         row.amount = amount_in_eur(
-            &*state.ledger.prices,
+            &*state.ledger.screen_prices,
             today,
             row.amount,
             &row.native_currency,

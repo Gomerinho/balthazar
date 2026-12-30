@@ -88,8 +88,22 @@ pub(crate) const QUERY_VALUE: &AsciiSet = &NON_ALPHANUMERIC
     .remove(b'_')
     .remove(b'~');
 
-/// A rate or a miss, and when it was read.
-type CachedRate = (Option<Decimal>, DateTime<Utc>);
+/// A rate or a miss and when it was read, with the last rate a later miss does not erase.
+#[derive(Debug, Clone, Copy)]
+struct CachedRate {
+    rate: Option<Decimal>,
+    at: DateTime<Utc>,
+    last_hit: Option<(Decimal, DateTime<Utc>)>,
+}
+
+/// What the FX cache holds for a currency, without asking anyone.
+#[derive(Debug, Clone, Copy)]
+pub struct KnownRate {
+    /// The answer still within its lifetime: a rate, or a recent miss.
+    pub fresh: Option<Option<Decimal>>,
+    /// The last rate Yahoo gave this process, however old, and when.
+    pub last_hit: Option<(Decimal, DateTime<Utc>)>,
+}
 
 /// A failed Yahoo call.
 #[derive(Debug, thiserror::Error)]
@@ -714,17 +728,67 @@ impl YahooFinance {
         self.cached_fx_checked(&currency.to_uppercase()).await
     }
 
+    /// [`Self::fx_rate_to_eur`] from memory only.
+    pub fn known_fx_rate_to_eur(&self, currency: &str) -> KnownRate {
+        if currency.trim().is_empty() || currency.eq_ignore_ascii_case("EUR") {
+            return KnownRate {
+                fresh: Some(Some(Decimal::ONE)),
+                last_hit: None,
+            };
+        }
+        let pence = currency == "GBp" || currency.eq_ignore_ascii_case("GBX");
+        let upper = if pence {
+            "GBP".to_owned()
+        } else {
+            currency.to_uppercase()
+        };
+        let now = self.clock.now();
+        let cache = self.fx_cache.lock().unwrap_or_else(|e| e.into_inner());
+        let entry = cache.get(&upper);
+        let fresh = entry.and_then(|e| {
+            let ttl = if e.rate.is_some() {
+                FX_CACHE_TTL
+            } else {
+                FX_MISS_CACHE_TTL
+            };
+            (now < e.at + ttl).then_some(e.rate)
+        });
+        let last_hit = entry.and_then(|e| e.last_hit);
+        let in_unit = |rate: Decimal| {
+            if pence {
+                divide(rate, Decimal::from(100), 10, HALF_UP)
+            } else {
+                rate
+            }
+        };
+        KnownRate {
+            fresh: fresh.map(|rate| rate.map(in_unit)),
+            last_hit: last_hit.map(|(rate, at)| (in_unit(rate), at)),
+        }
+    }
+
     fn store_fx_cache(&self, upper: &str, rate: Option<Decimal>) -> Option<Decimal> {
         let fetched_at = self.clock.now();
         let mut cache = self.fx_cache.lock().unwrap_or_else(|e| e.into_inner());
         // Never let a late miss overwrite a fresh hit written by a concurrent caller.
         if rate.is_none()
-            && let Some((Some(existing), at)) = cache.get(upper)
-            && fetched_at < *at + FX_CACHE_TTL
+            && let Some(entry) = cache.get(upper)
+            && let Some(existing) = entry.rate
+            && fetched_at < entry.at + FX_CACHE_TTL
         {
-            return Some(*existing);
+            return Some(existing);
         }
-        cache.insert(upper.to_owned(), (rate, fetched_at));
+        let last_hit = rate
+            .map(|rate| (rate, fetched_at))
+            .or_else(|| cache.get(upper).and_then(|entry| entry.last_hit));
+        cache.insert(
+            upper.to_owned(),
+            CachedRate {
+                rate,
+                at: fetched_at,
+                last_hit,
+            },
+        );
         rate
     }
 
@@ -739,13 +803,13 @@ impl YahooFinance {
                     let now = self.clock.now();
                     let cached = {
                         let cache = self.fx_cache.lock().unwrap_or_else(|e| e.into_inner());
-                        cache.get(upper).and_then(|(rate, at)| {
-                            let ttl = if rate.is_some() {
+                        cache.get(upper).and_then(|e| {
+                            let ttl = if e.rate.is_some() {
                                 FX_CACHE_TTL
                             } else {
                                 FX_MISS_CACHE_TTL
                             };
-                            (now < *at + ttl).then_some(*rate)
+                            (now < e.at + ttl).then_some(e.rate)
                         })
                     };
                     if let Some(rate) = cached {

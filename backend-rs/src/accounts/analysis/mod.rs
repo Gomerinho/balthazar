@@ -49,7 +49,7 @@ async fn pyramid_handler(
     Ok(axum::Json(
         pyramid::pyramid(
             &mut conn,
-            &*state.ledger.prices,
+            &*state.ledger.screen_prices,
             auth.member_id,
             state.clock.today(),
         )
@@ -65,7 +65,7 @@ async fn diversification_handler(
     Ok(axum::Json(
         diversification::diversification(
             &mut conn,
-            &*state.ledger.prices,
+            &*state.ledger.screen_prices,
             auth.member_id,
             state.clock.today(),
         )
@@ -91,11 +91,17 @@ async fn projection_handler(
     let years = years_param(&query)?;
     let today = state.clock.today();
     let mut conn = state.db.pool_handle();
-    let pyramid = pyramid::pyramid(&mut conn, &*state.ledger.prices, auth.member_id, today).await?;
+    let pyramid = pyramid::pyramid(
+        &mut conn,
+        &*state.ledger.screen_prices,
+        auth.member_id,
+        today,
+    )
+    .await?;
     Ok(axum::Json(
         projection::project(
             &mut conn,
-            &*state.ledger.prices,
+            &*state.ledger.screen_prices,
             &pyramid,
             auth.member_id,
             years,
@@ -113,7 +119,7 @@ async fn estimate_handler(
     Ok(axum::Json(
         expenses::estimate(
             &mut conn,
-            &*state.ledger.prices,
+            &*state.ledger.screen_prices,
             auth.member_id,
             state.clock.today(),
         )

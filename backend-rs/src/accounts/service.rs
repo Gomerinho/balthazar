@@ -28,7 +28,7 @@ use crate::ledger::manual_transactions::{
 use crate::ledger::model::{
     Account, AccountDisplayPref, AccountType, BalanceSnapshot, SnapshotSource,
 };
-use crate::ledger::prices::PriceNeeds;
+use crate::ledger::prices::{PriceNeeds, PriceRead};
 use crate::ledger::snapshots::NewSnapshot;
 use crate::ledger::valuation::SnapshotContext;
 use crate::ledger::{
@@ -307,6 +307,7 @@ async fn prefs_by_account(
 /// findById: a readable account with the viewer's share and display prefs.
 pub async fn viewer_response(
     state: &AppState,
+    prices: &dyn PriceRead,
     conn: &mut DbHandle<'_>,
     account: &Account,
     member_id: i64,
@@ -315,7 +316,7 @@ pub async fn viewer_response(
     let pref = display_prefs::find_by_member_and_account(&mut *conn, member_id, account.id).await?;
     Ok(to_response(
         &mut *conn,
-        &*state.ledger.prices,
+        prices,
         account,
         Some(share),
         Some(member_id),
@@ -341,7 +342,7 @@ pub async fn find_all(
     let prefs = prefs_by_account(&mut conn, auth.member_id).await?;
     let out = responses_for_viewer(
         &mut conn,
-        &*state.ledger.prices,
+        &*state.ledger.screen_prices,
         &list,
         &shares,
         &prefs,
@@ -360,8 +361,9 @@ pub async fn find_by_id(
     let mut conn = state.db.pool_handle();
     let account =
         super::scale::fixed(access::require_readable(&mut conn, id, auth.member_id).await?);
+    let prices = &*state.ledger.screen_prices;
     Ok(axum::Json(
-        viewer_response(&state, &mut conn, &account, auth.member_id).await?,
+        viewer_response(&state, prices, &mut conn, &account, auth.member_id).await?,
     ))
 }
 
@@ -1052,6 +1054,7 @@ pub async fn set_collapsed(
     tx.commit().await?;
     let response = viewer_response(
         &state,
+        &*state.ledger.prices,
         &mut state.db.pool_handle(),
         &account,
         auth.member_id,
@@ -1083,6 +1086,7 @@ pub async fn set_pinned(
     tx.commit().await?;
     let response = viewer_response(
         &state,
+        &*state.ledger.prices,
         &mut state.db.pool_handle(),
         &account,
         auth.member_id,

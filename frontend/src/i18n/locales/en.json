@@ -299,7 +299,7 @@
     "assetNamePlaceholder": "Example: iShares Core MSCI World",
     "priceLive": "Live price",
     "priceStale": "Price updated {{time}}",
-    "priceAsOf": "Price from {{date}} — the price provider did not respond",
+    "priceAsOf": "Price from {{date}}: last recorded price",
     "manual": "Manual",
     "takeOverHint": "Tick to keep this account by hand when the bank no longer updates it. The last imported balance becomes the starting point, and the transactions entered afterwards add to it. Syncs will no longer touch this account.",
     "takeOverUnsupported": "Only cash accounts synced through Enable Banking can be switched to manual.",
