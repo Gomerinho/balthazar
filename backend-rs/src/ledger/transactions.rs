@@ -135,6 +135,25 @@ pub(super) async fn synced_for_import<'e>(
     .await
 }
 
+/// Corrects the amount of a synced row, by the provider's id.
+pub(super) async fn set_synced_amount<'e>(
+    db: impl DbExec<'e>,
+    account_id: i64,
+    external_id: &str,
+    amount: Decimal,
+) -> crate::db::Result<()> {
+    crate::db::query(crate::db::sql!(
+        "UPDATE \"transaction\" SET amount = ?3 \
+         WHERE account_id = ?1 AND external_id = ?2 AND is_manual = false"
+    ))
+    .bind(account_id)
+    .bind(external_id)
+    .bind(amount)
+    .execute(db)
+    .await?;
+    Ok(())
+}
+
 /// Rows of the accounts dated within [from, to], oldest first.
 pub async fn find_by_accounts_between<'e>(
     db: impl DbExec<'e>,

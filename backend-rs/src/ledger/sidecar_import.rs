@@ -62,7 +62,8 @@ pub fn is_sidecar_key(key: &str) -> bool {
         })
 }
 
-/// Imports the sidecar rows of an EUR account that are not stored yet; returns how many.
+/// Imports the sidecar rows of an EUR account that are not stored yet; returns how many. A stored
+/// Revolut row takes the amount Revolut now gives for its id.
 pub async fn import(
     conn: &mut DbHandle<'_>,
     account: &Account,
@@ -84,10 +85,16 @@ pub async fn import(
     }
     let existing = transactions::synced_for_import(&mut *conn, account.id, None).await?;
     let mut known_keys: HashSet<String> = HashSet::new();
+    let mut stored_amounts: HashMap<String, Decimal> = HashMap::new();
     let mut legacy: HashMap<_, usize> = HashMap::new();
     for row in existing {
         add_if_present(&mut known_keys, row.external_id.as_deref());
         add_if_present(&mut known_keys, row.external_transaction_id.as_deref());
+        if provider == SidecarProvider::Revolut
+            && let Some(id) = &row.external_id
+        {
+            stored_amounts.insert(id.clone(), row.amount);
+        }
         // Reserve exact matches before consuming any content matches, even if the exact
         // match appears later in the incoming batch.
         if row
@@ -138,10 +145,16 @@ pub async fn import(
         if stored_key.encode_utf16().count() > KEY_LIMIT {
             stored_key = format!("{provider_key_prefix}:{}", sha256_hex(&source_key));
         }
-        if !batch_keys.insert(stored_key.clone())
-            || known_keys.contains(&external_id)
-            || known_keys.contains(&stored_key)
+        if !batch_keys.insert(stored_key.clone()) {
+            continue;
+        }
+        if let Some(stored) = stored_amounts.get(&external_id)
+            && *stored != normalize_amount(amount)
         {
+            let amount = normalize_amount(amount);
+            transactions::set_synced_amount(&mut *conn, account.id, &external_id, amount).await?;
+        }
+        if known_keys.contains(&external_id) || known_keys.contains(&stored_key) {
             continue;
         }
         if !legacy.is_empty() {

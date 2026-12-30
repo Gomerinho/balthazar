@@ -171,6 +171,20 @@ async def _transactions_page(page, device_id, pocket_id, to: int) -> List[Any]:
     raise HTTPException(status_code=502, detail="INVALID_DATA")
 
 
+def _minor_amount(row: Dict[str, Any], field: str) -> float:
+    """A figure of a transaction in minor units, 0 when absent. Anything malformed fails closed."""
+    raw = _pick(row, field, default=0)
+    if isinstance(raw, bool) or not isinstance(raw, (int, float)):
+        raise HTTPException(status_code=502, detail="INVALID_DATA")
+    try:
+        value = float(raw)
+    except (OverflowError, ValueError):
+        raise HTTPException(status_code=502, detail="INVALID_DATA") from None
+    if not math.isfinite(value):
+        raise HTTPException(status_code=502, detail="INVALID_DATA")
+    return value
+
+
 async def _fetch_transactions(page, device_id, pocket_id,
                               fiat: Optional[set] = None) -> List[Dict[str, Any]]:
     """The pocket's transactions created in the last TRANSACTION_WINDOW_DAYS days.
@@ -220,15 +234,9 @@ async def _fetch_transactions(page, device_id, pocket_id,
                 merchant = {}
             if not isinstance(merchant, dict):
                 raise HTTPException(status_code=502, detail="INVALID_DATA")
-            raw_amount = _pick(t, "amount", default=0)
-            if isinstance(raw_amount, bool) or not isinstance(raw_amount, (int, float)):
-                raise HTTPException(status_code=502, detail="INVALID_DATA")
-            try:
-                amount = float(raw_amount)
-            except (OverflowError, ValueError):
-                raise HTTPException(status_code=502, detail="INVALID_DATA") from None
-            if not math.isfinite(amount):
-                raise HTTPException(status_code=502, detail="INVALID_DATA")
+            # `amount` leaves the fee out: a plan fee is an amount of 0 with the whole price in `fee`
+            # (2026-12-30, the balance fell by the price of the plan and the row said 0).
+            amount = _minor_amount(t, "amount") - _minor_amount(t, "fee")
             # Both legs of an exchange can sit in one pocket's feed under one id. Keyed by id
             # alone, whichever came first won, and the EUR leg was lost when it came second.
             currency = _transaction_currency(t.get("currency"))
