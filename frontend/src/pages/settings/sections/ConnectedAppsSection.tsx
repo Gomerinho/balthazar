@@ -5,7 +5,8 @@ import { Card } from '@astryxdesign/core/Card'
 import { Icon } from '@astryxdesign/core/Icon'
 import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { Text } from '@astryxdesign/core/Text'
-import { PlugsConnected, Prohibit } from '@phosphor-icons/react'
+import { PlugsConnectedIcon, ProhibitIcon } from '@phosphor-icons/react'
+import { ErrorState } from '@/components/shared/ErrorState'
 import { CardHeader } from '@/components/shared/CardHeader'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { useConnectedApps, useRevokeConnectedApp } from '@/features/connectedApps/hooks'
@@ -17,7 +18,7 @@ import { scopeSummary } from './scope-summary'
 /** The apps a member approved on the consent screen, each with what it may do and a way to cut it off. */
 export function ConnectedAppsSection() {
   const { t } = useTranslation()
-  const { data: apps, isLoading } = useConnectedApps()
+  const { data: apps, isLoading, isLoadingError, error, refetch } = useConnectedApps()
   const revokeApp = useRevokeConnectedApp()
 
   const [revokingId, setRevokingId] = useState<string | null>(null)
@@ -35,6 +36,8 @@ export function ConnectedAppsSection() {
       />
       {isLoading ? (
         <Skeleton height={64} />
+      ) : isLoadingError ? (
+        <ErrorState messageOnly message={formatApiError(error, t)} onRetry={() => void refetch()} />
       ) : !Array.isArray(apps) || apps.length === 0 ? (
         <Text type="supporting" color="secondary">
           {t('connectedApps.empty')}
@@ -44,7 +47,7 @@ export function ConnectedAppsSection() {
           {apps.map((app) => (
             <ActionRow
               key={app.id}
-              icon={PlugsConnected}
+              icon={PlugsConnectedIcon}
               label={app.clientName}
               description={
                 <>
@@ -68,7 +71,7 @@ export function ConnectedAppsSection() {
             >
               <Button
                 label={t('connectedApps.revoke')}
-                icon={<Icon icon={Prohibit} />}
+                icon={<Icon icon={ProhibitIcon} />}
                 variant="secondary"
                 size="sm"
                 // Several rows carry the same button: its name says which app loses its access.

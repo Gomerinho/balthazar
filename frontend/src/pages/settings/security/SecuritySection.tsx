@@ -5,9 +5,11 @@ import { Button } from '@astryxdesign/core/Button'
 import { Card } from '@astryxdesign/core/Card'
 import { Icon } from '@astryxdesign/core/Icon'
 import { Skeleton } from '@astryxdesign/core/Skeleton'
-import { Key, ShieldCheck, ShieldSlash } from '@phosphor-icons/react'
+import { KeyIcon, ShieldCheckIcon, ShieldSlashIcon } from '@phosphor-icons/react'
 import { CardHeader } from '@/components/shared/CardHeader'
+import { ErrorState } from '@/components/shared/ErrorState'
 import { useMfaStatus } from '@/features/mfa/hooks'
+import { formatApiError } from '@/lib/errors'
 import { ActionRow } from './ActionRow'
 import { ChangePasswordDialog } from './ChangePasswordDialog'
 import { MfaDisableDialog } from './MfaDisableDialog'
@@ -62,7 +64,7 @@ function PasswordCard() {
  */
 function TwoFactorCard() {
   const { t } = useTranslation()
-  const { data: status, isLoading } = useMfaStatus()
+  const { data: status, isLoadingError, error, refetch } = useMfaStatus()
   const [enrollOpen, setEnrollOpen] = useState(false)
   const [disableOpen, setDisableOpen] = useState(false)
   const [regenerateOpen, setRegenerateOpen] = useState(false)
@@ -71,12 +73,15 @@ function TwoFactorCard() {
   return (
     <Card padding={5}>
       <CardHeader title={t('settings.mfaStatus')} help={t('settings.mfaHint')} />
-      {isLoading ? (
+      {isLoadingError ? (
+        // Never "disabled" for a status that could not be read.
+        <ErrorState messageOnly message={formatApiError(error, t)} onRetry={() => void refetch()} />
+      ) : !status ? (
         <Skeleton height={44} />
       ) : (
         <div className="@container">
           <ActionRow
-            icon={enabled ? ShieldCheck : ShieldSlash}
+            icon={enabled ? ShieldCheckIcon : ShieldSlashIcon}
             label={
               <Badge
                 variant={enabled ? 'success' : 'neutral'}
@@ -86,7 +91,7 @@ function TwoFactorCard() {
             description={
               enabled
                 ? t('settings.mfaRecoveryCodesRemaining', {
-                    count: status?.remainingRecoveryCodes ?? 0,
+                    count: status.remainingRecoveryCodes,
                   })
                 : undefined
             }
@@ -95,7 +100,7 @@ function TwoFactorCard() {
               <>
                 <Button
                   label={t('settings.mfaRegenerate')}
-                  icon={<Icon icon={Key} />}
+                  icon={<Icon icon={KeyIcon} />}
                   variant="secondary"
                   size="sm"
                   onClick={() => setRegenerateOpen(true)}
