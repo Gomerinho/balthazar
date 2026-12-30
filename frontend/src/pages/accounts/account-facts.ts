@@ -127,14 +127,14 @@ export function cardFacts(
   if (account.paymentDueAmount != null) {
     facts.push({
       id: 'due',
-      label: t(settled ? 'accounts.amex.lastStatement' : 'accounts.amex.amountDue'),
+      label: t(settled ? 'accounts.card.lastStatement' : 'accounts.card.amountDue'),
       value: money.amount(account.paymentDueAmount, account.currency),
     })
   }
   if (account.paymentDueDate) {
     facts.push({
       id: 'dueDate',
-      label: t(settled ? 'accounts.amex.debitedOn' : 'accounts.amex.dueDate'),
+      label: t(settled ? 'accounts.card.debitedOn' : 'accounts.card.dueDate'),
       // The month abbreviated: in full, the date took a row of its own on a phone and left the
       // amount due alone on the row above.
       value: getCachedDateTimeFormat(locale, 'fact-date', {
@@ -154,7 +154,7 @@ export function cardFacts(
   if (account.rewardPoints != null) {
     facts.push({
       id: 'miles',
-      label: t('accounts.amex.miles'),
+      label: t('accounts.card.miles'),
       value: money.quantity(formatNumber(account.rewardPoints, locale)),
     })
   }

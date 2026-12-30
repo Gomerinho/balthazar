@@ -39,7 +39,6 @@ services:
     networks:
       default:
       fortuneo-auth-net:
-      amex-auth-net:
       revolut-auth-net:
       tls-proxy:
         aliases:
@@ -105,7 +104,7 @@ services:
   # `--build` builds them before the sidecars (Compose v2.33+).
   sidecar-python:
     image: picsou-sidecar-python
-    profiles: ["amex", "revolut", "all-connectors"]
+    profiles: ["revolut", "all-connectors"]
     build:
       context: ../services/base
       target: python
@@ -117,14 +116,6 @@ services:
     build:
       context: ../services/base
       target: chromium
-    scale: 0
-
-  sidecar-camoufox:
-    image: picsou-sidecar-camoufox
-    profiles: ["bnp", "bricks", "premiere-brique", "all-connectors"]
-    build:
-      context: ../services/base
-      target: camoufox
     scale: 0
 
   tr-auth:
@@ -189,24 +180,6 @@ services:
       # Diagnostics only, off unless set to 1: adds the bank's catalogue product name to the
       # log line of a contract Picsou does not import. See services/caisse-epargne-auth/README.md.
       CE_LOG_PRODUCT_DETAILS: ${CE_LOG_PRODUCT_DETAILS:-}
-
-  bnp-auth:
-    image: picsou-bnp-auth
-    profiles: ["bnp", "all-connectors"]
-    build:
-      context: ../services/bnp-auth
-      dockerfile: Dockerfile
-      args:
-        SIDECAR_BASE: sidecar-camoufox
-      additional_contexts:
-        sidecar-camoufox: service:sidecar-camoufox
-    restart: unless-stopped
-    init: true
-    mem_limit: 2g
-    cap_drop: ["ALL"]
-    security_opt: ["no-new-privileges:true"]
-    environment:
-      APP_SIDECAR_API_KEY: ${APP_SIDECAR_API_KEY:-}
 
   lbp-auth:
     image: picsou-lbp-auth
@@ -318,69 +291,6 @@ services:
     environment:
       APP_SIDECAR_API_KEY: ${APP_SIDECAR_API_KEY:-}
 
-  bricks-auth:
-    image: picsou-bricks-auth
-    profiles: ["bricks", "all-connectors"]
-    build:
-      context: ../services/bricks-auth
-      dockerfile: Dockerfile
-      args:
-        SIDECAR_BASE: sidecar-camoufox
-      additional_contexts:
-        sidecar-camoufox: service:sidecar-camoufox
-    restart: unless-stopped
-    init: true
-    mem_limit: 2g
-    cap_drop: ["ALL"]
-    security_opt: ["no-new-privileges:true"]
-    environment:
-      APP_SIDECAR_API_KEY: ${APP_SIDECAR_API_KEY:-}
-
-  premiere-brique-auth:
-    image: picsou-premiere-brique-auth
-    profiles: ["premiere-brique", "all-connectors"]
-    build:
-      context: ../services/premiere-brique-auth
-      dockerfile: Dockerfile
-      args:
-        SIDECAR_BASE: sidecar-camoufox
-      additional_contexts:
-        sidecar-camoufox: service:sidecar-camoufox
-    restart: unless-stopped
-    init: true
-    mem_limit: 2g
-    cap_drop: ["ALL"]
-    security_opt: ["no-new-privileges:true"]
-    environment:
-      APP_SIDECAR_API_KEY: ${APP_SIDECAR_API_KEY:-}
-
-  amex-auth:
-    image: picsou-amex-auth
-    profiles: ["amex", "all-connectors"]
-    build:
-      context: ../services/amex-auth
-      dockerfile: Dockerfile
-      args:
-        SIDECAR_BASE: sidecar-python
-      additional_contexts:
-        sidecar-python: service:sidecar-python
-    restart: unless-stopped
-    # Reaps the Firefox processes the login leaves behind.
-    init: true
-    mem_limit: 1g
-    # Firefox needs more shared memory than Docker's 64 MB default. It counts against mem_limit.
-    shm_size: 512m
-    cap_drop: ["ALL"]
-    security_opt: ["no-new-privileges:true"]
-    environment:
-      APP_SIDECAR_API_KEY: ${APP_SIDECAR_API_KEY:-}
-    volumes:
-      # Firefox profiles: they keep AMEX's trusted-device cookie between logins.
-      - amex-profiles:/data
-    networks:
-      - amex-auth-net
-      - amex-egress
-
   ollama:
     image: ollama/ollama:0.40.25@sha256:d77166071334b4e4f1047054cbf9492e444b2d34dcd4b4dea571ef3aeeed896d
     restart: unless-stopped
@@ -392,7 +302,6 @@ volumes:
   picsou_data:
   ollama_models:
   revolut_profiles:
-  amex-profiles:
   caddy_data:
   caddy_config:
 
@@ -410,16 +319,8 @@ networks:
     internal: true
   fortuneo-egress:
     driver: bridge
-  # amex-auth: its API is reachable by the app only; the egress network carries its outbound
-  # traffic to AMEX. See
-  # docs/decisions/2026-11-26-amex-remote-browser-login.md.
-  amex-auth-net:
-    driver: bridge
-    internal: true
-  amex-egress:
-    driver: bridge
-  # revolut-auth: like amex-auth, its API is reachable by the app only and the egress network
-  # carries its outbound traffic to Revolut.
+  # revolut-auth: its API is reachable by the app only and the egress network carries its
+  # outbound traffic to Revolut.
   # See docs/decisions/2026-12-14-revolut-remote-browser-login.md.
   revolut-auth-net:
     driver: bridge

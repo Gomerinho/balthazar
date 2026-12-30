@@ -1,6 +1,5 @@
 import type { QueryKey } from '@tanstack/react-query'
 import {
-  amexApi,
   amundiApi,
   banquePopulaireApi,
   boursoApi,
@@ -9,11 +8,9 @@ import {
   cicApi,
   cmesApi,
   natixisApi,
-  premiereBriqueApi,
   corumApi,
   fortuneoApi,
   lbpApi,
-  bnpApi,
   sofidyApi,
 } from './api'
 import type { SidecarApi } from './api'
@@ -22,8 +19,6 @@ import type {
   CaisseEpargneAuthCompleteResponse,
   CorumAuthInitResponse,
   CorumSessionStatus,
-  PremiereBriqueSessionStatus,
-  AmexSessionStatus,
   SidecarAuthInitResponse,
   SidecarSessionStatus,
 } from '@/types/api'
@@ -59,8 +54,6 @@ export interface SidecarProviderEntry {
   queryKey: QueryKey
   /** Query keys invalidated once a polled sync reports SUCCESS. */
   refreshOnSuccess: readonly QueryKey[]
-  /** Query keys invalidated, besides the status, once the session is cleared. Defaults to the account views. */
-  refreshOnClear?: readonly QueryKey[]
   getStatus: () => Promise<SidecarSessionStatus>
   /** Absent when the caller drives the login itself (Caisse d'Epargne, Banque Populaire). */
   initiate?: (vars: never) => Promise<SidecarAuthInitResponse>
@@ -70,11 +63,6 @@ export interface SidecarProviderEntry {
   clear: () => Promise<unknown>
   /** Logs in again from the credentials stored at the last login. */
   reconnect?: () => Promise<SidecarAuthInitResponse>
-  /**
-   * The mutations only invalidate the status, after a failure too, and wait for
-   * the refetch; they never write their answer into the cache (Amex).
-   */
-  settleMutations?: true
   /**
    * `complete` is one long call: never retried, whatever the query client
    * defaults say, and its answer is a login result, not a status, so it is not
@@ -95,12 +83,6 @@ function loginFlow<TStatus, TInit>(api: SidecarApi<TStatus, TInit>) {
     clear: () => api.clearSession(),
   }
 }
-
-const neverInitiated: (vars: Credentials) => Promise<SidecarAuthInitResponse> = () =>
-  Promise.reject(new Error('American Express logs in through the remote browser only'))
-
-const neverCompletedAmex: (vars: SecondFactor) => Promise<AmexSessionStatus> = () =>
-  Promise.reject(new Error('American Express logs in through the remote browser only'))
 
 const neverCompleted: (vars: SecondFactor) => Promise<CorumSessionStatus> = () =>
   Promise.reject(new Error('CORUM requires no second factor'))
@@ -164,22 +146,6 @@ export const sidecarProviders = {
     singleAttemptComplete: true,
   },
 
-  /**
-   * BNP Paribas / Hello bank!: same keypad rule as LBP (positions in component state only), but
-   * the second factor is either an SMS code typed here or an approval in the bank's app, which
-   * the keypad answer tells apart. Completion is therefore `{ processId, code? }`.
-   */
-  bnp: {
-    queryKey: syncKeys.bnp(),
-    refreshOnSuccess: ACCOUNT_VIEWS,
-    getStatus: () => bnpApi.getStatus(),
-    complete: ({ processId, code }: { processId: string; code?: string }) =>
-      bnpApi.completeAuth(processId, code),
-    sync: () => bnpApi.sync(),
-    clear: () => bnpApi.clearSession(),
-    singleAttemptComplete: true,
-  },
-
   bourseDirect: {
     queryKey: syncKeys.bourseDirect(),
     refreshOnSuccess: PORTFOLIO_VIEWS,
@@ -220,19 +186,6 @@ export const sidecarProviders = {
     initiate: ({ login, password, bank }: Credentials) =>
       cicApi.initiateAuth(login, password, bank === 'CREDIT_MUTUEL' ? bank : 'CIC'),
     reconnect: () => cicApi.reconnect(),
-  },
-
-  amex: {
-    queryKey: syncKeys.amex(),
-    refreshOnSuccess: PORTFOLIO_VIEWS,
-    getStatus: () => amexApi.getStatus(),
-    // The login only runs in the remote browser: the panel requires these two.
-    initiate: neverInitiated,
-    complete: neverCompletedAmex,
-    sync: () => amexApi.sync(),
-    clear: () => amexApi.clearSession(),
-    refreshOnClear: [],
-    settleMutations: true,
   },
 
   fortuneo: {
@@ -292,30 +245,6 @@ export const sidecarProviders = {
     sync: () => sofidyApi.sync(),
     clear: () => sofidyApi.clearSession(),
   },
-
-  /**
-   * La Première Brique asks for no second factor: the sign-in is one call that
-   * answers with the session status, shaped as an auth-init result like CORUM's.
-   * The panel's `login` field carries the e-mail address.
-   */
-  premiereBrique: {
-    queryKey: syncKeys.premiereBrique(),
-    refreshOnSuccess: ACCOUNT_VIEWS,
-    getStatus: () => premiereBriqueApi.getStatus(),
-    initiate: async ({
-      login,
-      password,
-    }: LoginCredentials): Promise<PremiereBriqueSessionStatus & CorumAuthInitResponse> => ({
-      ...(await premiereBriqueApi.authenticate(login, password)),
-      mfaRequired: false,
-    }),
-    complete: (() => Promise.reject(new Error('La Première Brique requires no second factor'))) as (
-      vars: SecondFactor,
-    ) => Promise<PremiereBriqueSessionStatus>,
-    sync: () => premiereBriqueApi.sync(),
-    clear: () => premiereBriqueApi.clearSession(),
-    noSecondFactor: true,
-  },
 } as const satisfies Record<string, SidecarProviderEntry>
 
 type Providers = typeof sidecarProviders
@@ -325,7 +254,7 @@ export type SidecarProviderId = keyof Providers
 /** Providers rendered by the shared `SidecarSessionPanel`. */
 export type PanelProviderId = Exclude<
   SidecarProviderId,
-  'bourso' | 'caisseEpargne' | 'banquePopulaire' | 'lbp' | 'bnp'
+  'bourso' | 'caisseEpargne' | 'banquePopulaire' | 'lbp'
 >
 
 // Match the backend request validators. Browser validity and the submit button
@@ -338,9 +267,7 @@ export const panelFields = {
   fortuneo: { otp: [6, 6] },
   natixis: { otp: [4, 12] },
   sofidy: { otp: [6, 6], loginDigits: 6 },
-  amex: {},
   corum: {},
-  premiereBrique: {},
 } satisfies Record<PanelProviderId, { otp?: [number, number]; loginDigits?: number }>
 
 /** What `SidecarSessionPanel` reads from an entry: a login answer, then session statuses. */

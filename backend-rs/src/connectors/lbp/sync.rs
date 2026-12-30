@@ -1049,7 +1049,7 @@ async fn upsert_account(
     account.current_balance = data.balance;
     account.last_synced_at = Some(synced_at);
     if let Some(nature) = data.card_nature {
-        // Same shape as the Amex card: what is still to be debited, and when. The card is never
+        // The deferred-debit card: what is still to be debited, and when. The card is never
         // given a parent: the dashboard skips any account with one.
         account.card_nature = Some(nature);
         account.payment_due_amount = Some(data.balance.abs());

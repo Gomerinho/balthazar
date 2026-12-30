@@ -116,7 +116,7 @@ export default defineConfig(({ command }) => {
           changeOrigin: true,
           // Dev only: the IdP post-logout URL names the Vite origin, as /oauth2 does below.
           xfwd: true,
-          // The AMEX remote browser relays VNC over /api/amex/webview/view/{id}.
+          // The Revolut remote browser relays VNC over /api/revolut/webview/view/{id}.
           ws: true,
         },
         '/actuator': {

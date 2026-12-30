@@ -58,9 +58,6 @@ class StartResponse(BaseModel):
 
 
 class StatusResponse(BaseModel):
-    # A bank's `Done(result)` fields (AMEX: `sessionState`) ride along as extra keys.
-    model_config = ConfigDict(extra="allow")
-
     status: str
     errorCode: str | None = None
 

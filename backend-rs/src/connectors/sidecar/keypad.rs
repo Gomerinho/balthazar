@@ -1,4 +1,4 @@
-//! What the keypad-login controllers (La Banque Postale, BNP Paribas) share: a body read
+//! What the keypad-login controllers (La Banque Postale, BPCE) share: a body read
 //! strictly (an unexpected field, a password typically, is refused, never ignored), the clicked
 //! positions, the shuffled keypad check, the 429 with its Retry-After and the disconnect answer.
 

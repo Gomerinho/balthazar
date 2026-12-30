@@ -12,10 +12,6 @@ amundi-auth	AMUNDI_AUTH_URL	http://amundi-auth:8001	http://127.0.0.1:8003
 cmes-auth	CMES_AUTH_URL	native://cmes-auth	native://cmes-auth
 cic-auth	CIC_AUTH_URL	native://cic-auth	native://cic-auth
 natixis-auth	NATIXIS_AUTH_URL	native://natixis-auth	native://natixis-auth
-bnp-auth	BNP_AUTH_URL	http://bnp-auth:8001	http://127.0.0.1:8017
-amex-auth	AMEX_AUTH_URL	http://amex-auth:8001	http://127.0.0.1:8013
 fortuneo-auth	FORTUNEO_AUTH_URL	http://fortuneo-auth:8001	http://127.0.0.1:8005
 corum-auth	CORUM_AUTH_URL	http://corum-auth:8001	http://127.0.0.1:8006
-bricks-auth	BRICKS_AUTH_URL	http://bricks-auth:8001	http://127.0.0.1:8018
-premiere-brique-auth	PREMIERE_BRIQUE_AUTH_URL	http://premiere-brique-auth:8001	http://127.0.0.1:8019
 sofidy-auth	SOFIDY_AUTH_URL	native://sofidy-auth	native://sofidy-auth

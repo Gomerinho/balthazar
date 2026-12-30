@@ -195,7 +195,7 @@ pub struct BankSpec {
     /// The `app.sidecars.<name>` key the sidecar's base URL is read from.
     pub service: &'static str,
     /// What the `external_account_id` of its accounts starts with: the source identity that
-    /// scopes history reconstruction (`bnp_` covers Hello bank! too, same platform).
+    /// scopes history reconstruction (one prefix covers every brand of a platform).
     pub id_prefix: &'static str,
     /// The connection that goes with its last account. None: deleting accounts keeps it.
     pub connection: Option<Connection>,
@@ -241,15 +241,6 @@ macro_rules! banks {
 }
 
 banks! {
-    Amex => BankSpec {
-        code: "AMEX",
-        source: "amex",
-        label: "Amex",
-        provider: "American Express",
-        service: "amex-auth",
-        id_prefix: "amex_",
-        connection: None,
-    },
     Amundi => BankSpec {
         code: "AMUNDI",
         source: "amundi",
@@ -271,21 +262,6 @@ banks! {
         service: "banque-populaire-auth",
         id_prefix: providers::BANQUE_POPULAIRE_ID_PREFIX,
         connection: None,
-    },
-    /// BNP Paribas and Hello bank! (same platform, other base URL). The customer number opens an
-    /// attempt, the member clicks the six digits on the bank's shuffled keypad, then confirms the
-    /// strong authentication (Clé Digitale app or SMS code). No password or code is ever stored.
-    Bnp => BankSpec {
-        code: "BNP",
-        source: "bnp",
-        label: "BNP Paribas",
-        provider: providers::BNP,
-        service: "bnp-auth",
-        id_prefix: "bnp_",
-        connection: Some(Connection {
-            name: "BNP Paribas",
-            accounts: Accounts::IdPrefix,
-        }),
     },
     BourseDirect => BankSpec {
         code: "BOURSE_DIRECT",
@@ -310,20 +286,6 @@ banks! {
         id_prefix: "bourso_",
         connection: Some(Connection {
             name: "BoursoBank",
-            accounts: Accounts::IdPrefix,
-        }),
-    },
-    /// Bricks.co always e-mails a code after the password, so no stored password can log in again
-    /// unattended: the session (the browser state, about 30 days) waits for the member to reconnect.
-    Bricks => BankSpec {
-        code: "BRICKS",
-        source: "bricks",
-        label: "Bricks",
-        provider: providers::BRICKS,
-        service: "bricks-auth",
-        id_prefix: "bricks_",
-        connection: Some(Connection {
-            name: "Bricks",
             accounts: Accounts::IdPrefix,
         }),
     },
@@ -460,21 +422,6 @@ banks! {
         id_prefix: "sofidy_",
         connection: None,
     },
-    /// La Première Brique: e-mail and password with a reCAPTCHA v3 token, no second factor. The
-    /// session is the browser's cookies, rewritten on every read; nothing re-signs in on its own,
-    /// so an expired session waits for the member and a refused reCAPTCHA is never retried.
-    PremiereBrique => BankSpec {
-        code: "PREMIERE_BRIQUE",
-        source: "premiere-brique",
-        label: "La Première Brique",
-        provider: providers::PREMIERE_BRIQUE,
-        service: "premiere-brique-auth",
-        id_prefix: "premiere_brique_",
-        connection: Some(Connection {
-            name: "La Première Brique",
-            accounts: Accounts::IdPrefix,
-        }),
-    },
     /// A sign-in is always interactive, in the sidecar's remote browser. Its sidecar has its own
     /// contract, so it declares no code here; its session is in `revolut_session`.
     Revolut => BankSpec {
@@ -568,10 +515,7 @@ impl SidecarBank {
         match self {
             SidecarBank::CaisseEpargne
             | SidecarBank::BanquePopulaire
-            | SidecarBank::Bnp
-            | SidecarBank::Bricks
             | SidecarBank::Lbp
-            | SidecarBank::PremiereBrique
             | SidecarBank::TradeRepublic => matches!(error, SessionExpired | InvalidSessionState),
             SidecarBank::Natixis | SidecarBank::Corum | SidecarBank::Linxea => {
                 matches!(error, SessionExpired | InvalidCredentials)
@@ -582,8 +526,7 @@ impl SidecarBank {
             SidecarBank::Cic | SidecarBank::Cmes => {
                 matches!(error, SessionExpired | InvalidCredentials | ActionRequired)
             }
-            SidecarBank::Amex
-            | SidecarBank::Amundi
+            SidecarBank::Amundi
             | SidecarBank::BourseDirect
             | SidecarBank::Bourso
             | SidecarBank::Fortuneo
@@ -597,7 +540,7 @@ impl SidecarBank {
     pub fn needs_reauth(self, error: SidecarErrorCode) -> bool {
         self.ends_session(error)
             || (error == SidecarErrorCode::InvalidCredentials
-                && matches!(self, Self::Bourso | Self::Lbp | Self::Bnp | Self::Bricks))
+                && matches!(self, Self::Bourso | Self::Lbp))
     }
 
     /// The stored code.
@@ -653,19 +596,6 @@ impl SidecarBank {
     fn messages(self) -> &'static [(SidecarErrorCode, &'static str)] {
         use SidecarErrorCode::*;
         match self {
-            SidecarBank::Amex => &[
-                (InvalidCredentials, "Amex rejected the username or password"),
-                (InvalidOtp, "Amex rejected the verification code"),
-                (
-                    AuthAttemptExpired,
-                    "The Amex authentication attempt expired",
-                ),
-                (SessionExpired, "The Amex session expired"),
-                (UpstreamFormatChanged, "The Amex website format changed"),
-                (InvalidData, "Amex returned invalid account data"),
-                (UpstreamUnavailable, "Amex is temporarily unavailable"),
-                (InternalError, "Amex is temporarily unavailable"),
-            ],
             SidecarBank::Amundi => &[
                 (InvalidCredentials, "Amundi rejected the credentials"),
                 (
@@ -730,97 +660,6 @@ impl SidecarBank {
                     "Banque Populaire is temporarily unavailable",
                 ),
                 (InternalError, "Banque Populaire is temporarily unavailable"),
-            ],
-            SidecarBank::Bnp => &[
-                (
-                    SessionExpired,
-                    "The BNP Paribas session expired, reconnect to resume syncing",
-                ),
-                (
-                    InvalidSessionState,
-                    "The stored BNP Paribas session is unusable",
-                ),
-                (
-                    InvalidCredentials,
-                    "BNP Paribas refused the customer number or the code",
-                ),
-                (
-                    KeypadExpired,
-                    "The BNP Paribas keypad expired. Start again.",
-                ),
-                (
-                    InvalidPositions,
-                    "The keypad choice is not valid. Start again.",
-                ),
-                (
-                    KeypadChanged,
-                    "BNP Paribas changed its login page. Nothing was sent.",
-                ),
-                (
-                    MfaTypeUnsupported,
-                    "BNP Paribas asked for a strong authentication Picsou does not support",
-                ),
-                (InvalidOtp, "BNP Paribas rejected the verification code"),
-                (
-                    AppValidationTimeout,
-                    "The sign-in was not approved in the Clé Digitale app in time",
-                ),
-                (
-                    AuthAttemptExpired,
-                    "This BNP Paribas sign-in attempt expired. Start again.",
-                ),
-                (
-                    RateLimited,
-                    "BNP Paribas locked or delayed further attempts, try again later",
-                ),
-                (
-                    ActionRequired,
-                    "BNP Paribas asks for an action on its website before Picsou can sign in",
-                ),
-                (
-                    PortfolioIncomplete,
-                    "BNP Paribas returned an incomplete portfolio",
-                ),
-                (UpstreamFormatChanged, "The BNP Paribas data format changed"),
-                (InvalidData, "BNP Paribas returned invalid account data"),
-                (
-                    UpstreamUnavailable,
-                    "BNP Paribas is temporarily unavailable",
-                ),
-                (InternalError, "BNP Paribas is temporarily unavailable"),
-            ],
-            SidecarBank::Bricks => &[
-                (InvalidCredentials, "Bricks rejected the e-mail or password"),
-                (InvalidOtp, "Bricks rejected the verification code"),
-                (
-                    AuthAttemptExpired,
-                    "This Bricks sign-in attempt expired. Start again.",
-                ),
-                (SessionExpired, "The Bricks session expired"),
-                (
-                    CaptchaBlocked,
-                    "Bricks asked for a browser check Picsou cannot pass, try again later",
-                ),
-                (
-                    MfaTypeUnsupported,
-                    "Bricks asks for an authenticator-app code, which Picsou does not support",
-                ),
-                (
-                    RateLimited,
-                    "Bricks delayed further attempts, try again later",
-                ),
-                (
-                    InvalidSessionState,
-                    "The stored Bricks session is unreadable",
-                ),
-                (
-                    PortfolioIncomplete,
-                    "Bricks returned contracts that do not add up to its portfolio total",
-                ),
-                (UpstreamFormatChanged, "The Bricks data format changed"),
-                (InvalidData, "Bricks returned invalid portfolio data"),
-                (UpstreamUnavailable, "Bricks is temporarily unavailable"),
-                (InternalError, "Bricks is temporarily unavailable"),
             ],
             SidecarBank::BourseDirect => &[
                 (InvalidCredentials, "Bourse Direct rejected the credentials"),
@@ -1162,42 +1001,6 @@ impl SidecarBank {
                 (
                     InternalError,
                     "Natixis Interépargne is temporarily unavailable",
-                ),
-            ],
-            SidecarBank::PremiereBrique => &[
-                (
-                    InvalidCredentials,
-                    "La Première Brique rejected the e-mail or the password",
-                ),
-                (SessionExpired, "The La Première Brique session expired"),
-                (
-                    CaptchaBlocked,
-                    "La Première Brique's reCAPTCHA refused the sign-in, try again later",
-                ),
-                (
-                    RateLimited,
-                    "La Première Brique is rate-limiting requests, try again later",
-                ),
-                (
-                    InvalidSessionState,
-                    "The stored La Première Brique session is unusable",
-                ),
-                (
-                    PortfolioIncomplete,
-                    "La Première Brique's loans and schedule disagree",
-                ),
-                (
-                    UpstreamFormatChanged,
-                    "The La Première Brique website format changed",
-                ),
-                (
-                    UpstreamUnavailable,
-                    "La Première Brique is temporarily unavailable",
-                ),
-                (InvalidData, "La Première Brique returned invalid loan data"),
-                (
-                    InternalError,
-                    "La Première Brique is temporarily unavailable",
                 ),
             ],
             SidecarBank::Sofidy => &[

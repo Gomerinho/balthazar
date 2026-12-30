@@ -21,7 +21,7 @@
 | Lint du backend | rustfmt, Clippy | Outils standards |
 | Types des sidecars Python | ty (Astral), à version figée dans `services/check.sh`, lancé par `uv` | Environ 2 s, contre 30 s pour pyright et 70 s pour mypy au premier essai, sans Node. Vérifie aussi les fonctions sans annotation |
 | Paquets du front | Bun | Installation rapide |
-| Banques à navigateur | Python, FastAPI, Playwright, Camoufox, Firefox | Seul moyen constaté de passer leur protection anti-robots |
+| Banques à navigateur | Python, FastAPI, Playwright, Firefox | Seul moyen constaté de passer leur protection anti-robots |
 | Livraison | `make deploy`, Podman | Vérifie, construit ce qui a changé et met en ligne sur ce PC, avec retour arrière automatique |
 | Langues | i18next, français et anglais | |
 
@@ -47,13 +47,12 @@
 
 ## Ce qui reste à changer, dans l'ordre
 
-1. **Essayer la connexion à distance d'AMEX et Revolut** avec un vrai compte : sa fenêtre est passée au
-   `Dialog` d'Astryx, le dernier composant Radix est parti, mais aucune vraie connexion ne l'a encore traversée.
+1. **Essayer la connexion à distance de Revolut** avec un vrai compte : sa fenêtre est passée au `Dialog`
+   d'Astryx, le dernier composant Radix est parti, mais aucune vraie connexion ne l'a encore traversée.
 2. **Accélérer `cargo build` en dev** : `codegen-units = 4096` pour `picsou`. À l'essai, 10 à 17 s au lieu de 19 à
    24 après une modification. Il reste à l'écrire dans `Cargo.toml`
    ([mesures](decisions/2026-12-26-fast-local-builds.md#second-update-of-2026-12-29-the-crate-is-not-split)).
-3. **Mettre à jour** `reqwest` 0.13. Camoufox 0.5 demande un essai
-   sur BNP, Bricks et La Première Brique.
+3. **Mettre à jour** `reqwest` 0.13.
 
 ## Gardé après examen
 

@@ -26,15 +26,12 @@ import { BoursoPanel } from '@/components/sync/BoursoPanel'
 import { CaisseEpargnePanel } from '@/components/sync/CaisseEpargnePanel'
 import { BanquePopulairePanel } from '@/components/sync/BanquePopulairePanel'
 import { LbpPanel } from '@/components/sync/LbpPanel'
-import { BnpPanel } from '@/components/sync/BnpPanel'
 import { DegiroPanel } from '@/components/sync/DegiroPanel'
 import { AmundiPanel } from '@/components/sync/AmundiPanel'
 import { NatixisPanel } from '@/components/sync/NatixisPanel'
 import { FortuneoPanel } from '@/components/sync/FortuneoPanel'
-import { AmexPanel } from '@/components/sync/AmexPanel'
 import { CorumPanel } from '@/components/sync/CorumPanel'
 import { SofidyPanel } from '@/components/sync/SofidyPanel'
-import { PremiereBriquePanel } from '@/components/sync/PremiereBriquePanel'
 import { LouvePanel } from '@/components/sync/LouvePanel'
 import { IbkrPanel } from '@/components/sync/IbkrPanel'
 import { SimplefinPanel } from '@/components/sync/SimplefinPanel'
@@ -64,7 +61,6 @@ const PANEL_STEPS: Partial<
   caisseEpargne: CaisseEpargnePanel,
   banquePopulaire: BanquePopulairePanel,
   lbp: LbpPanel,
-  bnp: BnpPanel,
   bourseDirect: BourseDirectPanel,
   degiro: DegiroPanel,
   ibkr: IbkrPanel,
@@ -74,10 +70,8 @@ const PANEL_STEPS: Partial<
   amundi: AmundiPanel,
   natixis: NatixisPanel,
   fortuneo: FortuneoPanel,
-  amex: AmexPanel,
   corum: CorumPanel,
   sofidy: SofidyPanel,
-  premiereBrique: PremiereBriquePanel,
   louve: LouvePanel,
 }
 

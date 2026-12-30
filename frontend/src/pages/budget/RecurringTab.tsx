@@ -287,7 +287,7 @@ function UpcomingCard({
             // A card statement carries the points it earned, masked with the amounts in privacy mode.
             const reward =
               occ.creditCardPayment && occ.rewardPoints != null
-                ? ` · ${money.quantity(formatNumber(occ.rewardPoints))} ${t('accounts.amex.miles')}`
+                ? ` · ${money.quantity(formatNumber(occ.rewardPoints))} ${t('accounts.card.miles')}`
                 : ''
             const full = `${occ.label}${reward}`
             return (

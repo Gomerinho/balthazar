@@ -36,7 +36,7 @@ export function remoteViewport(): RemoteViewport {
   }
 }
 
-/** The sidecar's `WIDTH_RANGE` / `HEIGHT_RANGE` upper bounds (`services/amex-auth/remote.py`). */
+/** The sidecar's `WIDTH_RANGE` / `HEIGHT_RANGE` upper bounds (`services/base/picsou_sidecar/remote_browser/models.py`). */
 const MAX_WIDTH = 1920
 const MAX_HEIGHT = 1200
 

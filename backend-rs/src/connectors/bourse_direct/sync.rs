@@ -212,7 +212,7 @@ pub async fn complete_auth(
 
 pub async fn queue_sync(state: &AppState, member_id: i64) -> AppResult<SessionStatusResponse> {
     Ok(SessionStatusResponse::of(
-        &template().queue(state, member_id, false).await?,
+        &template().queue(state, member_id).await?,
     ))
 }
 
@@ -223,7 +223,7 @@ async fn store_session_and_queue(
     sign_in: SignIn,
 ) -> AppResult<SessionStatusResponse> {
     let session = template()
-        .replace_and_queue(state, member_id, sign_in, plain_state, false, |_| Ok(()))
+        .replace_and_queue(state, member_id, sign_in, plain_state, |_| Ok(()))
         .await?;
     Ok(SessionStatusResponse::of(&session))
 }

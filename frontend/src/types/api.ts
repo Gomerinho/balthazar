@@ -134,7 +134,7 @@ export type SavingsSuggestion = Gen.SavingsSuggestionResponse
 
 export type LoanInstallment = Gen.LoanInstallment
 
-export type LoanSummary = Gen.LoansLoanSummary
+export type LoanSummary = Gen.LoanSummary
 
 export type LoanScheduleResponse = Gen.LoanScheduleResponse
 
@@ -333,16 +333,16 @@ export type SidecarAuthInitResponse<MfaType extends string = string> = Refine<
 export type RevolutSessionStatus = Gen.RevolutStatusResponse
 
 export type RevolutWebviewStartResponse = Refine<
-  Gen.RevolutWebviewStartResponse,
+  Gen.WebviewStartResponse,
   { status: 'WAITING_LOGIN' }
 >
 
 export type RevolutWebviewStatusResponse = Refine<
-  Gen.RevolutWebviewStatusResponse,
+  Gen.WebviewStatusResponse,
   { status: 'WAITING_LOGIN' | 'FETCHING' | 'SYNCING' | 'DONE' | 'CANCELLED' | 'FAILED' }
 >
 
-export type RevolutWebviewCancelResponse = Gen.RevolutWebviewCancelResponse
+export type RevolutWebviewCancelResponse = Gen.WebviewCancelResponse
 
 /** `skipped` comes with `GET /bourso/status` only. */
 export type BoursoSessionStatus = Gen.BoursoStatusResponse
@@ -403,23 +403,6 @@ export type LbpAuthCompleteResponse = LbpSessionStatus
 
 export type LbpDeleteResponse = Gen.WebDeleteResponse
 
-// --- BNP Paribas / Hello bank! ---
-
-export type BnpBrand = 'bnp' | 'hellobank'
-
-export type BnpSessionStatus = Gen.BnpSessionStatusResponse
-
-export type BnpAuthInitResponse = Gen.BnpInitiateResponse
-
-export type BnpAuthKeypadResponse = Refine<
-  Gen.BnpKeypadResponse,
-  { status: 'APPROVAL_PENDING' | 'CODE_REQUIRED' }
->
-
-export type BnpAuthCompleteResponse = BnpSessionStatus
-
-export type BnpDeleteResponse = Gen.WebDeleteResponse
-
 type DegiroSessionStatusValue = 'ACTIVE' | 'REAUTH_REQUIRED' | 'FAILED'
 
 export type DegiroSessionStatus = Refine<
@@ -452,9 +435,6 @@ export type NatixisSessionStatus = Gen.WebSessionStatusResponse
 /** Natixis always asks for a code, typed from an SMS, a voice call or an e-mail. */
 export type NatixisAuthInitResponse = SidecarAuthInitResponse<'SMS' | 'VOICE' | 'EMAIL'>
 
-/** La Première Brique: one sign-in call, no second factor; the answer is the session status. */
-export type PremiereBriqueSessionStatus = Gen.WebSessionStatusResponse
-
 export type CmesSessionStatus = Gen.WebSessionStatusResponse
 
 /** `mfaType` is `APP_PUSH` for a mobile confirmation, `SMS` for a code to type. */
@@ -470,26 +450,6 @@ export type CicBank = 'CIC' | 'CREDIT_MUTUEL'
 
 /** `mfaType` is `APP_PUSH` when the user must approve in the Mon Épargne app, `SMS` otherwise. */
 export type AmundiAuthInitResponse = SidecarAuthInitResponse<'APP_PUSH' | 'SMS'>
-
-// --- American Express ---
-
-/**
- * `autoReconnect` is present only where the remote browser exists: `true` once the member stored credentials so an expired session logs in again.
- * The login and password are never returned.
- */
-export type AmexSessionStatus = Gen.WebSessionStatusResponse
-
-export type AmexWebviewStartResponse = Refine<
-  Gen.AmexWebviewStartResponse,
-  { status: 'WAITING_LOGIN' }
->
-
-export type AmexWebviewStatusResponse = Refine<
-  Gen.AmexWebviewStatusResponse,
-  { status: 'WAITING_LOGIN' | 'FETCHING' | 'SYNCING' | 'DONE' | 'CANCELLED' | 'FAILED' }
->
-
-export type AmexWebviewCancelResponse = Gen.AmexWebviewCancelResponse
 
 export type SofidySessionStatus = Gen.WebSessionStatusResponse
 
@@ -655,16 +615,6 @@ export interface TransactionImportResultResponse {
 }
 
 // --- Crowdfunding loans (La Première Brique) ---
-
-export type CrowdfundingLoan = Gen.CrowdfundingLoansLoanSummary
-
-export type CrowdfundingInstalment = Gen.InstalmentView
-
-export type CrowdfundingLoanDetail = Gen.LoanDetail
-
-export type UpcomingCrowdfundingInstalment = Gen.UpcomingInstalment
-
-export type LoanRepaymentMonth = Gen.MonthRepayment
 
 // --- Realized P&L (closed positions) ---
 
