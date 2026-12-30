@@ -31,7 +31,7 @@ pub struct Binance<'a> {
 impl<'a> Binance<'a> {
     pub fn new(state: &'a AppState) -> Self {
         Self {
-            http: &state.http,
+            http: &state.sync.exchanges.http,
             base_url: state.config.sync_url("binance"),
             clock: &state.clock,
         }

@@ -49,7 +49,7 @@ fn unreadable(path: &str) -> FetchError {
 impl<'a> Meria<'a> {
     pub fn new(state: &'a AppState) -> Self {
         Self {
-            http: &state.http,
+            http: &state.sync.exchanges.http,
             base_url: &state.config.meria_base_url,
         }
     }

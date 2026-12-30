@@ -90,7 +90,7 @@ impl AppState {
         let http = crate::http::http_client_builder(None)
             .user_agent(crate::http::APP_USER_AGENT)
             .connect_timeout(crate::http::CONNECT_TIMEOUT)
-            // It carries no login, and the price and logo sites do redirect.
+            // The price and logo sites do redirect. An exchange's API key takes a client of its own.
             .redirect(reqwest::redirect::Policy::limited(10))
             .build()?;
         let market = crate::market::Market::new(&config, &db, &http, &clock);

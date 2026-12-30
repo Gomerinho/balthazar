@@ -38,6 +38,9 @@ pub fn register(routes: &mut Routes) {
 
 /// The exchange sync's own state, held as state.sync.exchanges.
 pub struct Hooks {
+    /// For the exchanges but OKX. It refuses redirects: `state.http` follows them, and would hand the API
+    /// key to another host.
+    http: reqwest::Client,
     /// OKX's own client: it refuses redirects, so the signed headers never leave the selected
     /// regional host, and it never retries.
     okx_http: reqwest::Client,
@@ -46,6 +49,11 @@ pub struct Hooks {
 impl Hooks {
     pub fn new() -> Self {
         Self {
+            http: crate::http::http_client_builder(None)
+                .user_agent(crate::http::APP_USER_AGENT)
+                .connect_timeout(crate::http::CONNECT_TIMEOUT)
+                .build()
+                .expect("the exchange HTTP client builds with the default TLS backend"),
             okx_http: okx::http_client(),
         }
     }

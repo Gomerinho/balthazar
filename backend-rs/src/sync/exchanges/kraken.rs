@@ -83,7 +83,7 @@ pub struct Kraken<'a> {
 impl<'a> Kraken<'a> {
     pub fn new(state: &'a AppState) -> Self {
         Self {
-            http: &state.http,
+            http: &state.sync.exchanges.http,
             base_url: state.config.sync_url("kraken"),
             clock: &state.clock,
         }
