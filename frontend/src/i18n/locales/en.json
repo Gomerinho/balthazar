@@ -210,6 +210,8 @@
     "deleteConfirm": "Delete this transaction? This action cannot be undone."
   },
   "accounts": {
+    "chart": "Chart",
+    "changeWithFlows": "{{period}}, deposits and withdrawals included",
     "corumLifeOperation": {
       "scheduledPayment": "Scheduled payment",
       "subscription": "Initial payment",

@@ -482,6 +482,11 @@ export function AccountsPage() {
             neutralChange={isDebtFilter || isReceivables}
             facts={summaryFacts}
             footnote={summaryFootnote}
+            // A property's curve is its estimate, which no payment moves.
+            changeIncludesFlows={
+              filter !== 'REAL_ESTATE' && summaryFacts.some((fact) => fact.id === 'gain')
+            }
+            foldsCurveOnPhone
             now={now}
             onPeriodChange={(period) => period === 'ALL' && setFullHistory(true)}
           />

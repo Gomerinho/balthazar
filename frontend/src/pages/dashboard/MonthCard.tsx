@@ -5,7 +5,7 @@ import { ProgressBar } from '@astryxdesign/core/ProgressBar'
 import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { Text } from '@astryxdesign/core/Text'
 import { useMoney } from '@/hooks/use-money'
-import { formatLocalDate } from '@/lib/utils'
+import { formatLocalDate, formatPercent } from '@/lib/utils'
 import { useMonthOutlook } from '@/pages/budget/month-outlook'
 import { CardTitleRow, CardLink } from '@/components/shared/CardTitleRow'
 
@@ -19,6 +19,9 @@ export function MonthCard() {
   const money = useMoney()
   const { data, isError } = useMonthOutlook()
   const whole = (v: number) => money.amount(v, undefined, { maximumFractionDigits: 0 })
+
+  // Of no income there is no share to give.
+  const spentShare = data && data.income > 0 ? (data.expense / data.income) * 100 : null
 
   let body
   if (isError && !data) {
@@ -44,14 +47,20 @@ export function MonthCard() {
             value={whole(Math.abs(data.leftAtEnd))}
           />
         </FactTable>
-        <ProgressBar
-          label={t('dashboard.month.spentShare')}
-          value={data.income > 0 ? Math.min(100, (data.expense / data.income) * 100) : 100}
-          // Red only once spending has passed income: an overspend, one of the few cases the palette
-          // keeps red for.
-          variant={data.income - data.expense < 0 ? 'error' : 'accent'}
-          isLabelHidden
-        />
+        {/* Named and figured on screen: unlabelled under the amount left, the bar read as
+            that amount's own share. */}
+        {spentShare != null && (
+          <ProgressBar
+            label={t('dashboard.month.spentShare')}
+            value={Math.min(100, spentShare)}
+            hasValueLabel
+            // The true share: the bar stops at 100 %, an overspend does not.
+            formatValueLabel={() => formatPercent(spentShare, { fractionDigits: 0 })}
+            // Red only once spending has passed income: an overspend, one of the few cases the
+            // palette keeps red for.
+            variant={spentShare > 100 ? 'error' : 'accent'}
+          />
+        )}
       </div>
     )
   }

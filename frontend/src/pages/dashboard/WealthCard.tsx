@@ -10,7 +10,7 @@ import { PeriodChange } from '@/components/shared/PeriodChange'
 import { ValueChart } from '@/components/shared/ValueChart'
 import { useHistory } from '@/features/history/hooks'
 import { useMoney } from '@/hooks/use-money'
-import { historyMonths, pointsInRange, type Period } from '@/lib/periods'
+import { historyMonths, PERIODS, pointsInRange, type Period } from '@/lib/periods'
 import type { DashboardData } from '@/types/api'
 import {
   accountIdsForMode,
@@ -25,6 +25,7 @@ interface WealthCardProps {
   mode: WealthMode
   onModeChange: (mode: WealthMode) => void
   range: Period
+  onRangeChange: (range: Period) => void
   /** Today, injected so the period's first day is the same for the figure and its tests. */
   now: Date
 }
@@ -35,7 +36,14 @@ interface WealthCardProps {
  * old hero set an investment performance under the whole wealth, unlabelled, and read as a rise
  * of everything.
  */
-export function WealthCard({ data, mode, onModeChange, range, now }: WealthCardProps) {
+export function WealthCard({
+  data,
+  mode,
+  onModeChange,
+  range,
+  onRangeChange,
+  now,
+}: WealthCardProps) {
   const { t } = useTranslation()
   const money = useMoney()
 
@@ -65,7 +73,7 @@ export function WealthCard({ data, mode, onModeChange, range, now }: WealthCardP
     <Card padding={5} height="100%">
       {/* Full height, so the card's room left over by a taller column beside it goes to the
           curve rather than under the balance sheet. */}
-      <div className="flex h-full flex-col gap-5">
+      <div className="@container flex h-full flex-col gap-5">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="flex min-w-0 flex-col gap-1.5">
             <div className="flex items-center gap-1.5">
@@ -86,16 +94,32 @@ export function WealthCard({ data, mode, onModeChange, range, now }: WealthCardP
               />
             )}
           </div>
-          <SegmentedControl
-            label={t('dashboard.amountShown')}
-            value={mode}
-            onChange={(v) => onModeChange(v as WealthMode)}
-            size="sm"
-          >
-            {WEALTH_MODES.map((m) => (
-              <SegmentedControlItem key={m} value={m} label={t(`dashboard.modes.${m}`)} />
-            ))}
-          </SegmentedControl>
+          {/* The period where the Accounts card has it, over what is counted. Each fills its
+              own row once the card is too narrow to hold them beside the figure. */}
+          <div className="flex w-full flex-col gap-3 @[34rem]:w-[272px]">
+            <SegmentedControl
+              label={t('dashboard.period')}
+              value={range}
+              onChange={(v) => onRangeChange(v as Period)}
+              size="sm"
+              layout="fill"
+            >
+              {PERIODS.map((p) => (
+                <SegmentedControlItem key={p} value={p} label={t(`dashboard.periods.${p}`)} />
+              ))}
+            </SegmentedControl>
+            <SegmentedControl
+              label={t('dashboard.amountShown')}
+              value={mode}
+              onChange={(v) => onModeChange(v as WealthMode)}
+              size="sm"
+              layout="fill"
+            >
+              {WEALTH_MODES.map((m) => (
+                <SegmentedControlItem key={m} value={m} label={t(`dashboard.modes.${m}`)} />
+              ))}
+            </SegmentedControl>
+          </div>
         </div>
 
         {/* Grows from a zero basis: its own content never sets the card's height, only the

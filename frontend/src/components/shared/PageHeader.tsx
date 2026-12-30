@@ -8,6 +8,8 @@ interface PageHeaderProps {
   title: string
   actions?: React.ReactNode
   back?: PageHeaderBack
+  /** Keeps the actions on the title's line on a phone too: for icons beside a short title. */
+  actionsBeside?: boolean
 }
 
 /**
@@ -20,7 +22,7 @@ interface PageHeaderProps {
  * `gap-*`: a gap adds to the margin (48 px under the title on Budget, 40 on Family, against 24
  * on Home), while `space-y` gives way to it.
  */
-export function PageHeader({ surtitle, title, actions, back }: PageHeaderProps) {
+export function PageHeader({ surtitle, title, actions, back, actionsBeside }: PageHeaderProps) {
   const titleBlock = (
     <div className="min-w-0">
       {surtitle && <p className="mb-1 text-[13px] font-medium text-muted-foreground">{surtitle}</p>}
@@ -39,8 +41,9 @@ export function PageHeader({ surtitle, title, actions, back }: PageHeaderProps) 
   const actionsBlock = actions && (
     <div className="flex shrink-0 flex-wrap items-center gap-2 @[40rem]:self-end">{actions}</div>
   )
-  const row =
-    'flex flex-col gap-3 @[40rem]:flex-row @[40rem]:items-start @[40rem]:justify-between @[40rem]:gap-4'
+  const row = actionsBeside
+    ? 'flex items-start justify-between gap-4'
+    : 'flex flex-col gap-3 @[40rem]:flex-row @[40rem]:items-start @[40rem]:justify-between @[40rem]:gap-4'
 
   if (!back) {
     return (

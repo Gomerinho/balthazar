@@ -438,14 +438,30 @@
 }
 
 /* Small Astryx controls keep their drawn size but take a 44 px hit area under a coarse pointer,
-   the touch minimum: Astryx does it for its segmented controls and info tips, not for its small
-   buttons. The element must be positioned (Astryx buttons are) with the room around it free. */
+   the touch minimum: Astryx does it for its segmented controls and buttons, and this class for
+   what it leaves small. The element must be positioned (Astryx buttons are) with the room around
+   it free. */
 @layer components {
   @media (pointer: coarse) {
     .picsou-touch-hit::after {
       content: '';
       position: absolute;
       inset: min(0px, calc((100% - 44px) / 2));
+    }
+  }
+}
+
+/* Two places where Astryx stops short of 44 px under a coarse pointer. An InfoTip grows its hit
+   area in height only, 20 px wide: it is the one button holding a bare icon that opens something.
+   And a list row gives its own buttons no room above and below, so a row menu stayed 28 px high
+   inside a row far taller. */
+@layer components {
+  @media (pointer: coarse) {
+    button[aria-expanded]:has(> .astryx-icon:only-child)::after {
+      inset-inline: -12px;
+    }
+    .astryx-item .astryx-button {
+      --_hit-row-block: 22px;
     }
   }
 }

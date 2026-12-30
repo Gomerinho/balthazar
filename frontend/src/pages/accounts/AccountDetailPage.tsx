@@ -641,6 +641,7 @@ export function AccountDetailPage() {
           facts={summary.facts}
           footnote={'footnote' in summary ? summary.footnote : undefined}
           showsCurve={summary.showsCurve}
+          changeIncludesFlows={template === 'investment' || template === 'scpi'}
           now={now}
           onPeriodChange={(period) => period === 'ALL' && setFullHistory(true)}
         />
