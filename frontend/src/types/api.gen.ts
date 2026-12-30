@@ -534,7 +534,7 @@ export interface BudgetRequest {
   monthlyLimit?: number | null
 }
 
-/** A monthly envelope with its current-cycle progress (computed on read). */
+/** A monthly envelope with its progress over one cycle (computed on read). */
 export interface BudgetResponse {
   id: number
   categoryId: number

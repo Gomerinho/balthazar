@@ -14,6 +14,7 @@ import { ErrorState } from '@/components/shared/ErrorState'
 import { flowWithoutTransfers, hasTransferMovements } from '@/components/shared/flow-utils'
 import { useCashflowFlow, useSpendingByCategory } from '@/features/budget/hooks'
 import type { CashflowPeriod, CashflowFlowResponse, CategorySpend } from '@/types/api'
+import { TO_REVIEW_PATH } from './budget-nav'
 import { PeriodToggle } from './budget-utils'
 import { SavingsCard } from './SavingsCard'
 import { ShareRow } from './ShareRow'
@@ -23,7 +24,7 @@ import { useBudgetPeriod } from './BudgetPeriodContext'
  * Where the money goes, under the month's amount left: a ranked, tappable breakdown, what went into
  * savings, then the flow diagram, folded until the member opens it (Sankey where the card is wide
  * enough, proportion bars otherwise). Each real category drills into
- * `/budget/spending/:categoryId`; the uncategorized bucket has no drill target.
+ * `/budget/spending/:categoryId`; the uncategorized bucket opens the operations to file.
  *
  * The period navigator above the amount left moves the shared anchor; each card only chooses
  * between that cycle and the year to date up to it, so it never resets the anchor.
@@ -73,8 +74,8 @@ function YearSummary({ flow }: { flow: CashflowFlowResponse }) {
 }
 
 /**
- * One category and its share of the period's spending. The uncategorized bucket has no id, so it
- * leads nowhere and its bar is grey, as a remainder rather than a category.
+ * One category and its share of the period's spending. The uncategorized bucket has no id: it leads
+ * to the operations to file, and its bar is grey, as a remainder rather than a category.
  */
 function BreakdownRow({ row, total }: { row: CategorySpend; total: number }) {
   const { t } = useTranslation()
@@ -84,7 +85,7 @@ function BreakdownRow({ row, total }: { row: CategorySpend; total: number }) {
       detail={t('budget.flow.transactionsCount', { count: row.count })}
       amount={row.amount}
       share={total > 0 ? row.amount / total : 0}
-      to={row.categoryId == null ? undefined : `/budget/spending/${row.categoryId}`}
+      to={row.categoryId == null ? TO_REVIEW_PATH : `/budget/spending/${row.categoryId}`}
       isRemainder={row.categoryId == null}
     />
   )

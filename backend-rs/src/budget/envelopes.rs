@@ -12,6 +12,7 @@ use serde::{Deserialize, Serialize};
 
 use super::categories::{self, category_not_found};
 use super::cycle::{self, CycleRange};
+use super::params::Params;
 use super::{jdec, repo, settings};
 use crate::AppState;
 use crate::auth::Auth;
@@ -37,7 +38,7 @@ struct BudgetRow {
     monthly_limit: Decimal,
 }
 
-/// A monthly envelope with its current-cycle progress (computed on read).
+/// A monthly envelope with its progress over one cycle (computed on read).
 #[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -79,9 +80,9 @@ impl Validate for BudgetRequest {
     }
 }
 
-async fn current_cycle(state: &AppState, member_id: i64) -> AppResult<CycleRange> {
+async fn cycle_of(state: &AppState, member_id: i64, date: NaiveDate) -> AppResult<CycleRange> {
     let day = settings::cycle_start_day(&state.db, member_id).await?;
-    Ok(cycle::cycle_for(state.clock.today(), day))
+    Ok(cycle::cycle_for(date, day))
 }
 
 fn build_response(
@@ -140,11 +141,16 @@ async fn response(
     Ok(build_response(id, category, limit, rollup, signed, cycle))
 }
 
+/// The envelopes scored against the cycle around `anchor` (today's without it). Caps have no
+/// history: a past cycle is scored against today's.
 pub async fn find_all(
     State(state): State<AppState>,
     auth: Auth,
+    params: Params,
 ) -> AppResult<axum::Json<Vec<BudgetResponse>>> {
-    let cycle = current_cycle(&state, auth.member_id).await?;
+    let today = state.clock.today();
+    let anchor = params.date("anchor")?.unwrap_or(today);
+    let cycle = cycle_of(&state, auth.member_id, anchor).await?;
     let rows: Vec<BudgetRow> = crate::db::query_as::<BudgetRow>(crate::db::sql!(
         "SELECT id, category_id, monthly_limit FROM budget WHERE member_id = ?1 ORDER BY id"
     ))
@@ -244,7 +250,7 @@ pub async fn covering(
     } else {
         categories::require(&state.db, row.category_id, member_id).await?
     };
-    let cycle = current_cycle(state, member_id).await?;
+    let cycle = cycle_of(state, member_id, state.clock.today()).await?;
     let limit = repo::column_scale(row.monthly_limit, 2);
     Ok(Some(
         response(state, row.id, &owner, limit, member_id, cycle).await?,
@@ -311,7 +317,7 @@ pub async fn create(
     .bind(now)
     .fetch_one(&state.db)
     .await?;
-    let cycle = current_cycle(&state, member_id).await?;
+    let cycle = cycle_of(&state, member_id, state.clock.today()).await?;
     let body = response(&state, id, &category, limit, member_id, cycle).await?;
     Ok((StatusCode::CREATED, axum::Json(body)))
 }
@@ -360,7 +366,7 @@ pub async fn update(
     .bind(state.clock.now())
     .execute(&state.db)
     .await?;
-    let cycle = current_cycle(&state, member_id).await?;
+    let cycle = cycle_of(&state, member_id, state.clock.today()).await?;
     Ok(axum::Json(
         response(&state, id, &category, limit, member_id, cycle).await?,
     ))

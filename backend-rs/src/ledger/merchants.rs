@@ -165,6 +165,20 @@ const GLUED_PROCESSOR_PREFIXES: &[&str] = &["LMW"];
 /// processor names (`LMW`, `LMW PARIS`) or short/ambiguous tokens.
 const GLUED_PROCESSOR_MIN_LETTERS: usize = 3;
 
+/// Written in capitals in a label, whatever case the bank used.
+const ACRONYMS: &[&str] = &[
+    "ACWI", "ATM", "AV", "BIC", "BNP", "BPCE", "BTC", "CAF", "CB", "CEL", "CHF", "CIC", "CPAM",
+    "CTO", "DGFIP", "EDF", "ETF", "ETH", "EUR", "FTSE", "GBP", "IBAN", "LDD", "LDDS", "LEP",
+    "MSCI", "PEA", "PEE", "PEL", "PER", "RATP", "SARL", "SAS", "SCI", "SCPI", "SEPA", "SFR",
+    "SNCF", "TVA", "URSSAF", "USD",
+];
+
+/// French articles and prepositions, in lower case after the first word of a label.
+const SMALL_WORDS: &[&str] = &[
+    "à", "au", "aux", "avec", "chez", "de", "depuis", "des", "du", "en", "et", "la", "le", "les",
+    "ou", "par", "pour", "sans", "sur", "vers",
+];
+
 /// Clean, display-ready merchant label from the raw bank fields, counterparty first.
 ///
 /// Empty only when both inputs are blank; falls back to the trimmed original when stripping
@@ -326,13 +340,23 @@ fn strip_glued_processor_prefix(s: &str) -> &str {
     s
 }
 
-/// Capitalizes each space-separated word's first letter and lower-cases the rest.
+/// Capitalizes each space-separated word's first letter and lower-cases the rest, but for
+/// [`ACRONYMS`] and [`SMALL_WORDS`].
 fn title_case(s: &str) -> String {
     let lower = s.to_lowercase();
     let mut out = String::with_capacity(lower.len());
     for word in lower.split(' ').filter(|w| !w.is_empty()) {
         if !out.is_empty() {
             out.push(' ');
+        }
+        let capitals = word.to_uppercase();
+        if ACRONYMS.contains(&capitals.as_str()) {
+            out.push_str(&capitals);
+            continue;
+        }
+        if !out.is_empty() && SMALL_WORDS.contains(&word) {
+            out.push_str(word);
+            continue;
         }
         let mut chars = word.chars();
         if let Some(first) = chars.next() {

@@ -46,6 +46,8 @@ interface TransactionsListProps {
   singleAccount?: boolean
   /** Inside a tab that already reads "Transactions", the card does not say it again. */
   hidesTitle?: boolean
+  /** The card's title, "Transactions" without it. */
+  title?: string
 }
 
 /**
@@ -68,6 +70,7 @@ export function TransactionsList({
   accountProvider,
   singleAccount = false,
   hidesTitle = false,
+  title,
 }: TransactionsListProps) {
   const { t, i18n } = useTranslation()
   const [search, setSearch] = useState('')
@@ -192,7 +195,7 @@ export function TransactionsList({
         <div className="flex flex-col gap-4">
           {(!hidesTitle || actions) && (
             <div className="flex flex-wrap items-center justify-between gap-2">
-              {!hidesTitle && <Heading level={2}>{t('accounts.transactions')}</Heading>}
+              {!hidesTitle && <Heading level={2}>{title ?? t('accounts.transactions')}</Heading>}
               {/* Beside the title, at the end of its line; on a line of their own under it, they
                   start where it does. Without a title they keep to the end. */}
               {actions && (

@@ -85,7 +85,11 @@ function SeriesFields({
     setFieldErrors((errors) => ({ ...errors, [field]: undefined }))
 
   const categoryChoices = useMemo<SelectorOptionType[]>(() => {
-    const listed = categoryOptions(categories, t)
+    // A series filed as a transfer is left out of the page, so a transfer is no choice for one.
+    const listed = categoryOptions(
+      categories?.filter((c) => c.kind !== 'TRANSFER' || c.id === editing?.categoryId),
+      t,
+    )
     // An archived category is out of new choices, but the series may still point at one: it
     // stays offered, or the field would show "no category" while saving the old id.
     const archived =

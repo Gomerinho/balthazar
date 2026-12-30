@@ -282,7 +282,7 @@ export function RecurringRow({ series, today, onEdit, onDelete }: RecurringRowPr
     <ListItem
       startContent={<MerchantAvatar label={title} />}
       label={
-        <Text weight="medium" maxLines={1} hasTruncateTooltip>
+        <Text weight="medium" maxLines={2} hasTruncateTooltip>
           {title}
         </Text>
       }
@@ -340,7 +340,7 @@ export function SuggestionRow({ series, today }: { series: RecurringSeries; toda
       align="first-line"
       startContent={<MerchantAvatar label={title} />}
       label={
-        <Text weight="medium" maxLines={1} hasTruncateTooltip>
+        <Text weight="medium" maxLines={2} hasTruncateTooltip>
           {title}
         </Text>
       }

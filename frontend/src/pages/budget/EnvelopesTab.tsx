@@ -24,10 +24,12 @@ import { NEGATIVE_AMOUNT_CLASS } from '@/lib/money'
 import { formatLocalDate, getLocale, localeFromLanguage, toLocalIsoDate } from '@/lib/utils'
 import type { Budget } from '@/types/api'
 import { CardHeader } from '@/components/shared/CardHeader'
+import { useBudgetPeriod } from './BudgetPeriodContext'
 import { EnvelopeForm } from './EnvelopeForm'
 import { daysLeft, sortEnvelopes } from './envelope-view'
 import { UNDO_TOAST_MS } from './operations'
-import { cycleRange, monthLabel } from './period-navigator-helpers'
+import { PeriodNavigator } from './PeriodNavigator'
+import { cycleRange } from './period-navigator-helpers'
 
 /** A name and what goes with it at the end of the line, which keeps to one line. */
 function SplitLine({ start, end }: { start: ReactNode; end: ReactNode }) {
@@ -135,14 +137,15 @@ function EnvelopeRow({
 }
 
 /**
- * `/budget/envelopes`: a cap per expense category, scored against the cycle under way. The month
- * heads the page, since the envelopes count that cycle and no other; the most used ones come first.
+ * `/budget/envelopes`: a cap per expense category, scored against the cycle the Budget is on; the
+ * most used ones come first.
  */
 export function EnvelopesTab() {
   const { t, i18n } = useTranslation()
   const money = useMoney()
   const locale = localeFromLanguage(i18n?.resolvedLanguage ?? i18n?.language ?? getLocale())
-  const { data: budgets, isLoading, isError, refetch } = useBudgets()
+  const { anchor, setAnchor } = useBudgetPeriod()
+  const { data: budgets, isLoading, isError, refetch } = useBudgets(anchor)
   const { data: settings } = useBudgetSettings()
   const createBudget = useCreateBudget()
   const deleteBudget = useDeleteBudget()
@@ -157,8 +160,9 @@ export function EnvelopesTab() {
   const cycle = budgets?.[0]
     ? { from: budgets[0].cycleStart, to: budgets[0].cycleEnd }
     : settings
-      ? cycleRange(today, settings.cycleStartDay)
+      ? cycleRange(anchor ?? today, settings.cycleStartDay)
       : null
+  const past = cycle != null && cycle.to < today
   const spent = (budgets ?? []).reduce((sum, b) => sum + b.spent, 0)
   const limit = (budgets ?? []).reduce((sum, b) => sum + b.monthlyLimit, 0)
 
@@ -182,10 +186,12 @@ export function EnvelopesTab() {
 
   const hint = cycle
     ? [
-        t('budget.envelope.daysLeft', {
-          count: daysLeft(today, cycle.to),
-          date: formatLocalDate(cycle.to, locale),
-        }),
+        past
+          ? null
+          : t('budget.envelope.daysLeft', {
+              count: daysLeft(today, cycle.to),
+              date: formatLocalDate(cycle.to, locale),
+            }),
         budgets && budgets.length > 0
           ? t('budget.envelope.summary', { spent: money.amount(spent), limit: money.amount(limit) })
           : null,
@@ -195,52 +201,64 @@ export function EnvelopesTab() {
     : undefined
 
   return (
-    <Card padding={5}>
-      <CardHeader
-        title={cycle ? monthLabel(cycle.from, locale) : t('budget.tab.envelopes')}
-        hint={hint}
-        actions={
-          <Button
-            label={t('budget.envelope.add')}
-            icon={<Icon icon={Plus} />}
-            variant="primary"
-            onClick={() => setForm({ open: true, editing: null })}
-          />
-        }
-      />
-
-      {isLoading && <Skeleton height={200} />}
-      {!isLoading && isError && (
-        <ErrorState message={t('budget.envelope.error')} onRetry={() => void refetch()} />
-      )}
-      {budgets && budgets.length === 0 && (
-        <EmptyState
-          className="py-8"
-          icon={<Wallet className="size-8" />}
-          title={t('budget.envelope.empty')}
-          description={t('budget.envelope.emptyHint')}
+    <div className="flex flex-col gap-4">
+      <div className="flex justify-end">
+        <PeriodNavigator
+          period="CYCLE"
+          from={cycle?.from}
+          to={cycle?.to}
+          onAnchorChange={setAnchor}
         />
-      )}
-      {budgets && budgets.length > 0 && (
-        <List edge="outset" hasDividers className="picsou-list-ends-card">
-          {sortEnvelopes(budgets).map((b) => (
-            <EnvelopeRow
-              key={b.id}
-              budget={b}
-              onEdit={() => setForm({ open: true, editing: b })}
-              onDelete={() => void remove(b)}
+      </div>
+      <Card padding={5}>
+        <CardHeader
+          title={t('budget.tab.envelopes')}
+          hint={hint}
+          // Caps keep no history: a past cycle is scored against today's.
+          help={past ? t('budget.envelope.pastCaps') : undefined}
+          actions={
+            <Button
+              label={t('budget.envelope.add')}
+              icon={<Icon icon={Plus} />}
+              variant="primary"
+              onClick={() => setForm({ open: true, editing: null })}
             />
-          ))}
-        </List>
-      )}
+          }
+        />
 
-      {/* The list owns the dialog: an Astryx dialog draws where it is mounted, and a row's menu
+        {isLoading && <Skeleton height={200} />}
+        {!isLoading && isError && (
+          <ErrorState message={t('budget.envelope.error')} onRetry={() => void refetch()} />
+        )}
+        {budgets && budgets.length === 0 && (
+          <EmptyState
+            className="py-8"
+            icon={<Wallet className="size-8" />}
+            title={t('budget.envelope.empty')}
+            description={t('budget.envelope.emptyHint')}
+          />
+        )}
+        {budgets && budgets.length > 0 && (
+          <List edge="outset" hasDividers className="picsou-list-ends-card">
+            {sortEnvelopes(budgets).map((b) => (
+              <EnvelopeRow
+                key={b.id}
+                budget={b}
+                onEdit={() => setForm({ open: true, editing: b })}
+                onDelete={() => void remove(b)}
+              />
+            ))}
+          </List>
+        )}
+
+        {/* The list owns the dialog: an Astryx dialog draws where it is mounted, and a row's menu
           closes as the dialog opens. */}
-      <EnvelopeForm
-        open={form.open}
-        onOpenChange={(open) => setForm((f) => ({ ...f, open }))}
-        editing={form.editing}
-      />
-    </Card>
+        <EnvelopeForm
+          open={form.open}
+          onOpenChange={(open) => setForm((f) => ({ ...f, open }))}
+          editing={form.editing}
+        />
+      </Card>
+    </div>
   )
 }

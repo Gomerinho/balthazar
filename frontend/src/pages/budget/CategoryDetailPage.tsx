@@ -190,6 +190,7 @@ export function CategoryDetailPage() {
           {data.children.length > 0 && data.count > 0 && <SubcategoryCard data={data} />}
           {data.count > 0 && (
             <TransactionsList
+              title={t('budget.tab.transactions')}
               transactions={data.transactions}
               logoUrlFor={logoUrlFor}
               categories={categories}

@@ -46,8 +46,14 @@ export function formatBankLabel(
     const sender = transferWithMotif[1]!.trim()
     const motif = transferWithMotif[2]!.trim()
     if (motif) {
+      // An all-capitals word in a mixed-case motif is an acronym, which the backend wrote so.
+      const mixed = motif !== motif.toUpperCase()
+      const spoken = motif
+        .split(' ')
+        .map((w) => (mixed && w.length > 1 && w === w.toUpperCase() ? w : w.toLowerCase()))
+        .join(' ')
       return {
-        title: capitalizeFirst(motif.toLowerCase(), locale),
+        title: capitalizeFirst(spoken, locale),
         detail: sender || null,
       }
     }
