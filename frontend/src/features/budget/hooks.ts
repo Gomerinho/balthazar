@@ -326,10 +326,17 @@ export function useRecurring(status?: RecurringStatus) {
   })
 }
 
-export function useRecurringCalendar(horizonDays = 60) {
+/**
+ * Days of recurring dues fetched, the same for the home page, the Budget's month and Recurring, so
+ * the three share one request. A pay cycle is a month at most, so 31 days from today always reach
+ * its last day.
+ */
+export const CALENDAR_HORIZON_DAYS = 31
+
+export function useRecurringCalendar() {
   return useQuery({
-    queryKey: ['budget', 'calendar', horizonDays],
-    queryFn: () => budgetApi.getCalendar(horizonDays),
+    queryKey: ['budget', 'calendar', CALENDAR_HORIZON_DAYS],
+    queryFn: () => budgetApi.getCalendar(CALENDAR_HORIZON_DAYS),
     staleTime: QUERY_STALE_TIMES.budget,
   })
 }

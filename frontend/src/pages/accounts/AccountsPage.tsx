@@ -41,6 +41,7 @@ import {
   Wallet,
 } from '@phosphor-icons/react'
 import { useMoney } from '@/hooks/use-money'
+import { historyMonths } from '@/lib/periods'
 import { HOLDING_ACCOUNT_TYPES } from '@/lib/constants'
 import {
   ASSET_GROUP_OF,
@@ -111,7 +112,9 @@ export function AccountsPage() {
 
   // A closed peer loan is a 0 EUR receivable. It stays reachable under the Receivables
   // filter, but it is not an "active" account on the default list.
-  const peerLoansOverview = usePeerLoansOverview()
+  const peerLoansOverview = usePeerLoansOverview(
+    accounts?.some((a) => a.type === 'PEER_LOAN') ?? false,
+  )
   // Closed loans are filtered out with the overview response, so wait for it before
   // painting the list: otherwise a closed (0 EUR) loan flashes for a frame before vanishing.
   const isLoading = isAccountsLoading || peerLoansOverview.isLoading
@@ -148,9 +151,16 @@ export function AccountsPage() {
 
   const { nonPocketAccounts, walletGroups: allWalletGroups } = useAccountTree(visibleAccounts)
 
-  // All non-pocket IDs for history query (split mode for per-account breakdown; full history so ALL reaches past 12 months)
-  const allAccountIds = useMemo(() => nonPocketAccounts.map((a) => a.id), [nonPocketAccounts])
-  const { data: historyData, isLoading: isHistoryLoading } = useHistory(allAccountIds, 1200, true)
+  // Split history of every non-pocket account, closed loans included: the request then does not
+  // change once the loans' overview says which are closed, nor between tabs. Twelve months until
+  // "All" is picked; the whole history then serves the other periods too.
+  const allAccountIds = useMemo(() => allNonPocketAccounts.map((a) => a.id), [allNonPocketAccounts])
+  const [fullHistory, setFullHistory] = useState(false)
+  const {
+    data: historyData,
+    isLoading: isHistoryLoading,
+    isPlaceholderData: isHistoryPartial,
+  } = useHistory(allAccountIds, historyMonths(fullHistory ? 'ALL' : '1Y'), true)
 
   const filteredNonPockets = useMemo(
     () =>
@@ -260,6 +270,8 @@ export function AccountsPage() {
   // Under Debts both read as what is owed.
   const isDebtFilter = filter === 'DEBTS'
   const summaryHistory = useMemo<NetWorthPoint[] | null>(() => {
+    // While "All" loads, the twelve months at hand would read as the whole history.
+    if (isHistoryPartial) return null
     if (!historyData) return isHistoryLoading ? null : []
     const ids = filteredNonPockets.map((a) => a.id)
     return historyData
@@ -268,7 +280,7 @@ export function AccountsPage() {
         const total = ids.reduce((sum, id) => sum + (point.accounts![id]?.total ?? 0), 0)
         return { ...point, total: isDebtFilter ? -total : total }
       })
-  }, [historyData, isHistoryLoading, filteredNonPockets, isDebtFilter])
+  }, [historyData, isHistoryLoading, isHistoryPartial, filteredNonPockets, isDebtFilter])
   const isReceivables = filter === 'RECEIVABLES'
   const summaryLabel =
     filter === 'ALL'
@@ -476,6 +488,7 @@ export function AccountsPage() {
             }
             foldsCurveOnPhone
             now={now}
+            onPeriodChange={(period) => period === 'ALL' && setFullHistory(true)}
           />
         )}
 

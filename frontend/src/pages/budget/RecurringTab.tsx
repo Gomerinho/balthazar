@@ -20,6 +20,7 @@ import {
   useDetectRecurring,
   useRecurring,
   useRecurringCalendar,
+  CALENDAR_HORIZON_DAYS,
 } from '@/features/budget/hooks'
 import { useMoney } from '@/hooks/use-money'
 import { formatBankLabel } from '@/lib/bank-label'
@@ -38,9 +39,6 @@ import { RecurringForm } from './RecurringForm'
 import { RecurringRow, SuggestionRow } from './RecurringRow'
 import { recurringSummary } from './recurring-summary'
 import { groupSeries } from './recurring-view'
-
-/** The upcoming list looks a month ahead: further out, it repeated every series three times. */
-const UPCOMING_DAYS = 30
 
 /**
  * A monthly total, its figure in the rows' amount column: each row below ends on its menu, a
@@ -73,7 +71,7 @@ export function RecurringTab() {
   const { t } = useTranslation()
   const { data: series, isLoading, isError, refetch } = useRecurring()
   const detect = useDetectRecurring()
-  const calendar = useRecurringCalendar(UPCOMING_DAYS)
+  const calendar = useRecurringCalendar()
   const [adding, setAdding] = useState(false)
   const [editing, setEditing] = useState<RecurringSeries | null>(null)
   const [deleting, setDeleting] = useState<RecurringSeries | null>(null)
@@ -268,7 +266,7 @@ function UpcomingCard({
   const { t, i18n } = useTranslation()
   const money = useMoney()
   const language = i18n?.resolvedLanguage ?? i18n?.language ?? getLocale()
-  const until = formatLocalDate(isoDateInDays(UPCOMING_DAYS))
+  const until = formatLocalDate(isoDateInDays(CALENDAR_HORIZON_DAYS))
   // Money in leads with "+", as on the rows; hidden amounts keep their sign hidden too.
   const total = money.hidden || net <= 0 ? money.amount(net) : `+${money.amount(net)}`
 

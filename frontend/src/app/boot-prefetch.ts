@@ -43,9 +43,11 @@ function shouldPrefetchSession({ pathname, search }: BootLocation): boolean {
 }
 
 /**
- * Collapses the cold-start waterfall by firing `/api/setup/status`, the cookie
- * session probe, and the landing route chunk(s) in parallel with `i18nReady`
- * and `ConnectionGuard`'s `/actuator/health` check.
+ * Collapses the cold-start waterfall by firing `/api/setup/status` and the cookie
+ * session probe in parallel with `i18nReady` and `ConnectionGuard`'s
+ * `/actuator/health` check. The landing route's chunk(s) join them for a signed-in
+ * member; otherwise they wait for the probe to succeed, so a visitor sent to
+ * `/login` never downloads the home page and its charts.
  *
  * All guards (`ConnectionGuard`, `RequireSetup`, `RequireAuth`) stay fail-closed;
  * they simply read the already-in-flight / resolved TanStack Query entries. Any
@@ -71,7 +73,17 @@ export function startBootPrefetch(
       }
     })
 
-  if (!useAuthStore.getState().isAuthenticated && shouldPrefetchSession(location)) {
+  const preloadLanding = () => {
+    if (location.pathname === '/') {
+      void runSpeculativePrefetch(preloadDashboard).catch(() => undefined)
+    } else {
+      prefetchRoutePath(location.pathname)
+    }
+  }
+
+  if (useAuthStore.getState().isAuthenticated) {
+    preloadLanding()
+  } else if (shouldPrefetchSession(location)) {
     // A refused session sends the visitor from any protected page to the sign-in form: its code
     // must not wait for that answer.
     prefetchRoutePath('/login')
@@ -89,6 +101,8 @@ export function startBootPrefetch(
         const query = queryClient
           .getQueryCache()
           .find({ queryKey: authKeys.sessionProbe, exact: true })
+        // `/login` is already on its way, and a signed-in visitor there is sent home by the guard.
+        if (query?.state.status === 'success' && location.pathname !== '/login') preloadLanding()
         const status =
           query?.state.status === 'error' ? getErrorStatus(query.state.error) : undefined
         if (
@@ -100,11 +114,8 @@ export function startBootPrefetch(
           queryClient.removeQueries({ queryKey: authKeys.sessionProbe, exact: true })
         }
       })
-  }
-
-  if (location.pathname === '/') {
-    void runSpeculativePrefetch(preloadDashboard).catch(() => undefined)
   } else {
+    // Setup, activation, consent and the like: their own chunk, whatever the session says.
     prefetchRoutePath(location.pathname)
   }
 }

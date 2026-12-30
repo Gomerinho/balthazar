@@ -6,7 +6,6 @@ import {
   useAccount,
   useAccounts,
   useAccountDeletionImpact,
-  useAccountHistory,
   useHoldingsWithLivePrices,
   useAccountPositions,
   useAccountTransactions,
@@ -73,6 +72,7 @@ import { Tab, TabList } from '@astryxdesign/core/TabList'
 import type { DropdownMenuOption } from '@astryxdesign/core/DropdownMenu'
 import { CalendarBlank, FileArrowUp, PencilSimple, Plus, Trash } from '@phosphor-icons/react'
 import { useMoney } from '@/hooks/use-money'
+import { historyMonths } from '@/lib/periods'
 import { getCachedDateTimeFormat, localeFromLanguage, toDate, toLocalIsoDate } from '@/lib/utils'
 import {
   accountTypeLabelKey,
@@ -126,9 +126,9 @@ export function AccountDetailPage() {
   const updateAccount = useUpdateAccount()
   const updateDebt = useUpdateDebtMetadata()
   const deleteAccount = useDeleteAccount()
-  const { data: history } = useAccountHistory(accountId)
   const { data: holdings } = useHoldingsWithLivePrices(accountId, showHoldings)
-  const { data: positions } = useAccountPositions(accountId, showHoldings)
+  // Positions by product are a crypto exchange's; every other account answers an empty list.
+  const { data: positions } = useAccountPositions(accountId, account?.type === 'CRYPTO')
   const { data: transactions } = useAccountTransactions(accountId)
   const addTxMutation = useAddTransaction(accountId)
   const deleteTxMutation = useDeleteTransaction(accountId)
@@ -138,12 +138,16 @@ export function AccountDetailPage() {
   const importTRMutation = useImportTRTransactions(accountId)
   const createPeerLoan = useCreatePeerLoanFromTransaction()
   const assignRepayment = useAssignPeerLoanRepayment()
-  const openLoans = useOpenPeerLoans()
-  // The whole history, as on the Accounts page: the card's period then filters what is loaded.
-  const { data: pnlData, isLoading: isPnlLoading } = useHistory(
-    hasValidAccountId ? [accountId] : [],
-    1200,
-  )
+  // A repayment can only be assigned from an account that holds cash.
+  const canStartPeerLoan = account ? CASH_ACCOUNT_TYPES.includes(account.type) : false
+  const openLoans = useOpenPeerLoans(canStartPeerLoan)
+  // As on the Accounts page: twelve months until "All" is picked, then the whole history.
+  const [fullHistory, setFullHistory] = useState(false)
+  const {
+    data: pnlData,
+    isLoading: isPnlLoading,
+    isPlaceholderData: isHistoryPartial,
+  } = useHistory(hasValidAccountId ? [accountId] : [], historyMonths(fullHistory ? 'ALL' : '1Y'))
   const pinItem = usePinToDashboardItem({
     id: accountId,
     dashboardPinned: account?.dashboardPinned,
@@ -283,6 +287,7 @@ export function AccountDetailPage() {
   const [prevAccountId, setPrevAccountId] = useState(accountId)
   if (!Object.is(accountId, prevAccountId)) {
     setPrevAccountId(accountId)
+    setFullHistory(false)
     setShowHistory(false)
     setShowEditForm(false)
     setEditError(null)
@@ -339,11 +344,12 @@ export function AccountDetailPage() {
 
   // The figure's curve: the account's own line of the history the Accounts page draws. Loading,
   // it is null; once loaded, an account without readings has an empty one.
-  const valueHistory = useMemo(
-    () =>
-      pnlData ? pnlData.map((p) => ({ date: p.date, total: p.total })) : isPnlLoading ? null : [],
-    [pnlData, isPnlLoading],
-  )
+  const valueHistory = useMemo(() => {
+    // While "All" loads, the twelve months at hand would read as the whole history.
+    if (isHistoryPartial) return null
+    if (pnlData) return pnlData.map((p) => ({ date: p.date, total: p.total }))
+    return isPnlLoading ? null : []
+  }, [pnlData, isPnlLoading, isHistoryPartial])
 
   if (!account && !isLoading) {
     // A 404 is an account that is gone (deleted, or never this member's): trying again would not
@@ -368,7 +374,6 @@ export function AccountDetailPage() {
   // nor has a loan, whose schedule says more than its monthly debits, nor a loan to a relative,
   // whose repayments are its own list.
   const hasLedger = !isRealEstate && !isLoan && !isPeerLoan
-  const canStartPeerLoan = account ? CASH_ACCOUNT_TYPES.includes(account.type) : false
   // A freshly bank-synced livret is typed CHECKING until configured, so also surface the
   // section when it already has a config or the detector flagged it as a savings candidate.
   const savingsSuggestion = Array.isArray(savingsSuggestions)
@@ -638,6 +643,7 @@ export function AccountDetailPage() {
           showsCurve={summary.showsCurve}
           changeIncludesFlows={template === 'investment' || template === 'scpi'}
           now={now}
+          onPeriodChange={(period) => period === 'ALL' && setFullHistory(true)}
         />
       ) : null}
 
@@ -940,7 +946,6 @@ export function AccountDetailPage() {
         open={showHistory}
         onClose={() => setShowHistory(false)}
         accountId={accountId}
-        history={history}
         amountOwed={account?.type === 'CREDIT_CARD'}
       />
 
