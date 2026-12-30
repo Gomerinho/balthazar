@@ -78,6 +78,7 @@ export function LoginPage() {
             value={username}
             onChange={setUsername}
             autoComplete="username"
+            hasAutoFocus
             autoCapitalize="none"
             hasSpellCheck={false}
             status={

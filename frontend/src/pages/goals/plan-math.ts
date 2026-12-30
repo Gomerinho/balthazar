@@ -103,10 +103,10 @@ export function monthlyContributions(plans: GoalProgress[], today: string): numb
 export type SavingsGoalState = 'onTrack' | 'late' | 'reached'
 
 /**
- * Where a savings target stands. Reached wins over everything; a deadline gone by without the
- * target is late whatever the past months said; otherwise the backend's verdict, which compares
- * what went in with what each past month asked for. Without a deadline there is no pace to keep
- * and no state is claimed, as on the home page.
+ * Where a savings target stands, here and on the home page. Reached wins over everything; a
+ * deadline gone by without the target is late; otherwise the backend's verdict: whether the last
+ * three months' pace gets there by the deadline. Without a deadline there is no pace to keep and
+ * no state is claimed.
  */
 export function savingsGoalState(goal: GoalProgress, today: string): SavingsGoalState | null {
   const target = goal.targetAmount ?? 0

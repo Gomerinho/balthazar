@@ -4,11 +4,12 @@ import { Card } from '@astryxdesign/core/Card'
 import { Icon } from '@astryxdesign/core/Icon'
 import { List, ListItem } from '@astryxdesign/core/List'
 import { ProgressBar } from '@astryxdesign/core/ProgressBar'
-import { StatusDot } from '@astryxdesign/core/StatusDot'
 import { Text } from '@astryxdesign/core/Text'
 import { Plus } from '@phosphor-icons/react'
 import { useMoney } from '@/hooks/use-money'
-import { formatPercent } from '@/lib/utils'
+import { formatPercent, toLocalIsoDate } from '@/lib/utils'
+import { GoalStateLabel } from '@/pages/goals/GoalCards'
+import { savingsGoalState } from '@/pages/goals/plan-math'
 import type { GoalProgress } from '@/types/api'
 import { CardTitleRow, CardLink } from '@/components/shared/CardTitleRow'
 
@@ -22,6 +23,7 @@ export function GoalsCard({ goals }: { goals: readonly GoalProgress[] }) {
   const { t } = useTranslation()
   const money = useMoney()
   const whole = (v: number) => money.amount(v, undefined, { maximumFractionDigits: 0 })
+  const today = toLocalIsoDate()
   // Savings targets only: the backend already leaves recurring plans out of the summaries, and
   // every line below is built on a completion percentage.
   const targets = goals
@@ -61,9 +63,7 @@ export function GoalsCard({ goals }: { goals: readonly GoalProgress[] }) {
         <List density="compact" edge="outset" hasDividers className="picsou-list-ends-card">
           {targets.slice(0, SHOWN).map((goal) => {
             const percent = goal.percentComplete ?? 0
-            // Without a deadline there is no pace to keep: the backend's `isOnTrack` is a default
-            // there, so no state is claimed.
-            const state = goal.deadline == null ? null : goal.isOnTrack ? 'onTrack' : 'late'
+            const state = savingsGoalState(goal, today)
             return (
               <ListItem
                 key={goal.id}
@@ -75,16 +75,8 @@ export function GoalsCard({ goals }: { goals: readonly GoalProgress[] }) {
                   <span className="flex items-baseline justify-between gap-3">
                     <span className="min-w-0">{goal.name}</span>
                     {state && (
-                      <span className="flex shrink-0 items-center gap-1.5 self-center">
-                        {/* The visible word names the state; the dot only repeats it in colour,
-                            red for a goal behind its pace: a delay is one of red's three uses. */}
-                        <span aria-hidden className="flex">
-                          <StatusDot
-                            variant={state === 'onTrack' ? 'success' : 'error'}
-                            label={t(`dashboard.goalsCard.${state}`)}
-                          />
-                        </span>
-                        <Text type="supporting">{t(`dashboard.goalsCard.${state}`)}</Text>
+                      <span className="shrink-0 self-center">
+                        <GoalStateLabel state={state} />
                       </span>
                     )}
                   </span>

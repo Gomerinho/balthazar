@@ -8,7 +8,8 @@ use std::time::Duration;
 
 use chrono::{DateTime, Utc};
 use quick_xml::Reader;
-use quick_xml::events::Event;
+use quick_xml::errors::IllFormedError;
+use quick_xml::events::{BytesStart, Event};
 use rust_decimal::Decimal;
 
 use super::cerema::PropertyKind;
@@ -170,38 +171,52 @@ fn value_at_or_before(series: &BTreeMap<i32, Decimal>, period: YearMonth) -> Opt
         .map(|(_, v)| *v)
 }
 
-/// Pulls `<Obs TIME_PERIOD="YYYY-Qn" OBS_VALUE="..."/>` out of the SDMX-ML payload.
-pub fn parse_sdmx(xml: &str) -> Result<BTreeMap<i32, Decimal>, quick_xml::Error> {
+/// Pulls `<Obs TIME_PERIOD="YYYY-Qn" OBS_VALUE="..."/>` out of the SDMX-ML payload. One cut short is
+/// an error, which the reader does not raise by itself: the quarters it lacks would pass for unpublished.
+fn parse_sdmx(xml: &str) -> Result<BTreeMap<i32, Decimal>, quick_xml::Error> {
     let mut reader = Reader::from_str(xml);
     let mut values = BTreeMap::new();
+    let mut root: Option<String> = None;
+    let mut depth = 0_usize;
     loop {
-        match reader.read_event()? {
+        let event = reader.read_event()?;
+        match &event {
             Event::Start(e) | Event::Empty(e) => {
-                if e.local_name().as_ref() != "Obs" {
-                    continue;
+                root.get_or_insert_with(|| e.name().as_ref().to_owned());
+                if matches!(event, Event::Start(_)) {
+                    depth += 1;
                 }
-                let mut period: Option<String> = None;
-                let mut obs_val: Option<String> = None;
-                for attr in e.attributes().flatten() {
-                    match attr.key.local_name().as_ref() {
-                        "TIME_PERIOD" => period = Some(attr.value.as_ref().to_owned()),
-                        "OBS_VALUE" => obs_val = Some(attr.value.as_ref().to_owned()),
-                        _ => {}
-                    }
-                }
-                if let (Some(key), Some(raw)) = (
-                    period.as_deref().and_then(parse_period),
-                    obs_val.as_deref().filter(|s| !s.trim().is_empty()),
-                ) && let Ok(num) = Decimal::from_str(raw.trim())
-                {
-                    values.insert(key, num);
+                if let Some((key, value)) = observation(e) {
+                    values.insert(key, value);
                 }
             }
+            // The reader refuses an end tag that closes nothing.
+            Event::End(_) => depth -= 1,
             Event::Eof => break,
             _ => {}
         }
     }
+    if depth > 0 || root.is_none() {
+        return Err(IllFormedError::MissingEndTag(root.unwrap_or_default()).into());
+    }
     Ok(values)
+}
+
+/// The quarter and value of an `<Obs>`; None for another element, period or a value left out.
+fn observation(e: &BytesStart<'_>) -> Option<(i32, Decimal)> {
+    if e.local_name().as_ref() != "Obs" {
+        return None;
+    }
+    let mut period = None;
+    let mut value = None;
+    for attr in e.attributes().flatten() {
+        match attr.key.local_name().as_ref() {
+            "TIME_PERIOD" => period = parse_period(attr.value.as_ref()),
+            "OBS_VALUE" => value = Decimal::from_str(attr.value.as_ref().trim()).ok(),
+            _ => {}
+        }
+    }
+    period.zip(value)
 }
 
 /// `2026-Q1` to `20261`. None for annual or monthly periods.

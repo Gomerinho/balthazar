@@ -5,9 +5,11 @@ import { Banner } from '@astryxdesign/core/Banner'
 import { Card } from '@astryxdesign/core/Card'
 import { Link } from '@astryxdesign/core/Link'
 import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
+import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { Text } from '@astryxdesign/core/Text'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { CardHeader } from '@/components/shared/CardHeader'
+import { ErrorState } from '@/components/shared/ErrorState'
 import { FactRow, FactTable } from '@/components/shared/FactTable'
 import { ChartContainer, ChartTooltip, type ChartConfig } from '@/components/shared/chart'
 import { AllocationTrajectory } from './AllocationTrajectory'
@@ -227,7 +229,13 @@ export function ProjectionSection() {
     </Text>
   ) : null
 
-  if (!data) return null
+  if (!data) {
+    return projection.isError ? (
+      <ErrorState title={t('analysis.error')} onRetry={() => void projection.refetch()} />
+    ) : (
+      <Skeleton height={288} />
+    )
+  }
 
   const detectedAmount = data.detectedMonthlyInflowEur ?? null
   const detectedActiveMonths = data.detectedInflowActiveMonths ?? null
@@ -482,6 +490,7 @@ export function ProjectionSection() {
                   fillOpacity={CONTRIBUTED_WASH}
                   dot={false}
                   activeDot={false}
+                  isAnimationActive={false}
                 />
                 <Area
                   type="monotone"
@@ -492,6 +501,7 @@ export function ProjectionSection() {
                   fill={`url(#${washId})`}
                   dot={false}
                   activeDot={false}
+                  isAnimationActive={false}
                 />
                 {customRate != null && (
                   <Line
@@ -502,6 +512,7 @@ export function ProjectionSection() {
                     strokeDasharray="6 4"
                     dot={false}
                     activeDot={{ r: 4 }}
+                    isAnimationActive={false}
                   />
                 )}
                 <Line
@@ -511,6 +522,7 @@ export function ProjectionSection() {
                   strokeWidth={2}
                   dot={false}
                   activeDot={{ r: 4 }}
+                  isAnimationActive={false}
                 />
               </ComposedChart>
             </ChartContainer>

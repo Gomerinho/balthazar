@@ -10,7 +10,7 @@ import { DateField } from '@/components/shared/DateField'
 import { DialogForm } from '@/components/shared/DialogForm'
 import { PrivateAmountField } from '@/components/shared/PrivateAmountField'
 import { useCategories, useCreateRecurring, useUpdateRecurring } from '@/features/budget/hooks'
-import { formatApiError } from '@/lib/errors'
+import { formatApiError, getErrorCode } from '@/lib/errors'
 import { editableAmount, localeFromLanguage, parseAmount } from '@/lib/utils'
 import type { RecurringCadence, RecurringSeries } from '@/types/api'
 import { CADENCE_LABEL_KEY } from './budget-meta'
@@ -25,6 +25,8 @@ type FieldErrors = Partial<Record<'label' | 'amount' | 'date', string>>
 
 const errorStatus = (message: string | undefined) =>
   message ? { type: 'error' as const, message } : undefined
+
+const isLabelTaken = (err: unknown) => getErrorCode(err) === 'RECURRING_LABEL_EXISTS'
 
 interface RecurringFormProps {
   open: boolean
@@ -133,9 +135,14 @@ function SeriesFields({
       nextDueDate: nextDueDate || undefined,
       categoryId: categoryId === '' ? undefined : Number(categoryId),
     }
-    const onSuccess = () => onOpenChange(false)
-    if (editing) updateRecurring.mutate({ id: editing.id, data }, { onSuccess })
-    else createRecurring.mutate(data, { onSuccess })
+    const options = {
+      onSuccess: () => onOpenChange(false),
+      onError: (err: unknown) => {
+        if (isLabelTaken(err)) setFieldErrors({ label: t('budget.recurring.labelTaken') })
+      },
+    }
+    if (editing) updateRecurring.mutate({ id: editing.id, data }, options)
+    else createRecurring.mutate(data, options)
   }
 
   return (
@@ -145,7 +152,12 @@ function SeriesFields({
       onSubmit={submit}
       submitLabel={editing ? t('common.save') : t('budget.recurring.add')}
       submitting={mutation.isPending}
-      error={mutation.error ? formatApiError(mutation.error, t, 'common.error') : null}
+      error={
+        // A name already taken is said under its field.
+        mutation.error && !isLabelTaken(mutation.error)
+          ? formatApiError(mutation.error, t, 'common.error')
+          : null
+      }
     >
       <SegmentedControl
         label={t('budget.recurring.direction')}

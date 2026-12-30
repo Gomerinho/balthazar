@@ -1,13 +1,12 @@
-import { useState } from 'react'
-import { Outlet } from 'react-router'
+import { useLayoutEffect, useState } from 'react'
+import { Link, Outlet, useLocation } from 'react-router'
 import { AppShell } from '@astryxdesign/core/AppShell'
 import { useMediaQuery } from '@astryxdesign/core/hooks'
 import { LinkProvider } from '@astryxdesign/core/Link'
 import { TopNav } from '@astryxdesign/core/TopNav'
 import { useTranslation } from 'react-i18next'
-import { Link } from 'react-router'
 import { BalthazarWordmark } from '@/components/shared/BalthazarWordmark'
-import { AppSidebar } from './AppSidebar'
+import { AppSidebar, MobileMenu } from './AppSidebar'
 import { MobileBottomNav } from './MobileBottomNav'
 import { useHideAmountsShortcut } from '@/hooks/use-hide-amounts-shortcut'
 import { PrivacyToggle } from './PrivacyToggle'
@@ -17,19 +16,32 @@ import { InstanceStatusDialog } from '@/components/shared/InstanceStatusDialog'
 
 /**
  * The app frame: Astryx's AppShell with the menu at the side from 1024 px. Below that, a top bar
- * keeps the logo and the privacy eye in reach, and the tab bar's More button opens the same menu
- * as a drawer. A tablet gets the phone's frame: a 260 px menu would leave its pages too little
- * room.
+ * keeps the logo and the privacy eye in reach, and the tab bar's More button opens a drawer with
+ * the rest of the menu. A tablet gets the phone's frame: a 260 px menu would leave its pages too
+ * little room.
  *
  * AppShell owns the skip link and the main landmark, and its main region is the only element
  * that scrolls: the document never does, so the frame cannot slide.
  */
 export function AppLayout() {
   const { t } = useTranslation()
+  const { pathname, hash, key } = useLocation()
   const [menuOpen, setMenuOpen] = useState(false)
+  // A page change closes the drawer, whichever of its rows or account actions led there.
+  const [menuPageKey, setMenuPageKey] = useState(key)
+  if (menuPageKey !== key) {
+    setMenuPageKey(key)
+    setMenuOpen(false)
+  }
   // AppShell's own switch point (`breakpoint: 'lg'`): the top bar exists only without the menu.
   const compact = useMediaQuery('(width < 1024px)')
   useHideAmountsShortcut()
+
+  // The router resets the window's scroll only, and the page scrolls in AppShell's main region.
+  // An `#anchor` address is left to the page that owns the anchor.
+  useLayoutEffect(() => {
+    if (!hash) document.getElementById('astryx-app-shell-main')?.scrollTo(0, 0)
+  }, [pathname, hash])
 
   return (
     <LinkProvider component={RouterLink}>
@@ -42,7 +54,7 @@ export function AppLayout() {
               label={t('nav.topBar')}
               className="px-4 md:px-6"
               heading={
-                <Link to="/" className="block rounded-md">
+                <Link to="/" aria-label={t('nav.homeLink')} className="block rounded-md">
                   <BalthazarWordmark className="h-6" />
                 </Link>
               }
@@ -56,6 +68,7 @@ export function AppLayout() {
           hasToggle: false,
           isOpen: menuOpen,
           onOpenChange: setMenuOpen,
+          content: <MobileMenu />,
         }}
       >
         {/* `relative`: the containing block of absolutely positioned content (sr-only labels and
