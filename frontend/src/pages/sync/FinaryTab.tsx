@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
-import { getErrorStatus, getErrorDetail } from '@/lib/errors'
+import { getErrorStatus, getErrorDetail, formatApiError } from '@/lib/errors'
 import { Text } from '@astryxdesign/core/Text'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { formatDate } from '@/lib/utils'
@@ -34,7 +34,13 @@ export function FinaryTab() {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
 
-  const { data: connectionStatus, isLoading: statusLoading } = useFinaryConnectionStatus()
+  const {
+    data: connectionStatus,
+    isLoading: statusLoading,
+    isLoadingError,
+    error: statusError,
+    refetch,
+  } = useFinaryConnectionStatus()
   const loginMutation = useFinaryLogin()
   const deleteMutation = useFinaryDeleteSession()
   const autoSyncMutation = useFinaryAutoSync()
@@ -120,6 +126,11 @@ export function FinaryTab() {
       <Text type="supporting" color="secondary">
         {t('common.loading')}
       </Text>
+    )
+  }
+  if (isLoadingError) {
+    return (
+      <ConnectorErrorCard message={formatApiError(statusError, t)} onRetry={() => void refetch()} />
     )
   }
 
