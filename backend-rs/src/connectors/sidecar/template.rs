@@ -27,18 +27,7 @@ use crate::ledger::valuation;
 #[derive(Clone, Copy, Debug)]
 enum ImportMode {
     Interactive,
-    History,
     MemberSync(SidecarBank),
-}
-
-impl ImportMode {
-    fn interactive(history: bool) -> Self {
-        if history {
-            Self::History
-        } else {
-            Self::Interactive
-        }
-    }
 }
 
 /// One queued import, fenced to the session row and its member.
@@ -51,10 +40,6 @@ pub struct SyncJob {
 }
 
 impl SyncJob {
-    pub fn history(&self) -> bool {
-        matches!(self.mode, ImportMode::History)
-    }
-
     /// Only wrap a repeatable snapshot read. Login, token rotation and
     /// database writes stay outside this boundary, even when they use the same client.
     pub(crate) async fn read_snapshot<T, E, F>(
@@ -324,13 +309,8 @@ impl<S: SyncStrategy> SyncTemplate<S> {
     /// Queues an import of the stored session and returns the session as it stands; an import
     /// already in flight is left alone. An undecryptable session is recorded as failed for the
     /// banks that declare INVALID_SESSION_STATE.
-    pub async fn queue(
-        &self,
-        state: &AppState,
-        member_id: i64,
-        history: bool,
-    ) -> AppResult<SidecarSession> {
-        self.queue_existing(state, member_id, ImportMode::interactive(history))
+    pub async fn queue(&self, state: &AppState, member_id: i64) -> AppResult<SidecarSession> {
+        self.queue_existing(state, member_id, ImportMode::Interactive)
             .await
     }
 
@@ -436,19 +416,11 @@ impl<S: SyncStrategy> SyncTemplate<S> {
         member_id: i64,
         sign_in: SignIn,
         plain_state: String,
-        history: bool,
         prepare: impl FnOnce(&mut NewSession) -> AppResult<()>,
     ) -> AppResult<SidecarSession> {
         let mut tx = state.db.begin().await?;
         let job = self
-            .insert_queued(
-                state,
-                &mut tx.as_handle(),
-                member_id,
-                plain_state,
-                history,
-                prepare,
-            )
+            .insert_queued(state, &mut tx.as_handle(), member_id, plain_state, prepare)
             .await?;
         let stored = session::find(&mut tx, self.bank, member_id)
             .await?
@@ -480,7 +452,6 @@ impl<S: SyncStrategy> SyncTemplate<S> {
         conn: &mut DbHandle<'_>,
         member_id: i64,
         plain_state: String,
-        history: bool,
         prepare: impl FnOnce(&mut NewSession) -> AppResult<()>,
     ) -> AppResult<SyncJob> {
         if self.checks_member {
@@ -509,7 +480,7 @@ impl<S: SyncStrategy> SyncTemplate<S> {
             session_id: stored.id,
             member_id,
             plain_state,
-            mode: ImportMode::interactive(history),
+            mode: ImportMode::Interactive,
         })
     }
 

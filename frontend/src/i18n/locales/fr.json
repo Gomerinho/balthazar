@@ -393,13 +393,6 @@
       "all": "Tous les comptes",
       "noneSelected": "Choisissez au moins un compte."
     },
-    "amex": {
-      "amountDue": "Montant à payer",
-      "dueDate": "Date de prélèvement",
-      "lastStatement": "Dernier relevé",
-      "debitedOn": "Prélevé le",
-      "miles": "Miles gagnés ce cycle"
-    },
     "colorSwatch": "Couleur {{index}}",
     "positions": {
       "title": "Positions",
@@ -432,6 +425,13 @@
       "line": "{{name}} : sans cours du {{from}} au {{to}}",
       "help": "Si un titre coté a le même cours (une autre ligne de la même action), indiquez-le : l'historique est recalculé aussitôt.",
       "settled": "Il n'y a plus de longue période sans cours à signaler. Un jour où un titre détenu n'a pas de cours reste vide. Vous pouvez encore modifier ou retirer le cours suivi ci-dessous."
+    },
+    "card": {
+      "amountDue": "Montant à payer",
+      "dueDate": "Date de prélèvement",
+      "lastStatement": "Dernier relevé",
+      "debitedOn": "Prélevé le",
+      "miles": "Miles gagnés ce cycle"
     }
   },
   "analysis": {
@@ -1719,18 +1719,15 @@
       "manual": "Créez et suivez un compte manuellement.",
       "amundi": "Synchronisez vos plans d'épargne salariale (PEE, PEG, PERCO et PER) chez Amundi.",
       "natixis": "Synchronisez vos plans d'épargne salariale (PEE, PERCO et PER) chez Natixis Interépargne.",
-      "amex": "Suivez le solde et les opérations de votre carte American Express.",
       "corum": "Suivez vos parts de SCPI et votre assurance-vie CORUM Life.",
       "sofidy": "Suivez vos parts de SCPI Sofidy et leur valeur de retrait.",
-      "premiereBrique": "Crowdfunding immobilier La Première Brique : prêts, projets en collecte et porte-monnaie",
       "louve": "Suivez, en lecture seule, vos parts de SCPI achetées via Louve Invest et leur valeur de retrait.",
       "yomoni": "Assurance-vie Suravenir en gestion pilotée, avec le détail des supports",
       "property": "Estimez et suivez vos biens immobiliers (maison, appartement ou terrain).",
       "fortuneo": "Synchronisez vos comptes courants, PEA et comptes-titres Fortuneo.",
       "caisseEpargne": "Compte courant, Livret A, LDDS, PEL, LEP, PER, assurance vie, prêts et cartes à la Caisse d'Epargne",
       "banquePopulaire": "Compte courant, Livret A, Livret Jeune, LDDS, Compte sur Livret, PEL, LEP, compte à terme, parts sociales, PER et prêts personnels et immobiliers à la Banque Populaire",
-      "lbp": "Compte courant, Livret A et LEP à La Banque Postale",
-      "bnp": "Synchronisez vos comptes courants, votre épargne et vos placements BNP Paribas ou Hello bank!."
+      "lbp": "Compte courant, Livret A et LEP à La Banque Postale"
     },
     "manualSource": "Saisie manuelle",
     "otherWays": "Autres façons d'ajouter",
@@ -2788,38 +2785,6 @@
         "serverError": "Impossible de joindre Sofidy. Veuillez réessayer."
       }
     },
-    "premiereBrique": {
-      "title": "La Première Brique",
-      "login": "Adresse e-mail",
-      "password": "Mot de passe",
-      "otpCode": "Code de sécurité",
-      "otpPrompt": "La Première Brique ne demande aucun code.",
-      "appValidationPrompt": "La Première Brique ne demande aucune validation.",
-      "appValidationHint": "Cette page se met à jour toute seule.",
-      "connect": "Se connecter",
-      "connecting": "Connexion en cours…",
-      "validate": "Valider",
-      "validating": "Validation…",
-      "sync": "Synchroniser",
-      "queued": "Synchronisation en attente…",
-      "syncing": "Synchronisation en cours…",
-      "syncSuccess": "Synchronisation La Première Brique terminée.",
-      "clearSession": "Déconnecter",
-      "noSession": "Aucune session active",
-      "sessionActive": "Session active",
-      "scope": "Synchronise vos prêts La Première Brique (capital restant dû, une ligne par projet dans un seul compte), vos souscriptions à des projets encore en collecte et le solde de votre porte-monnaie. Un compte ouvert avec Google, Apple ou LinkedIn demande d'abord un mot de passe : créez-le avec « Mot de passe oublié » sur le site de La Première Brique.",
-      "errors": {
-        "tooManyAttempts": "Trop de tentatives. Veuillez patienter.",
-        "invalidCredentials": "Adresse e-mail ou mot de passe La Première Brique incorrect.",
-        "captchaBlocked": "La vérification anti-robot de La Première Brique a bloqué l'accès (connexion ou lecture du portefeuille). Réessayez plus tard.",
-        "appValidationTimeout": "La connexion n'a pas été confirmée à temps. Recommencez.",
-        "sessionExpired": "La session La Première Brique a expiré. Veuillez vous reconnecter.",
-        "portfolioIncomplete": "Les prêts et l'échéancier de La Première Brique ne concordent pas. Vos données existantes ont été conservées.",
-        "formatChanged": "Le format du site La Première Brique a changé. Vos données existantes ont été conservées.",
-        "invalidData": "La Première Brique a renvoyé des données incohérentes. Vos données existantes ont été conservées.",
-        "serverError": "Impossible de joindre La Première Brique. Veuillez réessayer."
-      }
-    },
     "louve": {
       "title": "Louve Invest",
       "intro": "Balthazar lit votre portefeuille de SCPI Louve Invest via la connexion officielle de Louve. Vous autorisez un accès en lecture seule sur la page de Louve : Balthazar ne voit jamais votre mot de passe Louve.",
@@ -2871,56 +2836,6 @@
       "connecting": "Connexion à l’écran distant…",
       "reconnecting": "Connexion perdue. Nouvel essai bientôt…"
     },
-    "amex": {
-      "title": "American Express",
-      "login": "Identifiant",
-      "password": "Mot de passe",
-      "otpCode": "Code à usage unique",
-      "otpPrompt": "Saisissez le code envoyé par American Express.",
-      "connect": "Se connecter",
-      "connecting": "Connexion en cours…",
-      "validate": "Valider le code",
-      "validating": "Validation en cours…",
-      "sync": "Synchroniser",
-      "queued": "Synchronisation en attente…",
-      "syncing": "Synchronisation en cours…",
-      "syncSuccess": "Carte American Express synchronisée.",
-      "clearSession": "Déconnecter",
-      "noSession": "Aucune session active",
-      "sessionActive": "Session active",
-      "scope": "Synchronise votre carte American Express : solde et transactions récentes comptabilisées/en attente. La récupération demande davantage de transactions dans les limites de l’API AMEX.",
-      "errors": {
-        "tooManyAttempts": "Trop de tentatives. Veuillez patienter.",
-        "invalidCredentials": "Identifiants American Express invalides.",
-        "invalidCode": "Code à usage unique invalide ou expiré. Veuillez réessayer.",
-        "authAttemptExpired": "La tentative d'authentification a expiré. Recommencez la connexion.",
-        "sessionExpired": "La session American Express a expiré. Veuillez vous reconnecter.",
-        "formatChanged": "Le format du site American Express a changé. Vos données existantes ont été conservées.",
-        "invalidData": "American Express a renvoyé des données incohérentes. Vos données existantes ont été conservées.",
-        "serverError": "Impossible de joindre American Express. Veuillez réessayer."
-      },
-      "historyLimit": "AMEX limite l'historique aux transactions exposées par son API ; les plus anciennes peuvent être indisponibles.",
-      "autoReconnect": {
-        "label": "Reconnexion automatique",
-        "login": "Identifiant American Express",
-        "password": "Mot de passe American Express",
-        "notice": "Chiffré sur ce serveur. Balthazar le tape dans la page American Express quand la session a expiré. Effacé si American Express le refuse. Si American Express demande un code à usage unique, la tentative automatique s'arrête et vous vous reconnectez vous-même.",
-        "save": "Enregistrer",
-        "saving": "Enregistrement…",
-        "error": "Impossible de modifier la reconnexion automatique. Réessayez."
-      },
-      "recoverHistory": "Récupérer l’historique disponible",
-      "recoveringHistory": "Récupération de l’historique…",
-      "webview": {
-        "remoteWaiting": "Connectez-vous dans le navigateur ci-dessous.",
-        "hint": "Connectez-vous directement sur le portail officiel American Express dans une fenêtre dédiée. Balthazar ne voit jamais vos identifiants.",
-        "connect": "Se connecter sur Amex",
-        "reconnect": "Reconnecter Amex",
-        "waiting": "Connectez-vous dans la fenêtre American Express qui vient de s’ouvrir…",
-        "waitingHint": "Saisissez vos identifiants et validez la vérification en deux étapes directement sur le site American Express. La fenêtre se fermera automatiquement une fois la connexion établie.",
-        "fetching": "Connexion réussie, récupération de vos comptes…"
-      }
-    },
     "fortuneo": {
       "title": "Fortuneo",
       "login": "Identifiant",
@@ -2952,67 +2867,6 @@
         "serverError": "Impossible de joindre Fortuneo. Veuillez réessayer."
       }
     },
-    "bnp": {
-      "title": "BNP Paribas / Hello bank!",
-      "customerId": "Numéro client",
-      "brand": "Banque",
-      "brands": {
-        "bnp": "BNP Paribas",
-        "hellobank": "Hello bank!"
-      },
-      "connect": "Se connecter",
-      "connecting": "Connexion…",
-      "sync": "Synchroniser",
-      "queued": "Synchronisation en attente…",
-      "syncing": "Synchronisation…",
-      "syncSuccess": "La dernière synchronisation a réussi.",
-      "clearSession": "Déconnecter",
-      "disconnectConfirm": "Supprimer la session BNP Paribas / Hello bank! stockée dans Balthazar ? La session côté banque n'est pas révoquée.",
-      "disconnectConfirmAction": "Supprimer la session",
-      "noSession": "Aucune session",
-      "sessionActive": "Session active",
-      "scope": "Importe les comptes courants, l'épargne, les comptes titres (PEA, compte-titres) avec leurs positions, l'assurance vie (solde uniquement) et les crédits, dans la mesure où le site de la banque les expose. Les produits que Balthazar ne reconnaît pas sont listés, jamais devinés.",
-      "approvalPrompt": "Validez la connexion dans l'application mobile de votre banque.",
-      "approvalHint": "Cette page attend votre validation, puis importe vos comptes. Si aucune notification n'apparaît, vérifiez l'appareil associé à votre Clé Digitale ou ouvrez l'application dans Vous, Clé Digitale, Opérations en attente.",
-      "countdownLabel": "Temps restant :",
-      "codePrompt": "Saisissez le code reçu par SMS de la banque.",
-      "codeHint": "Le code est envoyé une seule fois à la banque et jamais stocké.",
-      "code": "Code SMS",
-      "sendCode": "Envoyer le code",
-      "sendingCode": "Envoi…",
-      "unsupportedTitle": "Produits non importés",
-      "unsupportedHint": "Balthazar n'importe pas encore ces produits. Seul le code de famille du produit est affiché.",
-      "errors": {
-        "invalidIdentifier": "Le numéro client doit comporter de 7 à 10 chiffres.",
-        "invalidCredentials": "La banque a refusé ces identifiants. Patientez avant de réessayer.",
-        "invalidCode": "Le code est incorrect. Vérifiez le SMS et réessayez.",
-        "keypadChanged": "La page de connexion de la banque a changé. Rien n'a été envoyé.",
-        "keypadExpired": "Le clavier a expiré. Recommencez.",
-        "invalidPositions": "La réponse du clavier a été refusée. Recommencez.",
-        "mfaUnsupported": "Cette double authentification n'est pas prise en charge par Balthazar.",
-        "actionRequired": "La banque exige une action sur son propre site (changement de mot de passe ou réactivation).",
-        "rateLimited": "Trop de tentatives. Patientez avant de réessayer.",
-        "rateLimitedRetryAfter": "Trop de tentatives. Réessayez dans environ {{minutes}} min.",
-        "tooManySyncs": "Trop de synchronisations. Patientez avant de réessayer.",
-        "tooManySyncsRetryAfter": "Trop de synchronisations. Réessayez dans environ {{minutes}} min.",
-        "appValidationTimeout": "La validation n'est pas arrivée à temps. Vérifiez que votre Clé Digitale est bien activée sur votre téléphone ou consultez Opérations en attente dans l'application BNP Paribas, puis recommencez.",
-        "authAttemptExpired": "Cette tentative de connexion a expiré. Recommencez.",
-        "sessionExpired": "La session a expiré. Reconnectez-vous.",
-        "formatChanged": "Le site de la banque ne ressemble plus à ce qui est attendu. Rien n'a été importé.",
-        "invalidSessionState": "La session stockée est inutilisable. Reconnectez-vous.",
-        "serverError": "Un problème est survenu. Réessayez plus tard."
-      },
-      "keypad": {
-        "title": "Cliquez votre mot de passe",
-        "description": "Cliquez les touches affichant les six chiffres de votre mot de passe, dans l'ordre. Les touches sont mélangées par la banque. Balthazar ne voit pas vos chiffres.",
-        "key": "Touche {{position}}",
-        "entered": "{{count}} chiffre(s) sur 6 saisi(s)",
-        "countdownLabel": "Temps restant :",
-        "cancel": "Annuler",
-        "clear": "Effacer",
-        "validate": "Valider"
-      }
-    },
     "searchPlaceholder": "Rechercher une banque, un courtier ou un import…",
     "categoriesLabel": "Catégories de synchronisation",
     "categories": {
@@ -3033,8 +2887,7 @@
     "keypad": {
       "incomplete": "Saisissez tous les chiffres avant de valider."
     },
-    "fileMissing": "Choisissez d'abord un fichier.",
-    "unverifiedConnector": "Ce connecteur n'a pas encore été vérifié sur un vrai compte. Comparez vos soldes avec ceux du site de la banque."
+    "fileMissing": "Choisissez d'abord un fichier."
   },
   "settings": {
     "install": {
@@ -3757,10 +3610,6 @@
         "lbp": {
           "title": "La Banque Postale",
           "description": "Synchronisez votre compte courant ainsi que vos livrets (Livret A et LEP) La Banque Postale."
-        },
-        "bnp": {
-          "title": "BNP Paribas / Hello bank!",
-          "description": "Synchronisez vos comptes courants, votre épargne et vos placements BNP Paribas ou Hello bank!."
         }
       },
       "hint": {
@@ -3928,13 +3777,6 @@
       "cta": "Activer La Banque Postale",
       "skip": "Ne pas activer La Banque Postale"
     },
-    "bnp": {
-      "title": "BNP Paribas et Hello bank!",
-      "body": "Connectez votre compte après l'installation en allant dans Comptes puis Ajouter un compte. Vous vous identifierez directement sur l'espace de la banque.",
-      "tip": "Balthazar conserve uniquement une session chiffrée. Votre mot de passe n'est jamais enregistré.",
-      "cta": "Activer BNP Paribas",
-      "skip": "Ne pas activer BNP Paribas"
-    },
     "archive": {
       "entry": "J'ai déjà des données Balthazar",
       "title": "Reprendre mes données Balthazar",
@@ -4090,99 +3932,6 @@
     "proceeds": "Montant de la vente",
     "avgCost": "Prix moyen d'achat",
     "qtySold": "Quantité vendue"
-  },
-  "crowdfunding": {
-    "grossNote": "Avant impôts et prélèvements sociaux",
-    "project": "Projet",
-    "status": "Statut",
-    "rate": "Taux",
-    "invested": "Investi",
-    "capitalRepaid": "Capital rendu",
-    "remaining": "Restant dû",
-    "interest": "Intérêts reçus",
-    "gain": "Gain",
-    "gainPercent": "Gain %",
-    "late": "En retard",
-    "lateCount_one": "{{count}} prêt en retard",
-    "lateCount_other": "{{count}} prêts en retard",
-    "positions": {
-      "title": "Positions"
-    },
-    "finished": {
-      "title": "Prêts terminés",
-      "realized": "Réalisé",
-      "total": "Total réalisé"
-    },
-    "upcoming": {
-      "title": "Échéances à venir",
-      "error": "Impossible de lire les échéances.",
-      "interest": "intérêts",
-      "capital": "capital",
-      "showAll": "Tout afficher ({{total}})",
-      "showLess": "Réduire",
-      "showMore_one": "Voir la suivante",
-      "showMore_other": "Voir les {{count}} suivantes",
-      "lateLoans_one": "{{count}} prêt en retard",
-      "lateLoans_other": "{{count}} prêts en retard",
-      "unpaidSince_one": "{{count}} échéance impayée depuis {{since}}",
-      "unpaidSince_other": "{{count}} échéances impayées depuis {{since}}",
-      "lateSince": "En retard depuis {{since}}",
-      "late": "En retard",
-      "overMonths_one": "sur {{count}} mois",
-      "overMonths_other": "sur {{count}} mois",
-      "ofWhich": "dont",
-      "interestUnit": "d'intérêts",
-      "period": "Période",
-      "months_one": "{{count}} mois",
-      "months_other": "{{count}} mois",
-      "emptyMonths_one": "Aucune échéance dans le prochain mois",
-      "emptyMonths_other": "Aucune échéance dans les {{count}} prochains mois",
-      "widen_one": "Voir sur {{count}} mois",
-      "widen_other": "Voir sur {{count}} mois",
-      "extended": "Prolongée",
-      "dueOn": "Échéance"
-    },
-    "sheet": {
-      "title": "Prêt",
-      "collectedOn": "Collecte",
-      "maturityOn": "Échéance finale",
-      "capitalCurve": "Capital restant dû",
-      "schedule": "Échéancier",
-      "noSchedule": "Pas d'échéancier publié.",
-      "number": "nº {{number}}",
-      "extended": "Prolongation",
-      "ofWhichBonus": "dont bonus",
-      "ofWhichPenalty": "dont pénalités",
-      "capitalized": "Intérêts capitalisés",
-      "charts": "Graphiques du prêt"
-    },
-    "product": {
-      "OPERATION": "Opération",
-      "RENTAL": "Locatif"
-    },
-    "state": {
-      "COLLECTING": "En collecte",
-      "ONGOING": "En cours",
-      "LATE": "En retard",
-      "FINISHED": "Terminé"
-    },
-    "instalment": {
-      "paid": "Payée",
-      "scheduled": "À venir"
-    },
-    "otherLines": "Autres lignes",
-    "staleSince": "données du {{date}}",
-    "history": {
-      "repayments": "Remboursements",
-      "capital": "Capital remboursé",
-      "gain": "Gains bruts",
-      "total": "total",
-      "none": "Aucun remboursement pour l'instant",
-      "emptySince": "Aucun remboursement sur la période · dernier en {{month}}",
-      "error": "Impossible de lire les remboursements.",
-      "interestSince": "d'intérêts depuis {{month}}",
-      "partial": "partiel : un montant n'a pas été communiqué"
-    }
   },
   "property": {
     "kind": {

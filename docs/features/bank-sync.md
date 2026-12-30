@@ -438,8 +438,8 @@ reads the count before the bank is asked and `replace_and_queue` compares it las
 commit. When the bank asks for a code, `wait_for_code` keeps that first count for the request that
 brings the code. DEGIRO, which has its own table, uses the same count and answers without an error
 code. A removal records itself before its `DELETE`, never between that comparison and the commit
-(`Removals::storing`): either the login stores nothing, or the `DELETE` finds what it stored. BNP
-Paribas, La Banque Postale, Crédit Mutuel, CIC and Natixis keep a login attempt between two requests
+(`Removals::storing`): either the login stores nothing, or the `DELETE` finds what it stored. La
+Banque Postale, Crédit Mutuel, CIC and Natixis keep a login attempt between two requests
 and drop that attempt instead.
 
 A sync locks its connection's row, then writes the accounts. Some lock the family member before
@@ -517,8 +517,8 @@ adapters use `NativeSidecarError::unavailable` or `request_failed`. Keep the
 delay unknown when a browser hides response headers. A rate limit, unknown
 delay or unmarked error response cannot trigger the extra read.
 
-Amex, Amundi, Bourse Direct, BoursoBank, CIC, CMES, CORUM, Fortuneo and
-Sofidy opt in. BNP, Bricks, Natixis, Première Brique and Trade Republic can renew or
+Amundi, Bourse Direct, BoursoBank, CIC, CMES, CORUM, Fortuneo and
+Sofidy opt in. Natixis and Trade Republic can renew or
 open a session during a fetch. They keep a single attempt in the template.
 La Banque Postale and Revolut have separate sync paths. Enable Banking keeps
 its own policy.
@@ -527,7 +527,7 @@ When adding a connector, check that a failed renewal never sends the credentials
 
 #### Keeping a replacement session when an import fails
 
-BNP Paribas (including Hello bank!), Natixis and La Première Brique use
+Natixis uses
 `SyncTemplate::read_rotating_snapshot`. A successful JSON response can
 contain a new `sessionState`. The template encrypts a nonblank string and
 commits it before decoding the portfolio. A rejected balance or a failed
@@ -536,7 +536,7 @@ replacement. The job still reports the import failure. HTTP failures, error
 envelopes and missing or unusable replacements leave the stored state alone.
 
 Natixis can also [return a renewed session when plan collection fails](../decisions/2026-12-14-natixis-renewal.md).
-American Express, BNP Paribas, Hello bank!, La Banque Postale and La Première Brique can report the same outcome
+La Banque Postale can report the same outcome
 after a successful signed-in check, bank page or balance read. The response must contain
 exactly a validated replacement and a recognised `collectionError`. Natixis
 checks the employee and device. The cookie adapters can update only existing
@@ -584,7 +584,7 @@ still needs testing with each bank.
 
 ### Reporting a broken bank connector
 
-When a sidecar connector (`SidecarSessionPanel`, `BpceSessionPanel`, `BoursoPanel`, `FortuneoPanel`, `LbpPanel`, `BnpPanel`, `DegiroPanel`, `TradeRepublicTab`/`TradeRepublicLogin`, `RevolutTab`/`RevolutWizard`) or Enable Banking (`BankSyncTab`, `BankWizard`) displays a connector/server sync failure (excluding local client-side validation or CSV import errors), a **Report this problem** action (`ReportConnectorIssueButton`) lets the user file a GitHub issue with one click and no telemetry server.
+When a sidecar connector (`SidecarSessionPanel`, `BpceSessionPanel`, `BoursoPanel`, `FortuneoPanel`, `LbpPanel`, `DegiroPanel`, `TradeRepublicTab`/`TradeRepublicLogin`, `RevolutTab`/`RevolutWizard`) or Enable Banking (`BankSyncTab`, `BankWizard`) displays a connector/server sync failure (excluding local client-side validation or CSV import errors), a **Report this problem** action (`ReportConnectorIssueButton`) lets the user file a GitHub issue with one click and no telemetry server.
 
 - Before opening GitHub, a dialog shows the exact `title` and `body` text that will be prefilled. Picsou sends nothing itself; the primary action is a plain `target="_blank"` link to `https://github.com/Cloeille/picsou-finance/issues/new` with `title` and `body` query parameters (no `.github/ISSUE_TEMPLATE` exists on `release/1.4.0`).
 - Only four strictly allowlisted technical fields are included (`frontend/src/lib/connector-report.ts`): the canonical connector id (e.g. `bourso`, `enable-banking`), the typed error code (from the `SidecarErrorCode` / typed connector code allowlist, falling back to `UNKNOWN` or `SYNC_FAILED`), the frontend build version (`APP_VERSION`), and the runtime (`desktop` or `web`). Any free-text bank error message, account name, institution name, amount, IBAN, or username is excluded.

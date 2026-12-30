@@ -401,31 +401,6 @@ export interface AllocationTargetsResponse {
   alternativePct: number
 }
 
-export interface AmexWebviewCancelResponse {
-  cancelled: boolean
-}
-
-/** The optional body of the start request. */
-export interface AmexWebviewStartRequest {
-  viewport?: Viewport | null
-}
-
-export interface AmexWebviewStartResponse {
-  processId: string
-  status: string
-  /**
-   * True when the login runs in the sidecar's browser, which the client views over the
-   * WebSocket.
-   */
-  remoteView?: boolean
-}
-
-export interface AmexWebviewStatusResponse {
-  status: string
-  errorCode?: SidecarErrorCode
-  session?: WebSessionStatusResponse
-}
-
 /** `code` is absent for an app push: there is nothing to type, so it is checked only when present. */
 export interface AmundiCompleteRequest {
   processId?: string | null
@@ -454,13 +429,13 @@ export interface AuthLoginRequest {
 }
 
 /**
- * The login and password the member lets Picsou store; never printed, never returned. Both values
- * are cleared from memory, in a refused body too; the raw body they came in is not
- * (docs/features/amex-sidecar.md).
+ * \`login\` is a CORUM client id, not an e-mail address; \`remember\` (false when absent) stores
+ * the credentials for the unattended re-login.
  */
-export interface AutoReconnectRequest {
+export interface AuthenticateRequest {
   login?: string | null
   password?: string | null
+  remember?: boolean
 }
 
 export type AutoSyncStatus = 'OK' | 'NEEDS_MAPPING' | 'TOTP_REQUIRED' | 'NOT_CONNECTED'
@@ -479,37 +454,6 @@ export interface AxisUnclassifiedItem {
 }
 
 export type Basis = 'HISTORY_CADENCE' | 'ANNOUNCED' | 'SCPI_DECLARED'
-
-export interface BnpInitiateResponse {
-  processId: string
-  keypad: Keypad
-  /** Lifetime of the keypad step, not of the second-factor wait. */
-  expiresInSeconds: number
-}
-
-/** `CODE_REQUIRED`: an SMS code is typed in Picsou. `APPROVAL_PENDING`: approve in the bank's app. */
-export interface BnpKeypadResponse {
-  processId: string
-  status: string
-}
-
-/** BnpSyncService.SessionStatusResponse. */
-export interface BnpSessionStatusResponse {
-  isActive: boolean
-  syncStatus: SidecarSyncStatus
-  lastSyncStartedAt?: string
-  lastSyncCompletedAt?: string
-  lastSuccessfulSyncAt?: string
-  lastSyncError?: SidecarErrorCode
-  unsupported: BnpUnsupportedProduct[]
-  unsupportedCount: number
-}
-
-/** A product the sidecar saw but does not import: family code only, never the account id. */
-export interface BnpUnsupportedProduct {
-  externalId: string
-  familyCode: string
-}
 
 export interface BourseDirectCompleteRequest {
   processId?: string | null
@@ -578,16 +522,6 @@ export interface Breakdown {
   coveragePercent: number
   slices: Slice[]
   unclassified: AxisUnclassifiedItem[]
-}
-
-export interface BricksCompleteRequest {
-  processId?: string | null
-  code?: string | null
-}
-
-export interface BricksInitiateRequest {
-  email?: string | null
-  password?: string | null
 }
 
 export interface BudgetDashboard {
@@ -940,16 +874,6 @@ export interface CorsReloaded {
   allowedOrigins: string[]
 }
 
-/**
- * \`login\` is a CORUM client id, not an e-mail address; \`remember\` (false when absent) stores
- * the credentials for the unattended re-login.
- */
-export interface CorumAuthenticateRequest {
-  login?: string | null
-  password?: string | null
-  remember?: boolean
-}
-
 /** CorumSyncService.SessionStatusResponse: never the credentials, only whether they are stored. */
 export interface CorumStatusResponse {
   isActive: boolean
@@ -980,63 +904,6 @@ export interface CreatedResponse {
 export interface Credentials {
   username: string
   password: string
-}
-
-/** A loan with what it has paid so far. */
-export interface CrowdfundingLoansLoanSummary {
-  id: number
-  provider: LoanProvider
-  product: LoanProduct
-  /** `ONGOING`, `LATE` or `FINISHED`: the import's judgement (`repaid`, `late`), in one field. */
-  state: LoanState
-  /**
-   * The ticker of the account's line for this loan while capital is still owed (the line's key,
-   * whatever the last import read): a loan is in the account's positions when its ticker is
-   * among the account's holdings.
-   */
-  ticker?: string
-  name: string
-  /** The platform's word for the loan, when it gives one. */
-  status?: string
-  ratePercent?: number
-  collectedOn?: string
-  maturityOn?: string
-  investedEur: number
-  capitalRepaidEur: number
-  /** Invested minus repaid; 0 once the loan is repaid. */
-  remainingEur: number
-  /**
-   * What the paid instalments paid on top of the capital: interest, bonus and late-payment
-   * penalty, which all count as interest.
-   */
-  interestEur: number
-  /** The bonus and penalty already in `interest_eur`, for the detail. */
-  bonusEur: number
-  penaltyEur: number
-  /** The gain: `interest_eur`. */
-  gainEur: number
-  /** Gain ÷ invested, in percent; absent when nothing was invested. */
-  gainPercent?: number
-  /** For a repaid loan only: repaid + interest (bonus and penalty included) − invested. */
-  realizedEur?: number
-  repaid: boolean
-  /** As the last import judged it (`premiere_brique::loans::is_late`). */
-  late: boolean
-  /**
-   * For a late loan: its oldest overdue instalment's due date, or, with none (only zero
-   * instalments past due), its first instalment in extension. Absent when it is not late.
-   */
-  lateSince?: string
-  /** How many instalments are overdue (0 unless the loan is late). */
-  overdueCount: number
-  nextDueOn?: string
-  lastSyncedAt: string
-  /**
-   * The loan's details are older than the account's last import: the loan was not in that
-   * export, or the import could not read the loans' details. Its line, if any, is still the
-   * account's (`ticker`): show it with its date, do not drop it.
-   */
-  stale: boolean
 }
 
 export interface CryptoKeyResponse {
@@ -1859,28 +1726,6 @@ export interface InsightQuery {
   line?: string | null
 }
 
-/** One instalment of a loan's schedule, paid or scheduled. Amounts are gross. */
-export interface InstalmentView {
-  number?: number
-  /** The platform's own wording, shown as it is. */
-  status: string
-  paid: boolean
-  /** Scheduled, its due date past, on a loan that is late, and not a zero instalment. */
-  overdue: boolean
-  dueOn?: string
-  paidOn?: string
-  amountEur?: number
-  capitalOwedBeforeEur?: number
-  capitalEur?: number
-  /** Interest, bonus and penalty; absent when the platform gave none of them. */
-  interestEur?: number
-  /** The bonus and penalty already in `interest_eur`, for the detail. */
-  bonusEur?: number
-  penaltyEur?: number
-  /** Falls in an extension of the loan. */
-  extended: boolean
-}
-
 export interface InstanceStatusResponse {
   issues: SidecarIssue[]
 }
@@ -1975,16 +1820,10 @@ export interface LbpSessionStatusResponse {
   lastSyncCompletedAt?: string
   lastSuccessfulSyncAt?: string
   lastSyncError?: SidecarErrorCode
-  unsupported: LbpUnsupportedProduct[]
+  unsupported: UnsupportedProduct[]
   unsupportedCount: number
   /** The identifier the user asked to remember, decrypted for the form. Never a password. */
   savedIdentifier?: string
-}
-
-/** A product the sidecar saw but does not import: family code only, never the account id. */
-export interface LbpUnsupportedProduct {
-  externalId: string
-  familyCode: string
 }
 
 /**
@@ -2024,11 +1863,6 @@ export interface LinkedLoan {
   endDate?: string
 }
 
-export interface LoanDetail extends CrowdfundingLoansLoanSummary {
-  /** The whole schedule, by due date. */
-  instalments: InstalmentView[]
-}
-
 /** One row of the member-wide peer-loan view. */
 export interface LoanEntry {
   accountId: number
@@ -2058,20 +1892,13 @@ export interface LoanInstallment {
   remainingBalance: number
 }
 
-export type LoanProduct = 'OPERATION' | 'RENTAL'
-
-export type LoanProvider = 'PREMIERE_BRIQUE'
-
 export interface LoanScheduleResponse {
-  summary: LoansLoanSummary
+  summary: LoanSummary
   schedule: LoanInstallment[]
 }
 
-/** Where a loan stands, the one word the loan sheet shows: finished (repaid), late, or ongoing. */
-export type LoanState = 'ONGOING' | 'LATE' | 'FINISHED'
-
 /** The loan page's figures at a given date. */
-export interface LoansLoanSummary {
+export interface LoanSummary {
   totalInstallments: number
   paidInstallments: number
   remainingInstallments: number
@@ -2141,23 +1968,6 @@ export interface MfaVerifyRequest {
 /** GoalMonthOverrideRequest and GoalManualContributionRequest: the same constraints. */
 export interface MonthAmountRequest {
   amount?: number | null
-}
-
-/** One month of repayments, for the account page's chart. */
-export interface MonthRepayment {
-  /** `YYYY-MM`. */
-  month: string
-  /** The capital paid back that month. */
-  capitalEur: number
-  /** The interest, bonus and penalty paid that month, as `interestEur` counts them. */
-  gainEur: number
-  /** A paid line of the month gave no capital: `capital_eur` counts only the known ones. */
-  capitalPartial: boolean
-  /**
-   * A paid line of the month gave no interest, bonus nor penalty (its `interestEur` is
-   * unknown): `gain_eur` counts only the known ones. An unknown part is never counted as 0.
-   */
-  gainPartial: boolean
 }
 
 export interface NatixisCompleteRequest {
@@ -2438,15 +2248,6 @@ export interface Point {
   valueEur: number
   /** Capital in — the base plus everything paid in since, so the chart can shade the gain. */
   contributedEur: number
-}
-
-/**
- * The e-mail address and password of the member's LPB account (an account opened with Google,
- * Apple or LinkedIn sets a password through LPB's "Mot de passe oublié" first).
- */
-export interface PremiereBriqueAuthenticateRequest {
-  email?: string | null
-  password?: string | null
 }
 
 export interface PreviewTransaction {
@@ -2821,16 +2622,6 @@ export interface RegistrationResponse {
   scope: string
 }
 
-/**
- * The body of `POST /remote/relogin`. It borrows the zeroized credentials rather than copying
- * them into a JSON value; the bytes the HTTP client serializes are the one copy left unzeroized.
- */
-export interface ReloginRequest {
-  profileKey: string
-  login: string
-  password: string
-}
-
 /** The row, and the JSON GET /api/sync/status lists (member and oauth_state are @JsonIgnore). */
 export interface Requisition {
   createdAt: string
@@ -2875,31 +2666,6 @@ export interface RevolutStatusResponse {
    * the remote browser.
    */
   remoteLogin?: boolean
-}
-
-export interface RevolutWebviewCancelResponse {
-  cancelled: boolean
-}
-
-/** The optional body of the start request. */
-export interface RevolutWebviewStartRequest {
-  viewport?: Viewport | null
-}
-
-export interface RevolutWebviewStartResponse {
-  processId: string
-  status: string
-  /**
-   * True when the login runs in the sidecar's browser, which the client views over the
-   * WebSocket.
-   */
-  remoteView?: boolean
-}
-
-export interface RevolutWebviewStatusResponse {
-  status: string
-  errorCode?: string
-  session?: RevolutStatusResponse
 }
 
 export type RiskProfile = 'PRUDENT' | 'BALANCED' | 'DYNAMIC' | 'AGGRESSIVE'
@@ -3722,6 +3488,12 @@ export interface UnsupportedContract {
   subFamilyCode?: string
 }
 
+/** A product the sidecar saw but does not import: family code only, never the account id. */
+export interface UnsupportedProduct {
+  externalId: string
+  familyCode: string
+}
+
 /** UpcomingDividendResponse. */
 export interface UpcomingDividendResponse {
   /** Deterministic: SOURCE:accountId:ticker-or-isin-or-'-':expectedDate */
@@ -3765,12 +3537,6 @@ export interface UpcomingDividendResponse {
   paymentDateEstimated: boolean
   /** `amountPerShare` converted to euros. The row total stays `amountEur`. */
   amountPerShareEur: number
-}
-
-export interface UpcomingInstalment extends InstalmentView {
-  loanId: number
-  name: string
-  product: LoanProduct
 }
 
 /** The body every successful sign-in returns, in the Java HashMap's order. */
@@ -3913,13 +3679,31 @@ export interface WebSessionStatusResponse {
   lastSyncCompletedAt?: string
   lastSuccessfulSyncAt?: string
   lastSyncError?: SidecarErrorCode
-  /** Present and `true` for connectors that offer the remote-browser sign-in. */
-  webviewLoginSupported?: boolean
+}
+
+export interface WebviewCancelResponse {
+  cancelled: boolean
+}
+
+/** The optional body of the start request. */
+export interface WebviewStartRequest {
+  viewport?: Viewport | null
+}
+
+export interface WebviewStartResponse {
+  processId: string
+  status: string
   /**
-   * AMEX on server and Docker installs only: whether the member stored a login that lets the
-   * sync log in again by itself. Never the login or the password.
+   * True when the login runs in the sidecar's browser, which the client views over the
+   * WebSocket.
    */
-  autoReconnect?: boolean
+  remoteView?: boolean
+}
+
+export interface WebviewStatusResponse {
+  status: string
+  errorCode?: string
+  session?: RevolutStatusResponse
 }
 
 /** WeightedSlice: a company, country or sector and its weight in percent. */

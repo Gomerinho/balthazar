@@ -102,25 +102,6 @@ export function ticksWidth(
 }
 
 /**
- * Width of a default `<YAxis>` (no `domain`, no `ticks`) that fits its longest tick label.
- *
- * Recharts picks "nice" ticks that need not match any plotted value: PnL spanning -1 to 10 000
- * gets -3 500 and 10 500 ticks. The ticks are therefore generated the way a default `<YAxis>`
- * does (domain `[0, 'auto']` widened to the data, 5 ticks, adaptive steps) and each is measured.
- * An axis fitted with {@link fittedYTicks} measures its own ticks with {@link ticksWidth}.
- */
-export function yAxisWidth(
-  values: Iterable<number>,
-  format: (value: number) => string,
-  tickMargin: number = AXIS_PROPS.tickMargin,
-  tickSize = 6,
-): number {
-  const [min, max] = extent(values)
-  const domain: [number, number] = max < 0 ? [min, max] : [Math.min(0, min), max]
-  return ticksWidth(getNiceTickValues(domain, 5, true, 'adaptive'), format, tickMargin, tickSize)
-}
-
-/**
  * Calendar step of a time axis: whole hours, midnights, Mondays, first days of months, or New
  * Year's Days. Hours and days serve a security's quote over a day or a week; an account's
  * history spans a month at least.

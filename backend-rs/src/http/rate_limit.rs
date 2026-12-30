@@ -62,11 +62,6 @@ pub mod policies {
         CAISSE_EPARGNE_KEYPAD = "caisseEpargneKeypadBuckets": [5 / 15];
         LBP_AUTH = "lbpAuthBuckets": [3 / 15];
         LBP_KEYPAD = "lbpKeypadBuckets": [5 / 15];
-        BNP_AUTH = "bnpAuthBuckets": [3 / 15];
-        BNP_KEYPAD = "bnpKeypadBuckets": [5 / 15];
-        BNP_COMPLETE = "bnpCompleteBuckets": [10 / 15];
-        BRICKS_AUTH = "bricksAuthBuckets": [5 / 15];
-        BRICKS_COMPLETE = "bricksCompleteBuckets": [10 / 15];
         BANQUE_POPULAIRE_AUTH = "banquePopulaireAuthBuckets": [3 / 15];
         BANQUE_POPULAIRE_KEYPAD = "banquePopulaireKeypadBuckets": [5 / 15];
         REVOLUT_AUTH = "revolutAuthBuckets": [5 / 15];
@@ -86,16 +81,8 @@ pub mod policies {
         CORUM_RELOGIN = "corumReloginBuckets": [5 / 15];
         LOUVE_AUTH = "louveAuthBuckets": [10 / 15];
         SOFIDY_AUTH = "sofidyAuthBuckets": [5 / 15];
-        PREMIERE_BRIQUE_AUTH = "premiereBriqueAuthBuckets": [3 / 15];
         GEOCODE = "geocodeBuckets": [60 / 1];
         FORTUNEO_AUTH = "fortuneoAuthBuckets": [5 / 15];
-        AMEX_WEBVIEW = "amexWebviewBuckets": [10 / 15];
-        // The view socket reconnects by itself (5 s, doubling): a login needs a handful, a flood is refused.
-        AMEX_WEBVIEW_VIEW = "amexWebviewViewBuckets": [30 / 15];
-        // Typing the stored login into AMEX, per member: each attempt is one more AMEX login.
-        AMEX_RELOGIN = "amexReloginBuckets": [3 / 60];
-        // Saving or replacing the stored login, per client: no AMEX call, typos are expected.
-        AMEX_AUTO_RECONNECT = "amexAutoReconnectBuckets": [10 / 15];
         IBKR_SYNC = "ibkrSyncBuckets": [6 / 1];
         SIMPLEFIN_REQUEST = "simplefinRequestBuckets": [6 / 1];
         YOMONI_REQUEST = "yomoniRequestBuckets": [6 / 1];

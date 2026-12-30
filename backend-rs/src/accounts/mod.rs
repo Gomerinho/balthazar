@@ -3,7 +3,6 @@
 pub mod analysis;
 pub mod classification;
 pub mod connection;
-pub mod crowdfunding_loans;
 pub mod dashboard;
 pub mod dto;
 pub mod history;
@@ -40,7 +39,6 @@ pub fn register(routes: &mut Routes) {
     institution_logo::register(routes);
     positions::register(routes);
     realized_pnl::register(routes);
-    crowdfunding_loans::register(routes);
     routes
         .get("/api/accounts", service::find_all)
         .post("/api/accounts", service::create)

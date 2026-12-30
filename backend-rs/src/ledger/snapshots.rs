@@ -596,18 +596,6 @@ pub async fn delete<'e>(db: impl DbExec<'e>, id: i64) -> crate::db::Result<()> {
     Ok(())
 }
 
-/// Deletes a point only while it is DERIVED: one a statement the member typed meanwhile turned
-/// MANUAL in place (`accounts::service`) stays. Whether it was deleted.
-pub async fn delete_derived<'e>(db: impl DbExec<'e>, id: i64) -> crate::db::Result<bool> {
-    let done = crate::db::query(crate::db::sql!(
-        "DELETE FROM balance_snapshot WHERE id = ?1 AND source = 'DERIVED'"
-    ))
-    .bind(id)
-    .execute(db)
-    .await?;
-    Ok(done == 1)
-}
-
 /// AccountService.upsertSnapshot(account, balance, invested, date): updates the day's row in
 /// place, whatever its source, or creates a DERIVED one. A day written here is the account's
 /// own, no longer a carried-back one (purchase_history).

@@ -1,14 +1,11 @@
 //! The bank sidecar controllers and the generic sidecar client. `registry` says what
 //! each bank does; `sidecar` holds what they share.
 
-pub mod amex;
 pub mod amundi;
 pub mod banque_populaire;
-pub mod bnp;
 pub mod bourse_direct;
 pub mod bourso;
 pub mod bpce;
-pub mod bricks;
 pub mod caisse_epargne;
 pub mod cic;
 pub mod cmes;
@@ -18,7 +15,6 @@ pub mod fortuneo;
 pub mod lbp;
 pub mod linxea;
 pub mod natixis;
-pub mod premiere_brique;
 pub mod registry;
 pub mod revolut;
 pub mod seams;

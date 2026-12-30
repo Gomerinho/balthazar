@@ -65,12 +65,8 @@ const PANELS: Record<Exclude<SyncConnectorId, 'banks'>, LazyExoticComponent<Comp
   cmes: lazyWithRetry(() => import('./CmesTab').then((m) => ({ default: m.CmesTab }))),
   natixis: lazyWithRetry(() => import('./NatixisTab').then((m) => ({ default: m.NatixisTab }))),
   cic: lazyWithRetry(() => import('./CicTab').then((m) => ({ default: m.CicTab }))),
-  amex: lazyWithRetry(() => import('./AmexTab').then((m) => ({ default: m.AmexTab }))),
   corum: lazyWithRetry(() => import('./CorumTab').then((m) => ({ default: m.CorumTab }))),
   sofidy: lazyWithRetry(() => import('./SofidyTab').then((m) => ({ default: m.SofidyTab }))),
-  'premiere-brique': lazyWithRetry(() =>
-    import('./PremiereBriqueTab').then((m) => ({ default: m.PremiereBriqueTab })),
-  ),
   louve: lazyWithRetry(() => import('./LouveTab').then((m) => ({ default: m.LouveTab }))),
   bourso: lazyWithRetry(() => import('./BoursoTab').then((m) => ({ default: m.BoursoTab }))),
   'caisse-epargne': lazyWithRetry(() =>
@@ -80,7 +76,6 @@ const PANELS: Record<Exclude<SyncConnectorId, 'banks'>, LazyExoticComponent<Comp
     import('./BanquePopulaireTab').then((m) => ({ default: m.BanquePopulaireTab })),
   ),
   lbp: lazyWithRetry(() => import('./LbpTab').then((m) => ({ default: m.LbpTab }))),
-  bnp: lazyWithRetry(() => import('./BnpTab').then((m) => ({ default: m.BnpTab }))),
   fortuneo: lazyWithRetry(() => import('./FortuneoTab').then((m) => ({ default: m.FortuneoTab }))),
   actual: lazyWithRetry(() =>
     import('./ActualBudgetTab').then((m) => ({ default: m.ActualBudgetTab })),
@@ -94,10 +89,8 @@ const PANELS: Record<Exclude<SyncConnectorId, 'banks'>, LazyExoticComponent<Comp
  */
 const SIGN_IN_PANELS = new Set<SyncConnectorId>([
   'actual',
-  'amex',
   'amundi',
   'banque-populaire',
-  'bnp',
   'bourse-direct',
   'bourso',
   'caisse-epargne',
@@ -112,7 +105,6 @@ const SIGN_IN_PANELS = new Set<SyncConnectorId>([
   'lbp',
   'louve',
   'natixis',
-  'premiere-brique',
   'revolut',
   'simplefin',
   'sofidy',

@@ -15,7 +15,7 @@ vaults, transactions); Invest/crypto are separate future phases (endpoints noted
 ## How it works
 
 The `services/revolut-auth/` sidecar (Python + FastAPI) logs in through a **plain Firefox the member drives
-by hand**, shown in Picsou through VNC (same shape as AMEX, see
+by hand**, shown in Picsou through VNC (see
 [the ADR](../decisions/2026-12-14-revolut-remote-browser-login.md)). Picsou types nothing and no automation
 is attached, which is why Revolut shows no hCaptcha. Routes:
 
@@ -197,7 +197,7 @@ authentication, `/health`, and sanitized logging.
 - `services/revolut-auth/main.py` — routes: `/sync` (snapshot once), `/progress/{memberId}`,
   `DELETE /session/{memberId}`, plus `/remote/*` from `remote.py`.
 - `services/revolut-auth/remote.py` — Revolut's side of the shared remote-browser login
-  (`services/base/picsou_sidecar/remote_browser/`, see [amex-sidecar.md](./amex-sidecar.md)): one `Bank`
+  (`services/base/picsou_sidecar/remote_browser/`): one `Bank`
   (log name `revolut-auth`, `REVOLUT_PROFILES_DIR`, socket prefix `revolut-vnc-`, start URL, the signed-in
   URL rule, the `*.revolut.com` cookies) and an `Attempts` subclass whose `complete` hook checks
   `token/info` (`Retry` until it answers 200), then harvests (`Failed("SESSION_EXPIRED")` /
@@ -210,8 +210,8 @@ authentication, `/health`, and sanitized logging.
 - `services/revolut-auth/firefox-policies.json` — Firefox policy: DevTools, `about:config`, file dialogs off;
   `WebsiteFilter` allows `revolut.com`, `*.revolut.com`, `hcaptcha.com`, `*.hcaptcha.com` only.
 - `services/revolut-auth/Dockerfile` — non-root `revoauth` (UID 999, existing volumes) on the `python` base,
-  plus Mozilla's Firefox release, `tigervnc-standalone-server`, `matchbox-window-manager` and fonts, like
-  AMEX; copies `main.py`, `remote.py`, `session.py` and `harvest.py` only; profiles in
+  plus Mozilla's Firefox release, `tigervnc-standalone-server`, `matchbox-window-manager` and fonts;
+  copies `main.py`, `remote.py`, `session.py` and `harvest.py` only; profiles in
   `/data/revolut-profiles` (`REVOLUT_PROFILES_DIR`), port 8002 (`SIDECAR_PORT` tells the shared health check), `uvicorn main:app`.
 - `backend-rs/src/connectors/revolut/adapter.rs` — `SidecarWebClientFactory` client → sidecar `/sync` (480 s
   timeout) + a best-effort `/progress` poll side-channel relayed into `SyncProgressService`; maps
@@ -273,11 +273,11 @@ Unattended: a Revolut session cannot outlive the member's presence, so the sched
 
 | Choice | Why | Rejected alternative |
 |--------|-----|----------------------|
-| **Plain Firefox through VNC, driven by the member** | Revolut serves an hCaptcha to an automated browser (Camoufox, #241) and none to a Firefox with nothing attached (spike 2026-12-13); same shape as AMEX | Camoufox + Playwright auto-login (puzzle, 1g OOM #1206); a Camoufox window shown through VNC (still automated) |
+| **Plain Firefox through VNC, driven by the member** | Revolut serves an hCaptcha to an automated browser (Camoufox, #241) and none to a Firefox with nothing attached (spike 2026-12-13) | Camoufox + Playwright auto-login (puzzle, 1g OOM #1206); a Camoufox window shown through VNC (still automated) |
 | **Harvest over httpx while Firefox is open** | The session dies when Firefox stops (every call 401) and an idle page signs out in under 10 min; the page renews the 280 s token itself | Harvesting after Firefox stops; `PUT /api/retail/token` from httpx (once a 422) |
 | **One-shot `/sync` from an in-memory snapshot** | A Revolut session cannot outlive the member by more than minutes, and a new one needs their phone | Stored-session unattended sync, keep-alive (fakes activity against a bank security control) |
 | No stored credentials | The member signs in in the browser, Picsou never sees the phone or passcode, and a stored passcode would be useless without the phone approval | Optional remembered credentials (removed with their request fields, and a migration cleared them) |
-| **Same network isolation as `amex-auth`** | A member drives a real browser in the pod: Compose gives it `revolut-auth-net` (internal, shared with the app only) plus `revolut-egress`; Helm adds an egress policy (DNS and public HTTPS only, `networkPolicy.revolutEgress`) | Sharing `default` with the other sidecars and the database |
+| **Its own network** | A member drives a real browser in the pod: Compose gives it `revolut-auth-net` (internal, shared with the app only) plus `revolut-egress`; Helm adds an egress policy (DNS and public HTTPS only, `networkPolicy.revolutEgress`) | Sharing `default` with the other sidecars and the database |
 | Guard PSD2 reconstruction on `RevolutSession.lastSyncedAt` | Stand down ONLY once the sidecar produced real pockets | `provider='Revolut'` account check (matches EB-synced wallets too → breaks EB-only users) |
 
 ## Gotchas / Pitfalls
@@ -318,7 +318,7 @@ Unattended: a Revolut session cannot outlive the member's presence, so the sched
   stays visible and each key is forwarded as it is typed. On a phone `RevolutLoginDialog` starts with the bar open on
   a number pad (`digits`).
 - **Firefox is at least 450 px wide by default**, wider than a phone: the page was cut on the right.
-  `prepare_profile` writes a `userChrome.css` that lifts this minimum, for AMEX too.
+  `prepare_profile` writes a `userChrome.css` that lifts this minimum.
 - **The session does not outlive the member.** The access token lives 280 s; the page renews it and
   rotates the cookies in the profile. After Firefox stops every call answers 401, and an idle page is
   signed out in under 10 minutes. So the harvest runs **while Firefox is still open**, then Firefox

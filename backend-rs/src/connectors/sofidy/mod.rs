@@ -408,14 +408,9 @@ async fn store_session(
     members::find_or_throw(&mut tx, member_id).await?;
     current_attempt(state, &mut tx, member_id, attempt).await?;
     let job = template()
-        .insert_queued(
-            state,
-            &mut tx.as_handle(),
-            member_id,
-            plain_state,
-            false,
-            |_| Ok(()),
-        )
+        .insert_queued(state, &mut tx.as_handle(), member_id, plain_state, |_| {
+            Ok(())
+        })
         .await?;
     tx.commit().await?;
     let status = get_status(state, member_id).await?;
@@ -425,7 +420,7 @@ async fn store_session(
 
 pub async fn queue_sync(state: &AppState, member_id: i64) -> AppResult<SessionStatusResponse> {
     Ok(SessionStatusResponse::of(
-        &template().queue(state, member_id, false).await?,
+        &template().queue(state, member_id).await?,
     ))
 }
 

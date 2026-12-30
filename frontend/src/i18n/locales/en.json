@@ -393,13 +393,6 @@
       "all": "All accounts",
       "noneSelected": "Choose at least one account."
     },
-    "amex": {
-      "amountDue": "Amount to pay",
-      "dueDate": "Direct debit date",
-      "lastStatement": "Last statement",
-      "debitedOn": "Debited on",
-      "miles": "Miles earned this cycle"
-    },
     "colorSwatch": "Colour {{index}}",
     "positions": {
       "title": "Holdings",
@@ -432,6 +425,13 @@
       "line": "{{name}}: no price from {{from}} to {{to}}",
       "help": "If a listed instrument has the same price (another listing of the same share), enter it: the history is recalculated at once.",
       "settled": "No long period without a price is left to report. A day on which a held line has no price stays empty. You can still change or remove the price followed below."
+    },
+    "card": {
+      "amountDue": "Amount to pay",
+      "dueDate": "Direct debit date",
+      "lastStatement": "Last statement",
+      "debitedOn": "Debited on",
+      "miles": "Miles earned this cycle"
     }
   },
   "analysis": {
@@ -1719,18 +1719,15 @@
       "manual": "Create an account manually",
       "amundi": "PEE, PEG, PERCO, PER held at Amundi",
       "natixis": "PEE, PERCO, PER held at Natixis Interépargne",
-      "amex": "American Express credit card: balance and transactions",
       "corum": "CORUM SCPI and CORUM Life insurance: units, valuation and operations",
       "sofidy": "Sofidy SCPI units, at the withdrawal price",
-      "premiereBrique": "La Première Brique crowdlending: loans, projects still raising money and wallet",
       "louve": "SCPI units bought through Louve Invest, read-only, at the withdrawal price",
       "yomoni": "Suravenir life insurance in discretionary management, with fund holdings",
       "property": "House, apartment, land…",
       "fortuneo": "Sync your Fortuneo accounts",
       "caisseEpargne": "Current account, Livret A, LDDS, PEL, LEP, PER, life insurance, loans and cards at Caisse d'Epargne",
       "banquePopulaire": "Current account, Livret A, Livret Jeune, LDDS, Compte sur Livret, PEL, LEP, term deposit, cooperative shares, PER, and personal and home loans at Banque Populaire",
-      "lbp": "Current account, Livret A and LEP at La Banque Postale",
-      "bnp": "Current accounts, savings, securities and life insurance at BNP Paribas or Hello bank!"
+      "lbp": "Current account, Livret A and LEP at La Banque Postale"
     },
     "manualSource": "Manual entry",
     "otherWays": "Other ways to add",
@@ -2788,38 +2785,6 @@
         "serverError": "Could not reach Sofidy. Please try again."
       }
     },
-    "premiereBrique": {
-      "title": "La Première Brique",
-      "login": "E-mail address",
-      "password": "Password",
-      "otpCode": "Security code",
-      "otpPrompt": "La Première Brique asks for no code.",
-      "appValidationPrompt": "La Première Brique asks for no approval.",
-      "appValidationHint": "This page updates on its own.",
-      "connect": "Connect",
-      "connecting": "Signing in…",
-      "validate": "Validate",
-      "validating": "Validating…",
-      "sync": "Sync",
-      "queued": "Sync queued…",
-      "syncing": "Syncing…",
-      "syncSuccess": "La Première Brique sync complete.",
-      "clearSession": "Disconnect",
-      "noSession": "No active session",
-      "sessionActive": "Session active",
-      "scope": "Syncs your La Première Brique loans (capital still owed, one line per project in a single account), your subscriptions to projects still raising money, and your wallet balance. An account opened with Google, Apple or LinkedIn needs a password first: set one with \"Mot de passe oublié\" on the La Première Brique website.",
-      "errors": {
-        "tooManyAttempts": "Too many attempts. Please wait.",
-        "invalidCredentials": "Wrong La Première Brique e-mail or password.",
-        "captchaBlocked": "La Première Brique's anti-robot check blocked access (sign-in or portfolio read). Try again later.",
-        "appValidationTimeout": "The sign-in was not confirmed in time. Start again.",
-        "sessionExpired": "The La Première Brique session expired. Please reconnect.",
-        "portfolioIncomplete": "La Première Brique's loans and schedule disagree. Your existing data was kept.",
-        "formatChanged": "The La Première Brique website format changed. Your existing data was kept.",
-        "invalidData": "La Première Brique returned inconsistent data. Your existing data was kept.",
-        "serverError": "Could not reach La Première Brique. Please try again."
-      }
-    },
     "louve": {
       "title": "Louve Invest",
       "intro": "Balthazar reads your Louve Invest SCPI portfolio through Louve's official connection. You approve read-only access on Louve's own page: Balthazar never sees your Louve password.",
@@ -2871,56 +2836,6 @@
       "connecting": "Connecting to the remote screen…",
       "reconnecting": "Connection lost. Retrying shortly…"
     },
-    "amex": {
-      "title": "American Express",
-      "login": "User ID",
-      "password": "Password",
-      "otpCode": "One-time code",
-      "otpPrompt": "Enter the code American Express sent you.",
-      "connect": "Connect",
-      "recoverHistory": "Recover available history",
-      "recoveringHistory": "Recovering history…",
-      "historyLimit": "AMEX limits history to what its transaction API exposes; older transactions may not be available.",
-      "autoReconnect": {
-        "label": "Automatic reconnection",
-        "login": "American Express user ID",
-        "password": "American Express password",
-        "notice": "Encrypted on this server. Balthazar types it into the American Express page when the session has expired. Erased if American Express rejects it. If American Express asks for a one-time code, the automatic attempt stops and you log in again yourself.",
-        "save": "Save",
-        "saving": "Saving…",
-        "error": "Could not change automatic reconnection. Please try again."
-      },
-      "connecting": "Connecting…",
-      "validate": "Submit code",
-      "validating": "Validating…",
-      "sync": "Sync",
-      "queued": "Sync queued…",
-      "syncing": "Syncing…",
-      "syncSuccess": "American Express card synced.",
-      "clearSession": "Disconnect",
-      "noSession": "No active session",
-      "sessionActive": "Session active",
-      "scope": "Syncs your American Express credit card: balance and recent posted/pending transactions. Use history recovery to request additional transactions within AMEX's API limits.",
-      "errors": {
-        "tooManyAttempts": "Too many attempts. Please wait.",
-        "invalidCredentials": "Invalid American Express credentials.",
-        "invalidCode": "Invalid or expired one-time code. Please retry.",
-        "authAttemptExpired": "Authentication attempt expired. Please reconnect.",
-        "sessionExpired": "The American Express session has expired. Please reconnect.",
-        "formatChanged": "The American Express website format has changed. Your existing data has been preserved.",
-        "invalidData": "American Express returned inconsistent data. Your existing data has been preserved.",
-        "serverError": "Unable to reach American Express. Please try again."
-      },
-      "webview": {
-        "remoteWaiting": "Sign in in the browser below.",
-        "hint": "Sign in directly on the official American Express portal in a dedicated window. Balthazar never sees your credentials.",
-        "connect": "Sign in to Amex",
-        "reconnect": "Reconnect Amex",
-        "waiting": "Sign in using the American Express window that just opened…",
-        "waitingHint": "Enter your credentials and complete two-step verification directly on American Express’s site. The window closes automatically once signed in.",
-        "fetching": "Signed in — fetching your accounts…"
-      }
-    },
     "fortuneo": {
       "title": "Fortuneo",
       "login": "Login",
@@ -2952,67 +2867,6 @@
         "serverError": "Could not reach Fortuneo. Please try again."
       }
     },
-    "bnp": {
-      "title": "BNP Paribas / Hello bank!",
-      "customerId": "Customer number",
-      "brand": "Bank",
-      "brands": {
-        "bnp": "BNP Paribas",
-        "hellobank": "Hello bank!"
-      },
-      "connect": "Connect",
-      "connecting": "Connecting…",
-      "sync": "Sync",
-      "queued": "Sync queued…",
-      "syncing": "Syncing…",
-      "syncSuccess": "Last sync succeeded.",
-      "clearSession": "Disconnect",
-      "disconnectConfirm": "Delete the stored BNP Paribas / Hello bank! session from Balthazar? The bank's own session is not revoked.",
-      "disconnectConfirmAction": "Delete the session",
-      "noSession": "No session",
-      "sessionActive": "Session active",
-      "scope": "Imports current accounts, savings, securities accounts (PEA, securities account) with their positions, life insurance (balance only) and loans, as far as the bank's site exposes them. Products Balthazar does not recognise are listed, never guessed.",
-      "approvalPrompt": "Approve the sign-in in your bank's mobile app.",
-      "approvalHint": "This page waits for your approval, then imports your accounts. If no notification appears, check which device is paired with Clé Digitale or open the bank app under Vous, Clé Digitale, Opérations en attente.",
-      "countdownLabel": "Time left:",
-      "codePrompt": "Enter the code the bank sent you by SMS.",
-      "codeHint": "The code is sent once to the bank and never stored.",
-      "code": "SMS code",
-      "sendCode": "Send the code",
-      "sendingCode": "Sending…",
-      "unsupportedTitle": "Products not imported",
-      "unsupportedHint": "Balthazar does not import these products yet. Only the product family code is shown.",
-      "errors": {
-        "invalidIdentifier": "The customer number must be 7 to 10 digits.",
-        "invalidCredentials": "The bank refused these credentials. Wait before trying again.",
-        "invalidCode": "The code is wrong. Check the SMS and try again.",
-        "keypadChanged": "The bank's login page changed. Nothing was sent.",
-        "keypadExpired": "The keypad expired. Start again.",
-        "invalidPositions": "The keypad answer was refused. Start again.",
-        "mfaUnsupported": "This second factor is not supported by Balthazar.",
-        "actionRequired": "The bank requires an action on its own site (password change or reactivation).",
-        "rateLimited": "Too many attempts. Wait before trying again.",
-        "rateLimitedRetryAfter": "Too many attempts. Try again in about {{minutes}} min.",
-        "tooManySyncs": "Too many syncs. Wait before trying again.",
-        "tooManySyncsRetryAfter": "Too many syncs. Try again in about {{minutes}} min.",
-        "appValidationTimeout": "The approval did not arrive in time. Check that Clé Digitale is active on your phone or look under pending approvals in your BNP Paribas app, then start again.",
-        "authAttemptExpired": "This sign-in attempt expired. Start again.",
-        "sessionExpired": "The session expired. Sign in again.",
-        "formatChanged": "The bank's site no longer looks as expected. Nothing was imported.",
-        "invalidSessionState": "The stored session is unusable. Sign in again.",
-        "serverError": "Something went wrong. Try again later."
-      },
-      "keypad": {
-        "title": "Click your password",
-        "description": "Click the keys showing the six digits of your password, in order. The keys are shuffled by the bank. Balthazar does not see your digits.",
-        "key": "Key {{position}}",
-        "entered": "{{count}} of 6 digits entered",
-        "countdownLabel": "Time left:",
-        "cancel": "Cancel",
-        "clear": "Clear",
-        "validate": "Validate"
-      }
-    },
     "searchPlaceholder": "Search a bank, broker, or import…",
     "categoriesLabel": "Sync categories",
     "categories": {
@@ -3033,8 +2887,7 @@
     "keypad": {
       "incomplete": "Enter every digit before confirming."
     },
-    "fileMissing": "Choose a file first.",
-    "unverifiedConnector": "This connector has not been checked on a real account yet. Compare your balances with the ones on the bank's site."
+    "fileMissing": "Choose a file first."
   },
   "settings": {
     "install": {
@@ -3757,10 +3610,6 @@
         "crypto": {
           "title": "Crypto exchanges",
           "description": "Track Binance, Kraken, Meria and OKX with read-only API keys encrypted at rest."
-        },
-        "bnp": {
-          "title": "BNP Paribas / Hello bank!",
-          "description": "Sync your checking accounts, savings, PEA, brokerage, life insurance, and loans with your BNP or Hello bank! login."
         }
       },
       "hint": {
@@ -3928,13 +3777,6 @@
       "cta": "Enable La Banque Postale",
       "skip": "Don't enable La Banque Postale"
     },
-    "bnp": {
-      "title": "BNP Paribas and Hello bank!",
-      "body": "Connect your account after setup by opening Accounts and clicking Add an account. You will sign in directly on your bank's portal.",
-      "tip": "Balthazar only stores an encrypted session. Your password is never saved.",
-      "cta": "Enable BNP Paribas",
-      "skip": "Skip BNP Paribas"
-    },
     "archive": {
       "entry": "I already use Balthazar",
       "title": "Restore my Balthazar data",
@@ -4090,99 +3932,6 @@
     "proceeds": "Sale amount",
     "avgCost": "Avg buy-in",
     "qtySold": "Quantity sold"
-  },
-  "crowdfunding": {
-    "grossNote": "Before income tax and social levies",
-    "project": "Project",
-    "status": "Status",
-    "rate": "Rate",
-    "invested": "Invested",
-    "capitalRepaid": "Capital repaid",
-    "remaining": "Outstanding",
-    "interest": "Interest received",
-    "gain": "Gain",
-    "gainPercent": "Gain %",
-    "late": "Late",
-    "lateCount_one": "{{count}} loan late",
-    "lateCount_other": "{{count}} loans late",
-    "positions": {
-      "title": "Positions"
-    },
-    "finished": {
-      "title": "Finished loans",
-      "realized": "Realized",
-      "total": "Total realized"
-    },
-    "upcoming": {
-      "title": "Upcoming instalments",
-      "error": "The instalments could not be read.",
-      "interest": "interest",
-      "capital": "capital",
-      "showAll": "Show all ({{total}})",
-      "showLess": "Show less",
-      "showMore_one": "Show the next one",
-      "showMore_other": "Show the next {{count}}",
-      "lateLoans_one": "{{count}} loan late",
-      "lateLoans_other": "{{count}} loans late",
-      "unpaidSince_one": "{{count}} instalment unpaid since {{since}}",
-      "unpaidSince_other": "{{count}} instalments unpaid since {{since}}",
-      "lateSince": "Late since {{since}}",
-      "late": "Late",
-      "overMonths_one": "over {{count}} month",
-      "overMonths_other": "over {{count}} months",
-      "ofWhich": "of which",
-      "interestUnit": "interest",
-      "period": "Period",
-      "months_one": "{{count}} month",
-      "months_other": "{{count}} months",
-      "emptyMonths_one": "No instalment in the next month",
-      "emptyMonths_other": "No instalment in the next {{count}} months",
-      "widen_one": "Show {{count}} month",
-      "widen_other": "Show {{count}} months",
-      "extended": "Extended",
-      "dueOn": "Due"
-    },
-    "sheet": {
-      "title": "Loan",
-      "collectedOn": "Funded",
-      "maturityOn": "Final maturity",
-      "capitalCurve": "Outstanding capital",
-      "schedule": "Schedule",
-      "noSchedule": "No schedule published.",
-      "number": "No. {{number}}",
-      "extended": "Extension",
-      "ofWhichBonus": "incl. bonus",
-      "ofWhichPenalty": "incl. penalty",
-      "capitalized": "Capitalised interest",
-      "charts": "Loan charts"
-    },
-    "product": {
-      "OPERATION": "Operation",
-      "RENTAL": "Rental"
-    },
-    "state": {
-      "COLLECTING": "Collecting",
-      "ONGOING": "Running",
-      "LATE": "Late",
-      "FINISHED": "Finished"
-    },
-    "instalment": {
-      "paid": "Paid",
-      "scheduled": "Upcoming"
-    },
-    "otherLines": "Other lines",
-    "staleSince": "data of {{date}}",
-    "history": {
-      "repayments": "Repayments",
-      "capital": "Capital repaid",
-      "gain": "Gross gains",
-      "total": "total",
-      "none": "No repayment yet",
-      "emptySince": "No repayment over the period · last in {{month}}",
-      "error": "Could not read the repayments.",
-      "interestSince": "in interest since {{month}}",
-      "partial": "partial: an amount was not given"
-    }
   },
   "property": {
     "kind": {

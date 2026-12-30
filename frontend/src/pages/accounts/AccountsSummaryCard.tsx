@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react'
+import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Card } from '@astryxdesign/core/Card'
 import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
@@ -47,16 +47,6 @@ interface AccountsSummaryCardProps {
    * balance is a saw over the month: its page shows the month's movements instead.
    */
   showsCurve?: boolean
-  /**
-   * A second view of the same period beside the curve, offered by a toggle: what a crowdfunding
-   * account's loans paid back each month. Left out, the card shows its curve alone.
-   */
-  secondView?: { label: string; curveLabel: string; render: (period: Period) => ReactNode }
-  /**
-   * In place of the change since the period's first reading: what a crowdfunding account earned,
-   * whose value moves with the money lent rather than with a gain. Null shows none.
-   */
-  renderChange?: (period: Period) => ReactNode
 }
 
 /**
@@ -77,13 +67,10 @@ export function AccountsSummaryCard({
   footnote,
   now,
   showsCurve = true,
-  secondView,
-  renderChange,
 }: AccountsSummaryCardProps) {
   const { t } = useTranslation()
   const money = useMoney()
   const [period, setPeriod] = useState<Period>('1Y')
-  const [view, setView] = useState<'curve' | 'second'>('curve')
 
   const points = useMemo(
     () => (showsCurve && history ? pointsInRange(history, period, now) : null),
@@ -105,17 +92,15 @@ export function AccountsSummaryCard({
             <Text type="display-1" weight="semibold" hasTabularNumbers>
               {money.amount(value)}
             </Text>
-            {renderChange
-              ? renderChange(period)
-              : delta != null && (
-                  <PeriodChange
-                    delta={delta}
-                    share={deltaShare}
-                    period={t(`dashboard.periodChange.${period}`)}
-                    neutral={neutralChange}
-                    wholeUnits
-                  />
-                )}
+            {delta != null && (
+              <PeriodChange
+                delta={delta}
+                share={deltaShare}
+                period={t(`dashboard.periodChange.${period}`)}
+                neutral={neutralChange}
+                wholeUnits
+              />
+            )}
           </div>
           {/* Fills its own row once the card is too narrow to hold it beside the figure. */}
           {showsCurve && (
@@ -135,21 +120,7 @@ export function AccountsSummaryCard({
           )}
         </div>
 
-        {showsCurve && secondView && (
-          <SegmentedControl
-            label={label}
-            value={view}
-            onChange={(v) => setView(v as 'curve' | 'second')}
-            layout="fill"
-          >
-            <SegmentedControlItem value="curve" label={secondView.curveLabel} />
-            <SegmentedControlItem value="second" label={secondView.label} />
-          </SegmentedControl>
-        )}
-
-        {showsCurve && secondView && view === 'second' ? (
-          secondView.render(period)
-        ) : !showsCurve ? null : points == null ? (
+        {!showsCurve ? null : points == null ? (
           <Skeleton height={220} />
         ) : points.length < 2 ? (
           <div className="flex h-[220px] items-center justify-center">
