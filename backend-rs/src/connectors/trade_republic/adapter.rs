@@ -1,5 +1,7 @@
 //! TradeRepublicAdapter: the tr-auth sidecar calls (login, session, CSV export) and the portfolio
 //! read over Trade Republic's own WebSocket API (protocol 31), which needs no WAF token.
+//!
+//! On 2026-06-21 Trade Republic removed `compactPortfolio`; `compactPortfolioByType` replaced it.
 
 use std::collections::{HashMap, HashSet};
 use std::str::FromStr;

@@ -8,6 +8,10 @@ Chromium (the keypad is clicked there and the password never leaves it). A new
 device then gets a mobile-approval page the page polls until the bank redirects.
 The account pages are server-rendered XHTML, so the resulting cookie jar is
 enough to replay them with `httpx`.
+
+Observed on 2026-11-06: the web session ends after about 9 minutes without a request.
+Observed on 2026-11-22: a second login five minutes after the first, on the same
+device, asked for no mobile approval.
 """
 
 import asyncio
@@ -45,6 +49,10 @@ ALLOWED_HOST = "voscomptesenligne.labanquepostale.fr"
 # from. Exact hosts (case-insensitive): no suffix rule, so an attacker
 # distribution is never allow-listed. Never used for top-level Document
 # navigations (subframe documents follow the asset rule instead).
+# Observed since 2026-11: the anti-fraud also loads from `d21j9nkdg2p3wo.cloudfront.net`
+# and opens a subframe on `aweucn1.advanced-web-analytics.com` (`/321226/peper.html`).
+# On 2026-11-22, with that frame blocked, the bank accepted the password and a login on
+# a recognized device passed. A mobile approval was only ever seen with it allowed.
 PINNED_CDN_HOSTS = {"dqnjn206bwvk2.cloudfront.net", "d2ydsn9mah1r4u.cloudfront.net"}
 # Operator escape hatch, read at request time so no rebuild is needed when
 # the bank rotates its distributions: comma-separated extra CloudFront hosts

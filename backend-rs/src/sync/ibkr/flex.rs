@@ -23,6 +23,7 @@ const MAX_POLLS: u32 = 8;
 /// Base wait between polls; IBKR needs a few seconds and rate-limits to about one request a second.
 const POLL_INTERVAL: Duration = Duration::from_secs(3);
 /// The longest fd/td range IBKR accepts in one request is 366 days; a year is asked at a time.
+/// Observed on 2026-12-03: an 18-month range answers 1023, and a range before the account opened 1003.
 const WINDOW_DAYS: u64 = 365;
 /// Too many requests from this token (about ten a minute); the trade history takes several.
 const RATE_LIMITED: &str = "1018";

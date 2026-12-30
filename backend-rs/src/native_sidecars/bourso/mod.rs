@@ -40,6 +40,8 @@ pub const DEFAULT_COOKIE_DOMAIN: &str = ".boursobank.com";
 pub const LOGIN_PATH: &str = "/connexion/";
 pub const VIRTUAL_PAD_PATH: &str = "/connexion/clavier-virtuel?_hinclude=1";
 pub const PASSWORD_PATH: &str = "/connexion/saisie-mot-de-passe";
+/// Observed on 2026-12-27: the home page can look signed in while the accounts request still
+/// answers a 302 to this page.
 pub const SECURISATION_PATH: &str = "/securisation";
 pub const FRAUD_EDUCATION_PATH: &str = "/infos-profil/pedagogie-fraude";
 pub const VALIDATION_PATH: &str = "/securisation/validation";
@@ -734,7 +736,8 @@ fn ends_session(status: StatusCode, location: Option<&str>, current_url: &str) -
         || redirects_to_logout(status, location, current_url)
 }
 
-/// A redirect to the logout page, on any host: it is never followed.
+/// A redirect to the logout page, on any host: it is never followed. Observed on 2026-11-27: any
+/// page can answer one once the session is over.
 pub fn redirects_to_logout(status: StatusCode, location: Option<&str>, current_url: &str) -> bool {
     if !status.is_redirection() {
         return false;

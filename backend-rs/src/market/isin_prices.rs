@@ -405,6 +405,7 @@ static SEARCH_ROW: LazyLock<Regex> = LazyLock::new(|| {
 /// 3. `GET /bourse/action/graph/ws/GetTicksEOD?symbol=<symbol>&length=<days>`, as an XHR (a plain
 ///    request answers 410): `QuoteTab` holds one point per day, `d` days after 1970-01-01, close
 ///    `c`. Only the windows in [`BOURSORAMA_WINDOWS`] answer.
+///    Observed on 2026-11-25.
 ///
 /// A 429 or 403 pauses the source for `RATE_LIMIT_PAUSE`. The symbol found is remembered.
 pub struct BoursoramaIsinPriceSource {

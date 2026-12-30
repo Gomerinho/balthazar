@@ -17,6 +17,10 @@ use crate::market::justetf::{
 /// The sources in the order the analysis asks them. Boursorama stays ahead of justETF:
 /// up to 10 slices per axis with no large residual, while justETF supplies fund facts
 /// (TER/distribution/replication) and synthetic-ETF index-proxy fallback.
+///
+/// Observed on 2026-06-01: the iShares product screener answers 500 and its holdings CSV 404.
+/// Observed on 2026-08-15: Yahoo's `quoteSummary` answers 401 `Invalid Crumb`, and its `getcrumb`
+/// answers `Too Many Requests`.
 pub fn providers(market: &Market) -> Vec<Arc<dyn EtfCompositionProvider>> {
     vec![
         Arc::new(BoursoramaComposition(market.boursorama().clone())),

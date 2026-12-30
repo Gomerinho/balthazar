@@ -7,6 +7,12 @@ renewal from here once answered 422 and may break the browser's session). When
 Revolut answers 401 mid-harvest it re-reads the profile's cookies once and retries
 that call; a second 401 means the session is over.
 
+Observed on 2026-12-13: once the browser stops, every call answers 401 and the same
+profile comes back signed out; a signed-in page left idle is signed out in under 10
+minutes; a new login on a known device skips the phone step but still asks for the
+approval in the Revolut app. Observed on 2026-12-29: digits sent in one burst to a new
+profile are answered with an hCaptcha, and every sign-in step keeps the URL `/signin`.
+
 Cookie values are never logged.
 """
 

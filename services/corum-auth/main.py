@@ -45,7 +45,7 @@ log = configure_logging("corum-auth")
 BASE_URL = "https://client.corum.fr"
 LOGIN_URL = f"{BASE_URL}/connexion"
 # Cloudflare's bot management keys on the client fingerprint, not on the
-# session cookie alone. Verified against the live portal: a request carrying
+# session cookie alone. Observed on 2026-09-26: a request carrying
 # only these headers is answered 403 Error 1010 ("the owner has banned your
 # browser's signature") before any application code runs.
 BROWSER_USER_AGENT = (
@@ -63,7 +63,7 @@ BROWSER_HEADERS = {
 CONTRACT_PATH = "/api/contract/active"
 # NB: no `realEstate` segment on the detail paths. The client space routes the
 # contract itself as /contract/realEstate/{code}/... but the per-fund read is
-# /contract/{code}/... -- verified live, where adding `realEstate` is a 404 that
+# /contract/{code}/... -- observed on 2026-09-26, where adding `realEstate` is a 404 that
 # reads like a missing fund.
 CONTRACT_DETAIL_PATH = "/api/contract/realEstate/{code}/{investment_type}"
 PRODUCT_PATH = "/api/contract/{code}/{investment_type}/product/{product}"
@@ -235,7 +235,7 @@ class SessionCollector:
     `ai_session` -- the obvious choice, and the one the earlier spike used --
     comes back `all_tokens_expired` even on a session that is genuinely live:
     `au_t` and `re_t` are the tokens the API actually checks, and `ai_session`
-    is only the SPA's own flag. Verified against the portal, where the same
+    is only the SPA's own flag. Observed on 2026-09-26, where the same
     jar plus browser headers answers 200.
 
     So the jar is captured whole rather than by name. Watching the responses
@@ -536,8 +536,8 @@ async def _get_json(
 ) -> tuple[int, Any]:
     """Reads an API path from inside the page, not from the sidecar process.
 
-    CORUM sits behind Cloudflare, which fingerprints the client. Verified
-    against the live portal: the same cookies requested from the sidecar's own
+    CORUM sits behind Cloudflare, which fingerprints the client. Observed
+    on 2026-09-26: the same cookies requested from the sidecar's own
     process are answered 403 Error 1010 ("the site owner has banned your
     browser's signature"), while the identical request issued by the page --
     same origin, same cookies, same TLS session as the SPA -- answers 200.

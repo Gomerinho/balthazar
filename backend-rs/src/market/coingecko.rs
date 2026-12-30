@@ -64,7 +64,8 @@ pub struct CoinGecko {
     api_key: Option<String>,
     db: Db,
     clock: AppClock,
-    /// Armed by a 429; while active nothing is asked.
+    /// Armed by a 429; while active nothing is asked. Observed on 2026-08-01: CoinGecko counts the
+    /// calls it rejects, so asking again kept the refusal going for two hours.
     cooldown: Arc<YahooCooldown>,
     /// Per-CoinGecko-id logo URL cache (hit for 6 h, explicit miss for 5 min).
     logo_cache: Mutex<HashMap<String, CachedLogo>>,

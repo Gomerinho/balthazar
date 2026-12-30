@@ -28,6 +28,8 @@ use super::{NativeSidecar, NativeSidecarError};
 
 pub const DEFAULT_BASE_URL: &str = "https://www.creditmutuel-ere.fr";
 pub const LOGIN_PATH: &str = "/fr/identification/authentification.html";
+/// Since November 2026 the saver's space is here; it was under `/epargne-salariale/fr/epargnants/`, and
+/// the site no longer shows the saver number.
 pub const SITUATION_PATH: &str = "/fr/epargnants/espace-client/epargne-salariale/mon-epargne/situation-financiere-detaillee/index.html";
 pub const DASHBOARD_PATH: &str =
     "/fr/epargnants/espace-client/epargne-salariale/tableau-de-bord/index.html";

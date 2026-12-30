@@ -4,6 +4,10 @@ Playwright drives the two-screen login -- account number, then password behind
 a self-solving FriendlyCaptcha -- and the mandatory second factor, either a push
 validation in the "Mon Épargne" app or an SMS code, then reads the espace
 épargnant's own read-only positions endpoint.
+
+Since July 2024 the bank asks for the second factor on every login. Observed on
+2026-08-09: the FriendlyCaptcha solves itself in about 1 s.
+
 Credentials, OTP values, the bearer token and raw financial responses are
 never logged.
 """

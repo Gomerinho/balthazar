@@ -31,7 +31,9 @@ pub fn is_booked_balance_type(balance_type: Option<&str>) -> bool {
 const MAX_ACCOUNT_NAME_LENGTH: usize = 100;
 /// ISO 20022 cash account type of a card account, as Enable Banking relays it.
 const CARD_CASH_ACCOUNT_TYPE: &str = "CARD";
-/// ISO 20022 cash account type of a savings account (a passbook, a Wise jar).
+/// ISO 20022 cash account type of a savings account (a passbook, a Wise jar). Observed on
+/// 2026-11-25: a Wise jar comes with this type, no IBAN, its name in `details` and its `totalWorth`
+/// as the only (`ITAV`) balance, and nothing says whether it is invested.
 const SAVINGS_CASH_ACCOUNT_TYPE: &str = "SVGS";
 const NO_CURRENCY: &str = "XXX";
 /// ISO 20022 balance types that state credit still available, not an amount owed.

@@ -58,6 +58,8 @@ REGIONS = (
     ("AQUITAINE_CENTRE_ATLANTIQUE", "AQUITAINE CENTRE ATLANTIQUE"),
     ("AUVERGNE_RHONE_ALPES", "AUVERGNE RHONE ALPES"),
     ("BOURGOGNE_FRANCHE_COMTE", "BOURGOGNE FRANCHE-COMTÉ"),
+    # Observed on 2026-12-22: choosing the BRED leaves for `https://www.bred.fr/authentification`,
+    # another sign-in on a host the allow-list refuses.
     ("BRED", "BRED"),
     ("GRAND_OUEST", "GRAND OUEST"),
     ("MEDITERRANEE", "MEDITERRANEE"),
