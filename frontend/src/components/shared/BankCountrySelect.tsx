@@ -13,8 +13,7 @@ interface BankCountrySelectProps {
 
 /**
  * Country picker for the bank search (the add-account dialog and the Sync tab), an Astryx
- * Selector like the fields around it: a Radix select's list would open behind an Astryx dialog,
- * out of reach. Options come live from `GET /api/sync/countries` (whatever the active provider
+ * Selector like the fields around it. Options come live from `GET /api/sync/countries` (whatever the active provider
  * actually covers) rather than a hardcoded list, so coverage never drifts from reality; the
  * default market is pinned first.
  */

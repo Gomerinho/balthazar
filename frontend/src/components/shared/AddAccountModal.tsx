@@ -104,9 +104,8 @@ function stepIndex(step: ModalStep, institution: PickedInstitution | null): numb
  * app) open their own forms from the first.
  *
  * An Astryx dialog: a modal `<dialog>` that leaves the page around it inert. The connector panels
- * inside it draw their steps in place (a bank's keypad included), and the Radix layers still left
- * (a remote browser view, a shadcn list) open inside the dialog element through
- * `PortalContainerContext`, not behind it.
+ * inside it draw their steps in place (a bank's keypad included), and a remote browser view opens
+ * as a full-screen modal `<dialog>` above it.
  */
 export function AddAccountModal({
   open,

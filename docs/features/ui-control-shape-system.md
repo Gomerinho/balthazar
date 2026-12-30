@@ -46,13 +46,10 @@ code must not re-shape a control with a local `rounded-*` className.
 
 ## Gotchas / Pitfalls
 
-- **A Radix overlay opened inside an Astryx dialog draws inside it.** An Astryx `Dialog` is a modal
-  `<dialog>` in the browser's top layer: whatever is drawn in the page, z-index or not, sits behind
-  it and is inert. `DialogLayout` hands its `<dialog>` through `PortalContainerContext`
-  (`frontend/src/lib/portal-container.ts`), and the shadcn `Select`, `Tooltip`, `Dialog`, `Sheet`
-  and `DropdownMenu` portals draw there instead of in `<body>`: a connector panel's country list or
-  bank keypad stays reachable inside the add-account dialog. Outside an Astryx dialog nothing
-  changes. The shadcn close buttons say `common.close`, no longer a fixed English "Close".
+- **Anything opened above an Astryx dialog must be in the top layer too.** An Astryx `Dialog` is a
+  modal `<dialog>`: whatever is drawn in the page, z-index or not, sits behind it and is inert. A
+  second `Dialog` (a sidecar's remote browser view) opens above it, and Astryx's own selectors and
+  popovers already do.
 - **`rounded-full` on a `<Button>` className overrides the primitive.** tailwind-merge keeps the last
   radius class, so a page-level `className="… rounded-full"` silently re-pills a control even after
   `button.tsx` is correct. Fixing the primitive is not enough — the override must be removed too.

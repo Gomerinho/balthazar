@@ -58,10 +58,6 @@ function getClockSnapshot(): number {
 /**
  * The label is also the element's accessible name: a bare coloured dot conveys nothing to a
  * screen reader, and the tooltip that explains it only exists once the pointer is over it.
- * Astryx's tooltip, not Radix's: `ui/tooltip.tsx` is in the first load for the root
- * `TooltipProvider`, and a use of its `Tooltip` anywhere keeps that shared module whole, bringing
- * Radix's tooltip (its layer, focus and presence code) into the first load with it.
- *
  * Live is the green of success; anything older is grey, not amber: an old price is a fact to note,
  * not an alarm.
  */
