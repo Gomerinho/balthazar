@@ -31,14 +31,18 @@ export const SECONDARY_NAV_ITEMS = [
 /** The phone's tab bar: the four daily destinations. The rest is one tap away in its menu. */
 export const TAB_BAR_ITEMS = NAV_ITEMS.slice(0, 4)
 
+/** The rows of the phone's More drawer: what the tab bar does not already hold. */
+export const DRAWER_NAV_ITEMS: readonly NavEntry[] = [
+  ...NAV_ITEMS.slice(TAB_BAR_ITEMS.length),
+  ...SECONDARY_NAV_ITEMS,
+]
+
 /**
- * The pages the phone's More menu leads to: the destinations past the tab bar, Settings,
- * and Administration from the account menu. An address none of them holds, such as an
- * error page, lights neither a tab nor More.
+ * The pages the phone's More menu leads to: its rows, and Administration from the account
+ * menu. An address none of them holds, such as an error page, lights neither a tab nor More.
  */
 export const MORE_MENU_ITEMS: readonly Pick<NavEntry, 'path'>[] = [
-  ...NAV_ITEMS.slice(4),
-  ...SECONDARY_NAV_ITEMS,
+  ...DRAWER_NAV_ITEMS,
   { path: '/admin' },
 ]
 
