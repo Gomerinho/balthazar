@@ -326,19 +326,21 @@ fn non_blank(value: Option<&str>) -> Option<&str> {
 }
 
 /// balanceOf: the EUR display balance once the display currency is proven EUR, the native
-/// balance in the account's own currency otherwise.
+/// balance in the account's own currency otherwise. None when Finary gives no balance.
 fn balance_of(
     acc: &FinaryAccount,
     display_is_eur: bool,
     fallback: Option<&str>,
-) -> (Decimal, String) {
-    if display_is_eur && let Some(display) = acc.display_balance {
-        return (display, "EUR".to_owned());
+) -> (Option<Decimal>, String) {
+    if display_is_eur && acc.display_balance.is_some() {
+        return (acc.display_balance, "EUR".to_owned());
     }
     let currency = non_blank(acc.currency_code())
         .or(non_blank(fallback))
+        // allowed(invented-currency): a new account whose form names no currency either is in euros, as
+        // one typed by hand is
         .unwrap_or("EUR");
-    (acc.balance.unwrap_or(Decimal::ZERO), currency.to_owned())
+    (acc.balance, currency.to_owned())
 }
 
 /// transactionCurrency: the transaction's own, else its Finary account's native currency.
@@ -391,7 +393,7 @@ async fn finish_preview(
                 },
                 finary_category: c.category.to_owned(),
                 suggested_type: matcher::suggest_type(c.category),
-                current_balance: JavaDouble(amount),
+                current_balance: amount.map(JavaDouble),
                 native_currency: currency,
                 transaction_count: tx_count.get(&acc.id.as_deref()).copied().unwrap_or(0),
             }
@@ -674,6 +676,11 @@ async fn execute_in(
                         })?;
                         let (amount, currency) =
                             balance_of(finary, display_is_eur, details.currency.as_deref());
+                        let amount = amount.ok_or_else(|| {
+                            sync_error(format!(
+                                "Finary gives no balance for {name}: skip it, or map it to an account you have"
+                            ))
+                        })?;
                         let mut draft = NewAccount::new(member_id, name, account_type);
                         draft.provider = Some(
                             details
@@ -769,9 +776,12 @@ async fn execute_in(
 
 fn apply_balance(account: &mut Account, finary: &FinaryAccount, display_is_eur: bool) -> Decimal {
     let (amount, currency) = balance_of(finary, display_is_eur, Some(&account.currency));
-    account.current_balance = amount;
-    account.currency = currency;
-    amount
+    // Without a balance from Finary, the stored one stays.
+    if let Some(amount) = amount {
+        account.current_balance = amount;
+        account.currency = currency;
+    }
+    account.current_balance
 }
 
 fn transaction_row(
@@ -791,12 +801,10 @@ fn transaction_row(
         .clone()
         .or_else(|| tx.name.clone())
         .ok_or_else(|| AppError::internal("Finary transaction without a name"))?;
-    let mut row = NewTransaction::new(
-        account.id,
-        date,
-        description,
-        tx.value.unwrap_or(Decimal::ZERO),
-    );
+    let amount = tx
+        .value
+        .ok_or_else(|| AppError::internal("Finary transaction without an amount"))?;
+    let mut row = NewTransaction::new(account.id, date, description, amount);
     row.kind = tx.transaction_type.clone();
     row.category = Some(
         tx.category

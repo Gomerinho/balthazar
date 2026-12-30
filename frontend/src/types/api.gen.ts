@@ -1225,7 +1225,8 @@ export interface FinaryAccountPreview {
   finaryInstitution?: string
   finaryCategory: string
   suggestedType: AccountType
-  currentBalance: FinaryJavaDouble
+  /** None when Finary gives none. */
+  currentBalance?: FinaryJavaDouble
   nativeCurrency: string
   transactionCount: number
 }
