@@ -60,7 +60,7 @@ export function OwnershipEditor({ accountId, canEdit }: OwnershipEditorProps) {
   }))
 
   // Remounting on the loaded split seeds the inputs from it, instead of syncing server data
-  // into local state through an effect (docs/conventions/frontend.md).
+  // into local state through an effect.
   const seed = data.shares.map((s) => `${s.memberId}:${s.sharePercent}`).join(',')
 
   return (

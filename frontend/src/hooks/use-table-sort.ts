@@ -31,9 +31,8 @@ function naturalDirection(kind: SortColumn<never>['kind']): SortDirection {
 /**
  * Client-side sorting for a table, held in component-local state.
  *
- * The state lives here rather than in a store, per the UI-filter ADR
- * (`docs/decisions/2026-04-05-component-local-state-for-ui-filters.md`), which names sorting
- * explicitly. Remounting the consumer with a React `key` is how a caller resets it.
+ * The state lives here rather than in a store, as every filter of a screen does: it
+ * means nothing once the screen is left. Remounting the consumer with a React `key` is how a caller resets it.
  *
  * **Declare `columns` at module scope.** The accessors read nothing but the row, so they never
  * need to close over render state — and a map rebuilt each render would be a new object every

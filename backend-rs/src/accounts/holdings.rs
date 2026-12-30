@@ -50,7 +50,7 @@ pub struct HoldingResponse {
     /// The image to show beside the ticker, or null when the asset has no known logo. A crypto
     /// mark is a CoinGecko URL; a share or fund mark is Picsou's own /api/instrument-logos
     /// endpoint, present once the background lookup stored one. A null is a normal answer, not a
-    /// failure — see docs/features/holding-logos.md.
+    /// failure.
     pub logo_url: Option<String>,
     /// The same mark drawn for a dark background, when the source has a distinct one.
     pub logo_url_dark: Option<String>,

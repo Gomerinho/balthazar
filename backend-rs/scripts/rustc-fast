@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 # Cargo's rustc-wrapper (backend-rs/.cargo/config.toml): lets a new worktree reuse the incremental
 # cache of another one (scripts/target-cache), and bounds the memory concurrent builds take.
-# Why each part is there: docs/decisions/2026-12-26-fast-local-builds.md
 rustc=$1
 shift
 

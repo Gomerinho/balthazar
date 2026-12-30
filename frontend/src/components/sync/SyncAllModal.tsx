@@ -849,7 +849,7 @@ export function SyncAllModal({ open, onOpenChange, onActiveSyncChange }: SyncAll
     connections.filter(isBatchSyncable).every((c) => syncingIds.has(c.id) || c.running === true)
 
   // --- TR inline auth ---
-  // Error-state semantics (see docs/features/trade-republic.md): an initiate
+  // Error-state semantics: an initiate
   // failure has no valid processId, so stay on the phone/PIN step and clear
   // pending state; a complete failure keeps the processId so the user can
   // retry the code without re-entering phone/PIN.

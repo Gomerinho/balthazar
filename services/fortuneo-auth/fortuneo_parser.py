@@ -780,7 +780,7 @@ def fingerprint_cash_history(movements: list[dict[str, Any]]) -> list[dict[str, 
 # reference with the ISIN as its last twelve characters, and the option text is
 # the very label its history rows use. That makes the label -> ISIN mapping the
 # provider's own, not a guess -- which is the only basis on which an instrument
-# may be attached to a ledger row (see docs/features/fortuneo.md).
+# may be attached to a ledger row.
 _REFERENTIAL_SELECT = re.compile(
     r"<select\b[^>]*?\bname=[\"']codeReferentiel[\"'][^>]*>(?P<body>.*?)</select>",
     re.IGNORECASE | re.DOTALL,

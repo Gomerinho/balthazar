@@ -54,7 +54,7 @@ export function holdingToPortfolioLine(
   holding: HoldingResponse,
   account: Pick<Account, 'id' | 'name' | 'type' | 'color'>,
 ): PortfolioLine {
-  // Never multiply an unqualified non-EUR native quote as EUR (see docs/features/live-prices-holdings.md).
+  // Never multiply an unqualified non-EUR native quote as EUR.
   const valueEur =
     holding.currentValueEur ??
     (holding.currentPrice != null && holding.quoteCurrency === 'EUR'

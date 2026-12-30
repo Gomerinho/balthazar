@@ -1,7 +1,7 @@
 //! The SQLite database.
 //!
 //! A query is written `db::query_as(db::sql!("SELECT ... WHERE id = ?1")).bind(id).fetch_one(&db)`: the
-//! compiler checks it against the schema. `docs/conventions/database.md` has the rules.
+//! compiler checks it against the schema.
 
 pub mod archive;
 pub mod decimal;

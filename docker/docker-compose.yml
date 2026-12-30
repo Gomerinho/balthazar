@@ -321,7 +321,6 @@ networks:
     driver: bridge
   # revolut-auth: its API is reachable by the app only and the egress network carries its
   # outbound traffic to Revolut.
-  # See docs/decisions/2026-12-14-revolut-remote-browser-login.md.
   revolut-auth-net:
     driver: bridge
     internal: true

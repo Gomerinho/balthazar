@@ -4,12 +4,11 @@ import type { Account, AccountType } from '@/types/api'
  * Brand logos that ship with the app.
  *
  * Enable Banking gives a `logoUrl` from its institution catalog, but in every shape and quality:
- * it only serves the banks this module does not know (see `docs/features/bank-logos.md`).
+ * it only serves the banks this module does not know.
  *
  * Assets live in `public/` rather than being imported from `src/assets/` like the app's own
  * logo: a missing file then degrades to the account's color circle — exactly what every
- * logo-less account already shows — instead of failing the build. `provider-logos.test.ts`
- * is what keeps an entry from silently pointing at nothing. SVG is preferred where the
+ * logo-less account already shows — instead of failing the build. SVG is preferred where the
  * brand publishes one; a raster asset is fine as long as it is square and at least 128px,
  * since the avatar renders it at 40px.
  *
@@ -101,8 +100,8 @@ export function matchInsurerProviders(query: string): readonly ManualProviderOpt
  * `NatixisSyncService.PROVIDER`; Trade Republic writes
  * its name inline in `TradeRepublicSyncService.upsertAccount`; both CORUM connectors (SCPI and
  * CORUM Life) write `ScpiProvider.CORUM.displayName()`, and Louve Invest writes
- * `ScpiProvider.LOUVE.displayName()`. `provider-logos.test.ts` pins
- * every literal so a rename on either side fails loudly instead of silently dropping the logo.
+ * `ScpiProvider.LOUVE.displayName()`. A rename
+ * on either side silently drops the logo.
  */
 const PROVIDER_LOGOS: Record<string, string> = {
   'AMUNDI ÉPARGNE SALARIALE': '/providers/amundi.png',

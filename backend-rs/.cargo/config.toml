@@ -1,4 +1,4 @@
-# Build settings for development and CI (docs/decisions/2026-12-26-fast-local-builds.md).
+# Build settings for development and CI.
 # The release image does not read them: .dockerignore leaves this folder out.
 [build]
 rustc-wrapper = "scripts/rustc-fast"

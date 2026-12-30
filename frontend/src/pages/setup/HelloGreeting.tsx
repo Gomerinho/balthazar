@@ -11,7 +11,7 @@ interface HelloGreetingProps {
 /**
  * Cycles through the greetings of the four languages Picsou speaks, the reader's own first, then
  * calls {@code onFinish} and fades out. The word is set in the heading face, as the title that
- * follows it: DESIGN.md's Two-Family Rule has no exception. The cadence (transition-in → dwell →
+ * follows it: no third typeface. The cadence (transition-in → dwell →
  * transition-out) lands at about 0.9 s per word, so the four words take under 4 s.
  *
  * Interaction:

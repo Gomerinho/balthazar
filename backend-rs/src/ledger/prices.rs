@@ -162,7 +162,7 @@ pub trait PriceRead: Send + Sync {
     /// Asks the providers, before a write transaction opens, for what it is about to price.
     /// The live implementation remembers each answer, a miss included, so the same lookups
     /// made inside the transaction are answered from memory: no provider is awaited while
-    /// SQLite's only writer is held (docs/conventions/database.md, "One writer on SQLite").
+    /// SQLite's only writer is held.
     async fn prefetch(&self, needs: &PriceNeeds, today: NaiveDate) {
         if needs.is_empty() {
             return;

@@ -58,7 +58,7 @@ function normalizeName(value: string): string {
  * is configured, and a bank Picsou cannot sync (a foreign account, a broker, the local credit
  * union) still deserves a name on its card. So the input is never blocked on the search: an
  * empty, failed or unconfigured catalog simply means no catalog suggestions, exactly the
- * behaviour this field had before. See `docs/features/bank-logos.md`.
+ * behaviour this field had before.
  */
 export function BankPicker({
   label,

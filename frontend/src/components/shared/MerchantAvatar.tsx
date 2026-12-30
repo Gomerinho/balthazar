@@ -4,7 +4,7 @@ import { cn, deriveMonogram, firstGraphemes } from '@/lib/utils'
 
 /**
  * A small monogram tile standing in for a merchant logo. Fully offline by design
- * (the logo ADR forbids network fetches by default): the tile is a neutral grey unless the
+ * (no logo is fetched over the network by default): the tile is a neutral grey unless the
  * caller passes the brand's own colour. A hue hashed from the label used to tint every tile,
  * which put a dozen unrelated colours on a list of operations and read as categories; the label
  * beside the tile already names the merchant.

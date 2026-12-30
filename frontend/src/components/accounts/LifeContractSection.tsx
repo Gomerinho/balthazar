@@ -33,8 +33,8 @@ function anniversary(date: string, years: number): string | null {
 
 /**
  * The contract-level figures an insurer reports for an assurance-vie. The gain is not repeated
- * here: the page's portfolio performance already shows it against the same net invested amount
- * (see `docs/features/corum-life.md`). Rows the insurer does not report are left out rather than
+ * here: the page's portfolio performance already shows it against the same net invested amount.
+ * Rows the insurer does not report are left out rather than
  * shown as a dash.
  */
 export function LifeContractSection({ account }: { account: Account }) {

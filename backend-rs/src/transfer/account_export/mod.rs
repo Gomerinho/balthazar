@@ -33,8 +33,7 @@ pub struct ExportRequest {
     /// Column and section headings, keyed by the backend's `LabelKey` in lowerCamelCase.
     ///
     /// The server carries no message bundle, so the localized wording travels with the request;
-    /// anything omitted falls back to that key's English default. See
-    /// `docs/decisions/2026-08-18-client-supplied-labels-for-xlsx-export.md`.
+    /// anything omitted falls back to that key's English default.
     labels: Option<serde_json::Map<String, serde_json::Value>>,
 }
 

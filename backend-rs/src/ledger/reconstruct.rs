@@ -1,7 +1,7 @@
 //! BalanceHistoryReconstructor: rebuilds an account's past snapshots from its synced ledger,
 //! since a sync writes one point dated today. It never overwrites an existing snapshot: a
 //! same-date row is better evidence than a reconstruction, so it only fills holes. Manual rows
-//! on a synced account are annotations (docs/features/manual-transactions.md): they never drive
+//! on a synced account are annotations: they never drive
 //! the balance or the snapshot history, so the ledger walked here is the synced one only.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
@@ -652,7 +652,7 @@ pub async fn reconstruct_accounts_with_cash(
 /// never a default: a feed that is not proven complete over its window must stay out, because
 /// a silently dropped row would offset every earlier day and `ON CONFLICT DO NOTHING` would
 /// keep the wrong days for good. Covered: Enable Banking accounts (requisition id; the feed
-/// is the maximum window, ≈90 days, of booked rows — bank-sync.md) and the accounts whose
+/// is the maximum window, ≈90 days, of booked rows) and the accounts whose
 /// `external_account_id` carries one of the allow-listed prefixes of
 /// [`super::providers::COMPLETE_LEDGER_ID_PREFIXES`] — never a `provider` label, which the
 /// member can edit (#1447). An account with no provider label is never covered: no connector

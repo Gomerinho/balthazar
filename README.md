@@ -45,5 +45,4 @@ Banking only sends you back to `https://localhost:5173`: link such a bank from t
 | `frontend/` | TypeScript: React, Vite, TanStack Query, Astryx |
 | `services/` | Python: the banks that need a real browser to sign in, one container each |
 
-[Architecture](docs/ARCHITECTURE.md) · [Technical choices](docs/CHOIX-TECHNIQUES.md) ·
 [Security](SECURITY.md) · [License](LICENSE) (Apache 2.0 + Commons Clause)

@@ -45,7 +45,7 @@ export interface SignedAmountClassOptions {
  * Single source of truth for colouring signed financial variations and flows.
  *
  * Balances, totals, wealth headlines, targets, limits and unsigned absolute figures
- * must NOT call this helper — they stay in Ledger Ink per DESIGN.md. Zero (including
+ * must NOT call this helper — they stay in the page's ink. Zero (including
  * `-0`), `null`, `undefined`, and non-finite numbers always return `''` (neutral).
  */
 export function signedAmountClass(

@@ -295,8 +295,8 @@ export function HoldingClassificationModal({
   // onClose` never fired: the row was written and the dialog just sat there.
   //
   // This component survives that remount, so its observer is still listening when the mutation
-  // resolves. The keyed remount stays, because docs/conventions/frontend.md forbids re-seeding
-  // form state from an effect.
+  // resolves. The keyed remount stays, rather than re-seeding form
+  // state from an effect.
   const classify = useClassifyHolding()
   const handleClose = () => {
     classify.reset()

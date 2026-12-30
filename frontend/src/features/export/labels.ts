@@ -7,7 +7,7 @@ import type { TFunction } from 'i18next'
  * against its {@code LabelKey} enum; a key it does not recognise is ignored and a key we omit
  * falls back to that column's English default. Keep this list in step with `LabelKey.java` —
  * adding a column there without adding it here silently prints an English heading in a French
- * workbook. See `docs/decisions/2026-08-18-client-supplied-labels-for-xlsx-export.md`.
+ * workbook.
  */
 const LABEL_KEYS = [
   'summarySheet',

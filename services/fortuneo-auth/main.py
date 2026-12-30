@@ -90,8 +90,7 @@ CASH_ACCOUNT_TYPES = ("CHECKING", "SAVINGS")
 # Landing here first is what puts the browser on the legacy frontend --
 # every earlier attempt requested the situation URL while the browser was
 # still on the SPA, and got the SPA's own shell (or its login form) back
-# instead of legacy HTML. See docs/features/fortuneo.md "Verification
-# boundaries" bugs 8-15.
+# instead of legacy HTML.
 #
 # Crossing between them is an explicit handshake, not automatic: the SPA
 # submits an *empty* form POST to /ssoacces, which 302-redirects to the
@@ -631,8 +630,7 @@ async def _investor_profile_gate_present(page: Page) -> bool:
 def _attach_client_id_capture(context: BrowserContext) -> dict[str, Any]:
     """Capture the `client_id` field from the `/oauth-pkce/token` request the
     page's own JS makes on login success -- this is the same value later
-    required as the `apikey` header on every api.fortuneo.fr data request
-    (see docs/features/fortuneo.md "Discovery status"). Returns a holder
+    required as the `apikey` header on every api.fortuneo.fr data request. Returns a holder
     dict the caller polls after the login navigation settles.
     """
     # `token_status` is the HTTP status of the token exchange's response. The

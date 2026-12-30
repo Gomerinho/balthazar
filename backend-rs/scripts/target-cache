@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Gives a new checkout a warm backend-rs/target (docs/decisions/2026-12-26-fast-local-builds.md).
+# Gives a new checkout a warm backend-rs/target.
 #
 #   target-cache seed   clone the most recent build of this machine into target/, if it has none
 #   target-cache save   keep a clone of target/ that outlives this worktree

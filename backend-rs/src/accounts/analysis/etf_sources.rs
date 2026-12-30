@@ -14,8 +14,8 @@ use crate::market::justetf::{
     self, DistributionPolicy, JustEtf, Replication, proxy_isin_for_index,
 };
 
-/// The sources in the order the analysis asks them. Boursorama stays ahead of justETF (ADR
-/// 2026-08-15): up to 10 slices per axis with no large residual, while justETF supplies fund facts
+/// The sources in the order the analysis asks them. Boursorama stays ahead of justETF:
+/// up to 10 slices per axis with no large residual, while justETF supplies fund facts
 /// (TER/distribution/replication) and synthetic-ETF index-proxy fallback.
 pub fn providers(market: &Market) -> Vec<Arc<dyn EtfCompositionProvider>> {
     vec![

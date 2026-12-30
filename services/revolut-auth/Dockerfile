@@ -1,7 +1,7 @@
 ARG SIDECAR_BASE=picsou-sidecar-python
 FROM ${SIDECAR_BASE}
 
-# A plain Firefox the member drives through VNC (docs/decisions/2026-12-14-revolut-remote-browser-login.md).
+# A plain Firefox the member drives through VNC.
 # Xvnc is the display and the VNC server in one process. No Xvfb, no Camoufox, no automation driver.
 # Mozilla's own Firefox release, not Debian's ESR: it is the build the live spike signed in with (Firefox 160).
 # The signing key is checked against Mozilla's published fingerprint before use.
@@ -21,7 +21,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates
 
 # Root-owned and read-only for the `revoauth` user that runs Firefox: all profiles share that UID, so
 # a member who reached DevTools, about:config or file:// could read another member's cookies.
-# The policy closes those doors (docs/decisions/2026-12-14-revolut-remote-browser-login.md).
+# The policy closes those doors.
 # The directory is made first: `COPY --chmod` would give a directory it creates the file's mode (no x bit),
 # and the `revoauth` user could then not read the policy at all.
 RUN install -d -m 0755 -o root -g root /etc/firefox /etc/firefox/policies

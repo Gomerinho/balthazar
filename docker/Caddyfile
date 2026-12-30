@@ -14,7 +14,7 @@
 # Why this exists: Enable Banking rejects plain-HTTP callback URLs for
 # PRODUCTION applications, and PRODUCTION is the only mode that exposes real
 # banks. So bank sync is unusable on an HTTP-only deployment, no matter how
-# the redirect URI is configured. See docs/features/bank-sync.md.
+# the redirect URI is configured.
 #
 # PICSOU_DOMAIN decides how the certificate is obtained — Caddy makes that
 # choice on its own, from the hostname, with no configuration from you:

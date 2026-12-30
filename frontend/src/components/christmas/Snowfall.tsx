@@ -48,7 +48,7 @@ const PHONE_DRIFTS = 6
 /**
  * Snow falling behind the page. Only `transform` and `translate` move, on fourteen small layers,
  * so the compositor draws every frame alone: no script runs, nothing is laid out or painted
- * again, and a busy page and its snow do not slow each other (docs/features/christmas-mode.md).
+ * again, and a busy page and its snow do not slow each other.
  * A `div` moves, never the `svg` in it: Chromium animates `translate` on an SVG element on the
  * main thread, with a style recalculation for every frame.
  * It stays behind the cards: a pale dot crossing an amount could read as a separator.

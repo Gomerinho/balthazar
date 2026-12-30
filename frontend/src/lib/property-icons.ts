@@ -14,7 +14,7 @@ import type { PropertyKind } from '@/types/api'
  *
  * A property has no provider to borrow a logo from — `Account.logoUrl` is a connector
  * concern and `PROVIDER_LOGOS` keys on `Account.provider`, which is null on every manual
- * account (see `docs/features/bank-logos.md`). What a property *does* have is a kind the
+ * account. What a property *does* have is a kind the
  * user already picked in the metadata form, so that is what identifies it on the card.
  *
  * These are Phosphor icon components rather than files under `public/`: they inherit `currentColor`,

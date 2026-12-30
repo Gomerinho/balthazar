@@ -22,8 +22,7 @@ interface AccountNode {
  * Post-discovery step: lets the user pick which of the harvested wallets/pockets/vaults
  * to actually import. Seeded from `alreadyImported` (unticking a previously-imported
  * account soft-deletes it on confirm; ticking a new one imports it) — a lazy `useState`
- * initializer keyed on the `discovered` prop, no populate-on-mount effect (see
- * docs/conventions/frontend.md's key-remount rule).
+ * initializer keyed on the `discovered` prop, no populate-on-mount effect.
  */
 export function RevolutSelectionCard({
   discovered,

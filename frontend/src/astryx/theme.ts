@@ -4,7 +4,7 @@ import { neutralTheme } from '@astryxdesign/theme-neutral/built'
 import { picsouIcons } from './icons'
 
 /**
- * Balthazar's Astryx theme: the neutral theme in Balthazar's navy and gold (DESIGN.md §2), Picsou
+ * Balthazar's Astryx theme: the neutral theme in Balthazar's navy and gold, Picsou
  * Text (index.css) for text, Libre Franklin for headings, and Phosphor for every icon slot. The
  * theme keeps its internal name, `picsou`, as every other internal identifier of the fork does.
  *
@@ -13,8 +13,7 @@ import { picsouIcons } from './icons'
  * they are stale (`check-theme`).
  *
  * The accent is pinned in both modes rather than left to the palette's contrast pick: navy on a
- * light page, gold on a dark one, the same as `--primary` in index.css, whose contrast
- * `theme-contrast.test.ts` measures. Change them together.
+ * light page, gold on a dark one, the same as `--primary` in index.css. Change them together.
  */
 export const picsouTheme = defineTheme({
   name: 'picsou',

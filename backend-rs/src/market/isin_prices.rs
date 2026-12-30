@@ -394,7 +394,7 @@ static SEARCH_ROW: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r#"(?s)href="[^"]*/cours/([^/"?]+)/".*?class="last">([^<]*)<"#).expect("regex")
 });
 
-/// Boursorama, asked by ISIN (#704, ADR 2026-11-22): the only source found for the daily NAV of
+/// Boursorama, asked by ISIN (#704): the only source found for the daily NAV of
 /// an unlisted fund (OPCVM), which justETF and Yahoo do not carry. Three unauthenticated calls:
 ///
 /// 1. `GET /recherche/?query=<ISIN>`, not followed: Boursorama redirects to `/cours/<symbol>/`

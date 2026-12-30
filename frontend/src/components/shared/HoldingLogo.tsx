@@ -8,8 +8,7 @@ import { cn, deriveMonogram } from '@/lib/utils'
  * A holding's mark, sized to sit in a table's first column beside its ticker.
  *
  * A broken or absent image leaves the fallback in place (`LogoImage`). A crypto mark is a CoinGecko
- * URL; a share or fund mark is Picsou's own `/api/instrument-logos` endpoint, see
- * `docs/features/holding-logos.md`.
+ * URL; a share or fund mark is Picsou's own `/api/instrument-logos` endpoint.
  *
  * What is deliberate:
  *

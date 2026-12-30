@@ -1,5 +1,4 @@
-//! The basis of the prices a closed holding is valued with (docs/features/fortuneo.md, "Balance-
-//! history reconstruction"). The price source adjusts its past prices for later splits, reverse
+//! The basis of the prices a closed holding is valued with. The price source adjusts its past prices for later splits, reverse
 //! splits and rights issues, and does not list all of them, while a ledger keeps the shares and
 //! the prices as they were traded. The price paid for a line on a day says which basis the stored
 //! price of that day is on: nothing else has to be known. Nothing here reads or writes.

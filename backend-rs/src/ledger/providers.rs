@@ -29,11 +29,11 @@ pub const TRADE_REPUBLIC_CSV_ID_PREFIX: &str = "tr_csv_";
 /// Enable Banking), never the display `provider` label: one platform can serve two
 /// labels, and a label can be user-edited. Only feeds
 /// proven complete over their window (a feed that silently drops rows would offset every earlier
-/// day, and `ON CONFLICT DO NOTHING` would keep the wrong days). Each entry names the doc line
-/// that proves it. Trade Republic (`tr_`) is deliberately absent: trade-republic.md:159 calls
-/// its ledger "deliberately partial (TRANSFER_IN/OUT excluded)".
+/// day, and `ON CONFLICT DO NOTHING` would keep the wrong days). Each entry says what
+/// proves it. Trade Republic (`tr_`) is deliberately absent: its
+/// ledger is partial, without TRANSFER_IN/OUT.
 pub const COMPLETE_LEDGER_PREFIXES: &[&str] = &[
-    // bourso-bank.md:34,59-60 — 90 days per account from its own /mouvements page; aggregated third-party accounts are excluded entirely
+    // 90 days per account from its own /mouvements page; aggregated third-party accounts are excluded entirely
     "bourso_",
 ];
 
@@ -44,7 +44,7 @@ pub const REVOLUT_ID_PREFIX: &str = "revolut_";
 
 /// The affirmative allow-list of non-sidecar sources covered by the member-wide sweep, as
 /// `external_account_id` prefixes (Enable Banking accounts are covered by their requisition id
-/// instead). Only feeds proven complete over their window: revolut-sidecar.md:96 — the bounded
+/// instead). Only feeds proven complete over their window: the bounded
 /// 90-day window is fetched for every real pocket, and non-EUR pockets import no transactions at
 /// all, so their ledger is empty and nothing is drawn for them. The match is on the stored id
 /// prefix, never on the editable `provider` label (#1447).

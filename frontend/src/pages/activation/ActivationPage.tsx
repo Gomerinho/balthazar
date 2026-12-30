@@ -12,7 +12,7 @@ import { PublicCard, PublicPage } from '@/components/shared/PublicPage'
 const MIN_PASSWORD_LENGTH = 8
 
 /**
- * Where the link of the administrator recovery leads (docs/features/admin-recovery.md): choose a new
+ * Where the link of the administrator recovery leads: choose a new
  * password.
  */
 export function ActivationPage() {

@@ -24,8 +24,7 @@ import type { Account } from '@/types/api'
 function propertyCostBasis(account: Account): number | null {
   if (account.type !== 'REAL_ESTATE') return null
   const basis = account.realEstate?.costBasis
-  // `== null` on purpose: Jackson's non_null inclusion omits the key, so a null arrives as
-  // undefined. See docs/conventions/api-rest.md.
+  // `== null` on purpose: the backend omits a null field, so it arrives as undefined.
   if (basis == null || basis <= 0) return null
   return (basis * (account.sharePercent ?? 100)) / 100
 }

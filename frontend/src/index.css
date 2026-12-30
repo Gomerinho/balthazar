@@ -153,7 +153,7 @@
   --sidebar-accent-foreground: oklch(0.2198 0.06 263.01); /* #0B1936 */
   --sidebar-border: oklch(0.9168 0.0168 259.42); /* #DDE4EF */
   --sidebar-ring: oklch(0.5461 0.2152 262.88); /* #2563EB */
-  /* Christmas mode (docs/features/christmas-mode.md). White snow on a white page shows by its
+  /* Christmas mode. White snow on a white page shows by its
        shade, a pale cold blue kept out of every control. */
   --snow-flake: oklch(0.83 0.05 250);
   --snow-top: oklch(0.985 0.006 250);
@@ -535,7 +535,7 @@
   }
 }
 
-/* Christmas mode (docs/features/christmas-mode.md). */
+/* Christmas mode. */
 @layer components {
   /* The whole window, behind everything: the shell becomes the stacking context whose lowest
      layer is the snow, and its panels, which repeat the shell's own colour, let it through. */
@@ -783,7 +783,7 @@
    keyboard and touch: `overflow` is untouched. `scrollbar-width` is the standard property
    (Firefox, Chromium 121+, Safari 18.2+) and is not inherited, hence `*`, which also reaches the
    root whose bar is the window's. Older WebKit and WebView2 builds only know the pseudo-element.
-   Unlayered on purpose, so no utility class can bring a bar back (layout-guardrails.test.ts). */
+   Unlayered on purpose, so no utility class can bring a bar back. */
 * {
   scrollbar-width: none;
 }

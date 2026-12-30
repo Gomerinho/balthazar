@@ -30,8 +30,7 @@ export interface AccountExportExportRequest {
    * Column and section headings, keyed by the backend's `LabelKey` in lowerCamelCase.
    *
    * The server carries no message bundle, so the localized wording travels with the request;
-   * anything omitted falls back to that key's English default. See
-   * `docs/decisions/2026-08-18-client-supplied-labels-for-xlsx-export.md`.
+   * anything omitted falls back to that key's English default.
    */
   labels?: Record<string, unknown> | null
 }
@@ -56,7 +55,7 @@ export interface AccountRequest {
   logoKey?: string | null
   /**
    * The bank picked in the account form, as the catalog's own id. Consumed server-side to
-   * resolve the logo (never sent as a URL — see `docs/features/bank-logos.md`) and not stored.
+   * resolve the logo (never sent as a URL) and not stored.
    */
   institutionId?: string | null
   /**
@@ -1548,7 +1547,7 @@ export interface HoldingResponse {
    * The image to show beside the ticker, or null when the asset has no known logo. A crypto
    * mark is a CoinGecko URL; a share or fund mark is Picsou's own /api/instrument-logos
    * endpoint, present once the background lookup stored one. A null is a normal answer, not a
-   * failure — see docs/features/holding-logos.md.
+   * failure.
    */
   logoUrl?: string
   /** The same mark drawn for a dark background, when the source has a distinct one. */
