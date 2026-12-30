@@ -18,7 +18,11 @@ import {
   localeFromLanguage,
   toDate,
 } from '@/lib/utils'
+import { useBatches } from '@/hooks/use-batches'
 import { transactionDescription } from '@/lib/transactions'
+
+/** The rows drawn at once outside an account's month-by-month ledger. */
+const PAGE = 100
 
 interface TransactionsListProps {
   transactions: Transaction[]
@@ -48,6 +52,8 @@ interface TransactionsListProps {
   hidesTitle?: boolean
   /** The card's title, "Transactions" without it. */
   title?: string
+  /** What the caller filtered `transactions` by (a period): another one starts at the first rows. */
+  filterKey?: string
 }
 
 /**
@@ -71,6 +77,7 @@ export function TransactionsList({
   singleAccount = false,
   hidesTitle = false,
   title,
+  filterKey = '',
 }: TransactionsListProps) {
   const { t, i18n } = useTranslation()
   const [search, setSearch] = useState('')
@@ -124,57 +131,72 @@ export function TransactionsList({
   const visibleMonths = paged ? months.slice(0, monthsShown) : months
   const nextMonth = paged ? months[monthsShown] : undefined
 
-  // Keep the mounted rows for the urgent input update and sheet changes. The
-  // deferred search still renders every match for keyboard and browser search.
+  // The month pages already bound the ledger; a search, or a list without months, draws in batches.
+  const { limit, listRef, showMore } = useBatches<HTMLDivElement>(
+    PAGE,
+    `${filterKey}|${deferredSearch}`,
+    '[role="button"]',
+  )
+  const rowLimit = paged ? Infinity : limit
+  const hiddenRows = Math.max(0, filtered.length - rowLimit)
+
+  // Keep the mounted rows for the urgent input update and sheet changes.
   const days = useMemo(() => {
     const shown = new Set(visibleMonths)
-    return sortedDates
-      .filter((date) => shown.has(date.slice(0, 7)))
-      .map((date, dateIdx, list) => {
-        const month = date.slice(0, 7)
-        // An account's ledger names each month once, above its first day; its days then need
-        // neither month nor year.
-        const opensMonth =
-          singleAccount && (dateIdx === 0 || list[dateIdx - 1].slice(0, 7) !== month)
-        return (
-          <div
-            key={date}
-            className="-mx-1.5 px-1.5 pb-1.5 [contain-intrinsic-size:auto_180px] [content-visibility:auto] last:-mb-1.5"
+    let room = rowLimit
+    const drawn: [string, Transaction[]][] = []
+    for (const date of sortedDates) {
+      if (room <= 0) break
+      if (!shown.has(date.slice(0, 7))) continue
+      const rows = grouped[date].slice(0, room)
+      room -= rows.length
+      drawn.push([date, rows])
+    }
+    return drawn.map(([date, rows], dateIdx) => {
+      const month = date.slice(0, 7)
+      // An account's ledger names each month once, above its first day; its days then need
+      // neither month nor year.
+      const opensMonth =
+        singleAccount && (dateIdx === 0 || drawn[dateIdx - 1][0].slice(0, 7) !== month)
+      return (
+        <div
+          key={date}
+          className="-mx-1.5 px-1.5 pb-1.5 [contain-intrinsic-size:auto_180px] [content-visibility:auto] last:-mb-1.5"
+        >
+          {opensMonth ? (
+            // Under the card's own title a month is a level 3; with that title left to the tab,
+            // a level 2, so a screen reader's outline never jumps from the page's 1 to a 3.
+            <Heading level={hidesTitle ? 2 : 3} className={cn(dateIdx > 0 && 'mt-5', 'mb-3')}>
+              {formatMonth(month, locale)}
+            </Heading>
+          ) : (
+            dateIdx > 0 && <Divider className="mt-1.5 mb-3" />
+          )}
+          <Text
+            type="supporting"
+            color="secondary"
+            weight="medium"
+            display="block"
+            className="mb-2"
           >
-            {opensMonth ? (
-              // Under the card's own title a month is a level 3; with that title left to the tab,
-              // a level 2, so a screen reader's outline never jumps from the page's 1 to a 3.
-              <Heading level={hidesTitle ? 2 : 3} className={cn(dateIdx > 0 && 'mt-5', 'mb-3')}>
-                {formatMonth(month, locale)}
-              </Heading>
-            ) : (
-              dateIdx > 0 && <Divider className="mt-1.5 mb-3" />
-            )}
-            <Text
-              type="supporting"
-              color="secondary"
-              weight="medium"
-              display="block"
-              className="mb-2"
-            >
-              {formatTransactionDate(date, locale, showYear && !singleAccount)}
-            </Text>
-            <div className="space-y-0.5">
-              {grouped[date].map((tr, rowIdx) => (
-                <TransactionRow
-                  key={tr.id}
-                  transaction={tr}
-                  logoUrlFor={logoUrlFor}
-                  index={rowIdx}
-                  onClick={setSelectedTx}
-                  accountProvider={accountProvider}
-                  hideAccount={singleAccount}
-                />
-              ))}
-            </div>
+            {formatTransactionDate(date, locale, showYear && !singleAccount)}
+          </Text>
+          <div className="space-y-0.5">
+            {rows.map((tr, rowIdx) => (
+              <TransactionRow
+                key={tr.id}
+                transaction={tr}
+                logoUrlFor={logoUrlFor}
+                index={rowIdx}
+                onClick={setSelectedTx}
+                accountProvider={accountProvider}
+                hideAccount={singleAccount}
+              />
+            ))}
           </div>
-        )
-      })
+        </div>
+      )
+    })
   }, [
     visibleMonths,
     sortedDates,
@@ -185,6 +207,7 @@ export function TransactionsList({
     accountProvider,
     singleAccount,
     hidesTitle,
+    rowLimit,
   ])
 
   if (transactions.length === 0 && !actions) return null
@@ -226,7 +249,16 @@ export function TransactionsList({
               }
             />
           )}
-          {days.length > 0 && <div>{days}</div>}
+          {days.length > 0 && <div ref={listRef}>{days}</div>}
+          {hiddenRows > 0 && (
+            <div>
+              <Button
+                label={t('budget.operations.showMore', { count: Math.min(PAGE, hiddenRows) })}
+                variant="secondary"
+                onClick={showMore}
+              />
+            </div>
+          )}
           {nextMonth && (
             <div>
               <Button
