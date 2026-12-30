@@ -11,7 +11,6 @@ import {
   cryptoExchangeApi,
   cryptoWalletApi,
   finaryApi,
-  amexApi,
   revolutApi,
   degiroApi,
   ibkrApi,
@@ -293,12 +292,11 @@ export function useProviderStatus<I extends SidecarProviderId>(
 export function useProviderInitiate<I extends ProviderIdWith<'initiate'>>(
   id: I,
 ): UseMutationResult<ProviderInitiateResult<I>, Error, ProviderInitiateVars<I>> {
-  const { queryKey, initiate, settleMutations, noSecondFactor } = entryOf(id)
+  const { queryKey, initiate, noSecondFactor } = entryOf(id)
   const mutate = useInvalidatingMutation({
     mutationFn: (vars: unknown) => (initiate as (vars: unknown) => Promise<unknown>)(vars),
-    ...(settleMutations
-      ? { when: 'settled' as const, invalidates: [queryKey], awaitRefresh: true }
-      : { writesTo: noSecondFactor ? queryKey : undefined, invalidates: [queryKey] }),
+    writesTo: noSecondFactor ? queryKey : undefined,
+    invalidates: [queryKey],
   })
   return mutate as UseMutationResult<ProviderInitiateResult<I>, Error, ProviderInitiateVars<I>>
 }
@@ -307,15 +305,13 @@ export function useProviderInitiate<I extends ProviderIdWith<'initiate'>>(
 export function useProviderComplete<I extends SidecarProviderId>(
   id: I,
 ): UseMutationResult<ProviderCompleteResult<I>, Error, ProviderCompleteVars<I>> {
-  const { queryKey, complete, settleMutations, singleAttemptComplete, noSecondFactor } = entryOf(id)
+  const { queryKey, complete, singleAttemptComplete, noSecondFactor } = entryOf(id)
   const mutate = useInvalidatingMutation({
     mutationFn: (vars: unknown) => (complete as (vars: unknown) => Promise<unknown>)(vars),
     ...(singleAttemptComplete ? { retry: false } : {}),
-    ...(settleMutations
-      ? { when: 'settled' as const, invalidates: [queryKey], awaitRefresh: true }
-      : noSecondFactor || singleAttemptComplete
-        ? { invalidates: noSecondFactor ? [] : [queryKey] }
-        : { writesTo: queryKey, invalidates: [queryKey] }),
+    ...(noSecondFactor || singleAttemptComplete
+      ? { invalidates: noSecondFactor ? [] : [queryKey] }
+      : { writesTo: queryKey, invalidates: [queryKey] }),
   })
   return mutate as UseMutationResult<ProviderCompleteResult<I>, Error, ProviderCompleteVars<I>>
 }
@@ -336,23 +332,20 @@ export function useBoursoQrCode(processId: string | null) {
 export function useProviderSync<I extends SidecarProviderId>(
   id: I,
 ): UseMutationResult<ProviderStatus<I>, Error, void> {
-  const { queryKey, sync, settleMutations } = entryOf(id)
+  const { queryKey, sync } = entryOf(id)
   const mutate = useInvalidatingMutation({
     mutationFn: () => sync(),
-    ...(settleMutations
-      ? { when: 'settled' as const, invalidates: [queryKey], awaitRefresh: true }
-      : { writesTo: queryKey, invalidates: [queryKey] }),
+    writesTo: queryKey,
+    invalidates: [queryKey],
   })
   return mutate as UseMutationResult<ProviderStatus<I>, Error, void>
 }
 
 export function useProviderClear(id: SidecarProviderId): UseMutationResult<unknown, Error, void> {
-  const { queryKey, clear, refreshOnClear = ACCOUNT_VIEWS, settleMutations } = entryOf(id)
+  const { queryKey, clear } = entryOf(id)
   return useInvalidatingMutation({
     mutationFn: () => clear(),
-    ...(settleMutations
-      ? { when: 'settled' as const, invalidates: [queryKey, ...refreshOnClear], awaitRefresh: true }
-      : { invalidates: [queryKey, ...refreshOnClear] }),
+    invalidates: [queryKey, ...ACCOUNT_VIEWS],
   })
 }
 
@@ -525,35 +518,6 @@ export function useClearDegiroSession() {
   return useInvalidatingMutation({
     mutationFn: () => degiroApi.clearSession(),
     invalidates: [syncKeys.degiro()],
-  })
-}
-
-// ---------------------------------------------------------------------------
-// American Express
-// ---------------------------------------------------------------------------
-
-export function useRecoverAmexHistory() {
-  return useInvalidatingMutation({
-    mutationFn: () => amexApi.recoverHistory(),
-    when: 'settled',
-    invalidates: [sidecarProviders.amex.queryKey, ...ACCOUNT_VIEWS],
-  })
-}
-
-export function useEnableAmexAutoReconnect() {
-  return useInvalidatingMutation({
-    mutationFn: ({ login, password }: { login: string; password: string }) =>
-      amexApi.enableAutoReconnect(login, password),
-    writesTo: sidecarProviders.amex.queryKey,
-    invalidates: [sidecarProviders.amex.queryKey],
-  })
-}
-
-export function useDisableAmexAutoReconnect() {
-  return useInvalidatingMutation({
-    mutationFn: () => amexApi.disableAutoReconnect(),
-    writesTo: sidecarProviders.amex.queryKey,
-    invalidates: [sidecarProviders.amex.queryKey],
   })
 }
 

@@ -40,31 +40,7 @@ pub struct Reconstructor<'a> {
 /// Rebuilds the holes of one account's history inside the caller's transaction: a failed
 /// reconstruction rolls back with the import. `balance_as_of_eur` is the balance recorded at
 /// `as_of`; only ledger rows dated on or before `as_of` are walked back from it. Returns how many
-/// snapshots were created.
-pub async fn reconstruct(
-    conn: &mut DbHandle<'_>,
-    account: &Account,
-    prices: &dyn PriceRead,
-    balance_as_of_eur: Decimal,
-    as_of: NaiveDate,
-    now: DateTime<Utc>,
-    zone: Tz,
-) -> AppResult<usize> {
-    let no_cash = BTreeMap::new();
-    reconstruct_with_cash(
-        conn,
-        account,
-        prices,
-        balance_as_of_eur,
-        as_of,
-        now,
-        zone,
-        &no_cash,
-    )
-    .await
-}
-
-/// [`reconstruct`], adding to each replayed securities day the account's cash that day, as the
+/// snapshots were created. Each replayed securities day gets the account's cash that day, as the
 /// provider reported it: the last entry of `cash` on or before the day (none before the first).
 /// For a broker whose cash sits in the same account (IBKR's Cash Report), so the history meets
 /// today's balance, which counts the cash too.
@@ -711,7 +687,7 @@ pub async fn reconstruct_member_accounts(
 /// Rebuilds the history holes of the accounts one bank's job wrote for `member_id`, after that
 /// job committed — scoped to the job's bank, not to every sidecar account of the member. The
 /// source identity is the `external_account_id` prefix (which also covers sibling brands on the
-/// same platform, e.g. Hello bank! under `bnp_`), never the user-editable `provider` label. Same
+/// same platform, e.g. Crédit Mutuel under `cic_`), never the user-editable `provider` label. Same
 /// transaction discipline as [`reconstruct_member_accounts`].
 pub async fn reconstruct_provider_accounts(
     ctx: Reconstructor<'_>,

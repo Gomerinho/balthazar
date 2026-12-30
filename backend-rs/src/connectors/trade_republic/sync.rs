@@ -400,14 +400,9 @@ pub async fn complete_auth(
         }
         let mut tx = state.db.begin().await?;
         let job = template
-            .insert_queued(
-                state,
-                &mut tx.as_handle(),
-                member_id,
-                plain_state,
-                false,
-                |_| Ok(()),
-            )
+            .insert_queued(state, &mut tx.as_handle(), member_id, plain_state, |_| {
+                Ok(())
+            })
             .await?;
         // The member re-authenticated on purpose: their deleted TR accounts come back, so the
         // first sync updates rather than skips them — except legacy duplicate `tr_pea_<n>` rows
@@ -429,7 +424,7 @@ pub async fn complete_auth(
 }
 
 pub async fn queue_sync(state: &AppState, member_id: i64) -> AppResult<SessionStatusResponse> {
-    let session = template().queue(state, member_id, false).await?;
+    let session = template().queue(state, member_id).await?;
     Ok(to_status(state, &session))
 }
 

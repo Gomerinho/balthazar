@@ -2,6 +2,8 @@
 
 > Date: 2026-12-14
 > Status: 🟡 Proposed
+>
+> Connector removed on 2026-12-30: [unused connectors](2026-12-30-remove-unused-connectors.md). Kept as history.
 
 ## Context
 

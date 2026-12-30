@@ -157,7 +157,7 @@ right:
   wrapping rather than cut, a caret, and an "Unavailable" badge in the desktop app for a bank it
   does not ship. From 42rem of width the groups flow into two columns. A group with no match is
   left out; with none at all, the page says so.
-- **A connector's page** (`connectorPath(id)`, `/sync?tab=bnp`): its name as the title, Back to
+- **A connector's page** (`connectorPath(id)`, `/sync?tab=fortuneo`): its name as the title, Back to
   the list, and its panel at full width. An unknown `?tab=` shows the list.
 
 It replaces a page with two filters (category chips over a search), a column of 30 tabs beside the
@@ -470,7 +470,7 @@ tab list sets it itself (1rem, the smallest gutter: the move stops at a tab's ow
 | OTHER | OTHER |
 
 The types come from `features/accounts/asset-groups.ts`. Crowdfunding has a tab of its own rather
-than sitting under OTHER: a platform account such as La Première Brique carries dozens of loans, no
+than sitting under OTHER: a platform account can carry dozens of projects, no
 longer a marginal "other"; its accounts take the group's mark (`GROUP_ICON`) like any other.
 
 ### History fetching

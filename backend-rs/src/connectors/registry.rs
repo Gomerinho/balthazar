@@ -8,21 +8,18 @@ use futures::future::BoxFuture;
 
 use super::sidecar::session;
 use super::{
-    amex, amundi, banque_populaire, bnp, bourse_direct, bourso, bpce, bricks, caisse_epargne, cic,
-    cmes, corum, degiro, fortuneo, lbp, linxea, natixis, premiere_brique, revolut, sofidy,
-    trade_republic,
+    amundi, banque_populaire, bourse_direct, bourso, bpce, caisse_epargne, cic, cmes, corum,
+    degiro, fortuneo, lbp, linxea, natixis, revolut, sofidy, trade_republic,
 };
 use crate::AppState;
 use crate::db::{self, DbHandle};
 use crate::error::AppResult;
 use crate::http::routes::Routes;
-use crate::ledger::members;
 use crate::ledger::sidecar::{SidecarBank, SourceSyncResult};
 
 /// The shared Docker base images a sidecar's `/health` answers with.
 const PYTHON: &str = "sidecar-python";
 const CHROMIUM: &str = "sidecar-chromium";
-const CAMOUFOX: &str = "sidecar-camoufox";
 
 pub type SyncFn = fn(&AppState, i64) -> BoxFuture<'_, SourceSyncResult>;
 pub type RecoverFn = fn(&AppState) -> BoxFuture<'_, db::Result<u64>>;
@@ -117,23 +114,6 @@ impl Columns {
 pub fn connector(bank: SidecarBank) -> Connector {
     use SidecarBank as Bank;
     match bank {
-        Bank::Amex => Connector {
-            routes: amex::register,
-            sync: Resync::Scheduled(|s, m| Box::pin(amex::resync_reporting(s, m))),
-            recover: Some(|s| Box::pin(amex::recover_interrupted_syncs(s))),
-            removal: None,
-            evict_pending_logins: Some(|s| {
-                amex::evict_expired_pending_logins(s);
-            }),
-            reconcile_profiles: Some(|s| {
-                Box::pin(async move {
-                    amex::reconcile_remote_profiles(s).await;
-                })
-            }),
-            sessions: Sessions::Shared(Columns::CREDENTIALS),
-            broker: true,
-            image: Some(PYTHON),
-        },
         Bank::Amundi => Connector {
             routes: amundi::register,
             sync: Resync::Scheduled(|s, m| Box::pin(amundi::resync_reporting(s, m))),
@@ -164,23 +144,6 @@ pub fn connector(bank: SidecarBank) -> Connector {
             }),
             broker: false,
             image: Some(CHROMIUM),
-        },
-        Bank::Bnp => Connector {
-            routes: bnp::register,
-            sync: Resync::Scheduled(|s, m| Box::pin(bnp::resync_reporting(s, m))),
-            recover: Some(|s| Box::pin(bnp::recover_interrupted_syncs(s))),
-            removal: Some(Removal {
-                lock: Some(|s| Box::pin(held(bnp::write_lock_owned(s)))),
-                remove: |bank, s, c, m| {
-                    bnp::forget_member(s, m);
-                    Box::pin(shared_session(bank, s, c, m))
-                },
-            }),
-            evict_pending_logins: Some(bnp::evict_expired_pending_logins),
-            reconcile_profiles: None,
-            sessions: Sessions::Shared(Columns::NONE),
-            broker: true,
-            image: Some(CAMOUFOX),
         },
         Bank::BourseDirect => Connector {
             routes: bourse_direct::register,
@@ -214,20 +177,6 @@ pub fn connector(bank: SidecarBank) -> Connector {
             }),
             broker: true,
             image: Some(PYTHON),
-        },
-        Bank::Bricks => Connector {
-            routes: bricks::register,
-            sync: Resync::Scheduled(|s, m| Box::pin(bricks::resync_reporting(s, m))),
-            recover: Some(|s| Box::pin(bricks::recover_interrupted_syncs(s))),
-            removal: Some(Removal {
-                lock: None,
-                remove: |bank, s, c, m| Box::pin(shared_session(bank, s, c, m)),
-            }),
-            evict_pending_logins: None,
-            reconcile_profiles: None,
-            sessions: Sessions::Shared(Columns::NONE),
-            broker: true,
-            image: Some(CAMOUFOX),
         },
         Bank::CaisseEpargne => Connector {
             routes: caisse_epargne::register,
@@ -387,27 +336,6 @@ pub fn connector(bank: SidecarBank) -> Connector {
             sessions: Sessions::Shared(Columns::NONE),
             broker: true,
             image: None,
-        },
-        Bank::PremiereBrique => Connector {
-            routes: premiere_brique::register,
-            sync: Resync::Scheduled(|s, m| Box::pin(premiere_brique::resync_reporting(s, m))),
-            recover: Some(|s| Box::pin(premiere_brique::recover_interrupted_syncs(s))),
-            removal: Some(Removal {
-                lock: None,
-                remove: |bank, s, c, m| {
-                    Box::pin(async move {
-                        // A sign-in still waiting on the sidecar must not bring the connection
-                        // back.
-                        members::find_or_throw(&mut *c, m).await?;
-                        shared_session(bank, s, c, m).await
-                    })
-                },
-            }),
-            evict_pending_logins: None,
-            reconcile_profiles: None,
-            sessions: Sessions::Shared(Columns::NONE),
-            broker: false,
-            image: Some(CAMOUFOX),
         },
         // Its own sidecar contract: no job to recover, and deleting accounts keeps the session.
         Bank::Revolut => Connector {

@@ -10,10 +10,8 @@ const PICSOU_NEW_ISSUE_URL = 'https://github.com/Cloeille/picsou-finance/issues/
  */
 const BANK_CONNECTOR_IDS = [
   'enable-banking',
-  'amex',
   'amundi',
   'banque-populaire',
-  'bnp',
   'bourse-direct',
   'bourso',
   'caisse-epargne',
@@ -24,7 +22,6 @@ const BANK_CONNECTOR_IDS = [
   'fortuneo',
   'lbp',
   'natixis',
-  'premiere-brique',
   'revolut',
   'sofidy',
   'trade-republic',
@@ -36,10 +33,8 @@ const BANK_CONNECTOR_ID_SET: ReadonlySet<string> = new Set(BANK_CONNECTOR_IDS)
 
 /** Maps frontend `sidecarProviders` keys to canonical connector report slugs. */
 export const SIDECAR_PROVIDER_TO_CONNECTOR_ID = {
-  amex: 'amex',
   amundi: 'amundi',
   banquePopulaire: 'banque-populaire',
-  bnp: 'bnp',
   bourseDirect: 'bourse-direct',
   bourso: 'bourso',
   caisseEpargne: 'caisse-epargne',
@@ -49,7 +44,6 @@ export const SIDECAR_PROVIDER_TO_CONNECTOR_ID = {
   fortuneo: 'fortuneo',
   lbp: 'lbp',
   natixis: 'natixis',
-  premiereBrique: 'premiere-brique',
   sofidy: 'sofidy',
 } as const satisfies Record<SidecarProviderId, BankConnectorId>
 
@@ -67,7 +61,6 @@ const KNOWN_CONNECTOR_ERROR_CODES: ReadonlySet<string> = new Set([
   'SESSION_EXPIRED',
   'APP_VALIDATION_TIMEOUT',
   'APP_VALIDATION_CANCELLED',
-  'SAFEKEY_TIMEOUT',
   'CAPTCHA_BLOCKED',
   'FRAUD_ACK_REQUIRED',
   'IDENTITY_SELECTION_UNSUPPORTED',

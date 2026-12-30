@@ -90,7 +90,7 @@ export interface DigitsEntry {
 
 interface RemoteBrowserViewProps {
   processId: string
-  /** WebSocket path the process id is appended to, e.g. `/api/amex/webview/view`. */
+  /** WebSocket path the process id is appended to, e.g. `/api/revolut/webview/view`. */
   wsPath: string
   digits?: DigitsEntry
 }

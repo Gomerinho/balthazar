@@ -458,7 +458,7 @@ pub async fn queue_sync(
     bank: &'static Bank,
     member_id: i64,
 ) -> AppResult<StatusResponse> {
-    let session = bank.template().queue(state, member_id, false).await?;
+    let session = bank.template().queue(state, member_id).await?;
     Ok(status_of(state, bank, &session))
 }
 

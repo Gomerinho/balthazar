@@ -17,7 +17,7 @@ import shutil
 import time
 import uuid
 from dataclasses import dataclass
-from typing import Any, Awaitable, Callable, Coroutine
+from typing import Any, Awaitable, Callable
 
 from fastapi import HTTPException, WebSocket
 
@@ -50,13 +50,9 @@ class Retry:
 
 @dataclass(frozen=True)
 class Done:
-    """The session is proven. `result` is merged into the status body once, then the attempt is forgotten.
-
-    No result (None or empty): the bank keeps what it harvested itself. The attempt answers
+    """The session is proven and the bank keeps what it harvested itself. The attempt answers
     `{"status": "DONE"}` to every read until FINISHED_RETENTION_SECONDS, like a cancelled or failed one.
     """
-
-    result: dict[str, Any] | None = None
 
 
 @dataclass(frozen=True)
@@ -75,8 +71,6 @@ class Attempt:
         self.started_at = time.time()
         self.finished: float | None = None
         self.status = WAITING_LOGIN
-        # The bank's `Done.result`, kept until the status route delivers it.
-        self.result: dict[str, Any] | None = None
         self.error_code: str | None = None
         self.display: Any = None
         self.task: asyncio.Task | None = None
@@ -86,9 +80,6 @@ class Attempt:
         self.stopping: asyncio.Future | None = None
         # The one websocket showing this attempt: a newer viewer replaces it.
         self.viewer: WebSocket | None = None
-        # A task the bank runs next to the watcher (AMEX: the relogin typist), cancelled when the attempt finishes.
-        # An attempt with a companion is driven by the sidecar: never shown, and it never replaces a member's own.
-        self.companion: asyncio.Task | None = None
 
     @property
     def live(self) -> bool:
@@ -131,7 +122,7 @@ class Bank:
     complete: Callable[[Attempt, list[dict[str, Any]]], Awaitable[Completion]]
 
 
-# (profile_dir, width, height, attempt_id) and, for an accessible display, `accessible=True`.
+# (profile_dir, width, height, attempt_id).
 Launcher = Callable[..., Awaitable[Any]]
 
 
@@ -151,10 +142,10 @@ class Attempts:
         # start, cancel and forget of one profile never overlap: Firefox flushes cookies.sqlite on its way out.
         self._profile_locks: dict[str, asyncio.Lock] = {}
 
-    async def _launch(self, profile_dir: str, width: int, height: int, attempt_id: str, **extra: Any) -> Any:
+    async def _launch(self, profile_dir: str, width: int, height: int, attempt_id: str) -> Any:
         return await display.launch_display(
             profile_dir, width, height, attempt_id,
-            start_url=self.bank.start_url(), socket_prefix=self.bank.socket_prefix, **extra,
+            start_url=self.bank.start_url(), socket_prefix=self.bank.socket_prefix,
         )
 
     # ── lifecycle ───────────────────────────────────────────────────────
@@ -185,22 +176,11 @@ class Attempts:
         for stopping in pending:
             await asyncio.gather(asyncio.shield(stopping), return_exceptions=True)
 
-    async def start(
-        self, profile_key: str, width: int, height: int, *,
-        accessible: bool = False, kind: str = "login",
-        companion: Callable[[Attempt], Coroutine[Any, Any, None]] | None = None,
-    ) -> Attempt:
-        """Starts an attempt.
-
-        `accessible` asks the display for the accessibility stack. `companion(attempt)` is started once the
-        display is up and cancelled when the attempt finishes. `kind` only words the log line.
-        """
+    async def start(self, profile_key: str, width: int, height: int) -> Attempt:
+        """Starts an attempt, ending the profile's previous one."""
         # One start at a time: the cap and the one-attempt-per-profile rule would race otherwise.
         async with self._start_lock, self._profile_lock(profile_key):
             live = self._live_for(profile_key)
-            if companion is not None and any(a.companion is None for a in live):
-                # The member is signing in by hand: that attempt wins, the automatic one does not start.
-                raise HTTPException(status_code=503, detail="UPSTREAM_UNAVAILABLE")
             for previous in live:
                 await self._end(previous, CANCELLED)
             await self._settle(profile_key)
@@ -209,18 +189,15 @@ class Attempts:
                 raise HTTPException(status_code=503, detail="UPSTREAM_UNAVAILABLE")
             attempt = Attempt(uuid.uuid4().hex, profile_key)
             try:
-                extra = {"accessible": True} if accessible else {}
                 attempt.display = await self.launcher(
-                    self.profile_dir(profile_key), width, height, attempt.process_id[:12], **extra,
+                    self.profile_dir(profile_key), width, height, attempt.process_id[:12],
                 )
             except Exception as exc:
                 self.log.warning("%s remote browser did not start error_type=%s", self.bank.label, type(exc).__name__)
                 raise HTTPException(status_code=503, detail="UPSTREAM_UNAVAILABLE") from exc
             self.items[attempt.process_id] = attempt
             attempt.task = asyncio.create_task(self._watch(attempt))
-            if companion is not None:
-                attempt.companion = asyncio.create_task(companion(attempt))
-        self.log.info("%s remote %s started attempt=%s", self.bank.label, kind, attempt.process_id[:8])
+        self.log.info("%s remote login started attempt=%s", self.bank.label, attempt.process_id[:8])
         return attempt
 
     async def _end(self, attempt: Attempt, status: str, error_code: str | None = None) -> None:
@@ -231,9 +208,8 @@ class Attempts:
         attempt.error_code = error_code
         attempt.finished = _clock()
         current = asyncio.current_task()
-        for task in (attempt.task, attempt.companion):
-            if task is not None and task is not current:
-                task.cancel()
+        if attempt.task is not None and attempt.task is not current:
+            attempt.task.cancel()
         if attempt.display is not None:
             if attempt.stopping is None:
                 attempt.stopping = asyncio.ensure_future(attempt.display.stop())
@@ -254,11 +230,7 @@ class Attempts:
         if attempt.expired:
             await self._end(attempt, FAILED, "AUTH_ATTEMPT_EXPIRED")
         body: dict[str, Any] = {"status": attempt.status}
-        if attempt.status == DONE and attempt.result:
-            # Delivered once: the result does not stay in memory after the backend has it.
-            body.update(attempt.result)
-            del self.items[process_id]
-        elif attempt.status == FAILED:
+        if attempt.status == FAILED:
             body["errorCode"] = attempt.error_code
         return body
 
@@ -403,7 +375,7 @@ class Attempts:
                         await self._end(attempt, FAILED, outcome.error_code)
                         return
                     if isinstance(outcome, Done):
-                        await self._finish(attempt, outcome)
+                        await self._finish(attempt)
                         return
                     # Not fully signed in yet, or the bank is slow: look again shortly.
                     if attempt.live:
@@ -416,15 +388,12 @@ class Attempts:
             self.log.error("%s remote login watcher failed error_type=%s", self.bank.label, type(exc).__name__)
             await self._end(attempt, FAILED, "INTERNAL_ERROR")
 
-    async def _finish(self, attempt: Attempt, outcome: Done) -> None:
+    async def _finish(self, attempt: Attempt) -> None:
         """Stops Firefox gracefully (the profile keeps its device cookies), then marks the attempt done."""
-        if attempt.companion is not None:
-            attempt.companion.cancel()
         if attempt.stopping is None:
             attempt.stopping = asyncio.ensure_future(attempt.display.stop())
         await asyncio.shield(attempt.stopping)
         if attempt.live:
-            attempt.result = outcome.result
             attempt.status = DONE
             attempt.finished = _clock()
             self.log.info("%s remote login ended attempt=%s status=%s", self.bank.label, attempt.process_id[:8], DONE)

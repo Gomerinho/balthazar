@@ -194,7 +194,6 @@ pub async fn authenticate(
             &mut tx.as_handle(),
             member_id,
             plain_state,
-            false,
             |session| {
                 session.encrypted_credentials = credentials;
                 Ok(())
@@ -226,7 +225,7 @@ fn parse_credentials(plain: &str) -> Option<(String, String)> {
 
 pub async fn queue_sync(state: &AppState, member_id: i64) -> AppResult<StatusResponse> {
     Ok(StatusResponse::of(
-        &template().queue(state, member_id, false).await?,
+        &template().queue(state, member_id).await?,
     ))
 }
 

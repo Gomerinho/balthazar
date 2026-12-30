@@ -46,7 +46,7 @@ pub async fn initiate<S: SyncStrategy, B: Serialize + ?Sized>(
     if !result.mfa_required {
         let session = non_blank(result.session_state, login.no_session)?;
         template
-            .replace_and_queue(state, member_id, sign_in, session, false, |_| Ok(()))
+            .replace_and_queue(state, member_id, sign_in, session, |_| Ok(()))
             .await?;
     } else {
         template.wait_for_code(state, member_id, result.process_id.as_deref(), sign_in);
@@ -82,7 +82,7 @@ pub async fn complete<S: SyncStrategy>(
         .await?;
     let session = non_blank(response.session_state, login.no_session)?;
     template
-        .replace_and_queue(state, member_id, sign_in, session, false, |_| Ok(()))
+        .replace_and_queue(state, member_id, sign_in, session, |_| Ok(()))
         .await
 }
 

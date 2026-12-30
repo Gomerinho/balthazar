@@ -35,7 +35,6 @@ import {
   SetupStepIntegrations,
   SetupStepComplete,
   SetupStepEnableBanking,
-  SetupStepBnp,
   SetupStepBoursoBank,
   SetupStepBourseDirect,
   SetupStepFortuneo,
@@ -143,14 +142,6 @@ const routes: RouteObject[] = [
         element: (
           <SuspensePage fallback={null}>
             <SetupStepEnableBanking />
-          </SuspensePage>
-        ),
-      },
-      {
-        path: 'integrations/bnp',
-        element: (
-          <SuspensePage fallback={null}>
-            <SetupStepBnp />
           </SuspensePage>
         ),
       },

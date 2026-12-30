@@ -2,11 +2,9 @@ import type { ComponentType } from 'react'
 import { Buildings, Eye, HouseLine, PencilSimpleLine } from '@phosphor-icons/react'
 import {
   ActualBudgetLogo,
-  AmexLogo,
   AmundiLogo,
   BanquePopulaireLogo,
   BitcoinLogo,
-  BnpParibasLogo,
   BourseDirectLogo,
   BoursoBankLogo,
   CaisseEpargneLogo,
@@ -22,7 +20,6 @@ import {
   IbkrLogo,
   LaBanquePostaleLogo,
   NatixisLogo,
-  PremiereBriqueLogo,
   RevolutLogo,
   SimplefinLogo,
   SofidyLogo,
@@ -61,7 +58,6 @@ export const ADD_ACCOUNT_GROUPS: AddAccountGroup[] = [
 
 export type SyncConnectorId =
   | 'banks'
-  | 'bnp'
   | 'bourso'
   | 'fortuneo'
   | 'lbp'
@@ -69,7 +65,6 @@ export type SyncConnectorId =
   | 'banque-populaire'
   | 'cic'
   | 'revolut'
-  | 'amex'
   | 'wise'
   | 'simplefin'
   | 'tr'
@@ -83,7 +78,6 @@ export type SyncConnectorId =
   | 'wallets'
   | 'corum'
   | 'sofidy'
-  | 'premiere-brique'
   | 'louve'
   | 'finary'
   | 'actual'
@@ -93,14 +87,12 @@ export type SyncConnectorId =
 
 export type AddAccountSourceKey =
   | 'banks'
-  | 'bnp'
   | 'bourso'
   | 'fortuneo'
   | 'lbp'
   | 'caisseEpargne'
   | 'banquePopulaire'
   | 'revolut'
-  | 'amex'
   | 'wise'
   | 'simplefin'
   | 'yomoni'
@@ -112,7 +104,6 @@ export type AddAccountSourceKey =
   | 'natixis'
   | 'corum'
   | 'sofidy'
-  | 'premiereBrique'
   | 'louve'
   | 'exchanges'
   | 'wallets'
@@ -181,15 +172,6 @@ export const CONNECTOR_CATALOG: SyncConnectorEntry[] = [
     addAccount: { key: 'banks' },
   },
   {
-    id: 'bnp',
-    syncCategory: 'banks',
-    labelKey: 'sync.bnp.title',
-    descKey: 'addAccount.desc.bnp',
-    icon: BnpParibasLogo,
-    keywords: 'bnp paribas hello bank',
-    addAccount: { key: 'bnp' },
-  },
-  {
     id: 'bourso',
     syncCategory: 'banks',
     labelKey: 'sync.bourso.title',
@@ -249,15 +231,6 @@ export const CONNECTOR_CATALOG: SyncConnectorEntry[] = [
     icon: RevolutLogo,
     keywords: 'revolut neobanque',
     addAccount: { key: 'revolut' },
-  },
-  {
-    id: 'amex',
-    syncCategory: 'banks',
-    labelKey: 'sync.amex.title',
-    descKey: 'addAccount.desc.amex',
-    icon: AmexLogo,
-    keywords: 'amex american express carte',
-    addAccount: { key: 'amex' },
   },
   {
     id: 'wise',
@@ -384,15 +357,6 @@ export const CONNECTOR_CATALOG: SyncConnectorEntry[] = [
     icon: SofidyLogo,
     keywords: 'sofidy scpi immobilier',
     addAccount: { key: 'sofidy' },
-  },
-  {
-    id: 'premiere-brique',
-    syncCategory: 'investing',
-    labelKey: 'sync.premiereBrique.title',
-    descKey: 'addAccount.desc.premiereBrique',
-    icon: PremiereBriqueLogo,
-    keywords: 'la premiere brique lpb crowdfunding crowdlending immobilier pret',
-    addAccount: { key: 'premiereBrique' },
   },
   {
     id: 'louve',

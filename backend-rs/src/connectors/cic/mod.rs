@@ -586,7 +586,6 @@ async fn insert_session(
             &mut tx.as_handle(),
             member_id,
             plain_state,
-            false,
             |session| {
                 session.encrypted_credentials = Some(credentials);
                 Ok(())
@@ -599,7 +598,7 @@ async fn insert_session(
 
 pub async fn queue_sync(state: &AppState, member_id: i64) -> AppResult<StatusResponse> {
     Ok(StatusResponse::of(
-        &template().queue(state, member_id, false).await?,
+        &template().queue(state, member_id).await?,
     ))
 }
 

@@ -7,11 +7,7 @@ import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { Text } from '@astryxdesign/core/Text'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { MagnifyingGlass, PiggyBank, Warning } from '@phosphor-icons/react'
-import {
-  useCrowdfundingLoansByAccount,
-  usePortfolio,
-  type PortfolioLine,
-} from '@/features/accounts/hooks'
+import { usePortfolio, type PortfolioLine } from '@/features/accounts/hooks'
 import { useMoney } from '@/hooks/use-money'
 import { signedAmountClass } from '@/lib/money'
 import { cn, FRESHNESS_TEXT_CLASS, formatDate, formatPercent, formatQuantity } from '@/lib/utils'
@@ -21,14 +17,6 @@ import { HoldingDetailSheet } from '@/components/shared/HoldingDetailSheet'
 import { HoldingLogo } from '@/components/shared/HoldingLogo'
 import { ASSET_GROUP_OF } from '@/features/accounts/asset-groups'
 import { GROUP_ICON } from './group-icon'
-import { PlatformLoanSheet } from '@/components/crowdfunding/PlatformLoanSheet'
-import {
-  isCollectingLine,
-  isPlatformLoanLine,
-  linePlatformName,
-  loanForLine,
-} from '@/components/crowdfunding/platform-line'
-import { bundledHoldingLogoUrl } from '@/lib/provider-logos'
 
 /** Past a phone screen of rows, a search earns its place; below it, it is one more control. */
 const SEARCH_FROM = 9
@@ -61,13 +49,6 @@ export function PositionsCard({ accountIds }: PositionsCardProps) {
         .sort((a, b) => b.valueEur - a.valueEur),
     [data, accountIds],
   )
-  // A platform's loan reads 0 % by construction (worth the capital it still owes): its gain is
-  // the loan's own, interest over what was invested, from its account's loans.
-  const crowdfundingIds = useMemo(
-    () => [...new Set(lines.filter(isPlatformLoanLine).map((line) => line.accountId))],
-    [lines],
-  )
-  const loansByAccount = useCrowdfundingLoansByAccount(crowdfundingIds)
   const searchable = lines.length >= SEARCH_FROM
   const shown = useMemo(() => {
     // A search typed on a longer tab stays in the field's state; a tab short enough to show no
@@ -145,16 +126,7 @@ export function PositionsCard({ accountIds }: PositionsCardProps) {
         }
       >
         {shown.map((line) => (
-          <PositionRow
-            key={line.id}
-            line={line}
-            onOpen={line.isCash ? undefined : open}
-            loanGainPercent={
-              isPlatformLoanLine(line)
-                ? (loanForLine(loansByAccount.get(line.accountId), line)?.gainPercent ?? null)
-                : undefined
-            }
-          />
+          <PositionRow key={line.id} line={line} onOpen={line.isCash ? undefined : open} />
         ))}
       </List>
       {shown.length === 0 && (
@@ -162,18 +134,7 @@ export function PositionsCard({ accountIds }: PositionsCardProps) {
           {t('common.noResults')}
         </Text>
       )}
-      {/* A platform's loan opens its loan's sheet, as from its account's positions; a subscription
-          still in collection, which no loan carries yet, the position's. */}
-      {selected &&
-        (isPlatformLoanLine(selected) && !isCollectingLine(selected) ? (
-          <PlatformLoanSheet
-            line={selected}
-            onClose={() => setSelected(null)}
-            fallback={<HoldingDetailSheet line={selected} onClose={() => setSelected(null)} />}
-          />
-        ) : (
-          <HoldingDetailSheet line={selected} onClose={() => setSelected(null)} />
-        ))}
+      {selected && <HoldingDetailSheet line={selected} onClose={() => setSelected(null)} />}
     </Card>
   )
 }
@@ -196,13 +157,9 @@ function PositionMark({ line, name }: { line: PortfolioLine; name: string }) {
   }
   return (
     <HoldingLogo
-      // A platform's line takes the platform's mark, found from its ticker, and is read as the
-      // platform's name, not its internal ticker.
-      logoUrl={
-        line.logoUrl ?? (isPlatformLoanLine(line) ? bundledHoldingLogoUrl(line.ticker) : null)
-      }
+      logoUrl={line.logoUrl}
       logoUrlDark={line.logoUrlDark}
-      ticker={linePlatformName(line.ticker) ?? line.ticker ?? name}
+      ticker={line.ticker ?? name}
       name={name}
       fallback={glyph}
       // A logo sits on white inside a hairline, the glyph on a plain disc: an account's mark does the same.
@@ -220,12 +177,9 @@ function PositionMark({ line, name }: { line: PortfolioLine; name: string }) {
 function PositionRow({
   line,
   onOpen,
-  loanGainPercent,
 }: {
   line: PortfolioLine
   onOpen?: (line: PortfolioLine) => void
-  /** A platform's loan: its own gain, null while unknown; undefined for any other line. */
-  loanGainPercent?: number | null
 }) {
   const { t } = useTranslation()
   const money = useMoney()
@@ -233,16 +187,8 @@ function PositionRow({
   const quantity = line.quantity > 0 ? money.quantity(formatQuantity(line.quantity)) : null
   // A coin is counted in its own unit ("0,032 BTC"); "0,032 shares" of Bitcoin meant nothing.
   const inCoins = ASSET_GROUP_OF[line.accountType] === 'CRYPTO' && line.ticker != null
-  // A crowdfunding platform's loan: its ticker is an internal key, and its gain is the loan's own
-  // (the line's reads 0 by construction, worth the capital it still owes).
-  const platformLoan = isPlatformLoanLine(line)
-  const gainPercent = platformLoan ? (loanGainPercent ?? null) : line.pnlPercent
   const what = [
-    line.isCash || platformLoan
-      ? null
-      : inCoins
-        ? quantity && `${quantity} ${line.ticker}`
-        : line.ticker,
+    line.isCash ? null : inCoins ? quantity && `${quantity} ${line.ticker}` : line.ticker,
     line.accountName,
   ]
     .filter(Boolean)
@@ -274,12 +220,12 @@ function PositionRow({
           <Text weight="medium" hasTabularNumbers>
             {money.amount(line.valueEur)}
           </Text>
-          {gainPercent != null && (
+          {line.pnlPercent != null && (
             <Text type="supporting" hasTabularNumbers>
               {/* The header names it for the eye; a screen reader reaches the row on its own. */}
               <span className="sr-only">{t('accounts.unrealisedGain')} </span>
-              <span className={signedAmountClass(gainPercent)}>
-                {formatPercent(gainPercent, { signed: true })}
+              <span className={signedAmountClass(line.pnlPercent)}>
+                {formatPercent(line.pnlPercent, { signed: true })}
               </span>
             </Text>
           )}

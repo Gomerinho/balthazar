@@ -7,8 +7,8 @@
 An install can drift from what the code expects without anyone noticing until a sync
 fails. The typical case came with the shared sidecar base images
 ([ADR 2026-10-21](../decisions/2026-10-21-shared-sidecar-base-image.md)): every sidecar is
-built `FROM sidecar-python`, `sidecar-chromium` or `sidecar-camoufox`. When that base is missing (custom Compose
-file without the three build-only services, Compose older than v2.33, base not pulled), the
+built `FROM sidecar-python` or `sidecar-chromium`. When that base is missing (custom Compose
+file without the build-only services, Compose older than v2.33, base not pulled), the
 sidecar build fails, Compose aborts, and the old sidecar keeps running or none runs at all.
 An admin now gets a pop-up.
 
@@ -25,10 +25,9 @@ An admin now gets a pop-up.
 }
 ```
 
-**Sidecar check.** The registry covers all seventeen authentication sidecars, including
+**Sidecar check.** The registry covers every authentication sidecar, including
 `cic-auth` (CIC online banking), separately from `cmes-auth` (employee savings),
-plus `banque-populaire-auth`, `lbp-auth` (La Banque Postale), `natixis-auth` (Natixis Interépargne)
-and `bnp-auth` (BNP Paribas and Hello bank!).
+plus `banque-populaire-auth`, `lbp-auth` (La Banque Postale), and `natixis-auth` (Natixis Interépargne).
 Only sidecars the household uses are probed: one with at least one row in its session table,
 including an expired session. Each in-use sidecar gets `GET /health` (2 s per probe, in
 parallel, 3 s overall). CIC uses `app.sidecars.cic-auth.url` (`CIC_AUTH_URL`) and expects `sidecar-python`.
@@ -44,8 +43,7 @@ the check starts no counts and reports no sidecar issue.
   base images set `PICSOU_SIDECAR_BASE` (`services/base/Dockerfile`) and every base-built
   sidecar echoes it in `/health`. An image from before the base images answers
   `{"status":"ok"}` only, so it is caught.
-- amex-auth and revolut-auth report `sidecar-python`: both run a plain Firefox over VNC, with no
-  Camoufox. An image from before that switch reports `sidecar-camoufox` and is caught.
+- revolut-auth reports `sidecar-python`: it runs a plain Firefox over VNC.
 
 **Pop-up.** `InstanceStatusDialog` (mounted in `AppLayout`) opens for an admin when there is an issue. It lists
 each one, then the commands that fix it: restart the connector's unit, and `make deploy`. Closing it stores a

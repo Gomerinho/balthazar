@@ -54,7 +54,6 @@ const setupClient = axios.create({
 
 /** The connectors set up from Accounts after the wizard: their step only turns them on. */
 export type AcknowledgedIntegration =
-  | 'bnp'
   | 'traderepublic'
   | 'revolut'
   | 'finary'
