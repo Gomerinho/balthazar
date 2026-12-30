@@ -93,11 +93,9 @@ says none came. A switch moves at once and moves back, with a toast, if the save
   quarters of a short screen). The list, a form and the accounts step each scroll inside it, so the
   dialog does not jump between steps or while searching.
 - **An Astryx `Dialog`** (576 px, `purpose="form"`) around `DialogLayout` with `fill`, and no
-  footer: each step carries its own buttons. Inside Astryx's modal `<dialog>`, which sits in the
-  top layer and leaves the page inert, a Radix portal into `<body>` would open behind it;
-  `DialogLayout` hands its `<dialog>` to the Radix layers still left (a sidecar's remote browser
-  view, the shadcn lists) through `PortalContainerContext` (`lib/portal-container.ts`), so they
-  open inside it.
+  footer: each step carries its own buttons. Astryx's modal `<dialog>` sits in the top layer
+  and leaves the page inert; a sidecar's remote browser view is a full-screen `Dialog` of its own,
+  so it opens above.
 - **The connector panels are flat Astryx forms**: no card of their own, since the dialog is
   already one (the Sync page puts the same panel in a card). The head names an open session, or
   a sign-in the bank wants renewed, with a dot and a word; there is no "no session" badge, the

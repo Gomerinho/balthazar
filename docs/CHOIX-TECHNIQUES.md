@@ -47,8 +47,8 @@
 
 ## Ce qui reste à changer, dans l'ordre
 
-1. **Finir l'interface.** Il reste un dialogue Radix (la connexion à distance de Revolut), à remplacer avec
-   un vrai compte sous la main.
+1. **Essayer la connexion à distance de Revolut** avec un vrai compte : sa fenêtre est passée au `Dialog`
+   d'Astryx, le dernier composant Radix est parti, mais aucune vraie connexion ne l'a encore traversée.
 2. **Accélérer `cargo build` en dev** : `codegen-units = 4096` pour `picsou`. À l'essai, 10 à 17 s au lieu de 19 à
    24 après une modification. Il reste à l'écrire dans `Cargo.toml`
    ([mesures](decisions/2026-12-26-fast-local-builds.md#second-update-of-2026-12-29-the-crate-is-not-split)).

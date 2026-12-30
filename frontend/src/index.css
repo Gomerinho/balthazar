@@ -778,11 +778,6 @@
   }
 }
 
-/* Keep Radix floating poppers (menus, selects, tooltips) cleanly above modals and cards. */
-[data-radix-popper-content-wrapper] {
-  z-index: 60 !important;
-}
-
 /* No scrollbar is drawn anywhere, and none reserves room, so a page that scrolls lays out at the
    same width as one that does not. Every area still scrolls with the wheel, the trackpad, the
    keyboard and touch: `overflow` is untouched. `scrollbar-width` is the standard property

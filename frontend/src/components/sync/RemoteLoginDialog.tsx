@@ -1,13 +1,12 @@
-import { useEffect } from 'react'
+import { useEffect, useId } from 'react'
 import { useTranslation } from 'react-i18next'
-import * as DialogPrimitive from '@radix-ui/react-dialog'
 import { X } from '@phosphor-icons/react'
 import { Button } from '@astryxdesign/core/Button'
+import { Dialog } from '@astryxdesign/core/Dialog'
 import { Icon } from '@astryxdesign/core/Icon'
 import { RemoteBrowserView, type DigitsEntry } from '@/components/sync/RemoteBrowserView'
 import { HEADER_PX } from '@/components/sync/remote-browser-viewport'
 import { useIsTouchDevice } from '@/hooks/use-touch-device'
-import { usePortalContainer } from '@/lib/portal-container'
 
 interface RemoteLoginDialogProps {
   processId: string
@@ -48,8 +47,9 @@ function useNoPageZoom(coarse: boolean) {
 /**
  * The sidecar's Firefox, drawn full window over a WebSocket (Docker and server installs).
  * A PC gets a title bar; a phone gets the whole height and a floating cancel button, so no band
- * hides the remote page. A nested Radix dialog, so it stacks on the "Add account" dialog's focus
- * trap; drawn inside that dialog, as the page behind it is inert.
+ * hides the remote page. A modal `<dialog>` of its own, so it opens above the "Add account" dialog.
+ * No padding: the remote screen is edge to edge, and the floating button keeps clear of the
+ * phone's safe area itself.
  */
 export function RemoteLoginDialog({
   processId,
@@ -60,54 +60,58 @@ export function RemoteLoginDialog({
 }: RemoteLoginDialogProps) {
   const { t } = useTranslation()
   const coarse = useIsTouchDevice()
-  const portalContainer = usePortalContainer()
+  const titleId = useId()
   useNoPageZoom(coarse)
   return (
-    <DialogPrimitive.Root open>
-      <DialogPrimitive.Portal container={portalContainer}>
-        <DialogPrimitive.Content
-          aria-describedby={undefined}
-          onEscapeKeyDown={(event) => event.preventDefault()}
-          className="fixed inset-0 z-50 flex flex-col bg-background"
+    <Dialog
+      isOpen
+      variant="fullscreen"
+      purpose="required"
+      padding={0}
+      // `required`: neither Escape nor a click outside ever asks to close.
+      onOpenChange={() => {}}
+      aria-labelledby={titleId}
+      // The floating dialog's shadow draws a light edge in the dark theme: nothing floats here.
+      className="bg-background shadow-none"
+    >
+      {coarse ? (
+        <>
+          <h2 id={titleId} className="sr-only">
+            {title}
+          </h2>
+          <span className="fixed top-[calc(env(safe-area-inset-top,0px)+0.5rem)] right-[max(0.5rem,env(safe-area-inset-right,0px))] z-20 rounded-lg bg-background/90">
+            <Button
+              label={t('common.cancel')}
+              icon={<Icon icon={X} />}
+              isIconOnly
+              variant="secondary"
+              size="lg"
+              className="picsou-touch-hit"
+              onClick={onCancel}
+            />
+          </span>
+        </>
+      ) : (
+        <div
+          className="flex shrink-0 items-center justify-between gap-3 border-b border-border/60 px-3"
+          style={{ height: HEADER_PX }}
         >
-          {coarse ? (
-            <>
-              <DialogPrimitive.Title className="sr-only">{title}</DialogPrimitive.Title>
-              <span className="fixed top-[calc(env(safe-area-inset-top,0px)+0.5rem)] right-[max(0.5rem,env(safe-area-inset-right,0px))] z-20 rounded-lg bg-background/90">
-                <Button
-                  label={t('common.cancel')}
-                  icon={<Icon icon={X} />}
-                  isIconOnly
-                  variant="secondary"
-                  size="lg"
-                  className="picsou-touch-hit"
-                  onClick={onCancel}
-                />
-              </span>
-            </>
-          ) : (
-            <div
-              className="flex shrink-0 items-center justify-between gap-3 border-b border-border/60 px-3"
-              style={{ height: HEADER_PX }}
-            >
-              {/* Two lines fit the bar: the instruction is read whole, and Cancel keeps its size. */}
-              <DialogPrimitive.Title className="line-clamp-2 min-w-0 font-heading text-sm font-medium">
-                {title}
-              </DialogPrimitive.Title>
-              <span className="shrink-0">
-                <Button
-                  type="button"
-                  label={t('common.cancel')}
-                  variant="secondary"
-                  size="sm"
-                  onClick={onCancel}
-                />
-              </span>
-            </div>
-          )}
-          <RemoteBrowserView processId={processId} wsPath={wsPath} digits={digits} />
-        </DialogPrimitive.Content>
-      </DialogPrimitive.Portal>
-    </DialogPrimitive.Root>
+          {/* Two lines fit the bar: the instruction is read whole, and Cancel keeps its size. */}
+          <h2 id={titleId} className="line-clamp-2 min-w-0 font-heading text-sm font-medium">
+            {title}
+          </h2>
+          <span className="shrink-0">
+            <Button
+              type="button"
+              label={t('common.cancel')}
+              variant="secondary"
+              size="sm"
+              onClick={onCancel}
+            />
+          </span>
+        </div>
+      )}
+      <RemoteBrowserView processId={processId} wsPath={wsPath} digits={digits} />
+    </Dialog>
   )
 }

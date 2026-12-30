@@ -1,10 +1,9 @@
-import { Children, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { Children, useEffect, useRef, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Banner } from '@astryxdesign/core/Banner'
 import { Button } from '@astryxdesign/core/Button'
 import { DialogHeader } from '@astryxdesign/core/Dialog'
 import { Layout, LayoutContent, LayoutFooter } from '@astryxdesign/core/Layout'
-import { PortalContainerContext } from '@/lib/portal-container'
 import { cn } from '@/lib/utils'
 
 /**
@@ -62,9 +61,6 @@ export function DialogLayout({
   const contentRef = useRef<HTMLDivElement>(null)
   const hasBody = Children.toArray(children).length > 0 || Boolean(error)
   const shownStep = useRef(step)
-  // The dialog element, for the Radix lists still drawn inside a dialog to open in it.
-  const [dialogElement, setDialogElement] = useState<HTMLElement | null>(null)
-  useLayoutEffect(() => setDialogElement(contentRef.current?.closest('dialog') ?? null), [])
   useEffect(() => {
     if (step === shownStep.current) return
     shownStep.current = step
@@ -77,44 +73,42 @@ export function DialogLayout({
   }, [step])
 
   return (
-    <PortalContainerContext.Provider value={dialogElement}>
-      <Layout
-        header={
-          <DialogHeader
-            title={title}
-            subtitle={subtitle}
-            onOpenChange={
-              onClose
-                ? (open) => {
-                    if (!open) onClose()
-                  }
-                : undefined
-            }
-          />
-        }
-        content={
-          hasBody ? (
-            <LayoutContent>
-              <div
-                ref={contentRef}
-                data-slot="dialog-body"
-                className={cn('flex min-w-0 flex-col gap-5', fill && 'h-full min-h-0')}
-              >
-                {children}
-                {/* Under the content, where the eye goes after pressing the action; announced at once,
-                  since the member waits for that outcome. */}
-                {error && <Banner status="error" title={error} role="alert" />}
-              </div>
-            </LayoutContent>
-          ) : (
-            // A question alone (its title and subtitle say it all): no padded empty body between
-            // them and the buttons. The empty element keeps the dialog within reach of the ref.
-            <div ref={contentRef} />
-          )
-        }
-        footer={footer ? <LayoutFooter>{footer}</LayoutFooter> : undefined}
-      />
-    </PortalContainerContext.Provider>
+    <Layout
+      header={
+        <DialogHeader
+          title={title}
+          subtitle={subtitle}
+          onOpenChange={
+            onClose
+              ? (open) => {
+                  if (!open) onClose()
+                }
+              : undefined
+          }
+        />
+      }
+      content={
+        hasBody ? (
+          <LayoutContent>
+            <div
+              ref={contentRef}
+              data-slot="dialog-body"
+              className={cn('flex min-w-0 flex-col gap-5', fill && 'h-full min-h-0')}
+            >
+              {children}
+              {/* Under the content, where the eye goes after pressing the action; announced at once,
+                since the member waits for that outcome. */}
+              {error && <Banner status="error" title={error} role="alert" />}
+            </div>
+          </LayoutContent>
+        ) : (
+          // A question alone (its title and subtitle say it all): no padded empty body between
+          // them and the buttons. The empty element keeps the dialog within reach of the ref.
+          <div ref={contentRef} />
+        )
+      }
+      footer={footer ? <LayoutFooter>{footer}</LayoutFooter> : undefined}
+    />
   )
 }
 
