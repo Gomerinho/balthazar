@@ -13,7 +13,7 @@ import { CurrencyDisplay } from '@/components/shared/CurrencyDisplay'
 import { FactRow, FactTable } from '@/components/shared/FactTable'
 import { ErrorState } from '@/components/shared/ErrorState'
 import { useMoney } from '@/hooks/use-money'
-import { useBudgets, useUncategorized } from '@/features/budget/hooks'
+import { useBudgets, useUncategorizedCount } from '@/features/budget/hooks'
 import { useUpcomingDividends } from '@/features/dividends/hooks'
 import { NEGATIVE_AMOUNT_CLASS } from '@/lib/money'
 import { cn, formatLocalDate, toLocalIsoDate } from '@/lib/utils'
@@ -275,8 +275,7 @@ function UpcomingCard({ outlook }: { outlook: MonthOutlook }) {
 /** The way to the operations still to classify, while some wait. */
 function ToReviewNudge() {
   const { t } = useTranslation()
-  const { data } = useUncategorized()
-  const count = data?.length ?? 0
+  const count = useUncategorizedCount() ?? 0
   if (count === 0) return null
   return (
     <Card padding={2}>

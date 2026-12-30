@@ -7,7 +7,7 @@ import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { Text } from '@astryxdesign/core/Text'
 import { useDashboard } from '@/features/dashboard/hooks'
 import { useBankSyncStatus } from '@/features/sync/hooks'
-import { useRecurring, useUncategorized } from '@/features/budget/hooks'
+import { useRecurring, useUncategorizedCount } from '@/features/budget/hooks'
 import { ChristmasGifts } from '@/components/christmas/ChristmasGifts'
 import { SnowCap } from '@/components/christmas/SnowCap'
 import { Snowfall } from '@/components/christmas/Snowfall'
@@ -71,7 +71,7 @@ export function DashboardPage() {
 
   const { data, isLoading, isError, refetch } = useDashboard()
   const { data: bankConnections } = useBankSyncStatus()
-  const { data: uncategorized } = useUncategorized()
+  const uncategorizedCount = useUncategorizedCount()
   // The whole list, the query the Recurring page reads, so answering there updates this line.
   const { data: recurring } = useRecurring()
 
@@ -144,7 +144,7 @@ export function DashboardPage() {
 
   const todo = buildTodo({
     banks: bankConnections,
-    uncategorizedCount: uncategorized?.length,
+    uncategorizedCount,
     recurringToConfirm: recurring?.filter((s) => s.status === 'SUGGESTED').length,
     liabilities: data.liabilities,
     goals: data.goalSummaries,

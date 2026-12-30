@@ -3481,6 +3481,10 @@ export interface TransferFinaryPreviewResponse {
   suggestedMappings: TransferFinaryAccountMapping[]
 }
 
+export interface UncategorizedCountResponse {
+  count: number
+}
+
 /** A holding a breakdown could not fully place, with what the editor needs to fix it. */
 export interface UnclassifiedLine {
   ticker: string

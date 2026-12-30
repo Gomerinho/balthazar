@@ -23,6 +23,7 @@ import type {
   SpendingByCategoryResponse,
   SpendingDetailResponse,
   Transaction,
+  UncategorizedCountResponse,
   UncategorizedTransaction,
 } from '@/types/api'
 
@@ -68,6 +69,10 @@ export const budgetApi = {
   // ─── To-categorize inbox ──────────────────────────────────────────────────
   listUncategorized: () =>
     api.get<UncategorizedTransaction[]>('/transactions/uncategorized').then((r) => r.data),
+  countUncategorized: () =>
+    api
+      .get<UncategorizedCountResponse>('/transactions/uncategorized/count')
+      .then((r) => r.data.count),
   categorize: (id: number, data: CategorizeRequest) =>
     api.put(`/transactions/${id}/category`, data),
   /** Start an async AI categorization job (202 + AiJobStatus). */

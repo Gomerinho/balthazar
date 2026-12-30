@@ -526,6 +526,7 @@ export type RulePreviewRequest = Needs<Gen.RulePreviewRequest, 'matchType' | 'pa
 export type RulePreviewResponse = Gen.RulePreviewResult
 
 export type UncategorizedTransaction = Gen.TransactionResponse
+export type UncategorizedCountResponse = Gen.UncategorizedCountResponse
 
 export type Budget = Gen.BudgetResponse
 

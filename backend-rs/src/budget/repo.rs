@@ -256,21 +256,38 @@ pub async fn member_in_categories_between<'e>(
     .await
 }
 
-/// findUncategorizedByMemberId: the categorization queue, rows with no managed category yet on
-/// visible accounts, newest first. A hidden account counts nowhere in the budget, so a category
-/// on its rows would move no figure (#838).
+/// The categorization queue: rows with no managed category yet on visible accounts. A hidden
+/// account counts nowhere in the budget, so a category on its rows would move no figure (#838).
+fn uncategorized_rows() -> String {
+    format!(
+        "{} WHERE a.member_id = ?1 AND a.hidden = false AND t.category_id IS NULL \
+         AND t.budget_neutral = false",
+        member_join()
+    )
+}
+
+/// findUncategorizedByMemberId: the queue, newest first.
 pub async fn uncategorized<'e>(
     db: impl DbExec<'e>,
     member_id: i64,
 ) -> crate::db::Result<Vec<Transaction>> {
     crate::db::query_as::<Transaction>(&format!(
-        "SELECT {TX} {} WHERE a.member_id = ?1 AND a.hidden = false AND t.category_id IS NULL \
-         AND t.budget_neutral = false ORDER BY t.date DESC, t.id DESC",
-        member_join()
+        "SELECT {TX} {} ORDER BY t.date DESC, t.id DESC",
+        uncategorized_rows()
     ))
     .bind(member_id)
     .fetch_all(db)
     .await
+}
+
+pub async fn count_uncategorized<'e>(
+    db: impl DbExec<'e>,
+    member_id: i64,
+) -> crate::db::Result<i64> {
+    crate::db::query_scalar::<i64>(&format!("SELECT COUNT(*) {}", uncategorized_rows()))
+        .bind(member_id)
+        .fetch_one(db)
+        .await
 }
 
 /// findChangeable: rows on visible accounts a new rule could change (no category, or one not set
