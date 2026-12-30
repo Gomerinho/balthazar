@@ -1,4 +1,12 @@
-import type { AnchorHTMLAttributes, FocusEvent, MouseEvent, Ref, TouchEvent } from 'react'
+import {
+  type AnchorHTMLAttributes,
+  type FocusEvent,
+  type MouseEvent,
+  type Ref,
+  type TouchEvent,
+  useLayoutEffect,
+  useRef,
+} from 'react'
 import { Link, useLocation } from 'react-router'
 import { prefetchRoute } from '@/app/route-prefetch'
 import { buildBackState } from '@/lib/back-navigation'
@@ -29,7 +37,27 @@ export function RouterLink({
   ...rest
 }: RouterLinkProps) {
   const location = useLocation()
-  if (!isAppPath(href)) {
+  const inApp = isAppPath(href)
+  // React Router's Link merges refs and drops the cleanup a ref callback returns (8.5.5), so
+  // Astryx's touch hit area kept a window listener, and with it the whole screen, for every link
+  // that had left it. Link gets a ref object instead, and the caller's ref is attached here.
+  const anchor = useRef<HTMLAnchorElement>(null)
+  useLayoutEffect(() => {
+    if (!inApp || ref == null) return
+    if (typeof ref !== 'function') {
+      ref.current = anchor.current
+      return () => {
+        ref.current = null
+      }
+    }
+    const cleanup = ref(anchor.current)
+    return typeof cleanup === 'function'
+      ? cleanup
+      : () => {
+          ref(null)
+        }
+  }, [ref, inApp])
+  if (!inApp) {
     return (
       <a
         ref={ref}
@@ -43,7 +71,7 @@ export function RouterLink({
   }
   return (
     <Link
-      ref={ref}
+      ref={anchor}
       to={href}
       state={buildBackState(location)}
       onMouseEnter={(event: MouseEvent<HTMLAnchorElement>) => {
