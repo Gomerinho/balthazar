@@ -20,7 +20,7 @@ import { Plus } from '@phosphor-icons/react'
 import { AllocationCard } from './AllocationCard'
 import { FavouriteAccounts } from './FavouriteAccounts'
 import { GoalsCard } from './GoalsCard'
-import { pnlFromDate, type Period } from '@/lib/periods'
+import type { Period } from '@/lib/periods'
 import { buildTodo } from './home-todo'
 import { LiabilitiesCard } from './LiabilitiesCard'
 import { MonthCard } from './MonthCard'
@@ -213,11 +213,7 @@ export function DashboardPage() {
         </div>
       </div>
 
-      <FavouriteAccounts
-        holdingAccountIds={holdingAccountIds}
-        pnlFromDate={pnlFromDate(range, now)}
-        range={range}
-      />
+      <FavouriteAccounts holdingAccountIds={holdingAccountIds} />
 
       {/* Real estate, SCPI and the list of positions left this page for Accounts, where the
           properties and the investment accounts are listed. */}

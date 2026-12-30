@@ -50,6 +50,22 @@ export function accountPnlAt(account: Account, point: AccountPoint): number | nu
   return basis == null ? 0 : point.total - basis
 }
 
+/**
+ * The first purchase behind a gain summed over {@code lines}, or null when one of the lines has no
+ * known date: the others' would then pass for the start of the whole.
+ */
+export function firstPurchase(
+  lines: readonly { pnlEur?: number | null; heldSince?: string | null }[],
+): string | null {
+  let first: string | null = null
+  for (const { pnlEur, heldSince } of lines) {
+    if (pnlEur == null) continue
+    if (!heldSince) return null
+    if (first == null || heldSince < first) first = heldSince
+  }
+  return first
+}
+
 /** Whether {@code account} has a gain/loss worth showing — i.e. a basis distinct from its value. */
 export function hasMeasurableGain(account: Account): boolean {
   return propertyCostBasis(account) != null

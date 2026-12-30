@@ -75,7 +75,8 @@ export function RealizedPnlSection({ accountId, enabled = true }: RealizedPnlSec
   // Defensive: demo mode returns {} for unhandled endpoints, so guard `lots` too.
   if (!data || !data.lots || data.lots.length === 0) return null
 
-  const { currency, realizedTotal } = data
+  const { currency, realizedTotal, lots } = data
+  const firstSale = lots.reduce((first, lot) => (lot.date < first ? lot.date : first), lots[0].date)
 
   const formatDate = (iso: string) => {
     const d = toDate(iso)
@@ -179,7 +180,13 @@ export function RealizedPnlSection({ accountId, enabled = true }: RealizedPnlSec
   return (
     <Card padding={5}>
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-        <Heading level={2}>{t('realized.title')}</Heading>
+        <div className="flex flex-col gap-1">
+          <Heading level={2}>{t('realized.title')}</Heading>
+          {/* What the total beside it adds up: every sale known, not a year's. */}
+          <Text type="supporting" color="secondary">
+            {t('realized.span', { count: lots.length, date: formatDate(firstSale) })}
+          </Text>
+        </div>
         <div
           className={cn(
             'flex items-center gap-1.5 font-medium tabular-nums',

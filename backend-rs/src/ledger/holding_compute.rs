@@ -4,12 +4,12 @@
 use std::collections::{BTreeMap, HashMap};
 
 use crate::db::DbHandle;
-use chrono::{DateTime, Utc};
+use chrono::{DateTime, NaiveDate, Utc};
 use rust_decimal::Decimal;
 
 use super::decimal::{HALF_UP, divide};
 use super::holdings;
-use super::model::{HoldingDraft, Transaction, TransactionType};
+use super::model::{AccountHolding, HoldingDraft, Transaction, TransactionType};
 use super::transactions;
 
 /// The `kind` of a WITHDRAWAL row whose crypto left for another wallet: it reduces the position
@@ -19,6 +19,19 @@ pub const KIND_CRYPTO_WITHDRAWAL: &str = "CRYPTO_WITHDRAWAL";
 pub fn is_crypto_withdrawal(tx: &Transaction) -> bool {
     tx.tx_type == Some(TransactionType::Withdrawal)
         && tx.kind.as_deref() == Some(KIND_CRYPTO_WITHDRAWAL)
+}
+
+/// What a Trade Republic investment leg is: the ledger keeps it as a DEPOSIT or a WITHDRAWAL (budget
+/// and cashflow read it so), and only its kind says it is a trade.
+pub fn transfer_leg_trade(tx: &Transaction) -> Option<TransactionType> {
+    if !tx.external_id.as_deref()?.ends_with("_inv") {
+        return None;
+    }
+    match tx.kind.as_deref()?.to_uppercase().as_str() {
+        "BUY" => Some(TransactionType::Buy),
+        "SELL" => Some(TransactionType::Sell),
+        _ => None,
+    }
 }
 
 /// The rows that move a position, oldest first: purchases, sales and crypto withdrawals.
@@ -45,7 +58,8 @@ pub async fn position_rows<'e>(
 pub struct NetPosition {
     /// BUY quantities minus SELL and withdrawn quantities; zero or less means the position is closed.
     pub quantity: Decimal,
-    /// Σ(qty × price + fees) / Σ(qty) over the BUY rows at scale 8, None without any BUY.
+    /// Σ(qty × price + fees) / Σ(qty) over the BUY rows since the line was last sold out, at scale
+    /// 8, None without any BUY.
     pub average_buy_in: Option<Decimal>,
     /// The name of the newest trade carrying one.
     pub name: Option<String>,
@@ -81,6 +95,11 @@ pub fn net_positions(trades: &[Transaction]) -> BTreeMap<String, NetPosition> {
         };
         acc.traded = true;
         if tx.tx_type == Some(TransactionType::Buy) {
+            // Sold out, then bought again: what the shares gone had cost is no part of these.
+            if acc.quantity.is_zero() {
+                acc.numerator = Decimal::ZERO;
+                acc.denominator = Decimal::ZERO;
+            }
             acc.quantity += qty;
             let price = tx.price_per_unit.unwrap_or(Decimal::ZERO);
             let fees = tx.fees.unwrap_or(Decimal::ZERO);
@@ -105,6 +124,97 @@ pub fn net_positions(trades: &[Transaction]) -> BTreeMap<String, NetPosition> {
                     name: acc.name,
                 },
             )
+        })
+        .collect()
+}
+
+/// One line's shares as its trades add up, for [`held_since`].
+#[derive(Default)]
+struct Run {
+    shares: Decimal,
+    bought: Decimal,
+    since: Option<NaiveDate>,
+    /// Shares left that no purchase brought in, or a trade gives no quantity: some are missing.
+    incomplete: bool,
+    /// The day being read, the shares held when it began and those sold in it.
+    day: NaiveDate,
+    opening: Decimal,
+    sold: Decimal,
+}
+
+/// The day each held line was first bought, by its ticker, counted again from the next purchase
+/// once it was sold out. A line is left out when its trades do not add up to the shares held,
+/// beyond 1% (a purchase never imported, shares transferred in, a split): its first known purchase
+/// may not be its first. `ledger` is one account's rows, `held` its lines.
+pub fn held_since(ledger: &[Transaction], held: &[AccountHolding]) -> HashMap<String, NaiveDate> {
+    // A trade names its line by its ticker, or by its ISIN while no ticker was known for it.
+    let mut lines: HashMap<String, &str> = HashMap::new();
+    for isin_first in [true, false] {
+        for h in held {
+            let key = if isin_first {
+                h.isin.as_deref()
+            } else {
+                Some(h.ticker.as_str())
+            };
+            if let Some(key) = key {
+                lines.insert(key.to_uppercase(), &h.ticker);
+            }
+        }
+    }
+    let mut trades: Vec<(NaiveDate, bool, &str, Option<Decimal>)> = ledger
+        .iter()
+        .filter_map(|tx| {
+            let line = lines.get(&tx.ticker.as_deref()?.to_uppercase())?;
+            let sells = match transfer_leg_trade(tx).or(tx.tx_type)? {
+                TransactionType::Buy => false,
+                TransactionType::Sell => true,
+                _ if is_crypto_withdrawal(tx) => true,
+                _ => return None,
+            };
+            Some((tx.date, sells, *line, tx.quantity.map(|q| q.abs())))
+        })
+        .collect();
+    // Purchases first within a day: selling what was bought that day is no shortfall.
+    trades.sort_by_key(|&(date, sells, ..)| (date, sells));
+
+    let mut runs: HashMap<&str, Run> = HashMap::new();
+    for (date, sells, line, quantity) in trades {
+        let run = runs.entry(line).or_default();
+        let Some(quantity) = quantity else {
+            run.incomplete = true;
+            continue;
+        };
+        if run.day != date {
+            run.day = date;
+            run.opening = run.shares;
+            run.sold = Decimal::ZERO;
+        }
+        if !sells {
+            if run.shares <= Decimal::ZERO {
+                run.since = Some(date);
+            }
+            run.shares += quantity;
+            run.bought += quantity;
+            continue;
+        }
+        run.shares -= quantity;
+        if run.shares < Decimal::ZERO {
+            run.incomplete |= run.shares.abs() * Decimal::ONE_HUNDRED > run.bought;
+            run.shares = Decimal::ZERO;
+        }
+        // Every share the day began with is gone: those left were bought that day.
+        run.sold += quantity;
+        if run.opening > Decimal::ZERO && run.sold >= run.opening {
+            run.since = Some(date);
+        }
+    }
+    held.iter()
+        .filter_map(|h| {
+            let run = runs.get(h.ticker.as_str())?;
+            let gap = (run.shares - h.quantity).abs() * Decimal::ONE_HUNDRED;
+            (!run.incomplete && h.quantity > Decimal::ZERO && gap <= h.quantity)
+                .then(|| Some((h.ticker.clone(), run.since?)))
+                .flatten()
         })
         .collect()
 }

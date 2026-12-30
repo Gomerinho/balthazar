@@ -21,13 +21,14 @@ use crate::error::{AppError, AppResult};
 use crate::http::json::{Errors, Json, Path, Validate};
 use crate::http::routes::Routes;
 use crate::ledger::display_name::display_name_of;
+use crate::ledger::holding_compute::held_since;
 use crate::ledger::model::{
-    Account, AccountHolding, AccountType, HOLDING_COLUMNS, HoldingDraft, WealthTier,
+    Account, AccountHolding, AccountType, HOLDING_COLUMNS, HoldingDraft, Transaction, WealthTier,
 };
 use crate::ledger::price_alias;
 use crate::ledger::prices::{PriceRead, Quote};
 use crate::ledger::sync_values::java_is_blank;
-use crate::ledger::{accounts, holdings, providers, valuation};
+use crate::ledger::{accounts, holdings, providers, transactions, valuation};
 use crate::market::coingecko::CoinGecko;
 
 pub fn register(routes: &mut Routes) {
@@ -69,6 +70,9 @@ pub struct HoldingResponse {
     pub pnl_eur: Option<Decimal>,
     #[serde(with = "crate::accounts::jdecimal::option")]
     pub pnl_percent: Option<Decimal>,
+    /// The day the line was first bought, which its gain counts from; null when the recorded trades
+    /// do not add up to the shares held.
+    pub held_since: Option<NaiveDate>,
     pub price_updated_at: Option<DateTime<Utc>>,
     /// The day the EUR price is for, and whether it is a recorded price rather than a live quote.
     /// Set by the backend when the price provider could not be reached; the value is still shown,
@@ -117,9 +121,11 @@ pub async fn holdings_of(
     let quotes = valuation::quotes_for(prices, account, &lines, today).await;
     let logos = logos_for(&mut *conn, crypto_logos, account, &lines).await?;
     let coins = coin_names_for(&mut *conn, account, &lines).await?;
+    let moves = transactions::find_security_moves(&mut *conn, &[account.id]).await?;
+    let since = held_since(&moves, &lines);
     Ok(lines
         .iter()
-        .map(|h| to_response(account, h, &quotes, &logos, &coins))
+        .map(|h| to_response(account, h, &quotes, &logos, &coins, &since))
         .collect())
 }
 
@@ -159,6 +165,11 @@ pub async fn owned_holdings_batch(
     }
 
     let lines_by_account = by_price_desc_for_accounts(&mut *conn, &unique_ids).await?;
+    let moves = transactions::find_security_moves(&mut *conn, &unique_ids).await?;
+    let moves_by_account: HashMap<i64, &[Transaction]> = moves
+        .chunk_by(|a, b| a.account_id == b.account_id)
+        .map(|rows| (rows[0].account_id, rows))
+        .collect();
 
     let mut non_crypto_isins = BTreeSet::new();
     let mut non_crypto_tickers = BTreeSet::new();
@@ -270,11 +281,15 @@ pub async fn owned_holdings_batch(
         } else {
             &non_crypto_logos
         };
+        let since = moves_by_account
+            .get(&account.id)
+            .map(|moves| held_since(moves, lines))
+            .unwrap_or_default();
         result.insert(
             account.id,
             lines
                 .iter()
-                .map(|h| to_response(account, h, quotes, logos, &coins))
+                .map(|h| to_response(account, h, quotes, logos, &coins, &since))
                 .collect(),
         );
     }
@@ -431,6 +446,7 @@ fn to_response(
     quotes: &HashMap<String, Quote>,
     logos: &HashMap<String, LogoUrls>,
     coins: &HashMap<String, String>,
+    since: &HashMap<String, NaiveDate>,
 ) -> HoldingResponse {
     let valued = valuation::value_holding(account, holding, quotes);
     let logo = (!java_is_blank(&holding.ticker))
@@ -454,6 +470,7 @@ fn to_response(
         cost_basis_eur: valued.cost_basis_eur,
         pnl_eur: valued.pnl_eur,
         pnl_percent: valued.pnl_percent,
+        held_since: since.get(&holding.ticker).copied(),
         price_updated_at: valued.price_updated_at,
         price_as_of: valued.price_as_of,
         price_stale: valued.price_stale,
@@ -553,8 +570,10 @@ async fn update(
     let mut conn = state.db.pool_handle();
     let logos = logos_for(&mut conn, state.market.coingecko(), &account, lines).await?;
     let coins = coin_names_for(&mut conn, &account, lines).await?;
+    let moves = transactions::find_security_moves(&mut conn, &[id]).await?;
+    let since = held_since(&moves, lines);
     Ok(axum::Json(to_response(
-        &account, &saved, &quotes, &logos, &coins,
+        &account, &saved, &quotes, &logos, &coins, &since,
     )))
 }
 

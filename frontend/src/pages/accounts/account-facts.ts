@@ -75,7 +75,7 @@ export function monthFlowFacts(
  */
 export function investmentFacts(
   account: Pick<Account, 'type' | 'isManual' | 'isInsurerContract' | 'cashBalance'>,
-  position: { invested: number; gain: number } | null,
+  position: { invested: number; gain: number; since: string | null } | null,
   t: TFunction,
   money: MoneyFormatter,
 ): SummaryFact[] {
@@ -86,6 +86,8 @@ export function investmentFacts(
         { amount: position.gain, percent: (position.gain / position.invested) * 100 },
         t,
         money,
+        undefined,
+        position.since,
       ),
     )
     facts.push({

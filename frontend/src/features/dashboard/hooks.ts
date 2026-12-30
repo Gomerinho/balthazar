@@ -23,10 +23,10 @@ export function useDashboard(range?: string) {
   })
 }
 
-export function usePnl(accountIds: number[], from?: string) {
+export function usePnl(accountIds: number[]) {
   return useQuery({
-    queryKey: ['pnl', accountIds, from],
-    queryFn: () => dashboardApi.getPnl(accountIds, from),
+    queryKey: ['pnl', accountIds],
+    queryFn: () => dashboardApi.getPnl(accountIds),
     enabled: accountIds.length > 0,
     staleTime: QUERY_STALE_TIMES.dashboard,
     refetchOnWindowFocus: true,

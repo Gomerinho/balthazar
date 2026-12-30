@@ -63,6 +63,7 @@ import { ScpiDetailSection } from '@/components/scpi/ScpiDetailSection'
 import { LifeContractSection } from '@/components/accounts/LifeContractSection'
 import { AccountDividendsSection } from '@/components/dividends/AccountDividendsSection'
 import { ASSET_GROUP_OF } from '@/features/accounts/asset-groups'
+import { firstPurchase } from '@/features/accounts/pnl'
 import { usePinToDashboardItem } from '@/components/accounts/usePinToDashboardItem'
 import { Button } from '@astryxdesign/core/Button'
 import { Card } from '@astryxdesign/core/Card'
@@ -417,7 +418,11 @@ export function AccountDetailPage() {
     pnlLatest.invested != null &&
     pnlLatest.invested > 0 &&
     pnlLatest.pnl != null
-      ? { invested: pnlLatest.invested, gain: pnlLatest.pnl }
+      ? {
+          invested: pnlLatest.invested,
+          gain: pnlLatest.pnl,
+          since: firstPurchase(holdings ?? []),
+        }
       : null
 
   const summary = (() => {

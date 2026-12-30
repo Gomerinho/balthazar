@@ -21,7 +21,7 @@ import { ValueChart, type ValuePoint } from '@/components/shared/ValueChart'
 import { HoldingClassificationModal } from '@/pages/analysis/HoldingClassificationModal'
 import { buildBackState } from '@/lib/back-navigation'
 import { signedAmountClass } from '@/lib/money'
-import { cn, formatDate, formatPercent, formatQuantity, toDate } from '@/lib/utils'
+import { cn, formatDate, formatDuration, formatPercent, formatQuantity, toDate } from '@/lib/utils'
 import { accountTypeLabelKey } from '@/lib/constants'
 
 type ChartMode = 'price' | 'holding'
@@ -302,7 +302,13 @@ export function HoldingDetailSheet({ line, onClose, now: nowProp }: HoldingDetai
                   what went in. */}
               {shown.pnlEur != null && (
                 <FactRow
-                  label={t('accounts.unrealisedGain')}
+                  label={t(
+                    shown.pnlEur < 0 ? 'accounts.unrealisedLoss' : 'accounts.unrealisedGain',
+                  )}
+                  help={{
+                    label: t('accounts.unrealisedGainHelpLabel'),
+                    content: t('accounts.unrealisedGainHelp'),
+                  }}
                   value={
                     <>
                       <span
@@ -323,6 +329,13 @@ export function HoldingDetailSheet({ line, onClose, now: nowProp }: HoldingDetai
                       </span>
                     </>
                   }
+                />
+              )}
+              {shown.heldSince && (
+                <FactRow
+                  label={t('holdings.firstPurchase')}
+                  value={formatDate(shown.heldSince)}
+                  detail={formatDuration(shown.heldSince, now)}
                 />
               )}
               <FactRow

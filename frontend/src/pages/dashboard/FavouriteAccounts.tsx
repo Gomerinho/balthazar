@@ -11,19 +11,14 @@ import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { signedAmountClass } from '@/lib/money'
 import { cn, formatPercent } from '@/lib/utils'
 import type { Account } from '@/types/api'
-import type { Period } from '@/lib/periods'
 
 interface Props {
   /** Accounts the dashboard knows carry holdings: only these get a performance line. */
   holdingAccountIds: ReadonlySet<number>
-  /** Start of the selected range, `yyyy-MM-dd`; undefined for ALL (live PnL). */
-  pnlFromDate?: string
-  /** The page's period, which names the performance line as the wealth card names its change. */
-  range: Period
 }
 
 /** The viewer's pinned accounts (issue #805), one compact card each. Renders nothing when none is pinned. */
-export function FavouriteAccounts({ holdingAccountIds, pnlFromDate, range }: Props) {
+export function FavouriteAccounts({ holdingAccountIds }: Props) {
   const { t } = useTranslation()
   const { data: accounts, isError, refetch } = useAccounts()
 
@@ -46,8 +41,6 @@ export function FavouriteAccounts({ holdingAccountIds, pnlFromDate, range }: Pro
           key={account.id}
           account={account}
           withPerformance={holdingAccountIds.has(account.id)}
-          pnlFromDate={pnlFromDate}
-          range={range}
         />
       ))}
     </section>
@@ -57,22 +50,17 @@ export function FavouriteAccounts({ holdingAccountIds, pnlFromDate, range }: Pro
 function FavouriteAccountCard({
   account,
   withPerformance,
-  pnlFromDate,
-  range,
 }: {
   account: Account
   withPerformance: boolean
-  pnlFromDate?: string
-  range: Period
 }) {
   const { t } = useTranslation()
-  const { data: pnlData, isLoading: isPnlLoading } = usePnl(
-    withPerformance ? [account.id] : [],
-    pnlFromDate,
-  )
-  const allTime = pnlFromDate === undefined
-  const pnl = allTime ? (pnlData?.pnl ?? null) : (pnlData?.rangePnl ?? null)
-  const pnlPct = allTime ? (pnlData?.pnlPercent ?? null) : (pnlData?.rangePnlPercent ?? null)
+  // Since the purchases, as on the account's own page, whatever the period of the wealth above. The
+  // server's gain over a period prices today's shares at its first day, bought by then or not: a
+  // share bought last month showed the whole year's rise.
+  const { data: pnlData, isLoading: isPnlLoading } = usePnl(withPerformance ? [account.id] : [])
+  const pnl = pnlData?.pnl ?? null
+  const pnlPct = pnlData?.pnlPercent ?? null
   const pnlColor = signedAmountClass(pnl)
   const isLoan = account.type === 'LOAN'
   // The dashboard weights every figure by the viewer's share, matching the PnL line below.
@@ -125,9 +113,7 @@ function FavouriteAccountCard({
                     </span>
                   )}
                 </span>
-                <span className="text-muted-foreground">
-                  {t(`dashboard.periodChange.${range}`)}
-                </span>
+                <span className="text-muted-foreground">{t('dashboard.sincePurchase')}</span>
               </>
             ) : (
               <span className="font-medium text-muted-foreground">{t('goals.noData')}</span>

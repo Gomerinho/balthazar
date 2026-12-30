@@ -381,6 +381,30 @@ export function formatLocalDate(
 }
 
 /**
+ * How long a period lasted, in its largest whole unit: "12 jours", "8 mois", then "2 ans" from two
+ * years on. Never under a day: a share bought today has been held for one.
+ */
+export function formatDuration(since: string, now = new Date(), locale = getLocale()): string {
+  const start = toDate(since)
+  const months =
+    (now.getFullYear() - start.getFullYear()) * 12 +
+    (now.getMonth() - start.getMonth()) -
+    (now.getDate() < start.getDate() ? 1 : 0)
+  // Midnight to midnight: the hour it is now is not part of a day held.
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+  const days = Math.max(1, Math.round((today.getTime() - start.getTime()) / 86_400_000))
+  const [value, unit] =
+    months < 1 ? [days, 'day'] : months < 24 ? [months, 'month'] : [Math.floor(months / 12), 'year']
+  return withDrawableSpaces(
+    getCachedNumberFormat(locale, `duration:${unit}`, {
+      style: 'unit',
+      unit,
+      unitDisplay: 'long',
+    }).format(value),
+  )
+}
+
+/**
  * Completed years between two `yyyy-MM-dd` dates — someone's age on a given day.
  *
  * Computed on the string parts rather than through `Date`: the projection asks this about dates

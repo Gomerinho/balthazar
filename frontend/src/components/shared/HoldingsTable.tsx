@@ -23,7 +23,7 @@ import { PriceFreshnessDot } from '@/components/shared/PriceFreshnessDot'
 import { SortHeader } from '@/components/shared/SortHeader'
 import { useAriaSort, useTableSort, type SortColumns } from '@/hooks/use-table-sort'
 import { signedAmountClass } from '@/lib/money'
-import { cn, formatPercent, formatQuantity } from '@/lib/utils'
+import { cn, formatDuration, formatPercent, formatQuantity } from '@/lib/utils'
 
 type HoldingSortKey = 'name' | 'quantity' | 'avgBuyIn' | 'price' | 'value' | 'pnl' | 'pnlPercent'
 
@@ -143,6 +143,10 @@ export function HoldingsTable({
     countsInCoins
       ? `${quantity(h.quantity)} ${h.ticker}`
       : `${quantity(h.quantity)} ${t('dashboard.shares')}`
+
+  // How long the gain took, under it: a rise of 5 % in two months or in six years is not the same.
+  const gainOver = (h: HoldingResponse) =>
+    h.heldSince && t('holdings.gainOver', { duration: formatDuration(h.heldSince) })
 
   const actionsFor = (h: HoldingResponse): DropdownMenuOption[] => [
     ...(onEdit
@@ -307,6 +311,12 @@ export function HoldingsTable({
             <span className={cn('block text-xs tabular-nums', signedAmountClass(h.pnlPercent))}>
               <span className="sr-only">{t('holdings.pnlPercent')} </span>
               {formatPercent(h.pnlPercent, { signed: true })}
+              {h.heldSince && (
+                <>
+                  {' '}
+                  <span className="whitespace-nowrap text-muted-foreground">{gainOver(h)}</span>
+                </>
+              )}
             </span>
           )}
         </>
@@ -321,11 +331,19 @@ export function HoldingsTable({
                 {t('holdings.pnl')}
               </SortHeader>
             ),
+            width: proportional(1.1, { minWidth: FIGURE_MIN }),
             align: 'end' as const,
             renderCell: ({ h }: Row) => (
-              <span className={cn('whitespace-nowrap', signedAmountClass(h.pnlEur))}>
-                {h.pnlEur != null ? <CurrencyDisplay value={h.pnlEur} showSign /> : '—'}
-              </span>
+              <>
+                <span className={cn('block whitespace-nowrap', signedAmountClass(h.pnlEur))}>
+                  {h.pnlEur != null ? <CurrencyDisplay value={h.pnlEur} showSign /> : '—'}
+                </span>
+                {h.pnlEur != null && h.heldSince && (
+                  <Text type="supporting" color="secondary" className="block whitespace-nowrap">
+                    {gainOver(h)}
+                  </Text>
+                )}
+              </>
             ),
           },
           {
@@ -372,6 +390,12 @@ export function HoldingsTable({
   return (
     <Card padding={5}>
       <Heading level={2}>{title ?? t('accounts.holdings')}</Heading>
+      {/* Beside a phone's name column there is no gain column to name its figures. */}
+      {tier === 'narrow' && (
+        <Text type="supporting" color="secondary" className="mt-1 block">
+          {t('accounts.positions.columns')}
+        </Text>
+      )}
       {/* The Table reaches the card's edges by itself and pads its first and last cells by the
           card's padding, so the names line up with the heading above. */}
       <div ref={measure} className="mt-3">

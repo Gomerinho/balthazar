@@ -1560,6 +1560,11 @@ export interface HoldingResponse {
   costBasisEur?: number
   pnlEur?: number
   pnlPercent?: number
+  /**
+   * The day the line was first bought, which its gain counts from; null when the recorded trades
+   * do not add up to the shares held.
+   */
+  heldSince?: string
   priceUpdatedAt?: string
   /**
    * The day the EUR price is for, and whether it is a recorded price rather than a live quote.

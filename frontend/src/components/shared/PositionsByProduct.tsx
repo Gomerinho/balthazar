@@ -231,6 +231,7 @@ export function PositionsByProduct({ positions }: PositionsByProductProps) {
           {
             key: 'pnl',
             header: header('pnl', t('holdings.pnl')),
+            width: proportional(1.1, { minWidth: FIGURE_MIN }),
             align: 'end' as const,
             renderCell: ({ p }: Row) => (
               <span className={cn('whitespace-nowrap', signedAmountClass(p.pnlEur))}>
@@ -262,6 +263,12 @@ export function PositionsByProduct({ positions }: PositionsByProductProps) {
   return (
     <Card padding={5}>
       <Heading level={2}>{t('accounts.holdings')}</Heading>
+      {/* Beside a phone's name column there is no gain column to name its figures. */}
+      {tier === 'narrow' && (
+        <Text type="supporting" color="secondary" className="mt-1 block">
+          {t('accounts.positions.columns')}
+        </Text>
+      )}
       <div ref={measure} className="mt-4 space-y-8">
         {groups.map(({ product, rows }) => {
           // A subtotal is only honest when every line under it is valued. Coercing an unpriced

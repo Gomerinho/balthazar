@@ -44,6 +44,8 @@ export interface PortfolioLine {
   quoteCurrency: string | null
   pnlEur?: number | null
   pnlPercent?: number | null
+  /** When the line was first bought, as in `HoldingResponse`. */
+  heldSince?: string | null
   priceUpdatedAt?: string | null
   priceAsOf?: string | null
   priceStale?: boolean
@@ -78,6 +80,7 @@ export function holdingToPortfolioLine(
     quoteCurrency: holding.quoteCurrency ?? null,
     pnlEur: holding.pnlEur,
     pnlPercent: holding.pnlPercent,
+    heldSince: holding.heldSince,
     priceUpdatedAt: holding.priceUpdatedAt,
     priceAsOf: holding.priceAsOf ?? null,
     priceStale: holding.priceStale ?? false,
@@ -263,6 +266,7 @@ export function usePortfolio() {
               quoteCurrency: h.quoteCurrency ?? null,
               pnlEur: h.pnlEur,
               pnlPercent: h.pnlPercent,
+              heldSince: h.heldSince,
               priceUpdatedAt: h.priceUpdatedAt,
               priceAsOf: h.priceAsOf ?? null,
               priceStale: h.priceStale ?? false,

@@ -50,7 +50,7 @@ import {
   type AssetGroup,
 } from '@/features/accounts/asset-groups'
 import { accountInvestedAt, accountPnlAt, hasMeasurableGain } from '@/features/accounts/pnl'
-import type { AccountType } from '@/types/api'
+import type { Account, AccountType } from '@/types/api'
 import {
   groupAccountEntries,
   moveInGroup,
@@ -70,6 +70,9 @@ const PANEL_ID = 'accounts-panel'
 const AddAccountModal = lazyWithRetry(() =>
   import('@/components/shared/AddAccountModal').then((m) => ({ default: m.AddAccountModal })),
 )
+
+/** Whether the account's gain is measured: it was bought, where money in a bank account was not. */
+const measuresGain = (a: Account) => HOLDING_ACCOUNT_TYPES.includes(a.type) || hasMeasurableGain(a)
 
 // ─── Main page ────────────────────────────────────────────────────────────────
 
@@ -220,9 +223,7 @@ export function AccountsPage() {
   // Whether the current filter has a gain/loss worth showing: an investment account, whose
   // basis comes from its holdings, or a property, whose basis is its purchase price plus fees.
   // Cash-only filters are excluded on purpose -- their PnL is always 0.
-  const hasPnl = filteredNonPockets.some(
-    (a) => HOLDING_ACCOUNT_TYPES.includes(a.type) || hasMeasurableGain(a),
-  )
+  const hasPnl = filteredNonPockets.some(measuresGain)
 
   // Summary card values (pockets excluded — their balance is already in the wallet). The
   // member's share only, like the gain beside it, which comes from the server-weighted history.
@@ -245,7 +246,9 @@ export function AccountsPage() {
     let pnlSum = 0
     let hasObservation = false
     let hasUnknownBasis = false
-    for (const a of filteredNonPockets) {
+    // Bought accounts only: a current account or a savings book has no gain, and its balance in the
+    // cost gave one gain two percentages, the lower under "All".
+    for (const a of filteredNonPockets.filter(measuresGain)) {
       const ap = latest.accounts[a.id]
       if (ap) {
         hasObservation = true

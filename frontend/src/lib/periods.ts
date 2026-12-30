@@ -1,4 +1,4 @@
-import { toDate, toLocalIsoDate } from '@/lib/utils'
+import { toDate } from '@/lib/utils'
 
 /**
  * The periods the home page and the accounts page offer. 24 hours, 7 days and the year to date
@@ -27,12 +27,6 @@ function rangeStart(range: Period, now: Date): Date | null {
  */
 export function historyMonths(range: Period): number {
   return range === 'ALL' ? 1200 : 12
-}
-
-/** `fromDate` of a performance request over the period: none for everything, as live PnL. */
-export function pnlFromDate(range: Period, now: Date): string | undefined {
-  const start = rangeStart(range, now)
-  return start ? toLocalIsoDate(start) : undefined
 }
 
 /**

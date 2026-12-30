@@ -10,7 +10,14 @@ import { MagnifyingGlass, PiggyBank, Warning } from '@phosphor-icons/react'
 import { usePortfolio, type PortfolioLine } from '@/features/accounts/hooks'
 import { useMoney } from '@/hooks/use-money'
 import { signedAmountClass } from '@/lib/money'
-import { cn, FRESHNESS_TEXT_CLASS, formatDate, formatPercent, formatQuantity } from '@/lib/utils'
+import {
+  cn,
+  FRESHNESS_TEXT_CLASS,
+  formatDate,
+  formatDuration,
+  formatPercent,
+  formatQuantity,
+} from '@/lib/utils'
 import { formatApiError } from '@/lib/errors'
 import { ErrorState } from '@/components/shared/ErrorState'
 import { HoldingDetailSheet } from '@/components/shared/HoldingDetailSheet'
@@ -227,6 +234,8 @@ function PositionRow({
               <span className={signedAmountClass(line.pnlPercent)}>
                 {formatPercent(line.pnlPercent, { signed: true })}
               </span>
+              {line.heldSince &&
+                ` ${t('holdings.gainOver', { duration: formatDuration(line.heldSince) })}`}
             </Text>
           )}
         </span>

@@ -10,6 +10,7 @@ use rust_decimal::Decimal;
 use super::sync::PROVIDER;
 use crate::AppState;
 use crate::error::AppResult;
+use crate::ledger::holding_compute::transfer_leg_trade;
 use crate::ledger::instrument::is_isin;
 use crate::ledger::model::{Account, AccountHolding, AccountType, Transaction, TransactionType};
 use crate::ledger::{accounts, holdings, members, prices, reconstruct, transactions};
@@ -39,22 +40,11 @@ pub(super) async fn draw(state: &AppState, member_id: i64) {
     }
 }
 
-fn trade_type(tx: &Transaction) -> Option<TransactionType> {
-    if !tx.external_id.as_deref()?.ends_with("_inv") {
-        return None;
-    }
-    match tx.kind.as_deref()?.to_uppercase().as_str() {
-        "BUY" => Some(TransactionType::Buy),
-        "SELL" => Some(TransactionType::Sell),
-        _ => None,
-    }
-}
-
 async fn draw_account(state: &AppState, account: &Account) -> AppResult<()> {
     let ledger = transactions::find_synced_by_account(&state.db, account.id, None).await?;
     let mut trades: Vec<Transaction> = Vec::new();
     for mut tx in ledger {
-        let Some(tx_type) = trade_type(&tx) else {
+        let Some(tx_type) = transfer_leg_trade(&tx) else {
             continue;
         };
         // A partial ledger draws wrong days.
