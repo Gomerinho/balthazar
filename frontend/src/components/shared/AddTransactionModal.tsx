@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@astryxdesign/core/Button'
 import { DateField } from '@/components/shared/DateField'
@@ -40,6 +40,8 @@ interface AddTransactionModalProps {
   onSubmit: (data: TransactionRequest) => Promise<void>
   isLoading?: boolean
   initialValues?: InitialValues
+  /** Picks the account, first in the form, where the screen does not already say which one. */
+  accountField?: ReactNode
 }
 
 export function AddTransactionModal({
@@ -72,6 +74,7 @@ interface TransactionFormProps {
   onSubmit: (data: TransactionRequest) => Promise<void>
   isLoading?: boolean
   initialValues?: InitialValues
+  accountField?: ReactNode
 }
 
 function TransactionForm({
@@ -81,6 +84,7 @@ function TransactionForm({
   onSubmit,
   isLoading,
   initialValues,
+  accountField,
 }: TransactionFormProps) {
   const { t, i18n } = useTranslation()
   const locale = localeFromLanguage(i18n.resolvedLanguage ?? i18n.language)
@@ -304,6 +308,7 @@ function TransactionForm({
       submitting={isLoading}
       error={error}
     >
+      {accountField}
       {isInvestment ? (
         <SegmentedControl
           label={t('accounts.transactionForm.side')}
