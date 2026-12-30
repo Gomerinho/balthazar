@@ -52,11 +52,15 @@
 2. **Accélérer `cargo build` en dev** : `codegen-units = 4096` pour `picsou`. À l'essai, 10 à 17 s au lieu de 19 à
    24 après une modification. Il reste à l'écrire dans `Cargo.toml`
    ([mesures](decisions/2026-12-26-fast-local-builds.md#second-update-of-2026-12-29-the-crate-is-not-split)).
-3. **Mettre à jour** `reqwest` 0.13. Camoufox 0.5 demande un essai
+3. **Mettre à jour** Camoufox 0.5, qui demande un essai
    sur BNP, Bricks et La Première Brique.
 
 ## Gardé après examen
 
+- **TLS sortant : `ring` et les certificats du système** (`reqwest` 0.13). `ring` était déjà là, et le garder évite
+  les outils de compilation d'`aws-lc` et laisse l'empreinte TLS telle quelle. `reqwest` n'embarque plus de racines :
+  l'image installe `ca-certificates`, seule source pour `reqwest` comme pour `tokio-tungstenite`. Elles se mettent à
+  jour en reconstruisant l'image sur une base `debian` plus récente. `main` installe le fournisseur avant tout client.
 - **Python, pour les seules banques à navigateur** : « Réduire Python » est terminé. Les types sont vérifiés par
   `make check`. Il n'y a plus de sidecar sans navigateur à passer en Rust : le dernier, celui du Crédit Agricole, a été
   supprimé sans être porté, car rien dans l'application ne l'appelait. Cette banque reste disponible par Enable Banking.
