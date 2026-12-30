@@ -116,6 +116,7 @@ export function AllocationTrajectory({ allocation }: { allocation: AllocationPoi
               // No dot on hover: drawn in the band's card-coloured stroke, it was a black hole on
               // the dark card; the cursor and the tooltip already mark the year.
               activeDot={false}
+              isAnimationActive={false}
             />
           ))}
         </AreaChart>

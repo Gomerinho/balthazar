@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { Suspense, useState } from 'react'
+import { useSearchParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { Triangle, SlidersHorizontal } from '@phosphor-icons/react'
 import { Button } from '@astryxdesign/core/Button'
@@ -14,26 +15,38 @@ import {
   useDiversification,
   useWealthPyramid,
 } from '@/features/analysis/hooks'
-import { PyramidSection } from './PyramidSection'
-import { DiversificationSection } from './DiversificationSection'
-import { ProjectionSection } from './ProjectionSection'
-import { SimulationSection } from './SimulationSection'
+import { lazyWithRetry } from '@/lib/chunk-reload'
 import { AllocationTargetsModal, type AllocationTargetsFocusField } from './AllocationTargetsModal'
 
-type AnalysisTab = 'pyramid' | 'diversification' | 'projection' | 'simulation'
+// Each tab is its own chunk: the charts of one are not downloaded to read another.
+const PyramidSection = lazyWithRetry(() =>
+  import('./PyramidSection').then((m) => ({ default: m.PyramidSection })),
+)
+const DiversificationSection = lazyWithRetry(() =>
+  import('./DiversificationSection').then((m) => ({ default: m.DiversificationSection })),
+)
+const ProjectionSection = lazyWithRetry(() =>
+  import('./ProjectionSection').then((m) => ({ default: m.ProjectionSection })),
+)
+const SimulationSection = lazyWithRetry(() =>
+  import('./SimulationSection').then((m) => ({ default: m.SimulationSection })),
+)
+
+const TABS = ['pyramid', 'diversification', 'projection', 'simulation'] as const
 
 const PANEL_ID = 'analysis-panel'
 
 export function AnalysisPage() {
   const { t } = useTranslation()
+  const [searchParams, setSearchParams] = useSearchParams()
+  const activeTab = TABS.find((id) => id === searchParams.get('tab')) ?? 'pyramid'
   const pyramid = useWealthPyramid()
   const targets = useAllocationTargets()
-  const diversification = useDiversification()
+  const diversification = useDiversification(activeTab === 'diversification')
   const [editing, setEditing] = useState(false)
   const [targetsInitialFocus, setTargetsInitialFocus] = useState<
     AllocationTargetsFocusField | undefined
   >(undefined)
-  const [activeTab, setActiveTab] = useState<AnalysisTab>('pyramid')
 
   function openTargets(initialFocus?: AllocationTargetsFocusField) {
     setTargetsInitialFocus(initialFocus)
@@ -53,8 +66,6 @@ export function AnalysisPage() {
       pyramid.data.tiers.some((tier) =>
         tier.accounts.some((line) => line.valueEur !== 0 || (line.grossValueEur ?? 0) !== 0),
       ))
-
-  const tabs: AnalysisTab[] = ['pyramid', 'diversification', 'projection', 'simulation']
 
   return (
     <div className="flex min-h-0 flex-1 flex-col space-y-6">
@@ -101,46 +112,50 @@ export function AnalysisPage() {
               title's line, the page's plain div giving the gutter Astryx reads. */}
           <TabList
             value={activeTab}
-            onChange={(v) => setActiveTab(v as AnalysisTab)}
+            onChange={(v) => setSearchParams({ tab: v }, { replace: true })}
             role="tablist"
             aria-label={t('analysis.title')}
             edge="outsetStart"
             hasDivider
             className="[--container-padding-inline-start:1rem]"
           >
-            {tabs.map((id) => (
+            {TABS.map((id) => (
               <Tab key={id} value={id} label={t(`analysis.tabs.${id}`)} panelId={PANEL_ID} />
             ))}
           </TabList>
 
           <div id={PANEL_ID} role="tabpanel" aria-label={t(`analysis.tabs.${activeTab}`)}>
-            {activeTab === 'pyramid' && (
-              <PyramidSection
-                pyramid={pyramid.data}
-                onConfigureExpenses={targets.data ? () => openTargets('expenses') : undefined}
-              />
-            )}
-
-            {activeTab === 'diversification' &&
-              (diversification.isError ? (
-                <ErrorState
-                  title={t('analysis.error')}
-                  onRetry={() => void diversification.refetch()}
+            {/* Keyed by tab: the router switches in a transition, which would otherwise keep the
+                previous tab on screen while the next one's code loads. */}
+            <Suspense key={activeTab} fallback={<Skeleton height={288} />}>
+              {activeTab === 'pyramid' && (
+                <PyramidSection
+                  pyramid={pyramid.data}
+                  onConfigureExpenses={targets.data ? () => openTargets('expenses') : undefined}
                 />
-              ) : diversification.isLoading ? (
-                <Skeleton height={288} />
-              ) : diversification.data ? (
-                <DiversificationSection data={diversification.data} />
-              ) : null)}
+              )}
 
-            {activeTab === 'projection' && <ProjectionSection />}
+              {activeTab === 'diversification' &&
+                (diversification.isError ? (
+                  <ErrorState
+                    title={t('analysis.error')}
+                    onRetry={() => void diversification.refetch()}
+                  />
+                ) : diversification.isLoading ? (
+                  <Skeleton height={288} />
+                ) : diversification.data ? (
+                  <DiversificationSection data={diversification.data} />
+                ) : null)}
 
-            {activeTab === 'simulation' && (
-              <SimulationSection
-                pyramid={pyramid.data}
-                onConfigureExpenses={targets.data ? () => openTargets('expenses') : undefined}
-              />
-            )}
+              {activeTab === 'projection' && <ProjectionSection />}
+
+              {activeTab === 'simulation' && (
+                <SimulationSection
+                  pyramid={pyramid.data}
+                  onConfigureExpenses={targets.data ? () => openTargets('expenses') : undefined}
+                />
+              )}
+            </Suspense>
           </div>
         </div>
       )}
