@@ -1,7 +1,10 @@
 import { useCallback, useRef, useState } from 'react'
-import { Pie, PieChart, Sector, Tooltip, type PieSectorShapeProps } from 'recharts'
+import { OTHERS_SLICE_COLOR, sliceColor, sliceInk } from '@/lib/chart-palette'
+import { Text } from '@astryxdesign/core/Text'
+import { useTranslation } from 'react-i18next'
+import { Pie, PieChart, Sector, type PieSectorShapeProps } from 'recharts'
 import { ChartContainer, type ChartConfig } from '@/components/shared/chart'
-import { sliceInk } from '@/lib/chart-palette'
+import { omit } from '@/lib/omit'
 import { squarify } from '@/lib/treemap'
 import { cn, formatPercent } from '@/lib/utils'
 
@@ -14,12 +17,39 @@ export interface ChartItem {
   label: string
   percent: number
   color: string
+  /** The slice's weight in the reference index, when published. */
+  referencePercent?: number
   /** Rank in the breakdown, largest first: picks the label ink a tile needs on its colour. */
   index: number
 }
 
 const CHART_CONFIG = { value: { label: 'Part' } } satisfies ChartConfig
 
+/** More shapes than this stop being told apart; the list view has every slice. */
+const DONUT_NAMED_SLICES = 5
+
+/** The largest slices, and one remainder for all the others. */
+function donutItems(items: ChartItem[], othersLabel: string): ChartItem[] {
+  const named = items.filter((i) => i.key !== null && i.key !== 'other')
+  const shown = named.slice(0, DONUT_NAMED_SLICES)
+  const rest = items.filter((i) => !shown.includes(i))
+  // Every other step of the ramp: neighbours stand further apart than in a chart of ten.
+  const donut = shown.map((item, i) => ({ ...item, color: sliceColor(i * 2) }))
+  const [only, ...others] = rest
+  if (!only) return donut
+  return [
+    ...donut,
+    {
+      // One slice alone keeps its key, so it still opens; several folded together have none.
+      ...(others.length === 0 ? only : { key: null, label: othersLabel }),
+      percent: rest.reduce((acc, i) => acc + i.percent, 0),
+      color: OTHERS_SLICE_COLOR,
+      index: donut.length,
+    },
+  ]
+}
+
+/** A donut with the leading slice, or the one selected, written in its hole, and its legend. */
 export function BreakdownDonut({
   items,
   selected,
@@ -29,62 +59,87 @@ export function BreakdownDonut({
   selected: string | null
   onSelect: (key: string | null) => void
 }) {
-  const data = items.map((i) => ({ ...i, value: i.percent }))
+  const { t } = useTranslation()
+  const data = donutItems(items, t('holdings.insight.others'))
+  const center = data.find((i) => i.key !== null && i.key === selected) ?? data[0]
+  const toggle = (key: string | null) => onSelect(selected === key ? null : key)
 
   return (
-    <ChartContainer config={CHART_CONFIG} className="mx-auto aspect-auto h-[220px] w-full">
-      <PieChart>
-        <Pie
-          data={data}
-          dataKey="value"
-          nameKey="label"
-          cx="50%"
-          cy="50%"
-          // Former 56px and 88px as a share of the 105px circle that fits the 220px box, so
-          // a narrow container shrinks the ring instead of cutting it.
-          innerRadius="53%"
-          outerRadius="84%"
-          paddingAngle={2}
-          strokeWidth={0}
-          isAnimationActive={false}
-          onClick={(slice: unknown) => {
-            const key = (slice as { key?: string | null }).key ?? null
-            onSelect(selected === key ? null : key)
-          }}
-          shape={(sector: PieSectorShapeProps) => {
-            const item = sector.payload as ChartItem
-            return (
-              <Sector
-                {...sector}
-                fill={item.color}
-                opacity={selected === null || selected === item.key ? 1 : 0.35}
-                className={item.key === null ? undefined : 'cursor-pointer'}
+    <div className="@container">
+      <div className="flex flex-col items-center gap-5 @sm:flex-row">
+        <div className="relative size-48 shrink-0">
+          <ChartContainer config={CHART_CONFIG} className="aspect-auto size-full">
+            <PieChart>
+              <Pie
+                data={data}
+                dataKey="percent"
+                nameKey="label"
+                innerRadius="68%"
+                outerRadius="100%"
+                startAngle={90}
+                endAngle={-270}
+                paddingAngle={2}
+                strokeWidth={0}
+                isAnimationActive={false}
+                onClick={(_, i) => {
+                  const key = data[i]?.key ?? null
+                  if (key !== null) toggle(key)
+                }}
+                shape={(sector: PieSectorShapeProps) => {
+                  const item = sector.payload as ChartItem
+                  return (
+                    <Sector
+                      // Recharts leaves its own `key` among them, which React refuses in a spread.
+                      {...omit(sector, ['key'])}
+                      fill={item.color}
+                      opacity={selected === null || selected === item.key ? 1 : 0.35}
+                      className={item.key === null ? undefined : 'cursor-pointer'}
+                    />
+                  )
+                }}
               />
-            )
-          }}
-        />
-        <Tooltip
-          content={({ active, payload }) => {
-            if (!active || payload.length === 0) return null
-            const entry = payload[0]?.payload as ChartItem | undefined
-            if (!entry) return null
-            return (
-              // Framed as every chart's tooltip (`ValueChart`).
-              <div className="flex items-center gap-2 rounded-xl bg-popover px-3 py-2.5 text-xs text-popover-foreground shadow-lg ring-1 ring-foreground/5 dark:ring-foreground/10">
+            </PieChart>
+          </ChartContainer>
+          {/* The legend says the same to a screen reader. */}
+          <div
+            aria-hidden
+            className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-9 text-center"
+          >
+            <span className="text-2xl font-semibold tabular-nums">
+              {center && formatPercent(center.percent, { fractionDigits: 0 })}
+            </span>
+            <span className="text-xs text-balance text-muted-foreground">{center?.label}</span>
+          </div>
+        </div>
+        <ul className="flex w-full min-w-0 flex-1 flex-col">
+          {data.map((item) => (
+            <li key={item.label}>
+              <button
+                type="button"
+                disabled={item.key === null}
+                onClick={() => toggle(item.key)}
+                aria-pressed={selected === item.key}
+                className={cn(
+                  'flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left transition-colors',
+                  item.key !== null && 'hover:bg-muted',
+                  item.key !== null && selected === item.key && 'bg-muted',
+                )}
+              >
                 <span
-                  className="size-2.5 shrink-0 rounded-[2px]"
-                  style={{ backgroundColor: entry.color }}
+                  className="size-2.5 shrink-0 rounded-[3px]"
+                  style={{ backgroundColor: item.color }}
+                  aria-hidden="true"
                 />
-                <span className="text-muted-foreground">{entry.label}</span>
-                <span className="ml-auto font-medium tabular-nums">
-                  {formatPercent(entry.percent)}
-                </span>
-              </div>
-            )
-          }}
-        />
-      </PieChart>
-    </ChartContainer>
+                <Text className="min-w-0 flex-1">{item.label}</Text>
+                <Text color="secondary" hasTabularNumbers>
+                  {formatPercent(item.percent, { fractionDigits: 0 })}
+                </Text>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
   )
 }
 

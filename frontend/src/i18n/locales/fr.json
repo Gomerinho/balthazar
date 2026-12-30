@@ -505,7 +505,7 @@
     "diversification": {
       "title": "Diversification",
       "sectors": "Secteurs",
-      "countries": "Zones géographiques",
+      "countries": "Pays",
       "coverage": "Cette répartition couvre {{value}} de vos actions et ETF.",
       "noHoldings": "Aucune ligne d'actions ou d'ETF à analyser.",
       "views": {
@@ -527,18 +527,26 @@
       },
       "incompleteCompositionHint": "Composition publiée partielle : le reste n'est pas connu",
       "conclusion": {
-        "balanced": "Vos actions et ETF sont bien répartis, entre secteurs comme entre pays.",
-        "dependence": "Votre plus forte dépendance : {{label}}, {{percent}} de vos actions et ETF."
+        "lean": "{{label}} : {{percent}} de vos actions et ETF, contre {{reference}} dans le marché mondial.",
+        "close": "Aucun pays ni secteur ne dépasse le marché mondial de plus de {{points}} points.",
+        "largest": "Votre plus gros poids : {{label}}, {{percent}} de vos actions et ETF."
       },
+      "indexLabel": "Indice de comparaison",
+      "indexHelp": "Comparé au {{index}}, qui suit les grandes entreprises des pays développés et émergents. C'est un repère, pas un objectif.",
+      "indexAsOf": "Poids au {{date}}.",
+      "fetchIndex": "Chercher les poids de l'indice",
+      "indexWeight": "Poids dans le {{index}}",
+      "tickLegend": "Poids dans le {{index}}",
+      "notPublished": "Poids dans le {{index}} inconnu : la source ne le donne pas.",
       "unclassifiedAmount": "{{amount}} non classés",
       "breakdownTitle": "Répartition",
       "viewLabel": "Affichage",
-      "effectiveSectors": "Comme {{value}} secteurs de même poids ; la note est pleine à partir de {{target}}.",
-      "effectiveCountries": "Comme {{value}} zones de même poids ; la note est pleine à partir de {{target}}.",
+      "effectiveSectors": "Votre argent est aussi concentré que s'il était partagé entre {{value}} secteurs égaux.",
+      "effectiveCountries": "Votre argent est aussi concentré que s'il était partagé entre {{value}} pays égaux.",
       "axisCount": "{{label}} ({{count}})",
       "noData": "Aucun titre n'est encore classé ici.",
       "coverageLabel": "Couverture",
-      "scoreHelp": "À propos de la note : {{dimension}}"
+      "effectiveHelpLabel": "À propos de la concentration : {{dimension}}"
     },
     "projection": {
       "years_one": "{{count}} an",
