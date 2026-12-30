@@ -69,6 +69,11 @@ ripemd = "0.2.0"
 [profile.dev.package."*"]
 opt-level = 2
 
+# As many units as modules: with fewer, rustc merges them and a change generates its neighbours again.
+# A build after a change took 10 to 17 s instead of 19 to 24.
+[profile.dev.package.picsou]
+codegen-units = 4096
+
 # Runs on the machine that builds it, minutes after a change: the wait counts more than the last
 # percents of speed. Dependencies keep the full optimisation, they are compiled once.
 [profile.release]
