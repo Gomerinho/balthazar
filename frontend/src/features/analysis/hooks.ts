@@ -55,10 +55,11 @@ export function useWealthPyramid() {
   })
 }
 
-export function useDiversification() {
+export function useDiversification(enabled: boolean) {
   return useQuery({
     queryKey: ['analysis', 'diversification'],
     queryFn: analysisApi.diversification,
+    enabled,
     staleTime: QUERY_STALE_TIMES.analysis,
   })
 }
