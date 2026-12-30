@@ -46,7 +46,7 @@ pub fn specs() -> Vec<ToolSpec> {
         },
         ToolSpec {
             name: "get_profit_and_loss",
-            description: "Get profit-and-loss across the member's investment accounts (total, invested, PnL and optionally the change since a 'from' date). accountIds defaults to the member's accounts that hold positions, as the dashboard's P&L does (a pocket whose wallet is listed counts through the wallet); with none, every figure is 0. total is the value of the selected accounts, net of any loan among them. excludedAccountIds lists insurer contracts left out of invested and PnL because their cost basis is unknown.",
+            description: "Get profit-and-loss across the member's investment accounts (total, invested, unrealised PnL since purchase, and periodGain: what the accounts earned after fromDate, or since the beginning without it, sales and dividends included, money paid in or taken out left aside). accountIds defaults to the member's accounts that hold positions, as the dashboard's P&L does (a pocket whose wallet is listed counts through the wallet); with none, every figure is 0. total is the value of the selected accounts, net of any loan among them. excludedAccountIds lists insurer contracts left out of invested and PnL because their cost basis is unknown; unmeasuredAccountIds lists the accounts left out of periodGain because their history does not prove it.",
             scope: "dashboard:read",
             input_schema: schema_obj(vec![
                 (
@@ -59,7 +59,7 @@ pub fn specs() -> Vec<ToolSpec> {
                 (
                     "fromDate",
                     prop_date(
-                        "Optional start date (ISO yyyy-MM-dd) for the range PnL; omit for inception-to-date",
+                        "Optional start date (ISO yyyy-MM-dd) of periodGain; omit for inception-to-date",
                     ),
                     false,
                 ),
@@ -134,9 +134,9 @@ pub async fn call(
                     invested: Some(rust_decimal::Decimal::ZERO),
                     pnl: Some(rust_decimal::Decimal::ZERO),
                     pnl_percent: None,
-                    value_at_from: None,
-                    range_pnl: None,
-                    range_pnl_percent: None,
+                    period_gain: None,
+                    period_gain_percent: None,
+                    unmeasured_account_ids: Vec::new(),
                     excluded_account_ids: Vec::new(),
                 };
                 return to_json_text(&empty);

@@ -8,7 +8,9 @@ import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { Text } from '@astryxdesign/core/Text'
 import { FactRow, FactTable } from '@/components/shared/FactTable'
 import { PeriodChange } from '@/components/shared/PeriodChange'
+import { PeriodGain, PeriodGainRow } from '@/components/shared/PeriodGain'
 import { ValueChart } from '@/components/shared/ValueChart'
+import { usePeriodGain } from '@/features/dashboard/use-period-gain'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { useMoney } from '@/hooks/use-money'
 import { signedAmountClass } from '@/lib/money'
@@ -32,14 +34,23 @@ export interface SummaryFact {
   help?: { label: string; content: string }
 }
 
+const NO_ACCOUNTS: readonly { id: number; name: string }[] = []
+
 interface AccountsSummaryCardProps {
   /** What the figure is: net worth under "All", a total under a type, what is owed under debts. */
   label: string
   value: number
   /** The same amount over time, oldest first, in the sign shown; null while it loads. */
   history: readonly { date: string; total: number }[] | null
-  /** A debt or a loan to a relative going down is repayment, not a loss: its change is not coloured. */
-  neutralChange?: boolean
+  /**
+   * Whether the figure moves by itself, as a property's estimate does. Any other one moves with the
+   * money added, saved or repaid: its change is no gain, so it has neither colour nor percentage.
+   */
+  changeIsGain?: boolean
+  /** The accounts whose gain over the period is shown; those that cannot gain are left out of it. */
+  gainAccounts?: readonly { id: number; name: string }[]
+  /** Only investments: their gain takes the place of the value's change, under the figure. */
+  leadsWithGain?: boolean
   /** The selection's own figures (its gain, a property's debt and equity), in that order. */
   facts?: readonly SummaryFact[]
   /** A caveat on those figures, under them. */
@@ -53,8 +64,6 @@ interface AccountsSummaryCardProps {
    * balance is a saw over the month: its page shows the month's movements instead.
    */
   showsCurve?: boolean
-  /** Money paid in or taken out moves the figure: said beside its change, which is no gain. */
-  changeIncludesFlows?: boolean
   /** On a phone the period and curve wait behind a button, so the list under the card shows. */
   foldsCurveOnPhone?: boolean
 }
@@ -72,12 +81,13 @@ export function AccountsSummaryCard({
   label,
   value,
   history,
-  neutralChange = false,
+  changeIsGain = false,
+  gainAccounts = NO_ACCOUNTS,
+  leadsWithGain = false,
   facts = [],
   footnote,
   now,
   showsCurve = true,
-  changeIncludesFlows = false,
   foldsCurveOnPhone = false,
   onPeriodChange,
 }: AccountsSummaryCardProps) {
@@ -97,7 +107,14 @@ export function AccountsSummaryCard({
   const first = points && points.length >= 2 ? points[0].total : null
   const delta = first != null ? value - first : null
   const deltaShare = first ? (value - first) / Math.abs(first) : null
-  const periodWords = t(`dashboard.periodChange.${period}`)
+  const gain = usePeriodGain(gainAccounts, period, now)
+  const gainLeads = leadsWithGain && gain.status !== 'none'
+  // One gain at a time: the one since the purchases only stands in for a period's that is unknown.
+  const ownFacts =
+    gain.status === 'known' || gain.status === 'loading'
+      ? facts.filter((fact) => fact.id !== 'gain')
+      : facts
+  const gainRow = !gainLeads && gain.status === 'known'
 
   return (
     <Card padding={5}>
@@ -122,18 +139,18 @@ export function AccountsSummaryCard({
             <Text type="display-1" weight="semibold" hasTabularNumbers>
               {money.amount(value)}
             </Text>
-            {delta != null && (
-              <PeriodChange
-                delta={delta}
-                share={deltaShare}
-                period={
-                  changeIncludesFlows
-                    ? t('accounts.changeWithFlows', { period: periodWords })
-                    : periodWords
-                }
-                neutral={neutralChange}
-                wholeUnits
-              />
+            {gainLeads ? (
+              <PeriodGain state={gain} period={period} />
+            ) : (
+              delta != null && (
+                <PeriodChange
+                  delta={delta}
+                  share={changeIsGain ? deltaShare : null}
+                  period={t(`dashboard.periodChange.${period}`)}
+                  neutral={!changeIsGain}
+                  wholeUnits
+                />
+              )
             )}
           </div>
           {/* Fills its own row once the card is too narrow to hold it beside the figure. */}
@@ -167,15 +184,15 @@ export function AccountsSummaryCard({
           <ValueChart points={points} label={label} />
         )}
 
-        {/* The selection's own figures, below the curve and named: a gain counts since the money
-            went in, not over the period, and must never read as the period's change. */}
-        {facts.length > 0 && (
+        {/* The selection's own figures, below the curve and named. */}
+        {(ownFacts.length > 0 || gainRow) && (
           <div className="border-t border-border pt-2.5">
             {/* One fact a line, as a table: in columns, a gain beside a debt beside an equity
                 read as one run of numbers whose labels the eye had to pair up. A gain's share
                 stays in brackets after it, as the change above the curve reads. */}
             <FactTable>
-              {facts.map((fact) => {
+              {gainRow && <PeriodGainRow state={gain} period={period} />}
+              {ownFacts.map((fact) => {
                 const tone = cn(fact.sign != null && signedAmountClass(fact.sign))
                 return (
                   <FactRow

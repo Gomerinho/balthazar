@@ -213,7 +213,7 @@ export function DashboardPage() {
         </div>
       </div>
 
-      <FavouriteAccounts holdingAccountIds={holdingAccountIds} />
+      <FavouriteAccounts holdingAccountIds={holdingAccountIds} range={range} now={now} />
 
       {/* Real estate, SCPI and the list of positions left this page for Accounts, where the
           properties and the investment accounts are listed. */}

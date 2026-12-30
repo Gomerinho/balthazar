@@ -149,7 +149,8 @@ export function HoldingsTable({
     h.heldSince && t('holdings.gainOver', { duration: formatDuration(h.heldSince) })
 
   const actionsFor = (h: HoldingResponse): DropdownMenuOption[] => [
-    ...(onEdit
+    // Its cost comes from what the wallet received: the next sync would write over an edit.
+    ...(onEdit && !h.costFromReceipts
       ? [{ label: t('common.edit'), icon: <Icon icon={PencilSimple} />, onClick: () => onEdit(h) }]
       : []),
     ...(onClassify
@@ -161,7 +162,9 @@ export function HoldingsTable({
           },
         ]
       : []),
-    ...(onDelete && (onEdit || onClassify) ? [{ type: 'divider' as const }] : []),
+    ...(onDelete && ((onEdit && !h.costFromReceipts) || onClassify)
+      ? [{ type: 'divider' as const }]
+      : []),
     ...(onDelete
       ? [
           {

@@ -1,3 +1,4 @@
+import { HOLDING_ACCOUNT_TYPES } from '@/lib/constants'
 import type { DashboardData } from '@/types/api'
 
 export type WealthMode = 'net' | 'gross' | 'financial'
@@ -34,6 +35,17 @@ export function accountIdsForMode(data: DashboardData, mode: WealthMode): number
   }
   // Net: everything, liabilities and receivables included.
   return [...data.assets.map((a) => a.accountId), ...data.liabilities.map((l) => l.accountId)]
+}
+
+/** The accounts among them that hold investments: only these can gain or lose. */
+export function investmentsForMode(
+  data: DashboardData,
+  mode: WealthMode,
+): { id: number; name: string }[] {
+  return data.assets
+    .filter((a) => HOLDING_ACCOUNT_TYPES.includes(a.accountType))
+    .filter((a) => mode !== 'financial' || !EXCLUDED_FINANCIAL.has(a.accountType))
+    .map((a) => ({ id: a.accountId, name: a.name }))
 }
 
 export function valueForMode(data: DashboardData, mode: WealthMode): number {

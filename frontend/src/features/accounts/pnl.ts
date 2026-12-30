@@ -70,3 +70,12 @@ export function firstPurchase(
 export function hasMeasurableGain(account: Account): boolean {
   return propertyCostBasis(account) != null
 }
+
+/**
+ * Whether what the account cost may be a stand-in: a synced wallet or exchange gives no purchase
+ * price, and a coin whose receipts are not all known starts at its price on the day the account was
+ * added. A gain since the purchases worked out from it would be made up.
+ */
+export function hasStandInCost(account: Pick<Account, 'type' | 'isManual'>): boolean {
+  return account.type === 'CRYPTO' && !account.isManual
+}

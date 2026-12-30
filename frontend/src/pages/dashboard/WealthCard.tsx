@@ -7,13 +7,16 @@ import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { Text } from '@astryxdesign/core/Text'
 import { FactRow, FactTable } from '@/components/shared/FactTable'
 import { PeriodChange } from '@/components/shared/PeriodChange'
+import { PeriodGain, PeriodGainRow } from '@/components/shared/PeriodGain'
 import { ValueChart } from '@/components/shared/ValueChart'
+import { usePeriodGain } from '@/features/dashboard/use-period-gain'
 import { useHistory } from '@/features/history/hooks'
 import { useMoney } from '@/hooks/use-money'
 import { historyMonths, PERIODS, pointsInRange, type Period } from '@/lib/periods'
 import type { DashboardData } from '@/types/api'
 import {
   accountIdsForMode,
+  investmentsForMode,
   MODE_LABEL_KEY,
   valueForMode,
   WEALTH_MODES,
@@ -64,7 +67,12 @@ export function WealthCard({
   // claimed.
   const first = points && points.length >= 2 ? points[0].total : null
   const delta = first != null ? value - first : null
-  const deltaShare = first ? (value - first) / Math.abs(first) : null
+  const investments = useMemo(() => investmentsForMode(data, mode), [data, mode])
+  const gain = usePeriodGain(investments, range, now)
+  // Money placed: what it earned. The whole wealth also moves with each salary and expense: its
+  // change has neither colour nor percentage, and the part the investments earned is a line below.
+  const gainLeads = mode === 'financial' && gain.status !== 'none'
+  const gainRow = !gainLeads && gain.status === 'known'
   const label = t(MODE_LABEL_KEY[mode])
   const totalLiabilities = data.totalLiabilities ?? 0
 
@@ -85,13 +93,18 @@ export function WealthCard({
             <Text type="display-1" weight="semibold" hasTabularNumbers>
               {money.amount(value)}
             </Text>
-            {delta != null && (
-              <PeriodChange
-                delta={delta}
-                share={deltaShare}
-                period={t(`dashboard.periodChange.${range}`)}
-                wholeUnits
-              />
+            {gainLeads ? (
+              <PeriodGain state={gain} period={range} />
+            ) : (
+              delta != null && (
+                <PeriodChange
+                  delta={delta}
+                  share={null}
+                  period={t(`dashboard.periodChange.${range}`)}
+                  neutral
+                  wholeUnits
+                />
+              )
             )}
           </div>
           {/* The period where the Accounts card has it, over what is counted. Each fills its
@@ -138,31 +151,36 @@ export function WealthCard({
 
         {/* The balance sheet behind the figure, whatever the mode: shown only when there is
             debt, since without it "you own" repeats the net worth. */}
-        {totalLiabilities > 0 && (
+        {(totalLiabilities > 0 || gainRow) && (
           // A line each, as a table: side by side, three different figures read as one run.
           <FactTable className="border-t border-border pt-2.5">
-            <FactRow
-              id="owned"
-              label={t('dashboard.owned')}
-              value={money.amount(data.totalNetWorth + totalLiabilities, undefined, {
-                maximumFractionDigits: 0,
-              })}
-            />
-            <FactRow
-              id="owed"
-              label={t('dashboard.owed')}
-              value={money.amount(totalLiabilities, undefined, { maximumFractionDigits: 0 })}
-            />
-            {data.totalMonthlyPayment != null && data.totalMonthlyPayment > 0 && (
-              <FactRow
-                id="repayments"
-                label={t('dashboard.repayments')}
-                value={t('dashboard.perMonth', {
-                  amount: money.amount(data.totalMonthlyPayment, undefined, {
+            {gainRow && <PeriodGainRow state={gain} period={range} />}
+            {totalLiabilities > 0 && (
+              <>
+                <FactRow
+                  id="owned"
+                  label={t('dashboard.owned')}
+                  value={money.amount(data.totalNetWorth + totalLiabilities, undefined, {
                     maximumFractionDigits: 0,
-                  }),
-                })}
-              />
+                  })}
+                />
+                <FactRow
+                  id="owed"
+                  label={t('dashboard.owed')}
+                  value={money.amount(totalLiabilities, undefined, { maximumFractionDigits: 0 })}
+                />
+                {data.totalMonthlyPayment != null && data.totalMonthlyPayment > 0 && (
+                  <FactRow
+                    id="repayments"
+                    label={t('dashboard.repayments')}
+                    value={t('dashboard.perMonth', {
+                      amount: money.amount(data.totalMonthlyPayment, undefined, {
+                        maximumFractionDigits: 0,
+                      }),
+                    })}
+                  />
+                )}
+              </>
             )}
           </FactTable>
         )}

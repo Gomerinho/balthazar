@@ -13,6 +13,7 @@ pub mod instrument_logo;
 pub mod jdecimal;
 pub mod meta;
 pub mod ownership;
+pub mod period_gain;
 pub mod positions;
 pub mod price_alias;
 pub mod query;

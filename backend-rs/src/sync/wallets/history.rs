@@ -4,25 +4,25 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
-use chrono::{Days, NaiveDate};
+use chrono::{DateTime, Days, NaiveDate, Utc};
 use rust_decimal::Decimal;
 
 use super::repo;
 use crate::AppState;
 use crate::error::{AppError, AppResult};
 use crate::ledger::decimal::{HALF_UP, set_scale};
-use crate::ledger::model::{Account, KIND_REWARD, NewTransaction, Transaction};
+use crate::ledger::holding_compute::received_average;
+use crate::ledger::model::{
+    Account, HoldingDraft, KIND_ONCHAIN_IN, KIND_ONCHAIN_OUT, KIND_REWARD, NewTransaction,
+    Transaction,
+};
 use crate::ledger::snapshots::{self, NewSnapshot};
-use crate::ledger::{accounts, reconstruct, transactions};
+use crate::ledger::{accounts, holdings, reconstruct, transactions};
 
 /// How far the last close is carried over days without one.
 const MAX_PRICE_GAP_DAYS: u64 = 7;
 /// The scale of the `quantity` column.
 pub const QUANTITY_SCALE: u32 = 8;
-
-/// The sign of a stored quantity, in the row's type: a dust amount can round to zero EUR.
-pub const KIND_IN: &str = "ONCHAIN_IN";
-pub const KIND_OUT: &str = "ONCHAIN_OUT";
 
 /// One asset moving in or out of the wallet as a whole.
 pub struct Movement {
@@ -41,9 +41,9 @@ pub struct Movement {
 
 pub fn kind_of(quantity: Decimal) -> Option<&'static str> {
     Some(if quantity.is_sign_negative() {
-        KIND_OUT
+        KIND_ONCHAIN_OUT
     } else {
-        KIND_IN
+        KIND_ONCHAIN_IN
     })
 }
 
@@ -51,8 +51,8 @@ pub fn kind_of(quantity: Decimal) -> Option<&'static str> {
 pub fn stored_quantity(row: &Transaction) -> Option<Decimal> {
     let quantity = row.quantity?.abs();
     match row.kind.as_deref()? {
-        KIND_IN | KIND_REWARD => Some(quantity),
-        KIND_OUT => Some(-quantity),
+        KIND_ONCHAIN_IN | KIND_REWARD => Some(quantity),
+        KIND_ONCHAIN_OUT => Some(-quantity),
         _ => None,
     }
 }
@@ -287,11 +287,33 @@ async fn commit(
         }
     }
     transactions::insert_batch(&mut conn, &rows, now).await?;
+    cost_from_receipts(&mut conn, account.id, now).await?;
 
     if draw {
         draw_days(state, &mut conn, account.id, movements, series).await?;
     }
     tx.commit().await?;
+    Ok(())
+}
+
+/// Gives each coin the average cost its receipts prove, in place of its price on the day the wallet
+/// was added, or of one typed by hand.
+async fn cost_from_receipts(
+    conn: &mut crate::db::DbHandle<'_>,
+    account_id: i64,
+    now: DateTime<Utc>,
+) -> AppResult<()> {
+    let ledger = transactions::find_security_moves(&mut *conn, &[account_id]).await?;
+    let held = holdings::find_by_account(&mut *conn, account_id).await?;
+    let averages = received_average(&ledger, &held);
+    for line in &held {
+        let average = averages.get(&line.ticker).copied();
+        if average.is_some() && average != line.average_buy_in {
+            let mut draft = HoldingDraft::from(line);
+            draft.average_buy_in = average;
+            holdings::update(&mut *conn, line.id, &draft, now).await?;
+        }
+    }
     Ok(())
 }
 
@@ -326,8 +348,8 @@ async fn draw_days(
             }
         }
         if !unpriced && series.values().any(|s| price_on(Some(s), day).is_some()) {
-            // No gain is claimed on past days: the holding's average defaults to the price of the
-            // day the wallet was added, and would print losses that never happened.
+            // No gain is claimed on past days: the cost of the coins held that day is not worked
+            // out, and the accounts' period gain does not read it.
             days.push(NewSnapshot::derived(account_id, day, balance, balance));
         }
         day = day + Days::new(1);

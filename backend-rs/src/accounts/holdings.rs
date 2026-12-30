@@ -21,7 +21,7 @@ use crate::error::{AppError, AppResult};
 use crate::http::json::{Errors, Json, Path, Validate};
 use crate::http::routes::Routes;
 use crate::ledger::display_name::display_name_of;
-use crate::ledger::holding_compute::held_since;
+use crate::ledger::holding_compute::{held_since, received_average};
 use crate::ledger::model::{
     Account, AccountHolding, AccountType, HOLDING_COLUMNS, HoldingDraft, Transaction, WealthTier,
 };
@@ -73,6 +73,9 @@ pub struct HoldingResponse {
     /// The day the line was first bought, which its gain counts from; null when the recorded trades
     /// do not add up to the shares held.
     pub held_since: Option<NaiveDate>,
+    /// The average price comes from what a wallet received, each receipt at its day's price: every
+    /// sync works it out again, so there is nothing to edit.
+    pub cost_from_receipts: bool,
     pub price_updated_at: Option<DateTime<Utc>>,
     /// The day the EUR price is for, and whether it is a recorded price rather than a live quote.
     /// Set by the backend when the price provider could not be reached; the value is still shown,
@@ -84,6 +87,22 @@ pub struct HoldingResponse {
     pub provider_wealth_tier: Option<WealthTier>,
     /// The stored name, when `name` is a readable form of it: what a form writes back.
     pub registered_name: Option<String>,
+}
+
+/// What an account's rows say of its lines, by ticker.
+#[derive(Default)]
+struct LineHistory {
+    since: HashMap<String, NaiveDate>,
+    received: HashMap<String, Decimal>,
+}
+
+impl LineHistory {
+    fn of(moves: &[Transaction], lines: &[AccountHolding]) -> Self {
+        Self {
+            since: held_since(moves, lines),
+            received: received_average(moves, lines),
+        }
+    }
 }
 
 /// HoldingRequest.
@@ -122,10 +141,10 @@ pub async fn holdings_of(
     let logos = logos_for(&mut *conn, crypto_logos, account, &lines).await?;
     let coins = coin_names_for(&mut *conn, account, &lines).await?;
     let moves = transactions::find_security_moves(&mut *conn, &[account.id]).await?;
-    let since = held_since(&moves, &lines);
+    let history = LineHistory::of(&moves, &lines);
     Ok(lines
         .iter()
-        .map(|h| to_response(account, h, &quotes, &logos, &coins, &since))
+        .map(|h| to_response(account, h, &quotes, &logos, &coins, &history))
         .collect())
 }
 
@@ -281,15 +300,15 @@ pub async fn owned_holdings_batch(
         } else {
             &non_crypto_logos
         };
-        let since = moves_by_account
+        let history = moves_by_account
             .get(&account.id)
-            .map(|moves| held_since(moves, lines))
+            .map(|moves| LineHistory::of(moves, lines))
             .unwrap_or_default();
         result.insert(
             account.id,
             lines
                 .iter()
-                .map(|h| to_response(account, h, quotes, logos, &coins, &since))
+                .map(|h| to_response(account, h, quotes, logos, &coins, &history))
                 .collect(),
         );
     }
@@ -446,7 +465,7 @@ fn to_response(
     quotes: &HashMap<String, Quote>,
     logos: &HashMap<String, LogoUrls>,
     coins: &HashMap<String, String>,
-    since: &HashMap<String, NaiveDate>,
+    history: &LineHistory,
 ) -> HoldingResponse {
     let valued = valuation::value_holding(account, holding, quotes);
     let logo = (!java_is_blank(&holding.ticker))
@@ -470,7 +489,8 @@ fn to_response(
         cost_basis_eur: valued.cost_basis_eur,
         pnl_eur: valued.pnl_eur,
         pnl_percent: valued.pnl_percent,
-        held_since: since.get(&holding.ticker).copied(),
+        held_since: history.since.get(&holding.ticker).copied(),
+        cost_from_receipts: history.received.contains_key(&holding.ticker),
         price_updated_at: valued.price_updated_at,
         price_as_of: valued.price_as_of,
         price_stale: valued.price_stale,
@@ -571,9 +591,9 @@ async fn update(
     let logos = logos_for(&mut conn, state.market.coingecko(), &account, lines).await?;
     let coins = coin_names_for(&mut conn, &account, lines).await?;
     let moves = transactions::find_security_moves(&mut conn, &[id]).await?;
-    let since = held_since(&moves, lines);
+    let history = LineHistory::of(&moves, lines);
     Ok(axum::Json(to_response(
-        &account, &saved, &quotes, &logos, &coins, &since,
+        &account, &saved, &quotes, &logos, &coins, &history,
     )))
 }
 

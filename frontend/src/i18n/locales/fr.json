@@ -144,6 +144,18 @@
       "1Y": "sur 12 mois",
       "ALL": "depuis le début"
     },
+    "gain": {
+      "earned": "gagnés {{period}}",
+      "lost": "perdus {{period}}",
+      "label": "Gains des placements",
+      "labelLoss": "Pertes des placements",
+      "unknown": "Gain inconnu {{period}}",
+      "helpLabel": "Comment se calcule ce gain ?",
+      "help": "Ce que vos placements ont gagné ou perdu sur la période choisie. L'argent que vous avez ajouté ou retiré n'est pas compté. Les ventes et les dividendes le sont, pas les intérêts des livrets. Le pourcentage compare ce gain à la valeur de départ, plus l'argent ajouté depuis.",
+      "unknownHelpLabel": "Pourquoi ce gain est-il inconnu ?",
+      "unknownHelp": "Il manque des achats, des ventes ou la valeur du compte au début de cette période. Sans eux, le gain serait inventé.",
+      "without": "Sans {{names}} (historique incomplet)"
+    },
     "amountShown": "Montant affiché",
     "modes": {
       "net": "Net",
@@ -212,7 +224,6 @@
   },
   "accounts": {
     "chart": "Graphique",
-    "changeWithFlows": "{{period}}, versements et retraits compris",
     "corumLifeOperation": {
       "scheduledPayment": "Versement programmé",
       "subscription": "Versement initial",

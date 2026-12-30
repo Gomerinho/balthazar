@@ -144,6 +144,18 @@
       "1Y": "over 12 months",
       "ALL": "since the start"
     },
+    "gain": {
+      "earned": "gained {{period}}",
+      "lost": "lost {{period}}",
+      "label": "Investment gains",
+      "labelLoss": "Investment losses",
+      "unknown": "Gain unknown {{period}}",
+      "helpLabel": "How is this gain worked out?",
+      "help": "What your investments gained or lost over the period you picked. Money you added or took out is not counted. Sales and dividends are, interest on savings accounts is not. The percentage compares the gain with the starting value plus the money added since.",
+      "unknownHelpLabel": "Why is this gain unknown?",
+      "unknownHelp": "Some purchases, sales or the value of the account at the start of this period are missing. Without them, the gain would be made up.",
+      "without": "Without {{names}} (incomplete history)"
+    },
     "amountShown": "Amount shown",
     "modes": {
       "net": "Net",
@@ -212,7 +224,6 @@
   },
   "accounts": {
     "chart": "Chart",
-    "changeWithFlows": "{{period}}, deposits and withdrawals included",
     "corumLifeOperation": {
       "scheduledPayment": "Scheduled payment",
       "subscription": "Initial payment",
