@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect } from 'react'
+import { useState, useCallback, useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
@@ -316,8 +316,27 @@ function useSidecarRow(
   }
 }
 
+/** Whether a connection feeds the account, by the provider name its sync stamps. */
+function feedsAccount(
+  connection: SyncConnection,
+  account: Account,
+  sessionProviders: SessionProvider[],
+): boolean {
+  const provider = account.provider?.toLowerCase()
+  const session = sessionProviders.find((p) => p.type === connection.providerType)
+  if (session) {
+    return (
+      (session.provider !== null && provider === session.provider.toLowerCase()) ||
+      session.ownsAccount?.(account) === true
+    )
+  }
+  return provider === connection.name.toLowerCase()
+}
+
 interface SyncAllModalProps {
   open: boolean
+  /** Its connection comes first and syncs as the dialog opens, as a click on its button would. */
+  account?: Account | null
   onOpenChange: (open: boolean) => void
   /** Signals whether an in-modal sync (e.g. Revolut discover -> confirm) needs the modal kept mounted while closed. */
   onActiveSyncChange?: (active: boolean) => void
@@ -328,7 +347,12 @@ interface SyncAllModalProps {
  * own form (Finary, an expired session, Revolut) opens its Sync
  * tab instead, and a row spins while its server-side job is queued or running.
  */
-export function SyncAllModal({ open, onOpenChange, onActiveSyncChange }: SyncAllModalProps) {
+export function SyncAllModal({
+  open,
+  account = null,
+  onOpenChange,
+  onActiveSyncChange,
+}: SyncAllModalProps) {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
@@ -338,15 +362,15 @@ export function SyncAllModal({ open, onOpenChange, onActiveSyncChange }: SyncAll
   const { data: banks, isLoading: banksLoading } = useBankSyncStatus()
   const { data: exchanges, isLoading: exchangesLoading } = useCryptoExchangeStatuses()
   const { data: wallets, isLoading: walletsLoading } = useCryptoWallets()
-  const { data: trStatus } = useTrSessionStatus()
+  const { data: trStatus, isLoading: trLoading } = useTrSessionStatus()
   const { data: revolutStatus } = useRevolutStatus()
   const { data: finaryStatus } = useFinaryConnectionStatus()
-  const { data: degiroStatus } = useDegiroSessionStatus()
-  const { data: ibkrStatus } = useIbkrStatus()
-  const { data: simplefinStatus } = useSimplefinStatus()
-  const { data: yomoniStatus } = useYomoniStatus()
-  const { data: wiseStatus } = useWiseStatus()
-  const { data: louveStatus } = useLouveStatus()
+  const { data: degiroStatus, isLoading: degiroLoading } = useDegiroSessionStatus()
+  const { data: ibkrStatus, isLoading: ibkrLoading } = useIbkrStatus()
+  const { data: simplefinStatus, isLoading: simplefinLoading } = useSimplefinStatus()
+  const { data: yomoniStatus, isLoading: yomoniLoading } = useYomoniStatus()
+  const { data: wiseStatus, isLoading: wiseLoading } = useWiseStatus()
+  const { data: louveStatus, isLoading: louveLoading } = useLouveStatus()
   const { data: accounts } = useAccounts()
 
   // Show TR in modal if: there are active TR accounts, the session is active, or the session
@@ -521,6 +545,14 @@ export function SyncAllModal({ open, onOpenChange, onActiveSyncChange }: SyncAll
     [onActiveSyncChange],
   )
 
+  const areStatusesLoading =
+    trLoading ||
+    degiroLoading ||
+    ibkrLoading ||
+    simplefinLoading ||
+    yomoniLoading ||
+    wiseLoading ||
+    louveLoading
   const isLoading = banksLoading || exchangesLoading || walletsLoading
 
   const connections: SyncConnection[] = []
@@ -841,6 +873,40 @@ export function SyncAllModal({ open, onOpenChange, onActiveSyncChange }: SyncAll
     })
   }
 
+  // Two connections to one bank cannot be told apart: both come first, and the member picks.
+  const accountConnections = account
+    ? connections.filter((c) => feedsAccount(c, account, sessionProviders))
+    : []
+  const orderedConnections = [
+    ...accountConnections,
+    ...connections.filter((c) => !accountConnections.includes(c)),
+  ]
+  const accountConnection = accountConnections.length === 1 ? accountConnections[0] : null
+  const startedFor = useRef<Account | null>(null)
+  useEffect(() => {
+    // Until every status is in, a live connection reads as signed out and would open its sign-in.
+    if (!open || !account) {
+      startedFor.current = null
+      return
+    }
+    if (isLoading || areStatusesLoading || !accountConnection) return
+    if (startedFor.current === account) return
+    // A sync already under way is the one asked for, and a bank to reconnect has its own button.
+    if (
+      accountConnection.running ||
+      syncingIds.has(accountConnection.id) ||
+      (accountConnection.providerType === 'bank' && accountConnection.needsReauth)
+    ) {
+      startedFor.current = account
+      return
+    }
+    const start = setTimeout(() => {
+      startedFor.current = account
+      handleSync(accountConnection)
+    }, 0)
+    return () => clearTimeout(start)
+  }, [open, account, isLoading, areStatusesLoading, accountConnection, syncingIds, handleSync])
+
   // With only Finary rows and expired sessions in the list there is nothing for "Sync all" to
   // do, and an enabled button that quietly does nothing reads as a broken one.
   const hasBatchSyncable = connections.some(isBatchSyncable)
@@ -1002,7 +1068,7 @@ export function SyncAllModal({ open, onOpenChange, onActiveSyncChange }: SyncAll
           // One list with dividers, as in the dialogs that list accounts: a card per connection
           // boxed every row and pushed the action of a short row to the far side of a long one.
           <ul className="flex flex-col">
-            {connections.map((connection) => {
+            {orderedConnections.map((connection) => {
               const ProviderGlyph = ProviderIcon[connection.providerType]
               const isSyncing = syncingIds.has(connection.id) || connection.running === true
               const rowError = rowErrors[connection.id]

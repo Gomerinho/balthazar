@@ -2283,6 +2283,7 @@
     },
     "all": {
       "title": "Synchroniser les comptes",
+      "running": "Synchronisation en cours",
       "syncAll": "Tout synchroniser",
       "noConnections": "Aucune connexion de synchronisation active",
       "lastSuccess": "Dernière synchronisation réussie",

@@ -11,12 +11,14 @@ import { MobileBottomNav } from './MobileBottomNav'
 import { useHideAmountsShortcut } from '@/hooks/use-hide-amounts-shortcut'
 import { PrivacyToggle } from './PrivacyToggle'
 import { RouterLink } from './RouterLink'
+import { SyncIconButton } from '@/components/sync/SyncButton'
+import { SyncDialogHost } from '@/components/sync/SyncDialogHost'
 import { DegradedModeBanner } from '@/components/shared/DegradedModeBanner'
 import { InstanceStatusDialog } from '@/components/shared/InstanceStatusDialog'
 
 /**
  * The app frame: Astryx's AppShell with the menu at the side from 1024 px. Below that, a top bar
- * keeps the logo and the privacy eye in reach, and the tab bar's More button opens a drawer with
+ * keeps the logo, the sync button and the privacy eye in reach, and the tab bar's More button opens a drawer with
  * the rest of the menu. A tablet gets the phone's frame: a 260 px menu would leave its pages too
  * little room.
  *
@@ -58,7 +60,12 @@ export function AppLayout() {
                   <BalthazarWordmark className="h-6" />
                 </Link>
               }
-              endContent={<PrivacyToggle />}
+              endContent={
+                <>
+                  <SyncIconButton />
+                  <PrivacyToggle />
+                </>
+              }
             />
           ) : undefined
         }
@@ -83,6 +90,7 @@ export function AppLayout() {
         </div>
       </AppShell>
       <MobileBottomNav menuOpen={menuOpen} onOpenMenu={() => setMenuOpen(true)} />
+      <SyncDialogHost />
       <InstanceStatusDialog />
     </LinkProvider>
   )

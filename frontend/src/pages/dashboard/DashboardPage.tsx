@@ -16,7 +16,7 @@ import { PageHeader } from '@/components/shared/PageHeader'
 import { ErrorState } from '@/components/shared/ErrorState'
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
 import { lazyWithRetry } from '@/lib/chunk-reload'
-import { ArrowsClockwise, Plus } from '@phosphor-icons/react'
+import { Plus } from '@phosphor-icons/react'
 import { AllocationCard } from './AllocationCard'
 import { FavouriteAccounts } from './FavouriteAccounts'
 import { GoalsCard } from './GoalsCard'
@@ -29,12 +29,11 @@ import { WealthCard } from './WealthCard'
 import { EXCLUDED_FINANCIAL, type WealthMode } from './wealth-mode'
 import { toLocalIsoDate } from '@/lib/utils'
 import { useAppStore } from '@/stores/app-store'
+import { useSyncDialogStore } from '@/stores/sync-dialog-store'
+import { SyncButton } from '@/components/sync/SyncButton'
 
 const AddAccountModal = lazyWithRetry(() =>
   import('@/components/shared/AddAccountModal').then((m) => ({ default: m.AddAccountModal })),
-)
-const SyncAllModal = lazyWithRetry(() =>
-  import('@/components/sync/SyncAllModal').then((m) => ({ default: m.SyncAllModal })),
 )
 
 /**
@@ -51,13 +50,11 @@ export function DashboardPage() {
   const { t } = useTranslation()
   // One "today" for the page's life, so the period, the cards and their tests agree on it.
   const [now] = useState(() => new Date())
-  const [showSyncModal, setShowSyncModal] = useState(false)
-  const [hasActiveSync, setHasActiveSync] = useState(false)
   const [showAddAccountModal, setShowAddAccountModal] = useState(false)
   const [addAccountMounted, setAddAccountMounted] = useState(false)
   const [range, setRange] = useState<Period>('1Y')
   const [wealthMode, setWealthMode] = useState<WealthMode>('net')
-  const mountSyncModal = showSyncModal || hasActiveSync
+  const openSync = useSyncDialogStore((s) => s.open)
   const christmasMode = useAppStore((s) => s.christmasMode)
   const christmas = christmasMode !== 'off'
   // Under "reduce motion" nothing falls, so there is nothing to stop either: no button.
@@ -92,7 +89,6 @@ export function DashboardPage() {
       : data.distribution
   }, [data, wealthMode])
 
-  const syncLabel = t('dashboard.syncAccounts')
   // One title and one action, on one line at every width. The period sits in the wealth card,
   // as on Accounts, though the favourite accounts follow it too: each names it.
   const header = (
@@ -108,23 +104,7 @@ export function DashboardPage() {
               <SnowfallToggle />
             </span>
           )}
-          <span className="hidden rounded-lg bg-background @[40rem]:flex">
-            <AstryxButton
-              label={syncLabel}
-              icon={<Icon icon={ArrowsClockwise} />}
-              variant="secondary"
-              onClick={() => setShowSyncModal(true)}
-            />
-          </span>
-          <span className="flex rounded-lg bg-background @[40rem]:hidden">
-            <AstryxButton
-              label={syncLabel}
-              icon={<Icon icon={ArrowsClockwise} />}
-              variant="secondary"
-              isIconOnly
-              onClick={() => setShowSyncModal(true)}
-            />
-          </span>
+          <SyncButton />
         </>
       }
     />
@@ -225,7 +205,7 @@ export function DashboardPage() {
           />
         </div>
         <div className={SIDE_CELL}>
-          <TodoCard items={todo} onFixBanks={() => setShowSyncModal(true)} />
+          <TodoCard items={todo} onFixBanks={() => openSync()} />
           {/* Grows in the stacked column, so the column ends level with the hero card. */}
           <div className="@min-[65rem]:flex-1">
             <MonthCard />
@@ -254,17 +234,6 @@ export function DashboardPage() {
           </div>
         )}
       </div>
-
-      {/* Sync all modal (mounted only while open or finishing an in-modal sync) */}
-      {mountSyncModal && (
-        <Suspense fallback={null}>
-          <SyncAllModal
-            open={showSyncModal}
-            onOpenChange={setShowSyncModal}
-            onActiveSyncChange={setHasActiveSync}
-          />
-        </Suspense>
-      )}
 
       {/* Add first account modal (mounted on first open so Manual/Property sub-dialogs survive picker close) */}
       {addAccountMounted && (

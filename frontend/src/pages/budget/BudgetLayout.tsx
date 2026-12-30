@@ -5,6 +5,7 @@ import { Badge } from '@astryxdesign/core/Badge'
 import { Tab, TabList } from '@astryxdesign/core/TabList'
 import { VisuallyHidden } from '@astryxdesign/core/VisuallyHidden'
 import { PageHeader } from '@/components/shared/PageHeader'
+import { SyncButton } from '@/components/sync/SyncButton'
 import { useUncategorized } from '@/features/budget/hooks'
 import { BUDGET_NAV, budgetPath, budgetSectionFor } from './budget-nav'
 import { BudgetPeriodProvider } from './BudgetPeriodContext'
@@ -50,7 +51,7 @@ export function BudgetLayout() {
 
   return (
     <div ref={rootRef} className="flex flex-col space-y-6">
-      <PageHeader title={t('budget.title')} />
+      <PageHeader title={t('budget.title')} actions={<SyncButton />} actionsBeside />
 
       {/* A navigation strip, not a tablist: each tab is a link to its own address, which the
           router changes, so `onChange` has nothing left to do. On a phone the strip scrolls

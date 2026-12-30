@@ -2283,6 +2283,7 @@
     },
     "all": {
       "title": "Sync accounts",
+      "running": "Sync in progress",
       "syncAll": "Sync all",
       "noConnections": "No active sync connections",
       "lastSuccess": "Last successful sync",

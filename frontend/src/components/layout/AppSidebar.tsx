@@ -16,6 +16,7 @@ import { useLogout } from '@/features/auth/hooks'
 import { useAuthStore } from '@/stores/auth-store'
 import { useAppStore } from '@/stores/app-store'
 import { ChristmasTree } from '@/components/christmas/ChristmasTree'
+import { SyncIconButton } from '@/components/sync/SyncButton'
 import { BalthazarWordmark } from '@/components/shared/BalthazarWordmark'
 import { settingsPath } from '@/pages/settings/settings-paths'
 import {
@@ -152,6 +153,7 @@ export function AppSidebar() {
       }
       footer={
         <MenuFooter>
+          <SyncIconButton />
           <PrivacyToggle />
         </MenuFooter>
       }

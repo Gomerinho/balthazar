@@ -40,6 +40,7 @@ import { EditHoldingModal } from '@/components/shared/EditHoldingModal'
 import { MonthEndBalanceModal } from '@/components/shared/MonthEndBalanceModal'
 import { useAppStore } from '@/stores/app-store'
 import { PageHeader } from '@/components/shared/PageHeader'
+import { SyncButton } from '@/components/sync/SyncButton'
 import { ErrorState } from '@/components/shared/ErrorState'
 import { buildBackState } from '@/lib/back-navigation'
 import { LoanDetailSection } from '@/components/loan/LoanDetailSection'
@@ -386,6 +387,13 @@ export function AccountDetailPage() {
       !!savingsSuggestion
     : false
   const isScpi = template === 'scpi'
+  // A file import has no connection behind it. An adopted manual SCPI does.
+  const isSynced = account
+    ? (!account.isManual && !account.isCsvImport) ||
+      account.scpi?.corumFundCode != null ||
+      account.scpi?.sofidyFundCode != null ||
+      account.scpi?.louveFundCode != null
+    : false
   // Mirrors the backend: trades rebuild positions, so a synced investment account keeps its
   // provider's; cash lines never touch a synced balance, so every other non-loan account takes them.
   const canImportCsv = account
@@ -599,6 +607,7 @@ export function AccountDetailPage() {
         actions={
           account && (
             <>
+              {isOwner && isSynced && <SyncButton account={account} />}
               {isOwner && (
                 <Button
                   label={t('common.edit')}

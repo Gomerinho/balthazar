@@ -20,6 +20,7 @@ import { AddScpiModal } from '@/components/scpi/AddScpiModal'
 import { EmptyState } from '@/components/shared/EmptyState'
 import { ErrorState } from '@/components/shared/ErrorState'
 import { PageHeader } from '@/components/shared/PageHeader'
+import { SyncButton } from '@/components/sync/SyncButton'
 import { Button } from '@astryxdesign/core/Button'
 import { Card } from '@astryxdesign/core/Card'
 import { Icon } from '@astryxdesign/core/Icon'
@@ -398,6 +399,7 @@ export function AccountsPage() {
             />
           ) : (
             <div className="flex items-center gap-2">
+              {hasAnyAccounts && <SyncButton />}
               <Button
                 label={addLabel}
                 variant="primary"

@@ -16,6 +16,7 @@ import { Text } from '@astryxdesign/core/Text'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { CaretRight, MagnifyingGlass } from '@phosphor-icons/react'
 import { PageHeader } from '@/components/shared/PageHeader'
+import { SyncButton } from '@/components/sync/SyncButton'
 import { lazyWithRetry } from '@/lib/chunk-reload'
 import {
   CONNECTOR_CATALOG,
@@ -155,7 +156,12 @@ function ConnectionList() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title={t('sync.connections')} back={{ to: '/accounts' }} />
+      <PageHeader
+        title={t('sync.connections')}
+        back={{ to: '/accounts' }}
+        actions={<SyncButton />}
+        actionsBeside
+      />
 
       <TextInput
         type="search"
