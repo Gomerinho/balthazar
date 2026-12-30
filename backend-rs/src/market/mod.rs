@@ -58,6 +58,7 @@ fn history_request_start(from: NaiveDate) -> NaiveDate {
 pub fn register(routes: &mut Routes) {
     routes
         .get("/api/prices", get_prices)
+        .get("/api/prices/refreshing", refreshing)
         .get("/api/prices/precious-metals", precious_metals)
         .get("/api/prices/{ticker}/history", price_history_of)
         .get("/api/prices/{ticker}/intraday", intraday);
@@ -252,6 +253,12 @@ async fn get_prices(
     Ok(axum::Json(
         prices.into_iter().map(|(k, v)| (k, number(v))).collect(),
     ))
+}
+
+/// What a screen holding a marked answer asks until the background fetches are over.
+async fn refreshing(State(state): State<AppState>, _auth: Auth) -> axum::Json<Value> {
+    let (refreshing, landed) = state.market.prices.refresh_progress();
+    axum::Json(json!({ "refreshing": refreshing, "landed": landed }))
 }
 
 async fn precious_metals(_auth: Auth) -> axum::Json<Vec<metals::ProductResponse>> {

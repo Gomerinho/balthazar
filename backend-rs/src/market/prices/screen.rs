@@ -1,19 +1,24 @@
 //! The price reader of the screens: what is already known answers at once and the providers are
-//! asked behind the answer, one background fetch per key. Only for reads: a write path reads
-//! through `PriceService`, which waits for the live price it is about to store.
+//! asked behind the answer, one background fetch per key. Only inside a screen's request (see
+//! [`in_screen_request`]): elsewhere, MCP tools included, it waits like `PriceService`, as nothing
+//! there can say a figure is old.
 
-use std::collections::{BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use chrono::{DateTime, Days, NaiveDate, Utc};
+use chrono::{DateTime, Days, NaiveDate, TimeDelta, Utc};
 use futures::stream::{self, StreamExt};
 use rust_decimal::Decimal;
 use tokio::task::JoinSet;
 
 use super::{ISIN_LOOKUPS_IN_FLIGHT, PriceService};
+use crate::http::{in_screen_request, mark_outdated};
 use crate::ledger::prices::{self, MAX_FALLBACK_AGE_DAYS, PriceRead, Quote};
 use crate::ledger::sync_values::java_is_blank;
+
+/// An exchange rate carries no mark on screen, so an earlier one stands in for a day at most.
+const MAX_EARLIER_RATE_AGE: TimeDelta = TimeDelta::hours(24);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 enum Kind {
@@ -28,7 +33,8 @@ enum Kind {
 pub(super) struct Refreshes {
     pending: HashSet<(Kind, String)>,
     tasks: JoinSet<()>,
-    started: u64,
+    /// How many background fetches ended with at least one value.
+    landed: u64,
     stopped: bool,
 }
 
@@ -53,17 +59,33 @@ impl Drop for Pending {
 }
 
 impl PriceService {
-    fn refresh_behind(self: &Arc<Self>, kind: Kind, mut keys: BTreeSet<String>) {
+    /// Takes the keys answered with an earlier value, each with whether it is due a fetch (a
+    /// recent miss is not). Fetches the due ones nobody is fetching, and marks the request if any
+    /// of them is being fetched.
+    fn refresh_behind(self: &Arc<Self>, kind: Kind, behind: BTreeMap<String, bool>) {
         let mut refreshes = self.refreshes.lock().unwrap_or_else(|e| e.into_inner());
         if refreshes.stopped {
             return;
         }
         while refreshes.tasks.try_join_next().is_some() {}
-        keys.retain(|key| refreshes.pending.insert((kind, key.clone())));
+        let mut keys = BTreeSet::new();
+        let mut awaited = false;
+        for (key, due) in behind {
+            let entry = (kind, key);
+            if refreshes.pending.contains(&entry) {
+                awaited = true;
+            } else if due {
+                awaited = true;
+                keys.insert(entry.1.clone());
+                refreshes.pending.insert(entry);
+            }
+        }
+        if awaited {
+            mark_outdated();
+        }
         if keys.is_empty() {
             return;
         }
-        refreshes.started += 1;
         let pending = Pending {
             service: Arc::clone(self),
             kind,
@@ -71,30 +93,38 @@ impl PriceService {
         };
         refreshes.tasks.spawn(async move {
             let service = &pending.service;
-            match pending.kind {
-                Kind::Ticker => {
-                    service.fetch_live_coalesced(&pending.keys, true).await;
-                }
-                Kind::Isin => {
-                    stream::iter(pending.keys.iter())
-                        .for_each_concurrent(ISIN_LOOKUPS_IN_FLIGHT, |isin| async move {
-                            service.isin.quote(isin).await;
-                        })
-                        .await;
-                }
+            let landed = match pending.kind {
+                Kind::Ticker => !service
+                    .fetch_live_coalesced(&pending.keys, true)
+                    .await
+                    .is_empty(),
+                Kind::Isin => stream::iter(pending.keys.iter().cloned())
+                    .map(|isin| async move { service.isin.quote(&isin).await })
+                    .buffer_unordered(ISIN_LOOKUPS_IN_FLIGHT)
+                    .collect::<Vec<_>>()
+                    .await
+                    .iter()
+                    .any(Option::is_some),
                 Kind::Currency => {
+                    let mut landed = false;
                     for currency in &pending.keys {
-                        service.yahoo.fx_rate_to_eur(Some(currency)).await;
+                        landed |= service.yahoo.fx_rate_to_eur(Some(currency)).await.is_some();
                     }
+                    landed
                 }
+            };
+            // Counted while the keys are still pending: nobody sees them over but not counted.
+            if landed {
+                let mut refreshes = service.refreshes.lock().unwrap_or_else(|e| e.into_inner());
+                refreshes.landed += 1;
             }
         });
     }
 
-    /// How many background fetches were started, and whether one is still running.
-    pub fn refresh_progress(&self) -> (u64, bool) {
+    /// Whether a background fetch is running, and how many have brought a value so far.
+    pub fn refresh_progress(&self) -> (bool, u64) {
         let refreshes = self.refreshes.lock().unwrap_or_else(|e| e.into_inner());
-        (refreshes.started, !refreshes.pending.is_empty())
+        (!refreshes.pending.is_empty(), refreshes.landed)
     }
 
     /// Aborts the background fetches and starts no more: for the shutdown, before the database
@@ -109,9 +139,10 @@ impl PriceService {
     }
 }
 
-/// `PriceRead` for the screens. A fresh price is live; otherwise the last one known (this
-/// process's or price_snapshot's, within the usual fallback window) answers at once as not live,
-/// and is fetched again behind the answer. Only what has nothing known is waited for.
+/// `PriceRead` for the screens. In a screen's request a fresh price is live; otherwise the last
+/// one known (this process's or price_snapshot's, within the usual fallback window) answers at
+/// once as not live, and is fetched again behind the answer. Only what has nothing known is waited
+/// for.
 pub struct ScreenPrices(pub(in crate::market) Arc<PriceService>);
 
 impl ScreenPrices {
@@ -139,6 +170,9 @@ impl PriceRead for ScreenPrices {
         today: NaiveDate,
     ) -> HashMap<String, Quote> {
         let service = &self.0;
+        if !in_screen_request() {
+            return service.quotes(tickers, crypto_only, today).await;
+        }
         let live = |price| Quote {
             price,
             as_of: today,
@@ -178,7 +212,7 @@ impl PriceRead for ScreenPrices {
                 tracing::warn!("Could not read the recorded prices: {e}");
                 HashMap::new()
             });
-        let mut refresh = BTreeSet::new();
+        let mut outdated = BTreeMap::new();
         let mut unknown = BTreeSet::new();
         for (ticker, due) in behind {
             let memory = service.last_hit(&ticker).and_then(|(price, at)| {
@@ -195,9 +229,7 @@ impl PriceRead for ScreenPrices {
             });
             match Self::newest(memory, recorded) {
                 Some(quote) => {
-                    if due {
-                        refresh.insert(ticker.clone());
-                    }
+                    outdated.insert(ticker.clone(), due);
                     resolved.insert(ticker, quote);
                 }
                 None => {
@@ -205,9 +237,7 @@ impl PriceRead for ScreenPrices {
                 }
             }
         }
-        if !refresh.is_empty() {
-            service.refresh_behind(Kind::Ticker, refresh);
-        }
+        service.refresh_behind(Kind::Ticker, outdated);
         if !unknown.is_empty() {
             resolved.extend(service.quotes(&unknown, crypto_only, today).await);
         }
@@ -220,6 +250,9 @@ impl PriceRead for ScreenPrices {
         today: NaiveDate,
     ) -> HashMap<String, Quote> {
         let service = &self.0;
+        if !in_screen_request() {
+            return service.isin_quotes(isins, today).await;
+        }
         let mut resolved = HashMap::new();
         let mut behind = HashMap::new();
         for isin in isins {
@@ -244,7 +277,7 @@ impl PriceRead for ScreenPrices {
         }
         let keys: BTreeSet<String> = behind.keys().cloned().collect();
         let mut recorded = prices::recorded_isin_quotes(&service.db, &keys, today).await;
-        let mut refresh = BTreeSet::new();
+        let mut outdated = BTreeMap::new();
         let mut unknown = BTreeSet::new();
         for (isin, due) in behind {
             let memory = service.isin.last_hit(&isin).and_then(|(quote, at)| {
@@ -258,9 +291,7 @@ impl PriceRead for ScreenPrices {
             });
             match Self::newest(memory, recorded.remove(&isin)) {
                 Some(quote) => {
-                    if due {
-                        refresh.insert(isin.clone());
-                    }
+                    outdated.insert(isin.clone(), due);
                     resolved.insert(isin, quote);
                 }
                 None => {
@@ -268,9 +299,7 @@ impl PriceRead for ScreenPrices {
                 }
             }
         }
-        if !refresh.is_empty() {
-            service.refresh_behind(Kind::Isin, refresh);
-        }
+        service.refresh_behind(Kind::Isin, outdated);
         if !unknown.is_empty() {
             resolved.extend(service.isin_quotes(&unknown, today).await);
         }
@@ -281,16 +310,18 @@ impl PriceRead for ScreenPrices {
     /// without it the rate is waited for, as an amount would otherwise stand unconverted.
     async fn fx_rate_eur(&self, currency: &str) -> Option<Decimal> {
         let service = &self.0;
+        if !in_screen_request() {
+            return service.fx_rate_eur(currency).await;
+        }
         let known = service.yahoo.known_fx_rate_to_eur(currency);
         if let Some(Some(rate)) = known.fresh {
             return Some(rate);
         }
-        let today = service.clock.today();
         match known.last_hit {
-            Some((rate, at)) if self.within_window(at, today).is_some() => {
-                if known.fresh.is_none() {
-                    service.refresh_behind(Kind::Currency, BTreeSet::from([currency.to_owned()]));
-                }
+            Some((rate, at)) if service.clock.now() - at <= MAX_EARLIER_RATE_AGE => {
+                let due = known.fresh.is_none();
+                service
+                    .refresh_behind(Kind::Currency, BTreeMap::from([(currency.to_owned(), due)]));
                 Some(rate)
             }
             _ => service.fx_rate_eur(currency).await,
