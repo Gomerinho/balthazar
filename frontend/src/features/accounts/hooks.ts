@@ -569,12 +569,15 @@ export function useAccountTransactions(id: number) {
   })
 }
 
-export function useAccountHistory(id: number, from?: string) {
+/** The account's recorded balances of the last twelve months, for the form that edits them. */
+export function useAccountHistory(id: number) {
   return useQuery({
-    queryKey: ['accounts', id, 'history', from],
-    queryFn: () => accountsApi.history(id, from),
+    queryKey: ['accounts', id, 'history'],
+    queryFn: () => accountsApi.history(id),
     staleTime: QUERY_STALE_TIMES.accountDetail,
     enabled: isValidAccountId(id),
+    // Its fields are seeded once, on mount: a kept copy from before a save would seed them stale.
+    gcTime: 0,
   })
 }
 

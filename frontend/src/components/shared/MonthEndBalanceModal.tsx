@@ -2,10 +2,12 @@ import { useState, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Dialog } from '@astryxdesign/core/Dialog'
 import { FormLayout } from '@astryxdesign/core/FormLayout'
-import { useAddSnapshot } from '@/features/accounts/hooks'
+import { Skeleton } from '@astryxdesign/core/Skeleton'
+import { useAccountHistory, useAddSnapshot } from '@/features/accounts/hooks'
 import { extractErrorMessage } from '@/lib/errors'
 import { capitalizeFirst, editableAmount, localeFromLanguage, parseAmount } from '@/lib/utils'
 import { DialogForm } from '@/components/shared/DialogForm'
+import { ErrorState } from '@/components/shared/ErrorState'
 import { PrivateAmountField } from '@/components/shared/PrivateAmountField'
 import type { BalanceSnapshot } from '@/types/api'
 
@@ -28,9 +30,9 @@ function getLast12Months(locale: string) {
   return months
 }
 
-function snapshotForMonth(history: BalanceSnapshot[] | undefined, year: number, month: number) {
+function snapshotForMonth(history: BalanceSnapshot[], year: number, month: number) {
   return history
-    ?.filter((s) => {
+    .filter((s) => {
       const [y, m] = s.date.split('-').map(Number)
       return y === year && m === month
     })
@@ -41,7 +43,6 @@ interface MonthEndBalanceModalProps {
   open: boolean
   onClose: () => void
   accountId: number
-  history: BalanceSnapshot[] | undefined
   /** A card's debt is stored negative; the user reads and types the positive amount owed. */
   amountOwed?: boolean
 }
@@ -50,7 +51,6 @@ export function MonthEndBalanceModal({
   open,
   onClose,
   accountId,
-  history,
   amountOwed = false,
 }: MonthEndBalanceModalProps) {
   return (
@@ -63,13 +63,11 @@ export function MonthEndBalanceModal({
       padding={6}
       purpose="form"
     >
-      {/* Mount the form only while open so its inputs seed from `history`
-          via lazy initializers — no seed-on-open effect needed. */}
+      {/* Mounted while open only: the balances are asked for when the member comes to edit them. */}
       {open && (
-        <MonthEndForm
+        <MonthEndContent
           key={accountId}
           accountId={accountId}
-          history={history}
           amountOwed={amountOwed}
           onClose={onClose}
         />
@@ -78,9 +76,53 @@ export function MonthEndBalanceModal({
   )
 }
 
+/**
+ * The form once the recorded balances are there: its inputs seed from them via lazy initializers,
+ * and empty ones would save beside a month's balance instead of over it.
+ */
+function MonthEndContent({
+  accountId,
+  amountOwed,
+  onClose,
+}: {
+  accountId: number
+  amountOwed: boolean
+  onClose: () => void
+}) {
+  const { t } = useTranslation()
+  const { data: history, isError, refetch } = useAccountHistory(accountId)
+
+  if (history) {
+    return (
+      <MonthEndForm
+        accountId={accountId}
+        history={history}
+        amountOwed={amountOwed}
+        onClose={onClose}
+      />
+    )
+  }
+
+  return (
+    <DialogForm
+      title={t('accounts.monthlyHistory')}
+      onClose={onClose}
+      onSubmit={() => {}}
+      submitLabel={t('accounts.addSnapshot')}
+      canSubmit={false}
+    >
+      {isError ? (
+        <ErrorState message={t('common.error')} onRetry={() => void refetch()} />
+      ) : (
+        <Skeleton height={320} />
+      )}
+    </DialogForm>
+  )
+}
+
 interface MonthEndFormProps {
   accountId: number
-  history: BalanceSnapshot[] | undefined
+  history: BalanceSnapshot[]
   amountOwed: boolean
   onClose: () => void
 }

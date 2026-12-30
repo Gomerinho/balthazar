@@ -3,12 +3,6 @@ import { toLocalIsoDate } from '@/lib/utils'
 import type { CashflowFlowResponse, RecurringOccurrence } from '@/types/api'
 
 /**
- * Days of recurring dues fetched. A pay cycle is a month at most, so 31 days from today always
- * reach its last day; the dues after it are filtered out.
- */
-const OUTLOOK_CALENDAR_DAYS = 31
-
-/**
  * What a cycle leaves on the everyday accounts, the figure a member opening the Budget asks for
  * first ("how much can I still spend this month?").
  *
@@ -78,7 +72,7 @@ function monthOutlook(
  */
 export function useMonthOutlook(anchor?: string, today: string = toLocalIsoDate()) {
   const flowQ = useCashflowFlow('CYCLE', anchor)
-  const calendarQ = useRecurringCalendar(OUTLOOK_CALENDAR_DAYS)
+  const calendarQ = useRecurringCalendar()
   const flow = flowQ.data
   // A past cycle has no dues ahead, so it does not wait on the calendar or fail with it.
   const needsCalendar = !flow || flow.to >= today
