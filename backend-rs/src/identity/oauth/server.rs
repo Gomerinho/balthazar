@@ -74,11 +74,12 @@ fn single<'a>(params: &'a HashMap<String, Vec<String>>, name: &str) -> Option<&'
 }
 
 /// The cookie bridge: only the access_token cookie authenticates the authorization endpoint.
-async fn cookie_principal(state: &AppState, headers: &HeaderMap) -> Option<AppUser> {
-    let token = cookies::read(headers, cookies::ACCESS)?;
-    layer::authenticate_access_token(state, &token)
-        .await
-        .map(|p| p.user)
+async fn cookie_principal(state: &AppState, headers: &HeaderMap) -> AppResult<Option<AppUser>> {
+    let Some(token) = cookies::read(headers, cookies::ACCESS) else {
+        return Ok(None);
+    };
+    let principal = layer::authenticate_access_token(state, &token).await?;
+    Ok(principal.map(|p| p.user))
 }
 
 /// The authorization server chain's entry point: the SPA login, carrying the request.
@@ -358,7 +359,7 @@ pub async fn authorize(
             state_param,
         ));
     }
-    let Some(user) = cookie_principal(&state, &headers).await else {
+    let Some(user) = cookie_principal(&state, &headers).await? else {
         return Ok(login_redirect(&origin, &uri));
     };
     let request = AuthorizationRequest {
@@ -428,7 +429,7 @@ async fn consent(
     params: &HashMap<String, Vec<String>>,
 ) -> AppResult<Response> {
     let unauthorized = || raw::response(StatusCode::UNAUTHORIZED, raw::UNAUTHORIZED);
-    let Some(user) = cookie_principal(state, headers).await else {
+    let Some(user) = cookie_principal(state, headers).await? else {
         return Ok(unauthorized());
     };
     let (Some(client_id), Some(consent_state)) =
@@ -808,8 +809,9 @@ pub async fn device_verification(
     headers: HeaderMap,
 ) -> Response {
     match cookie_principal(&state, &headers).await {
-        Some(_) => crate::http::not_found(uri.path()),
-        None => login_redirect(&origin, &uri),
+        Ok(Some(_)) => crate::http::not_found(uri.path()),
+        Ok(None) => login_redirect(&origin, &uri),
+        Err(e) => e.into_response(),
     }
 }
 
