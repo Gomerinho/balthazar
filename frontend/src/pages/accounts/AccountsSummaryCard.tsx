@@ -1,16 +1,20 @@
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Button } from '@astryxdesign/core/Button'
 import { Card } from '@astryxdesign/core/Card'
+import { Icon } from '@astryxdesign/core/Icon'
 import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
 import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { Text } from '@astryxdesign/core/Text'
 import { FactRow, FactTable } from '@/components/shared/FactTable'
 import { PeriodChange } from '@/components/shared/PeriodChange'
 import { ValueChart } from '@/components/shared/ValueChart'
+import { useIsMobile } from '@/hooks/use-mobile'
 import { useMoney } from '@/hooks/use-money'
 import { signedAmountClass } from '@/lib/money'
 import { PERIODS, pointsInRange, type Period } from '@/lib/periods'
 import { cn } from '@/lib/utils'
+import { CaretDown, CaretUp } from '@phosphor-icons/react'
 
 /** One figure under the curve that the headline does not already give: a gain, what is still owed. */
 export interface SummaryFact {
@@ -47,6 +51,10 @@ interface AccountsSummaryCardProps {
    * balance is a saw over the month: its page shows the month's movements instead.
    */
   showsCurve?: boolean
+  /** Money paid in or taken out moves the figure: said beside its change, which is no gain. */
+  changeIncludesFlows?: boolean
+  /** On a phone the period and curve wait behind a button, so the list under the card shows. */
+  foldsCurveOnPhone?: boolean
 }
 
 /**
@@ -67,10 +75,16 @@ export function AccountsSummaryCard({
   footnote,
   now,
   showsCurve = true,
+  changeIncludesFlows = false,
+  foldsCurveOnPhone = false,
 }: AccountsSummaryCardProps) {
   const { t } = useTranslation()
   const money = useMoney()
   const [period, setPeriod] = useState<Period>('1Y')
+  const isPhone = useIsMobile()
+  const folds = foldsCurveOnPhone && isPhone && showsCurve
+  const [unfolded, setUnfolded] = useState(false)
+  const curveOpen = showsCurve && (!folds || unfolded)
 
   const points = useMemo(
     () => (showsCurve && history ? pointsInRange(history, period, now) : null),
@@ -80,15 +94,28 @@ export function AccountsSummaryCard({
   const first = points && points.length >= 2 ? points[0].total : null
   const delta = first != null ? value - first : null
   const deltaShare = first ? (value - first) / Math.abs(first) : null
+  const periodWords = t(`dashboard.periodChange.${period}`)
 
   return (
     <Card padding={5}>
       <div className="@container flex flex-col gap-5">
         <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="flex min-w-0 flex-col gap-1.5">
-            <Text type="label" color="secondary">
-              {label}
-            </Text>
+          <div className={cn('flex min-w-0 flex-col gap-1.5', folds && 'w-full')}>
+            <div className="flex items-center justify-between gap-2">
+              <Text type="label" color="secondary">
+                {label}
+              </Text>
+              {folds && (
+                <Button
+                  label={t('accounts.chart')}
+                  variant="ghost"
+                  size="sm"
+                  endContent={<Icon icon={unfolded ? CaretUp : CaretDown} />}
+                  onClick={() => setUnfolded((open) => !open)}
+                  aria-expanded={unfolded}
+                />
+              )}
+            </div>
             <Text type="display-1" weight="semibold" hasTabularNumbers>
               {money.amount(value)}
             </Text>
@@ -96,14 +123,18 @@ export function AccountsSummaryCard({
               <PeriodChange
                 delta={delta}
                 share={deltaShare}
-                period={t(`dashboard.periodChange.${period}`)}
+                period={
+                  changeIncludesFlows
+                    ? t('accounts.changeWithFlows', { period: periodWords })
+                    : periodWords
+                }
                 neutral={neutralChange}
                 wholeUnits
               />
             )}
           </div>
           {/* Fills its own row once the card is too narrow to hold it beside the figure. */}
-          {showsCurve && (
+          {curveOpen && (
             <div className="w-full @[34rem]:w-[272px]">
               <SegmentedControl
                 label={t('dashboard.period')}
@@ -120,7 +151,7 @@ export function AccountsSummaryCard({
           )}
         </div>
 
-        {!showsCurve ? null : points == null ? (
+        {!curveOpen ? null : points == null ? (
           <Skeleton height={220} />
         ) : points.length < 2 ? (
           <div className="flex h-[220px] items-center justify-center">

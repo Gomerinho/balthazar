@@ -182,7 +182,7 @@ function EnvelopesCard() {
   }
 
   return (
-    <Card padding={5} height="100%">
+    <Card padding={5}>
       <CardTitleRow
         title={t('budget.overview.envelopes')}
         action={
@@ -216,7 +216,7 @@ function UpcomingCard({ outlook }: { outlook: MonthOutlook }) {
   const more = outlook.upcoming.length - listed.length
 
   return (
-    <Card padding={5} height="100%">
+    <Card padding={5}>
       <CardTitleRow
         title={t('budget.overview.dues')}
         action={<CardLink label={t('budget.tab.recurring')} href={budgetPath('subscriptions')} />}
@@ -326,7 +326,7 @@ export function OverviewTab() {
         <Text color="secondary">{t('budget.overview.pastPeriodNote')}</Text>
       )}
       {outlook?.current && (
-        <div className="grid grid-cols-1 gap-4 @[48rem]:grid-cols-2">
+        <div className="grid grid-cols-1 items-start gap-4 @[48rem]:grid-cols-2">
           <EnvelopesCard />
           <UpcomingCard outlook={outlook} />
         </div>

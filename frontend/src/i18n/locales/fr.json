@@ -210,6 +210,8 @@
     "deleteConfirm": "Supprimer cette transaction ? Cette action est irréversible."
   },
   "accounts": {
+    "chart": "Graphique",
+    "changeWithFlows": "{{period}}, versements et retraits compris",
     "corumLifeOperation": {
       "scheduledPayment": "Versement programmé",
       "subscription": "Versement initial",

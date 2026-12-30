@@ -3,7 +3,6 @@ import { useTranslation } from 'react-i18next'
 import { Button as AstryxButton } from '@astryxdesign/core/Button'
 import { Card as AstryxCard } from '@astryxdesign/core/Card'
 import { Icon } from '@astryxdesign/core/Icon'
-import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
 import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { Text } from '@astryxdesign/core/Text'
 import { useDashboard } from '@/features/dashboard/hooks'
@@ -21,7 +20,7 @@ import { ArrowsClockwise, Plus } from '@phosphor-icons/react'
 import { AllocationCard } from './AllocationCard'
 import { FavouriteAccounts } from './FavouriteAccounts'
 import { GoalsCard } from './GoalsCard'
-import { PERIODS, pnlFromDate, type Period } from '@/lib/periods'
+import { pnlFromDate, type Period } from '@/lib/periods'
 import { buildTodo } from './home-todo'
 import { LiabilitiesCard } from './LiabilitiesCard'
 import { MonthCard } from './MonthCard'
@@ -46,7 +45,7 @@ const SyncAllModal = lazyWithRetry(() =>
 const TOP_GRID = 'grid grid-cols-1 gap-4 @2xl:grid-cols-2 @min-[65rem]:grid-cols-12'
 const HERO_CELL = '@2xl:col-span-2 @min-[65rem]:col-span-8'
 const SIDE_CELL =
-  'grid gap-4 @2xl:col-span-2 @2xl:grid-cols-2 @min-[65rem]:col-span-4 @min-[65rem]:flex @min-[65rem]:flex-col'
+  'grid items-start gap-4 @2xl:col-span-2 @2xl:grid-cols-2 @min-[65rem]:col-span-4 @min-[65rem]:flex @min-[65rem]:flex-col @min-[65rem]:items-stretch'
 
 export function DashboardPage() {
   const { t } = useTranslation()
@@ -94,34 +93,21 @@ export function DashboardPage() {
   }, [data, wealthMode])
 
   const syncLabel = t('dashboard.syncAccounts')
-  // One title, the period that drives every figure of the page, one action. On a narrow header
-  // the period fills the row and the sync button keeps its icon only.
+  // One title and one action, on one line at every width. The period sits in the wealth card,
+  // as on Accounts, though the favourite accounts follow it too: each names it.
   const header = (
     <PageHeader
       title={t('dashboard.title')}
+      actionsBeside
       actions={
-        <div className="flex w-full items-center gap-2 @[40rem]:w-auto">
-          {/* On a narrow header the period takes the whole row: the flake sits on the title's.
-              Astryx's controls are translucent: the page's own colour behind each of them keeps
+        <>
+          {/* Astryx's controls are translucent: the page's own colour behind each of them keeps
               the falling flakes out of their labels. */}
           {canSnow && (
-            <span className="absolute top-0 right-0 flex rounded-lg bg-background @[40rem]:static">
+            <span className="flex rounded-lg bg-background">
               <SnowfallToggle />
             </span>
           )}
-          <div className="min-w-0 flex-1 rounded-lg bg-background @[40rem]:w-[272px] @[40rem]:flex-none">
-            <SegmentedControl
-              label={t('dashboard.period')}
-              value={range}
-              onChange={(v) => setRange(v as Period)}
-              size="sm"
-              layout="fill"
-            >
-              {PERIODS.map((r) => (
-                <SegmentedControlItem key={r} value={r} label={t(`dashboard.periods.${r}`)} />
-              ))}
-            </SegmentedControl>
-          </div>
           <span className="hidden rounded-lg bg-background @[40rem]:flex">
             <AstryxButton
               label={syncLabel}
@@ -139,7 +125,7 @@ export function DashboardPage() {
               onClick={() => setShowSyncModal(true)}
             />
           </span>
-        </div>
+        </>
       }
     />
   )
@@ -234,6 +220,7 @@ export function DashboardPage() {
             mode={wealthMode}
             onModeChange={setWealthMode}
             range={range}
+            onRangeChange={setRange}
             now={now}
           />
         </div>
@@ -254,7 +241,7 @@ export function DashboardPage() {
 
       {/* Real estate, SCPI and the list of positions left this page for Accounts, where the
           properties and the investment accounts are listed. */}
-      <div className={TOP_GRID}>
+      <div className={`${TOP_GRID} items-start`}>
         <div className={bottomCell}>
           <AllocationCard items={displayDistribution} />
         </div>
