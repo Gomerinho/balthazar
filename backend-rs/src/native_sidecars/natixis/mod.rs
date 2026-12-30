@@ -233,6 +233,8 @@ pub struct NatixisConfig {
     pub operations_budget: Duration,
     pub fund_detail_budget: Duration,
     pub clock: Arc<dyn Clock>,
+    /// The application's civil time zone (APP_TIMEZONE), whose days the window of operations is in.
+    pub zone: chrono_tz::Tz,
 }
 
 impl Default for NatixisConfig {
@@ -253,6 +255,7 @@ impl Default for NatixisConfig {
             operations_budget: Duration::from_secs(OPERATIONS_BUDGET_SECONDS),
             fund_detail_budget: Duration::from_secs(FUND_DETAIL_BUDGET_SECONDS),
             clock: Arc::new(SystemClock),
+            zone: chrono_tz::UTC,
         }
     }
 }
@@ -1429,13 +1432,11 @@ impl NativeNatixis {
         access_token: &str,
         employee_id: &str,
     ) -> Option<(Vec<FinishedDemand>, Vec<Value>, String)> {
-        let now = self.inner.config.clock.now();
-        let today = now.date_naive().format("%Y-%m-%d").to_string();
+        let config = &self.inner.config;
+        let today = config.clock.now().with_timezone(&config.zone).date_naive();
         let window_days = OPERATIONS_HISTORY_YEARS * 365 - 1;
-        let since = (now - chrono::Duration::days(window_days))
-            .date_naive()
-            .format("%Y-%m-%d")
-            .to_string();
+        let since = (today - chrono::Duration::days(window_days)).to_string();
+        let today = today.to_string();
         let emp_segment = employee_path(employee_id).ok()?;
         let listing_path = format!("/transaction/v1/employees/{emp_segment}/transactions");
 
