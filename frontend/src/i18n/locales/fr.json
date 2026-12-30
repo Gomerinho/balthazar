@@ -1512,6 +1512,7 @@
       "direction": "Type",
       "label": "Nom",
       "labelRequired": "Donnez un nom à ce paiement.",
+      "labelTaken": "Un paiement récurrent porte déjà ce nom. Regardez aussi parmi les ignorés.",
       "counterparty": "Nom sur le relevé",
       "counterpartyHint": "Tel qu’il apparaît dans vos opérations.",
       "amount": "Montant",

@@ -1512,6 +1512,7 @@
       "direction": "Type",
       "label": "Name",
       "labelRequired": "Give this payment a name.",
+      "labelTaken": "A recurring payment already has this name. Check the ignored ones too.",
       "counterparty": "Name on the statement",
       "counterpartyHint": "As it appears in your transactions.",
       "amount": "Amount",

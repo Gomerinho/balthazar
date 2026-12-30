@@ -644,7 +644,7 @@ impl RecurringSeriesRequest {
 
 /// Saves what the member typed. A series left out of the list (see [`COUNTED`]) that holds the same
 /// label gives way to it: the label is unique per member, and nothing on screen would explain a
-/// refusal.
+/// refusal. A series on screen, ignored ones included, refuses it.
 async fn save_typed(
     conn: &mut DbTx<'_>,
     member_id: i64,
@@ -660,7 +660,17 @@ async fn save_typed(
     .bind(&s.label)
     .execute(&mut *conn)
     .await?;
-    Ok(save(&mut *conn, member_id, s, now).await?)
+    save(&mut *conn, member_id, s, now).await.map_err(|e| {
+        if crate::db::is_unique_violation(&e) {
+            AppError::coded(
+                StatusCode::CONFLICT,
+                "RECURRING_LABEL_EXISTS",
+                "A recurring series already has this label",
+            )
+        } else {
+            e.into()
+        }
+    })
 }
 
 pub async fn create(
