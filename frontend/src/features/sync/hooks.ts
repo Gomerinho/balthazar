@@ -44,12 +44,28 @@ import type {
 // Bank Sync (Enable Banking)
 // ---------------------------------------------------------------------------
 
+/** How long a `CREATED` connection is taken as an authorization under way at the bank. */
+const PENDING_AUTHORIZATION_MS = 15 * 60_000
+
+/**
+ * Enable Banking imports within the request that asks for it. The one thing that lands later is a
+ * connection waiting for the member at the bank, possibly in another tab: poll only then, and not
+ * for an attempt given up long ago, whose row stays `CREATED`.
+ */
 export function useBankSyncStatus() {
   return useQuery({
     queryKey: syncKeys.banks(),
     queryFn: bankSyncApi.getStatus,
     staleTime: 30_000,
-    refetchInterval: 30_000,
+    refetchInterval: (query) =>
+      query.state.data?.some(
+        (c) =>
+          c.status === 'CREATED' && Date.now() - Date.parse(c.updatedAt) < PENDING_AUTHORIZATION_MS,
+      )
+        ? 5_000
+        : false,
+    // The daily resync may have failed a connection while the tab sat idle.
+    refetchOnWindowFocus: true,
   })
 }
 

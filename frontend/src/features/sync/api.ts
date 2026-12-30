@@ -102,6 +102,7 @@ export const bankSyncApi = {
           errorCode?: string | null
           authLink: string | null
           lastSyncedAt: string | null
+          updatedAt: string
         }[]
       >('/sync/status')
       .then((r) => r.data),

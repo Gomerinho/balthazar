@@ -42,6 +42,8 @@ interface AccountsSummaryCardProps {
   footnote?: string
   /** Today, injected so the period's first day is the same for the figure and its tests. */
   now: Date
+  /** The period picked, for a page that loads more history when it asks for everything. */
+  onPeriodChange?: (period: Period) => void
   /**
    * Whether the figure has a curve, with its period and change. A current account's or a card's
    * balance is a saw over the month: its page shows the month's movements instead.
@@ -67,6 +69,7 @@ export function AccountsSummaryCard({
   footnote,
   now,
   showsCurve = true,
+  onPeriodChange,
 }: AccountsSummaryCardProps) {
   const { t } = useTranslation()
   const money = useMoney()
@@ -108,7 +111,10 @@ export function AccountsSummaryCard({
               <SegmentedControl
                 label={t('dashboard.period')}
                 value={period}
-                onChange={(v) => setPeriod(v as Period)}
+                onChange={(v) => {
+                  setPeriod(v as Period)
+                  onPeriodChange?.(v as Period)
+                }}
                 size="sm"
                 layout="fill"
               >
