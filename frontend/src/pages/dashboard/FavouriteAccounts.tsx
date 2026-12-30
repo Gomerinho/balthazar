@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ClickableCard } from '@astryxdesign/core/ClickableCard'
 import { Text } from '@astryxdesign/core/Text'
-import { TrendDown, TrendUp } from '@phosphor-icons/react'
+import { TrendDownIcon, TrendUpIcon } from '@phosphor-icons/react'
 import { useAccounts } from '@/features/accounts/hooks'
 import { usePnl } from '@/features/dashboard/hooks'
 import { hasStandInCost } from '@/features/accounts/pnl'
@@ -68,7 +68,7 @@ function FavouriteAccountCard({
 }) {
   const { t } = useTranslation()
   const ids = useMemo(() => (withPerformance ? [account.id] : []), [withPerformance, account.id])
-  const { data: pnlData, isLoading: isPnlLoading } = usePnl(ids, range, now)
+  const { data: pnlData, isLoading: isPnlLoading, isLoadingError } = usePnl(ids, range, now)
   // The gain since the purchases stands in for a period's that the history does not prove.
   const overPeriod = pnlData?.periodGain != null
   const pnl =
@@ -77,7 +77,7 @@ function FavouriteAccountCard({
   const pnlColor = signedAmountClass(pnl)
   const isLoan = account.type === 'LOAN'
   // The dashboard weights every figure by the viewer's share, matching the PnL line below.
-  const shareRatio = account.sharePercent != null ? Number(account.sharePercent) / 100 : 1
+  const shareRatio = account.sharePercent != null ? account.sharePercent / 100 : 1
   const weightedBalance = account.currentBalanceEur * shareRatio
   const displayBalance = isLoan ? -weightedBalance : weightedBalance
 
@@ -90,7 +90,7 @@ function FavouriteAccountCard({
           </Text>
           {account.sharePercent != null && (
             <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">
-              {formatPercent(Number(account.sharePercent), { fractionDigits: 0 })}
+              {formatPercent(account.sharePercent, { fractionDigits: 0 })}
             </span>
           )}
         </div>
@@ -111,12 +111,12 @@ function FavouriteAccountCard({
             ) : pnl != null ? (
               <>
                 {pnl >= 0 ? (
-                  <TrendUp
+                  <TrendUpIcon
                     className={cn('shrink-0', pnlColor || 'text-muted-foreground')}
                     size={16}
                   />
                 ) : (
-                  <TrendDown className={cn('shrink-0', pnlColor)} size={16} />
+                  <TrendDownIcon className={cn('shrink-0', pnlColor)} size={16} />
                 )}
                 <span className={cn('font-medium', pnlColor)}>
                   <CurrencyDisplay value={pnl} showSign />
@@ -130,6 +130,10 @@ function FavouriteAccountCard({
                   {t(overPeriod ? `dashboard.periodChange.${range}` : 'dashboard.sincePurchase')}
                 </span>
               </>
+            ) : isLoadingError ? (
+              <span className="text-muted-foreground">
+                {t('dashboard.gain.unknown', { period: t(`dashboard.periodChange.${range}`) })}
+              </span>
             ) : (
               <span className="font-medium text-muted-foreground">{t('goals.noData')}</span>
             )}
