@@ -186,8 +186,6 @@
     },
     "goalsCard": {
       "all": "See all",
-      "onTrack": "On track",
-      "late": "Behind",
       "progressLabel": "Progress of {{name}}",
       "progress": "{{current}} of {{target}}"
     },
