@@ -541,7 +541,8 @@
       "scoreHelp": "About the score: {{dimension}}"
     },
     "projection": {
-      "years": "{{count}} years",
+      "years_one": "{{count}} year",
+      "years_other": "{{count}} years",
       "createRecurringLink": "Create a monthly investment",
       "nothingToProject": "Set a monthly investment under Goals to see a projection.",
       "contributed": "Your contributions",
@@ -552,7 +553,8 @@
       "target": "Target",
       "tier": "Tier",
       "today": "Today",
-      "atHorizon": "In {{count}} years",
+      "atHorizon_one": "In {{count}} year",
+      "atHorizon_other": "In {{count}} years",
       "atAge": "Age {{age}}",
       "customRateLabel": "Try another return",
       "customRateResult": "In {{years}} years: {{amount}}, of which {{gains}} in gains.",
@@ -602,7 +604,8 @@
       "missing": "Missing: {{fields}}",
       "notLookedUp": "Not looked up yet",
       "refresh": "Look up now",
-      "refreshQueued": "Lookup started for {{count}} securities. Check back in a minute.",
+      "refreshQueued_one": "Lookup started for {{count}} security. Check back in a minute.",
+      "refreshQueued_other": "Lookup started for {{count}} securities. Check back in a minute.",
       "refreshAlready": "A lookup is already running.",
       "editAria": "Classify {{ticker}}",
       "andMore_one": "And {{count}} more line, in the details.",
@@ -1220,7 +1223,6 @@
     "deleteGoalConfirm": "Permanently delete “{{name}}”? Linked accounts will not be affected.",
     "targetAmount": "Target amount",
     "deadline": "Deadline",
-    "monthsLeft": "Months left",
     "noGoals": "No goals defined",
     "viewCalendar": "See month by month",
     "noData": "—",
@@ -1888,7 +1890,6 @@
     "revolut": {
       "title": "Revolut",
       "unavailable": "Revolut sign-in is not available on this install. On Docker, enable the “revolut” Compose profile (the revolut-auth service), then restart.",
-      "sync": "Sync Revolut",
       "syncing": "Syncing…",
       "connected": "Connected",
       "forget": "Forget the Revolut connection",
@@ -1899,7 +1900,8 @@
         "checkingSession": "Checking your Revolut session…",
         "loggingIn": "Logging in to Revolut…",
         "awaitingApproval": "Approve the connection in your Revolut app… ({{remaining}}s left)",
-        "harvesting": "Fetching your accounts… ({{count}} found)"
+        "harvesting_one": "Fetching your accounts… ({{count}} found)",
+        "harvesting_other": "Fetching your accounts… ({{count}} found)"
       },
       "errors": {
         "humanVerificationRequired": "Revolut is asking you to prove you are human (captcha), and Balthazar cannot do that for you. Sign-in cannot continue. Try again later.",
@@ -1949,7 +1951,8 @@
       "replaceToken": "Replace the token",
       "lastSync": "Last sync",
       "neverSynced": "Never synced",
-      "syncedToast": "Interactive Brokers synced: {{count}} account(s)",
+      "syncedToast_one": "Interactive Brokers synced: {{count}} account",
+      "syncedToast_other": "Interactive Brokers synced: {{count}} accounts",
       "errors": {
         "connectFailed": "Could not save the connection. Check the token and query id.",
         "syncFailed": "Interactive Brokers sync failed. Check your token or try again.",
@@ -1982,7 +1985,8 @@
       "statusError": "Last sync failed",
       "lastSync": "Last sync",
       "neverSynced": "Never synced",
-      "syncedToast": "SimpleFIN synced: {{count}} account(s)",
+      "syncedToast_one": "SimpleFIN synced: {{count}} account",
+      "syncedToast_other": "SimpleFIN synced: {{count}} accounts",
       "errors": {
         "connectFailed": "Could not connect to SimpleFIN. Check the setup token and try again.",
         "syncFailed": "SimpleFIN sync failed. Try again, or create a new setup token if access was revoked.",
@@ -2157,11 +2161,14 @@
       "done": "Done",
       "confirmTitle": "Confirm Actual Budget import",
       "planSummary": "This import adds {{added}} transactions, deletes {{deleted}} and moves {{moved}} between accounts.",
-      "largeDeletion": "This import deletes {{count}} transactions. Check that each Actual account is matched to the right Balthazar account.",
+      "largeDeletion_one": "This import deletes {{count}} transaction. Check that each Actual account is matched to the right Balthazar account.",
+      "largeDeletion_other": "This import deletes {{count}} transactions. Check that each Actual account is matched to the right Balthazar account.",
       "confirmDescription": "Accounts created by an Actual import follow this file: what was deleted or moved in Actual is deleted or moved here too. Your other accounts only receive the new transactions. Nothing is written if a check fails.",
       "warnings": {
-        "KEPT_MISSING": "{{count}} transactions imported earlier into these accounts are not in this file. They may come from another file or have been deleted in Actual. Nothing was changed.",
-        "KEPT_MOVED": "{{count}} transactions already imported into another account stay where they are, because that account does not follow this file."
+        "KEPT_MISSING_one": "{{count}} transaction imported earlier into these accounts is not in this file. It may come from another file or have been deleted in Actual. Nothing was changed.",
+        "KEPT_MISSING_other": "{{count}} transactions imported earlier into these accounts are not in this file. They may come from another file or have been deleted in Actual. Nothing was changed.",
+        "KEPT_MOVED_one": "{{count}} transaction already imported into another account stays where it is, because that account does not follow this file.",
+        "KEPT_MOVED_other": "{{count}} transactions already imported into another account stay where they are, because that account does not follow this file."
       },
       "errors": {
         "invalidPreview": "The preview response is invalid.",
@@ -2346,7 +2353,6 @@
         "thirdParty_other": "{{count}} accounts BoursoBank aggregates from other banks are not imported; connect those banks directly."
       },
       "clearSession": "Disconnect",
-      "noSession": "No active session",
       "sessionActive": "Session active",
       "scope": "Syncs your BoursoBank current accounts, savings accounts and PEA/securities accounts, with the positions they hold. Accounts from other banks that BoursoBank aggregates are not imported.",
       "errors": {
@@ -2386,14 +2392,8 @@
       "clearSession": "Disconnect",
       "disconnectConfirm": "This deletes the session stored in Balthazar. The Caisse d'Épargne session itself is not ended and may stay active until it expires.",
       "disconnectConfirmAction": "Delete the stored session",
-      "noSession": "No active session",
       "sessionActive": "Session active",
       "scope": "Syncs your Caisse d'Épargne current accounts, Livret A, LDDS, PEL, LEP, PER (with its funds when the insurer details are available), life insurance, personal loans and cards. Balthazar syncs on schedule while your session is valid. Sign in again if it expires. Balthazar encrypts your session and identifier and never stores your password. Contracts Balthazar cannot import are listed but never created.",
-      "notice": {
-        "neverStored": "Balthazar never sees or stores your password. You click it on the bank's keypad yourself; only the positions of the keys are sent, once.",
-        "noRetry": "Balthazar never retries a sign-in. If it fails, nothing is sent again until you submit the form yourself.",
-        "lockRisk": "Wrong attempts count against your bank access and can lock your Caisse d'Épargne account. Check your identifier and the digits you click on the keypad before validating."
-      },
       "securPassPrompt": "Approve the sign-in in your Sécur'Pass app.",
       "securPassHint": "Balthazar does not touch your phone. This page continues on its own once you approve.",
       "countdownLabel": "Time left to approve:",
@@ -2417,7 +2417,8 @@
         "title": "Click your password",
         "description": "Click the keys of your password on the bank's keypad, in order. The digits are only shown on the keys themselves.",
         "key": "Key {{n}}",
-        "entered": "{{count}} keys entered",
+        "entered_one": "{{count}} key entered",
+        "entered_other": "{{count}} keys entered",
         "clear": "Clear",
         "cancel": "Cancel",
         "validate": "Validate",
@@ -2441,14 +2442,8 @@
       "clearSession": "Disconnect",
       "disconnectConfirm": "This deletes the session stored in Balthazar. The Banque Populaire session itself is not ended and may stay active until it expires.",
       "disconnectConfirmAction": "Delete the stored session",
-      "noSession": "No active session",
       "sessionActive": "Session active",
       "scope": "Syncs your Banque Populaire current accounts, Livret A, Livret Jeune, LDDS, Compte sur Livret, PEL, LEP, term deposits, cooperative shares, PER, and personal and home loans. Balthazar syncs on schedule while your session is valid. Sign in again if it expires. Balthazar encrypts your session and identifier and never stores your password. Contracts Balthazar cannot import are listed but never created.",
-      "notice": {
-        "neverStored": "Balthazar never sees or stores your password. You click it on the bank's keypad yourself; only the positions of the keys are sent, once.",
-        "noRetry": "Balthazar never retries a sign-in. If it fails, nothing is sent again until you submit the form yourself.",
-        "lockRisk": "Wrong attempts count against your bank access and can lock your Banque Populaire account. Check your identifier and the digits you click on the keypad before validating."
-      },
       "securPassPrompt": "Approve the sign-in in your Sécur'Pass app.",
       "securPassHint": "Balthazar does not touch your phone. This page continues on its own once you approve.",
       "countdownLabel": "Time left to approve:",
@@ -2472,11 +2467,11 @@
         "title": "Click your password",
         "description": "Click the keys of your password on the bank's keypad, in order. The digits are only shown on the keys themselves.",
         "key": "Key {{n}}",
-        "entered": "{{count}} keys entered",
+        "entered_one": "{{count}} key entered",
+        "entered_other": "{{count}} keys entered",
         "clear": "Clear",
         "cancel": "Cancel",
         "validate": "Validate",
-        "sending": "Sending…",
         "countdownLabel": "Time left:"
       }
     },
@@ -2494,14 +2489,8 @@
       "clearSession": "Disconnect",
       "disconnectConfirm": "This deletes the stored session and the remembered identifier in Balthazar. The La Banque Postale session itself is not ended and may stay active until it expires.",
       "disconnectConfirmAction": "Delete the stored session",
-      "noSession": "No active session",
       "sessionActive": "Session active",
       "scope": "Balthazar syncs your La Banque Postale current account and savings accounts (Livret A, LDDS, LEP, Compte sur livret) on demand and on schedule while your session is valid. When it expires, sign in again and approve the login in the bank’s app.",
-      "notice": {
-        "neverStored": "Balthazar never sees or stores your password. You click your six digits yourself on the bank's shuffled keypad; only the key positions are sent, once.",
-        "noRetry": "Balthazar never retries a sign-in. If it fails, nothing is sent again until you submit the form yourself.",
-        "lockRisk": "Wrong attempts count against your bank access and can lock your La Banque Postale account. Check your identifier and the six digits you click before validating."
-      },
       "securPassPrompt": "Approve the sign-in in the La Banque Postale app.",
       "securPassHint": "Balthazar does not touch your phone. This page continues on its own once you approve.",
       "countdownLabel": "Time left to approve:",
@@ -2527,7 +2516,8 @@
       "keypad": {
         "title": "Click your password",
         "description": "Click the six digits of your password in order. The digits are shown on the keys themselves.",
-        "entered": "{{count}} keys entered",
+        "entered_one": "{{count}} key entered",
+        "entered_other": "{{count}} keys entered",
         "clear": "Clear",
         "cancel": "Cancel",
         "validate": "Validate",
@@ -2544,7 +2534,6 @@
       "sync": "Synchronize",
       "syncing": "Syncing…",
       "clearSession": "Disconnect",
-      "noSession": "No active session",
       "sessionActive": "Active session",
       "reauthRequired": "Reconnection needed",
       "lastSyncedAt": "Last synced on",
@@ -2572,7 +2561,6 @@
       "syncing": "Syncing…",
       "syncSuccess": "Portfolio synchronized.",
       "clearSession": "Disconnect",
-      "noSession": "No active session",
       "sessionActive": "Active session",
       "scope": "Syncs positions, average cost, price, valuation and cash for PEA and securities accounts.",
       "errors": {
@@ -2604,7 +2592,6 @@
       "syncing": "Syncing…",
       "syncSuccess": "Savings plans synced.",
       "clearSession": "Disconnect",
-      "noSession": "No active session",
       "sessionActive": "Session active",
       "scope": "Syncs your employee savings plans (PEE, PEG, PERCO, PER) and the FCPE lines they hold, with their valuation.",
       "errors": {
@@ -2638,7 +2625,6 @@
       "syncing": "Syncing…",
       "syncSuccess": "Savings plans synced.",
       "clearSession": "Disconnect",
-      "noSession": "No active session",
       "sessionActive": "Session active",
       "scope": "Syncs your Natixis Interépargne employee savings plans (PEE, PERCO, PER…) and the funds they hold: units, unit value and gain. After this first sign-in, syncs run on their own until Natixis ends the session; you will then be asked to reconnect.",
       "errors": {
@@ -2671,7 +2657,6 @@
       "syncing": "Syncing…",
       "syncSuccess": "Savings plans synced.",
       "clearSession": "Disconnect",
-      "noSession": "No active session",
       "sessionActive": "Session active",
       "scope": "Syncs your Crédit Mutuel or CIC employee savings plans (PEE, PEG, PERCOL) and the funds they hold: units, unit value and gain.",
       "errors": {
@@ -2710,7 +2695,6 @@
       "syncing": "Syncing…",
       "syncSuccess": "Accounts synced.",
       "clearSession": "Disconnect",
-      "noSession": "No active session",
       "sessionActive": "Session active",
       "scope": "Syncs your CIC or Crédit Mutuel current and savings accounts (Livret A, LDDS, PEL…), which the PSD2 bank connection does not return. Balances only.",
       "errors": {
@@ -2748,7 +2732,6 @@
       "clearSession": "Disconnect",
       "remember": "Remember my credentials (encrypted)",
       "credentialsRemembered": "Credentials remembered (encrypted): Balthazar signs in again by itself when the session expires. Disconnect to forget them.",
-      "noSession": "No active session",
       "sessionActive": "Session active",
       "scope": "Syncs the SCPI shares and the CORUM Life life-insurance (assurance-vie) contracts in your CORUM contracts (SCPI at the withdrawal price, life insurance at its valuation). A fund without an account gets one, or is linked to the SCPI account with the same name.",
       "life": {
@@ -2786,7 +2769,6 @@
       "syncing": "Syncing…",
       "syncSuccess": "SCPI shares synced.",
       "clearSession": "Disconnect",
-      "noSession": "No active session",
       "sessionActive": "Session active",
       "scope": "Scheduled syncs update your Sofidy SCPI shares at the withdrawal price while your session is valid. When it expires, sign in again with the code sent by email. For an unlinked fund, Balthazar looks for an SCPI account with the same name or creates one.",
       "errors": {
@@ -2817,7 +2799,6 @@
       "disconnect": "Disconnect",
       "disconnectConfirm": "Balthazar forgets the Louve Invest access and asks Louve to revoke it. Your SCPI accounts are kept.",
       "connected": "Connected",
-      "notConnected": "Not connected",
       "needsReconnect": "Reconnection needed",
       "lastSync": "Last sync",
       "neverSynced": "Not synced yet",
@@ -2872,7 +2853,6 @@
       "syncing": "Syncing…",
       "syncSuccess": "Portfolio synchronized.",
       "clearSession": "Disconnect",
-      "noSession": "No active session",
       "sessionActive": "Active session",
       "scope": "Syncs positions, average cost, price, valuation and cash for PEA, securities, and current accounts, plus recent transactions.",
       "errors": {
@@ -2889,7 +2869,6 @@
       }
     },
     "searchPlaceholder": "Search a bank, broker, or import…",
-    "categoriesLabel": "Sync categories",
     "categories": {
       "banks": "Banks",
       "investing": "Brokerage & Savings",
@@ -3165,7 +3144,8 @@
     "groupWrite": "Write & actions",
     "selectScopeHint": "Select at least one permission.",
     "expiryLabel": "Expiration",
-    "expiryDays": "{{count}} days",
+    "expiryDays_one": "{{count}} day",
+    "expiryDays_other": "{{count}} days",
     "expiryNever": "Never",
     "create": "Create key",
     "error": "Could not create the key. Please try again.",
