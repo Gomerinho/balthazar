@@ -117,6 +117,7 @@ export function RecurringTab() {
             <>
               <MoreMenu
                 label={t('common.moreActions')}
+                variant="secondary"
                 items={[
                   {
                     label: t('budget.recurring.detect'),
@@ -153,10 +154,15 @@ export function RecurringTab() {
           <div className="flex flex-col gap-5">
             {/* The totals first, one a line: at the end of each group's heading, they stood in a
                 column of their own, off the rows' amounts by the width of the row menus. */}
-            <FactTable>
+            {/* As wide as the lists under it, which overhang the card's padding by 8 px. */}
+            <FactTable className="-mx-2 *:px-2">
               {groups.expenses.length > 0 && (
                 <FactRow
                   id="expenses"
+                  help={{
+                    label: t('budget.recurring.aboutTransfers'),
+                    content: t('budget.recurring.transfersHint'),
+                  }}
                   label={t('budget.recurring.expensesPerMonth')}
                   value={<RowAlignedAmount value={-summary.monthlyExpenses} />}
                 />
@@ -294,7 +300,7 @@ function UpcomingCard({
               <ListItem
                 key={`${occ.seriesId}-${occ.dueDate}`}
                 label={
-                  <Text weight="medium" maxLines={1}>
+                  <Text weight="medium" maxLines={2}>
                     <span title={full} aria-label={full}>{`${title}${reward}`}</span>
                   </Text>
                 }

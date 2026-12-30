@@ -77,7 +77,8 @@ export const budgetApi = {
     api.get<AiJobStatus>('/transactions/categorize-ai/status').then((r) => r.data),
 
   // ─── Envelopes ────────────────────────────────────────────────────────────
-  listBudgets: () => api.get<Budget[]>('/budgets').then((r) => r.data),
+  listBudgets: (anchor?: string) =>
+    api.get<Budget[]>('/budgets', { params: anchor ? { anchor } : {} }).then((r) => r.data),
   createBudget: (data: BudgetRequest) => api.post<Budget>('/budgets', data).then((r) => r.data),
   updateBudget: (id: number, data: BudgetRequest) =>
     api.put<Budget>(`/budgets/${id}`, data).then((r) => r.data),

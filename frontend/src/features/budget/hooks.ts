@@ -205,11 +205,12 @@ export function useStartCategorizeAi() {
 
 // ─── Envelopes ───────────────────────────────────────────────────────────────
 
-export function useBudgets() {
+export function useBudgets(anchor?: string) {
   return useQuery({
-    queryKey: ['budget', 'budgets'],
-    queryFn: budgetApi.listBudgets,
+    queryKey: ['budget', 'budgets', anchor ?? 'now'],
+    queryFn: () => budgetApi.listBudgets(anchor),
     staleTime: QUERY_STALE_TIMES.budget,
+    placeholderData: keepPreviousData,
   })
 }
 

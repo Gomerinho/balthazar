@@ -14,6 +14,7 @@ use crate::budget::cycle::CashflowPeriod;
 use crate::budget::detection;
 use crate::budget::envelopes::{self, BudgetRequest};
 use crate::budget::flow::{self, CategorySpend};
+use crate::budget::params::Params;
 use crate::budget::recurring::{
     self, RecurringOccurrenceResponse, RecurringSeriesRequest, RecurringStatus,
 };
@@ -765,12 +766,14 @@ pub async fn call(
         }
         // ── Envelopes ───────────────────────────────────────────────────────
         "list_budget_envelopes" => {
-            let axum::Json(list) = envelopes::find_all(State(state.clone()), auth.clone()).await?;
+            let axum::Json(list) =
+                envelopes::find_all(State(state.clone()), auth.clone(), Params::default()).await?;
             to_json_text(&list)
         }
         "get_budget_envelope" => {
             let envelope_id = req_i64(args, "envelopeId")?;
-            let axum::Json(list) = envelopes::find_all(State(state.clone()), auth.clone()).await?;
+            let axum::Json(list) =
+                envelopes::find_all(State(state.clone()), auth.clone(), Params::default()).await?;
             let found = list
                 .into_iter()
                 .find(|b| b.id == envelope_id)
@@ -817,7 +820,8 @@ pub async fn call(
         "set_envelope_allocation" => {
             let envelope_id = req_i64(args, "envelopeId")?;
             let monthly_limit = req_decimal(args, "monthlyLimit")?;
-            let axum::Json(list) = envelopes::find_all(State(state.clone()), auth.clone()).await?;
+            let axum::Json(list) =
+                envelopes::find_all(State(state.clone()), auth.clone(), Params::default()).await?;
             let current = list
                 .into_iter()
                 .find(|b| b.id == envelope_id)
