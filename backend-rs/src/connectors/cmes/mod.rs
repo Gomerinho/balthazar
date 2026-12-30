@@ -287,6 +287,8 @@ fn require_generation(state: &AppState, member_id: i64, generation: u64) -> Resu
 async fn previous_plain_state(state: &AppState, member_id: i64) -> Option<String> {
     let stored = session::find(&state.db, BANK, member_id)
         .await
+        // allowed(swallowed-db-error): only the remembered device is lost: the bank asks for a code
+        // again
         .ok()
         .flatten()?;
     match state.crypto.decrypt(&stored.session_state) {

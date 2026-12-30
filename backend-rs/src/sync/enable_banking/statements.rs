@@ -75,6 +75,8 @@ fn card_currency(data: &AccountData) -> String {
         .as_deref()
         .map(str::trim)
         .filter(|c| !c.is_empty())
+        // allowed(invented-currency): the write stores the card in euros when the bank names no
+        // currency
         .unwrap_or("EUR")
         .to_uppercase()
 }

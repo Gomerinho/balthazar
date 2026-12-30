@@ -446,6 +446,7 @@ async fn apply_real_estate(
         .map(|h| SyncedFund {
             fund_code: h.fund_code.clone().unwrap_or_default(),
             label: h.label.clone(),
+            // allowed(invented-zero): `validate_real_estate` refused a holding without its quantity
             quantity: h.quantity.unwrap_or_default(),
             subscription_price: h.subscription_price,
             withdrawal_price: h.withdrawal_price,

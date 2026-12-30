@@ -24,10 +24,10 @@ pub async fn describe(state: &AppState, member_id: i64) -> String {
                 Sessions::Shared(_) => sidecar_broker(state, bank, member_id).await,
                 // lbp_session has the shared columns; Revolut and DEGIRO have their own lines,
                 // above and below.
-                Sessions::Table(_) if bank == SidecarBank::Lbp => {
+                Sessions::Table { .. } if bank == SidecarBank::Lbp => {
                     lbp_broker(state, member_id).await
                 }
-                Sessions::Table(_) => continue,
+                Sessions::Table { .. } => continue,
             };
             push_reader(&mut lines, source, status);
         }

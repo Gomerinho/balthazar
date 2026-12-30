@@ -1018,6 +1018,8 @@ fn parse_single_fund(
             quantity,
             buying_price_eur: None,
             current_price: summary_money(price_node, "price", false)?,
+            // allowed(invented-currency): the current value of this line is in euros, and the page
+            // names the currency of a price only when it is another one
             quote_currency: Some(summary_currency(price_node).unwrap_or_else(|| "EUR".to_owned())),
             current_value_eur: total,
             pnl_eur: summary_money(gain_node, "gainLoss", false)?,
@@ -1461,6 +1463,7 @@ pub fn parse_life_insurance(html: &str) -> Result<LineValuedSummary, AccountsFor
             isin,
             symbol: resolved_symbol,
             label,
+            // allowed(invented-zero): never empty here, the block above returned an error for it
             quantity: quantity.unwrap_or(Decimal::ZERO),
             buying_price_eur: li_amount(cells[3], "buying price", false, "Assurance-vie")?,
             current_price: price,

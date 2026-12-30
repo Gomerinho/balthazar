@@ -63,6 +63,7 @@ fn id_of(operation: &LifeOperation) -> &str {
 }
 
 fn amount_of(operation: &LifeOperation) -> Decimal {
+    // allowed(invented-zero): `life::validate_operations` refused an operation without its amount
     operation.amount_eur.unwrap_or_default()
 }
 

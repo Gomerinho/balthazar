@@ -374,39 +374,18 @@ pub async fn insert_if_absent_batch(
     snapshots: &[NewSnapshot],
     now: DateTime<Utc>,
 ) -> crate::db::Result<u64> {
-    use std::fmt::Write as _;
-
     if snapshots.is_empty() {
         return Ok(0);
     }
-    const COLS: usize = 8;
     // 100 rows x 8 columns = 800 bind parameters (< SQLite's historical 999 parameter limit).
     const CHUNK_SIZE: usize = 100;
     let mut written = 0u64;
     for chunk in snapshots.chunks(CHUNK_SIZE) {
-        let mut sql = String::from(
-            "INSERT INTO balance_snapshot (account_id, date, balance, invested_amount, \
-             created_at, source, native_balance, statement_entered_at) VALUES ",
+        let sql = format!(
+            "INSERT INTO balance_snapshot (account_id, date, balance, invested_amount, created_at, source, \
+             native_balance, statement_entered_at) VALUES {} ON CONFLICT (account_id, date) DO NOTHING",
+            crate::db::values_list(chunk.len(), 8)
         );
-        for (i, _) in chunk.iter().enumerate() {
-            if i > 0 {
-                sql.push_str(", ");
-            }
-            let b = i * COLS;
-            let _ = write!(
-                sql,
-                "(?{}, ?{}, ?{}, ?{}, ?{}, ?{}, ?{}, ?{})",
-                b + 1,
-                b + 2,
-                b + 3,
-                b + 4,
-                b + 5,
-                b + 6,
-                b + 7,
-                b + 8
-            );
-        }
-        sql.push_str(" ON CONFLICT (account_id, date) DO NOTHING");
         let mut query = crate::db::query(&sql);
         for snapshot in chunk {
             query = query

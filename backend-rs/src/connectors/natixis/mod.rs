@@ -608,6 +608,7 @@ fn prepare_operation(operation: Option<&Operation>) -> Result<PreparedOperation,
         operation.fund_label.as_deref(),
     )?;
     let fees = operation.fees_eur;
+    // allowed(invented-zero): most operations have no fee line; the stored fee stays empty
     let net = fees.unwrap_or(Decimal::ZERO);
     let unit_value = operation
         .unit_value

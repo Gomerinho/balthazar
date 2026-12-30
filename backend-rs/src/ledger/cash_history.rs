@@ -96,12 +96,9 @@ pub async fn store(conn: &mut DbHandle<'_>, account_id: i64, read: &CashByDay) -
     let rows: Vec<(&NaiveDate, &Decimal)> = read.iter().collect();
     // 3 binds a row: well under SQLite's 999.
     for chunk in rows.chunks(200) {
-        let values = (0..chunk.len())
-            .map(|i| format!("(?{}, ?{}, ?{})", 3 * i + 1, 3 * i + 2, 3 * i + 3))
-            .collect::<Vec<_>>()
-            .join(", ");
         let sql = format!(
-            "INSERT INTO account_cash_history (account_id, date, cash_eur) VALUES {values}"
+            "INSERT INTO account_cash_history (account_id, date, cash_eur) VALUES {}",
+            db::values_list(chunk.len(), 3)
         );
         let mut query = db::query(&sql);
         for (date, cash) in chunk {
