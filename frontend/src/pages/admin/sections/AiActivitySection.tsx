@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { FactRow, FactTable } from '@/components/shared/FactTable'
 import { useTranslation } from 'react-i18next'
-import { ClockCounterClockwise } from '@phosphor-icons/react'
+import { ClockCounterClockwiseIcon } from '@phosphor-icons/react'
 import { Badge, type BadgeVariant } from '@astryxdesign/core/Badge'
 import { Banner } from '@astryxdesign/core/Banner'
 import { Button } from '@astryxdesign/core/Button'
@@ -269,7 +269,7 @@ export function AiActivitySection() {
             <Button
               variant="secondary"
               size="sm"
-              icon={<Icon icon={ClockCounterClockwise} />}
+              icon={<Icon icon={ClockCounterClockwiseIcon} />}
               className="picsou-touch-hit"
               label={t('admin.aiActivity.view')}
               onClick={() => setOpen(true)}

@@ -1,11 +1,11 @@
 import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
-  ArrowsClockwise,
-  CaretRight,
-  ChartPieSlice,
-  List,
-  SquaresFour,
+  ArrowsClockwiseIcon,
+  CaretRightIcon,
+  ChartPieSliceIcon,
+  ListIcon,
+  SquaresFourIcon,
 } from '@phosphor-icons/react'
 import { toast } from 'sonner'
 import { Button } from '@astryxdesign/core/Button'
@@ -59,10 +59,10 @@ const WELL_SPREAD_SCORE = 75
 // The list first: it reads before it is understood, where a donut or a treemap has to be decoded.
 // `bar` stays the stored value of the list so a choice saved before it replaced the stacked bar
 // still lands on it.
-const VIEWS: { value: BreakdownView; icon: typeof List; labelKey: string }[] = [
-  { value: 'bar', icon: List, labelKey: 'analysis.diversification.views.bar' },
-  { value: 'donut', icon: ChartPieSlice, labelKey: 'analysis.diversification.views.donut' },
-  { value: 'treemap', icon: SquaresFour, labelKey: 'analysis.diversification.views.treemap' },
+const VIEWS: { value: BreakdownView; icon: typeof ListIcon; labelKey: string }[] = [
+  { value: 'bar', icon: ListIcon, labelKey: 'analysis.diversification.views.bar' },
+  { value: 'donut', icon: ChartPieSliceIcon, labelKey: 'analysis.diversification.views.donut' },
+  { value: 'treemap', icon: SquaresFourIcon, labelKey: 'analysis.diversification.views.treemap' },
 ]
 
 const VIEW_STORAGE_KEY = 'picsou.diversification.view'
@@ -103,7 +103,7 @@ function mergeOtherSlice(
     }
   }
   const contributors: DiversificationSlice['contributors'] = [...byTicker.entries()]
-    .sort((a, b) => b[1] - a[1])
+    .toSorted((a, b) => b[1] - a[1])
     .map(([ticker, val]) => ({
       ticker,
       valueEur: Math.round(val * 100) / 100,
@@ -141,7 +141,7 @@ function UnclassifiedButton({
       variant="secondary"
       size="sm"
       label={ariaLabel}
-      endContent={<Icon icon={CaretRight} />}
+      endContent={<Icon icon={CaretRightIcon} />}
       onClick={onClick}
     >
       {t('analysis.diversification.unclassifiedAmount', {
@@ -171,7 +171,7 @@ function BreakdownAxis({
   const { t, i18n } = useTranslation()
   const [selected, setSelected] = useState<string | null>(null)
   const headingId = useId()
-  const language = i18n?.resolvedLanguage ?? i18n?.language
+  const language = i18n.resolvedLanguage ?? i18n.language
   const labelNs =
     axis === 'sectors' ? 'holdings.insight.sectorNames' : 'holdings.insight.countryNames'
 
@@ -206,7 +206,7 @@ function BreakdownAxis({
 
   const rawOpenSlice = selected === null ? null : breakdown.slices.find((s) => s.label === selected)
   const openSlice =
-    rawOpenSlice != null && rawOpenSlice.label === 'other' && mergedOtherPercent !== null
+    rawOpenSlice?.label === 'other' && mergedOtherPercent !== null
       ? mergeOtherSlice(rawOpenSlice, hairlines, mergedOtherPercent)
       : rawOpenSlice
   const openItem = items.find((i) => i.key === selected)
@@ -256,7 +256,7 @@ function BreakdownAxis({
         <Text color="secondary">{t('analysis.diversification.noData')}</Text>
       ) : view === 'bar' ? (
         <ul className="flex flex-col">
-          {items.map((item, i) => {
+          {items.map((item) => {
             const isOpen = item.key !== null && selected === item.key
             const row = (
               <SliceRow
@@ -267,7 +267,7 @@ function BreakdownAxis({
               />
             )
             return (
-              <li key={`${item.label}-${i}`} className="flex flex-col">
+              <li key={item.key ?? 'remainder'} className="flex flex-col">
                 {item.key === null ? (
                   // The folded remainder has nothing behind it to open.
                   <div className="flex flex-col gap-1.5 py-2">{row}</div>
@@ -299,8 +299,8 @@ function BreakdownAxis({
             <BreakdownTreemap items={items} selected={selected} onSelect={setSelected} />
           )}
           <ul className="flex flex-wrap gap-x-1 gap-y-1">
-            {items.map((item, i) => (
-              <li key={`${item.label}-${i}`}>
+            {items.map((item) => (
+              <li key={item.key ?? 'remainder'}>
                 <button
                   type="button"
                   disabled={item.key === null}
@@ -358,7 +358,7 @@ function UnclassifiedList({
           <Button
             variant="secondary"
             size="sm"
-            icon={<Icon icon={ArrowsClockwise} />}
+            icon={<Icon icon={ArrowsClockwiseIcon} />}
             label={t('analysis.classification.refresh')}
             isLoading={refresh.isPending}
             onClick={() =>
@@ -480,7 +480,7 @@ export function DiversificationSection({ data }: { data: Diversification }) {
   const [editing, setEditing] = useState<ClassificationTarget | null>(null)
   const [dialogAxis, setDialogAxis] = useState<DiversificationAxis | null>(null)
   const [view, setView] = useState<BreakdownView>(storedView)
-  const language = i18n?.resolvedLanguage ?? i18n?.language
+  const language = i18n.resolvedLanguage ?? i18n.language
 
   function chooseView(next: BreakdownView) {
     setView(next)

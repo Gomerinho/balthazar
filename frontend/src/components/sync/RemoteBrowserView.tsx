@@ -2,13 +2,13 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import RFB from '@novnc/novnc'
 import {
-  ArrowElbowDownLeft,
-  ArrowLineRight,
-  Backspace,
-  Keyboard,
-  Numpad,
-  TextAa,
-  X,
+  ArrowElbowDownLeftIcon,
+  ArrowLineRightIcon,
+  BackspaceIcon,
+  KeyboardIcon,
+  NumpadIcon,
+  TextAaIcon,
+  XIcon,
   type Icon,
 } from '@phosphor-icons/react'
 import { useTranslation } from 'react-i18next'
@@ -66,15 +66,20 @@ interface ControlButton {
 
 const TAB_BUTTON: ControlButton = {
   id: 'tab',
-  icon: ArrowLineRight,
+  icon: ArrowLineRightIcon,
   labelKey: 'sync.remoteView.tab',
   key: KEY_TAB,
 }
 
 const CONTROL_BUTTONS: ControlButton[] = [
-  { id: 'backspace', icon: Backspace, labelKey: 'sync.remoteView.backspace', key: KEY_BACKSPACE },
+  {
+    id: 'backspace',
+    icon: BackspaceIcon,
+    labelKey: 'sync.remoteView.backspace',
+    key: KEY_BACKSPACE,
+  },
   TAB_BUTTON,
-  { id: 'enter', icon: ArrowElbowDownLeft, labelKey: 'sync.remoteView.enter', key: KEY_ENTER },
+  { id: 'enter', icon: ArrowElbowDownLeftIcon, labelKey: 'sync.remoteView.enter', key: KEY_ENTER },
 ]
 
 type Phase = 'connecting' | 'live' | 'retrying'
@@ -346,17 +351,15 @@ export function RemoteBrowserView({ processId, wsPath, digits }: RemoteBrowserVi
       }
     }
     const onTouchStart = (event: TouchEvent) => {
-      if (event.touches.length === 1) {
-        startY = event.touches[0].clientY
-      } else {
-        // A second finger: a pinch or a two-finger gesture, not a swipe.
-        startY = null
-      }
+      // With a second finger: a pinch or a two-finger gesture, not a swipe.
+      const [finger, second] = event.touches
+      startY = finger && !second ? finger.clientY : null
       swiping = false
     }
     const onTouchMove = (event: TouchEvent) => {
-      if (startY === null || event.touches.length !== 1) return
-      const dy = startY - event.touches[0].clientY
+      const [finger, second] = event.touches
+      if (startY === null || !finger || second) return
+      const dy = startY - finger.clientY
       if (!swiping && Math.abs(dy) > SWIPE_STEP_PX) {
         swiping = true
         cancelNoVncGesture(event)
@@ -364,7 +367,7 @@ export function RemoteBrowserView({ processId, wsPath, digits }: RemoteBrowserVi
       if (swiping) {
         if (Math.abs(dy) > SWIPE_STEP_PX) {
           sendWheel(dy > 0 ? WHEEL_DOWN : WHEEL_UP)
-          startY = event.touches[0].clientY
+          startY = finger.clientY
         }
         event.preventDefault()
         event.stopPropagation()
@@ -429,6 +432,7 @@ export function RemoteBrowserView({ processId, wsPath, digits }: RemoteBrowserVi
     }
     input.addEventListener('beforeinput', onBeforeInput)
     return () => input.removeEventListener('beforeinput', onBeforeInput)
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- the input exists only while the bar shows
   }, [showBar])
 
   // PC paste. noVNC would send Ctrl+V to the remote Firefox, whose clipboard is empty: the shortcut is kept
@@ -479,8 +483,9 @@ export function RemoteBrowserView({ processId, wsPath, digits }: RemoteBrowserVi
       event.preventDefault()
       const rfb = rfbRef.current
       const shortcut = (event.ctrlKey || event.metaKey) && !event.altKey
+      const named = NAMED_KEYS[event.key]
       if (!shortcut && Array.from(event.key).length === 1) typeText(rfb, event.key)
-      else if (!shortcut && event.key in NAMED_KEYS) rfb?.sendKey(NAMED_KEYS[event.key])
+      else if (!shortcut && named !== undefined) rfb?.sendKey(named)
       giveBack()
     }
     const onPaste = (event: ClipboardEvent) => {
@@ -581,7 +586,7 @@ export function RemoteBrowserView({ processId, wsPath, digits }: RemoteBrowserVi
             </Text>
             <Button
               label={t('sync.remoteView.hintDismiss')}
-              icon={<AstryxIcon icon={X} />}
+              icon={<AstryxIcon icon={XIcon} />}
               isIconOnly
               variant="ghost"
               size="lg"
@@ -654,7 +659,7 @@ export function RemoteBrowserView({ processId, wsPath, digits }: RemoteBrowserVi
               {digits && (
                 <Button
                   label={t(letters ? 'sync.remoteView.digits' : 'sync.remoteView.letters')}
-                  icon={<AstryxIcon icon={letters ? Numpad : TextAa} />}
+                  icon={<AstryxIcon icon={letters ? NumpadIcon : TextAaIcon} />}
                   isIconOnly
                   variant="secondary"
                   size="lg"
@@ -682,7 +687,7 @@ export function RemoteBrowserView({ processId, wsPath, digits }: RemoteBrowserVi
           )}
           <Button
             label={t(showBar ? 'sync.remoteView.keyboardClose' : 'sync.remoteView.keyboardOpen')}
-            icon={<AstryxIcon icon={showBar ? X : Keyboard} />}
+            icon={<AstryxIcon icon={showBar ? XIcon : KeyboardIcon} />}
             isIconOnly
             variant="primary"
             size="lg"

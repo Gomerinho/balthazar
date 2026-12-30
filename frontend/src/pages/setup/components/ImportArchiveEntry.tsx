@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@astryxdesign/core/Button'
 import { Icon } from '@astryxdesign/core/Icon'
-import { UploadSimple } from '@phosphor-icons/react'
+import { UploadSimpleIcon } from '@phosphor-icons/react'
 import { canImportArchive } from '@/features/setup/archive-import'
 import { useSetupStatus } from '@/features/setup/hooks'
 import { ImportArchiveDialog } from './ImportArchiveDialog'
@@ -31,7 +31,7 @@ export function ImportArchiveEntry() {
         <Button
           label={t('setup.archive.entry')}
           variant="ghost"
-          icon={<Icon icon={UploadSimple} />}
+          icon={<Icon icon={UploadSimpleIcon} />}
           onClick={() => setOpen(true)}
         />
       )}

@@ -5,7 +5,7 @@ import { Button } from '@astryxdesign/core/Button'
 import { Collapsible } from '@astryxdesign/core/Collapsible'
 import { Icon } from '@astryxdesign/core/Icon'
 import { Text } from '@astryxdesign/core/Text'
-import { ArrowSquareOut } from '@phosphor-icons/react'
+import { ArrowSquareOutIcon } from '@phosphor-icons/react'
 import { EnableBankingLogo } from '../../components/IntegrationLogos'
 import { SetupHeader } from '../../components/SetupHeader'
 import { EBSubstepShell } from './EBSubstepShell'
@@ -75,7 +75,7 @@ export function EBStep1Explain({ onNext }: { onNext: () => void }) {
           <Button
             label={t('setup.enablebanking.explain.needAccount')}
             variant="secondary"
-            icon={<Icon icon={ArrowSquareOut} />}
+            icon={<Icon icon={ArrowSquareOutIcon} />}
             onClick={openSignup}
             className="w-full"
           />

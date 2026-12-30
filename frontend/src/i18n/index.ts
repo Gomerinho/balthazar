@@ -28,7 +28,7 @@ const lazyLocaleBackend: BackendModule = {
     // language: Astryx then falls back to its English, never to raw keys.
     Promise.all([load(), loadAstryxCatalog(language).catch(() => {})]).then(
       ([bundle]) => callback(null, bundle.default),
-      (error: Error) => callback(error, true),
+      (error: unknown) => callback(error instanceof Error ? error : new Error(String(error)), true),
     )
   },
 }

@@ -27,31 +27,32 @@ export function projectCustomRate(
   referencePoints: readonly ProjectionPoint[],
   annualPercent: number,
 ): ProjectionPoint[] {
-  if (referencePoints.length === 0) return []
+  const [start, ...years] = referencePoints
+  if (!start) return []
 
   const monthlyRate = annualPercent === 0 ? 0 : Math.pow(1 + annualPercent / 100, 1 / 12) - 1
   const out: ProjectionPoint[] = [
     {
-      date: referencePoints[0].date,
-      valueEur: referencePoints[0].contributedEur,
-      contributedEur: referencePoints[0].contributedEur,
+      date: start.date,
+      valueEur: start.contributedEur,
+      contributedEur: start.contributedEur,
     },
   ]
 
-  let balance = referencePoints[0].contributedEur
-  for (let i = 1; i < referencePoints.length; i++) {
-    const prevContributed = referencePoints[i - 1].contributedEur
-    const currContributed = referencePoints[i].contributedEur
-    const monthlyContribution = Math.max(0, currContributed - prevContributed) / 12
+  let balance = start.contributedEur
+  let contributed = start.contributedEur
+  for (const { date, contributedEur } of years) {
+    const monthlyContribution = Math.max(0, contributedEur - contributed) / 12
+    contributed = contributedEur
 
     for (let m = 0; m < 12; m++) {
       balance = balance * (1 + monthlyRate) + monthlyContribution
     }
 
     out.push({
-      date: referencePoints[i].date,
+      date,
       valueEur: Math.round(balance * 100) / 100,
-      contributedEur: currContributed,
+      contributedEur,
     })
   }
 

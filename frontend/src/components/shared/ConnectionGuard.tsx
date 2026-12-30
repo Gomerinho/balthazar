@@ -8,7 +8,7 @@ import { useTranslation } from 'react-i18next'
 import { Button } from '@astryxdesign/core/Button'
 import { Icon } from '@astryxdesign/core/Icon'
 import { Spinner } from '@astryxdesign/core/Spinner'
-import { ArrowsClockwise } from '@phosphor-icons/react'
+import { ArrowsClockwiseIcon } from '@phosphor-icons/react'
 import { PublicCard, PublicPage } from '@/components/shared/PublicPage'
 
 let healthInFlight: Promise<boolean> | null = null
@@ -77,7 +77,7 @@ export function ConnectionGuard({ children }: { children: ReactNode }) {
           <Button
             label={t('common.retry')}
             variant="primary"
-            icon={<Icon icon={ArrowsClockwise} />}
+            icon={<Icon icon={ArrowsClockwiseIcon} />}
             onClick={checkHealth}
             className="w-full"
           />

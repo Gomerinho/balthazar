@@ -30,7 +30,7 @@ import {
 } from '@astryxdesign/core/Table'
 import { Text } from '@astryxdesign/core/Text'
 import { TextInput } from '@astryxdesign/core/TextInput'
-import { Funnel, MagnifyingGlass, Plus, Receipt } from '@phosphor-icons/react'
+import { FunnelIcon, MagnifyingGlassIcon, PlusIcon, ReceiptIcon } from '@phosphor-icons/react'
 import { toast } from 'sonner'
 import { AddTransactionModal } from '@/components/shared/AddTransactionModal'
 import { CurrencyDisplay } from '@/components/shared/CurrencyDisplay'
@@ -114,10 +114,12 @@ function useStuck(active: boolean) {
     const el = marker.current
     if (!active || !el || typeof IntersectionObserver === 'undefined') return
     const observer = new IntersectionObserver(
-      ([entry]) =>
+      ([entry]) => {
+        if (!entry) return
         setStuck(
           !entry.isIntersecting && entry.boundingClientRect.top < (entry.rootBounds?.top ?? 0),
-        ),
+        )
+      },
       { root: scrollParent(el) },
     )
     observer.observe(el)
@@ -241,16 +243,16 @@ export function OperationsTab({ leading }: { leading?: ReactNode }) {
         // starts on. 48px holds that padding, the 20px tick and the 8px every cell keeps at its end.
         transformColumns: (columns: TableColumn<Row>[]) => {
           const [ticks, ...rest] = selection.transformColumns?.(columns) ?? columns
-          return [{ ...ticks, width: pixel(48) }, ...rest]
+          return ticks ? [{ ...ticks, width: pixel(48) }, ...rest] : columns
         },
       },
     }),
     [selection],
   )
 
-  const [measure, tier] = useWidthTier<HTMLDivElement>()
+  const [measure, tier] = useWidthTier()
   // The filters measure the tab itself: the card above is not drawn until the rows have loaded.
-  const [measureTab, tabTier] = useWidthTier<HTMLDivElement>()
+  const [measureTab, tabTier] = useWidthTier()
   const [filtersOpen, setFiltersOpen] = useState(false)
   const activeFilters = (accountId != null ? 1 : 0) + (categoryId != null ? 1 : 0)
   // The bulk line sticks while ticking rows far down a long list; the phone list has no ticks.
@@ -384,7 +386,7 @@ export function OperationsTab({ leading }: { leading?: ReactNode }) {
       label={t('common.search')}
       isLabelHidden
       placeholder={t('common.search')}
-      startIcon={MagnifyingGlass}
+      startIcon={MagnifyingGlassIcon}
       value={search}
       onChange={setSearch}
       hasClear
@@ -423,8 +425,8 @@ export function OperationsTab({ leading }: { leading?: ReactNode }) {
               label={t('budget.operations.dates')}
               isLabelHidden
               value={{ start: dates.from as ISODateString, end: dates.to as ISODateString }}
-              onChange={(range) => {
-                if (range?.start && range.end) setDates({ from: range.start, to: range.end })
+              onChange={(picked) => {
+                if (picked) setDates({ from: picked.start, to: picked.end })
               }}
               weekStartsOn={resolveLocale(i18n.language).weekStartsOn}
               hasClear={false}
@@ -442,7 +444,7 @@ export function OperationsTab({ leading }: { leading?: ReactNode }) {
             <Button
               label={t('common.add')}
               variant="primary"
-              icon={<Icon icon={Plus} />}
+              icon={<Icon icon={PlusIcon} />}
               onClick={() => {
                 setAddTo(undefined)
                 setAdding(true)
@@ -465,7 +467,7 @@ export function OperationsTab({ leading }: { leading?: ReactNode }) {
                 : t('budget.operations.filters')
             }
             variant="secondary"
-            icon={<Icon icon={Funnel} />}
+            icon={<Icon icon={FunnelIcon} />}
             onClick={() => setFiltersOpen(true)}
           />
         </div>
@@ -597,9 +599,9 @@ export function OperationsTab({ leading }: { leading?: ReactNode }) {
                 className="py-8"
                 icon={
                   data.length === 0 ? (
-                    <Receipt className="size-10" />
+                    <ReceiptIcon className="size-10" />
                   ) : (
-                    <MagnifyingGlass className="size-10" />
+                    <MagnifyingGlassIcon className="size-10" />
                   )
                 }
                 title={data.length === 0 ? t('transactions.empty') : t('common.noResults')}
@@ -694,8 +696,8 @@ export function OperationsTab({ leading }: { leading?: ReactNode }) {
               />
             )
           }
-          onSubmit={async (data) => {
-            await addTx.mutateAsync(data)
+          onSubmit={async (request) => {
+            await addTx.mutateAsync(request)
           }}
           isLoading={addTx.isPending}
         />
@@ -722,8 +724,8 @@ export function OperationsTab({ leading }: { leading?: ReactNode }) {
         transaction={peerLoanTx}
         loading={createPeerLoan.isPending}
         // A refusal rejects into the dialog, which says it and stays open.
-        onSubmit={async (data) => {
-          const created = await createPeerLoan.mutateAsync(data)
+        onSubmit={async (request) => {
+          const created = await createPeerLoan.mutateAsync(request)
           toast.success(t('peerLoan.fromTransaction.created'))
           setPeerLoanTx(null)
           void navigate(`/accounts/${created.accountId}`)
@@ -738,8 +740,8 @@ export function OperationsTab({ leading }: { leading?: ReactNode }) {
         transaction={repaymentTx}
         loans={openLoans.data ?? []}
         loading={assignRepayment.isPending}
-        onSubmit={async (loanAccountId, data) => {
-          await assignRepayment.mutateAsync({ accountId: loanAccountId, data })
+        onSubmit={async (loanAccountId, request) => {
+          await assignRepayment.mutateAsync({ accountId: loanAccountId, data: request })
           toast.success(t('peerLoan.assignRepayment.created'))
           setRepaymentTx(null)
           void navigate(`/accounts/${loanAccountId}`)

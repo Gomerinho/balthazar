@@ -10,7 +10,7 @@ import { Selector } from '@astryxdesign/core/Selector'
 import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { Slider } from '@astryxdesign/core/Slider'
 import { Switch } from '@astryxdesign/core/Switch'
-import { GearSix } from '@phosphor-icons/react'
+import { GearSixIcon } from '@phosphor-icons/react'
 import { ErrorState } from '@/components/shared/ErrorState'
 import { useBudgetSettings, useUpdateBudgetSettings } from '@/features/budget/hooks'
 import { buildBackState } from '@/lib/back-navigation'
@@ -167,7 +167,7 @@ export function BudgetPreferencesCard() {
                     ? t('budget.categorize.aiSettings')
                     : t('budget.categorize.configureAi')
                 }
-                icon={<Icon icon={GearSix} />}
+                icon={<Icon icon={GearSixIcon} />}
                 variant="secondary"
                 size="sm"
                 onClick={() => navigate(settingsPath('ai'), { state: buildBackState(location) })}

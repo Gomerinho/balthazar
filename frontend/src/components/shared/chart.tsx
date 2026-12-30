@@ -58,7 +58,7 @@ function ChartContainer({
 }
 
 const ChartStyle = ({ id, config }: { id: string; config: ChartConfig }) => {
-  const colorConfig = Object.entries(config).filter(([, config]) => config.theme ?? config.color)
+  const colorConfig = Object.entries(config).filter(([, item]) => item.theme ?? item.color)
 
   if (!colorConfig.length) {
     return null
@@ -66,6 +66,7 @@ const ChartStyle = ({ id, config }: { id: string; config: ChartConfig }) => {
 
   return (
     <style
+      // oxlint-disable-next-line react/no-danger -- a <style> built from this file's own config, no member or bank text
       dangerouslySetInnerHTML={{
         __html: Object.entries(THEMES)
           .map(

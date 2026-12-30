@@ -1,7 +1,8 @@
 import { useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useMutation, useQuery } from '@tanstack/react-query'
+import { skipToken, useQuery } from '@tanstack/react-query'
 import { useInvalidatingMutation } from '@/hooks/use-invalidating-mutation'
+import { useReadOnlyMutation } from '@/hooks/use-read-only-mutation'
 import { analysisApi } from './api'
 import { useMemberProfile } from '@/features/profile/hooks'
 import { QUERY_STALE_TIMES } from '@/lib/constants'
@@ -113,8 +114,11 @@ export function useHoldingClassification(
 ) {
   return useQuery({
     queryKey: ['analysis', 'classification', accountId, ticker],
-    queryFn: () => analysisApi.holdingClassification(accountId!, ticker!),
-    enabled: enabled && accountId != null && !!ticker,
+    queryFn:
+      accountId != null && ticker
+        ? () => analysisApi.holdingClassification(accountId, ticker)
+        : skipToken,
+    enabled,
     staleTime: QUERY_STALE_TIMES.analysis,
   })
 }
@@ -144,7 +148,7 @@ export function useClassifyHolding() {
  * caller refetches when it decides enough time has passed.
  */
 export function useRefreshSecurityProfiles() {
-  return useMutation({
+  return useReadOnlyMutation({
     mutationFn: () => analysisApi.refreshSecurityProfiles(),
   })
 }
@@ -152,8 +156,9 @@ export function useRefreshSecurityProfiles() {
 export function usePriceAlias(accountId: number | null, ticker: string | null, enabled: boolean) {
   return useQuery({
     queryKey: ['analysis', 'price-alias', accountId, ticker],
-    queryFn: () => analysisApi.priceAlias(accountId!, ticker!),
-    enabled: enabled && accountId != null && !!ticker,
+    queryFn:
+      accountId != null && ticker ? () => analysisApi.priceAlias(accountId, ticker) : skipToken,
+    enabled,
     staleTime: QUERY_STALE_TIMES.analysis,
   })
 }

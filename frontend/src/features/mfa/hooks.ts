@@ -1,5 +1,6 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useInvalidatingMutation } from '@/hooks/use-invalidating-mutation'
+import { useReadOnlyMutation } from '@/hooks/use-read-only-mutation'
 import { authApi } from '@/features/auth/api'
 import { mfaApi } from './api'
 import { useAuthStore } from '@/stores/auth-store'
@@ -20,7 +21,7 @@ const MFA_KEYS = {
 export function useLoginWithRememberMe() {
   const login = useAuthStore((s) => s.login)
   const queryClient = useQueryClient()
-  return useMutation({
+  return useReadOnlyMutation({
     mutationFn: ({
       username,
       password,
@@ -49,7 +50,7 @@ export function useLoginWithRememberMe() {
 export function useVerifyMfa() {
   const login = useAuthStore((s) => s.login)
   const queryClient = useQueryClient()
-  return useMutation({
+  return useReadOnlyMutation({
     mutationFn: ({
       code,
       isRecoveryCode,
@@ -97,7 +98,7 @@ export function useChangePassword() {
 }
 
 export function useMfaEnrollInit() {
-  return useMutation({
+  return useReadOnlyMutation({
     mutationFn: ({ currentPassword }: { currentPassword: string }) =>
       mfaApi.enrollInit(currentPassword),
   })

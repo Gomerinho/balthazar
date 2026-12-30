@@ -9,7 +9,7 @@ import { Icon } from '@astryxdesign/core/Icon'
 import { Switch } from '@astryxdesign/core/Switch'
 import { Text } from '@astryxdesign/core/Text'
 import { TextInput } from '@astryxdesign/core/TextInput'
-import { ArrowClockwise, Plus, X } from '@phosphor-icons/react'
+import { ArrowClockwiseIcon, PlusIcon, XIcon } from '@phosphor-icons/react'
 import { CardHeader } from '@/components/shared/CardHeader'
 import { isPlainHttpRemote } from '@/features/accessKeys/transport'
 import type { AdminSecuritySettings } from '@/features/admin/api'
@@ -55,19 +55,19 @@ export function SecuritySection({ settings }: { settings: AdminSecuritySettings 
   }
 
   const filled = origins.filter((o) => o.trim().length > 0)
-  const normalized = filled.map(toOrigin)
-  const valid = filled.length > 0 && normalized.every((o) => o !== null)
+  const normalized = filled.flatMap((origin) => toOrigin(origin) ?? [])
+  const valid = filled.length > 0 && normalized.length === filled.length
   const fieldInvalid = (value: string) =>
     triedInvalid && value.trim().length > 0 && toOrigin(value) === null
 
-  function submit(event: React.FormEvent) {
+  function submit(event: React.SubmitEvent) {
     event.preventDefault()
     if (!valid) {
       setTriedInvalid(true)
       return
     }
     setTriedInvalid(false)
-    const payload = { allowedOrigins: [...new Set(normalized as string[])], secureCookies }
+    const payload = { allowedOrigins: [...new Set(normalized)], secureCookies }
     update.mutate(payload, {
       onSuccess: () => {
         setSaved(payload)
@@ -103,6 +103,7 @@ export function SecuritySection({ settings }: { settings: AdminSecuritySettings 
             </Text>
           </div>
           {origins.map((origin, index) => (
+            // oxlint-disable-next-line react/no-array-index-key -- an address being typed has no id, and a key made of it would drop the focus at each letter
             <div key={index} className="flex items-center gap-1">
               <div className="min-w-0 flex-1 sm:max-w-md">
                 <TextInput
@@ -127,7 +128,7 @@ export function SecuritySection({ settings }: { settings: AdminSecuritySettings 
                   variant="ghost"
                   size="sm"
                   isIconOnly
-                  icon={<Icon icon={X} />}
+                  icon={<Icon icon={XIcon} />}
                   className="picsou-touch-hit"
                   label={t('admin.security.originRemove', { index: index + 1 })}
                   onClick={() => setOrigins((prev) => prev.filter((_, i) => i !== index))}
@@ -145,7 +146,7 @@ export function SecuritySection({ settings }: { settings: AdminSecuritySettings 
               type="button"
               variant="secondary"
               size="sm"
-              icon={<Icon icon={Plus} />}
+              icon={<Icon icon={PlusIcon} />}
               className="picsou-touch-hit"
               label={t('admin.security.originAdd')}
               onClick={() => setOrigins((prev) => [...prev, ''])}
@@ -190,7 +191,7 @@ export function SecuritySection({ settings }: { settings: AdminSecuritySettings 
               type="button"
               variant="secondary"
               size="sm"
-              icon={<Icon icon={ArrowClockwise} />}
+              icon={<Icon icon={ArrowClockwiseIcon} />}
               className="picsou-touch-hit"
               label={t('admin.security.reloadFromEnv')}
               isLoading={reloadCors.isPending}

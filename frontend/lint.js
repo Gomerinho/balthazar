@@ -66,6 +66,14 @@ const isT = (callee) =>
       callee.object.name === 'i18n' &&
       callee.property.name === 't'
 
+const attributeOf = (element, name) =>
+  element.attributes.find((a) => a.type === 'JSXAttribute' && nameOf(a) === name)
+
+/** `a?.b` is an expression of its own around the member it reads. */
+const unchained = (node) => (node?.type === 'ChainExpression' ? node.expression : node)
+
+const isScreen = (context) => /src\/(?:pages|components)\//.test(context.filename)
+
 const nameOf = (attribute) =>
   attribute.name.type === 'JSXNamespacedName'
     ? `${attribute.name.namespace.name}:${attribute.name.name.name}`
@@ -117,18 +125,27 @@ export default {
       },
     })),
 
-    'known-key': rule((context) => ({
-      CallExpression(node) {
-        const key = node.arguments[0]
-        if (!isT(node.callee) || key?.type !== 'Literal' || typeof key.value !== 'string') return
-        if (!translationKeys().has(key.value)) {
-          context.report({
-            node: key,
-            message: `No text has the key "${key.value}": add it to fr.json and en.json.`,
-          })
+    'known-key': rule((context) => {
+      const check = (key) => {
+        if (key?.type === 'ConditionalExpression') {
+          check(key.consequent)
+          check(key.alternate)
+        } else if (key?.type === 'Literal' && typeof key.value === 'string') {
+          if (translationKeys().has(key.value)) return
+          const message = `No text has the key "${key.value}": add it to fr.json and en.json.`
+          context.report({ node: key, message })
+        } else if (key?.type === 'TemplateLiteral') {
+          const parts = key.quasis.map((part) => part.value.cooked.replaceAll('.', '\\.'))
+          const pattern = new RegExp(`^${parts.join('.+')}$`)
+          if ([...translationKeys()].some((known) => pattern.test(known))) return
+          const message = 'No text has a key of this shape: add it to fr.json and en.json.'
+          context.report({ node: key, message })
         }
-      },
-    })),
+      }
+      return {
+        CallExpression: (node) => isT(node.callee) && check(node.arguments[0]),
+      }
+    }),
 
     'masked-amount': rule((context) => ({
       'NewExpression, CallExpression'(node) {
@@ -163,6 +180,96 @@ export default {
             node,
             message: 'Curves carry no dots at rest: dot={false}, and activeDot for the hover.',
           })
+        }
+      },
+    })),
+
+    // A failed read passed for "off" or "none": two-factor showed as disabled, no active session.
+    'query-error': rule((context) => ({
+      VariableDeclarator({ id, init }) {
+        if (id.type !== 'ObjectPattern' || init?.type !== 'CallExpression') return
+        if (!/^use[A-Z]/.test(init.callee.name ?? '')) return
+        if (id.properties.some((p) => p.type === 'RestElement')) return
+        const read = id.properties.map((p) => p.key.name ?? '')
+        const waits = read.some((name) => ['isLoading', 'isPending'].includes(name))
+        if (read.includes('data') && waits && !read.some((name) => /error/i.test(name))) {
+          const message =
+            'A failed read must not pass for an empty answer: take isError too, and show <ErrorState message onRetry>.'
+          context.report({ node: id, message })
+        }
+      },
+    })),
+
+    // A balance in dollars showed as euros in the Finary import.
+    'native-currency': rule((context) => ({
+      JSXOpeningElement(node) {
+        if (node.name.name !== 'CurrencyDisplay' || attributeOf(node, 'currency')) return
+        if (node.attributes.some((a) => a.type === 'JSXSpreadAttribute')) return
+        const value = unchained(attributeOf(node, 'value')?.value?.expression)
+        if (
+          value?.type === 'MemberExpression' &&
+          ['currentBalance', 'amount', 'nativeBalance'].includes(value.property.name)
+        ) {
+          const message =
+            'This amount is in its own currency: pass currency={...}, or show the converted value (currentBalanceEur).'
+          context.report({ node, message })
+        }
+      },
+    })),
+
+    // Before two in the morning in Paris, the UTC date is still the day before.
+    'local-date': rule((context) => ({
+      CallExpression(node) {
+        const { callee } = node
+        if (callee.type !== 'MemberExpression') return
+        const method = callee.property.name
+        const from = callee.object.type === 'CallExpression' ? callee.object.callee : null
+        const cutsDay =
+          (['slice', 'substring'].includes(method) && node.arguments[1]?.value === 10) ||
+          (method === 'split' && node.arguments[0]?.value === 'T')
+        if (cutsDay && from?.type === 'MemberExpression' && from.property.name === 'toISOString') {
+          const message = "It is the UTC day, not the member's: toLocalIsoDate() of lib/utils.ts."
+          context.report({ node, message })
+        }
+        if (/^toLocale(?:Date|Time)String$/.test(method) && isScreen(context)) {
+          const message =
+            "It ignores the member's date format: formatDate of lib/utils.ts, or getCachedDateTimeFormat for a month or a time alone."
+          context.report({ node, message })
+        }
+      },
+    })),
+
+    // Astryx's touch hit areas stayed on the window: 47,000 leaked DOM nodes.
+    'link-ref': rule((context) => {
+      const links = new Set()
+      return {
+        ImportDeclaration(node) {
+          if (node.source.value !== 'react-router') return
+          for (const { imported, local } of node.specifiers) {
+            if (['Link', 'NavLink'].includes(imported?.name)) links.add(local.name)
+          }
+        },
+        JSXOpeningElement(node) {
+          const ref = links.has(node.name.name) && attributeOf(node, 'ref')
+          if (ref) {
+            const message =
+              "React Router's links drop the cleanup a ref returns, which leaks the whole screen: attach the ref in an effect."
+            context.report({ node: ref, message })
+          }
+        },
+      }
+    }),
+
+    'disable-reason': rule((context) => ({
+      Program() {
+        for (const comment of context.sourceCode.getAllComments()) {
+          const text = comment.value.trim()
+          if (!/^(?:oxlint|eslint)-disable/.test(text)) continue
+          if (!/^\w+-disable(?:-next-line|-line)? [\w@/-]+(?:, [\w@/-]+)* -- \S/.test(text)) {
+            const message =
+              'Name the rule and say why: oxlint-disable-next-line <rule> -- <reason>.'
+            context.report({ node: comment, message })
+          }
         }
       },
     })),

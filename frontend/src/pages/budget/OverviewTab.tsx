@@ -7,7 +7,7 @@ import { List, ListItem } from '@astryxdesign/core/List'
 import { ProgressBar } from '@astryxdesign/core/ProgressBar'
 import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { Text } from '@astryxdesign/core/Text'
-import { Tag } from '@phosphor-icons/react'
+import { TagIcon } from '@phosphor-icons/react'
 import { CardLink, CardTitleRow } from '@/components/shared/CardTitleRow'
 import { CurrencyDisplay } from '@/components/shared/CurrencyDisplay'
 import { FactRow, FactTable } from '@/components/shared/FactTable'
@@ -133,7 +133,7 @@ function EnvelopesCard() {
   const money = useMoney()
   const budgetsQ = useBudgets()
   const budgets = budgetsQ.data
-  const top = [...(budgets ?? [])].sort((a, b) => b.percent - a.percent).slice(0, TOP_ENVELOPES)
+  const top = (budgets ?? []).toSorted((a, b) => b.percent - a.percent).slice(0, TOP_ENVELOPES)
   const spent = (budgets ?? []).reduce((sum, b) => sum + b.spent, 0)
   const limit = (budgets ?? []).reduce((sum, b) => sum + b.monthlyLimit, 0)
 
@@ -283,7 +283,7 @@ function ToReviewNudge() {
       <List density="compact">
         <ListItem
           href={TO_REVIEW_PATH}
-          startContent={<Icon icon={Tag} />}
+          startContent={<Icon icon={TagIcon} />}
           label={<Text weight="medium">{t('budget.overview.toCategorize', { count })}</Text>}
           endContent={<Icon icon="chevronRight" color="secondary" />}
         />

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { remoteViewport } from '@/components/sync/remote-browser-viewport'
@@ -37,24 +37,23 @@ export function useRevolutDiscovery({ onStart, onFinished }: RevolutDiscoveryOpt
   // Detect the running → done transition (mirrors CategorizeTab's AI-job pattern) to stop
   // polling and surface a discovery error.
   const prevRunningRef = useRef<boolean | undefined>(undefined)
-  useEffect(() => {
-    const running = progress.data?.running
-    if (prevRunningRef.current === true && running === false) {
-      setIsSyncing(false)
-      if (progress.data?.error) {
-        // Reacting to the running → done transition detected above, not deriving render state.
-        setErrorMsg(revolutErrorLabel(t, progress.data), progress.data.errorCode ?? null)
-      } else {
-        onFinished(progress.data)
-      }
+  const running = progress.data?.running
+  const finish = useEffectEvent(() => {
+    setIsSyncing(false)
+    if (progress.data?.error) {
+      // Reacting to the running → done transition detected below, not deriving render state.
+      setErrorMsg(revolutErrorLabel(t, progress.data), progress.data.errorCode ?? null)
+    } else {
+      onFinished(progress.data)
     }
+  })
+  useEffect(() => {
+    if (prevRunningRef.current === true && running === false) finish()
     if (running !== undefined) {
       prevRunningRef.current = running
     }
-    // progress.data/onFinished/t are read through the running dep on purpose
-    // (see CategorizeTab) — callers hand in a fresh closure every render.
-    // oxlint-disable-next-line react/exhaustive-deps -- the running dep is the trigger; the rest is read on purpose
-  }, [progress.data?.running, isSyncing])
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- a job attached again (isSyncing) must be compared again, even when its answer reads the same
+  }, [running, isSyncing])
 
   /** Attaches to a discovery job already started by the backend (after the remote-browser sign-in). */
   function attachDiscovery() {
@@ -95,6 +94,7 @@ function webviewErrorForCode(t: (key: string) => string, errorCode?: string): st
       return t('sync.revolut.errors.humanVerificationRequired')
     case 'UPSTREAM_UNAVAILABLE':
       return t('sync.revolut.errors.serverError')
+    case undefined:
     default:
       return null
   }
@@ -122,6 +122,8 @@ export function useRevolutWebview({ onStart, onSyncing, onError }: RevolutWebvie
   const [remoteView, setRemoteView] = useState(false)
   const startingRef = useRef(false)
 
+  const syncing = useEffectEvent(onSyncing)
+  const fail = useEffectEvent(onError)
   useEffect(() => {
     if (!processId) return
     if (webviewState !== 'WAITING' && webviewState !== 'FETCHING') return
@@ -144,29 +146,29 @@ export function useRevolutWebview({ onStart, onSyncing, onError }: RevolutWebvie
             setProcessId(null)
             setWebviewState('IDLE')
             void queryClient.invalidateQueries({ queryKey: syncKeys.revolut() })
-            onSyncing()
+            syncing()
           } else if (res.status === 'CANCELLED') {
             cancelled = true
             clearInterval(timer)
             setProcessId(null)
             setWebviewState('IDLE')
-          } else if (res.status === 'FAILED') {
+          } else {
             cancelled = true
             clearInterval(timer)
             setProcessId(null)
             setWebviewState('IDLE')
             void queryClient.invalidateQueries({ queryKey: syncKeys.revolut() })
-            onError(webviewErrorMessage(t, res.errorCode), res.errorCode ?? null)
+            fail(webviewErrorMessage(t, res.errorCode), res.errorCode ?? null)
           }
         })
-        .catch((err) => {
+        .catch((err: unknown) => {
           if (cancelled) return
           cancelled = true
           clearInterval(timer)
           setProcessId(null)
           setWebviewState('IDLE')
           void queryClient.invalidateQueries({ queryKey: syncKeys.revolut() })
-          onError(formatWebviewError(t, err), extractTypedErrorCode(err))
+          fail(formatWebviewError(t, err), extractTypedErrorCode(err))
         })
         .finally(() => {
           inFlight = false
@@ -176,7 +178,6 @@ export function useRevolutWebview({ onStart, onSyncing, onError }: RevolutWebvie
       cancelled = true
       clearInterval(timer)
     }
-    // oxlint-disable-next-line react/exhaustive-deps -- onSyncing / onError are caller closures invoked once on terminal transition
   }, [processId, webviewState, queryClient, t])
 
   async function startWebview() {

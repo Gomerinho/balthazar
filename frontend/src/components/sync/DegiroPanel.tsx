@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { User } from '@phosphor-icons/react'
+import { UserIcon } from '@phosphor-icons/react'
 import { useTranslation } from 'react-i18next'
 import { Text } from '@astryxdesign/core/Text'
 import {
@@ -206,7 +206,7 @@ export function DegiroPanel({ onConnected }: DegiroPanelProps = {}) {
           <ConnectorField
             id="degiro-panel-username"
             kind="login"
-            icon={User}
+            icon={UserIcon}
             label={t('sync.degiro.username')}
             value={username}
             onChange={setUsername}

@@ -27,7 +27,7 @@ const SLICE_PALETTE = [
  * and read as the largest. Past the tenth, every slice takes the palest step.
  */
 export function sliceColor(index: number): string {
-  return SLICE_PALETTE[Math.min(Math.max(index, 0), SLICE_PALETTE.length - 1)]
+  return SLICE_PALETTE[Math.max(index, 0)] ?? 'var(--slice-10)'
 }
 
 /** The ink for a label drawn on the slice at `index`: white or navy, whichever keeps 4.5:1. */

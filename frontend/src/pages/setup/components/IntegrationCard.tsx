@@ -1,7 +1,7 @@
 import type { ComponentType } from 'react'
 import { SelectableCard } from '@astryxdesign/core/SelectableCard'
 import { Text } from '@astryxdesign/core/Text'
-import { CheckCircle, Circle } from '@phosphor-icons/react'
+import { CheckCircleIcon, CircleIcon } from '@phosphor-icons/react'
 
 interface IntegrationCardProps {
   icon: ComponentType<{ className?: string }>
@@ -23,7 +23,7 @@ export function IntegrationCard({
   checked,
   onToggle,
 }: IntegrationCardProps) {
-  const Mark = checked ? CheckCircle : Circle
+  const Mark = checked ? CheckCircleIcon : CircleIcon
   return (
     <SelectableCard
       label={title}

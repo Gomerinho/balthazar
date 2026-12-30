@@ -96,7 +96,7 @@ function normaliseLogin(body: LoginResponseBody): LoginOutcome {
     // The non-MFA branch ALWAYS comes back with these populated; the optional
     // typing on the body is purely to share the response shape with the
     // mfa-required branch above.
-    role: (body.role as 'ADMIN' | 'MEMBER') ?? 'MEMBER',
+    role: (body.role as 'ADMIN' | 'MEMBER' | undefined) ?? 'MEMBER',
     memberId: body.memberId ?? 0,
     displayName: body.displayName ?? body.username,
   }

@@ -24,7 +24,7 @@ export interface AccountListGroup {
  * here has to apply the share itself, or a house held at 50 % counts twice its weight.
  */
 function memberBalance(account: Account): number {
-  const share = account.sharePercent != null ? Number(account.sharePercent) / 100 : 1
+  const share = account.sharePercent != null ? account.sharePercent / 100 : 1
   return account.currentBalanceEur * share
 }
 
@@ -76,9 +76,11 @@ export function moveInGroup(
   for (const entries of next) {
     const index = entries.findIndex((e) => e.account.id === accountId)
     if (index < 0) continue
-    const target = index + step
-    if (target < 0 || target >= entries.length) return null
-    ;[entries[index], entries[target]] = [entries[target], entries[index]]
+    const moved = entries[index]
+    const neighbour = entries[index + step]
+    if (!moved || !neighbour) return null
+    entries[index] = neighbour
+    entries[index + step] = moved
     return next.flat().map((e) => e.account.id)
   }
   return null

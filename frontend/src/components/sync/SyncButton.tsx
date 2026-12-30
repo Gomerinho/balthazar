@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next'
 import { Button } from '@astryxdesign/core/Button'
 import { Icon } from '@astryxdesign/core/Icon'
 import { IconButton } from '@astryxdesign/core/IconButton'
-import { ArrowsClockwise } from '@phosphor-icons/react'
+import { ArrowsClockwiseIcon } from '@phosphor-icons/react'
 import { useSyncDialogStore } from '@/stores/sync-dialog-store'
 import type { Account } from '@/types/api'
 
@@ -10,7 +10,7 @@ function SyncGlyph() {
   const isSyncing = useSyncDialogStore((s) => s.isSyncing)
   return (
     <span className={isSyncing ? 'flex motion-safe:animate-spin' : 'flex'}>
-      <Icon icon={ArrowsClockwise} />
+      <Icon icon={ArrowsClockwiseIcon} />
     </span>
   )
 }

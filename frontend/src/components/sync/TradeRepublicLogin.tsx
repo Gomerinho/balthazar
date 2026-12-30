@@ -4,7 +4,7 @@ import { Button } from '@astryxdesign/core/Button'
 import { Icon } from '@astryxdesign/core/Icon'
 import { Text } from '@astryxdesign/core/Text'
 import { ConnectorField, ConnectorSubmit } from './ConnectorControls'
-import { DeviceMobile } from '@phosphor-icons/react'
+import { DeviceMobileIcon } from '@phosphor-icons/react'
 import {
   useInitiateTrAuth,
   useCompleteTrAuth,
@@ -125,7 +125,7 @@ export function TradeRepublicLogin({
     setAuthState('AWAITING_TAN')
   }
 
-  function handleInitiate(e: React.FormEvent) {
+  function handleInitiate(e: React.SubmitEvent) {
     e.preventDefault()
     if (pin.length === 0) return
     const callbacks = {
@@ -148,7 +148,7 @@ export function TradeRepublicLogin({
     else initiateMutation.mutate({ phoneNumber: phone, pin }, callbacks)
   }
 
-  function handleTan(e: React.FormEvent) {
+  function handleTan(e: React.SubmitEvent) {
     e.preventDefault()
     if (!processId || tan.length !== codeLength) return
     completeLogin(processId, { code: tan })
@@ -164,7 +164,7 @@ export function TradeRepublicLogin({
   const phoneField = reconnecting ? (
     <div className="flex flex-col gap-1">
       <span className="flex items-center gap-1.5">
-        <Icon icon={DeviceMobile} size="sm" color="secondary" />
+        <Icon icon={DeviceMobileIcon} size="sm" color="secondary" />
         <Text type="supporting" color="secondary">
           {t('sync.tr.reconnectPhone')}
         </Text>

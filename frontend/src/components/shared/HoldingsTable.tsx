@@ -13,7 +13,7 @@ import {
   type TablePlugin,
 } from '@astryxdesign/core/Table'
 import { Text } from '@astryxdesign/core/Text'
-import { PencilSimple, Tag, Trash } from '@phosphor-icons/react'
+import { PencilSimpleIcon, TagIcon, TrashIcon } from '@phosphor-icons/react'
 import { useMoney } from '@/hooks/use-money'
 import { useWidthTier } from '@/hooks/use-width-tier'
 import type { HoldingResponse } from '@/types/api'
@@ -94,7 +94,7 @@ export function HoldingsTable({
 }: HoldingsTableProps) {
   const money = useMoney()
   const { t } = useTranslation()
-  const [measure, tier] = useWidthTier<HTMLDivElement>()
+  const [measure, tier] = useWidthTier()
   // The biggest line first is what the reader is nearly always after; the account detail page
   // remounts this table per account, which is what puts the sort back here.
   const { rows, sort, toggle } = useTableSort(holdings, HOLDING_COLUMNS, {
@@ -133,7 +133,7 @@ export function HoldingsTable({
     [ariaSort, onSelect],
   )
 
-  const hasActions = Boolean(onEdit || onClassify || onDelete)
+  const hasActions = [onEdit, onClassify, onDelete].some(Boolean)
   const wide = tier === 'wide'
   const narrow = tier === 'narrow'
 
@@ -151,13 +151,19 @@ export function HoldingsTable({
   const actionsFor = (h: HoldingResponse): DropdownMenuOption[] => [
     // Its cost comes from what the wallet received: the next sync would write over an edit.
     ...(onEdit && !h.costFromReceipts
-      ? [{ label: t('common.edit'), icon: <Icon icon={PencilSimple} />, onClick: () => onEdit(h) }]
+      ? [
+          {
+            label: t('common.edit'),
+            icon: <Icon icon={PencilSimpleIcon} />,
+            onClick: () => onEdit(h),
+          },
+        ]
       : []),
     ...(onClassify
       ? [
           {
             label: t('analysis.classification.action'),
-            icon: <Icon icon={Tag} />,
+            icon: <Icon icon={TagIcon} />,
             onClick: () => onClassify(h),
           },
         ]
@@ -169,7 +175,7 @@ export function HoldingsTable({
       ? [
           {
             label: t('common.delete'),
-            icon: <Icon icon={Trash} />,
+            icon: <Icon icon={TrashIcon} />,
             variant: 'destructive' as const,
             onClick: () => onDelete(h),
           },

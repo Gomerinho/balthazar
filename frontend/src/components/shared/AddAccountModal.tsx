@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { Step, Stepper } from '@astryxdesign/core/Stepper'
 import { TextInput } from '@astryxdesign/core/TextInput'
-import { MagnifyingGlass } from '@phosphor-icons/react'
+import { MagnifyingGlassIcon } from '@phosphor-icons/react'
 import { Dialog } from '@astryxdesign/core/Dialog'
 import { DialogLayout } from '@/components/shared/DialogForm'
 import {
@@ -337,7 +337,7 @@ function AddAccountSteps({
             label={t('addAccount.searchPlaceholder')}
             isLabelHidden
             placeholder={t('addAccount.searchPlaceholder')}
-            startIcon={MagnifyingGlass}
+            startIcon={MagnifyingGlassIcon}
             hasAutoFocus={!coarsePointer}
             value={query}
             onChange={onQuery}

@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { Icon } from '@astryxdesign/core/Icon'
 import { ToggleButton } from '@astryxdesign/core/ToggleButton'
-import { Snowflake } from '@phosphor-icons/react'
+import { SnowflakeIcon } from '@phosphor-icons/react'
 import { useAppStore } from '@/stores/app-store'
 
 /**
@@ -16,7 +16,7 @@ export function SnowfallToggle() {
     <ToggleButton
       label={t('christmas.snowfall')}
       tooltip={t(snowing ? 'christmas.stopSnow' : 'christmas.startSnow')}
-      icon={<Icon icon={Snowflake} />}
+      icon={<Icon icon={SnowflakeIcon} />}
       isIconOnly
       isPressed={snowing}
       onPressedChange={(pressed) => setChristmasMode(pressed ? 'snowing' : 'still')}

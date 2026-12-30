@@ -6,7 +6,7 @@ import { Icon } from '@astryxdesign/core/Icon'
 import { IconButton } from '@astryxdesign/core/IconButton'
 import { List } from '@astryxdesign/core/List'
 import { Text } from '@astryxdesign/core/Text'
-import { CaretDown, CaretUp, Eye, EyeSlash } from '@phosphor-icons/react'
+import { CaretDownIcon, CaretUpIcon, EyeIcon, EyeSlashIcon } from '@phosphor-icons/react'
 import { useMoney } from '@/hooks/use-money'
 import { cn } from '@/lib/utils'
 import { assetGroupLabelKey } from '@/features/accounts/asset-groups'
@@ -131,7 +131,7 @@ function AccountRowWithControls({
         <span className="flex items-center gap-1">
           <IconButton
             label={t('accounts.moveUp')}
-            icon={<Icon icon={CaretUp} />}
+            icon={<Icon icon={CaretUpIcon} />}
             variant="ghost"
             size="sm"
             isDisabled={isFirst || arrange.isPending}
@@ -139,7 +139,7 @@ function AccountRowWithControls({
           />
           <IconButton
             label={t('accounts.moveDown')}
-            icon={<Icon icon={CaretDown} />}
+            icon={<Icon icon={CaretDownIcon} />}
             variant="ghost"
             size="sm"
             isDisabled={isLast || arrange.isPending}
@@ -147,7 +147,7 @@ function AccountRowWithControls({
           />
           <IconButton
             label={t(collapsed ? 'accounts.expandAccount' : 'accounts.collapseAccount')}
-            icon={<Icon icon={collapsed ? EyeSlash : Eye} />}
+            icon={<Icon icon={collapsed ? EyeSlashIcon : EyeIcon} />}
             variant="ghost"
             size="sm"
             aria-pressed={collapsed}

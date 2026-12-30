@@ -38,10 +38,10 @@ export function categoryTree(pool: readonly Category[], kind: CategoryKind): Cat
   const ids = new Set(ofKind.map((c) => c.id))
   return ofKind
     .filter((c) => c.parentId == null || !ids.has(c.parentId))
-    .sort(bySort)
+    .toSorted(bySort)
     .map((category) => ({
       category,
-      children: ofKind.filter((c) => c.parentId === category.id).sort(bySort),
+      children: ofKind.filter((c) => c.parentId === category.id).toSorted(bySort),
     }))
 }
 
@@ -78,7 +78,7 @@ export function parentOptions(
 ): SelectorOptionData[] {
   const roots = (categories ?? [])
     .filter((c) => c.parentId == null && c.kind === kind && !c.archived && c.id !== editingId)
-    .sort(bySort)
+    .toSorted(bySort)
   return [
     { value: NO_PARENT, label: t('budget.category.parentNone') },
     ...roots.map((c) => ({ value: String(c.id), label: c.name })),

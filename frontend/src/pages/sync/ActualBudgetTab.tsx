@@ -11,7 +11,7 @@ import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/Segme
 import { Selector } from '@astryxdesign/core/Selector'
 import { Text } from '@astryxdesign/core/Text'
 import { TextInput } from '@astryxdesign/core/TextInput'
-import { ArrowLeft, FileText } from '@phosphor-icons/react'
+import { ArrowLeftIcon, FileTextIcon } from '@phosphor-icons/react'
 import { useMoney } from '@/hooks/use-money'
 import {
   ACCOUNT_COLORS,
@@ -324,7 +324,7 @@ export function ActualBudgetTab() {
           {file && (
             <span className="flex min-w-0 items-center gap-2">
               <span aria-hidden className="flex shrink-0 text-muted-foreground">
-                <Icon icon={FileText} size="sm" />
+                <Icon icon={FileTextIcon} size="sm" />
               </span>
               <Text maxLines={1}>{file.name}</Text>
             </span>
@@ -384,6 +384,8 @@ export function ActualBudgetTab() {
             <ul className="flex flex-col divide-y divide-border">
               {preview.accounts.map((account, index) => {
                 const mapping = accountMappings[index]
+                if (!mapping) return null
+                const { newAccount } = mapping
                 const compatible = compatibleAccounts(preview, account, currency)
                 const actionId = `actual-action-${index}`
                 return (
@@ -470,16 +472,16 @@ export function ActualBudgetTab() {
                       />
                     )}
 
-                    {mapping.action === 'CREATE_NEW' && mapping.newAccount && (
+                    {mapping.action === 'CREATE_NEW' && newAccount && (
                       <div className="grid gap-3 sm:grid-cols-2">
                         <TextInput
                           {...NAME_LIMIT}
                           id={`actual-account-name-${index}`}
                           label={t('sync.actual.accountName')}
-                          value={mapping.newAccount.name ?? ''}
+                          value={newAccount.name ?? ''}
                           onChange={(value) =>
                             updateAccount(index, {
-                              newAccount: { ...mapping.newAccount!, name: value },
+                              newAccount: { ...newAccount, name: value },
                             })
                           }
                         />
@@ -490,10 +492,10 @@ export function ActualBudgetTab() {
                             value: type.value,
                             label: t(type.labelKey),
                           }))}
-                          value={mapping.newAccount.type ?? undefined}
+                          value={newAccount.type ?? undefined}
                           onChange={(value) =>
                             updateAccount(index, {
-                              newAccount: { ...mapping.newAccount!, type: value as AccountType },
+                              newAccount: { ...newAccount, type: value as AccountType },
                             })
                           }
                           presentation="adaptive"
@@ -515,6 +517,7 @@ export function ActualBudgetTab() {
             <ul className="flex flex-col divide-y divide-border">
               {preview.categories.map((category, index) => {
                 const mapping = categoryMappings[index]
+                if (!mapping) return null
                 const kind = category.income ? 'INCOME' : 'EXPENSE'
                 return (
                   <li
@@ -652,7 +655,7 @@ export function ActualBudgetTab() {
           <div className="flex justify-between gap-2">
             <Button
               label={t('sync.actual.restart')}
-              icon={<Icon icon={ArrowLeft} />}
+              icon={<Icon icon={ArrowLeftIcon} />}
               variant="secondary"
               isDisabled={busy}
               onClick={reset}

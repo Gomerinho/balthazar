@@ -7,7 +7,7 @@ import { FileInput } from '@astryxdesign/core/FileInput'
 import { Icon } from '@astryxdesign/core/Icon'
 import { Text } from '@astryxdesign/core/Text'
 import { TextArea } from '@astryxdesign/core/TextArea'
-import { Key } from '@phosphor-icons/react'
+import { KeyIcon } from '@phosphor-icons/react'
 import { EnableBankingPublicKey } from '@/components/shared/EnableBankingPublicKey'
 import { formatApiError } from '@/lib/errors'
 import { useSetupFlowStore } from '@/stores/setup-flow-store'
@@ -174,7 +174,7 @@ export function EBStep3Keypair({ onNext, onBack }: Props) {
                 label={t('admin.enableBanking.key.generate')}
                 variant="secondary"
                 size="sm"
-                icon={<Icon icon={Key} />}
+                icon={<Icon icon={KeyIcon} />}
                 isLoading={generate.isPending}
                 onClick={makeKey}
               />

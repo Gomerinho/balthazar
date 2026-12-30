@@ -18,9 +18,8 @@ export function isLostRequest(value: unknown) {
 
 /** Whole seconds of a `Retry-After` header, from a plain object or AxiosHeaders. */
 function retryAfterSeconds(error: unknown): number | null {
-  const headers = (error as { response?: { headers?: unknown } })?.response?.headers as
-    | { get?: (name: string) => unknown; [key: string]: unknown }
-    | undefined
+  const headers = (error as { response?: { headers?: unknown } } | null | undefined)?.response
+    ?.headers as { get?: (name: string) => unknown; [key: string]: unknown } | undefined
   if (!headers) return null
   const raw =
     typeof headers.get === 'function'
@@ -160,7 +159,7 @@ export function useSidecarErrors(prefix: string, status: StatusQuery) {
   // translation for this provider, for example after a server upgrade.
   const t = useCallback(
     (key: string, options?: { minutes: number }) => {
-      if (i18n && !i18n.exists(key)) return translate(`${prefix}.errors.serverError`)
+      if (!i18n.exists(key)) return translate(`${prefix}.errors.serverError`)
       return options ? translate(key, options) : translate(key)
     },
     [i18n, prefix, translate],

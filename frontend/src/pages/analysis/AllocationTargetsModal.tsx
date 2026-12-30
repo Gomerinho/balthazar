@@ -109,7 +109,7 @@ function TargetsForm({
   const euros = (value: number) => money.amount(value, undefined, { maximumFractionDigits: 0 })
 
   const hasSavedExpenses = targets.monthlyEssentialExpenses != null
-  const estimatePending = Boolean(estimate.isPending || estimate.isLoading)
+  const estimatePending = estimate.isPending || estimate.isLoading
   const estimatedExpenses = useMemo(() => {
     const raw = estimate.data?.estimate
     if (raw == null || !Number.isFinite(raw)) return null
@@ -143,13 +143,7 @@ function TargetsForm({
   const [expensesDraft, setExpensesDraft] = useState<string | null>(null)
   const prefilled = !hasSavedExpenses && expensesDraft === null && suggestion !== null
   const expenses =
-    expensesDraft !== null
-      ? expensesDraft
-      : hasSavedExpenses
-        ? String(targets.monthlyEssentialExpenses)
-        : suggestion !== null
-          ? String(suggestion.amount)
-          : ''
+    expensesDraft ?? String(targets.monthlyEssentialExpenses ?? suggestion?.amount ?? '')
   const [months, setMonths] = useState(() => String(targets.safetyNetMonths))
   const [shares, setShares] = useState<Record<TargetTier, string>>(() => ({
     REAL_ESTATE: String(targets.realEstatePct),
@@ -183,7 +177,9 @@ function TargetsForm({
     // Save stays pressable: every field already says under it what is wrong, and the total
     // what is missing, so a press that cannot save does nothing more.
     if (parsedMonths === null || !balanced || !expensesValid) return
-    const [realEstatePct, equityPct, cryptoPct, alternativePct] = parsedShares as number[]
+    const [realEstatePct, equityPct, cryptoPct, alternativePct] = parsedShares
+    if (realEstatePct == null || equityPct == null || cryptoPct == null || alternativePct == null)
+      return
     onSubmit({
       monthlyEssentialExpenses: parsedExpenses,
       safetyNetMonths: parsedMonths,
@@ -221,14 +217,14 @@ function TargetsForm({
             }
             width="100%"
           />
-          {prefilled && suggestion !== null && (
+          {prefilled && (
             <Text type="supporting" color="secondary">
               {suggestion.source === 'estimate'
                 ? t('analysis.targets.estimatePrefillHint', { count: suggestion.monthsObserved })
                 : t('analysis.targets.recurringPrefillHint')}
             </Text>
           )}
-          {showSuggestion && suggestion !== null && (
+          {showSuggestion && (
             <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
               <Text type="supporting" color="secondary">
                 {suggestion.source === 'estimate' ? (
@@ -346,7 +342,7 @@ export function AllocationTargetsModal({
   // passed to mutate(). Owning the mutation here keeps a listener alive to close the dialog.
   const save = useSaveAllocationTargets()
   const close = () => {
-    save.reset?.()
+    save.reset()
     onOpenChange(false)
   }
 

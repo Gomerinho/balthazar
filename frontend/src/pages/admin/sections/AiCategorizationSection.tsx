@@ -12,7 +12,7 @@ import { NumberInput } from '@astryxdesign/core/NumberInput'
 import { Selector } from '@astryxdesign/core/Selector'
 import { Text } from '@astryxdesign/core/Text'
 import { TextInput } from '@astryxdesign/core/TextInput'
-import { PencilSimple, Plus, Trash } from '@phosphor-icons/react'
+import { PencilSimpleIcon, PlusIcon, TrashIcon } from '@phosphor-icons/react'
 import { CardHeader } from '@/components/shared/CardHeader'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { DialogForm } from '@/components/shared/DialogForm'
@@ -179,7 +179,7 @@ export function AiCategorizationSection({ settings }: { settings: AdminAiSetting
     settings.baseUrl && settings.baseUrl !== defaultBaseUrlFor(savedSpec) ? settings.baseUrl : ''
 
   function openForm() {
-    testAi.reset?.()
+    testAi.reset()
     setFormOpen(true)
   }
 
@@ -196,7 +196,7 @@ export function AiCategorizationSection({ settings }: { settings: AdminAiSetting
       // The confirmation stays open on the error it shows.
       return
     }
-    testAi.reset?.()
+    testAi.reset()
     setConfirmRemove(false)
     toast.success(t('admin.ai.removed'))
   }
@@ -211,7 +211,7 @@ export function AiCategorizationSection({ settings }: { settings: AdminAiSetting
             <Button
               variant="primary"
               size="sm"
-              icon={<Icon icon={Plus} />}
+              icon={<Icon icon={PlusIcon} />}
               className="picsou-touch-hit"
               label={t('admin.ai.addProvider')}
               onClick={openForm}
@@ -264,7 +264,7 @@ export function AiCategorizationSection({ settings }: { settings: AdminAiSetting
                 <Button
                   variant="secondary"
                   size="sm"
-                  icon={<Icon icon={PencilSimple} />}
+                  icon={<Icon icon={PencilSimpleIcon} />}
                   className="picsou-touch-hit"
                   label={t('common.edit')}
                   onClick={openForm}
@@ -273,7 +273,7 @@ export function AiCategorizationSection({ settings }: { settings: AdminAiSetting
                   variant="ghost"
                   size="sm"
                   isIconOnly
-                  icon={<Icon icon={Trash} />}
+                  icon={<Icon icon={TrashIcon} />}
                   className="picsou-touch-hit"
                   label={t('admin.ai.removeProvider')}
                   onClick={() => setConfirmRemove(true)}
@@ -388,8 +388,8 @@ function ProviderForm({ settings, onClose }: { settings: AdminAiSettings; onClos
       maxConcurrency: saved?.maxConcurrency ?? nextSpec?.maxConcurrency ?? 4,
     })
     setErrors({})
-    testAi.reset?.()
-    listModels.reset?.()
+    testAi.reset()
+    listModels.reset()
     lastModelsKey.current = null
     if (next === 'ollama' || (settings.apiKeyPresent && next === settings.provider)) {
       requestModelList(next, nextBaseUrl, '', true)
@@ -535,9 +535,8 @@ function ProviderForm({ settings, onClose }: { settings: AdminAiSettings; onClos
             label={t('admin.ai.maxConcurrency')}
             description={t('admin.ai.maxConcurrencyHint')}
             value={values.maxConcurrency}
-            // Out-of-range entries clamp and an emptied field goes back to its value, so it never
-            // reports null; the fallback only satisfies the type.
-            onChange={(value) => setField('maxConcurrency', value ?? values.maxConcurrency)}
+            // Out-of-range entries clamp and an emptied field goes back to its value.
+            onChange={(value) => setField('maxConcurrency', value)}
             min={1}
             max={16}
             step={1}

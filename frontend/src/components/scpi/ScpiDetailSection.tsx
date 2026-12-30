@@ -12,8 +12,9 @@ import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { DialogForm } from '@/components/shared/DialogForm'
 import { useIgnoreScpiFund, useUpdateScpiPosition } from '@/features/accounts/hooks'
 import { useMoney } from '@/hooks/use-money'
-import { PencilSimple, Plus } from '@phosphor-icons/react'
+import { PencilSimpleIcon, PlusIcon } from '@phosphor-icons/react'
 import { formatApiError } from '@/lib/errors'
+import { omit } from '@/lib/omit'
 import { formatDate, formatQuantity, localeFromLanguage } from '@/lib/utils'
 import type { Account, DistributionFrequency, ScpiPosition, ScpiProvider } from '@/types/api'
 import { ScpiPositionFields } from './ScpiPositionFields'
@@ -59,7 +60,7 @@ export function ScpiDetailSection({ account }: { account: Account }) {
             label={t('scpi.editPosition')}
             variant="ghost"
             size="sm"
-            icon={<Icon icon={PencilSimple} />}
+            icon={<Icon icon={PencilSimpleIcon} />}
             onClick={() => setEditing(true)}
           >
             {t('common.edit')}
@@ -85,7 +86,7 @@ export function ScpiDetailSection({ account }: { account: Account }) {
             <Button
               label={t('scpi.addPosition')}
               variant="primary"
-              icon={<Icon icon={Plus} />}
+              icon={<Icon icon={PlusIcon} />}
               onClick={() => setEditing(true)}
             />
           </div>
@@ -141,8 +142,8 @@ export function ScpiDetailSection({ account }: { account: Account }) {
                 ['LOUVE', 'scpi.louveFundCode', position.louveFundCode],
               ] as const
             )
-              .filter(([, , code]) => code)
-              .map(([provider, label, code]) => (
+              .flatMap(([provider, label, code]) => (code ? [{ provider, label, code }] : []))
+              .map(({ provider, label, code }) => (
                 <FactRow
                   key={provider}
                   label={t(label)}
@@ -156,7 +157,7 @@ export function ScpiDetailSection({ account }: { account: Account }) {
                             variant="secondary"
                             size="sm"
                             isDisabled={ignoreFund.isPending}
-                            onClick={() => setFundToIgnore({ provider, fundCode: code! })}
+                            onClick={() => setFundToIgnore({ provider, fundCode: code })}
                           />
                         )}
                       </span>
@@ -223,8 +224,7 @@ function EditPositionForm({
   function change(patch: Partial<ScpiPositionDraft>) {
     setDraft((prev) => ({ ...prev, ...patch }))
     setErrors((prev) => {
-      const next = { ...prev }
-      for (const key of Object.keys(patch) as (keyof ScpiPositionDraft)[]) delete next[key]
+      const next = omit(prev, Object.keys(patch))
       // The pair is checked together: fixing either side settles the other's message too.
       if ('annualDistribution' in patch || 'distributionFrequency' in patch) {
         delete next.annualDistribution

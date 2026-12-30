@@ -1,12 +1,12 @@
 import { Children, useEffect, useRef, type ReactNode } from 'react'
 import {
-  ArrowsClockwise,
-  DeviceMobile,
-  EnvelopeSimple,
-  Key,
-  Lock,
-  ShieldCheck,
-  SignOut,
+  ArrowsClockwiseIcon,
+  DeviceMobileIcon,
+  EnvelopeSimpleIcon,
+  KeyIcon,
+  LockIcon,
+  ShieldCheckIcon,
+  SignOutIcon,
   type Icon as PhosphorIcon,
 } from '@phosphor-icons/react'
 import { useTranslation } from 'react-i18next'
@@ -23,12 +23,12 @@ import { cn } from '@/lib/utils'
 const FIELD_DEFAULTS = {
   login: { autoComplete: 'username', icon: undefined },
   text: { autoComplete: 'off', icon: undefined },
-  password: { autoComplete: 'current-password', icon: Lock },
-  otp: { autoComplete: 'one-time-code', icon: ShieldCheck },
-  phone: { autoComplete: 'tel', icon: DeviceMobile },
-  email: { autoComplete: 'username', icon: EnvelopeSimple },
+  password: { autoComplete: 'current-password', icon: LockIcon },
+  otp: { autoComplete: 'one-time-code', icon: ShieldCheckIcon },
+  phone: { autoComplete: 'tel', icon: DeviceMobileIcon },
+  email: { autoComplete: 'username', icon: EnvelopeSimpleIcon },
   // An API token is a secret the browser must not offer to save as a password.
-  token: { autoComplete: 'off', icon: Key },
+  token: { autoComplete: 'off', icon: KeyIcon },
 }
 
 interface ConnectorFieldProps {
@@ -208,7 +208,7 @@ export function ConnectorSessionActions({
         <Button
           type="button"
           label={t(`${translationPrefix}.${syncing ? 'syncing' : 'sync'}`)}
-          icon={<Icon icon={ArrowsClockwise} />}
+          icon={<Icon icon={ArrowsClockwiseIcon} />}
           variant="primary"
           isLoading={syncing}
           isDisabled={disconnecting}
@@ -219,7 +219,7 @@ export function ConnectorSessionActions({
       <Button
         type="button"
         label={disconnectLabel ?? t(`${translationPrefix}.clearSession`)}
-        icon={<Icon icon={SignOut} />}
+        icon={<Icon icon={SignOutIcon} />}
         variant="secondary"
         isDisabled={disconnecting}
         onClick={onDisconnect}

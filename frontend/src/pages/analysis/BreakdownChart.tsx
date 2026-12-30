@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from 'react'
-import { Cell, Pie, PieChart, Tooltip } from 'recharts'
+import { Pie, PieChart, Sector, Tooltip, type PieSectorShapeProps } from 'recharts'
 import { ChartContainer, type ChartConfig } from '@/components/shared/chart'
 import { sliceInk } from '@/lib/chart-palette'
 import { squarify } from '@/lib/treemap'
@@ -48,22 +48,24 @@ export function BreakdownDonut({
           strokeWidth={0}
           isAnimationActive={false}
           onClick={(slice: unknown) => {
-            const key = (slice as { key?: string | null })?.key ?? null
+            const key = (slice as { key?: string | null }).key ?? null
             onSelect(selected === key ? null : key)
           }}
-        >
-          {data.map((item) => (
-            <Cell
-              key={item.label}
-              fill={item.color}
-              opacity={selected === null || selected === item.key ? 1 : 0.35}
-              className={item.key === null ? undefined : 'cursor-pointer'}
-            />
-          ))}
-        </Pie>
+          shape={(sector: PieSectorShapeProps) => {
+            const item = sector.payload as ChartItem
+            return (
+              <Sector
+                {...sector}
+                fill={item.color}
+                opacity={selected === null || selected === item.key ? 1 : 0.35}
+                className={item.key === null ? undefined : 'cursor-pointer'}
+              />
+            )
+          }}
+        />
         <Tooltip
           content={({ active, payload }) => {
-            if (!active || !payload?.length) return null
+            if (!active || payload.length === 0) return null
             const entry = payload[0]?.payload as ChartItem | undefined
             if (!entry) return null
             return (
@@ -120,10 +122,10 @@ function labelLines(label: string, width: number): number | null {
  * The width of the element the returned ref is attached to, kept current as it resizes; zero
  * until measured (and in jsdom, which has no layout).
  */
-function useBoxWidth<T extends HTMLElement>(): [(node: T | null) => void, number] {
+function useBoxWidth(): [(node: HTMLElement | null) => void, number] {
   const [width, setWidth] = useState(0)
   const observer = useRef<ResizeObserver | null>(null)
-  const ref = useCallback((node: T | null) => {
+  const ref = useCallback((node: HTMLElement | null) => {
     observer.current?.disconnect()
     observer.current = null
     if (!node) return
@@ -146,7 +148,7 @@ export function BreakdownTreemap({
   selected: string | null
   onSelect: (key: string | null) => void
 }) {
-  const [ref, width] = useBoxWidth<HTMLDivElement>()
+  const [ref, width] = useBoxWidth()
   // Laid out for the box's real shape: squares in a square are slivers in a box 2.5 times wider.
   // Unmeasured, a square stands in.
   const aspect = width > 0 ? width / TREEMAP_HEIGHT : 1

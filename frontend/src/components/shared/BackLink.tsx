@@ -2,7 +2,7 @@ import { useLocation } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@astryxdesign/core/Button'
 import { Icon } from '@astryxdesign/core/Icon'
-import { ArrowLeft } from '@phosphor-icons/react'
+import { ArrowLeftIcon } from '@phosphor-icons/react'
 import { resolveBackTarget } from '@/lib/back-navigation'
 import { cn } from '@/lib/utils'
 
@@ -32,7 +32,7 @@ export function BackLink({ to, label, ignoreState = false, className }: BackLink
       label={label ?? t('common.back')}
       variant="ghost"
       size="sm"
-      icon={<Icon icon={ArrowLeft} />}
+      icon={<Icon icon={ArrowLeftIcon} />}
       href={target}
       className={cn('picsou-touch-hit -ml-2 self-start', className)}
     />

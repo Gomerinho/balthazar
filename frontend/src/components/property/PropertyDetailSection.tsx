@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { PencilSimple, Plus } from '@phosphor-icons/react'
+import { PencilSimpleIcon, PlusIcon } from '@phosphor-icons/react'
 import { Button } from '@astryxdesign/core/Button'
 import { Card } from '@astryxdesign/core/Card'
 import { Heading } from '@astryxdesign/core/Heading'
@@ -69,7 +69,7 @@ export function PropertyDetailSection({ account }: PropertyDetailSectionProps) {
           <Button
             label={t('property.form.createTitle')}
             variant="primary"
-            icon={<Icon icon={Plus} />}
+            icon={<Icon icon={PlusIcon} />}
             onClick={() => setEditing(true)}
           />
         </div>
@@ -109,7 +109,7 @@ export function PropertyDetailSection({ account }: PropertyDetailSectionProps) {
               label={t('property.details.edit')}
               variant="ghost"
               size="sm"
-              icon={<Icon icon={PencilSimple} />}
+              icon={<Icon icon={PencilSimpleIcon} />}
               onClick={() => setEditing(true)}
             >
               {t('common.edit')}

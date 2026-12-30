@@ -18,7 +18,7 @@ export function lazy(load: () => Promise<PageModule>) {
         ready = mod
         return mod
       },
-      (error) => {
+      (error: unknown) => {
         pending = undefined
         throw error
       },
@@ -39,7 +39,7 @@ export function lazy(load: () => Promise<PageModule>) {
         (mod) => {
           if (current) setResult(mod)
         },
-        (error) => {
+        (error: unknown) => {
           if (current && !retryChunkError(error)) setResult({ error })
         },
       )

@@ -12,7 +12,7 @@ import { Step, Stepper } from '@astryxdesign/core/Stepper'
 import { Text } from '@astryxdesign/core/Text'
 import { TextArea } from '@astryxdesign/core/TextArea'
 import { TextInput } from '@astryxdesign/core/TextInput'
-import { Key } from '@phosphor-icons/react'
+import { KeyIcon } from '@phosphor-icons/react'
 import { CardHeader } from '@/components/shared/CardHeader'
 import { EnableBankingPublicKey } from '@/components/shared/EnableBankingPublicKey'
 import type { AdminEnableBankingSettings } from '@/features/admin/api'
@@ -125,7 +125,7 @@ function ApplicationStep({ settings }: { settings: AdminEnableBankingSettings })
   const idInvalid = triedInvalid && applicationId.length === 0
   const uriInvalid = triedInvalid && !isHttpUrl(redirectUri)
 
-  function submit(event: React.FormEvent) {
+  function submit(event: React.SubmitEvent) {
     event.preventDefault()
     if (applicationId.length === 0 || !isHttpUrl(redirectUri)) {
       setTriedInvalid(true)
@@ -164,7 +164,7 @@ function ApplicationStep({ settings }: { settings: AdminEnableBankingSettings })
           label={t('admin.enableBanking.app.applicationId')}
           description={t('admin.enableBanking.app.applicationIdHint')}
           value={values.applicationId}
-          onChange={(applicationId) => setValues((prev) => ({ ...prev, applicationId }))}
+          onChange={(value) => setValues((prev) => ({ ...prev, applicationId: value }))}
           status={
             idInvalid
               ? { type: 'error', message: t('admin.enableBanking.app.applicationIdRequired') }
@@ -180,7 +180,7 @@ function ApplicationStep({ settings }: { settings: AdminEnableBankingSettings })
           description={t('admin.enableBanking.app.redirectUriHint')}
           placeholder="https://picsou.example.com/sync/callback"
           value={values.redirectUri}
-          onChange={(redirectUri) => setValues((prev) => ({ ...prev, redirectUri }))}
+          onChange={(value) => setValues((prev) => ({ ...prev, redirectUri: value }))}
           status={
             uriInvalid
               ? { type: 'error', message: t('admin.enableBanking.app.redirectUriInvalid') }
@@ -331,7 +331,7 @@ function KeyStep({ present }: { present: boolean }) {
                 type="button"
                 variant="secondary"
                 size="sm"
-                icon={<Icon icon={Key} />}
+                icon={<Icon icon={KeyIcon} />}
                 className="picsou-touch-hit"
                 label={t(
                   present

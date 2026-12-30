@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Button } from '@astryxdesign/core/Button'
 import { CheckboxInput } from '@astryxdesign/core/CheckboxInput'
 import { Icon } from '@astryxdesign/core/Icon'
-import { Check, Copy, DownloadSimple } from '@phosphor-icons/react'
+import { CheckIcon, CopyIcon, DownloadSimpleIcon } from '@phosphor-icons/react'
 import { DialogActions, DialogLayout } from '@/components/shared/DialogForm'
 
 /**
@@ -84,7 +84,7 @@ export function RecoveryCodesView({
       <div className="grid grid-cols-2 gap-2 [&>*]:w-full">
         <Button
           label={copied ? t('settings.mfaCopied') : t('settings.mfaCopy')}
-          icon={<Icon icon={copied ? Check : Copy} />}
+          icon={<Icon icon={copied ? CheckIcon : CopyIcon} />}
           variant="secondary"
           size="sm"
           onClick={() => void handleCopy()}
@@ -92,7 +92,7 @@ export function RecoveryCodesView({
         />
         <Button
           label={t('settings.mfaDownload')}
-          icon={<Icon icon={DownloadSimple} />}
+          icon={<Icon icon={DownloadSimpleIcon} />}
           variant="secondary"
           size="sm"
           onClick={handleDownload}

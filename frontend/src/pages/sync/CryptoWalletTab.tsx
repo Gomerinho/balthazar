@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ArrowsClockwise, Plus, Trash } from '@phosphor-icons/react'
+import { ArrowsClockwiseIcon, PlusIcon, TrashIcon } from '@phosphor-icons/react'
 import { Button } from '@astryxdesign/core/Button'
 import { Card } from '@astryxdesign/core/Card'
 import { Icon } from '@astryxdesign/core/Icon'
@@ -69,7 +69,7 @@ export function CryptoWalletTab() {
             ref={openerRef}
             label={t('sync.wallets.add')}
             variant="primary"
-            icon={<Icon icon={Plus} />}
+            icon={<Icon icon={PlusIcon} />}
             onClick={() => setShowAddForm(true)}
           />
         </div>
@@ -83,7 +83,7 @@ export function CryptoWalletTab() {
         ) : (
           <List density="compact" edge="outset" hasDividers>
             {wallets.map((wallet) => {
-              const chain = CHAIN_NAMES[wallet.chain] ?? wallet.chain
+              const chain = CHAIN_NAMES[wallet.chain]
               const details = [
                 // Without a label of its own the row is named by its network, said once.
                 wallet.label ? chain : null,
@@ -117,7 +117,7 @@ export function CryptoWalletTab() {
                     <div className="flex items-center gap-1">
                       <Button
                         label={t('sync.wallets.sync')}
-                        icon={<Icon icon={ArrowsClockwise} />}
+                        icon={<Icon icon={ArrowsClockwiseIcon} />}
                         isIconOnly
                         variant="ghost"
                         size="sm"
@@ -131,7 +131,7 @@ export function CryptoWalletTab() {
                       />
                       <Button
                         label={t('sync.wallets.remove')}
-                        icon={<Icon icon={Trash} />}
+                        icon={<Icon icon={TrashIcon} />}
                         isIconOnly
                         variant="ghost"
                         size="sm"

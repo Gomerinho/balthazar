@@ -154,6 +154,7 @@ function maskAmount(value: number, currency: string, locale: string): string {
   let masked = ''
   let digitsSeen = false
   for (const part of parts) {
+    // oxlint-disable-next-line typescript/switch-exhaustiveness-check -- the browser may name parts of its own, which hold no digit of an amount
     switch (part.type) {
       case 'integer':
       case 'fraction':

@@ -65,7 +65,7 @@ export function WealthCard({
   const value = valueForMode(data, mode)
   // A change needs two readings: with one, or none, the curve is not drawn and no change is
   // claimed.
-  const first = points && points.length >= 2 ? points[0].total : null
+  const first = points && points.length >= 2 ? points[0]?.total : null
   const delta = first != null ? value - first : null
   const investments = useMemo(() => investmentsForMode(data, mode), [data, mode])
   const gain = usePeriodGain(investments, range, now)
@@ -74,7 +74,7 @@ export function WealthCard({
   const gainLeads = mode === 'financial' && gain.status !== 'none'
   const gainRow = !gainLeads && gain.status === 'known'
   const label = t(MODE_LABEL_KEY[mode])
-  const totalLiabilities = data.totalLiabilities ?? 0
+  const totalLiabilities = data.totalLiabilities
 
   return (
     // The padding of every home card: stacked on a phone, their contents line up.

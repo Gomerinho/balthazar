@@ -10,7 +10,7 @@ import { Icon } from '@astryxdesign/core/Icon'
 import { ProgressBar } from '@astryxdesign/core/ProgressBar'
 import { Spinner } from '@astryxdesign/core/Spinner'
 import { Text } from '@astryxdesign/core/Text'
-import { UploadSimple } from '@phosphor-icons/react'
+import { UploadSimpleIcon } from '@phosphor-icons/react'
 import { FieldToggle, PasswordField } from '@/components/shared/AuthFields'
 import { DialogActions, DialogLayout } from '@/components/shared/DialogForm'
 import type { ArchiveImportStatus } from '@/features/setup/api'
@@ -87,7 +87,7 @@ export function ImportArchiveDialog({ open, onOpenChange, reported }: ImportArch
   }
   const close = () => handleOpenChange(false)
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.SubmitEvent) => {
     e.preventDefault()
     setSubmitted(true)
     if (!file || tooShort) {
@@ -143,9 +143,8 @@ export function ImportArchiveDialog({ open, onOpenChange, reported }: ImportArch
                 <Button
                   type="submit"
                   label={t('setup.archive.submit')}
-                  icon={<Icon icon={UploadSimple} />}
+                  icon={<Icon icon={UploadSimpleIcon} />}
                   variant="primary"
-                  isLoading={phase.name !== 'idle'}
                 />
               </DialogActions>
             }

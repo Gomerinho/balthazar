@@ -1,4 +1,4 @@
-import { CaretLeft, CaretRight } from '@phosphor-icons/react'
+import { CaretLeftIcon, CaretRightIcon } from '@phosphor-icons/react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@astryxdesign/core/Button'
 import {
@@ -102,7 +102,7 @@ export function PeriodNavigator({
     <div className="flex items-center gap-1">
       <Button
         label={t('budget.period.prev')}
-        icon={<Icon icon={CaretLeft} />}
+        icon={<Icon icon={CaretLeftIcon} />}
         variant="ghost"
         isIconOnly
         onClick={handlePrev}
@@ -132,7 +132,7 @@ export function PeriodNavigator({
 
       <Button
         label={t('budget.period.next')}
-        icon={<Icon icon={CaretRight} />}
+        icon={<Icon icon={CaretRightIcon} />}
         variant="ghost"
         isIconOnly
         onClick={handleNext}

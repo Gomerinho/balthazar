@@ -10,7 +10,7 @@ import {
 import { Icon } from '@astryxdesign/core/Icon'
 import { MobileNav } from '@astryxdesign/core/MobileNav'
 import { SideNav, SideNavItem, SideNavSection } from '@astryxdesign/core/SideNav'
-import { CaretUpDown, Shield, SignOut, UserCircle } from '@phosphor-icons/react'
+import { CaretUpDownIcon, ShieldIcon, SignOutIcon, UserCircleIcon } from '@phosphor-icons/react'
 import type { Icon as PhosphorIcon } from '@phosphor-icons/react'
 import { useLogout } from '@/features/auth/hooks'
 import { useAuthStore } from '@/stores/auth-store'
@@ -84,21 +84,21 @@ function AccountMenu() {
             <span className="truncate text-sm font-semibold">{name}</span>
             <span className="truncate text-xs text-muted-foreground">{t('nav.account')}</span>
           </span>
-          <CaretUpDown className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+          <CaretUpDownIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
         </button>
       )}
     >
       <DropdownMenuItem
         label={t('settings.tabs.profile')}
         className="max-lg:min-h-11"
-        icon={<Icon icon={UserCircle} />}
+        icon={<Icon icon={UserCircleIcon} />}
         href="/settings?tab=profile"
       />
       {showAdmin && (
         <DropdownMenuItem
           label={t('nav.admin')}
           className="max-lg:min-h-11"
-          icon={<Icon icon={Shield} />}
+          icon={<Icon icon={ShieldIcon} />}
           href={settingsPath('access')}
         />
       )}
@@ -106,7 +106,7 @@ function AccountMenu() {
       <DropdownMenuItem
         label={t('settings.logout')}
         className="max-lg:min-h-11"
-        icon={<Icon icon={SignOut} />}
+        icon={<Icon icon={SignOutIcon} />}
         isDisabled={logoutMutation.isPending}
         onClick={() => logoutMutation.mutate()}
       />

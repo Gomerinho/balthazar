@@ -5,7 +5,7 @@ import { Button } from '@astryxdesign/core/Button'
 import { Card } from '@astryxdesign/core/Card'
 import { Spinner } from '@astryxdesign/core/Spinner'
 import { Text } from '@astryxdesign/core/Text'
-import { formatApiError } from '@/lib/errors'
+import { getErrorStatus, formatApiError } from '@/lib/errors'
 import { Confetti } from './components/Confetti'
 import { SetupHeader } from './components/SetupHeader'
 import { INTEGRATION_LOGOS } from './components/IntegrationLogos'
@@ -56,7 +56,7 @@ export function SetupStepComplete() {
       // If /complete failed because setup was already complete (410), the
       // user probably finished in another tab — proceed to auto-login
       // anyway. Any other failure leaves setup open: said below, with a retry.
-      const statusCode = (err as { response?: { status?: number } })?.response?.status
+      const statusCode = getErrorStatus(err)
       if (statusCode !== 410) {
         setCompleteError(err)
         return
@@ -143,7 +143,7 @@ export function SetupStepComplete() {
                   const BrandLogo = INTEGRATION_LOGOS[key]
                   return (
                     <li key={key} className="flex items-center gap-3">
-                      {BrandLogo && <BrandLogo className="size-5 shrink-0 text-foreground" />}
+                      <BrandLogo className="size-5 shrink-0 text-foreground" />
                       <Text className="min-w-0 flex-1 truncate">
                         {t(`setup.integrations.cards.${key}.title`)}
                       </Text>
