@@ -211,6 +211,10 @@ string_enum!(ValuationConfidence {
     Low = "LOW",
 });
 
+/// The kinds of a wallet's rows: the sign of the stored quantity, in the row's type, since a dust
+/// amount can round to zero EUR.
+pub const KIND_ONCHAIN_IN: &str = "ONCHAIN_IN";
+pub const KIND_ONCHAIN_OUT: &str = "ONCHAIN_OUT";
 /// The kind of a row for an amount a network paid a wallet for staking.
 pub const KIND_REWARD: &str = "STAKING_REWARD";
 

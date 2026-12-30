@@ -49,7 +49,12 @@ import {
   ASSET_GROUP_ORDER,
   type AssetGroup,
 } from '@/features/accounts/asset-groups'
-import { accountInvestedAt, accountPnlAt, hasMeasurableGain } from '@/features/accounts/pnl'
+import {
+  accountInvestedAt,
+  accountPnlAt,
+  hasMeasurableGain,
+  hasStandInCost,
+} from '@/features/accounts/pnl'
 import type { Account, AccountType } from '@/types/api'
 import {
   groupAccountEntries,
@@ -72,7 +77,8 @@ const AddAccountModal = lazyWithRetry(() =>
 )
 
 /** Whether the account's gain is measured: it was bought, where money in a bank account was not. */
-const measuresGain = (a: Account) => HOLDING_ACCOUNT_TYPES.includes(a.type) || hasMeasurableGain(a)
+const measuresGain = (a: Account) =>
+  (HOLDING_ACCOUNT_TYPES.includes(a.type) && !hasStandInCost(a)) || hasMeasurableGain(a)
 
 // ─── Main page ────────────────────────────────────────────────────────────────
 
@@ -224,6 +230,12 @@ export function AccountsPage() {
   // basis comes from its holdings, or a property, whose basis is its purchase price plus fees.
   // Cash-only filters are excluded on purpose -- their PnL is always 0.
   const hasPnl = filteredNonPockets.some(measuresGain)
+
+  // Property has its gain under its own tab, against its purchase price.
+  const gainAccounts = useMemo(
+    () => filteredNonPockets.filter((a) => HOLDING_ACCOUNT_TYPES.includes(a.type)),
+    [filteredNonPockets],
+  )
 
   // Summary card values (pockets excluded — their balance is already in the wallet). The
   // member's share only, like the gain beside it, which comes from the server-weighted history.
@@ -484,13 +496,11 @@ export function AccountsPage() {
             label={summaryLabel}
             value={isDebtFilter ? -totalBalance : totalBalance}
             history={summaryHistory}
-            neutralChange={isDebtFilter || isReceivables}
+            changeIsGain={filter === 'REAL_ESTATE'}
+            gainAccounts={gainAccounts}
+            leadsWithGain={filter !== 'ALL'}
             facts={summaryFacts}
             footnote={summaryFootnote}
-            // A property's curve is its estimate, which no payment moves.
-            changeIncludesFlows={
-              filter !== 'REAL_ESTATE' && summaryFacts.some((fact) => fact.id === 'gain')
-            }
             foldsCurveOnPhone
             now={now}
             onPeriodChange={(period) => period === 'ALL' && setFullHistory(true)}

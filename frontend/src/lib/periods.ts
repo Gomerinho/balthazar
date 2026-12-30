@@ -1,4 +1,4 @@
-import { toDate } from '@/lib/utils'
+import { toDate, toLocalIsoDate } from '@/lib/utils'
 
 /**
  * The periods the home page and the accounts page offer. 24 hours, 7 days and the year to date
@@ -18,6 +18,12 @@ function rangeStart(range: Period, now: Date): Date | null {
   if (range === '3M') return new Date(y, m - 3, d)
   if (range === '1Y') return new Date(y - 1, m, d)
   return null
+}
+
+/** The same day as `yyyy-MM-dd`, for a server that counts from it; `undefined` for everything. */
+export function periodFrom(range: Period, now: Date): string | undefined {
+  const start = rangeStart(range, now)
+  return start ? toLocalIsoDate(start) : undefined
 }
 
 /**

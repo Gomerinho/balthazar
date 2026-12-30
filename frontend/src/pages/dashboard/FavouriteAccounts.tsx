@@ -1,24 +1,30 @@
+import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ClickableCard } from '@astryxdesign/core/ClickableCard'
 import { Text } from '@astryxdesign/core/Text'
 import { TrendDown, TrendUp } from '@phosphor-icons/react'
 import { useAccounts } from '@/features/accounts/hooks'
 import { usePnl } from '@/features/dashboard/hooks'
+import { hasStandInCost } from '@/features/accounts/pnl'
 import { orderAccountsForList } from '@/features/accounts/display'
 import { CurrencyDisplay } from '@/components/shared/CurrencyDisplay'
 import { ErrorState } from '@/components/shared/ErrorState'
 import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { signedAmountClass } from '@/lib/money'
+import type { Period } from '@/lib/periods'
 import { cn, formatPercent } from '@/lib/utils'
 import type { Account } from '@/types/api'
 
 interface Props {
   /** Accounts the dashboard knows carry holdings: only these get a performance line. */
   holdingAccountIds: ReadonlySet<number>
+  /** The period picked on the wealth card: these gains follow it. */
+  range: Period
+  now: Date
 }
 
 /** The viewer's pinned accounts (issue #805), one compact card each. Renders nothing when none is pinned. */
-export function FavouriteAccounts({ holdingAccountIds }: Props) {
+export function FavouriteAccounts({ holdingAccountIds, range, now }: Props) {
   const { t } = useTranslation()
   const { data: accounts, isError, refetch } = useAccounts()
 
@@ -41,6 +47,8 @@ export function FavouriteAccounts({ holdingAccountIds }: Props) {
           key={account.id}
           account={account}
           withPerformance={holdingAccountIds.has(account.id)}
+          range={range}
+          now={now}
         />
       ))}
     </section>
@@ -50,17 +58,22 @@ export function FavouriteAccounts({ holdingAccountIds }: Props) {
 function FavouriteAccountCard({
   account,
   withPerformance,
+  range,
+  now,
 }: {
   account: Account
   withPerformance: boolean
+  range: Period
+  now: Date
 }) {
   const { t } = useTranslation()
-  // Since the purchases, as on the account's own page, whatever the period of the wealth above. The
-  // server's gain over a period prices today's shares at its first day, bought by then or not: a
-  // share bought last month showed the whole year's rise.
-  const { data: pnlData, isLoading: isPnlLoading } = usePnl(withPerformance ? [account.id] : [])
-  const pnl = pnlData?.pnl ?? null
-  const pnlPct = pnlData?.pnlPercent ?? null
+  const ids = useMemo(() => (withPerformance ? [account.id] : []), [withPerformance, account.id])
+  const { data: pnlData, isLoading: isPnlLoading } = usePnl(ids, range, now)
+  // The gain since the purchases stands in for a period's that the history does not prove.
+  const overPeriod = pnlData?.periodGain != null
+  const pnl =
+    (overPeriod ? pnlData.periodGain : hasStandInCost(account) ? null : pnlData?.pnl) ?? null
+  const pnlPct = (overPeriod ? pnlData.periodGainPercent : pnlData?.pnlPercent) ?? null
   const pnlColor = signedAmountClass(pnl)
   const isLoan = account.type === 'LOAN'
   // The dashboard weights every figure by the viewer's share, matching the PnL line below.
@@ -113,7 +126,9 @@ function FavouriteAccountCard({
                     </span>
                   )}
                 </span>
-                <span className="text-muted-foreground">{t('dashboard.sincePurchase')}</span>
+                <span className="text-muted-foreground">
+                  {t(overPeriod ? `dashboard.periodChange.${range}` : 'dashboard.sincePurchase')}
+                </span>
               </>
             ) : (
               <span className="font-medium text-muted-foreground">{t('goals.noData')}</span>

@@ -1,6 +1,6 @@
 import type { TFunction } from 'i18next'
 import type { MoneyFormatter } from '@/lib/money'
-import { formatDate, formatPercent } from '@/lib/utils'
+import { formatPercent } from '@/lib/utils'
 import type { PeerLoansOverview, RealEstateSummary } from '@/types/api'
 import type { SummaryFact } from './AccountsSummaryCard'
 
@@ -12,14 +12,12 @@ const signedAmount = (money: MoneyFormatter, value: number) =>
  * What the selection is worth above what went into it, since it went in.
  *
  * @param helpKey what the tip says the basis is: sums paid in, or a purchase price with its costs
- * @param since the first purchase behind it, when known for all of it
  */
 export function gainFact(
   gain: { amount: number; percent: number | null },
   t: TFunction,
   money: MoneyFormatter,
   helpKey = 'accounts.unrealisedGainHelp',
-  since: string | null = null,
 ): SummaryFact {
   return {
     id: 'gain',
@@ -27,7 +25,6 @@ export function gainFact(
     value: signedAmount(money, gain.amount),
     percent: gain.percent != null ? formatPercent(gain.percent, { signed: true }) : undefined,
     sign: gain.amount,
-    detail: since ? t('accounts.firstPurchaseOn', { date: formatDate(since) }) : undefined,
     help: { label: t('accounts.unrealisedGainHelpLabel'), content: t(helpKey) },
   }
 }

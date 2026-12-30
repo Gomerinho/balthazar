@@ -113,7 +113,8 @@ pub fn compute(currency: String, stream: &[Transaction]) -> RealizedPnlResponse 
             latest_name.insert(ticker, display_name(name, ticker));
         }
         let price = tx.price_per_unit.unwrap_or_default();
-        let fees = tx.fees.unwrap_or_default();
+        // Some banks write a fee as a negative amount.
+        let fees = tx.fees.unwrap_or_default().abs();
 
         if tx.tx_type == Some(TransactionType::Buy) {
             *pool.entry(ticker).or_default() += qty * price + fees;

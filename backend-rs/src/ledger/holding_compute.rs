@@ -9,7 +9,10 @@ use rust_decimal::Decimal;
 
 use super::decimal::{HALF_UP, divide};
 use super::holdings;
-use super::model::{AccountHolding, HoldingDraft, Transaction, TransactionType};
+use super::model::{
+    AccountHolding, HoldingDraft, KIND_ONCHAIN_IN, KIND_ONCHAIN_OUT, KIND_REWARD, Transaction,
+    TransactionType,
+};
 use super::transactions;
 
 /// The `kind` of a WITHDRAWAL row whose crypto left for another wallet: it reduces the position
@@ -32,6 +35,75 @@ pub fn transfer_leg_trade(tx: &Transaction) -> Option<TransactionType> {
         "SELL" => Some(TransactionType::Sell),
         _ => None,
     }
+}
+
+/// The coins a wallet's row brought in, or took out as a negative quantity; None for any other row.
+pub fn on_chain_quantity(tx: &Transaction) -> Option<Decimal> {
+    if tx.tx_type.is_some() {
+        return None;
+    }
+    let quantity = tx.quantity.unwrap_or_default().abs();
+    match tx.kind.as_deref() {
+        Some(KIND_ONCHAIN_IN | KIND_REWARD) => Some(quantity),
+        Some(KIND_ONCHAIN_OUT) => Some(-quantity),
+        // A Bitcoin wallet's rows carry no kind: the amount has the sign.
+        None if tx.external_id.as_deref()?.starts_with("btc_") => {
+            Some(if tx.amount.is_sign_negative() {
+                -quantity
+            } else {
+                quantity
+            })
+        }
+        _ => None,
+    }
+}
+
+/// The average cost of the coins a wallet holds, by ticker: each receipt at its day's price, what is
+/// sent taking its share of the cost with it. A coin is left out when its receipts do not bring in
+/// all that is held, within 1%. `ledger` is one account's rows, oldest first, `held` its lines.
+pub fn received_average(
+    ledger: &[Transaction],
+    held: &[AccountHolding],
+) -> HashMap<String, Decimal> {
+    let mut moves: Vec<(&Transaction, Decimal)> = ledger
+        .iter()
+        .filter_map(|tx| Some((tx, on_chain_quantity(tx)?)))
+        .collect();
+    // Receipts first within a day: sending what came in that day is no shortfall.
+    moves.sort_by_key(|(tx, quantity)| (tx.date, quantity.is_sign_negative()));
+    // Coins held, their cost, and whether each receipt had a price.
+    let mut pools: HashMap<String, (Decimal, Decimal, bool)> = HashMap::new();
+    for (tx, quantity) in moves {
+        let Some(ticker) = tx.ticker.as_deref() else {
+            continue;
+        };
+        let (coins, cost, priced) =
+            pools
+                .entry(ticker.to_uppercase())
+                .or_insert((Decimal::ZERO, Decimal::ZERO, true));
+        if quantity > Decimal::ZERO {
+            // Emptied, then filled again: what the coins gone had cost is no part of these.
+            if coins.is_zero() {
+                (*cost, *priced) = (Decimal::ZERO, true);
+            }
+            *priced &= tx.price_per_unit.is_some();
+            *coins += quantity;
+            *cost += quantity * tx.price_per_unit.unwrap_or_default();
+        } else if -quantity >= *coins {
+            (*coins, *cost) = (Decimal::ZERO, Decimal::ZERO);
+        } else {
+            *cost -= divide(*cost * -quantity, *coins, 8, HALF_UP);
+            *coins += quantity;
+        }
+    }
+    held.iter()
+        .filter_map(|h| {
+            let (coins, cost, priced) = pools.get(&h.ticker.to_uppercase())?;
+            let missing = (h.quantity - coins) * Decimal::ONE_HUNDRED;
+            (*priced && *coins > Decimal::ZERO && missing <= h.quantity)
+                .then(|| (h.ticker.clone(), divide(*cost, *coins, 8, HALF_UP)))
+        })
+        .collect()
 }
 
 /// The rows that move a position, oldest first: purchases, sales and crypto withdrawals.
@@ -102,7 +174,7 @@ pub fn net_positions(trades: &[Transaction]) -> BTreeMap<String, NetPosition> {
             }
             acc.quantity += qty;
             let price = tx.price_per_unit.unwrap_or(Decimal::ZERO);
-            let fees = tx.fees.unwrap_or(Decimal::ZERO);
+            let fees = tx.fees.unwrap_or(Decimal::ZERO).abs();
             acc.numerator += qty * price + fees;
             acc.denominator += qty;
         } else {

@@ -12,6 +12,7 @@ use rust_decimal::{Decimal, RoundingStrategy};
 use serde::Serialize;
 
 use super::jdecimal;
+use super::period_gain::{Worth, can_gain, oldest_start, period_gain};
 use super::query::Params;
 use super::scale::column;
 use super::scale::{add, sub};
@@ -21,7 +22,7 @@ use crate::error::AppResult;
 use crate::ledger::decimal::divide;
 use crate::ledger::model::{Account, AccountHolding, AccountType, BalanceSnapshot};
 use crate::ledger::sync_values::java_is_blank;
-use crate::ledger::{access, accounts, prices, providers, snapshots, valuation};
+use crate::ledger::{access, accounts, providers, snapshots, transactions, valuation};
 
 #[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -72,12 +73,16 @@ pub struct PnlResponse {
     pub pnl: Option<Decimal>,
     #[serde(with = "jdecimal::option")]
     pub pnl_percent: Option<Decimal>,
+    /// What the accounts earned after `from`, or since the beginning without it: money paid in or
+    /// taken out left aside, sales and dividends counted. None when no account's can be known.
     #[serde(with = "jdecimal::option")]
-    pub value_at_from: Option<Decimal>,
+    pub period_gain: Option<Decimal>,
+    /// The gain over what was there at the start and what was added since.
     #[serde(with = "jdecimal::option")]
-    pub range_pnl: Option<Decimal>,
-    #[serde(with = "jdecimal::option")]
-    pub range_pnl_percent: Option<Decimal>,
+    pub period_gain_percent: Option<Decimal>,
+    /// Investment accounts whose gain over the period cannot be known, left out of `period_gain`.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub unmeasured_account_ids: Vec<i64>,
     /// Insurer contracts left out of `invested` and `pnl` because their cost basis is unknown.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub excluded_account_ids: Vec<i64>,
@@ -764,8 +769,7 @@ pub async fn get_intraday(
     Ok(axum::Json(result))
 }
 
-/// buildPnl: value, cost basis and P&L of the accounts now, and the price-driven P&L of their
-/// holdings since from when it is given.
+/// buildPnl: value, cost basis and P&L of the accounts now, and what they earned over the period.
 pub async fn get_pnl(
     State(state): State<AppState>,
     auth: Auth,
@@ -782,9 +786,9 @@ pub async fn get_pnl(
         invested: Some(Decimal::ZERO),
         pnl: Some(Decimal::ZERO),
         pnl_percent: None,
-        value_at_from: None,
-        range_pnl: None,
-        range_pnl_percent: None,
+        period_gain: None,
+        period_gain_percent: None,
+        unmeasured_account_ids: Vec::new(),
         excluded_account_ids: Vec::new(),
     };
     if list.is_empty() {
@@ -798,7 +802,8 @@ pub async fn get_pnl(
     let mut live_total = Decimal::ZERO;
     let mut live_invested = Decimal::ZERO;
     let mut live_value = Decimal::ZERO;
-    let mut range_holdings: Vec<(&Account, &AccountHolding)> = Vec::new();
+    // What each account is worth now, None when a line of it has no price.
+    let mut worths: Vec<(&Account, Option<Worth>)> = Vec::new();
     // An insurer contract without a cost basis leaves value and cost alike, so the rest of the
     // selection keeps its P&L; there is none only when no holding is left to measure.
     let mut excluded_account_ids = Vec::new();
@@ -832,10 +837,13 @@ pub async fn get_pnl(
                 live_invested = add(live_invested, weigh(v.invested_eur, &shares, account.id));
             }
         }
-        // A never-market-priced line has no move of its own, like an unmatched one.
-        if !per && !providers::is_never_market_priced(account) {
-            range_holdings.extend(lines.iter().map(|h| (account, h)));
-        }
+        worths.push((
+            account,
+            (v.all_priced && v.any_priced).then_some(Worth {
+                value: v.live_eur,
+                invested: v.invested_eur,
+            }),
+        ));
     }
     let pnl = sub(live_value, live_invested);
     let percent = |gain: Decimal, base: Decimal| {
@@ -853,9 +861,9 @@ pub async fn get_pnl(
         invested: Some(live_invested),
         pnl: Some(pnl),
         pnl_percent: percent(pnl, live_invested),
-        value_at_from: None,
-        range_pnl: None,
-        range_pnl_percent: None,
+        period_gain: None,
+        period_gain_percent: None,
+        unmeasured_account_ids: Vec::new(),
         excluded_account_ids,
     };
     let unmeasured = !response.excluded_account_ids.is_empty() && !measured_holdings;
@@ -864,114 +872,47 @@ pub async fn get_pnl(
         response.pnl = None;
         response.pnl_percent = None;
     }
-    let Some(from_date) = from_date else {
-        return Ok(axum::Json(response));
-    };
-    if range_holdings.is_empty() {
-        return Ok(axum::Json(response));
-    }
-
-    let mut snap_keys: BTreeSet<String> = BTreeSet::new();
-    let mut distinct_isins: BTreeSet<String> = BTreeSet::new();
-    let mut equity_tickers: BTreeSet<String> = BTreeSet::new();
-    let mut crypto_tickers: BTreeSet<String> = BTreeSet::new();
-    for &(account, h) in &range_holdings {
-        let is_crypto = account.account_type == AccountType::Crypto;
-        let isin = h.isin.as_ref().filter(|_| !is_crypto);
-        if let Some(isin) = isin {
-            snap_keys.insert(isin.clone());
-            distinct_isins.insert(isin.clone());
-        } else if !java_is_blank(&h.ticker) {
-            let upper = h.ticker.to_uppercase();
-            snap_keys.insert(upper.clone());
-            if is_crypto {
-                crypto_tickers.insert(upper);
-            } else {
-                equity_tickers.insert(upper);
-            }
-        }
-    }
-
-    let snaps = if snap_keys.is_empty() {
-        HashMap::new()
-    } else {
-        prices::latest_prices_on_or_before(&mut conn, &snap_keys, from_date).await?
-    };
-    // Both sides of an ISIN line are ISIN prices (#702): never mixed with a ticker's quote.
-    // Crypto lines stay crypto-only so an unmapped token is never valued at an equity's price.
-    let (isin_lives, equity_lives, crypto_lives) = tokio::join!(
-        async {
-            if distinct_isins.is_empty() {
-                HashMap::new()
-            } else {
-                prices.isin_quotes(&distinct_isins, today).await
-            }
-        },
-        async {
-            if equity_tickers.is_empty() {
-                HashMap::new()
-            } else {
-                prices.quotes(&equity_tickers, false, today).await
-            }
-        },
-        async {
-            if crypto_tickers.is_empty() {
-                HashMap::new()
-            } else {
-                prices.quotes(&crypto_tickers, true, today).await
-            }
-        },
-    );
-
-    let mut value_at_from = Decimal::ZERO;
-    let mut live_matched = Decimal::ZERO;
-    let mut matched = 0;
-    for &(account, h) in &range_holdings {
-        let is_crypto = account.account_type == AccountType::Crypto;
-        let isin = h.isin.as_ref().filter(|_| !is_crypto);
-        let (then, now_price) = match isin {
-            Some(isin) => (
-                snaps.get(isin).map(|s| s.price_eur),
-                isin_lives.get(isin).map(|q| q.price),
-            ),
-            None => {
-                if java_is_blank(&h.ticker) {
-                    continue;
-                }
-                let upper = h.ticker.to_uppercase();
-                let live_map = if is_crypto {
-                    &crypto_lives
-                } else {
-                    &equity_lives
-                };
-                (
-                    snaps.get(&upper).map(|s| s.price_eur),
-                    live_map.get(&upper).map(|q| q.price),
-                )
-            }
-        };
-        let (Some(then), Some(now_price)) = (then, now_price) else {
-            continue;
-        };
-        // Another listing's price, as valuation() judges it (#683): its move is not the
-        // position's, so the line stays out of both sides like any unmatched holding.
-        if valuation::provider_overrules_quote(account, h.quantity, now_price, h.provider_value_eur)
+    let ids: Vec<i64> = list.iter().map(|a| a.id).collect();
+    let moves = transactions::find_security_moves(&mut conn, &ids).await?;
+    let mut period: Option<(Decimal, Decimal)> = None;
+    for (account, worth) in &worths {
+        let lines = batch
+            .holdings
+            .get(&account.id)
+            .map(Vec::as_slice)
+            .unwrap_or(&[]);
+        // Sorted by account, then by date.
+        let first = moves.partition_point(|t| t.account_id < account.id);
+        let last = moves.partition_point(|t| t.account_id <= account.id);
+        let moves = &moves[first..last];
+        let value = worth.map(|w| w.value);
+        if share_of(&shares, account.id) <= Decimal::ZERO
+            || !can_gain(account, lines, moves, value.unwrap_or(Decimal::ONE))
         {
             continue;
         }
-        value_at_from = add(value_at_from, weigh(h.quantity * then, &shares, account.id));
-        live_matched = add(
-            live_matched,
-            weigh(h.quantity * now_price, &shares, account.id),
-        );
-        matched += 1;
+        let past = match from_date {
+            Some(from) => {
+                snapshots::find_by_account_between(&mut conn, account.id, oldest_start(from), from)
+                    .await?
+            }
+            None => Vec::new(),
+        };
+        let Some(earned) =
+            worth.and_then(|w| period_gain(account, lines, moves, w, &past, from_date))
+        else {
+            response.unmeasured_account_ids.push(account.id);
+            continue;
+        };
+        let (gain, base) = period.unwrap_or_default();
+        period = Some((
+            add(gain, weigh(earned.gain, &shares, account.id)),
+            add(base, weigh(earned.base, &shares, account.id)),
+        ));
     }
-    if matched == 0 {
-        return Ok(axum::Json(response));
+    if let Some((gain, base)) = period {
+        response.period_gain = Some(gain);
+        response.period_gain_percent = percent(gain, base);
     }
-    let range_pnl = sub(live_matched, value_at_from);
-    response.value_at_from = Some(value_at_from);
-    response.range_pnl = Some(range_pnl);
-    response.range_pnl_percent = percent(range_pnl, value_at_from);
     Ok(axum::Json(response))
 }

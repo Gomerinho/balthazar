@@ -63,7 +63,7 @@ import { ScpiDetailSection } from '@/components/scpi/ScpiDetailSection'
 import { LifeContractSection } from '@/components/accounts/LifeContractSection'
 import { AccountDividendsSection } from '@/components/dividends/AccountDividendsSection'
 import { ASSET_GROUP_OF } from '@/features/accounts/asset-groups'
-import { firstPurchase } from '@/features/accounts/pnl'
+import { firstPurchase, hasStandInCost } from '@/features/accounts/pnl'
 import { usePinToDashboardItem } from '@/components/accounts/usePinToDashboardItem'
 import { Button } from '@astryxdesign/core/Button'
 import { Card } from '@astryxdesign/core/Card'
@@ -124,6 +124,10 @@ export function AccountDetailPage() {
 
   const { data: account, isLoading, isError, error, refetch } = useAccount(accountId)
   const showHoldings = account ? HOLDING_ACCOUNT_TYPES.includes(account.type) : false
+  const gainAccounts = useMemo(
+    () => (account && showHoldings ? [account] : []),
+    [account, showHoldings],
+  )
   const { data: accounts } = useAccounts()
   const updateAccount = useUpdateAccount()
   const updateDebt = useUpdateDebtMetadata()
@@ -414,6 +418,8 @@ export function AccountDetailPage() {
   // A loan's cost equals its value, so its gain reads zero: the loans' own gain is in their card.
   const position =
     showHoldings &&
+    account &&
+    !hasStandInCost(account) &&
     pnlLatest &&
     pnlLatest.invested != null &&
     pnlLatest.invested > 0 &&
@@ -655,7 +661,9 @@ export function AccountDetailPage() {
           facts={summary.facts}
           footnote={'footnote' in summary ? summary.footnote : undefined}
           showsCurve={summary.showsCurve}
-          changeIncludesFlows={template === 'investment' || template === 'scpi'}
+          changeIsGain={template === 'property'}
+          gainAccounts={gainAccounts}
+          leadsWithGain
           now={now}
           onPeriodChange={(period) => period === 'ALL' && setFullHistory(true)}
         />

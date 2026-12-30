@@ -1565,6 +1565,11 @@ export interface HoldingResponse {
    * do not add up to the shares held.
    */
   heldSince?: string
+  /**
+   * The average price comes from what a wallet received, each receipt at its day's price: every
+   * sync works it out again, so there is nothing to edit.
+   */
+  costFromReceipts: boolean
   priceUpdatedAt?: string
   /**
    * The day the EUR price is for, and whether it is a recorded price rather than a live quote.
@@ -2240,9 +2245,15 @@ export interface PnlResponse {
   invested?: number
   pnl?: number
   pnlPercent?: number
-  valueAtFrom?: number
-  rangePnl?: number
-  rangePnlPercent?: number
+  /**
+   * What the accounts earned after `from`, or since the beginning without it: money paid in or
+   * taken out left aside, sales and dividends counted. None when no account's can be known.
+   */
+  periodGain?: number
+  /** The gain over what was there at the start and what was added since. */
+  periodGainPercent?: number
+  /** Investment accounts whose gain over the period cannot be known, left out of `period_gain`. */
+  unmeasuredAccountIds?: number[]
   /** Insurer contracts left out of `invested` and `pnl` because their cost basis is unknown. */
   excludedAccountIds?: number[]
 }

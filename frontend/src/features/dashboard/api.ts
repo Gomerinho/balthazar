@@ -23,10 +23,10 @@ export const dashboardApi = {
       })
       .then((r) => r.data),
 
-  getPnl: (accountIds: number[]) =>
+  getPnl: (accountIds: number[], from?: string) =>
     api
       .get<PnlData>('/history/pnl', {
-        params: { accountIds: accountIds.join(',') },
+        params: { accountIds: accountIds.join(','), from },
       })
       .then((r) => r.data),
 }

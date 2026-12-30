@@ -1,14 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { dashboardApi } from './api'
 import { QUERY_STALE_TIMES } from '@/lib/constants'
-
-function sameAccountIds(previous: unknown, current: readonly number[]): boolean {
-  return (
-    Array.isArray(previous) &&
-    previous.length === current.length &&
-    previous.every((id, index) => id === current[index])
-  )
-}
+import { periodFrom, type Period } from '@/lib/periods'
 
 export function useDashboard(range?: string) {
   return useQuery({
@@ -23,14 +16,17 @@ export function useDashboard(range?: string) {
   })
 }
 
-export function usePnl(accountIds: number[]) {
+/**
+ * What the accounts earned over the period, money paid in or taken out left aside. Nothing is kept
+ * on screen while another period loads: the figure would stand under the wrong period's name.
+ */
+export function usePnl(accountIds: number[], range: Period, now: Date) {
+  const from = periodFrom(range, now)
   return useQuery({
-    queryKey: ['pnl', accountIds],
-    queryFn: () => dashboardApi.getPnl(accountIds),
+    queryKey: ['pnl', accountIds, from ?? null],
+    queryFn: () => dashboardApi.getPnl(accountIds, from),
     enabled: accountIds.length > 0,
     staleTime: QUERY_STALE_TIMES.dashboard,
     refetchOnWindowFocus: true,
-    placeholderData: (prev, prevQuery) =>
-      sameAccountIds(prevQuery?.queryKey[1], accountIds) ? prev : undefined,
   })
 }

@@ -1,6 +1,7 @@
 import type { TFunction } from 'i18next'
 import type { MoneyFormatter } from '@/lib/money'
 import {
+  formatDate,
   formatLocalDate,
   formatNumber,
   formatPercent,
@@ -86,14 +87,15 @@ export function investmentFacts(
         { amount: position.gain, percent: (position.gain / position.invested) * 100 },
         t,
         money,
-        undefined,
-        position.since,
       ),
     )
     facts.push({
       id: 'invested',
       label: t('holdings.capitalInvested'),
       value: money.amount(position.invested),
+      detail: position.since
+        ? t('accounts.firstPurchaseOn', { date: formatDate(position.since) })
+        : undefined,
     })
   }
   if (account.cashBalance != null) {
