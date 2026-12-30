@@ -2,6 +2,8 @@
 
 > Date: 2026-11-09
 > Status: 🟡 Proposed - implemented, partly verified against one real account (issue #306)
+>
+> Connector removed on 2026-12-30: [unused connectors](2026-12-30-remove-unused-connectors.md). Kept as history.
 
 ## Context
 

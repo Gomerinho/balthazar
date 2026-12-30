@@ -1,5 +1,5 @@
-//! SharedSidecarTransactionImportService: the EUR ledger import of the bank sidecars (Bnp,
-//! BoursoBank, Revolut, La Première Brique's wallet). Keys are "prefix:sourceId" (or a synthetic
+//! SharedSidecarTransactionImportService: the EUR ledger import of the bank sidecars (BoursoBank,
+//! Revolut). Keys are "prefix:sourceId" (or a synthetic
 //! content key); a legacy row of the same content is kept as it is, its category included,
 //! instead of a new row.
 
@@ -10,11 +10,9 @@ use chrono::{DateTime, NaiveDate, Utc};
 use rust_decimal::Decimal;
 
 use super::bank_import::{collapse_whitespace, sha256_hex};
-use super::categorize::{
-    self, CAPITAL_INCOME_SLUG, CategorizationContext, TAX_SLUG, TRANSFER_SLUG,
-};
+use super::categorize::{self, CategorizationContext, TRANSFER_SLUG};
 use super::decimal::{HALF_UP, set_scale};
-use super::model::{Account, CategoryKind, NewTransaction, TransactionType};
+use super::model::{Account, CategoryKind, NewTransaction};
 use super::sidecar::SidecarTransaction;
 use super::sync_values::{java_is_blank, java_trim};
 use super::transactions;
@@ -32,33 +30,36 @@ const EXTERNAL_ID_LIMIT: usize = 255;
 /// `bank_import`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum SidecarProvider {
-    Bnp,
     Bourso,
     Revolut,
-    PremiereBrique,
 }
 
 impl SidecarProvider {
-    pub const ALL: &'static [Self] =
-        &[Self::Bnp, Self::Bourso, Self::Revolut, Self::PremiereBrique];
+    pub const ALL: &'static [Self] = &[Self::Bourso, Self::Revolut];
 
     pub const fn key_prefix(self) -> &'static str {
         match self {
-            Self::Bnp => "bnp",
             Self::Bourso => "bourso",
             Self::Revolut => "revolut",
-            Self::PremiereBrique => "premiere-brique",
         }
     }
 }
 
-/// Whether `key` carries a sidecar provider prefix (`"bnp:"`, `"bourso:"`, `"revolut:"`,
-/// `"premiere-brique:"`), derived from [`SidecarProvider::ALL`].
+/// Prefixes of removed sidecars, whose rows are still stored: a bank import must go on reading
+/// their keys as a sidecar's, not as a bank reference.
+const RETIRED_KEY_PREFIXES: &[&str] = &["bnp", "premiere-brique"];
+
+/// Whether `key` carries a sidecar provider prefix (`"bourso:"`, `"revolut:"`), or a removed
+/// sidecar's.
 pub fn is_sidecar_key(key: &str) -> bool {
-    SidecarProvider::ALL.iter().any(|provider| {
-        key.strip_prefix(provider.key_prefix())
-            .is_some_and(|rest| rest.starts_with(':'))
-    })
+    SidecarProvider::ALL
+        .iter()
+        .map(|provider| provider.key_prefix())
+        .chain(RETIRED_KEY_PREFIXES.iter().copied())
+        .any(|prefix| {
+            key.strip_prefix(prefix)
+                .is_some_and(|rest| rest.starts_with(':'))
+        })
 }
 
 /// Imports the sidecar rows of an EUR account that are not stored yet; returns how many.
@@ -170,37 +171,6 @@ pub async fn import(
         if let Some(hinted) = hinted_category(provider, data.kind.as_deref(), ctx) {
             row.category_id = Some(hinted);
         }
-        // A tax LPB withholds is a fee, not a cash leg: transfer pairing, which only retypes
-        // deposits and withdrawals, never turns it into a transfer (its category stays). The
-        // expense views still count it.
-        if provider == SidecarProvider::PremiereBrique
-            && data
-                .kind
-                .as_deref()
-                .is_some_and(|k| k.eq_ignore_ascii_case("TAX"))
-        {
-            row.tx_type = Some(TransactionType::Fee);
-        }
-        // LPB's capital income is gross interest (a repayment's, the wallet's): typed as such, so
-        // transfer pairing leaves it in income and the dividend views do not read it.
-        if provider == SidecarProvider::PremiereBrique
-            && data
-                .kind
-                .as_deref()
-                .is_some_and(|k| k.eq_ignore_ascii_case("INCOME"))
-        {
-            row.tx_type = Some(TransactionType::Interest);
-        }
-        // A move to or from an LPB loan has no other side to pair with (the loan's account holds
-        // no transactions): kept out of transfer pairing, which skips budget-neutral rows.
-        if provider == SidecarProvider::PremiereBrique
-            && data
-                .kind
-                .as_deref()
-                .is_some_and(|k| k.eq_ignore_ascii_case("LOAN"))
-        {
-            row.budget_neutral = true;
-        }
         pending.push(row);
         inserted += 1;
         if pending.len() == transactions::INSERT_BATCH_SIZE {
@@ -214,36 +184,20 @@ pub async fn import(
     Ok(inserted)
 }
 
-/// The category a sidecar's own row kind settles, over the member's rules, as for Revolut: a move
-/// between the member's own accounts (a Revolut transfer; an LPB top-up, subscription or capital
-/// coming back) is not spending; a tax LPB withholds on a repayment is a tax; LPB interest is
-/// capital income. None when the member has no such category, or for any other kind.
+/// The category a sidecar's own row kind settles, over the member's rules: a Revolut transfer,
+/// a move between the member's own accounts, is not spending. None when the member has no such
+/// category, or for any other kind.
 fn hinted_category(
     provider: SidecarProvider,
     kind: Option<&str>,
     ctx: &CategorizationContext,
 ) -> Option<i64> {
-    let kind = kind?;
-    let (slug, category_kind) = match provider {
-        SidecarProvider::Revolut | SidecarProvider::PremiereBrique
-            if kind.eq_ignore_ascii_case("TRANSFER") =>
-        {
-            (TRANSFER_SLUG, CategoryKind::Transfer)
-        }
-        SidecarProvider::PremiereBrique if kind.eq_ignore_ascii_case("LOAN") => {
-            (TRANSFER_SLUG, CategoryKind::Transfer)
-        }
-        SidecarProvider::PremiereBrique if kind.eq_ignore_ascii_case("TAX") => {
-            (TAX_SLUG, CategoryKind::Expense)
-        }
-        SidecarProvider::PremiereBrique if kind.eq_ignore_ascii_case("INCOME") => {
-            (CAPITAL_INCOME_SLUG, CategoryKind::Income)
-        }
-        _ => return None,
-    };
+    if provider != SidecarProvider::Revolut || !kind?.eq_ignore_ascii_case("TRANSFER") {
+        return None;
+    }
     ctx.categories_by_slug
-        .get(slug)
-        .filter(|c| c.kind == category_kind)
+        .get(TRANSFER_SLUG)
+        .filter(|c| c.kind == CategoryKind::Transfer)
         .map(|c| c.id)
 }
 

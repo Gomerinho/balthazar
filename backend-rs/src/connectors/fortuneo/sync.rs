@@ -318,7 +318,7 @@ pub async fn complete_auth(
 
 pub async fn queue_sync(state: &AppState, member_id: i64) -> AppResult<SessionStatusResponse> {
     Ok(SessionStatusResponse::of(
-        &template().queue(state, member_id, false).await?,
+        &template().queue(state, member_id).await?,
     ))
 }
 

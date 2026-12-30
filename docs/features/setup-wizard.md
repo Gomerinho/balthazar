@@ -69,7 +69,7 @@ button is never disabled for a missing value, only held (`isLoading`) while a re
   `SelectableCard`s; a search that matches nothing offers to show every service again. The line
   under the grid counts the ticked services, and the primary button reads "Passer cette étape"
   while none is ticked.
-- **Services that need no setup now** (BNP Paribas, Trade Republic, Revolut, Finary, Bourse
+- **Services that need no setup now** (Trade Republic, Revolut, Finary, Bourse
   Direct, Fortuneo, La Banque Postale) share `AcknowledgeStep`: the service's logo and name, what
   happens after setup, and two buttons. The acknowledgement is best effort except for Fortuneo
   and La Banque Postale, whose step stays put and says why when it fails.
@@ -120,7 +120,7 @@ Frontend:
   components under `enablebanking/` — the guided EB flow.
 - `frontend/src/pages/setup/integrations/SetupStep{BoursoBank,Crypto}.tsx` — the steps that check
   something on arrival; `AcknowledgeStep.tsx` and its one-line wrappers
-  (`SetupStep{Bnp,BourseDirect,TradeRepublic,Revolut,Finary,Fortuneo,Lbp}.tsx`) — the others.
+  (`SetupStep{BourseDirect,TradeRepublic,Revolut,Finary,Fortuneo,Lbp}.tsx`) — the others.
 - `frontend/src/pages/setup/components/Import{ArchiveEntry,ArchiveDialog}.tsx` — the archive import
   from the first screen.
 - `frontend/src/features/setup/{api,hooks,schemas,guards}.tsx` — dedicated axios

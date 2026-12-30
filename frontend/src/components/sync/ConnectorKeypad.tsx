@@ -7,7 +7,7 @@ import { Text } from '@astryxdesign/core/Text'
 import { formatCountdown } from '@/features/sync/sidecar-errors'
 
 interface ConnectorKeypadProps {
-  /** Prefix of the test ids, kept from the pop-up this replaces: `bnp` gives `bnp-keypad-grid`. */
+  /** Prefix of the test ids, kept from the pop-up this replaces: `lbp` gives `lbp-keypad-grid`. */
   testIdPrefix: string
   title: string
   description: string

@@ -39,6 +39,6 @@ callback URL, the allowed origins and secure cookies in the admin page).
   proxy:/data/caddy/pki/authorities/local/root.crt .`
 - **Your own proxy.** Forward to port 8080 with `X-Forwarded-Proto` and `X-Forwarded-Host`, and set
   `PICSOU_PROXY_IP` to its address as the app sees it: only that peer is believed about the client's
-  address. WebSocket upgrades must pass (remote sign-in to Revolut and Amex).
+  address. WebSocket upgrades must pass (remote sign-in to Revolut).
 
 Port 8080 stays open in plain HTTP. Close it at the firewall once HTTPS works.

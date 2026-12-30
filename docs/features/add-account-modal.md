@@ -50,7 +50,7 @@ The modal and the `/sync` tabs render the same components, so a fix lands on bot
 |---|---|---|
 | `features/sync/connector-catalog.ts` (`CONNECTOR_CATALOG`, `ADD_ACCOUNT_SOURCES`, `ADD_ACCOUNT_GROUPS`, `matchesConnectorSearch`) | grouped source list + search | grouped connector list + search |
 | `components/sync/ChooseAccounts.tsx` | the Accounts step | `BankSyncTab` after `/sync/callback` |
-| `components/sync/*Panel.tsx` (IBKR, SimpleFIN, Wise, Yomoni, Louve, Bourso, BNP Paribas, La Banque Postale, Caisse d'Epargne, Banque Populaire, CIC, Natixis, Bourse Direct, DEGIRO, Amundi, Fortuneo, Amex, CORUM, Sofidy) | `PANEL_STEPS` | the matching `*Tab`, in a card |
+| `components/sync/*Panel.tsx` (IBKR, SimpleFIN, Wise, Yomoni, Louve, Bourso, La Banque Postale, Caisse d'Epargne, Banque Populaire, CIC, Natixis, Bourse Direct, DEGIRO, Amundi, Fortuneo, CORUM, Sofidy) | `PANEL_STEPS` | the matching `*Tab`, in a card |
 | `components/sync/InstitutionSearch.tsx` | `BankWizard` (`layout="modal"`) | `BankSyncTab` (`layout="page"`) |
 | `components/sync/CryptoExchangeForm.tsx` (Astryx: exchange list, region list, secret with an eye) | `ExchangeWizard` | `CryptoExchangeTab` |
 | `components/sync/CryptoWalletForm.tsx` (Astryx: network segments, address, optional label) | `WalletWizard` | `CryptoWalletTab` |
@@ -71,7 +71,7 @@ AccountsPage → "Add account" button
        ├─ Exchanges → ExchangeWizard: pick type → API key (+ secret) → add ─┐
        ├─ Wallets → WalletWizard: pick chain → address + label → add ──────┤
        ├─ Trade Republic → TradeRepublicWizard: phone + PIN → code ─────────┤
-       ├─ DEGIRO, IBKR, SimpleFIN, Wise, Amundi, Fortuneo, Amex, CORUM,     │
+       ├─ DEGIRO, IBKR, SimpleFIN, Wise, Amundi, Fortuneo, CORUM,           │
        │  Sofidy, Caisse d'Epargne, Banque Populaire… → <XPanel> ───────────┤
        │                                                                    └─ Accounts: ChooseAccounts → Done
        ├─ Finary → FinaryWizard (its own 3 steps, no stepper)
@@ -103,7 +103,7 @@ says none came. A switch moves at once and moves back, with a toast, if the save
   a sign-in the bank wants renewed, with a dot and a word; there is no "no session" badge, the
   form below already says it. Each form has one primary button.
 - **A bank's keypad replaces the sign-in form** instead of opening a second dialog over this one
-  (`ConnectorKeypad`: BNP Paribas, La Banque Postale, Caisse d'Epargne, Banque Populaire). It
+  (`ConnectorKeypad`: La Banque Postale, Caisse d'Epargne, Banque Populaire). It
   takes the focus on its title; Escape cancels it without closing the dialog, and the focus goes
   back to the form.
 - **No search focus on a phone.** With a coarse pointer the title takes the focus, as Astryx does
@@ -261,7 +261,6 @@ assurance-vie and carries an opening date.
 - `frontend/src/features/sync/connector-catalog.test.ts` — locale parity for all catalog keys, search parity between SyncPage and AddAccountModal, case-insensitive `"ibkr"` and alias keyword matching, the dialog's groups and the order of "Other ways".
 - `frontend/src/components/shared/DialogForm.test.tsx` — a Radix list opened in an Astryx dialog is drawn inside the dialog element.
 - `frontend/src/components/sync/ConnectorKeypad.test.tsx` — the keypad takes the focus, names keys by rank, cancels on Escape without the key reaching the dialog, gives the focus back to the form, and offers Validate and Clear only when they can act.
-- `frontend/src/components/sync/AmexPanel.test.tsx` — a remote browser view opens inside the dialog the panel sits in.
 - `frontend/src/components/shared/AddAccountModal.test.tsx` — Trade Republic, exchange, bank and Finary wizard cases; every panel connector goes to the Accounts step with only its new account, and Done closes; the switch's immediate move and its revert on failure; the wait for accounts still importing; the grouped list, descriptions on "Other ways" only, the European bank search row, the authorize screen before any link request, the stepper's step, reopening at the list, focus on open with a mouse and on a phone, kept in the bank search and on the title of a step without a field, the desktop app's unavailable rows; the manual entry keeps what was typed and says a refused creation in the form, and closes on a loan whose terms failed to save, with the toast that says where to enter them.
 - `frontend/src/components/shared/AccountForm.test.tsx` — the bank picked or typed, the types grouped by asset group, a Gulf currency, a card's amount owed, the insurer list, the manual and take-over cases, a balance typed with a comma, a negative balance, a missing or too-long name and a rate above 100 % each said on their field, and the error the caller passes shown in the open form.
 - `frontend/src/pages/accounts/AccountDetailPage.test.tsx` (`edit form`) — a refused edit is given to the open form, and forgotten once it closes.
@@ -286,4 +285,4 @@ pending) and is red only for a failure. On a phone the action goes under the tex
 still signs in inside its row. A last sync more than a week old is said as a date
 (`formatSince` in `lib/utils.ts`), not as "641 days ago".
 
-`SyncAllModal` lists the same sidecar connectors as the selector, including Amex, CORUM, Sofidy, Caisse d'Epargne, Banque Populaire and La Banque Postale. A session-based row is shown when its session is live or the member still has accounts whose `provider` matches. Caisse d'Epargne matches the `provider` its sync service stamps (`Caisse d'Epargne`); Banque Populaire matches `Banque Populaire`; La Banque Postale matches `La Banque Postale`. CORUM and Sofidy match the `provider` the SCPI reconciler stamps on the accounts it creates (`CORUM`, `Sofidy`), and also any SCPI account carrying their fund code (`scpi.corumFundCode` / `scpi.sofidyFundCode`), because an adopted manual SCPI keeps the provider the user typed. An expired session therefore stays listed; an inactive one routes to its Sync-page tab (`amex`/`corum`/`sofidy`/`caisse-epargne`/`banque-populaire`/`lbp`) for re-authentication, and the batch *Sync all* skips it. Caisse d'Epargne and Banque Populaire never store the password (only the session cookies and the identifier), so their keypad and Sécur'Pass login can run only on that tab; La Banque Postale likewise stores no credentials, and its mobile-app approval step can run only on that tab.
+`SyncAllModal` lists the same sidecar connectors as the selector, including CORUM, Sofidy, Caisse d'Epargne, Banque Populaire and La Banque Postale. A session-based row is shown when its session is live or the member still has accounts whose `provider` matches. Caisse d'Epargne matches the `provider` its sync service stamps (`Caisse d'Epargne`); Banque Populaire matches `Banque Populaire`; La Banque Postale matches `La Banque Postale`. CORUM and Sofidy match the `provider` the SCPI reconciler stamps on the accounts it creates (`CORUM`, `Sofidy`), and also any SCPI account carrying their fund code (`scpi.corumFundCode` / `scpi.sofidyFundCode`), because an adopted manual SCPI keeps the provider the user typed. An expired session therefore stays listed; an inactive one routes to its Sync-page tab (`corum`/`sofidy`/`caisse-epargne`/`banque-populaire`/`lbp`) for re-authentication, and the batch *Sync all* skips it. Caisse d'Epargne and Banque Populaire never store the password (only the session cookies and the identifier), so their keypad and Sécur'Pass login can run only on that tab; La Banque Postale likewise stores no credentials, and its mobile-app approval step can run only on that tab.

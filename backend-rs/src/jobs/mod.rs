@@ -130,7 +130,7 @@ pub fn spawn_schedulers(state: AppState, stop: watch::Receiver<bool>) -> Schedul
         ));
     }
 
-    // 5. AMEX and Revolut remote-browser profiles: 30 s after startup, then daily. Retries the deletions the
+    // 5. Remote-browser profiles: 30 s after startup, then daily. Retries the deletions the
     //    sidecar could not make when a connection was removed.
     {
         let s = state.clone();

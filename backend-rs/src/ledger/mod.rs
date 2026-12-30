@@ -7,7 +7,6 @@ pub mod accounts;
 pub mod bank_import;
 pub mod cash_history;
 pub mod categorize;
-pub mod crowdfunding_loans;
 pub mod decimal;
 pub mod display_name;
 pub mod display_prefs;

@@ -10,7 +10,6 @@ pub const NATIXIS: &str = "Natixis Interépargne";
 pub const BOURSO: &str = "BoursoBank";
 pub const FORTUNEO: &str = "Fortuneo";
 pub const BNP: &str = "BNP Paribas";
-pub const BRICKS: &str = "Bricks";
 pub const HELLO_BANK: &str = "Hello bank!";
 pub const CIC: &str = "CIC";
 /// Crédit Mutuel accounts the CIC connector imports; Enable Banking names its own the same.
@@ -27,8 +26,8 @@ pub const TRADE_REPUBLIC_CSV_ID_PREFIX: &str = "tr_csv_";
 
 /// The affirmative allow-list of sidecar banks that get a per-job history sweep, as
 /// `external_account_id` prefixes. Source identity is the prefix (or the requisition id for
-/// Enable Banking), never the display `provider` label: `bnp_` covers both BNP Paribas and
-/// Hello bank! (one platform, two labels), and a label can be user-edited. Only feeds
+/// Enable Banking), never the display `provider` label: one platform can serve two
+/// labels, and a label can be user-edited. Only feeds
 /// proven complete over their window (a feed that silently drops rows would offset every earlier
 /// day, and `ON CONFLICT DO NOTHING` would keep the wrong days). Each entry names the doc line
 /// that proves it. Trade Republic (`tr_`) is deliberately absent: trade-republic.md:159 calls

@@ -164,7 +164,7 @@ async fn clear(State(state): State<AppState>, auth: Auth) -> AppResult<StatusCod
 
 pub async fn queue_sync(state: &AppState, member_id: i64) -> AppResult<SessionStatusResponse> {
     Ok(SessionStatusResponse::of(
-        &template().queue(state, member_id, false).await?,
+        &template().queue(state, member_id).await?,
     ))
 }
 

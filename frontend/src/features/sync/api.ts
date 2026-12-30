@@ -34,12 +34,6 @@ import type {
   LbpAuthKeypadResponse,
   LbpAuthCompleteResponse,
   LbpDeleteResponse,
-  BnpBrand,
-  BnpSessionStatus,
-  BnpAuthInitResponse,
-  BnpAuthKeypadResponse,
-  BnpAuthCompleteResponse,
-  BnpDeleteResponse,
   RevolutSessionStatus,
   RevolutWebviewStartResponse,
   RevolutWebviewStatusResponse,
@@ -54,15 +48,10 @@ import type {
   CmesSessionStatus,
   CmesAuthInitResponse,
   NatixisSessionStatus,
-  PremiereBriqueSessionStatus,
   NatixisAuthInitResponse,
   CicSessionStatus,
   CicAuthInitResponse,
   CicBank,
-  AmexSessionStatus,
-  AmexWebviewStartResponse,
-  AmexWebviewStatusResponse,
-  AmexWebviewCancelResponse,
   FortuneoSessionStatus,
   FortuneoAuthInitResponse,
   CorumSessionStatus,
@@ -379,45 +368,6 @@ export const lbpApi = {
   clearSession: () => api.delete<LbpDeleteResponse>('/lbp/session').then((r) => r.data),
 }
 
-// --- BNP Paribas / Hello bank! ---
-
-export const bnpApi = {
-  // One attempt only: a wrong password spends a bank attempt. The customer number alone
-  // goes out; the password is clicked on the bank's shuffled keypad.
-  initiateAuth: (customerId: string, brand: BnpBrand) =>
-    api.post<BnpAuthInitResponse>('/bnp/auth/initiate', { customerId, brand }).then((r) => r.data),
-
-  // Tile positions (0..9 in reading order), never digits. Single use.
-  sendKeypad: (processId: string, positions: number[]) =>
-    api
-      .post<BnpAuthKeypadResponse>('/bnp/auth/keypad', { processId, positions })
-      .then((r) => r.data),
-
-  // Without a code the request stays open until the member approves in the bank's app (the
-  // backend waits up to 200 s); with one it submits the SMS code.
-  completeAuth: (processId: string, code?: string) =>
-    api
-      .post<BnpAuthCompleteResponse>(
-        '/bnp/auth/complete',
-        code === undefined ? { processId } : { processId, code },
-        { timeout: 210_000 },
-      )
-      .then((r) => r.data),
-
-  sync: () => api.post<BnpSessionStatus>('/bnp/sync').then((r) => r.data),
-
-  getStatus: () =>
-    api.get<BnpSessionStatus>('/bnp/status', { skipGlobalErrorRedirect: true }).then((r) => r.data),
-
-  /** One status read that gives up after `timeoutMs`, outside the query cache. */
-  getStatusWithin: (timeoutMs: number) =>
-    api
-      .get<BnpSessionStatus>('/bnp/status', { skipGlobalErrorRedirect: true, timeout: timeoutMs })
-      .then((r) => r.data),
-
-  clearSession: () => api.delete<BnpDeleteResponse>('/bnp/session').then((r) => r.data),
-}
-
 // --- Revolut ---
 
 export const revolutApi = {
@@ -479,7 +429,7 @@ export const degiroApi = {
 
 /**
  * Bourse Direct, Amundi, CMES, Natixis and CIC expose the same five endpoints under their
- * own prefix; a provider that deviates (BoursoBank, Amex, Sofidy...) keeps its
+ * own prefix; a provider that deviates (BoursoBank, Sofidy...) keeps its
  * own object below. `code` is the SMS code, omitted for a mobile confirmation.
  */
 function sidecarApi<TStatus, TInit>(prefix: string) {
@@ -531,24 +481,6 @@ export const natixisApi = {
 
 // --- La Première Brique (one call with the e-mail and password; no second factor) ---
 
-export const premiereBriqueApi = {
-  authenticate: (email: string, password: string) =>
-    api
-      .post<PremiereBriqueSessionStatus>('/premiere-brique/auth', { email, password })
-      .then((r) => r.data),
-
-  sync: () => api.post<PremiereBriqueSessionStatus>('/premiere-brique/sync').then((r) => r.data),
-
-  getStatus: () =>
-    api
-      .get<PremiereBriqueSessionStatus>('/premiere-brique/status', {
-        skipGlobalErrorRedirect: true,
-      })
-      .then((r) => r.data),
-
-  clearSession: () => api.delete('/premiere-brique/session'),
-}
-
 // --- CIC and Crédit Mutuel online banking (livrets the PSD2 connection does not expose) ---
 
 export const cicApi = {
@@ -562,49 +494,6 @@ export const cicApi = {
 
   // Logs in again from the credentials stored at the last login.
   reconnect: () => api.post<CicAuthInitResponse>('/cic/auth/reconnect').then((r) => r.data),
-}
-
-// --- American Express ---
-
-export const amexApi = {
-  sync: () => api.post<AmexSessionStatus>('/amex/sync').then((r) => r.data),
-
-  recoverHistory: () => api.post<AmexSessionStatus>('/amex/history-recovery').then((r) => r.data),
-
-  getStatus: () =>
-    api
-      .get<AmexSessionStatus>('/amex/status', {
-        skipGlobalErrorRedirect: true,
-      })
-      .then((r) => r.data),
-
-  clearSession: () => api.delete('/amex/session'),
-
-  /** Stores the AMEX login encrypted on the server so an expired session logs in again. */
-  enableAutoReconnect: (login: string, password: string) =>
-    api.put<AmexSessionStatus>('/amex/auto-reconnect', { login, password }).then((r) => r.data),
-
-  disableAutoReconnect: () =>
-    api.delete<AmexSessionStatus>('/amex/auto-reconnect').then((r) => r.data),
-
-  /**
-   * Opens the AMEX login: a remote
-   * browser shown in the panel otherwise. The viewport sizes the remote screen.
-   */
-  startWebview: (viewport?: { width: number; height: number }) =>
-    api.post<AmexWebviewStartResponse>('/amex/webview/start', { viewport }).then((r) => r.data),
-
-  getWebviewStatus: (processId: string) =>
-    api
-      .get<AmexWebviewStatusResponse>(`/amex/webview/status/${encodeURIComponent(processId)}`, {
-        skipGlobalErrorRedirect: true,
-      })
-      .then((r) => r.data),
-
-  cancelWebview: (processId: string) =>
-    api
-      .post<AmexWebviewCancelResponse>(`/amex/webview/cancel/${encodeURIComponent(processId)}`)
-      .then((r) => r.data),
 }
 
 // --- Fortuneo ---

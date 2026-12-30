@@ -249,14 +249,9 @@ async fn complete(
         }
         let mut tx = state.db.begin().await?;
         let job = template()
-            .insert_queued(
-                &state,
-                &mut tx.as_handle(),
-                member_id,
-                plain_state,
-                false,
-                |_| Ok(()),
-            )
+            .insert_queued(&state, &mut tx.as_handle(), member_id, plain_state, |_| {
+                Ok(())
+            })
             .await?;
         tx.commit().await?;
         job
@@ -316,7 +311,7 @@ async fn cancel_auth(state: &AppState, process_id: &str) {
 
 pub async fn queue_sync(state: &AppState, member_id: i64) -> AppResult<SessionStatusResponse> {
     Ok(SessionStatusResponse::of(
-        &template().queue(state, member_id, false).await?,
+        &template().queue(state, member_id).await?,
     ))
 }
 

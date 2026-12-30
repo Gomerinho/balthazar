@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 # Type checks the Python sidecars with ty, against the pins their images install.
-# One run per folder (each has its own main.py), two environments: the Camoufox
-# target pins an older Playwright than the Chromium one.
+# One run per folder (each has its own main.py), in one environment.
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -22,18 +21,13 @@ env_() {
   uv pip install -q --python "$dir" "ty==$TY" "${args[@]}"
 }
 
-# Amex and Revolut (`python` target) share the Chromium environment: it holds all they import.
+# Revolut (`python` target) shares the Chromium environment: it holds all it imports.
 env_ chromium base/requirements.txt base/requirements-chromium.txt ./*-auth/requirements.txt
-env_ camoufox base/requirements.txt base/targets/camoufox/requirements.txt
 
 failed=0
 for dir in base *-auth; do
-  env=chromium
-  if [ "$dir" = base ] || grep -q '^ARG SIDECAR_BASE=picsou-sidecar-camoufox$' "$dir/Dockerfile"; then
-    env=camoufox
-  fi
-  (cd "$dir" && "../.venv/$env/bin/ty" check --no-progress --error-on-warning --output-format concise \
-    --python "../.venv/$env" --python-version "$PYTHON" --extra-search-path ../base .) ||
+  (cd "$dir" && "../.venv/chromium/bin/ty" check --no-progress --error-on-warning --output-format concise \
+    --python "../.venv/chromium" --python-version "$PYTHON" --extra-search-path ../base .) ||
     { echo "✗ services/$dir" >&2; failed=1; }
 done
 exit "$failed"

@@ -41,8 +41,6 @@ async def _pump_from_vnc(websocket: WebSocket, reader: asyncio.StreamReader) -> 
 
 def make_router(attempts: Attempts) -> APIRouter:
     """`/remote/{start,status,cancel,forget,reconcile}` and the websocket `/remote/view`, bound to `attempts`.
-
-    The caller may add its own routes to the returned router (AMEX adds `/relogin`).
     """
     router = APIRouter(prefix="/remote")
 
@@ -80,8 +78,7 @@ def make_router(attempts: Attempts) -> APIRouter:
             await websocket.close(code=WS_POLICY_VIOLATION)
             return
         attempt = attempts.items.get(process_id)
-        # An attempt the sidecar drives (a relogin) is never shown: the backend refuses it too, this holds if that slips.
-        if (attempt is None or not attempt.live or attempt.companion is not None
+        if (attempt is None or not attempt.live
                 or attempt.display is None or not attempt.display.alive()):
             await websocket.close(code=WS_POLICY_VIOLATION)
             return

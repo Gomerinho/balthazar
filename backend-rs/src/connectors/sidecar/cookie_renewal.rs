@@ -1,7 +1,6 @@
 //! Validate cookie updates from a verified checkpoint. The adapter may change
 //! values and expiry dates, but cannot add hosts, change a brand or remove a
 //! cookie when the financial read failed.
-use base64::{Engine, engine::general_purpose::STANDARD};
 use serde_json::Value;
 
 use crate::ledger::sidecar::{SidecarBank, SidecarErrorCode};
@@ -51,11 +50,9 @@ pub(crate) fn valid_rotation(bank: SidecarBank, original: &str, replacement: &st
             return None;
         }
         let domain = match bank {
-            SidecarBank::PremiereBrique => Some("lapremierebrique.fr"),
             SidecarBank::Lbp => Some("labanquepostale.fr"),
             SidecarBank::CaisseEpargne => Some("caisse-epargne.fr"),
             SidecarBank::BanquePopulaire => Some("banquepopulaire.fr"),
-            SidecarBank::Amex => Some("americanexpress.com"),
             _ => None,
         };
         if let Some(domain) = domain
@@ -87,15 +84,6 @@ pub(crate) fn valid_rotation(bank: SidecarBank, original: &str, replacement: &st
 
 fn decode(bank: SidecarBank, state: &str) -> Option<Value> {
     match bank {
-        SidecarBank::Bnp if state.len() <= 200_000 => {
-            let jar: Value = serde_json::from_slice(&STANDARD.decode(state).ok()?).ok()?;
-            if jar.get("v")?.as_i64()? != 2
-                || !matches!(jar.get("brand")?.as_str()?, "bnp" | "hellobank")
-            {
-                return None;
-            }
-            Some(jar)
-        }
         SidecarBank::CaisseEpargne | SidecarBank::BanquePopulaire if state.len() <= 200_000 => {
             let jar: Value = serde_json::from_str(state).ok()?;
             let params = jar.get("authorizeParams")?.as_object()?;
@@ -107,9 +95,6 @@ fn decode(bank: SidecarBank, state: &str) -> Option<Value> {
             Some(jar)
         }
         SidecarBank::Lbp if state.len() <= 200_000 => serde_json::from_str(state).ok(),
-        SidecarBank::PremiereBrique | SidecarBank::Amex if state.len() <= 2_000_000 => {
-            serde_json::from_str(state).ok()
-        }
         _ => None,
     }
 }

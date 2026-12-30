@@ -65,7 +65,6 @@ const ERROR_MESSAGE_SUFFIXES: Record<string, string> = {
   ACTION_REQUIRED: 'actionRequired',
   /** The site asked for a second factor the connector does not drive (Digipass, Safetrans). */
   MFA_TYPE_UNSUPPORTED: 'mfaTypeUnsupported',
-  SAFEKEY_TIMEOUT: 'appValidationTimeout',
   AUTH_ATTEMPT_EXPIRED: 'authAttemptExpired',
   SESSION_EXPIRED: 'sessionExpired',
   /** Only reachable by a provider whose login can see more than one contract. */
@@ -93,15 +92,13 @@ function sidecarErrorMessage(
   const safe = sanitizeConnectorErrorCode(code)
   if (safe === 'INTERNAL_ERROR')
     return t(operation === 'sync' ? 'sync.failure.internal' : 'common.errors.serverError')
-  if (safe === 'MFA_TYPE_UNSUPPORTED' && prefix === 'sync.bnp')
-    return t('sync.bnp.errors.mfaUnsupported')
   if (safe === 'RATE_LIMITED' && hasRetryDelay(prefix)) return t(`${prefix}.errors.rateLimited`)
   const suffix = ERROR_MESSAGE_SUFFIXES[safe]
   return suffix ? t(`${prefix}.errors.${suffix}`) : null
 }
 
 function hasRetryDelay(prefix: string) {
-  return ['sync.bnp', 'sync.lbp', 'sync.banquePopulaire', 'sync.caisseEpargne'].includes(prefix)
+  return ['sync.lbp', 'sync.banquePopulaire', 'sync.caisseEpargne'].includes(prefix)
 }
 
 function formatSidecarError(
@@ -112,11 +109,8 @@ function formatSidecarError(
 ) {
   const code = getErrorStatus(error) === 429 ? 'RATE_LIMITED' : extractTypedErrorCode(error)
   if (code === 'RATE_LIMITED' && hasRetryDelay(prefix)) {
-    // BNP and LBP throttle imports separately. Asking the member to sign in again won't help.
-    const action =
-      operation === 'sync' && (prefix === 'sync.bnp' || prefix === 'sync.lbp')
-        ? 'tooManySyncs'
-        : 'rateLimited'
+    // LBP throttles imports separately. Asking the member to sign in again won't help.
+    const action = operation === 'sync' && prefix === 'sync.lbp' ? 'tooManySyncs' : 'rateLimited'
     const seconds = retryAfterSeconds(error)
     return seconds
       ? t(`${prefix}.errors.${action}RetryAfter`, { minutes: Math.ceil(seconds / 60) })

@@ -1,13 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react'
 import { useBudgetSettings } from '@/features/budget/hooks'
-import { useQuery, useQueries, useMutation, useQueryClient } from '@tanstack/react-query'
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import type { QueryKey } from '@tanstack/react-query'
 import { useInvalidatingMutation } from '@/hooks/use-invalidating-mutation'
 import { accountsApi, realEstateApi, type PriceLine } from './api'
 import type {
   AccountRequest,
   Account,
-  CrowdfundingLoan,
   DebtRequest,
   HoldingResponse,
   OwnershipRequest,
@@ -853,82 +852,6 @@ export function useExecuteImport(accountId: number) {
     mutationFn: (data: TransactionImportRequest) => accountsApi.importExecute(accountId, data),
     invalidates: TRANSACTION_VIEWS,
   })
-}
-
-/** The loans of a crowdfunding account, running and finished; empty for an account with none. */
-export function useCrowdfundingLoans(accountId: number, enabled = true) {
-  return useQuery({
-    queryKey: ['accounts', accountId, 'loans'],
-    queryFn: () => accountsApi.crowdfundingLoans(accountId),
-    staleTime: QUERY_STALE_TIMES.accountDetail,
-    // A failed read falls back to the generic lines at once rather than after three retries.
-    retry: false,
-    enabled: enabled && isValidAccountId(accountId),
-  })
-}
-
-/** One loan of a crowdfunding account with its whole schedule; idle until a loan is chosen. */
-export function useCrowdfundingLoan(accountId: number, loanId: number | null) {
-  return useQuery({
-    queryKey: ['accounts', accountId, 'loans', loanId],
-    queryFn: () => accountsApi.crowdfundingLoan(accountId, loanId as number),
-    staleTime: QUERY_STALE_TIMES.accountDetail,
-    // As the loans list: a failed read says so at once rather than after three retries.
-    retry: false,
-    enabled: isValidAccountId(accountId) && loanId != null,
-  })
-}
-
-/** The instalments of a crowdfunding account due within `months`, the late loans' overdue ones included. */
-export function useUpcomingInstalments(accountId: number, months: number, enabled = true) {
-  return useQuery({
-    queryKey: ['accounts', accountId, 'instalments', 'upcoming', months],
-    queryFn: () => accountsApi.upcomingInstalments(accountId, months),
-    staleTime: QUERY_STALE_TIMES.accountDetail,
-    enabled: enabled && isValidAccountId(accountId),
-  })
-}
-
-/** What a crowdfunding account's loans paid back, month by month: the months with a payment only. */
-export function useLoanRepayments(accountId: number, enabled = true) {
-  return useQuery({
-    queryKey: ['accounts', accountId, 'loans', 'repayments'],
-    queryFn: () => accountsApi.loanRepayments(accountId),
-    staleTime: QUERY_STALE_TIMES.accountDetail,
-    retry: false,
-    enabled: enabled && isValidAccountId(accountId),
-  })
-}
-
-/**
- * The loans of several crowdfunding accounts, one request per account on the same cache as
- * `useCrowdfundingLoans`, by account id. An account still loading or that failed is absent.
- */
-export function useCrowdfundingLoansByAccount(
-  accountIds: number[],
-): Map<number, CrowdfundingLoan[]> {
-  const data = useQueries({
-    queries: accountIds.map((id) => ({
-      queryKey: ['accounts', id, 'loans'],
-      queryFn: () => accountsApi.crowdfundingLoans(id),
-      staleTime: QUERY_STALE_TIMES.accountDetail,
-      retry: false,
-    })),
-    combine: loansData,
-  })
-  // A stable map while nothing changed, so the rows that read it keep their memo.
-  return useMemo(
-    () =>
-      new Map(
-        data.flatMap((loans, i) => (Array.isArray(loans) ? [[accountIds[i], loans] as const] : [])),
-      ),
-    [data, accountIds],
-  )
-}
-
-/** Module scope: a stable `combine` keeps its result's identity while the data stays the same. */
-function loansData(results: { data?: CrowdfundingLoan[] }[]): (CrowdfundingLoan[] | undefined)[] {
-  return results.map((result) => result.data)
 }
 
 /** Read apart from the page: the replay behind it never delays the account's own figures. */

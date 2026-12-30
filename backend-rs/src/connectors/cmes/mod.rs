@@ -319,7 +319,6 @@ async fn store_session_and_queue(
                 &mut tx.as_handle(),
                 member_id,
                 plain_state,
-                false,
                 |session| {
                     session.encrypted_credentials = Some(credentials);
                     Ok(())
@@ -336,7 +335,7 @@ async fn store_session_and_queue(
 
 pub async fn queue_sync(state: &AppState, member_id: i64) -> AppResult<SessionStatusResponse> {
     Ok(SessionStatusResponse::of(
-        &template().queue(state, member_id, false).await?,
+        &template().queue(state, member_id).await?,
     ))
 }
 

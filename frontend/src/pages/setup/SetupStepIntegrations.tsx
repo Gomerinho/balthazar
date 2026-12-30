@@ -12,7 +12,6 @@ import { IntegrationCard } from './components/IntegrationCard'
 import { SetupHeader } from './components/SetupHeader'
 import {
   BitcoinLogo,
-  BnpParibasLogo,
   BourseDirectLogo,
   BoursoBankLogo,
   EnableBankingLogo,
@@ -47,13 +46,6 @@ const CATALOG: CatalogEntry[] = [
     icon: EnableBankingLogo,
     route: '/setup/integrations/enablebanking',
     keywords: 'psd2 banque europe open banking',
-  },
-  {
-    key: 'bnp',
-    category: 'banks',
-    icon: BnpParibasLogo,
-    route: '/setup/integrations/bnp',
-    keywords: 'bnp paribas hello bank banque pea cto livret assurance vie pret',
   },
   {
     key: 'boursobank',
