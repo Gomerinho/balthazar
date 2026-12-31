@@ -66,7 +66,14 @@ num-bigint = "0.5.1"
 k256 = { version = "0.14.0", default-features = false, features = ["arithmetic"] }
 ripemd = "0.2.0"
 
-[lints.rust]
+# So that one table of lints, one lock file and one command cover the three crates.
+[workspace]
+members = ["macros", "typegen"]
+
+[lints]
+workspace = true
+
+[workspace.lints.rust]
 # One site: the SQLite setup in db/engine.rs, which has no safe call.
 unsafe_code = "deny"
 elided_lifetimes_in_paths = "deny"
@@ -77,7 +84,7 @@ trivial_numeric_casts = "deny"
 unused_lifetimes = "deny"
 unused_qualifications = "deny"
 
-[lints.clippy]
+[workspace.lints.clippy]
 pedantic = { level = "deny", priority = -1 }
 # Style without a bug behind it.
 assigning_clones = "allow"
@@ -124,6 +131,13 @@ verbose_file_reads = "deny"
 
 [profile.dev.package."*"]
 opt-level = 2
+
+# They run at each build and each `make check`, and "*" leaves out the crates of the workspace.
+[profile.dev.package.picsou-db-macros]
+opt-level = 2
+
+[profile.dev.package.picsou-typegen]
+opt-level = 1
 
 # As many units as modules: with fewer, rustc merges them and a change generates its neighbours again.
 # A build after a change took 10 to 17 s instead of 19 to 24.
