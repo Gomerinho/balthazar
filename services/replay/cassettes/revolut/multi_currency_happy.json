@@ -1,0 +1,90 @@
+{
+  "deviceId": "replay-device-001",
+  "currencies": ["EUR", "USD", "JPY", "GBP"],
+  "moneyBoxes": [
+    {
+      "id": "mb-eur-001",
+      "name": "Example Vault",
+      "accountId": "wal-001",
+      "pocket": {"id": "pkt-mb-001"},
+      "balance": {"amount": 250000, "currency": "EUR"}
+    }
+  ],
+  "wallets": {
+    "PERSONAL": [
+      {
+        "id": "wal-001",
+        "pockets": [
+          {"id": "pkt-eur-001", "type": "CURRENT", "currency": "EUR", "balance": 123456},
+          {"id": "pkt-usd-001", "type": "CURRENT", "currency": "USD", "balance": 50025},
+          {"id": "pkt-jpy-001", "type": "CURRENT", "currency": "JPY", "balance": 15000},
+          {"id": "pkt-mb-001", "type": "SAVINGS", "currency": "EUR", "balance": 250000},
+          {"id": "pkt-noise-merchant", "type": "MERCHANT", "currency": "EUR", "balance": 99900},
+          {"id": "pkt-noise-revx", "type": "REVX_FIAT", "currency": "EUR", "balance": 88800},
+          {"id": "pkt-closed", "type": "CURRENT", "currency": "EUR", "balance": 0, "closed": true},
+          {"id": "pkt-crypto", "type": "CURRENT", "currency": "BTC", "balance": 100000}
+        ]
+      }
+    ]
+  },
+  "accountDetails": {
+    "wal-001:EUR": {"iban": "FR0000000000000000000000000"}
+  },
+  "transactions": {
+    "pkt-eur-001": [
+      {
+        "id": "tx-eur-fee",
+        "daysAgo": 2,
+        "amount": 0,
+        "fee": 999,
+        "currency": "EUR",
+        "description": "Plan Fee",
+        "type": "FEE"
+      },
+      {
+        "id": "tx-xfer-001",
+        "daysAgo": 5,
+        "amount": -20000,
+        "fee": 0,
+        "currency": "EUR",
+        "description": "To Example Vault",
+        "type": "TRANSFER"
+      }
+    ],
+    "pkt-mb-001": [
+      {
+        "id": "tx-xfer-001",
+        "daysAgo": 5,
+        "amount": 20000,
+        "fee": 0,
+        "currency": "EUR",
+        "description": "From EUR",
+        "type": "TRANSFER"
+      }
+    ],
+    "pkt-usd-001": [
+      {
+        "id": "tx-usd-001",
+        "daysAgo": 3,
+        "amount": -1250,
+        "fee": 0,
+        "currency": "USD",
+        "description": "Example Cafe",
+        "type": "CARD_PAYMENT",
+        "merchant": {"name": "Example Cafe"}
+      }
+    ],
+    "pkt-jpy-001": [
+      {
+        "id": "tx-jpy-001",
+        "daysAgo": 4,
+        "amount": -1200,
+        "fee": 0,
+        "currency": "JPY",
+        "description": "Example Ramen",
+        "type": "CARD_PAYMENT",
+        "merchant": {"name": "Example Ramen"}
+      }
+    ]
+  }
+}
