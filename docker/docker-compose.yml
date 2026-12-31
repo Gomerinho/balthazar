@@ -177,7 +177,7 @@ services:
     environment:
       APP_SIDECAR_API_KEY: ${APP_SIDECAR_API_KEY:-}
       # Diagnostics only, off unless set to 1: adds the bank's catalogue product name to the
-      # log line of a contract Picsou does not import. See services/caisse-epargne-auth/README.md.
+      # log line of a contract Picsou does not import.
       CE_LOG_PRODUCT_DETAILS: ${CE_LOG_PRODUCT_DETAILS:-}
 
   lbp-auth:

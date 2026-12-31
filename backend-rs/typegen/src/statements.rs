@@ -50,7 +50,7 @@ pub struct Scope<'a> {
     pub file: usize,
     pub function: Option<Function<'a>>,
     /// What a followed call gives the parameters of `function`.
-    given: Option<Rc<Vec<Texts>>>,
+    given: Option<Rc<[Texts]>>,
 }
 
 impl<'a> Scope<'a> {
@@ -215,14 +215,14 @@ impl<'a> Index<'a> {
         if returns_early(function.block) {
             return None;
         }
-        let given = arguments
+        let given: Vec<Texts> = arguments
             .iter()
             .map(|argument| self.eval(argument, scope, depth + 1))
             .collect();
         let inside = Scope {
             file: function.file,
             function: Some(function),
-            given: Some(Rc::new(given)),
+            given: Some(given.into()),
         };
         Some(self.tail(function.block, &inside, depth + 1))
     }
@@ -316,7 +316,7 @@ impl<'a> Index<'a> {
             Some("concat") => {
                 let mut texts = vec![String::new()];
                 for argument in &arguments {
-                    texts = product(texts, &self.eval(argument, scope, depth)?)?;
+                    texts = product(&texts, &self.eval(argument, scope, depth)?)?;
                 }
                 Ok(texts.into_iter().map(plain).collect())
             }
@@ -355,12 +355,13 @@ impl<'a> Index<'a> {
         while let Some(at) = rest.find(['{', '}']) {
             let (before, from) = rest.split_at(at);
             append(&mut texts, before);
-            if from.starts_with("{{") || from.starts_with("}}") {
-                append(&mut texts, &from[..1]);
-                rest = &from[2..];
+            let (brace, inside) = from.split_at(1);
+            if let Some(after) = inside.strip_prefix(brace) {
+                append(&mut texts, brace);
+                rest = after;
                 continue;
             }
-            let (hole, after) = from[1..].split_once('}').ok_or("format!")?;
+            let (hole, after) = inside.split_once('}').ok_or("format!")?;
             rest = after;
             let found = if hole.is_empty() {
                 next += 1;
@@ -370,14 +371,13 @@ impl<'a> Index<'a> {
             } else {
                 named.get(hole).copied()
             };
-            let found = match found {
-                Some(argument) => self.eval(argument, scope, depth)?,
-                None => {
-                    let name: Expr = syn::parse_str(hole).map_err(|_| format!("{{{hole}}}"))?;
-                    self.eval(&name, scope, depth)?
-                }
+            let found = if let Some(argument) = found {
+                self.eval(argument, scope, depth)?
+            } else {
+                let name: Expr = syn::parse_str(hole).map_err(|_| format!("{{{hole}}}"))?;
+                self.eval(&name, scope, depth)?
             };
-            texts = product(texts, &found)?;
+            texts = product(&texts, &found)?;
         }
         append(&mut texts, rest);
         Ok(texts.into_iter().map(plain).collect())
@@ -397,7 +397,7 @@ fn append(texts: &mut [String], more: &str) {
     }
 }
 
-fn product(texts: Vec<String>, ends: &[Text]) -> Result<Vec<String>, String> {
+fn product(texts: &[String], ends: &[Text]) -> Result<Vec<String>, String> {
     if texts.len() * ends.len() > MOST_TEXTS {
         return Err("too many variants".into());
     }

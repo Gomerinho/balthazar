@@ -32,7 +32,10 @@ pub fn tokens(sql: &str) -> Vec<String> {
         let end = if is_word(first) {
             rest.find(|c| !is_word(c)).unwrap_or(rest.len())
         } else if first == '\'' {
-            rest[1..].find('\'').map_or(rest.len(), |at| at + 2)
+            rest.char_indices()
+                .skip(1)
+                .find(|(_, c)| *c == '\'')
+                .map_or(rest.len(), |(at, _)| at + 1)
         } else {
             first.len_utf8()
         };
