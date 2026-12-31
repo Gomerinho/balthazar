@@ -285,13 +285,9 @@ fn declared(code: SidecarErrorCode, fallback: &str) -> SyncError {
     error(code, BANK.message(code).unwrap_or(fallback))
 }
 
-/// The statuses only the login contract defines (408, 409, 422, 429) are resolved here,
+/// The statuses only the login contract defines (408, 409, 429) are resolved here,
 /// everything else goes through the shared client. One request, never retried: a replayed login
 /// step would spend a bank attempt. No body is ever logged or put in a message.
-#[expect(
-    clippy::too_many_arguments,
-    reason = "each step of the sign-in has its own wording, timeout and error codes"
-)]
 async fn auth_post<T: DeserializeOwned>(
     state: &AppState,
     path: &str,
@@ -300,7 +296,6 @@ async fn auth_post<T: DeserializeOwned>(
     message: &str,
     authentication_failure: SidecarErrorCode,
     timeout_code: SidecarErrorCode,
-    unprocessable_code: Option<SidecarErrorCode>,
 ) -> Result<T, SyncError> {
     let client = SidecarClient::new(state, BANK, SidecarErrorCode::AuthAttemptExpired);
     let response = client
@@ -308,11 +303,10 @@ async fn auth_post<T: DeserializeOwned>(
         .await
         .map_err(|e| client.map_call_error(message, e))?;
     if !response.is_success() {
-        return Err(match (response.status.as_u16(), unprocessable_code) {
-            (408, _) => declared(timeout_code, message),
-            (422, Some(code)) => declared(code, message),
-            (409, _) => declared(SidecarErrorCode::KeypadChanged, message),
-            (429, _) => error(
+        return Err(match response.status.as_u16() {
+            408 => declared(timeout_code, message),
+            409 => declared(SidecarErrorCode::KeypadChanged, message),
+            429 => error(
                 SidecarErrorCode::UpstreamUnavailable,
                 "Too many La Banque Postale logins are pending. Please wait a few minutes.",
             ),
@@ -399,7 +393,6 @@ pub async fn initiate_auth(
         "Could not start the La Banque Postale login",
         SidecarErrorCode::InvalidCredentials,
         SidecarErrorCode::AppValidationTimeout,
-        None,
     )
     .await?;
     let challenge = match (result.process_id, result.keypad, result.expires_in_seconds) {
@@ -488,7 +481,6 @@ pub async fn submit_keypad(
         "Could not send the La Banque Postale keypad choice",
         SidecarErrorCode::InvalidCredentials,
         SidecarErrorCode::KeypadExpired,
-        Some(SidecarErrorCode::InvalidPositions),
     )
     .await?;
     if ack.status.as_deref() != Some("APPROVAL_PENDING") {
@@ -533,7 +525,6 @@ pub async fn complete_auth(
         "Could not finish the La Banque Postale login",
         SidecarErrorCode::InvalidCredentials,
         SidecarErrorCode::AppValidationTimeout,
-        None,
     )
     .await?;
     let Some(plain_state) = response.session_state.filter(|s| !java_is_blank(s)) else {

@@ -7,19 +7,25 @@ request log. A sidecar adds its routes and parsers on top.
 import asyncio
 import logging
 import os
+import re
 import secrets
 import time
 from collections.abc import AsyncGenerator, Callable
 from contextlib import asynccontextmanager
+from http import HTTPStatus
 from typing import Any, Protocol
 
 import httpx
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.exceptions import RequestValidationError
+from fastapi.exceptions import RequestValidationError, ResponseValidationError
 from fastapi.responses import JSONResponse, Response
+from pydantic import BaseModel
+from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.base import RequestResponseEndpoint
 
-from .logs import safe
+from .logs import error_site, safe
+
+log = logging.getLogger("picsou_sidecar")
 
 KEY_ENV = "APP_SIDECAR_API_KEY"
 KEY_HEADER = "X-Picsou-Sidecar-Key"
@@ -27,8 +33,15 @@ KEY_HEADER = "X-Picsou-Sidecar-Key"
 # how it tells a key mismatch from a bank rejecting the credentials.
 CHALLENGE = "Picsou-Sidecar-Key"
 HEALTH_PATH = "/health"
+_CODE = re.compile(r"[A-Z][A-Z0-9_]*")
 
 ValidationDetail = str | Callable[[Request, RequestValidationError], str]
+
+
+class HealthResponse(BaseModel):
+    status: str
+    # Absent outside Docker.
+    base: str | None = None
 
 
 class Background(Protocol):
@@ -83,15 +96,15 @@ def create_app(
     *,
     request_log: tuple[logging.Logger, str] | None = None,
     background: Background | None = None,
-    validation_detail: ValidationDetail | None = None,
+    validation_detail: ValidationDetail = "INVALID_DATA",
     **fastapi_kwargs: Any,
 ) -> FastAPI:
-    """A FastAPI app behind the shared sidecar key.
+    """A FastAPI app behind the shared sidecar key, whose every error is `{"detail": "<CODE>"}`.
 
     request_log: (logger, label) to log duration and authenticated request paths.
     background: its sweeper runs while the app is up; close_all runs at shutdown.
     validation_detail: answer an invalid body with 400 and this detail, never the
-        offending input. None keeps FastAPI's own 422.
+        offending input.
     """
 
     @asynccontextmanager
@@ -125,10 +138,14 @@ def create_app(
                 content={"detail": "UNAUTHORIZED"},
                 headers={"WWW-Authenticate": CHALLENGE},
             )
-        return await call_next(request)
+        try:
+            return await call_next(request)
+        except Exception as exc:  # noqa: BLE001 - the last resort of every route: a code, never the text
+            log.error("unexpected failure (%s)", error_site(exc))
+            return JSONResponse(status_code=500, content={"detail": "INTERNAL_ERROR"})
 
     if request_log is not None:
-        log, label = request_log
+        request_logger, label = request_log
 
         # Added after the key check, so it wraps it and logs refused calls too.
         @app.middleware("http")
@@ -138,26 +155,37 @@ def create_app(
                 return await call_next(request)
             finally:
                 if request.url.path != HEALTH_PATH and not getattr(request.state, "sidecar_authenticated", False):
-                    log.info("%s request refused (duration=%.2fs)", label, time.monotonic() - started_at)
+                    request_logger.info("%s request refused (duration=%.2fs)", label, time.monotonic() - started_at)
                 elif request.url.path != HEALTH_PATH:
                     # Uvicorn percent-decodes the path, so a caller can plant
                     # CR/LF in it and forge log lines.
-                    log.info(
+                    request_logger.info(
                         "%s request completed (path=%s; duration=%.2fs)",
                         label,
                         safe(request.url.path, 200),
                         time.monotonic() - started_at,
                     )
 
-    if validation_detail is not None:
+    @app.exception_handler(RequestValidationError)
+    async def validation_exception_handler(request: Request, exc: RequestValidationError) -> JSONResponse:
+        detail = validation_detail if isinstance(validation_detail, str) else validation_detail(request, exc)
+        return JSONResponse(status_code=400, content={"detail": detail})
 
-        @app.exception_handler(RequestValidationError)
-        async def validation_exception_handler(request: Request, exc: RequestValidationError) -> JSONResponse:
-            detail = validation_detail if isinstance(validation_detail, str) else validation_detail(request, exc)
-            return JSONResponse(status_code=400, content={"detail": detail})
+    @app.exception_handler(ResponseValidationError)
+    async def answer_exception_handler(_: Request, exc: ResponseValidationError) -> JSONResponse:
+        # Only the paths of the fields: the error itself quotes the member's data.
+        fields = {".".join(str(part) for part in error["loc"]) for error in exc.errors()}
+        log.error("an answer does not match its model: %s", safe(", ".join(sorted(fields))))
+        return JSONResponse(status_code=500, content={"detail": "INTERNAL_ERROR"})
 
-    @app.get(HEALTH_PATH)
-    async def health() -> dict:
+    # FastAPI's own errors (unknown path, wrong method, unreadable body) carry a sentence instead of a code.
+    @app.exception_handler(StarletteHTTPException)
+    async def http_exception_handler(_: Request, exc: StarletteHTTPException) -> JSONResponse:
+        detail = exc.detail if _CODE.fullmatch(exc.detail) else HTTPStatus(exc.status_code).name
+        return JSONResponse(status_code=exc.status_code, content={"detail": detail}, headers=exc.headers)
+
+    @app.get(HEALTH_PATH, response_model=HealthResponse, response_model_exclude_unset=True)
+    async def health() -> dict[str, str]:
         # The admin instance-status check reads `base` to spot a sidecar still
         # on a pre-base image.
         base = os.environ.get("PICSOU_SIDECAR_BASE")

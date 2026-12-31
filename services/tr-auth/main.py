@@ -40,9 +40,9 @@ from typing import Any
 import httpx
 from fastapi import HTTPException, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse, Response
+from fastapi.responses import Response
 from playwright.async_api import BrowserContext, Error as PlaywrightError, Page, async_playwright
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from picsou_sidecar import PendingStore, configure_logging, create_app, error_site, safe
 
@@ -112,20 +112,18 @@ async def _dispose_pending_state(_: dict[str, Any]) -> None:
 
 
 _pending = PendingStore(dispose=_dispose_pending_state, log=log, ttl_seconds=PENDING_TTL_SECONDS, max_size=MAX_PENDING)
-app = create_app(request_log=(log, "Trade Republic"), background=_pending)
 
 
-@app.exception_handler(RequestValidationError)
-async def invalid_body(_: Request, exc: RequestValidationError) -> JSONResponse:
-    # Never echoes the offending input: it may be a PIN or a session state.
+def _validation_detail(_: Request, exc: RequestValidationError) -> str:
     fields = {str(error["loc"][-1]) for error in exc.errors() if error.get("loc")}
     if "tan" in fields:
-        detail = "INVALID_OTP"
-    elif "sessionState" in fields:
-        detail = "INVALID_SESSION_STATE"
-    else:
-        detail = "INVALID_DATA"
-    return JSONResponse(status_code=422, content={"detail": detail})
+        return "INVALID_OTP"
+    if "sessionState" in fields:
+        return "INVALID_SESSION_STATE"
+    return "INVALID_DATA"
+
+
+app = create_app(request_log=(log, "Trade Republic"), background=_pending, validation_detail=_validation_detail)
 
 
 # ─── Errors ───────────────────────────────────────────────────────────────────
@@ -424,18 +422,18 @@ def parse_session_state(raw: str) -> dict[str, str]:
         state = None
     keys = ("refresh", "device", "sub")
     if not isinstance(state, dict) or not all(isinstance(state.get(key), str) and state[key] for key in keys):
-        raise HTTPException(status_code=422, detail="INVALID_SESSION_STATE")
+        raise HTTPException(status_code=400, detail="INVALID_SESSION_STATE")
     values = {key: state[key] for key in keys}
     # Optional: states issued before the phone was kept do not have it.
     if isinstance(state.get("phone"), str) and state["phone"]:
         values["phone"] = state["phone"]
     # Both go into a raw Cookie header: refuse anything that could add a cookie or a header.
     if any(re.search(r"[;,\s\x00-\x1f\x7f]", values[key]) for key in ("refresh", "device")):
-        raise HTTPException(status_code=422, detail="INVALID_SESSION_STATE")
+        raise HTTPException(status_code=400, detail="INVALID_SESSION_STATE")
     return values
 
 
-# ─── Requests ─────────────────────────────────────────────────────────────────
+# ─── Contract ─────────────────────────────────────────────────────────────────
 
 
 class InitiateRequest(BaseModel):
@@ -458,6 +456,28 @@ class TransactionsRequest(BaseModel):
     # Not parsed here: a bad date is INVALID_DATA however it is wrong.
     from_: str = Field(alias="from", min_length=1, max_length=32)
     to: str = Field(min_length=1, max_length=32)
+
+
+class InitiateResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    processId: str = Field(repr=False)
+    flow: str
+    countdownInSeconds: int
+
+
+class CompleteResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    sessionState: str = Field(repr=False)
+
+
+class SessionResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    sessionToken: str = Field(repr=False)
+    # TR's own object, handed over as it came.
+    claims: dict[str, Any] = Field(repr=False)
 
 
 # ─── Login: initiate ──────────────────────────────────────────────────────────
@@ -532,7 +552,7 @@ async def start_login(client: httpx.AsyncClient, credentials: dict, headers: dic
     return FLOW_OTP, tr_process_id(resp), parse_set_cookies(resp.headers)
 
 
-@app.post("/initiate")
+@app.post("/initiate", response_model=InitiateResponse)
 async def initiate(req: InitiateRequest) -> dict:
     await _pending.expire()
     waf_token = await get_waf_token()
@@ -738,7 +758,7 @@ async def submit_authenticator_code(state: dict, code: str) -> tuple[dict, Any]:
     return {**verified, **cookies}, body_claims
 
 
-@app.post("/complete")
+@app.post("/complete", response_model=CompleteResponse)
 async def complete(req: CompleteRequest) -> dict:
     state = await _pending.take(req.processId)
     if state is None:
@@ -751,7 +771,7 @@ async def complete(req: CompleteRequest) -> dict:
         else:
             if not req.tan or not re.fullmatch(CODE_PATTERNS[flow], req.tan):
                 await _pending.repark(req.processId, state)
-                raise HTTPException(status_code=422, detail="INVALID_OTP")
+                raise HTTPException(status_code=400, detail="INVALID_OTP")
             if flow == FLOW_AUTHENTICATOR:
                 cookies, body_claims = await submit_authenticator_code(state, req.tan)
             else:
@@ -806,7 +826,7 @@ async def refresh_session(client: httpx.AsyncClient, state: dict[str, str]) -> t
     return resp, cookies
 
 
-@app.post("/session")
+@app.post("/session", response_model=SessionResponse)
 async def session(req: SessionRequest) -> dict:
     state = parse_session_state(req.sessionState)
     try:
@@ -842,9 +862,9 @@ def export_range(raw_from: str, raw_to: str) -> tuple[str, str]:
             raise ValueError("not an ISO date")
         start, end = date.fromisoformat(raw_from), date.fromisoformat(raw_to)
     except ValueError as error:
-        raise HTTPException(status_code=422, detail="INVALID_DATA") from error
+        raise HTTPException(status_code=400, detail="INVALID_DATA") from error
     if start > end or (end - start).days > EXPORT_MAX_DAYS:
-        raise HTTPException(status_code=422, detail="INVALID_DATA")
+        raise HTTPException(status_code=400, detail="INVALID_DATA")
     return start.isoformat(), end.isoformat()
 
 
@@ -919,7 +939,7 @@ async def download_export(client: httpx.AsyncClient, cookie_header: dict, start:
     return resp.content
 
 
-@app.post("/transactions")
+@app.post("/transactions", response_class=Response)
 async def transactions(req: TransactionsRequest) -> Response:
     state = parse_session_state(req.sessionState)
     start, end = export_range(req.from_, req.to)

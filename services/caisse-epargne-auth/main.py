@@ -37,6 +37,7 @@ from pydantic import BaseModel, ConfigDict, Field, StrictInt
 
 from bpce import login, replay
 from bpce.accounts import AccountRead
+from bpce.contract import AccountsResponse, InitiateResponse, KeypadResponse, SessionResponse
 from bpce.site import ChainProfile, HomeLoanApp, PerApp, Site
 from picsou_sidecar import configure_logging, create_app
 
@@ -185,7 +186,7 @@ class CompleteRequest(BaseModel):
 # --- Routes -------------------------------------------------------------------
 
 
-@app.post("/initiate")
+@app.post("/initiate", response_model=InitiateResponse)
 async def initiate(req: InitiateRequest) -> dict:
     # One attempt: no retry here or anywhere. Only the identifier goes in; the pad
     # images come back for the user to click himself.
@@ -198,7 +199,7 @@ async def initiate(req: InitiateRequest) -> dict:
         raise HTTPException(status_code=500, detail="INTERNAL_ERROR") from None
 
 
-@app.post("/keypad")
+@app.post("/keypad", response_model=KeypadResponse)
 async def keypad(req: KeypadRequest) -> dict:
     # The clicked positions are never logged; a wrong set costs nothing at the bank
     # (the pad typing is refused before any click).
@@ -211,7 +212,7 @@ async def keypad(req: KeypadRequest) -> dict:
         raise HTTPException(status_code=500, detail="INTERNAL_ERROR") from None
 
 
-@app.post("/complete")
+@app.post("/complete", response_model=SessionResponse)
 async def complete(req: CompleteRequest) -> dict:
     try:
         return {"sessionState": await login.complete(req.processId)}
@@ -244,6 +245,6 @@ def _account_read(state: str) -> AccountRead:
     return AccountRead(SITE, _token_cache, _TRANSPORT, state, ACCOUNTS_DEADLINE_SECONDS)
 
 
-@app.post("/accounts")
+@app.post("/accounts", response_model=AccountsResponse, response_model_exclude_unset=True)
 async def accounts(req: AccountsRequest) -> dict:
     return await _account_read(req.sessionState).run()

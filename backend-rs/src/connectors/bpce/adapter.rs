@@ -85,7 +85,6 @@ pub async fn initiate<B: Serialize + Sync>(
         INITIATE_TIMEOUT,
         &format!("Could not start the {} login", bank.provider()),
         SidecarErrorCode::AppValidationTimeout,
-        None,
     )
     .await
 }
@@ -109,7 +108,6 @@ pub async fn submit_keypad(
         KEYPAD_TIMEOUT,
         &message,
         SidecarErrorCode::KeypadExpired,
-        Some(SidecarErrorCode::InvalidPositions),
     )
     .await?;
     if ack.status.as_deref() != Some(SECURPASS_PENDING) {
@@ -136,7 +134,6 @@ pub async fn complete(
         COMPLETE_TIMEOUT,
         &format!("Could not finish the {} login", bank.provider()),
         SidecarErrorCode::AppValidationTimeout,
-        None,
     )
     .await?;
     Ok(body.session_state)
@@ -172,12 +169,8 @@ pub async fn fetch_accounts(
     Ok(serde_json::from_value(payload).map_err(|_| invalid())?)
 }
 
-/// One request, no retry. The statuses only the login contract defines (408, 409, 422, 429) are
+/// One request, no retry. The statuses only the login contract defines (408, 409, 429) are
 /// resolved here, everything else by the shared client.
-#[expect(
-    clippy::too_many_arguments,
-    reason = "each step of the sign-in has its own wording, timeout and error codes"
-)]
 async fn auth_post<T: DeserializeOwned, B: Serialize + Sync + ?Sized>(
     state: &AppState,
     bank: &Bank,
@@ -186,7 +179,6 @@ async fn auth_post<T: DeserializeOwned, B: Serialize + Sync + ?Sized>(
     timeout: Duration,
     message: &str,
     timeout_code: SidecarErrorCode,
-    unprocessable_code: Option<SidecarErrorCode>,
 ) -> Result<T, SyncError> {
     let client = auth_client(state, bank);
     let response = client
@@ -194,11 +186,10 @@ async fn auth_post<T: DeserializeOwned, B: Serialize + Sync + ?Sized>(
         .await
         .map_err(|e| client.map_call_error(message, e))?;
     if !response.is_success() {
-        return Err(match (response.status, unprocessable_code) {
-            (StatusCode::REQUEST_TIMEOUT, _) => worded(bank, timeout_code, message),
-            (StatusCode::UNPROCESSABLE_ENTITY, Some(code)) => worded(bank, code, message),
-            (StatusCode::CONFLICT, _) => worded(bank, SidecarErrorCode::KeypadChanged, message),
-            (StatusCode::TOO_MANY_REQUESTS, _) => SyncError::new(
+        return Err(match response.status {
+            StatusCode::REQUEST_TIMEOUT => worded(bank, timeout_code, message),
+            StatusCode::CONFLICT => worded(bank, SidecarErrorCode::KeypadChanged, message),
+            StatusCode::TOO_MANY_REQUESTS => SyncError::new(
                 SidecarErrorCode::UpstreamUnavailable,
                 format!(
                     "Too many {} logins are pending. Please wait a few minutes.",

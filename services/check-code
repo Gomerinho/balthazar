@@ -16,6 +16,11 @@ SAFE_ATTRIBUTES = {"code", "detail", "cause", "status", "status_code"}
 SAFE_FUNCTIONS = {"type", "error_site", "_reason"}
 AMOUNT = re.compile(r"amount|balance|price|value|valuation|quantity|total|fee|montant|solde", re.IGNORECASE)
 
+HTTP_METHODS = {"get", "post", "put", "patch", "delete", "api_route"}
+# As the model of an answer, these accept anything.
+UNCHECKED = {"dict", "Any", "object", "Response", "JSONResponse"}
+APP = Path("base/picsou_sidecar/app.py")
+
 Report = Callable[[ast.stmt | ast.expr, str], None]
 errors: list[str] = []
 
@@ -60,8 +65,14 @@ def check(file: Path) -> None:
             check_model(node, report)
         elif isinstance(node, ast.ExceptHandler):
             check_handler(node, report)
+        elif isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
+            check_route(node, report)
         elif isinstance(node, ast.Call):
             check_call(node, report)
+            if name_of(node.func) in {"exception_handler", "add_exception_handler"} and file != APP:
+                report(
+                    node, "the error envelope belongs to create_app: give it validation_detail, or raise HTTPException"
+                )
 
 
 def check_model(model: ast.ClassDef, report: Report) -> None:
@@ -75,6 +86,25 @@ def check_model(model: ast.ClassDef, report: Report) -> None:
         options = field.value.keywords if isinstance(field.value, ast.Call) else []
         if not any(o.arg == "repr" and isinstance(o.value, ast.Constant) and o.value.value is False for o in options):
             report(field, f"{name_of(field.target)} shows in repr(), so in a log: use Field(..., repr=False)")
+
+
+def check_route(function: ast.FunctionDef | ast.AsyncFunctionDef, report: Report) -> None:
+    for route in function.decorator_list:
+        if not (isinstance(route, ast.Call) and name_of(route.func) in HTTP_METHODS and route.args):
+            continue
+        options = {o.arg: o.value for o in route.keywords}
+        status = options.get("status_code")
+        # A 204 has no body, and a `response_class` says the body is not JSON.
+        if "response_class" in options or (isinstance(status, ast.Constant) and status.value == 204):
+            continue
+        # FastAPI reads the return annotation when there is no `response_model`.
+        model = options.get("response_model", function.returns)
+        if model is None or any(
+            name_of(n) in UNCHECKED or (isinstance(n, ast.Constant) and n.value is None)
+            for n in ast.walk(model)
+            if isinstance(n, ast.expr)
+        ):
+            report(route, "nothing checks what this route sends: give it a response_model (or status_code=204)")
 
 
 def check_handler(handler: ast.ExceptHandler, report: Report) -> None:

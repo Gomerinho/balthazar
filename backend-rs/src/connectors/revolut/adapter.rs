@@ -1,7 +1,7 @@
 //! RevolutAdapter: the revolut-auth sidecar's `POST /sync`, which hands over the snapshot the
 //! member's interactive login harvested, and the best-effort poll of its `GET /progress/{member}`
-//! while that call blocks. This sidecar answers bare statuses, not the
-//! `detail` code contract, so it is called through SidecarHttp directly.
+//! while that call blocks. Its answers are read by their status, not by
+//! their `detail` code, so it is called through SidecarHttp directly.
 
 use std::str::FromStr;
 use std::sync::LazyLock;
