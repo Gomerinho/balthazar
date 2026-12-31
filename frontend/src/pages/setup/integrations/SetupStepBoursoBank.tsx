@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
 import { Banner } from '@astryxdesign/core/Banner'
+import { DoneBanner } from '@/components/shared/DoneBanner'
 import { Button } from '@astryxdesign/core/Button'
 import { Spinner } from '@astryxdesign/core/Spinner'
 import { Text } from '@astryxdesign/core/Text'
@@ -81,7 +82,7 @@ export function SetupStepBoursoBank() {
         </div>
       )}
 
-      {phase === 'ok' && <Banner status="success" role="status" title={t('setup.bourso.ok')} />}
+      {phase === 'ok' && <DoneBanner role="status" title={t('setup.bourso.ok')} />}
 
       {phase === 'ko' && (
         <Banner

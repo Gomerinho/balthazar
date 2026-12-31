@@ -5,7 +5,7 @@ import { Button } from '@astryxdesign/core/Button'
 import { Card } from '@astryxdesign/core/Card'
 import { Icon } from '@astryxdesign/core/Icon'
 import { Skeleton } from '@astryxdesign/core/Skeleton'
-import { KeyIcon, ShieldCheckIcon, ShieldSlashIcon } from '@phosphor-icons/react'
+import { CheckIcon, KeyIcon, ShieldCheckIcon, ShieldSlashIcon } from '@phosphor-icons/react'
 import { CardHeader } from '@/components/shared/CardHeader'
 import { ErrorState } from '@/components/shared/ErrorState'
 import { useMfaStatus } from '@/features/mfa/hooks'
@@ -84,7 +84,7 @@ function TwoFactorCard() {
             icon={enabled ? ShieldCheckIcon : ShieldSlashIcon}
             label={
               <Badge
-                variant={enabled ? 'success' : 'neutral'}
+                icon={enabled ? <Icon icon={CheckIcon} size="xsm" /> : undefined}
                 label={enabled ? t('settings.mfaEnabled') : t('settings.mfaDisabled')}
               />
             }

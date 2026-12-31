@@ -17,6 +17,7 @@ import { InstitutionSearch } from '@/components/sync/InstitutionSearch'
 import { ReportConnectorIssueButton } from '@/components/sync/ReportConnectorIssueButton'
 import {
   ArrowsClockwiseIcon,
+  CheckCircleIcon,
   TrashIcon,
   BankIcon,
   ArrowSquareOutIcon,
@@ -47,10 +48,8 @@ function redirectToAuthLink(authLink: string) {
 }
 
 /** The dot beside a connection's state: red only for what failed, as everywhere in Picsou. */
-function statusDotVariant(status: string): 'success' | 'warning' | 'error' | 'neutral' {
+function statusDotVariant(status: string): 'warning' | 'error' | 'neutral' {
   switch (status) {
-    case 'LINKED':
-      return 'success'
     case 'EXPIRED':
       return 'warning'
     case 'FAILED':
@@ -411,13 +410,17 @@ export function BankSyncTab({ onOpenWiseJars }: BankSyncTabProps = {}) {
                           <Text weight="medium" display="block" maxLines={2}>
                             {conn.institutionName}
                           </Text>
-                          {/* The state in words; the dot only repeats it. */}
+                          {/* The state in words; the mark only repeats it. */}
                           <span className="flex items-center gap-1.5">
                             <span aria-hidden className="flex">
-                              <StatusDot
-                                variant={statusDotVariant(displayStatus)}
-                                label={statusLabel}
-                              />
+                              {displayStatus === 'LINKED' ? (
+                                <CheckCircleIcon className="size-3.5 text-muted-foreground" />
+                              ) : (
+                                <StatusDot
+                                  variant={statusDotVariant(displayStatus)}
+                                  label={statusLabel}
+                                />
+                              )}
                             </span>
                             <Text type="supporting" color="secondary">
                               {statusLabel}

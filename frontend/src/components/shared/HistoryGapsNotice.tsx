@@ -1,6 +1,7 @@
 import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Banner } from '@astryxdesign/core/Banner'
+import { DoneBanner } from '@/components/shared/DoneBanner'
 import { Card } from '@astryxdesign/core/Card'
 import { Text } from '@astryxdesign/core/Text'
 import { HoldingPriceAliasField } from '@/components/shared/HoldingPriceAliasField'
@@ -54,7 +55,7 @@ export function HistoryGapsNotice({ accountId, canFollow }: HistoryGapsNoticePro
             description={t('accounts.historyGaps.description')}
           />
         ) : (
-          <Banner status="success" role="status" title={t('accounts.historyGaps.settled')} />
+          <DoneBanner role="status" title={t('accounts.historyGaps.settled')} />
         )}
         {open.length > 0 && (
           <ul className="flex flex-col gap-1">

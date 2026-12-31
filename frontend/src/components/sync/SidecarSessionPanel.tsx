@@ -332,7 +332,7 @@ export function SidecarSessionPanel({
         )}
         {syncStatus === 'SUCCESS' &&
           status.data?.lastSyncCompletedAt &&
-          (successSummary ?? <ConnectorNote tone="success">{t(key('syncSuccess'))}</ConnectorNote>)}
+          (successSummary ?? <ConnectorNote done>{t(key('syncSuccess'))}</ConnectorNote>)}
       </ConnectorStatus>
 
       {visibleError && (

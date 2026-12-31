@@ -393,7 +393,7 @@ export function BpceSessionPanel({
           </ConnectorNote>
         )}
         {syncStatus === 'SUCCESS' && status.data?.lastSyncCompletedAt && (
-          <ConnectorNote tone="success">
+          <ConnectorNote done>
             {t(key('syncSuccess'))}
             {/* The list it points to is only rendered for a live session. */}
             {connected && unsupportedCount > 0 && (

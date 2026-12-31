@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { Banner } from '@astryxdesign/core/Banner'
+import { DoneBanner } from '@/components/shared/DoneBanner'
 import { Button } from '@astryxdesign/core/Button'
 import { Card } from '@astryxdesign/core/Card'
 import { Collapsible } from '@astryxdesign/core/Collapsible'
@@ -56,8 +57,7 @@ export function EnableBankingSection({ settings }: { settings: AdminEnableBankin
       />
       <div className="flex flex-col gap-5">
         {appDone && keyDone ? (
-          <Banner
-            status="success"
+          <DoneBanner
             title={t('admin.enableBanking.ready')}
             description={t('admin.enableBanking.readyDetail')}
           />

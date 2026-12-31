@@ -59,8 +59,8 @@ function getClockSnapshot(): number {
 /**
  * The label is also the element's accessible name: a bare coloured dot conveys nothing to a
  * screen reader, and the tooltip that explains it only exists once the pointer is over it.
- * Live is the green of success; anything older is grey, not amber: an old price is a fact to note,
- * not an alarm.
+ * Live is a full dot, anything older a hollow one, neither in colour: an old price is a fact to
+ * note, not an alarm, and green is for a gain.
  */
 function Dot({ live, label }: { live: boolean; label: string }) {
   return (
@@ -68,7 +68,7 @@ function Dot({ live, label }: { live: boolean; label: string }) {
       <span
         role="img"
         aria-label={label}
-        className={`size-1.5 shrink-0 rounded-full ${live ? 'bg-[var(--color-icon-success)]' : 'bg-[var(--color-icon-secondary)]'}`}
+        className={`size-1.5 shrink-0 rounded-full ${live ? 'bg-[var(--color-icon-primary)]' : 'border border-[var(--color-icon-secondary)]'}`}
       />
     </Tooltip>
   )

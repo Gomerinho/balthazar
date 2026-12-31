@@ -134,7 +134,7 @@ export function BoursoPanel({ onConnected }: BoursoPanelProps = {}) {
           </ConnectorNote>
         )}
         {syncStatus === 'SUCCESS' && status.data?.lastSyncCompletedAt && (
-          <ConnectorNote tone="success">
+          <ConnectorNote done>
             {t('sync.bourso.syncSuccess')}
             {skipped.length > 0 && (
               <span className="text-muted-foreground">

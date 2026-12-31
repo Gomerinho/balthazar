@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react'
-import { useForm, useWatch, Controller, type Resolver } from 'react-hook-form'
+import { useForm, useWatch, Controller } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { useTranslation } from 'react-i18next'
@@ -31,10 +31,11 @@ import { ACCOUNT_TYPES, NON_LEDGER_ACCOUNT_TYPES, SUPPORTED_CURRENCIES } from '@
  * blank for no value. The form holds the text so a half-typed "12," stays on screen.
  */
 const amount = (schema: z.ZodNumber) =>
-  z.preprocess(
-    (v) => (v === '' || v == null ? undefined : typeof v === 'string' ? parseAmount(v) : v),
-    schema.optional(),
-  )
+  z
+    .string()
+    .optional()
+    .transform((text) => (text ? parseAmount(text) : undefined))
+    .pipe(schema.optional())
 
 /** The linked-property Selector's value for no property: Astryx options need one. */
 const NO_PROPERTY = 'none'
@@ -119,7 +120,7 @@ const AMOUNT_FIELDS = [
   'fileFees',
 ] as const
 type AmountField = (typeof AMOUNT_FIELDS)[number]
-type AccountFormValues = Omit<AccountFormData, AmountField> & Partial<Record<AmountField, string>>
+type AccountFormValues = z.input<typeof accountSchema>
 
 interface AccountFormProps {
   open: boolean
@@ -244,11 +245,7 @@ function AccountFormBody({
     formState: { errors },
   } = useForm<AccountFormValues, unknown, AccountFormData>({
     // The schema reads the typed text into numbers; the form keeps the text.
-    resolver: zodResolver(accountSchema) as unknown as Resolver<
-      AccountFormValues,
-      unknown,
-      AccountFormData
-    >,
+    resolver: zodResolver(accountSchema),
     defaultValues: formValues({ ...EMPTY_DEFAULTS, ...defaultValues }, locale),
   })
 

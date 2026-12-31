@@ -1,3 +1,4 @@
+import { CheckCircleIcon } from '@phosphor-icons/react'
 import { useTranslation } from 'react-i18next'
 import { lifeRun } from '@/components/scpi/scpi-sync-run'
 import { CurrencyDisplay } from '@/components/shared/CurrencyDisplay'
@@ -26,7 +27,8 @@ export function CorumLifeSyncSummary({
     <div className="mt-2 space-y-1 text-sm" data-testid="corum-life-sync-summary">
       {run.length > 0 && (
         <>
-          <p className="text-[var(--color-text-success)]">
+          <p className="flex items-start gap-1.5">
+            <CheckCircleIcon className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
             {t('sync.corum.life.synced', { count: run.length })}
           </p>
           <ul className="space-y-0.5">
