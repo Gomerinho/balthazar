@@ -378,7 +378,7 @@ async fn finish_preview(
         }
         *tx_count.entry(tx.account_id()).or_default() += 1;
     }
-    let total: usize = fetched.transactions.values().map(Vec::len).sum();
+    let transaction_count: usize = fetched.transactions.values().map(Vec::len).sum();
 
     let display_is_eur = display_currency_is_eur(&fetched.accounts);
     let previews = fetched
@@ -448,12 +448,12 @@ async fn finish_preview(
     );
     session::update_status(&mut *conn, session_id, session::CONNECTED, Some(now), now).await?;
     tracing::info!(
-        "Preview ready: {account_count} accounts, {total} total transactions, autoMapped={auto_mapped}"
+        "Preview ready: {account_count} accounts, {transaction_count} total transactions, autoMapped={auto_mapped}"
     );
     Ok(PreviewResponse {
         accounts: previews,
         existing_picsou_accounts,
-        total_transaction_count: total,
+        total_transaction_count: transaction_count,
         file_token: token,
         auto_mapped,
         suggested_mappings,

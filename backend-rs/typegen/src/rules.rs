@@ -5,7 +5,8 @@
 //! right; an escape without one, or that no longer lets anything through, is an error too.
 //!
 //! It reads the syntax tree, with no types: a rule matches names. Code inside a macro is read when the
-//! macro takes expressions, as `format!` and `join!` do, and not in `tokio::select!`.
+//! macro takes expressions, as `format!` and `join!` do, and not in `tokio::select!`, where only
+//! `private-log` (`logs.rs`) looks.
 
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -31,8 +32,9 @@ const UNCHECKED_SQL: &str = "unchecked-sql";
 const ANY_MEMBER: &str = "any-member";
 const PROVIDER_LABEL: &str = "provider-label";
 const ROUTE_WITHOUT_AUTH: &str = "route-without-auth";
+const PRIVATE_LOG: &str = "private-log";
 
-const RULES: [(&str, &str); 12] = [
+const RULES: [(&str, &str); 13] = [
     (
         INVENTED_ZERO,
         "an amount the bank did not give, or that cannot be read, becomes a plausible number: \
@@ -86,6 +88,11 @@ const RULES: [(&str, &str); 12] = [
         ROUTE_WITHOUT_AUTH,
         "nothing in it says who may call it: take `auth: Auth` and use its member, or `permit_all` the route \
          when anyone may",
+    ),
+    (
+        PRIVATE_LOG,
+        "a log holds no amount and no secret: say what happened without the value, or rename it when it is \
+         neither",
     ),
 ];
 
@@ -630,6 +637,14 @@ impl<'a> Visit<'a> for Reader<'a> {
     }
 
     fn visit_macro(&mut self, mac: &'a syn::Macro) {
+        for (line, value) in crate::logs::printed(mac) {
+            self.findings.push(Finding {
+                file: self.file,
+                line,
+                rule: PRIVATE_LOG,
+                detail: format!("`{value}`: "),
+            });
+        }
         let name = mac.path.segments.last().map(|s| s.ident.to_string());
         if matches!(name.as_deref(), Some("sql" | "sql_any_member")) {
             if let Ok(text) = mac.parse_body::<syn::LitStr>() {
