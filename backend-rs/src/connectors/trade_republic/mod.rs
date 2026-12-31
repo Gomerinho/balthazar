@@ -25,7 +25,7 @@ pub use sync::{
 
 use super::sidecar::web::consume;
 use crate::AppState;
-use crate::accounts::dto;
+use crate::accounts::dto::{self, AccountResponse};
 use crate::auth::Auth;
 use crate::error::{AppError, AppResult};
 use crate::http::client_ip::ClientIp;
@@ -199,13 +199,13 @@ async fn import_accounts(
     State(state): State<AppState>,
     auth: Auth,
     request: Request,
-) -> AppResult<AxumJson<Vec<serde_json::Value>>> {
+) -> AppResult<AxumJson<Vec<AccountResponse>>> {
     let csv = multipart::file_part(request, "file").await?;
     let saved = csv::import_accounts(&state, &csv, auth.member_id).await?;
     let mut responses = Vec::with_capacity(saved.len());
     for account in &saved {
         responses.push(
-            dto::to_json(
+            dto::as_stored(
                 &mut state.db.pool_handle(),
                 &*state.ledger.prices,
                 account,

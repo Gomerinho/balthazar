@@ -77,12 +77,35 @@ impl SessionStatusResponse {
     }
 }
 
+/// `confirmInApp`: the member confirms the login in the Trade Republic app and `auth/complete`
+/// stays open until they do. `otp`: Trade Republic texted a 4-digit code the member types.
+/// `authenticator`: the member types the 6-digit code of their authenticator (TOTP) app.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum TrAuthFlow {
+    ConfirmInApp,
+    Otp,
+    Authenticator,
+}
+
+impl TrAuthFlow {
+    fn parse(name: &str) -> Option<Self> {
+        match name {
+            "confirmInApp" => Some(Self::ConfirmInApp),
+            "otp" => Some(Self::Otp),
+            "authenticator" => Some(Self::Authenticator),
+            _ => None,
+        }
+    }
+}
+
 #[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AuthInitResponse {
     pub process_id: String,
-    pub flow: Option<String>,
+    /// Absent when the sidecar names one this version does not know: a code is then asked for.
+    pub flow: Option<TrAuthFlow>,
     /// How long the member has to confirm in the app.
     pub countdown_in_seconds: Option<i32>,
     /// On the clock of `connected_at`: a page whose `complete` answer is lost tells by it the
@@ -360,7 +383,7 @@ pub async fn initiate_auth(
     template().wait_for_code(state, member_id, result.process_id.as_deref(), sign_in);
     Ok(AuthInitResponse {
         process_id: result.process_id.unwrap_or_default(),
-        flow: result.flow,
+        flow: result.flow.as_deref().and_then(TrAuthFlow::parse),
         countdown_in_seconds: result.countdown_in_seconds,
         started_at: state.clock.now(),
     })

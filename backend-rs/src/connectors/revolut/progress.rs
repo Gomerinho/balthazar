@@ -10,6 +10,7 @@ use rust_decimal::Decimal;
 use serde::Serialize;
 
 use super::adapter::RevolutAccountData;
+use crate::ledger::model::AccountType;
 
 /// DiscoveredRevolutAccount: one harvested wallet, pocket or vault offered for selection.
 #[serde_with::skip_serializing_none]
@@ -19,7 +20,7 @@ pub struct DiscoveredRevolutAccount {
     pub external_id: String,
     pub name: String,
     #[serde(rename = "type")]
-    pub account_type: String,
+    pub account_type: AccountType,
     pub currency: String,
     #[serde(with = "rust_decimal::serde::arbitrary_precision")]
     pub balance: Decimal,

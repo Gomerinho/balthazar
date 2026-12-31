@@ -533,3 +533,7 @@ export function isHttpUrl(value: string): boolean {
     return false
   }
 }
+
+/** The keys of a record that names every value of a type, in the order written. */
+export const keysOf = <K extends string>(record: Record<K, unknown>): K[] =>
+  Object.keys(record) as K[]

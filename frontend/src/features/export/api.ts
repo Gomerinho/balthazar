@@ -1,14 +1,12 @@
+import { isAxiosError } from 'axios'
 import type * as Gen from '@/types/api.gen'
-import type { Refine, Needs } from '@/types/refine'
+import type { Needs } from '@/types/refine'
 import { api } from '@/lib/api-client'
 import { filenameFromDisposition } from '@/lib/download'
 
 export type ExportRequest = Needs<Gen.MeExportExportRequest, 'includeBalanceSnapshots'>
 
-export type AccountsExportRequest = Refine<
-  Needs<Gen.AccountExportExportRequest, 'accountIds'>,
-  { labels: Record<string, string> }
->
+export type AccountsExportRequest = Needs<Gen.AccountExportExportRequest, 'accountIds' | 'labels'>
 
 export type ArchiveExportRequest = Needs<Gen.ArchiveExportRequest, 'passphrase'>
 
@@ -70,7 +68,7 @@ export const exportApi = {
 }
 
 async function unwrapBlobProblem(err: unknown): Promise<void> {
-  const response = (err as { response?: { data?: unknown } }).response
+  const response = isAxiosError<unknown>(err) ? err.response : undefined
   if (!(response?.data instanceof Blob)) return
   try {
     response.data = JSON.parse(await response.data.text())

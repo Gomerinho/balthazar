@@ -363,7 +363,7 @@ async fn build_preview(
         preview.push(DiscoveredRevolutAccount {
             name: data.name.clone().unwrap_or_else(|| external_id.clone()),
             external_id,
-            account_type: data.account_type.as_str().to_owned(),
+            account_type: data.account_type,
             currency: data.currency.clone(),
             balance: data.balance,
             parent_external_id: data.parent_external_id.clone(),

@@ -17,7 +17,7 @@ import {
   useSyncCryptoExchange,
   useRemoveCryptoExchange,
 } from '@/features/sync/hooks'
-import { EXCHANGE_NAMES } from '@/features/sync/crypto-names'
+import { exchangeName } from '@/features/sync/crypto-names'
 import { useInlineFormFocus } from '@/hooks/use-inline-form-focus'
 import { extractErrorMessage } from '@/lib/errors'
 
@@ -114,7 +114,7 @@ export function CryptoExchangeTab() {
                           />
                         </span>
                       )}
-                      {EXCHANGE_NAMES[exchange.exchangeType]}
+                      {exchangeName(exchange.exchangeType)}
                     </span>
                   }
                   // A node, not a string: Astryx cuts a string to one line, and the region with

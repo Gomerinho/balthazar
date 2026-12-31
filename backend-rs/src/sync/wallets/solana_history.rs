@@ -9,11 +9,13 @@ use std::time::Duration;
 
 use chrono::{DateTime, NaiveDate, Utc};
 use rust_decimal::Decimal;
+use serde::Deserialize;
+use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
 use super::history::{self, Movement};
-use super::rpc;
-use super::solana::{self, SPL_TOKEN_PROGRAM_ID};
+use super::rpc::{self, ErrorKind, WalletError};
+use super::solana::{self, AtSlot, StakeAccount, TokenAccount, TokenAmount};
 use crate::AppState;
 use crate::ledger::model::{KIND_REWARD, Transaction};
 
@@ -99,11 +101,8 @@ struct Wallet<'a> {
     address: String,
 }
 
-pub async fn import(app: &AppState, wallet_id: i64, member_id: i64) -> Result<(), String> {
-    let Some((address, rows)) = history::stored(app, wallet_id, member_id)
-        .await
-        .map_err(|e| e.to_string())?
-    else {
+pub async fn import(app: &AppState, wallet_id: i64, member_id: i64) -> Result<(), WalletError> {
+    let Some((address, rows)) = history::stored(app, wallet_id, member_id).await? else {
         return Ok(());
     };
     let wallet = Wallet {
@@ -114,52 +113,174 @@ pub async fn import(app: &AppState, wallet_id: i64, member_id: i64) -> Result<()
     history::write(app, wallet_id, member_id, movements, true).await
 }
 
-fn lamports(raw: i128) -> Result<Decimal, String> {
-    Decimal::try_from_i128_with_scale(raw, 9).map_err(|_| "amount out of range".into())
+/// One entry of `getSignaturesForAddress`.
+#[derive(Deserialize)]
+struct SignatureAnswer {
+    signature: String,
+    slot: u64,
 }
 
-fn integer(value: Option<&Value>) -> Result<i128, String> {
-    match value {
-        Some(Value::Number(n)) => n.to_string().parse().ok(),
-        Some(Value::String(s)) => s.parse().ok(),
-        _ => None,
-    }
-    .ok_or_else(|| "unreadable amount".into())
+/// What `getTransaction` answers, in `jsonParsed`.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct TransactionAnswer {
+    slot: u64,
+    /// Null when the node does not know it.
+    block_time: Option<i64>,
+    /// Null when the node did not keep it.
+    meta: Option<Meta>,
+    transaction: SignedMessage,
 }
 
-fn token_amount(amount: Option<&Value>) -> Result<Decimal, String> {
-    let raw = integer(amount.and_then(|a| a.get("amount")))?;
-    let decimals = amount
-        .and_then(|a| a.get("decimals"))
-        .and_then(Value::as_u64)
-        .and_then(|d| u32::try_from(d).ok())
-        .ok_or("unreadable amount")?;
-    Decimal::try_from_i128_with_scale(raw, decimals).map_err(|_| "amount out of range".into())
+#[derive(Deserialize)]
+struct SignedMessage {
+    message: Message,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Message {
+    account_keys: Vec<AccountKey>,
+    instructions: Vec<Instruction>,
+}
+
+#[derive(Deserialize)]
+struct AccountKey {
+    pubkey: String,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Meta {
+    err: Option<Value>,
+    fee: u64,
+    pre_balances: Vec<u64>,
+    post_balances: Vec<u64>,
+    /// The three lists are left out of the transactions made before nodes recorded them.
+    pre_token_balances: Option<Vec<TokenBalance>>,
+    post_token_balances: Option<Vec<TokenBalance>>,
+    inner_instructions: Option<Vec<InnerInstructions>>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct TokenBalance {
+    account_index: usize,
+    mint: String,
+    /// Left out of old transactions.
+    owner: Option<String>,
+    ui_token_amount: TokenAmount,
+}
+
+#[derive(Deserialize)]
+struct InnerInstructions {
+    instructions: Vec<Instruction>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Instruction {
+    program_id: String,
+    /// Each program has its own shape, and one the node cannot read has none.
+    parsed: Option<Value>,
+}
+
+/// An instruction of the stake program, its `info` shaped by its `type`.
+#[derive(Deserialize)]
+struct StakeInstruction {
+    #[serde(rename = "type")]
+    kind: String,
+    #[serde(default)]
+    info: Value,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Split {
+    stake_account: String,
+    new_split_account: String,
+}
+
+/// `merge`, `moveStake` and `moveLamports`.
+#[derive(Deserialize)]
+struct Merge {
+    source: String,
+    destination: String,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Authorize {
+    stake_account: String,
+    authority_type: String,
+    /// Neither is named by the instructions that use a seed.
+    authority: Option<String>,
+    new_authority: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Initialize {
+    stake_account: String,
+    authorized: Authorized,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct InitializeChecked {
+    stake_account: String,
+    withdrawer: String,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Withdraw {
+    stake_account: String,
+    withdraw_authority: String,
+}
+
+#[derive(Deserialize)]
+struct Authorized {
+    withdrawer: String,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct EpochInfo {
+    epoch: u64,
+    slots_in_epoch: u64,
+}
+
+/// One entry of `getInflationReward`.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Reward {
+    amount: u64,
+    effective_slot: u64,
 }
 
 impl Wallet<'_> {
     /// One paced call, retried with a growing wait; a missing result is a failure.
-    async fn call(&self, method: &str, params: Value) -> Result<Value, String> {
+    async fn call<T: DeserializeOwned>(
+        &self,
+        method: &str,
+        params: Value,
+    ) -> Result<T, WalletError> {
         let request = json!({"jsonrpc": "2.0", "id": 1, "method": method, "params": params});
         let url = self.state.config.sync_url("solana");
         let mut attempt = 0;
         loop {
             tokio::time::sleep(PACE).await;
             let sent = rpc::post_json(self.state, url, &request);
-            let failure = match rpc::send_capped(sent, MAX_BODY_BYTES).await {
-                Ok(Some(mut body)) if body.get("error").is_none_or(Value::is_null) => {
-                    match body.get_mut("result") {
-                        Some(result) => return Ok(result.take()),
-                        None => "no result".to_owned(),
-                    }
-                }
-                Ok(_) => "RPC error".to_owned(),
-                Err(e) => e.0,
+            let answer = rpc::send_capped(sent, MAX_BODY_BYTES).await;
+            let failure = match answer.and_then(rpc::result_of) {
+                Ok(result) => return rpc::decode(result, method),
+                Err(e) => e,
             };
             if attempt >= MAX_RETRIES {
-                return Err(format!("{method} failed - {failure}"));
+                return Err(failure.during(method));
             }
-            let wait = if failure.contains("429") {
+            let wait = if failure.kind == ErrorKind::RateLimit {
                 LIMIT_WINDOW
             } else {
                 RETRY_BACKOFF * 2u32.pow(attempt)
@@ -171,161 +292,132 @@ impl Wallet<'_> {
 
     /// The current balances by asset, with the open token accounts of the known mints and the
     /// stake accounts.
-    async fn holdings(&self) -> Result<Holdings, String> {
-        let sol = self.call("getBalance", json!([self.address])).await?;
-        let mut sol = integer(sol.get("value"))?;
-        let stakes = self
+    async fn holdings(&self) -> Result<Holdings, WalletError> {
+        let liquid: AtSlot<u64> = self.call("getBalance", json!([self.address])).await?;
+        let stakes: Vec<StakeAccount> = self
             .call(
                 "getProgramAccounts",
                 solana::stake_accounts_of(&self.address),
             )
             .await?;
-        let mut stake_accounts = Vec::new();
-        for stake in stakes.as_array().ok_or("unreadable stake accounts")? {
-            sol += integer(stake.pointer("/account/lamports"))?;
-            let pubkey = stake.get("pubkey").and_then(Value::as_str);
-            stake_accounts.push(pubkey.ok_or("unreadable stake accounts")?.to_owned());
-        }
-        let mut balances = BTreeMap::from([("SOL", lamports(sol)?)]);
-        let tokens = self
+        let sol = i128::from(liquid.value) + solana::staked(&stakes);
+        let mut balances = BTreeMap::from([("SOL", solana::sol(sol)?)]);
+        let tokens: AtSlot<Vec<TokenAccount>> = self
             .call(
                 "getTokenAccountsByOwner",
-                json!([self.address, {"programId": SPL_TOKEN_PROGRAM_ID}, {"encoding": "jsonParsed"}]),
+                solana::token_accounts_of(&self.address),
             )
             .await?;
-        let mut accounts = Vec::new();
-        for account in tokens
-            .get("value")
-            .and_then(Value::as_array)
-            .ok_or("unreadable token accounts")?
-        {
-            let info = account.pointer("/account/data/parsed/info");
-            let mint = info.and_then(|i| i.get("mint")).and_then(Value::as_str);
-            let Some(symbol) = mint.and_then(solana::known_mint) else {
-                continue;
-            };
-            let pubkey = account
-                .get("pubkey")
-                .and_then(Value::as_str)
-                .ok_or("unreadable token accounts")?;
-            accounts.push(pubkey.to_owned());
-            *balances.entry(symbol).or_default() +=
-                token_amount(info.and_then(|i| i.get("tokenAmount")))?;
+        let mut token_accounts = Vec::new();
+        for account in tokens.value {
+            if let Some((symbol, amount)) = account.held()? {
+                *balances.entry(symbol).or_default() += amount;
+                token_accounts.push(account.pubkey);
+            }
         }
         Ok(Holdings {
             balances,
-            token_accounts: accounts,
-            stake_accounts,
+            token_accounts,
+            stake_accounts: stakes.into_iter().map(|s| s.pubkey).collect(),
         })
     }
 
     /// Newest first, each with its slot.
-    async fn signatures(&self, account: &str) -> Result<Vec<(String, u64)>, String> {
+    async fn signatures(&self, account: &str) -> Result<Vec<(String, u64)>, WalletError> {
         let mut all: Vec<(String, u64)> = Vec::new();
         for _ in 0..MAX_PAGES {
             let mut options = json!({"limit": PAGE});
             if let Some((last, _)) = all.last() {
                 options["before"] = json!(last);
             }
-            let page = self
+            let page: Vec<SignatureAnswer> = self
                 .call("getSignaturesForAddress", json!([account, options]))
                 .await?;
-            let page = page.as_array().ok_or("unreadable signatures")?;
-            for entry in page {
-                let signature = entry
-                    .get("signature")
-                    .and_then(Value::as_str)
-                    .filter(|s| s.len() <= 90 && s.bytes().all(|b| b.is_ascii_alphanumeric()))
-                    .ok_or("unreadable signatures")?;
-                let slot = entry.get("slot").and_then(Value::as_u64);
-                all.push((signature.to_owned(), slot.ok_or("unreadable signatures")?));
+            let last_page = page.len() < PAGE;
+            for SignatureAnswer { signature, slot } in page {
+                if signature.len() > 90 || !signature.bytes().all(|b| b.is_ascii_alphanumeric()) {
+                    return Err(WalletError::shape("unreadable signature"));
+                }
+                all.push((signature, slot));
             }
-            if page.len() < PAGE {
+            if last_page {
                 return Ok(all);
             }
         }
-        Err("too many transactions".into())
+        Err(WalletError::incomplete("too many transactions"))
     }
 
     async fn effect(
         &self,
         signature: &str,
         token_accounts: &BTreeSet<String>,
-    ) -> Result<Effect, String> {
-        let tx = self
+    ) -> Result<Effect, WalletError> {
+        let tx: Option<TransactionAnswer> = self
             .call(
                 "getTransaction",
                 json!([signature, {"encoding": "jsonParsed", "maxSupportedTransactionVersion": 0}]),
             )
             .await?;
-        let incomplete = || "a transaction is missing".to_owned();
-        let meta = tx
-            .get("meta")
-            .filter(|m| m.is_object())
-            .ok_or_else(incomplete)?;
-        let time = tx
-            .get("blockTime")
-            .and_then(Value::as_i64)
-            .and_then(|t| DateTime::from_timestamp(t, 0))
-            .ok_or_else(incomplete)?;
-        let slot = tx
-            .get("slot")
-            .and_then(Value::as_u64)
-            .ok_or_else(incomplete)?;
-        let keys: Vec<&str> = tx
-            .pointer("/transaction/message/accountKeys")
-            .and_then(Value::as_array)
-            .ok_or_else(incomplete)?
+        let incomplete = || WalletError::incomplete("a transaction is missing");
+        let tx = tx.ok_or_else(incomplete)?;
+        let meta = tx.meta.ok_or_else(incomplete)?;
+        let time = tx.block_time.ok_or_else(incomplete)?;
+        let time = DateTime::from_timestamp(time, 0).ok_or_else(incomplete)?;
+        let message = tx.transaction.message;
+        let keys: Vec<&str> = message
+            .account_keys
             .iter()
-            .map(|k| k.get("pubkey").unwrap_or(k).as_str().unwrap_or(""))
+            .map(|k| k.pubkey.as_str())
             .collect();
+        if meta.pre_balances.len() != keys.len() || meta.post_balances.len() != keys.len() {
+            return Err(WalletError::shape(
+                "a transaction gives another number of balances than of accounts",
+            ));
+        }
 
         let mut moved = HashMap::new();
-        for (index, key) in keys.iter().enumerate() {
-            let at = |name: &str| integer(meta.get(name).and_then(|b| b.get(index)));
-            let after = at("postBalances")?;
-            let net = after - at("preBalances")?;
+        let balances = meta.pre_balances.iter().zip(&meta.post_balances);
+        for (key, (before, after)) in keys.iter().zip(balances) {
+            let after = i128::from(*after);
+            let net = after - i128::from(*before);
             moved.insert((*key).to_owned(), Moved { net, after });
         }
         let mut nets: BTreeMap<&'static str, Decimal> = BTreeMap::new();
         let mut named = Vec::new();
-        for (name, sign) in [
-            ("preTokenBalances", -Decimal::ONE),
-            ("postTokenBalances", Decimal::ONE),
+        for (entries, sign) in [
+            (meta.pre_token_balances, -Decimal::ONE),
+            (meta.post_token_balances, Decimal::ONE),
         ] {
-            let entries = meta.get(name).and_then(Value::as_array);
             for entry in entries.into_iter().flatten() {
-                let Some(symbol) = entry
-                    .get("mint")
-                    .and_then(Value::as_str)
-                    .and_then(solana::known_mint)
-                else {
+                let Some(symbol) = solana::known_mint(&entry.mint) else {
                     continue;
                 };
-                let key = entry
-                    .get("accountIndex")
-                    .and_then(Value::as_u64)
-                    .and_then(|i| usize::try_from(i).ok())
-                    .and_then(|i| keys.get(i).copied());
-                let own = match entry.get("owner").and_then(Value::as_str) {
+                let key = *keys
+                    .get(entry.account_index)
+                    .ok_or_else(|| WalletError::shape("a token balance names no account"))?;
+                let own = match entry.owner {
                     Some(owner) => owner == self.address,
-                    None => key.is_some_and(|k| token_accounts.contains(k)),
+                    None => token_accounts.contains(key),
                 };
                 if own {
-                    named.extend(key.map(str::to_owned));
-                    *nets.entry(symbol).or_default() +=
-                        sign * token_amount(entry.get("uiTokenAmount"))?;
+                    named.push(key.to_owned());
+                    *nets.entry(symbol).or_default() += sign * entry.ui_token_amount.exact()?;
                 }
             }
         }
         let fee = if keys.first() == Some(&self.address.as_str()) {
-            Some(lamports(integer(meta.get("fee"))?)?)
+            Some(solana::sol(meta.fee.into())?)
         } else {
             None
         };
+        let inner = meta.inner_instructions.into_iter().flatten();
+        let instructions = message
+            .instructions
+            .into_iter()
+            .chain(inner.flat_map(|i| i.instructions));
         Ok(Effect {
             signature: signature.to_owned(),
-            slot,
+            slot: tx.slot,
             date: self.local_date(time),
             reward: !moved.contains_key(&self.address)
                 && keys.iter().any(|k| TIP_PROGRAMS.contains(k)),
@@ -334,56 +426,70 @@ impl Wallet<'_> {
             fee,
             token_accounts: named,
             // A transaction that failed only took its fee.
-            stakes: if meta.get("err").is_none_or(Value::is_null) {
-                self.stake_accounts(&tx)
+            stakes: if meta.err.is_none() {
+                self.stake_accounts(instructions)?
             } else {
                 StakeAccounts::default()
             },
         })
     }
 
-    /// Reads the stake instructions of a transaction, inner ones included.
-    fn stake_accounts(&self, tx: &Value) -> StakeAccounts {
-        let list = |v: Option<&Value>| v.and_then(Value::as_array).cloned().unwrap_or_default();
-        let mut instructions = list(tx.pointer("/transaction/message/instructions"));
-        for inner in list(tx.pointer("/meta/innerInstructions")) {
-            instructions.extend(list(inner.get("instructions")));
-        }
+    /// Reads the stake instructions of a transaction.
+    fn stake_accounts(
+        &self,
+        instructions: impl Iterator<Item = Instruction>,
+    ) -> Result<StakeAccounts, WalletError> {
         let mut found = StakeAccounts::default();
-        for instruction in &instructions {
-            let text = |path: &str| instruction.pointer(path).and_then(Value::as_str);
-            if text("/programId") != Some(solana::STAKE_PROGRAM_ID) {
+        for instruction in instructions.filter(|i| i.program_id == solana::STAKE_PROGRAM_ID) {
+            let Some(parsed) = instruction.parsed else {
                 continue;
-            }
-            let info = |name: &str| text(&format!("/parsed/info/{name}")).map(str::to_owned);
-            let mine = |name: &str| info(name).as_deref() == Some(&self.address);
-            let account = info("stakeAccount");
-            match text("/parsed/type") {
+            };
+            let what = "stake instruction";
+            let StakeInstruction { kind, info } = rpc::decode(parsed, what)?;
+            let (account, withdrawer) = match kind.as_str() {
                 // Both keep the owner of the account they start from. The other way round, a
                 // staking pool that pays out in stake would pass for the wallet's.
-                Some("split") => found.follow.extend(account.zip(info("newSplitAccount"))),
-                Some("merge" | "moveStake" | "moveLamports") => {
-                    found.follow.extend(info("destination").zip(info("source")));
+                "split" => {
+                    let split: Split = rpc::decode(info, what)?;
+                    let pair = (split.stake_account, split.new_split_account);
+                    found.follow.push(pair);
+                    continue;
                 }
-                Some(kind) if kind.starts_with("authorize") => {
-                    if info("authorityType").as_deref() == Some("Withdrawer")
-                        && mine("newAuthority")
-                        && !mine("authority")
+                "merge" | "moveStake" | "moveLamports" => {
+                    let merge: Merge = rpc::decode(info, what)?;
+                    found.follow.push((merge.destination, merge.source));
+                    continue;
+                }
+                kind if kind.starts_with("authorize") => {
+                    let change: Authorize = rpc::decode(info, what)?;
+                    if change.authority_type == "Withdrawer"
+                        && change.new_authority.as_ref() == Some(&self.address)
+                        && change.authority.as_ref() != Some(&self.address)
                     {
-                        found.own.extend(account.clone());
-                        found.handed_over.extend(account);
+                        found.own.push(change.stake_account.clone());
+                        found.handed_over.push(change.stake_account);
                     }
+                    continue;
                 }
-                _ if mine("authorized/withdrawer")
-                    || mine("withdrawer")
-                    || mine("withdrawAuthority") =>
-                {
-                    found.own.extend(account);
+                "initialize" => {
+                    let new: Initialize = rpc::decode(info, what)?;
+                    (new.stake_account, new.authorized.withdrawer)
                 }
-                _ => {}
+                "initializeChecked" => {
+                    let new: InitializeChecked = rpc::decode(info, what)?;
+                    (new.stake_account, new.withdrawer)
+                }
+                "withdraw" => {
+                    let out: Withdraw = rpc::decode(info, what)?;
+                    (out.stake_account, out.withdraw_authority)
+                }
+                _ => continue,
+            };
+            if withdrawer == self.address {
+                found.own.push(account);
             }
         }
-        found
+        Ok(found)
     }
 
     /// Reads every transaction not in `skip`, following the token and stake accounts they name.
@@ -392,7 +498,7 @@ impl Wallet<'_> {
         holdings: &Holdings,
         skip: &HashSet<&str>,
         reading: &mut Reading,
-    ) -> Result<(), String> {
+    ) -> Result<(), WalletError> {
         let mut queue = vec![self.address.clone()];
         queue.extend(holdings.token_accounts.iter().cloned());
         queue.extend(holdings.stake_accounts.iter().cloned());
@@ -464,15 +570,17 @@ impl Wallet<'_> {
         holdings: &Holdings,
         skip: &HashSet<&str>,
         reading: &mut Reading,
-    ) -> Result<(), String> {
+    ) -> Result<(), WalletError> {
         if reading.stakes.is_empty() {
             return Ok(());
         }
-        let info = self.call("getEpochInfo", json!([])).await?;
-        let number = |name: &str| info.get(name).and_then(Value::as_u64);
-        let (Some(current), Some(length @ 1..)) = (number("epoch"), number("slotsInEpoch")) else {
-            return Err("unreadable epoch".into());
-        };
+        let EpochInfo {
+            epoch: current,
+            slots_in_epoch: length,
+        } = self.call("getEpochInfo", json!([])).await?;
+        if length == 0 {
+            return Err(WalletError::shape("an epoch without slots"));
+        }
         let mut known: HashMap<&str, u64> = HashMap::new();
         for id in skip {
             if let Some((epoch, account)) = id.split_once('-')
@@ -506,23 +614,18 @@ impl Wallet<'_> {
                     tokio::time::sleep(LIMIT_WINDOW).await;
                 }
                 calls += 1;
-                let paid = self
+                let paid: Vec<Option<Reward>> = self
                     .call("getInflationReward", json!([accounts, {"epoch": epoch}]))
                     .await?;
-                let paid = paid.as_array().filter(|p| p.len() == accounts.len());
-                for (account, paid) in accounts.iter().zip(paid.ok_or("unreadable rewards")?) {
+                if paid.len() != accounts.len() {
+                    return Err(WalletError::shape("another number of rewards than asked"));
+                }
+                for (account, paid) in accounts.iter().zip(paid) {
                     let id = format!("{epoch}-{account}");
-                    if paid.is_null() || skip.contains(id.as_str()) {
-                        continue;
+                    if let Some(paid) = paid.filter(|_| !skip.contains(id.as_str())) {
+                        let amount = i128::from(paid.amount);
+                        found.push((id, (*account).clone(), amount, paid.effective_slot));
                     }
-                    let amount = integer(paid.get("amount"))?;
-                    let slot = paid.get("effectiveSlot").and_then(Value::as_u64);
-                    found.push((
-                        id,
-                        (*account).clone(),
-                        amount,
-                        slot.ok_or("unreadable rewards")?,
-                    ));
                 }
             }
         }
@@ -531,9 +634,11 @@ impl Wallet<'_> {
             let date = if let Some(date) = dates.get(&slot) {
                 *date
             } else {
-                let time = self.call("getBlockTime", json!([slot])).await?;
-                let time = time.as_i64().and_then(|t| DateTime::from_timestamp(t, 0));
-                let date = self.local_date(time.ok_or("unreadable rewards")?);
+                let time: Option<i64> = self.call("getBlockTime", json!([slot])).await?;
+                let time = time
+                    .and_then(|t| DateTime::from_timestamp(t, 0))
+                    .ok_or_else(|| WalletError::incomplete("the time of a reward is missing"))?;
+                let date = self.local_date(time);
                 dates.insert(slot, date);
                 date
             };
@@ -565,7 +670,7 @@ impl Wallet<'_> {
 
     /// The wallet's movements. Stored transactions are not read again as long as their rows,
     /// with the new ones, still add up to the balances.
-    async fn movements(&self, rows: &[Transaction]) -> Result<Vec<Movement>, String> {
+    async fn movements(&self, rows: &[Transaction]) -> Result<Vec<Movement>, WalletError> {
         let holdings = self.holdings().await?;
         let mut stored = Vec::new();
         let mut skip: HashSet<&str> = HashSet::new();
@@ -612,7 +717,9 @@ impl Wallet<'_> {
                 return Ok(found);
             }
         }
-        Err("the transactions do not add up to the current balances".into())
+        Err(WalletError::incomplete(
+            "the transactions do not add up to the current balances",
+        ))
     }
 
     /// What `effect` moved on an account of the wallet, in lamports.
@@ -633,7 +740,7 @@ impl Wallet<'_> {
         &self,
         reading: &Reading,
         skip: &HashSet<&str>,
-    ) -> Result<Vec<Movement>, String> {
+    ) -> Result<Vec<Movement>, WalletError> {
         let effects = reading.effects.values();
         let mut effects: Vec<&Effect> = effects
             .filter(|e| !skip.contains(e.signature.as_str()))
@@ -650,7 +757,7 @@ impl Wallet<'_> {
             latest = latest.max(effect.date);
             let own = effect.lamports.iter();
             let sol = own.map(|(account, moved)| self.moved(reading, effect, account, *moved));
-            let sol = lamports(sol.sum())?;
+            let sol = solana::sol(sol.sum())?;
             // A SOL movement of zero still takes back the row an earlier read stored for it.
             let tokens = effect.tokens.iter().filter(|(_, net)| !net.is_zero());
             for (ticker, quantity) in tokens.map(|(t, q)| (*t, *q)).chain([("SOL", sol)]) {

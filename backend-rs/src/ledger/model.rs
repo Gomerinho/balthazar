@@ -200,6 +200,18 @@ string_enum!(PeerLoanRepaymentKind {
     WriteOff = "WRITE_OFF",
 });
 
+string_enum!(SavingsProduct {
+    LivretA = "LIVRET_A",
+    Ldds = "LDDS",
+    Lep = "LEP",
+    Commercial = "COMMERCIAL",
+});
+
+string_enum!(RateBasis {
+    Gross = "GROSS",
+    Net = "NET",
+});
+
 string_enum!(ValuationMode {
     Estimated = "ESTIMATED",
     Manual = "MANUAL",
@@ -220,6 +232,24 @@ string_enum!(ValuationConfidence {
     Medium = "MEDIUM",
     Low = "LOW",
 });
+
+string_enum!(DividendPolicy {
+    Cash = "CASH",
+    Reinvest = "REINVEST",
+});
+
+string_enum!(ScpiValuationStatus {
+    Ok = "OK",
+    PriceIncomplete = "PRICE_INCOMPLETE",
+});
+
+string_enum!(
+    #[doc = "How often a declared annual SCPI distribution is paid."]
+    DistributionFrequency {
+        Monthly = "MONTHLY",
+        Quarterly = "QUARTERLY",
+    }
+);
 
 /// The kinds of a wallet's rows: the sign of the stored quantity, in the row's type, since a dust
 /// amount can round to zero EUR.

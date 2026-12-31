@@ -5,24 +5,13 @@ use rust_decimal::Decimal;
 
 use crate::db::{DbExec, DbFromRow};
 use crate::ledger::model::AccountType;
-
-crate::db::string_enum!(SavingsProduct {
-    LivretA = "LIVRET_A",
-    Ldds = "LDDS",
-    Lep = "LEP",
-    Commercial = "COMMERCIAL",
-});
+pub use crate::ledger::model::{RateBasis, SavingsProduct};
 
 impl SavingsProduct {
     pub fn is_regulated(self) -> bool {
         self != Self::Commercial
     }
 }
-
-crate::db::string_enum!(RateBasis {
-    Gross = "GROSS",
-    Net = "NET",
-});
 
 /// The official rates and ceilings of the regulated books (service-public.fr, 2025-02 and 2026).
 pub struct RegulatedRates;

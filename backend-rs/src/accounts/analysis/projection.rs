@@ -34,13 +34,22 @@ const INVESTABLE: [WealthTier; 3] = [
     WealthTier::Crypto,
 ];
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+enum ScenarioKey {
+    Pessimistic,
+    Cautious,
+    Reference,
+    Optimistic,
+}
+
 /// The four curves, as spreads on risky assets: (key, points added to equity and crypto).
-fn assumptions() -> [(&'static str, Decimal); 4] {
+fn assumptions() -> [(ScenarioKey, Decimal); 4] {
     [
-        ("PESSIMISTIC", Decimal::new(-25, 1)),
-        ("CAUTIOUS", Decimal::new(-10, 1)),
-        ("REFERENCE", Decimal::ZERO),
-        ("OPTIMISTIC", Decimal::new(25, 1)),
+        (ScenarioKey::Pessimistic, Decimal::new(-25, 1)),
+        (ScenarioKey::Cautious, Decimal::new(-10, 1)),
+        (ScenarioKey::Reference, Decimal::ZERO),
+        (ScenarioKey::Optimistic, Decimal::new(25, 1)),
     ]
 }
 
@@ -86,7 +95,7 @@ pub struct ProjectionResponse {
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 struct Scenario {
-    key: &'static str,
+    key: ScenarioKey,
     /// The effective blended rate this scenario works out to, given where the money sits and where
     /// each plan sends it. Not a headline applied to everything — the same "optimistic" curve is
     /// 10 % for someone fully invested and 3 % for someone whose plans mostly feed a passbook.
@@ -336,7 +345,7 @@ fn point(month: Month, value: Decimal, contributed: Decimal) -> Point {
 }
 
 fn scenario(
-    key: &'static str,
+    key: ScenarioKey,
     delta: Decimal,
     mix: &[Decimal; 5],
     plans: &[Plan],

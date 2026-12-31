@@ -7,9 +7,10 @@ use std::time::Duration;
 use futures::future::join_all;
 use percent_encoding::{AsciiSet, CONTROLS, utf8_percent_encode};
 use rust_decimal::Decimal;
+use serde::Deserialize;
 
 use super::bitcoin_keys::{self, GAP_LIMIT, Xpub};
-use super::rpc::{self, WalletBalance, WalletError, as_long};
+use super::rpc::{self, ErrorKind, WalletBalance, WalletError};
 use crate::AppState;
 
 const SATS_SCALE: u32 = 8;
@@ -65,13 +66,12 @@ pub async fn scan(state: &AppState, address: &str) -> Result<Scan, WalletError> 
     let mut used = Vec::new();
     let sats = if bitcoin_keys::is_extended_key(address) {
         // An invalid key is an error, never a 0 BTC balance.
-        let xpub = bitcoin_keys::normalize_to_xpub(address).map_err(WalletError::unexpected)?;
-        let root = bitcoin_keys::parse_xpub(&xpub).map_err(WalletError::unexpected)?;
+        let xpub = bitcoin_keys::normalize_to_xpub(address)?;
+        let root = bitcoin_keys::parse_xpub(&xpub)?;
         let mut total = 0i64;
         let mut at_once = AT_ONCE;
         for (chain, name) in [(0, "external"), (1, "change")] {
-            let chain_key =
-                bitcoin_keys::derive_child(&root, chain).map_err(WalletError::unexpected)?;
+            let chain_key = bitcoin_keys::derive_child(&root, chain)?;
             total = total
                 .checked_add(scan_chain(state, &chain_key, name, &mut at_once, &mut used).await?)
                 .ok_or_else(balance_out_of_range)?;
@@ -90,7 +90,7 @@ pub async fn scan(state: &AppState, address: &str) -> Result<Scan, WalletError> 
 }
 
 fn balance_out_of_range() -> WalletError {
-    WalletError::rpc("Bitcoin balance out of range")
+    WalletError::shape("Bitcoin balance out of range")
 }
 
 async fn scan_chain(
@@ -108,14 +108,13 @@ async fn scan_chain(
         let window = (*at_once).min(GAP_LIMIT - consecutive_unused);
         let mut reads = Vec::new();
         for next in index..index + window {
-            let child =
-                bitcoin_keys::derive_child(chain_key, next).map_err(WalletError::unexpected)?;
+            let child = bitcoin_keys::derive_child(chain_key, next)?;
             let address = bitcoin_keys::to_p2wpkh_address(&child.pub_key);
             reads.push(fetch_address(state, address));
         }
         for read in join_all(reads).await {
             let read = match read {
-                Err(e) if *at_once > 1 && e.message.contains("HTTP 429") => {
+                Err(e) if *at_once > 1 && e.kind == ErrorKind::RateLimit => {
                     tracing::warn!("Esplora limits calls: reading one address at a time");
                     *at_once = 1;
                     tokio::time::sleep(LIMIT_PAUSE).await;
@@ -156,18 +155,30 @@ fn balance(read: &Used) -> Result<i64, WalletError> {
         .ok_or_else(balance_out_of_range)
 }
 
+/// `GET /address/{address}`.
+#[derive(Deserialize)]
+struct AddressAnswer {
+    chain_stats: ChainStats,
+}
+
+#[derive(Deserialize)]
+struct ChainStats {
+    tx_count: i64,
+    funded_txo_sum: i64,
+    spent_txo_sum: i64,
+}
+
 async fn fetch_address(state: &AppState, address: String) -> Result<Used, WalletError> {
     let url = address_url(state, &address);
-    let response = rpc::send(state.http.get(url).header("Accept", "application/json"))
+    let body = rpc::send(state.http.get(url).header("Accept", "application/json"))
         .await
-        .map_err(|e| WalletError::unexpected(format!("Esplora call failed - {}", e.0)))?;
-    // An empty body reads as an unused address, as the Java adapter does.
-    let stats = response.as_ref().and_then(|r| r.get("chain_stats"));
-    let field = |name: &str| as_long(stats.and_then(|s| s.get(name)));
+        .map_err(|e| e.during("Esplora call failed"))?
+        .ok_or_else(|| WalletError::shape("Esplora answered nothing"))?;
+    let AddressAnswer { chain_stats: stats } = rpc::decode(body, "Esplora address")?;
     Ok(Used {
-        tx_count: field("tx_count"),
-        funded_sats: field("funded_txo_sum"),
-        spent_sats: field("spent_txo_sum"),
+        tx_count: stats.tx_count,
+        funded_sats: stats.funded_txo_sum,
+        spent_sats: stats.spent_txo_sum,
         address,
     })
 }

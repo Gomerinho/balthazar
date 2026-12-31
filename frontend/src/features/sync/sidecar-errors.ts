@@ -1,7 +1,8 @@
 import { useCallback } from 'react'
+import { AxiosHeaders } from 'axios'
 import { useTranslation } from 'react-i18next'
 import { extractTypedErrorCode, sanitizeConnectorErrorCode } from '@/lib/connector-report'
-import { getErrorStatus } from '@/lib/errors'
+import { apiError, getErrorStatus } from '@/lib/errors'
 import type { SidecarSessionStatus } from '@/types/api'
 import { useConnectorError } from './use-connector-error'
 
@@ -16,16 +17,11 @@ export function isLostRequest(value: unknown) {
   return httpStatus === undefined || [502, 504, 524].includes(httpStatus)
 }
 
-/** Whole seconds of a `Retry-After` header, from a plain object or AxiosHeaders. */
+/** Whole seconds of a `Retry-After` header. */
 function retryAfterSeconds(error: unknown): number | null {
-  const headers = (error as { response?: { headers?: unknown } } | null | undefined)?.response
-    ?.headers as { get?: (name: string) => unknown; [key: string]: unknown } | undefined
-  if (!headers) return null
-  const raw =
-    typeof headers.get === 'function'
-      ? headers.get('retry-after')
-      : (headers['retry-after'] ?? headers['Retry-After'])
-  const seconds = Number(raw)
+  const headers: unknown = apiError(error)?.response?.headers
+  if (!(headers instanceof AxiosHeaders)) return null
+  const seconds = Number(headers.get('retry-after'))
   return Number.isFinite(seconds) && seconds > 0 ? seconds : null
 }
 

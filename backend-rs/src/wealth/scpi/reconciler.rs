@@ -14,7 +14,7 @@ use crate::db::{DbExec, DbFromRow, DbHandle};
 use crate::error::{AppError, AppResult};
 use crate::ledger::accounts::{self, NewAccount};
 use crate::ledger::decimal::{HALF_UP, set_scale};
-use crate::ledger::model::AccountType;
+use crate::ledger::model::{AccountType, DistributionFrequency, ScpiValuationStatus};
 
 const ACCOUNT_NAME_MAX: usize = 100;
 const LABEL_MAX: usize = 200;
@@ -37,33 +37,20 @@ impl Provider {
     }
 }
 
-/// ScpiFundOutcome, stored as its name.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Outcome {
-    Created,
-    Linked,
-    Updated,
-    PriceIncomplete,
-    Ambiguous,
-    Ignored,
-    MissingAtProvider,
-    UnsupportedOwnership,
-}
-
-impl Outcome {
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Self::Created => "CREATED",
-            Self::Linked => "LINKED",
-            Self::Updated => "UPDATED",
-            Self::PriceIncomplete => "PRICE_INCOMPLETE",
-            Self::Ambiguous => "AMBIGUOUS",
-            Self::Ignored => "IGNORED",
-            Self::MissingAtProvider => "MISSING_AT_PROVIDER",
-            Self::UnsupportedOwnership => "UNSUPPORTED_OWNERSHIP",
-        }
+crate::db::string_enum!(
+    #[doc = "What the latest sync did with one fund. `UNSUPPORTED_OWNERSHIP`: a nue-propriété or usufruct"]
+    #[doc = "line, not valued as full ownership."]
+    Outcome {
+        Created = "CREATED",
+        Linked = "LINKED",
+        Updated = "UPDATED",
+        PriceIncomplete = "PRICE_INCOMPLETE",
+        Ambiguous = "AMBIGUOUS",
+        Ignored = "IGNORED",
+        MissingAtProvider = "MISSING_AT_PROVIDER",
+        UnsupportedOwnership = "UNSUPPORTED_OWNERSHIP",
     }
-}
+);
 
 /// A fund as the provider reports it.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -76,8 +63,7 @@ pub struct SyncedFund {
     pub management_company: Option<String>,
     pub isin: Option<String>,
     pub annual_distribution_per_share: Option<Decimal>,
-    /// MONTHLY or QUARTERLY.
-    pub distribution_frequency: Option<String>,
+    pub distribution_frequency: Option<DistributionFrequency>,
 }
 
 /// A fund held in a way Picsou cannot value (e.g. dismembered ownership).
@@ -173,7 +159,7 @@ async fn record(
          last_synced_at = ?4, updated_at = ?4 WHERE id = ?1"),
     )
     .bind(row_id)
-    .bind(outcome.as_str())
+    .bind(outcome)
     .bind(seen_at)
     .bind(synced_at)
     .execute(db)
@@ -378,7 +364,7 @@ async fn apply(
         .map(|c| truncate(c, MANAGEMENT_COMPANY_MAX));
     let distribution = fund
         .annual_distribution_per_share
-        .zip(fund.distribution_frequency.clone());
+        .zip(fund.distribution_frequency);
     let value = withdrawal_value(Some(fund.quantity), fund.withdrawal_price);
     crate::db::query(
         crate::db::sql_any_member!("UPDATE scpi_position SET management_company = COALESCE(?2, management_company), isin = COALESCE(?3, isin), \
@@ -392,11 +378,15 @@ async fn apply(
     .bind(&fund.isin)
     .bind(distribution.is_some())
     .bind(distribution.as_ref().map(|d| d.0))
-    .bind(distribution.as_ref().map(|d| d.1.clone()))
+    .bind(distribution.as_ref().map(|d| d.1))
     .bind(fund.quantity)
     .bind(fund.subscription_price)
     .bind(fund.withdrawal_price)
-    .bind(if value.is_some() { "OK" } else { "PRICE_INCOMPLETE" })
+    .bind(if value.is_some() {
+        ScpiValuationStatus::Ok
+    } else {
+        ScpiValuationStatus::PriceIncomplete
+    })
     .bind(now)
     .execute(&mut *conn)
     .await?;

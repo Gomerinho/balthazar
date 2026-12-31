@@ -9,6 +9,8 @@ use k256::{AffinePoint, FieldBytes, ProjectivePoint, Scalar, Sec1Point};
 use ripemd::Ripemd160;
 use sha2::{Digest, Sha256, Sha512};
 
+use super::rpc::WalletError;
+
 const XPUB_VERSION: [u8; 4] = [0x04, 0x88, 0xb2, 0x1e];
 
 /// BIP44 gap limit: scanning a chain stops after this many consecutive unused addresses.
@@ -34,7 +36,7 @@ pub fn is_extended_key(input: &str) -> bool {
 
 /// Any extended key or descriptor as a standard xpub string: zpub and ypub get the xpub version
 /// bytes, a descriptor gives up the key inside it.
-pub fn normalize_to_xpub(input: &str) -> Result<String, String> {
+pub fn normalize_to_xpub(input: &str) -> Result<String, WalletError> {
     let t = input.trim();
     if t.starts_with("wpkh(") || t.starts_with("pkh(") {
         return extract_xpub_from_descriptor(t);
@@ -45,12 +47,12 @@ pub fn normalize_to_xpub(input: &str) -> Result<String, String> {
     Ok(t.to_owned())
 }
 
-fn extract_xpub_from_descriptor(descriptor: &str) -> Result<String, String> {
+fn extract_xpub_from_descriptor(descriptor: &str) -> Result<String, WalletError> {
     let start = ["xpub", "zpub", "ypub"]
         .iter()
         .filter_map(|prefix| descriptor.find(prefix))
         .min()
-        .ok_or("No extended public key found in descriptor")?;
+        .ok_or_else(|| WalletError::address("No extended public key found in descriptor"))?;
     let key: String = descriptor
         .get(start..)
         .unwrap_or_default()
@@ -63,20 +65,23 @@ fn extract_xpub_from_descriptor(descriptor: &str) -> Result<String, String> {
     Ok(key)
 }
 
-fn swap_version_to_xpub(key: &str) -> Result<String, String> {
+fn swap_version_to_xpub(key: &str) -> Result<String, WalletError> {
     let mut decoded = base58_decode_checked(key)?;
     if decoded.len() < XPUB_VERSION.len() {
-        return Err("Extended key too short".into());
+        return Err(WalletError::address("Extended key too short"));
     }
     decoded[..4].copy_from_slice(&XPUB_VERSION);
     Ok(base58_encode_checked(&decoded))
 }
 
 /// BIP32 serialization: version(4) depth(1) fingerprint(4) child(4) chain code(32) key(33).
-pub fn parse_xpub(xpub: &str) -> Result<Xpub, String> {
+pub fn parse_xpub(xpub: &str) -> Result<Xpub, WalletError> {
     let data = base58_decode_checked(xpub)?;
     if data.len() != 78 {
-        return Err(format!("Invalid xpub length: {}", data.len()));
+        return Err(WalletError::address(format!(
+            "Invalid xpub length: {}",
+            data.len()
+        )));
     }
     let mut chain_code = [0u8; 32];
     chain_code.copy_from_slice(&data[13..45]);
@@ -89,25 +94,28 @@ pub fn parse_xpub(xpub: &str) -> Result<Xpub, String> {
 }
 
 /// CKDpub((K, c), i) for a non-hardened index: HMAC-SHA512(c, K || i), then IL*G + K.
-pub fn derive_child(parent: &Xpub, index: u32) -> Result<Xpub, String> {
+pub fn derive_child(parent: &Xpub, index: u32) -> Result<Xpub, WalletError> {
     if index >= 0x8000_0000 {
-        return Err("Hardened derivation not supported for public keys".into());
+        return Err(WalletError::address(
+            "Hardened derivation not supported for public keys",
+        ));
     }
     let mut mac = Hmac::<Sha512>::new_from_slice(&parent.chain_code)
-        .map_err(|_| "BIP32 child key derivation failed".to_owned())?;
+        .map_err(|_| WalletError::address("BIP32 child key derivation failed"))?;
     mac.update(&parent.pub_key);
     mac.update(&index.to_be_bytes());
     let i = mac.finalize().into_bytes();
     let (il, ir) = i.split_at(32);
 
     let il = Option::<Scalar>::from(Scalar::from_repr(
-        FieldBytes::try_from(il).map_err(|_| "BIP32 child key derivation failed".to_owned())?,
+        FieldBytes::try_from(il)
+            .map_err(|_| WalletError::address("BIP32 child key derivation failed"))?,
     ))
-    .ok_or("Derived key is invalid (IL >= N)")?;
+    .ok_or_else(|| WalletError::address("Derived key is invalid (IL >= N)"))?;
     let parent_point = decode_point(&parent.pub_key)?;
     let child = ProjectivePoint::GENERATOR * il + parent_point;
     if bool::from(child.is_identity()) {
-        return Err("Derived key is the point at infinity".into());
+        return Err(WalletError::address("Derived key is the point at infinity"));
     }
     let encoded = child.to_affine().to_sec1_point(true);
     let mut pub_key = [0u8; 33];
@@ -120,11 +128,12 @@ pub fn derive_child(parent: &Xpub, index: u32) -> Result<Xpub, String> {
     })
 }
 
-fn decode_point(bytes: &[u8]) -> Result<ProjectivePoint, String> {
-    let encoded = Sec1Point::from_bytes(bytes).map_err(|_| "Invalid public key encoding")?;
+fn decode_point(bytes: &[u8]) -> Result<ProjectivePoint, WalletError> {
+    let encoded = Sec1Point::from_bytes(bytes)
+        .map_err(|_| WalletError::address("Invalid public key encoding"))?;
     Option::<AffinePoint>::from(AffinePoint::from_sec1_point(&encoded))
         .map(ProjectivePoint::from)
-        .ok_or_else(|| "Public key is not on the curve".to_owned())
+        .ok_or_else(|| WalletError::address("Public key is not on the curve"))
 }
 
 /// The native SegWit address (witness version 0) of a compressed public key.
@@ -134,14 +143,14 @@ pub fn to_p2wpkh_address(compressed_pub_key: &[u8]) -> String {
     bech32_encode("bc", 0, &hash160)
 }
 
-pub fn base58_decode_checked(input: &str) -> Result<Vec<u8>, String> {
+pub fn base58_decode_checked(input: &str) -> Result<Vec<u8>, WalletError> {
     let decoded = base58_decode(input)?;
     if decoded.len() < 4 {
-        return Err("Input too short for Base58Check".into());
+        return Err(WalletError::address("Input too short for Base58Check"));
     }
     let (payload, checksum) = decoded.split_at(decoded.len() - 4);
     if checksum != &sha256d(payload)[..4] {
-        return Err("Invalid Base58Check checksum".into());
+        return Err(WalletError::address("Invalid Base58Check checksum"));
     }
     Ok(payload.to_vec())
 }
@@ -152,7 +161,7 @@ pub fn base58_encode_checked(payload: &[u8]) -> String {
     base58_encode(&full)
 }
 
-fn base58_decode(input: &str) -> Result<Vec<u8>, String> {
+fn base58_decode(input: &str) -> Result<Vec<u8>, WalletError> {
     // Big-endian magnitude, built digit by digit (value = value * 58 + digit).
     let mut magnitude: Vec<u8> = Vec::new();
     for c in input.chars() {
@@ -164,7 +173,7 @@ fn base58_decode(input: &str) -> Result<Vec<u8>, String> {
                     .map(|(i, _)| i)
             })
             .flatten()
-            .ok_or_else(|| format!("Invalid Base58 character: {c}"))?;
+            .ok_or_else(|| WalletError::address("Invalid Base58 character"))?;
         let mut carry = digit;
         for byte in magnitude.iter_mut().rev() {
             let value = u32::from(*byte) * 58 + carry;

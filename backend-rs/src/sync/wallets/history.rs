@@ -8,6 +8,7 @@ use chrono::{DateTime, Days, NaiveDate, Utc};
 use rust_decimal::Decimal;
 
 use super::repo;
+use super::rpc::{ErrorKind, WalletError};
 use crate::AppState;
 use crate::error::{AppError, AppResult};
 use crate::ledger::decimal::{HALF_UP, set_scale};
@@ -94,7 +95,7 @@ type Series = BTreeMap<NaiveDate, Decimal>;
 async fn series(
     state: &AppState,
     movements: &[Movement],
-) -> Result<HashMap<&'static str, Series>, String> {
+) -> Result<HashMap<&'static str, Series>, WalletError> {
     let Some(first) = movements.iter().map(|m| m.date).min() else {
         return Ok(HashMap::new());
     };
@@ -118,7 +119,10 @@ async fn series(
         // Writing the other assets alone would hide this one from the next import: movements that
         // cancel out leave no gap in the balances.
         if series.is_empty() {
-            return Err(format!("no price history for {ticker}"));
+            return Err(WalletError::new(
+                ErrorKind::Price,
+                format!("no price history for {ticker}"),
+            ));
         }
         all.insert(ticker, series);
     }
@@ -226,15 +230,14 @@ pub async fn write(
     member_id: i64,
     mut movements: Vec<Movement>,
     draw: bool,
-) -> Result<(), String> {
+) -> Result<(), WalletError> {
     if movements.is_empty() {
         return Ok(());
     }
     movements.sort_by_key(|m| m.date);
     let series = series(state, &movements).await?;
-    commit(state, wallet_id, member_id, &movements, &series, draw)
-        .await
-        .map_err(|e| e.to_string())
+    commit(state, wallet_id, member_id, &movements, &series, draw).await?;
+    Ok(())
 }
 
 async fn commit(

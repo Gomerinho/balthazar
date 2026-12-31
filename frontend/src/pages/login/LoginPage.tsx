@@ -58,8 +58,7 @@ export function LoginPage() {
       finishLogin(redirect)
     } catch (err: unknown) {
       const status = getErrorStatus(err)
-      const ax = err as { response?: unknown; message?: string }
-      if (!ax.response) {
+      if (status === undefined) {
         setError(t('auth.networkError'))
       } else if (status === 401) {
         setError(t('auth.error'))

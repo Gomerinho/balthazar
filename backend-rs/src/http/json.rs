@@ -2,6 +2,8 @@
 //! 400 "Failed to read request" for unreadable JSON, 422 with the errors map for bean
 //! validation, 400 "Failed to convert ..." for a path variable of the wrong type.
 
+use std::collections::BTreeMap;
+
 use axum::extract::rejection::PathRejection;
 use axum::extract::{FromRequest, FromRequestParts, Request};
 use axum::http::header;
@@ -364,4 +366,18 @@ where
 {
     use serde::Deserialize;
     Ok(Some(Option::<T>::deserialize(deserializer)?))
+}
+
+/// Texts by name, as a member's file or language gives them. A value that is not a text is `None`,
+/// which the reader treats as one it does not know: it refuses no request.
+pub fn texts<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Option<BTreeMap<String, Option<String>>>, D::Error> {
+    use serde::Deserialize;
+    let map = Option::<BTreeMap<String, serde_json::Value>>::deserialize(deserializer)?;
+    Ok(map.map(|map| {
+        map.into_iter()
+            .map(|(name, value)| (name, value.as_str().map(str::to_owned)))
+            .collect()
+    }))
 }

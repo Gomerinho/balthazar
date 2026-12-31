@@ -17,7 +17,9 @@ use crate::ledger::access;
 use crate::ledger::decimal::{HALF_UP, divide};
 use crate::ledger::display_name::display_name;
 use crate::ledger::holdings;
-use crate::ledger::model::{Account, AccountHolding, AccountType};
+use crate::ledger::model::{
+    Account, AccountHolding, AccountType, DistributionFrequency, DividendPolicy,
+};
 
 pub const MIN_HORIZON_DAYS: i32 = 1;
 pub const MAX_HORIZON_DAYS: i32 = 366;
@@ -334,10 +336,10 @@ struct ScpiRow {
     account_id: i64,
     isin: Option<String>,
     share_count: Decimal,
-    dividend_policy: String,
+    dividend_policy: DividendPolicy,
     jouissance_date: Option<NaiveDate>,
     annual_distribution_per_share_eur: Option<Decimal>,
-    distribution_frequency: Option<String>,
+    distribution_frequency: Option<DistributionFrequency>,
 }
 
 async fn scpi_lines(
@@ -370,7 +372,7 @@ async fn scpi_lines(
             position
                 .annual_distribution_per_share_eur
                 .filter(|a| *a > Decimal::ZERO),
-            position.distribution_frequency.as_deref(),
+            position.distribution_frequency,
         ) else {
             continue;
         };
@@ -380,7 +382,7 @@ async fn scpi_lines(
         let Some(account) = scpi.get(&position.account_id) else {
             continue;
         };
-        let monthly = frequency == "MONTHLY";
+        let monthly = frequency == DistributionFrequency::Monthly;
         let cadence = if monthly {
             Cadence::Monthly
         } else {
@@ -388,7 +390,7 @@ async fn scpi_lines(
         };
         let periods = if monthly { 12 } else { 4 };
         let per_payment = divide(annual, Decimal::from(periods), MONEY_SCALE, HALF_UP);
-        let reinvested = position.dividend_policy == "REINVEST";
+        let reinvested = position.dividend_policy == DividendPolicy::Reinvest;
         let amount_eur = access::weigh(
             position.share_count * per_payment,
             share_of(shares, account.id),

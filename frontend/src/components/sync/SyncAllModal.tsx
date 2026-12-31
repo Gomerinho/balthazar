@@ -16,6 +16,7 @@ import { Text } from '@astryxdesign/core/Text'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { DialogActions, DialogLayout } from '@/components/shared/DialogForm'
 import { SourceDisc } from '@/components/shared/AddAccountSourceList'
+import { exchangeName } from '@/features/sync/crypto-names'
 import {
   ArrowsClockwiseIcon,
   ArrowSquareOutIcon,
@@ -598,7 +599,7 @@ export function SyncAllModal({
       connections.push({
         id: `exchange-${e.id}`,
         providerType: 'exchange',
-        name: e.exchangeType,
+        name: exchangeName(e.exchangeType),
         status: e.status,
         lastSyncedAt: e.lastSyncedAt,
         syncId: e.id,

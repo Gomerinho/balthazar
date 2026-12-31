@@ -12,7 +12,7 @@ use super::holdings::{self, Mapped, Position};
 use super::json::{SimplefinAccount, SimplefinTransaction};
 use super::{client, currency, urls};
 use crate::AppState;
-use crate::accounts::dto;
+use crate::accounts::dto::{self, AccountResponse};
 use crate::error::{AppError, AppResult};
 use crate::ledger::accounts::{self, NewAccount};
 use crate::ledger::bank_import::{self, DEFAULT_INITIAL_HISTORY_DAYS, TransactionData, clip};
@@ -130,7 +130,7 @@ pub async fn delete_connection<'e>(
 }
 
 /// The manual sync: the accounts it updated, as AccountResponse JSON.
-pub async fn sync(state: &AppState, member_id: i64) -> AppResult<Vec<serde_json::Value>> {
+pub async fn sync(state: &AppState, member_id: i64) -> AppResult<Vec<AccountResponse>> {
     let Some(stored) = connection::find_by_member(&state.db, member_id).await? else {
         return Err(SyncError::uncoded(
             "No SimpleFIN connection. Connect with a setup token first.",
@@ -185,7 +185,7 @@ async fn sync_with_connection(
     state: &AppState,
     stored: &Connection,
     member_id: i64,
-) -> Result<Vec<serde_json::Value>, SyncError> {
+) -> Result<Vec<AccountResponse>, SyncError> {
     let failure = match do_sync(state, stored, member_id).await {
         Ok(responses) => return Ok(responses),
         Err(failure) => failure,
@@ -217,7 +217,7 @@ async fn do_sync(
     state: &AppState,
     stored: &Connection,
     member_id: i64,
-) -> JobResult<Vec<serde_json::Value>> {
+) -> JobResult<Vec<AccountResponse>> {
     let access_url = state.crypto.decrypt(&stored.access_url).map_err(|_| {
         SyncError::uncoded(
             "Could not decrypt the stored SimpleFIN access. The encryption key may have changed. \
@@ -308,7 +308,7 @@ async fn upsert_account(
     data: &SimplefinAccount,
     member_id: i64,
     categories: &CategorizationContext,
-) -> JobResult<Option<serde_json::Value>> {
+) -> JobResult<Option<AccountResponse>> {
     let existing =
         accounts::find_by_external_id_and_member(&mut *conn, &data.external_id, member_id).await?;
     if existing.is_none()
@@ -388,7 +388,7 @@ async fn upsert_account(
         categories,
     )
     .await?;
-    let response = dto::to_json(&mut *conn, prices, &account, today).await?;
+    let response = dto::as_stored(&mut *conn, prices, &account, today).await?;
     Ok(Some(response))
 }
 
