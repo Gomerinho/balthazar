@@ -300,7 +300,7 @@ async fn run_sync(
     };
     let positions = match adapter.fetch_positions(credentials).await {
         Ok(positions) => positions,
-        Err(e) => return Err(fail(state, exchange, committed_id, e.into()).await),
+        Err(e) => return Err(fail(state, exchange, committed_id, e).await),
     };
     let now = state.clock.now();
     let today = state.clock.today();
@@ -309,7 +309,7 @@ async fn run_sync(
     let renamed = adapter.renamed_tickers();
     let valued = match value(state, exchange, &positions, renamed, today).await {
         Ok(valued) => valued,
-        Err(e) => return Err(fail(state, exchange, committed_id, e.into()).await),
+        Err(e) => return Err(fail(state, exchange, committed_id, e).await),
     };
     // The account is valued as stored too, with a ticker or a currency the member may have set.
     let stored = valuation::needs_of_external(
