@@ -256,7 +256,7 @@ pub async fn summarize(
     let mut conn = state.db.pool_handle();
     let mut readable = access::readable_accounts(&mut conn, member_id).await?;
     if !include_hidden {
-        readable.retain(|a| !a.hidden);
+        readable = access::counted_accounts(readable);
     }
     let shares = access::shares_for(&mut conn, &readable, member_id).await?;
     let today = state.clock.today();

@@ -112,3 +112,33 @@ function reread(client: QueryClient, views: Set<string>) {
     else void read()
   }
 }
+
+// Two answers this close were read together, as when the home page opens.
+const READ_TOGETHER_MS = 10_000
+
+/**
+ * The home page and the accounts list state the same total from two answers, each kept for its own
+ * time. When one brings other figures, the other is read again if it dates from before, so a price
+ * that moved in between does not leave two totals. The one just read is recent: it stops there.
+ */
+export function keepTotalsTogether(client: QueryClient) {
+  const lastSeen = new WeakMap<Query, unknown>()
+  client.getQueryCache().subscribe((event) => {
+    if (event.type !== 'updated' || event.action.type !== 'success') return
+    const { query } = event
+    const [view, ...rest] = query.queryKey
+    if (view !== 'dashboard' && !(view === 'accounts' && rest.length === 0)) return
+    // An unchanged answer keeps its reference.
+    if (lastSeen.get(query) === query.state.data) return
+    lastSeen.set(query, query.state.data)
+    const before = query.state.dataUpdatedAt - READ_TOGETHER_MS
+    void client.invalidateQueries(
+      {
+        queryKey: [view === 'dashboard' ? 'accounts' : 'dashboard'],
+        exact: view === 'dashboard',
+        predicate: ({ state }) => state.data !== undefined && state.dataUpdatedAt < before,
+      },
+      { cancelRefetch: false },
+    )
+  })
+}

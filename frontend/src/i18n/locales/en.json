@@ -2115,7 +2115,7 @@
     },
     "visibility": {
       "title": "Shown accounts",
-      "description": "Choose which accounts appear in app. A hidden account keeps syncing normally — it's just removed from display.",
+      "description": "Choose which accounts appear in app. A hidden account keeps syncing normally — it's just removed from display. Hiding a wallet also hides its sub-accounts.",
       "manualGroup": "Manual",
       "none": "No account yet: add one from the Accounts page."
     },
