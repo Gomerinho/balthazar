@@ -2,7 +2,6 @@ import {
   createContext,
   createElement,
   useContext,
-  useEffect,
   useLayoutEffect,
   useState,
   type ComponentProps,
@@ -64,29 +63,28 @@ export function lazy<T extends ComponentType<any>>(load: () => Promise<{ default
     // Before the paint, so that the boundary never shows a frame with a hole in it.
     useLayoutEffect(() => {
       if (result) return
-      setWaiting((count) => count + 1)
-      return () => setWaiting((count) => count - 1)
-    }, [result, setWaiting])
-
-    useEffect(() => {
-      if (result) return
 
       // An abandoned navigation can warm the module, but must never mount
       // its component or handle its rejection on behalf of a different screen.
       let current = true
-      void preload().then(
-        (mod) => {
-          if (current) setResult(mod)
-        },
-        (error) => {
-          // While the page reloads, the placeholder stays.
-          if (current && !retryChunkError(error)) setResult({ error })
-        },
-      )
-      return () => {
+      setWaiting((count) => count + 1)
+      const stopWaiting = () => {
+        if (current) setWaiting((count) => count - 1)
         current = false
       }
-    }, [result])
+      // Stops waiting in the render that mounts the component: a dialog that opens
+      // inside a boundary still hidden cannot take the focus.
+      const settle = (settled: Module | { error: unknown }) => {
+        if (!current) return
+        setResult(settled)
+        stopWaiting()
+      }
+      void preload().then(settle, (error) => {
+        // While the page reloads, the placeholder stays.
+        if (current && !retryChunkError(error)) settle({ error })
+      })
+      return stopWaiting
+    }, [result, setWaiting])
 
     if (!result) return null
     if ('error' in result) throw result.error
