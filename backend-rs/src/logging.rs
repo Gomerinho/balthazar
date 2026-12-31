@@ -189,7 +189,13 @@ pub fn init(log_file: Option<&Path>, json: bool) {
             .try_init(),
     );
     // In the log like the rest, on one line and in the span of what panicked, instead of on stderr.
-    std::panic::set_hook(Box::new(|panic| {
+    // On stderr still when RUST_LOG, or a failed setup, keeps it out of the log.
+    let to_stderr = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |panic| {
+        if !tracing::enabled!(tracing::Level::ERROR) {
+            to_stderr(panic);
+            return;
+        }
         let place = panic.location().map_or_default(ToString::to_string);
         let reason = panic.payload_as_str().unwrap_or("no message");
         tracing::error!(place, "panic: {reason}");

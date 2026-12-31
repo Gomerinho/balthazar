@@ -99,7 +99,8 @@ impl Jobs {
                 };
                 job.await;
             }
-            .instrument(tracing::info_span!("sync_job", connector = name)),
+            // Detached: at the level of an error, for RUST_LOG=warn to keep it, as in `http::trace`.
+            .instrument(tracing::error_span!("sync_job", connector = name)),
         );
         Ok(())
     }

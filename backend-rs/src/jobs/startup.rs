@@ -52,7 +52,12 @@ pub async fn on_startup_sync(state: &AppState) -> anyhow::Result<()> {
 ///    compares a day with its cost, which a holding drawn at restated prices would mislead.
 ///
 /// Every step logs and continues on error so a maintenance pass never fails the server.
-#[tracing::instrument(name = "job", skip_all, fields(job = "startup-maintenance"))]
+#[tracing::instrument(
+    level = "error",
+    name = "job",
+    skip_all,
+    fields(job = "startup-maintenance")
+)]
 pub async fn run_background_maintenance(state: &AppState) {
     let settings = SqlAppSettings(state.db.clone());
     if let Err(e) = isin_ticker_repair(state, &settings).await {
@@ -76,7 +81,7 @@ pub async fn run_background_maintenance(state: &AppState) {
 /// StartupSyncService (`@Order(1)`): when `APP_STARTUP_SYNC_ENABLED=true`, triggers an initial
 /// `daily-bank-sync` through `CatchUpScheduler::run_now` so the run is recorded and the first
 /// catch-up tick does not repeat it. Returns `true` if a sync ran.
-#[tracing::instrument(name = "job", skip_all, fields(job = "startup-sync"))]
+#[tracing::instrument(level = "error", name = "job", skip_all, fields(job = "startup-sync"))]
 pub async fn run_startup_sync(state: &AppState) -> bool {
     if !state.config.startup_sync_enabled {
         tracing::info!("Initial startup sync disabled");

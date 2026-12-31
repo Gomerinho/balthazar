@@ -204,6 +204,7 @@ async fn sleep_or_stop(duration: Duration, rx: &mut watch::Receiver<bool>) -> bo
     }
 }
 
+/// The span of a job is at the level of an error, for RUST_LOG=warn to keep the name on its lines.
 async fn fixed_delay_loop<F, Fut>(
     job: &'static str,
     initial_delay: Duration,
@@ -219,7 +220,7 @@ async fn fixed_delay_loop<F, Fut>(
     }
     loop {
         tokio::select! {
-            () = action().instrument(tracing::info_span!("job", job)) => {}
+            () = action().instrument(tracing::error_span!("job", job)) => {}
             () = wait_for_stop(&mut rx) => return,
         }
         if !sleep_or_stop(delay, &mut rx).await {
