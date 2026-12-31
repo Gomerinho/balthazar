@@ -23,5 +23,8 @@ the TypeScript types after a change to a Rust struct a route uses, `make new-mig
 Commits follow `feat(scope):`, `fix(scope):`, on `main`; a branch only for a large or risky change. `make deploy`
 puts the commit live on this machine: only when asked.
 
+For non-trivial changes, split repro, narrow-scope implementation, and independent verification across separate
+briefs: [docs/agent-workflow.md](docs/agent-workflow.md).
+
 Never put real personal or financial data in a commit, an issue or a comment (amounts, names, account numbers,
 tokens, hosts). If some was pushed, stop and tell the maintainer: a fix-up commit does not remove it.
