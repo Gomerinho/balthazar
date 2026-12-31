@@ -25,7 +25,6 @@ use rust_decimal::Decimal;
 
 use super::balances::{AccountData, CardStatement};
 use super::entries::Statement;
-use super::error::EbError;
 use super::service::AskedTransactions;
 use super::wire::fingerprint;
 use crate::db::{self, DbFromRow, DbHandle};
@@ -33,6 +32,7 @@ use crate::ledger::accounts;
 use crate::ledger::bank_import::TransactionData;
 use crate::ledger::categorize::{self, CategorizationContext, TRANSFER_SLUG};
 use crate::ledger::model::{Account, AccountType, CardNature, CategoryKind, NewTransaction};
+use crate::ledger::sync_error::JobResult;
 
 /// What a sync writes once the statements of each card are folded together.
 pub(super) struct Folded {
@@ -230,7 +230,7 @@ pub(super) fn fold(
 
 /// Deletes an operation the card account already holds. A peer loan lent or repaid through the
 /// copy keeps its cash movement: the operation that stays.
-async fn drop_copy(conn: &mut DbHandle<'_>, copy: i64, stays: i64) -> Result<(), EbError> {
+async fn drop_copy(conn: &mut DbHandle<'_>, copy: i64, stays: i64) -> JobResult<()> {
     // The synchronisation of one member, on the accounts and rows it read for them.
     db::query(db::sql_any_member!(
         "UPDATE peer_loan_terms SET lending_transaction_id = ?2 WHERE lending_transaction_id = ?1"
@@ -276,7 +276,7 @@ pub(super) async fn adopt(
     member_id: i64,
     now: DateTime<Utc>,
     zone: chrono_tz::Tz,
-) -> Result<Adopted, EbError> {
+) -> JobResult<Adopted> {
     // Only the card itself deleted is the member's decision: a deleted account holding the latest
     // statement, or one this fold already made a card (it set the deferred-debit nature). It wins
     // over an older statement account still live. A release before this fold made an account of
@@ -346,7 +346,7 @@ async fn merge_into(
     member_id: i64,
     now: DateTime<Utc>,
     zone: chrono_tz::Tz,
-) -> Result<(), EbError> {
+) -> JobResult<()> {
     // The bank import keys an operation by `external_transaction_id` plus content, since some
     // banks reuse a reference (V88): a row is the same only with the same date, label and amount
     // too. Amounts compare in Rust: SQLite stores them as text. A category the member set by hand
@@ -439,7 +439,7 @@ pub(super) async fn finish(
     card: &Card,
     member_id: i64,
     now: DateTime<Utc>,
-) -> Result<Option<Account>, EbError> {
+) -> JobResult<Option<Account>> {
     let Some(mut account) =
         accounts::find_by_external_id_and_member(&mut *conn, card.latest_uid(), member_id).await?
     else {
@@ -539,7 +539,7 @@ pub(super) async fn tag_settlements(
     requisition_id: i64,
     member_id: i64,
     categories: &CategorizationContext,
-) -> Result<Vec<bool>, EbError> {
+) -> JobResult<Vec<bool>> {
     let mut found = vec![false; settled.len()];
     if settled.is_empty() {
         return Ok(found);

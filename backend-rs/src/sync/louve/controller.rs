@@ -10,7 +10,7 @@ use serde::Deserialize;
 use super::service::{self, CALLBACK_PATH};
 use crate::AppState;
 use crate::auth::Auth;
-use crate::error::{AppError, AppResult, Problem};
+use crate::error::{AppResult, Problem};
 use crate::http::client_ip::ClientIp;
 use crate::http::json::{Errors, Json, Validate};
 use crate::http::rate_limit::{Policy, policies};
@@ -79,9 +79,7 @@ pub async fn start(
             "Louve Invest needs Picsou to be reached over HTTPS.",
         ));
     };
-    let started = service::start_connection(&state, auth.member_id, &redirect_uri)
-        .await
-        .map_err(AppError::from)?;
+    let started = service::start_connection(&state, auth.member_id, &redirect_uri).await?;
     Ok(JsonResponse(started).into_response())
 }
 
@@ -101,8 +99,7 @@ pub async fn complete(
         body.state.as_deref().unwrap_or_default(),
         body.iss.as_deref().unwrap_or_default(),
     )
-    .await
-    .map_err(AppError::from)?;
+    .await?;
     Ok(JsonResponse(status).into_response())
 }
 
@@ -112,9 +109,7 @@ pub async fn sync(State(state): State<AppState>, auth: Auth, ip: ClientIp) -> Ap
             "Too many Louve Invest synchronization requests. Please wait before retrying.",
         ));
     }
-    let status = service::sync(&state, auth.member_id)
-        .await
-        .map_err(AppError::from)?;
+    let status = service::sync(&state, auth.member_id).await?;
     Ok(JsonResponse(status).into_response())
 }
 

@@ -15,12 +15,12 @@ use serde_json::Value;
 use sha2::{Digest, Sha256, Sha512};
 
 use super::model::{ExchangeCredentials, ExchangePosition, ExchangeType, Product};
-use super::port::{
-    ExchangePort, FetchError, checked_quantity_sum, describe, is_blank, is_json, json_decimal,
-};
+use super::port::{ExchangePort, checked_quantity_sum, describe, is_blank, is_json, json_decimal};
 use crate::AppState;
 use crate::clock::AppClock;
+use crate::error::AppError;
 use crate::http::body::{ReadBodyError, read_capped_bytes};
+use crate::ledger::sync_error::{JobError, JobResult, SyncError, SyncErrorKind};
 
 const TIMEOUT: Duration = Duration::from_secs(10);
 const BALANCE_PATH: &str = "/0/private/Balance";
@@ -92,17 +92,17 @@ impl<'a> Kraken<'a> {
     async fn balance(
         &self,
         credentials: &ExchangeCredentials,
-    ) -> Result<serde_json::Map<String, Value>, FetchError> {
+    ) -> JobResult<serde_json::Map<String, Value>> {
         let secret = credentials
             .api_secret
             .as_deref()
-            .ok_or_else(|| FetchError::Unexpected("Kraken signing failed: no API secret".into()))?;
+            .ok_or_else(|| AppError::internal("Kraken signing failed: no API secret"))?;
         let mut last_nonce = LAST_NONCE.lock().await;
         *last_nonce = next_nonce(*last_nonce, self.clock.now().timestamp_millis());
         let nonce = last_nonce.to_string();
         let body = format!("nonce={nonce}");
         let signature = sign(secret, BALANCE_PATH, &nonce, &body)
-            .ok_or_else(|| FetchError::Sync(NOT_BASE64.into()))?;
+            .ok_or_else(|| SyncError::uncoded(NOT_BASE64))?;
         let url = format!("{}{BALANCE_PATH}", self.base_url.trim_end_matches('/'));
         let response = self
             .http
@@ -117,38 +117,39 @@ impl<'a> Kraken<'a> {
             .timeout(TIMEOUT)
             .send()
             .await
-            .map_err(|e| FetchError::Unexpected(describe(&e)))?;
+            .map_err(|e| AppError::internal(describe(&e)))?;
         let status = response.status();
         let json = is_json(&response);
         let bytes = read_capped_bytes(response, MAX_RESPONSE_BYTES)
             .await
             .map_err(|e| match e {
-                ReadBodyError::Transport(err) => FetchError::Unexpected(describe(&err)),
+                ReadBodyError::Transport(err) => AppError::internal(describe(&err)),
                 ReadBodyError::TooLarge { .. } => {
-                    FetchError::Unexpected(format!("unreadable body from POST {BALANCE_PATH}"))
+                    AppError::internal(format!("unreadable body from POST {BALANCE_PATH}"))
                 }
             })?;
         drop(last_nonce);
         if !status.is_success() {
-            return Err(FetchError::Unexpected(format!(
-                "{status} from POST {BALANCE_PATH}"
-            )));
+            return Err(AppError::internal(format!("{status} from POST {BALANCE_PATH}")).into());
         }
         if is_blank(&bytes) {
-            return Err(FetchError::Sync(format!(
+            return Err(SyncError::uncoded(format!(
                 "Kraken returned an empty response for {BALANCE_PATH}."
-            )));
+            ))
+            .kind(SyncErrorKind::FormatChanged)
+            .into());
         }
         let unreadable = || {
-            FetchError::Sync(format!(
+            SyncError::uncoded(format!(
                 "Kraken returned an unreadable response for {BALANCE_PATH}."
             ))
+            .kind(SyncErrorKind::FormatChanged)
         };
         if !json {
-            return Err(unreadable());
+            return Err(unreadable().into());
         }
         let Ok(Value::Object(mut envelope)) = serde_json::from_slice::<Value>(&bytes) else {
-            return Err(unreadable());
+            return Err(unreadable().into());
         };
         let errors: Vec<String> = match envelope.get("error") {
             None | Some(Value::Null) => Vec::new(),
@@ -156,7 +157,7 @@ impl<'a> Kraken<'a> {
                 .iter()
                 .map(|item| item.as_str().map(str::to_owned).ok_or_else(unreadable))
                 .collect::<Result<_, _>>()?,
-            Some(_) => return Err(unreadable()),
+            Some(_) => return Err(unreadable().into()),
         };
         // Kraken prefixes each entry with its severity: "E" fails the call, "W" rides along with a
         // valid result.
@@ -170,7 +171,7 @@ impl<'a> Kraken<'a> {
         }
         match envelope.remove("result") {
             Some(Value::Object(result)) => Ok(result),
-            _ => Err(unreadable()),
+            _ => Err(unreadable().into()),
         }
     }
 }
@@ -186,19 +187,23 @@ pub fn sign(secret: &str, path: &str, nonce: &str, body: &str) -> Option<String>
 }
 
 /// A Kraken error code ("EAPI:Invalid key") as a fetch failure.
-fn error_of(code: &str) -> FetchError {
+fn error_of(code: &str) -> JobError {
     match code {
         "EAPI:Invalid key" | "EAPI:Invalid signature" | "EGeneral:Permission denied" => {
-            FetchError::Sync(REJECTED.into())
+            SyncError::uncoded(REJECTED)
+                .kind(SyncErrorKind::Refused)
+                .into()
         }
-        "EAPI:Invalid nonce" => FetchError::Sync(
-            "Kraken refused the request nonce. Use an API key dedicated to Picsou, then try again."
-                .into(),
-        ),
+        "EAPI:Invalid nonce" => SyncError::uncoded(
+            "Kraken refused the request nonce. Use an API key dedicated to Picsou, then try again.",
+        )
+        .into(),
         "EAPI:Rate limit exceeded" | "EGeneral:Too many requests" => {
-            FetchError::Sync("Kraken rate-limited the sync. Please try again later.".into())
+            SyncError::uncoded("Kraken rate-limited the sync. Please try again later.")
+                .kind(SyncErrorKind::RateLimited)
+                .into()
         }
-        other => FetchError::Unexpected(format!("Kraken error {other}")),
+        other => AppError::internal(format!("Kraken error {other}")).into(),
     }
 }
 
@@ -240,13 +245,13 @@ impl ExchangePort for Kraken<'_> {
     async fn fetch_positions(
         &self,
         credentials: &ExchangeCredentials,
-    ) -> Result<Vec<ExchangePosition>, FetchError> {
+    ) -> JobResult<Vec<ExchangePosition>> {
         let result = self.balance(credentials).await?;
         // DOT.S and DOT.P are both staked DOT: one position per (product, asset).
         let mut totals: BTreeMap<(Product, String), Decimal> = BTreeMap::new();
         for (asset, amount) in &result {
             let amount = json_decimal(Some(amount)).ok().flatten().ok_or_else(|| {
-                FetchError::Sync("Kraken returned a balance that is not a number.".into())
+                SyncError::uncoded("Kraken returned a balance that is not a number.")
             })?;
             if amount <= Decimal::ZERO || asset.trim().eq_ignore_ascii_case(FEE_CREDITS) {
                 continue;
@@ -269,12 +274,12 @@ impl ExchangePort for Kraken<'_> {
         Ok(positions)
     }
 
-    async fn test_connection(&self, credentials: &ExchangeCredentials) -> Result<bool, FetchError> {
+    async fn test_connection(&self, credentials: &ExchangeCredentials) -> JobResult<bool> {
         // A Sync failure says what to fix (key, permission, nonce): the user sees it as is.
         match self.balance(credentials).await {
             Ok(_) => Ok(true),
-            Err(FetchError::Unexpected(message)) => {
-                tracing::warn!("Kraken connection test failed: {message}");
+            Err(error @ (JobError::Db(_) | JobError::App(_))) => {
+                tracing::warn!("Kraken connection test failed: {error}");
                 Ok(false)
             }
             Err(error) => Err(error),

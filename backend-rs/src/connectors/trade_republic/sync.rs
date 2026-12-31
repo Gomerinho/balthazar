@@ -263,7 +263,7 @@ impl SyncStrategy for Strategy {
 
 fn kind(error: &AppError) -> &'static str {
     match error {
-        AppError::Internal(detail) if detail.starts_with("database") => "DataAccessException",
+        AppError::Db(_) => "DataAccessException",
         AppError::Coded { .. } | AppError::Status { .. } => "SyncException",
         _ => "RuntimeException",
     }

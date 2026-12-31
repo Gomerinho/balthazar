@@ -128,6 +128,9 @@ pub enum AppError {
     /// Any other ProblemDetail a handler builds itself.
     #[error("problem {}", .0.status)]
     Problem(Problem),
+    /// The database refused or failed: logged, never exposed.
+    #[error("database: {0}")]
+    Db(crate::db::Error),
     /// Anything unexpected: logged, never exposed.
     #[error("internal error: {0}")]
     Internal(String),
@@ -176,7 +179,7 @@ impl AppError {
                     serde_json::to_value(errors).unwrap_or(Value::Null),
                 ),
             Self::Problem(problem) => problem.clone(),
-            Self::Internal(_) => Problem::with_detail(
+            Self::Db(_) | Self::Internal(_) => Problem::with_detail(
                 StatusCode::INTERNAL_SERVER_ERROR,
                 "An unexpected error occurred",
             ),
@@ -186,8 +189,10 @@ impl AppError {
 
 impl IntoResponse for AppError {
     fn into_response(self) -> Response {
-        if let Self::Internal(message) = &self {
-            tracing::error!("Unhandled exception: {message}");
+        match &self {
+            Self::Db(_) => tracing::error!("Unhandled exception: {self}"),
+            Self::Internal(message) => tracing::error!("Unhandled exception: {message}"),
+            _ => {}
         }
         self.problem().into_response()
     }
@@ -211,7 +216,7 @@ impl From<crate::db::Error> for AppError {
                     detail: "This already exists. Reload the page and try again.".to_owned(),
                 }
             }
-            other => Self::Internal(format!("database: {other}")),
+            other => Self::Db(other),
         }
     }
 }

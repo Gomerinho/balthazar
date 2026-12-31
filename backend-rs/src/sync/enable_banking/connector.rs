@@ -12,11 +12,12 @@ use unicode_normalization::{UnicodeNormalization, char::is_combining_mark};
 
 use super::balances::{self, AccountData, AccountDetails, AccountFetch, BalancesResponse, Scope};
 use super::entries::{self, TransactionsResponse};
-use super::error::EbError;
 use super::wire::{fingerprint, java_split, safe};
 use crate::AppState;
+use crate::error::AppError;
 use crate::http::body::{ReadBodyError, read_capped_text};
 
+use crate::ledger::sync_error::{JobError, JobResult, SyncError, SyncErrorKind};
 use crate::setup_auth::enable_banking::sign_jwt;
 
 const TIMEOUT: Duration = Duration::from_secs(30);
@@ -33,6 +34,7 @@ const DEFAULT_CONSENT_DAYS: i64 = 90;
 const MAX_CONSENT_DAYS: i64 = 180;
 /// Taken off the bank's own maximum, so a clock a little ahead of Enable Banking's is not refused.
 const CONSENT_MARGIN_MINUTES: i64 = 10;
+const NOT_CONFIGURED: &str = "ENABLE_BANKING_NOT_CONFIGURED";
 pub const DEFAULT_COUNTRY: &str = "FR";
 const PSU_PERSONAL: &str = "personal";
 const PSU_BUSINESS: &str = "business";
@@ -70,14 +72,23 @@ pub struct InitiateResult {
     pub auth_link: String,
 }
 
-fn missing(field: &str) -> EbError {
-    EbError::not_configured(format!(
-        "Enable Banking is not fully configured: {field} is missing. Open Settings → Integrations → Enable Banking in the app, or re-run the setup wizard. Free registration: https://enablebanking.com/"
-    ))
+fn missing(field: &str) -> SyncError {
+    SyncError::with_code(
+        NOT_CONFIGURED,
+        format!(
+            "Enable Banking is not fully configured: {field} is missing. Open Settings → Integrations → Enable Banking in the app, or re-run the setup wizard. Free registration: https://enablebanking.com/"
+        ),
+    )
+}
+
+fn empty(message: &str) -> JobError {
+    SyncError::uncoded(message)
+        .kind(SyncErrorKind::FormatChanged)
+        .into()
 }
 
 /// buildJwt: kid and issuer from the settings, valid one hour.
-async fn build_jwt(state: &AppState) -> Result<String, EbError> {
+async fn build_jwt(state: &AppState) -> JobResult<String> {
     let config = &state.sync.enable_banking.config;
     let key_id = config
         .key_id(state)
@@ -88,7 +99,8 @@ async fn build_jwt(state: &AppState) -> Result<String, EbError> {
         .await?
         .ok_or_else(|| missing("Application ID"))?;
     let key = config.private_key(state)?.ok_or_else(|| {
-        EbError::not_configured(
+        SyncError::with_code(
+            NOT_CONFIGURED,
             "Enable Banking private key is missing on the server. Open Settings → Integrations → Enable Banking and generate or import the key pair (the Application ID, Key ID and redirect URL are not enough — a private key is also required).",
         )
     })?;
@@ -99,7 +111,7 @@ async fn build_jwt(state: &AppState) -> Result<String, EbError> {
         state.clock.now().timestamp(),
         3600,
     )
-    .map_err(EbError::Other)
+    .map_err(JobError::App)
 }
 
 /// Spring's HttpStatusCode.toString: "503 SERVICE_UNAVAILABLE".
@@ -143,7 +155,7 @@ async fn call<T: DeserializeOwned>(
     body: Option<serde_json::Value>,
     context: &str,
     report: Report,
-) -> Result<Option<T>, EbError> {
+) -> JobResult<Option<T>> {
     let jwt = build_jwt(state).await?;
     let url = format!(
         "{}{path}",
@@ -162,20 +174,24 @@ async fn call<T: DeserializeOwned>(
     if let Some(body) = body {
         request = request.json(&body);
     }
-    let failed = |message: String| EbError::sync(format!("{context}: {message}"));
+    let failed =
+        |kind, message: String| SyncError::uncoded(format!("{context}: {message}")).kind(kind);
     let response = request
         .send()
         .await
-        .map_err(|e| failed(e.without_url().to_string()))?;
+        .map_err(|e| failed(SyncErrorKind::NETWORK, e.without_url().to_string()))?;
     let status = response.status();
     let called = response.url().to_string();
     let text = read_capped_text(response, MAX_RESPONSE_BYTES)
         .await
         .map_err(|e| match e {
-            ReadBodyError::Transport(err) => failed(err.without_url().to_string()),
-            ReadBodyError::TooLarge { limit } => {
-                failed(format!("response body exceeds {limit} bytes"))
+            ReadBodyError::Transport(err) => {
+                failed(SyncErrorKind::NETWORK, err.without_url().to_string())
             }
+            ReadBodyError::TooLarge { limit } => failed(
+                SyncErrorKind::FormatChanged,
+                format!("response body exceeds {limit} bytes"),
+            ),
         })?;
     let call_member_id = CALL_MEMBER_ID.try_with(|id| *id).ok();
     state.admin.eb_calls.record_for(
@@ -191,19 +207,27 @@ async fn call<T: DeserializeOwned>(
             Report::Body => text,
             Report::StatusAndBody => format!("[{}] {text}", status_name(status)),
         };
-        return Err(EbError::refused(context, &answer, status));
+        // The member reads the bank's answer, the logs only the status.
+        return Err(SyncError::uncoded(format!("{context}: {answer}"))
+            .logged(format!("{context}: HTTP {}", status.as_u16()))
+            .kind(SyncErrorKind::of_status(status.as_u16()))
+            .into());
     }
     if text.trim().is_empty() {
         return Ok(None);
     }
-    serde_json::from_str::<Option<T>>(&text).map_err(|e| {
+    let answer = serde_json::from_str::<Option<T>>(&text).map_err(|e| {
         // Not the error itself: it quotes the value it refused, which can be an amount.
-        failed(format!(
-            "unreadable answer (line {}, column {})",
-            e.line(),
-            e.column()
-        ))
-    })
+        failed(
+            SyncErrorKind::FormatChanged,
+            format!(
+                "unreadable answer (line {}, column {})",
+                e.line(),
+                e.column()
+            ),
+        )
+    })?;
+    Ok(answer)
 }
 
 fn segment(value: &str) -> String {
@@ -220,12 +244,10 @@ pub struct InstitutionRef {
 
 /// parseInstitutionId: a missing country is FR, a missing or unexpected PSU type personal (the
 /// id is client-supplied and its PSU segment goes into the outbound request).
-pub fn parse_institution_id(institution_id: &str) -> Result<InstitutionRef, EbError> {
+pub fn parse_institution_id(institution_id: &str) -> JobResult<InstitutionRef> {
     let parts = java_split(institution_id);
     let Some(name) = parts.first() else {
-        return Err(EbError::Other(crate::error::AppError::internal(
-            "institution id has no name segment",
-        )));
+        return Err(AppError::internal("institution id has no name segment").into());
     };
     let segment = |i: usize, default: &str| {
         parts
@@ -303,7 +325,7 @@ pub async fn initiate(
     institution_id: &str,
     oauth_state: &str,
     max_consent_seconds: Option<i64>,
-) -> Result<InitiateResult, EbError> {
+) -> JobResult<InitiateResult> {
     let institution = parse_institution_id(institution_id)?;
     let redirect_url = state
         .sync
@@ -325,8 +347,7 @@ pub async fn initiate(
         // Must match the ASPSP's own psu_types, or the bank presents the wrong login page.
         psu_type: &institution.psu_type,
     };
-    let body = serde_json::to_value(body)
-        .map_err(|e| EbError::Other(crate::error::AppError::internal(e)))?;
+    let body = serde_json::to_value(body).map_err(AppError::internal)?;
     let auth: Option<AuthStartResponse> = call(
         state,
         Method::POST,
@@ -338,10 +359,10 @@ pub async fn initiate(
     )
     .await?;
     let Some(auth) = auth else {
-        return Err(EbError::sync("Empty response from Enable Banking /auth"));
+        return Err(empty("Empty response from Enable Banking /auth"));
     };
     let Some(url) = auth.url else {
-        return Err(EbError::sync("Empty response from Enable Banking /auth"));
+        return Err(empty("Empty response from Enable Banking /auth"));
     };
     tracing::info!("Enable Banking auth initiated");
     Ok(InitiateResult {
@@ -356,7 +377,7 @@ struct SessionCreateResponse {
 }
 
 /// POST /sessions: the single-use OAuth code for a session id.
-pub async fn exchange_code(state: &AppState, code: &str) -> Result<String, EbError> {
+pub async fn exchange_code(state: &AppState, code: &str) -> JobResult<String> {
     tracing::info!("Exchanging OAuth code for Enable Banking session");
     let session: Option<SessionCreateResponse> = call(
         state,
@@ -369,7 +390,7 @@ pub async fn exchange_code(state: &AppState, code: &str) -> Result<String, EbErr
     )
     .await?;
     let Some(session_id) = session.and_then(|s| s.session_id) else {
-        return Err(EbError::sync(
+        return Err(empty(
             "Empty session response from Enable Banking /sessions",
         ));
     };
@@ -412,7 +433,7 @@ pub enum FetchedBalances {
 
 /// GET /sessions/{id} until accounts are linked (Enable Banking links them asynchronously), for
 /// about 4.5 s at most: distinguishes an AUTHORIZED empty session from a pending one.
-async fn session_accounts(state: &AppState, session_id: &str) -> Result<SessionAccounts, EbError> {
+async fn session_accounts(state: &AppState, session_id: &str) -> JobResult<SessionAccounts> {
     let mut last_authorized = false;
     for attempt in 1..=SESSION_ATTEMPTS {
         let session: Option<SessionResponse> = call(
@@ -469,7 +490,7 @@ struct Http<'a> {
 }
 
 impl AccountFetch for Http<'_> {
-    async fn details(&self, uid: &str) -> Result<Option<AccountDetails>, EbError> {
+    async fn details(&self, uid: &str) -> JobResult<Option<AccountDetails>> {
         call(
             self.state,
             Method::GET,
@@ -482,7 +503,7 @@ impl AccountFetch for Http<'_> {
         .await
     }
 
-    async fn balances(&self, uid: &str) -> Result<Option<BalancesResponse>, EbError> {
+    async fn balances(&self, uid: &str) -> JobResult<Option<BalancesResponse>> {
         call(
             self.state,
             Method::GET,
@@ -498,10 +519,7 @@ impl AccountFetch for Http<'_> {
 
 /// The balance of every account linked to the session, or whether an empty session is still
 /// pending versus already AUTHORIZED with no accounts shared.
-pub async fn fetch_balances(
-    state: &AppState,
-    session_id: &str,
-) -> Result<FetchedBalances, EbError> {
+pub async fn fetch_balances(state: &AppState, session_id: &str) -> JobResult<FetchedBalances> {
     match session_accounts(state, session_id).await? {
         SessionAccounts::Accounts(accounts, scope) => Ok(FetchedBalances::Accounts(
             balances::resolve(&Http { state }, &accounts, scope).await?,
@@ -519,7 +537,7 @@ pub async fn fetch_transactions(
     external_account_id: &str,
     date_from: Option<NaiveDate>,
     account_currency: Option<&str>,
-) -> Result<entries::Fetched, EbError> {
+) -> JobResult<entries::Fetched> {
     let mut collected = Vec::new();
     let mut continuation_key: Option<String> = None;
     let path = format!("/accounts/{}/transactions", segment(external_account_id));
@@ -605,7 +623,7 @@ pub async fn search_institutions(
     state: &AppState,
     query: InstitutionQuery<'_>,
     country: Option<&str>,
-) -> Result<Vec<InstitutionData>, EbError> {
+) -> JobResult<Vec<InstitutionData>> {
     let (query, key): (_, fn(&str) -> String) = match query {
         InstitutionQuery::Search(text) => (Some(text), search_key),
         InstitutionQuery::Catalog(name) => (name, str::to_lowercase),
@@ -704,7 +722,7 @@ struct ApplicationResponse {
 
 /// GET /application: the countries this application is registered for, sorted, cached six
 /// hours. An empty answer is never cached; the last good list is served instead.
-pub async fn list_countries(state: &AppState) -> Result<Vec<String>, EbError> {
+pub async fn list_countries(state: &AppState) -> JobResult<Vec<String>> {
     let now = state.clock.now();
     let cached = state
         .sync

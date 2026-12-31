@@ -6,7 +6,6 @@ use serde::Serialize;
 use super::balances::{self, AccountData};
 use super::connector::{self, FetchedBalances, InstitutionData, InstitutionQuery};
 use super::entries;
-use super::error::{self, EbError};
 use super::requisitions::{self, NewRequisition, Requisition, RequisitionStatus};
 use super::statements;
 use super::wire::fingerprint;
@@ -19,11 +18,14 @@ use crate::ledger::members;
 use crate::ledger::model::{Account, AccountType, CardNature};
 use crate::ledger::prices::PriceNeeds;
 use crate::ledger::sidecar::{SourceSyncResult, SyncStatus};
+use crate::ledger::sync_error::{JobError, JobResult, SyncError};
 use crate::ledger::valuation::{self, SnapshotContext};
 use crate::ledger::{snapshots, transactions};
 use chrono::{Days, NaiveDate};
 use rust_decimal::Decimal;
 
+/// Authorized, but no account shared: only a new connection helps.
+pub const NO_ACCOUNTS: &str = "ENABLE_BANKING_NO_ACCOUNTS";
 pub const SOURCE: &str = "enable-banking";
 pub const RETRY_SOURCE: &str = "enable-banking-retry";
 
@@ -40,6 +42,10 @@ pub struct InitiateResponse {
     pub auth_link: String,
 }
 
+fn no_accounts() -> JobError {
+    SyncError::with_code(NO_ACCOUNTS, "Enable Banking authorized the connection but shared no accounts. If your Enable Banking application is in restricted mode, link this bank's accounts in the Enable Banking Control Panel, then reconnect.").into()
+}
+
 fn new_state() -> String {
     uuid::Uuid::new_v4().to_string()
 }
@@ -50,7 +56,7 @@ pub async fn initiate_connection(
     institution_id: &str,
     institution_name: &str,
     member_id: i64,
-) -> Result<InitiateResponse, EbError> {
+) -> JobResult<InitiateResponse> {
     connector::with_member_scope(
         member_id,
         initiate_connection_inner(state, institution_id, institution_name, member_id),
@@ -63,7 +69,7 @@ async fn initiate_connection_inner(
     institution_id: &str,
     institution_name: &str,
     member_id: i64,
-) -> Result<InitiateResponse, EbError> {
+) -> JobResult<InitiateResponse> {
     members::find_by_id(&state.db, member_id)
         .await?
         .ok_or_else(|| AppError::NotFound("Family member not found".to_owned()))?;
@@ -86,11 +92,10 @@ async fn initiate_connection_inner(
     )
     .await?;
     let logo_url = entry.and_then(|e| e.logo_url);
-    let requisition_id = result.requisition_id.clone().ok_or_else(|| {
-        EbError::Other(AppError::internal(
-            "Enable Banking /auth returned no authorization id",
-        ))
-    })?;
+    let requisition_id = result
+        .requisition_id
+        .clone()
+        .ok_or_else(|| AppError::internal("Enable Banking /auth returned no authorization id"))?;
     requisitions::insert(
         &state.db,
         &NewRequisition {
@@ -119,7 +124,7 @@ pub async fn complete_connection(
     code: &str,
     oauth_state: Option<&str>,
     auth: &crate::auth::Auth,
-) -> Result<Vec<serde_json::Value>, EbError> {
+) -> JobResult<Vec<serde_json::Value>> {
     let requisition = resolve_callback(state, oauth_state, auth).await?;
     let target = requisition.member_id;
     connector::with_member_scope(target, complete_connection_inner(state, code, requisition)).await
@@ -129,22 +134,22 @@ async fn complete_connection_inner(
     state: &AppState,
     code: &str,
     requisition: Requisition,
-) -> Result<Vec<serde_json::Value>, EbError> {
+) -> JobResult<Vec<serde_json::Value>> {
     let target = requisition.member_id;
     let session_id = match connector::exchange_code(state, code).await {
         Ok(session_id) => session_id,
-        Err(EbError::Sync(e)) if e.message.contains("ALREADY_AUTHORIZED") => {
+        Err(JobError::Sync(e)) if e.message.contains("ALREADY_AUTHORIZED") => {
             tracing::info!(
                 "Code already used, refreshing latest linked session for {}",
                 requisition.institution_name.as_deref().unwrap_or("null")
             );
             return resync_latest(state, target, &requisition.institution_id).await;
         }
-        Err(EbError::Sync(e)) => {
+        Err(JobError::Sync(e)) => {
             // The nonce is kept so a transient exchange failure can replay the same callback.
             requisitions::mark_failed(&state.db, requisition.id, target, None, state.clock.now())
                 .await?;
-            return Err(EbError::Sync(e));
+            return Err(JobError::Sync(e));
         }
         Err(other) => return Err(other),
     };
@@ -161,8 +166,8 @@ async fn complete_connection_inner(
         Ok(responses) => Ok(responses),
         Err(e) => {
             let persisted_code =
-                matches!(&e, EbError::Sync(sync) if sync.code == Some(error::NO_ACCOUNTS))
-                    .then_some(error::NO_ACCOUNTS);
+                matches!(&e, JobError::Sync(sync) if sync.code() == Some(NO_ACCOUNTS))
+                    .then_some(NO_ACCOUNTS);
             requisitions::mark_failed(
                 &state.db,
                 requisition.id,
@@ -172,12 +177,12 @@ async fn complete_connection_inner(
             )
             .await?;
             match e {
-                EbError::Sync(sync) => Err(EbError::Sync(sync)),
-                EbError::Other(cause) => {
+                JobError::Sync(sync) => Err(JobError::Sync(sync)),
+                cause => {
                     tracing::warn!("Enable Banking account writes failed: {cause}");
-                    Err(EbError::sync(
+                    Err(SyncError::uncoded(
                         "Synchronized bank accounts could not be saved. Please retry the connection.",
-                    ))
+                    ).into())
                 }
             }
         }
@@ -188,7 +193,7 @@ async fn link_session(
     state: &AppState,
     mut requisition: Requisition,
     session_id: &str,
-) -> Result<Vec<serde_json::Value>, EbError> {
+) -> JobResult<Vec<serde_json::Value>> {
     let data = match connector::fetch_balances(state, session_id).await? {
         FetchedBalances::Accounts(data) if !data.is_empty() => data,
         FetchedBalances::AuthorizedEmpty => {
@@ -197,7 +202,7 @@ async fn link_session(
                 requisition.id,
                 requisition.institution_name.as_deref().unwrap_or("null")
             );
-            return Err(EbError::no_accounts());
+            return Err(no_accounts());
         }
         FetchedBalances::Pending | FetchedBalances::Accounts(_) => {
             requisitions::mark_failed(
@@ -241,11 +246,11 @@ pub async fn search_institutions(
     state: &AppState,
     query: &str,
     country: &str,
-) -> Result<Vec<InstitutionData>, EbError> {
+) -> JobResult<Vec<InstitutionData>> {
     connector::search_institutions(state, InstitutionQuery::Search(query), Some(country)).await
 }
 
-pub async fn list_countries(state: &AppState) -> Result<Vec<String>, EbError> {
+pub async fn list_countries(state: &AppState) -> JobResult<Vec<String>> {
     connector::list_countries(state).await
 }
 
@@ -259,7 +264,7 @@ pub async fn retry_sync(
     state: &AppState,
     id: i64,
     member_id: i64,
-) -> Result<Vec<serde_json::Value>, EbError> {
+) -> JobResult<Vec<serde_json::Value>> {
     connector::with_member_scope(member_id, retry_sync_inner(state, id, member_id)).await
 }
 
@@ -267,7 +272,7 @@ async fn retry_sync_inner(
     state: &AppState,
     id: i64,
     member_id: i64,
-) -> Result<Vec<serde_json::Value>, EbError> {
+) -> JobResult<Vec<serde_json::Value>> {
     let mut req = requisitions::find_by_id_and_member(&state.db, id, member_id)
         .await?
         .ok_or_else(requisitions::not_found)?;
@@ -279,11 +284,11 @@ async fn retry_sync_inner(
     ensure_logo_url(state, &mut req).await;
     let fetched = match connector::fetch_balances(state, &req.requisition_id).await {
         Ok(fetched) => fetched,
-        Err(EbError::Sync(e)) => {
+        Err(JobError::Sync(e)) => {
             req.status = RequisitionStatus::Failed;
             req.error_code = None;
             requisitions::save(&state.db, &req, state.clock.now()).await?;
-            return Err(EbError::Sync(e));
+            return Err(JobError::Sync(e));
         }
         Err(other) => return Err(other),
     };
@@ -291,14 +296,14 @@ async fn retry_sync_inner(
         FetchedBalances::Accounts(data) if !data.is_empty() => data,
         FetchedBalances::AuthorizedEmpty if req.status != RequisitionStatus::Linked => {
             req.status = RequisitionStatus::Failed;
-            req.error_code = Some(error::NO_ACCOUNTS.to_owned());
+            req.error_code = Some(NO_ACCOUNTS.to_owned());
             requisitions::save(&state.db, &req, state.clock.now()).await?;
             tracing::warn!(
                 "Enable Banking requisition #{} ({}) is AUTHORIZED with no accounts during retry — stopping automatic retries until reconnected",
                 req.id,
                 req.institution_name.as_deref().unwrap_or("null")
             );
-            return Err(EbError::no_accounts());
+            return Err(no_accounts());
         }
         FetchedBalances::Pending
         | FetchedBalances::AuthorizedEmpty
@@ -331,27 +336,19 @@ async fn retry_sync_inner(
 
 /// Re-initiates the OAuth flow of a dead requisition, reusing the row: accounts stay attached
 /// because the upsert matches on the external account id.
-pub async fn reconnect(
-    state: &AppState,
-    id: i64,
-    member_id: i64,
-) -> Result<InitiateResponse, EbError> {
+pub async fn reconnect(state: &AppState, id: i64, member_id: i64) -> JobResult<InitiateResponse> {
     connector::with_member_scope(member_id, reconnect_inner(state, id, member_id)).await
 }
 
-async fn reconnect_inner(
-    state: &AppState,
-    id: i64,
-    member_id: i64,
-) -> Result<InitiateResponse, EbError> {
+async fn reconnect_inner(state: &AppState, id: i64, member_id: i64) -> JobResult<InitiateResponse> {
     let mut req = requisitions::find_by_id_and_member(&state.db, id, member_id)
         .await?
         .ok_or_else(requisitions::not_found)?;
     // A LINKED requisition holds a working session id that scheduled syncs still need.
     if req.status == RequisitionStatus::Linked {
-        return Err(EbError::sync(
+        return Err(SyncError::uncoded(
             "This bank connection is still active. Use sync/retry instead, or delete it to start over.",
-        ));
+        ).into());
     }
     let nonce = new_state();
     let max_consent_seconds = catalog_entry_or_null(
@@ -364,11 +361,10 @@ async fn reconnect_inner(
     .and_then(|e| exact_max_consent(&e, &req.institution_id));
     let result =
         connector::initiate(state, &req.institution_id, &nonce, max_consent_seconds).await?;
-    req.requisition_id = result.requisition_id.clone().ok_or_else(|| {
-        EbError::Other(AppError::internal(
-            "Enable Banking /auth returned no authorization id",
-        ))
-    })?;
+    req.requisition_id = result
+        .requisition_id
+        .clone()
+        .ok_or_else(|| AppError::internal("Enable Banking /auth returned no authorization id"))?;
     req.auth_link = Some(result.auth_link.clone());
     req.status = RequisitionStatus::Created;
     req.error_code = None;
@@ -417,7 +413,7 @@ pub async fn retry_failed_reporting(state: &AppState, member_id: i64) -> SourceS
                 "Scheduled retry failed for {} (requisition #{}): {}",
                 req.institution_name.as_deref().unwrap_or("null"),
                 req.id,
-                e.message()
+                e
             );
             had_failure = true;
         }
@@ -463,7 +459,7 @@ pub async fn resync_all_reporting(state: &AppState, member_id: i64) -> SourceSyn
             tracing::warn!(
                 "Auto-resync failed for {}: {}",
                 req.institution_name.as_deref().unwrap_or("null"),
-                e.message()
+                e
             );
             had_failure = true;
         }
@@ -474,12 +470,12 @@ pub async fn resync_all_reporting(state: &AppState, member_id: i64) -> SourceSyn
     result(SOURCE, SyncStatus::Synced, "")
 }
 
-async fn resync_one(state: &AppState, req: &mut Requisition) -> Result<(), EbError> {
+async fn resync_one(state: &AppState, req: &mut Requisition) -> JobResult<()> {
     let member_id = req.member_id;
     connector::with_member_scope(member_id, resync_one_inner(state, req)).await
 }
 
-async fn resync_one_inner(state: &AppState, req: &mut Requisition) -> Result<(), EbError> {
+async fn resync_one_inner(state: &AppState, req: &mut Requisition) -> JobResult<()> {
     ensure_logo_url(state, req).await;
     let data = match connector::fetch_balances(state, &req.requisition_id).await? {
         FetchedBalances::Accounts(data) if !data.is_empty() => data,
@@ -532,7 +528,7 @@ async fn resolve_callback(
     state: &AppState,
     oauth_state: Option<&str>,
     auth: &crate::auth::Auth,
-) -> Result<Requisition, EbError> {
+) -> JobResult<Requisition> {
     let member_id = auth.member_id;
     if let Some(nonce) = oauth_state.filter(|s| !crate::ledger::sync_values::java_is_blank(s)) {
         if let Some(req) = requisitions::find_by_oauth_state(&state.db, nonce).await? {
@@ -545,9 +541,10 @@ async fn resolve_callback(
                 req.id,
                 req.member_id
             );
-            return Err(EbError::sync(
+            return Err(SyncError::uncoded(
                 "Unknown or expired bank connection. Please initiate a new connection.",
-            ));
+            )
+            .into());
         }
         tracing::warn!(
             "OAuth callback state not found — trying legacy (pre-nonce) requisitions for member {member_id}"
@@ -562,7 +559,10 @@ async fn resolve_callback(
         .into_iter()
         .find(|r| r.oauth_state.is_none())
         .ok_or_else(|| {
-            EbError::sync("Unknown or expired bank connection. Please initiate a new connection.")
+            SyncError::uncoded(
+                "Unknown or expired bank connection. Please initiate a new connection.",
+            )
+            .into()
         })
 }
 
@@ -571,7 +571,7 @@ async fn resync_latest(
     state: &AppState,
     member_id: i64,
     institution_id: &str,
-) -> Result<Vec<serde_json::Value>, EbError> {
+) -> JobResult<Vec<serde_json::Value>> {
     let mut req = requisitions::find_by_status_member_and_institution(
         &state.db,
         RequisitionStatus::Linked,
@@ -581,7 +581,7 @@ async fn resync_latest(
     .await?
     .into_iter()
     .next()
-    .ok_or_else(|| EbError::sync("No linked session found to refresh."))?;
+    .ok_or_else(|| SyncError::uncoded("No linked session found to refresh."))?;
     ensure_logo_url(state, &mut req).await;
     let data = match connector::fetch_balances(state, &req.requisition_id).await? {
         FetchedBalances::Accounts(data) if !data.is_empty() => data,
@@ -675,7 +675,7 @@ async fn ensure_logo_url(state: &AppState, req: &mut Requisition) {
             "Could not backfill logo for requisition {} ({}): {}",
             req.id,
             req.institution_name.as_deref().unwrap_or("null"),
-            e.message()
+            e
         ),
     }
 }
@@ -687,7 +687,7 @@ pub async fn logo_url(
     country: Option<&str>,
     institution_id: Option<&str>,
     institution_name: Option<&str>,
-) -> Result<Option<String>, EbError> {
+) -> JobResult<Option<String>> {
     let matches =
         connector::search_institutions(state, InstitutionQuery::Catalog(institution_name), country)
             .await?;
@@ -725,7 +725,7 @@ async fn catalog_entry_or_null(
                 "Could not read the catalog entry of institution {} ({}): {}",
                 institution_id.unwrap_or("null"),
                 institution_name.unwrap_or("null"),
-                e.message()
+                e
             );
             None
         }
@@ -746,7 +746,7 @@ pub async fn logo_url_or_null(
                 "Could not resolve logo for institution {} ({}): {}",
                 institution_id.unwrap_or("null"),
                 institution_name.unwrap_or("null"),
-                e.message()
+                e
             );
             None
         }
@@ -826,7 +826,7 @@ async fn ask_first(
     data: &[AccountData],
     member_id: i64,
     session_id: &str,
-) -> Result<Vec<Option<AskedTransactions>>, EbError> {
+) -> JobResult<Vec<Option<AskedTransactions>>> {
     let today = state.clock.today();
     let mut conn = state.db.pool_handle();
     let mut needs = PriceNeeds::default();
@@ -903,7 +903,7 @@ async fn ask_transactions(
             tracing::warn!(
                 "Could not fetch transactions for account externalId={} since {since}: {}",
                 fingerprint(Some(&data.external_id)),
-                e.message()
+                e
             );
             None
         }
@@ -916,7 +916,7 @@ async fn upsert_all(
     data: &[AccountData],
     req: &Requisition,
     asked: Vec<Option<AskedTransactions>>,
-) -> Result<Vec<serde_json::Value>, EbError> {
+) -> JobResult<Vec<serde_json::Value>> {
     let now = state.clock.now();
     let kb = state.ledger.knowledge_base_on(conn).await?;
     let categories = categorize::load_context_on(conn, kb, req.member_id, now).await?;
@@ -1117,7 +1117,7 @@ async fn upsert_account(
     req: &Requisition,
     transactions: Option<&AskedTransactions>,
     categories: &CategorizationContext,
-) -> Result<Option<(serde_json::Value, Account)>, EbError> {
+) -> JobResult<Option<(serde_json::Value, Account)>> {
     let member_id = req.member_id;
     let is_card = data.account_type == AccountType::CreditCard;
     // A card may carry the IBAN of the account it is debited from: never store it on the card.

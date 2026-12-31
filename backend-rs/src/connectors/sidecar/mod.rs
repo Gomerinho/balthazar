@@ -4,7 +4,6 @@
 pub mod base_url;
 pub mod client;
 pub(crate) mod cookie_renewal;
-pub mod error;
 pub mod flow;
 pub mod jobs;
 pub mod keypad;
@@ -18,8 +17,8 @@ pub mod session;
 pub mod template;
 pub mod web;
 
+pub use crate::ledger::sync_error::{JobError, JobResult, SyncError, SyncErrorKind};
 pub use client::{CallError, SidecarClient, SidecarHttp};
-pub use error::{JobError, JobResult, SyncError};
 pub use session::{NewSession, SidecarSession, SidecarSyncStatus};
 pub use template::{SyncJob, SyncStrategy, SyncTemplate};
 pub use web::{AuthInitResponse, SessionStatusResponse, SidecarInitiate, SidecarSessionState};

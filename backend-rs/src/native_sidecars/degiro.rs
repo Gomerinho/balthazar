@@ -129,6 +129,7 @@ impl NativeDegiro {
             return Ok(LoginOutcome::Session(sid));
         }
 
+        refuse_rate_limit(status)?;
         if matches!(status, StatusCode::BAD_REQUEST | StatusCode::UNAUTHORIZED) {
             return Err(NativeSidecarError::new(
                 StatusCode::UNAUTHORIZED,
@@ -175,6 +176,7 @@ impl NativeDegiro {
             status.as_u16()
         );
 
+        refuse_rate_limit(status)?;
         if status != StatusCode::OK {
             return Err(NativeSidecarError::new(
                 StatusCode::BAD_GATEWAY,
@@ -227,6 +229,7 @@ impl NativeDegiro {
                 "DEGIRO session expired",
             ));
         }
+        refuse_rate_limit(resp.status())?;
         if resp.status() != StatusCode::OK {
             return Err(NativeSidecarError::new(
                 StatusCode::BAD_GATEWAY,
@@ -601,13 +604,17 @@ fn unreadable(what: &str) -> NativeSidecarError {
     )
 }
 
+fn refuse_rate_limit(status: StatusCode) -> Result<(), NativeSidecarError> {
+    if status == StatusCode::TOO_MANY_REQUESTS {
+        return Err(NativeSidecarError::new(status, "RATE_LIMITED"));
+    }
+    Ok(())
+}
+
 /// DEGIRO answered, and not with what the code needs.
 fn format_changed(what: &str) -> NativeSidecarError {
     tracing::error!("DEGIRO portfolio answer cannot be read: {what}");
-    NativeSidecarError::new(
-        StatusCode::BAD_GATEWAY,
-        "DEGIRO changed the format of its portfolio",
-    )
+    NativeSidecarError::new(StatusCode::BAD_GATEWAY, "UPSTREAM_FORMAT_CHANGED")
 }
 
 /// DEGIRO names the fields it leaves empty. One that no row names has another name now; one that a

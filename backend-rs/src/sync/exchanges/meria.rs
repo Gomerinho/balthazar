@@ -11,11 +11,12 @@ use serde_json::{Map, Value};
 
 use super::model::{ExchangeCredentials, ExchangePosition, ExchangeType, Product};
 use super::port::{
-    ExchangePort, FetchError, checked_quantity_sum, describe, is_blank, is_json, json_decimal,
-    scalar_text,
+    ExchangePort, checked_quantity_sum, describe, is_blank, is_json, json_decimal, scalar_text,
 };
 use crate::AppState;
+use crate::error::AppError;
 use crate::http::body::{ReadBodyError, read_capped_bytes};
+use crate::ledger::sync_error::{JobError, JobResult, SyncError, SyncErrorKind};
 use crate::ledger::sync_values::java_is_blank;
 
 const TIMEOUT: Duration = Duration::from_secs(10);
@@ -42,8 +43,10 @@ enum Shape {
     Contract,
 }
 
-fn unreadable(path: &str) -> FetchError {
-    FetchError::Sync(format!("Meria returned an unreadable response for {path}."))
+fn unreadable(path: &str) -> JobError {
+    SyncError::uncoded(format!("Meria returned an unreadable response for {path}."))
+        .kind(SyncErrorKind::FormatChanged)
+        .into()
 }
 
 impl<'a> Meria<'a> {
@@ -59,12 +62,7 @@ impl<'a> Meria<'a> {
     }
 
     /// One Meria collection, or a SyncException. Never an empty list standing in for a failure.
-    async fn fetch(
-        &self,
-        path: &str,
-        api_key: &str,
-        shape: Shape,
-    ) -> Result<Vec<Entry>, FetchError> {
+    async fn fetch(&self, path: &str, api_key: &str, shape: Shape) -> JobResult<Vec<Entry>> {
         let response = self
             .http
             .get(self.url(path))
@@ -87,11 +85,14 @@ impl<'a> Meria<'a> {
             tracing::warn!(
                 "Meria answered HTTP {status} for {path} (content-type {content_type}) -- failing the sync"
             );
-            return Err(FetchError::Sync(match status {
+            let message = match status {
                 401 | 403 => "Meria rejected the API key.".to_owned(),
                 429 => "Meria rate-limited the sync. Please try again later.".to_owned(),
                 _ => format!("Meria answered HTTP {status} for {path}."),
-            }));
+            };
+            return Err(SyncError::uncoded(message)
+                .kind(SyncErrorKind::of_status(status))
+                .into());
         }
         if is_blank(&body) {
             // Meria answers a product the user has not subscribed to with 200 and no body.
@@ -106,9 +107,11 @@ impl<'a> Meria<'a> {
         };
         let envelope = match envelope {
             Value::Null => {
-                return Err(FetchError::Sync(format!(
+                return Err(SyncError::uncoded(format!(
                     "Meria returned an empty response for {path}."
-                )));
+                ))
+                .kind(SyncErrorKind::FormatChanged)
+                .into());
             }
             Value::Object(map) => map,
             _ => {
@@ -122,17 +125,16 @@ impl<'a> Meria<'a> {
         })?;
         // Gate on the envelope, never on the status: Meria can answer success:false on HTTP 200.
         if parsed.success != Some(true) {
-            return Err(FetchError::Sync(format!(
-                "Meria rejected {path}: {}.",
-                parsed.error
-            )));
+            return Err(
+                SyncError::uncoded(format!("Meria rejected {path}: {}.", parsed.error)).into(),
+            );
         }
         parsed
             .data
             .into_iter()
             .map(|entry| {
                 entry.ok_or_else(|| {
-                    FetchError::Unexpected(format!("Meria returned a null entry for {path}"))
+                    AppError::internal(format!("Meria returned a null entry for {path}")).into()
                 })
             })
             .collect()
@@ -140,7 +142,7 @@ impl<'a> Meria<'a> {
 }
 
 /// A body read in full, refused past MAX_RESPONSE_BYTES.
-async fn read_limited(response: reqwest::Response, path: &str) -> Result<Vec<u8>, FetchError> {
+async fn read_limited(response: reqwest::Response, path: &str) -> JobResult<Vec<u8>> {
     read_capped_bytes(response, MAX_RESPONSE_BYTES)
         .await
         .map_err(|e| match e {
@@ -148,33 +150,39 @@ async fn read_limited(response: reqwest::Response, path: &str) -> Result<Vec<u8>
                 tracing::error!(
                     "Meria request for {path} failed unexpectedly (body over {limit} bytes) -- failing the sync"
                 );
-                FetchError::Sync(format!("Could not read {path} from Meria."))
+                SyncError::uncoded(format!("Could not read {path} from Meria.")).kind(SyncErrorKind::FormatChanged).into()
             }
             ReadBodyError::Transport(err) => transport_failure(path, &err),
         })
 }
 
 /// A failed call, always a SyncException; never logs the API key, only the path.
-fn transport_failure(path: &str, error: &reqwest::Error) -> FetchError {
+fn transport_failure(path: &str, error: &reqwest::Error) -> JobError {
     if error.is_timeout() {
         tracing::warn!(
             "Meria request for {path} timed out after {}s -- failing the sync",
             TIMEOUT.as_secs()
         );
-        return FetchError::Sync("Meria took too long to answer. Please try again later.".into());
+        return SyncError::uncoded("Meria took too long to answer. Please try again later.")
+            .kind(SyncErrorKind::NETWORK)
+            .into();
     }
     if error.is_connect() || error.is_request() {
         tracing::warn!(
             "Meria request for {path} could not reach the API ({}) -- failing the sync",
             describe(error)
         );
-        return FetchError::Sync("Meria is unreachable. Please try again later.".into());
+        return SyncError::uncoded("Meria is unreachable. Please try again later.")
+            .kind(SyncErrorKind::NETWORK)
+            .into();
     }
     tracing::error!(
         "Meria request for {path} failed unexpectedly ({}) -- failing the sync",
         describe(error)
     );
-    FetchError::Sync(format!("Could not read {path} from Meria."))
+    SyncError::uncoded(format!("Could not read {path} from Meria."))
+        .kind(SyncErrorKind::NETWORK)
+        .into()
 }
 
 struct Envelope {
@@ -298,10 +306,7 @@ fn symbol_of(currency_code: Option<&str>) -> Option<String> {
 
 /// Staking or lending contracts as one position per currency. The reward is the interest
 /// already inside amount; outside [0, amount] it cannot decompose it and both halves are dropped.
-fn contract_positions(
-    product: Product,
-    contracts: Vec<Entry>,
-) -> Result<Vec<ExchangePosition>, FetchError> {
+fn contract_positions(product: Product, contracts: Vec<Entry>) -> JobResult<Vec<ExchangePosition>> {
     let mut by_currency: BTreeMap<String, ExchangePosition> = BTreeMap::new();
     for contract in contracts {
         let Some(symbol) = symbol_of(contract.currency_code.as_deref()) else {
@@ -336,7 +341,7 @@ fn contract_positions(
 }
 
 /// One undecomposable side makes the merged position undecomposable.
-fn merge(a: ExchangePosition, b: &ExchangePosition) -> Result<ExchangePosition, FetchError> {
+fn merge(a: ExchangePosition, b: &ExchangePosition) -> JobResult<ExchangePosition> {
     let sum = |left, right| checked_quantity_sum(ExchangeType::Meria, left, right);
     let quantity = sum(a.quantity, b.quantity)?;
     let (principal, interest) = match (a.principal.zip(a.interest), b.principal.zip(b.interest)) {
@@ -360,7 +365,7 @@ impl ExchangePort for Meria<'_> {
     async fn fetch_positions(
         &self,
         credentials: &ExchangeCredentials,
-    ) -> Result<Vec<ExchangePosition>, FetchError> {
+    ) -> JobResult<Vec<ExchangePosition>> {
         let api_key = credentials.api_key.as_str();
         let mut spot: BTreeMap<String, Decimal> = BTreeMap::new();
         for wallet in self.fetch("/wallets", api_key, Shape::Wallet).await? {
@@ -390,7 +395,7 @@ impl ExchangePort for Meria<'_> {
         Ok(positions)
     }
 
-    async fn test_connection(&self, credentials: &ExchangeCredentials) -> Result<bool, FetchError> {
+    async fn test_connection(&self, credentials: &ExchangeCredentials) -> JobResult<bool> {
         // /status is documented as the key check; only the envelope flag is asserted.
         let response = match self
             .http

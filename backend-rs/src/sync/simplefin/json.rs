@@ -8,8 +8,8 @@ use regex::Regex;
 use rust_decimal::Decimal;
 use serde_json::Value;
 
-use super::SyncError;
 use crate::ledger::bank_import::{clip, sha256_hex};
+use crate::ledger::sync_error::{SyncError, SyncErrorKind};
 use crate::ledger::sync_values::java_trim;
 
 /// Same VARCHAR(255) width as the account and transaction external ids.
@@ -66,18 +66,23 @@ pub struct SimplefinTransaction {
     pub payee: Option<String>,
 }
 
+fn unreadable() -> SyncError {
+    SyncError::uncoded(UNREADABLE).kind(SyncErrorKind::FormatChanged)
+}
+
 pub fn parse(json: &str) -> Result<AccountSet, SyncError> {
     if java_trim(json).is_empty() {
-        return Err(SyncError::new("SimpleFIN returned an empty response."));
+        return Err(SyncError::uncoded("SimpleFIN returned an empty response.")
+            .kind(SyncErrorKind::FormatChanged));
     }
     // Jackson's readTree reads the first value and ignores what trails it.
     let root = serde_json::Deserializer::from_str(json)
         .into_iter::<Value>()
         .next()
         .and_then(Result::ok)
-        .ok_or_else(|| SyncError::new(UNREADABLE))?;
+        .ok_or_else(unreadable)?;
     let Value::Object(_) = root else {
-        return Err(SyncError::new(UNREADABLE));
+        return Err(unreadable());
     };
 
     let mut errors = Vec::new();

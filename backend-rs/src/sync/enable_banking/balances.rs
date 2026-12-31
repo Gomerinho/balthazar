@@ -8,10 +8,10 @@ use chrono::{NaiveDate, NaiveDateTime};
 use rust_decimal::Decimal;
 use serde::Deserialize;
 
-use super::error::EbError;
 use super::wire::{first_non_blank, lenient_string, parse_big_decimal, truncate_utf16};
 use crate::error::AppError;
 use crate::ledger::model::{AccountType, CardNature};
+use crate::ledger::sync_error::{JobError, JobResult, SyncError, SyncErrorKind};
 use crate::ledger::sync_values::java_trim;
 
 const BALANCE_TYPE_PRIORITY: [&str; 5] = ["CLBD", "XPCD", "ITBD", "ITAV", "CLAV"];
@@ -165,8 +165,8 @@ struct Candidates {
 /// The two per-uid reads fetchBalances makes, each at most once (Enable Banking enforces strict
 /// daily call limits).
 pub(super) trait AccountFetch {
-    async fn details(&self, uid: &str) -> Result<Option<AccountDetails>, EbError>;
-    async fn balances(&self, uid: &str) -> Result<Option<BalancesResponse>, EbError>;
+    async fn details(&self, uid: &str) -> JobResult<Option<AccountDetails>>;
+    async fn balances(&self, uid: &str) -> JobResult<Option<BalancesResponse>>;
 }
 
 fn eq_ignore_case(a: &str, b: &str) -> bool {
@@ -181,11 +181,18 @@ fn item_label(item: &BalanceItem) -> &str {
     java_trim(item.name.as_deref().unwrap_or(""))
 }
 
-fn skip(uid: &str, failure: EbError, failures: &mut Vec<EbError>) {
+/// A failed balance or account whose answer lacks what every bank sends.
+fn unusable(message: impl Into<String>) -> JobError {
+    SyncError::uncoded(message)
+        .kind(SyncErrorKind::FormatChanged)
+        .into()
+}
+
+fn skip(uid: &str, failure: JobError, failures: &mut Vec<JobError>) {
     tracing::warn!(
         "Failed to fetch account {} from Enable Banking; skipping it for this sync: {}",
         super::wire::fingerprint(Some(uid)),
-        failure.message()
+        failure
     );
     failures.push(failure);
 }
@@ -196,7 +203,7 @@ pub(super) async fn resolve<F: AccountFetch>(
     fetch: &F,
     accounts: &[String],
     scope: Scope,
-) -> Result<Vec<AccountData>, EbError> {
+) -> JobResult<Vec<AccountData>> {
     let mut failures = Vec::new();
     let mut details_by_account: Vec<(String, Option<AccountDetails>)> = Vec::new();
     let mut claims: HashMap<String, usize> = HashMap::new();
@@ -248,7 +255,7 @@ fn candidates(
     details: Option<AccountDetails>,
     response: Option<BalancesResponse>,
     labels: &Labels,
-) -> Result<Candidates, EbError> {
+) -> JobResult<Candidates> {
     let items = response.and_then(|r| r.balances).unwrap_or_default();
     tracing::info!(
         "Fetched {} balances for account {}",
@@ -256,10 +263,10 @@ fn candidates(
         super::wire::fingerprint(Some(uid))
     );
     if items.is_empty() {
-        return Err(EbError::sync("Enable Banking returned no account balances"));
+        return Err(unusable("Enable Banking returned no account balances"));
     }
     let Some(items) = items.into_iter().collect::<Option<Vec<_>>>() else {
-        return Err(EbError::sync(
+        return Err(unusable(
             "Enable Banking returned an invalid account balance",
         ));
     };
@@ -323,7 +330,7 @@ fn account_data(
     c: &Candidates,
     all: &[(String, Candidates)],
     ownership_complete: bool,
-) -> Result<AccountData, EbError> {
+) -> JobResult<AccountData> {
     let details = c.details.as_ref();
     // A shared balance list (fallback) cannot say which balance a card owes: imported as before.
     if let Some(details) = details
@@ -357,11 +364,7 @@ fn account_data(
 /// "available" balance (credit left) never says that, and a positive one could only be read with
 /// the ASPSP's sign convention: such a card is still returned, so it stays a card and its
 /// transactions import, but with no balance, which leaves the stored one untouched.
-fn card_data(
-    uid: &str,
-    details: &AccountDetails,
-    items: &[BalanceItem],
-) -> Result<AccountData, EbError> {
+fn card_data(uid: &str, details: &AccountDetails, items: &[BalanceItem]) -> JobResult<AccountData> {
     let owed: Vec<BalanceItem> = items
         .iter()
         .filter(|item| !is_available_balance(item))
@@ -483,7 +486,7 @@ fn is_available_balance(item: &BalanceItem) -> bool {
     AVAILABLE_BALANCE_TYPES.contains(&kind.as_str())
 }
 
-fn amount_of(uid: &str, item: &BalanceItem) -> Result<Decimal, EbError> {
+fn amount_of(uid: &str, item: &BalanceItem) -> JobResult<Decimal> {
     let amount = item
         .balance_amount
         .as_ref()
@@ -491,7 +494,7 @@ fn amount_of(uid: &str, item: &BalanceItem) -> Result<Decimal, EbError> {
         // allowed(invented-zero): an empty text is not a number: the next line returns an error
         .unwrap_or_default();
     parse_big_decimal(java_trim(amount)).ok_or_else(|| {
-        EbError::Other(AppError::Internal(format!(
+        JobError::App(AppError::Internal(format!(
             "NumberFormatException: malformed Enable Banking balance amount for account {}",
             super::wire::fingerprint(Some(uid))
         )))
@@ -556,7 +559,7 @@ fn select_balance<'a>(
     c: &'a Candidates,
     all: &[(String, Candidates)],
     ownership_complete: bool,
-) -> Result<&'a BalanceItem, EbError> {
+) -> JobResult<&'a BalanceItem> {
     if c.selection != Selection::Fallback {
         return preferred_account(uid, c);
     }
@@ -571,14 +574,14 @@ fn select_balance<'a>(
                 .any(|item| eq_ignore_case(label, item_label(item)))
     });
     if !ownership_complete || contested {
-        return Err(EbError::sync(
+        return Err(unusable(
             "Enable Banking returned ambiguous account balances; cannot establish fallback ownership",
         ));
     }
     preferred_account(uid, c)
 }
 
-fn preferred_account<'a>(uid: &str, c: &'a Candidates) -> Result<&'a BalanceItem, EbError> {
+fn preferred_account<'a>(uid: &str, c: &'a Candidates) -> JobResult<&'a BalanceItem> {
     let selected = preferred(&c.items)?;
     let is_zero_clbd = selected.balance_type.as_deref() == Some("CLBD")
         && amount_of(uid, selected)? == Decimal::ZERO;
@@ -625,9 +628,9 @@ fn is_whole_overdraft(details: Option<&AccountDetails>, available: Decimal) -> b
         == Some(available)
 }
 
-fn balance_label(items: &[BalanceItem]) -> Result<&str, EbError> {
+fn balance_label(items: &[BalanceItem]) -> JobResult<&str> {
     let Some(first) = items.first() else {
-        return Err(EbError::sync(
+        return Err(unusable(
             "Enable Banking returned ambiguous account balances; no unclaimed balance remains",
         ));
     };
@@ -636,7 +639,7 @@ fn balance_label(items: &[BalanceItem]) -> Result<&str, EbError> {
         .iter()
         .any(|item| !eq_ignore_case(label, item_label(item)))
     {
-        return Err(EbError::sync(
+        return Err(unusable(
             "Enable Banking returned ambiguous account balances; cannot establish account scope",
         ));
     }
@@ -650,14 +653,14 @@ fn priority(item: &BalanceItem) -> usize {
         .unwrap_or(BALANCE_TYPE_PRIORITY.len())
 }
 
-fn preferred(items: &[BalanceItem]) -> Result<&BalanceItem, EbError> {
+fn preferred(items: &[BalanceItem]) -> JobResult<&BalanceItem> {
     let Some(best) = items.iter().map(priority).min() else {
-        return Err(EbError::sync("Enable Banking returned no account balances"));
+        return Err(unusable("Enable Banking returned no account balances"));
     };
     let mut ranked = items.iter().filter(|item| priority(item) == best);
     let selected = ranked.next().expect("the minimum exists");
     if ranked.next().is_some() {
-        return Err(EbError::sync(
+        return Err(unusable(
             "Enable Banking returned ambiguous account balances; cannot select a balance safely",
         ));
     }
@@ -667,7 +670,7 @@ fn preferred(items: &[BalanceItem]) -> Result<&BalanceItem, EbError> {
         .and_then(|a| a.amount.as_ref())
         .is_none()
     {
-        return Err(EbError::sync(
+        return Err(unusable(
             "Enable Banking returned an account balance without an amount",
         ));
     }

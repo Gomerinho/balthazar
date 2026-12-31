@@ -10,7 +10,7 @@ use rust_decimal::Decimal;
 use super::connection::{self, Connection};
 use super::holdings::{self, Mapped, Position};
 use super::json::{SimplefinAccount, SimplefinTransaction};
-use super::{SyncError, client, currency, urls};
+use super::{client, currency, urls};
 use crate::AppState;
 use crate::accounts::dto;
 use crate::error::{AppError, AppResult};
@@ -22,6 +22,7 @@ use crate::ledger::holdings as holding_rows;
 use crate::ledger::model::{Account, AccountType, HoldingDraft};
 use crate::ledger::prices::{PriceNeeds, PriceRead};
 use crate::ledger::sidecar::{SourceSyncResult, SyncStatus};
+use crate::ledger::sync_error::{JobError, JobResult, SyncError};
 use crate::ledger::sync_values::{java_is_blank, java_trim};
 use crate::ledger::valuation::{self, SnapshotContext};
 
@@ -43,25 +44,6 @@ pub struct ConnectionStatus {
     pub status: Option<String>,
     pub last_synced_at: Option<DateTime<Utc>>,
     pub masked_token: Option<String>,
-}
-
-/// A sync failure before it is reported: a SyncException, or anything else Java would catch
-/// as a RuntimeException.
-enum Failure {
-    Sync(SyncError),
-    Other(String),
-}
-
-impl From<SyncError> for Failure {
-    fn from(error: SyncError) -> Self {
-        Self::Sync(error)
-    }
-}
-
-impl From<crate::db::Error> for Failure {
-    fn from(error: crate::db::Error) -> Self {
-        Self::Other(format!("database: {error}"))
-    }
 }
 
 async fn member_exists(state: &AppState, member_id: i64) -> crate::db::Result<bool> {
@@ -94,7 +76,7 @@ pub async fn connect(state: &AppState, setup_token: &str, member_id: i64) -> App
         .commit_unless_removed(tx, sign_in, SOURCE, member_id)
         .await?
     {
-        return Err(SyncError::new(
+        return Err(SyncError::uncoded(
             "The SimpleFIN connection was removed during the sign-in. Connect again with a new setup token.",
         )
         .into());
@@ -150,9 +132,10 @@ pub async fn delete_connection<'e>(
 /// The manual sync: the accounts it updated, as AccountResponse JSON.
 pub async fn sync(state: &AppState, member_id: i64) -> AppResult<Vec<serde_json::Value>> {
     let Some(stored) = connection::find_by_member(&state.db, member_id).await? else {
-        return Err(
-            SyncError::new("No SimpleFIN connection. Connect with a setup token first.").into(),
-        );
+        return Err(SyncError::uncoded(
+            "No SimpleFIN connection. Connect with a setup token first.",
+        )
+        .into());
     };
     Ok(sync_with_connection(state, &stored, member_id).await?)
 }
@@ -188,10 +171,10 @@ pub async fn resync_reporting(state: &AppState, member_id: i64) -> SourceSyncRes
         Err(error) => {
             tracing::warn!(
                 "SimpleFIN scheduled sync failed for member {member_id} (code={}): {}",
-                error.code.unwrap_or("null"),
+                error.code().unwrap_or("null"),
                 error.message
             );
-            SourceSyncResult::from_sync_exception(SOURCE, error.code, Some(&error.message))
+            SourceSyncResult::from_sync_exception(SOURCE, error.code(), Some(&error.message))
         }
     }
 }
@@ -207,12 +190,8 @@ async fn sync_with_connection(
         Ok(responses) => return Ok(responses),
         Err(failure) => failure,
     };
-    let reason = match &failure {
-        Failure::Sync(error) => error.message.clone(),
-        Failure::Other(message) => message.clone(),
-    };
     tracing::error!(
-        "SimpleFIN sync failed for connection {} — marking ERROR status: {reason}",
+        "SimpleFIN sync failed for connection {} — marking ERROR status: {failure}",
         stored.id
     );
     match connection::mark_error(&state.db, stored.id, state.clock.now()).await {
@@ -227,8 +206,10 @@ async fn sync_with_connection(
         ),
     }
     Err(match failure {
-        Failure::Sync(error) => error,
-        Failure::Other(_) => SyncError::new("SimpleFIN sync failed. Try again in a moment."),
+        JobError::Sync(error) => error,
+        JobError::Db(_) | JobError::App(_) => {
+            SyncError::uncoded("SimpleFIN sync failed. Try again in a moment.")
+        }
     })
 }
 
@@ -236,9 +217,9 @@ async fn do_sync(
     state: &AppState,
     stored: &Connection,
     member_id: i64,
-) -> Result<Vec<serde_json::Value>, Failure> {
+) -> JobResult<Vec<serde_json::Value>> {
     let access_url = state.crypto.decrypt(&stored.access_url).map_err(|_| {
-        SyncError::new(
+        SyncError::uncoded(
             "Could not decrypt the stored SimpleFIN access. The encryption key may have changed. \
              Connect again with a new setup token.",
         )
@@ -257,7 +238,7 @@ async fn do_sync(
         );
     }
     if !member_exists(state, member_id).await? {
-        return Err(Failure::Other("Family member not found".into()));
+        return Err(member_not_found().into());
     }
 
     // Asked before the transaction opens: the rate of every currency and the quote of every
@@ -289,7 +270,9 @@ async fn do_sync(
     let mut tx = state.db.begin().await?;
     // The connection first, then its accounts: the order an account deletion takes them in.
     if !connection::exists(&mut tx, stored.id).await? {
-        return Err(SyncError::new("The SimpleFIN connection was removed during the sync.").into());
+        return Err(
+            SyncError::uncoded("The SimpleFIN connection was removed during the sync.").into(),
+        );
     }
     let kb = state.ledger.knowledge_base_on(&mut tx.as_handle()).await?;
     let categories =
@@ -325,7 +308,7 @@ async fn upsert_account(
     data: &SimplefinAccount,
     member_id: i64,
     categories: &CategorizationContext,
-) -> Result<Option<serde_json::Value>, Failure> {
+) -> JobResult<Option<serde_json::Value>> {
     let existing =
         accounts::find_by_external_id_and_member(&mut *conn, &data.external_id, member_id).await?;
     if existing.is_none()
@@ -405,9 +388,7 @@ async fn upsert_account(
         categories,
     )
     .await?;
-    let response = dto::to_json(&mut *conn, prices, &account, today)
-        .await
-        .map_err(|e| Failure::Other(format!("database: {e}")))?;
+    let response = dto::to_json(&mut *conn, prices, &account, today).await?;
     Ok(Some(response))
 }
 
@@ -429,7 +410,7 @@ async fn replace_holdings(
     mapped: &Mapped,
     today: NaiveDate,
     now: DateTime<Utc>,
-) -> Result<bool, Failure> {
+) -> JobResult<bool> {
     if !account.account_type.is_investment() {
         if !data.holdings.is_empty() {
             tracing::info!(

@@ -117,8 +117,8 @@ async fn banking(state: &AppState, member_id: i64) -> Result<Vec<String>, crate:
                     "enable-banking/{}",
                     label(inst_name.as_deref(), inst_id.as_deref())
                 );
-                let no_accounts =
-                    error_code.as_deref() == Some(crate::sync::enable_banking::error::NO_ACCOUNTS);
+                let no_accounts = error_code.as_deref()
+                    == Some(crate::sync::enable_banking::service::NO_ACCOUNTS);
                 let reauth = status_raw == "EXPIRED" || no_accounts;
                 let status = if no_accounts {
                     "NEEDS_REAUTH"

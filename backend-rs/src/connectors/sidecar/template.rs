@@ -12,7 +12,6 @@ use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 
 use super::client::SidecarClient;
-use super::error::{JobError, JobResult, SyncError};
 use super::jobs::Pool;
 use super::removals::SignIn;
 use super::session::{self, NewSession, SidecarSession, SidecarSyncStatus};
@@ -21,6 +20,7 @@ use crate::error::{AppError, AppResult};
 use crate::ledger::members;
 use crate::ledger::prices::PriceNeeds;
 use crate::ledger::sidecar::{SidecarBank, SidecarErrorCode, SourceSyncResult, SyncStatus};
+use crate::ledger::sync_error::{JobError, JobResult, SyncError, SyncErrorKind};
 use crate::ledger::sync_values;
 use crate::ledger::valuation;
 
@@ -55,7 +55,8 @@ impl SyncJob {
         let ImportMode::MemberSync(bank) = self.mode else {
             return first;
         };
-        if !matches!(&first, Err(JobError::Sync(error)) if error.transient) {
+        let passing = SyncErrorKind::Network { transient: true };
+        if !matches!(&first, Err(JobError::Sync(error)) if error.kind == passing) {
             return first;
         }
 
@@ -568,7 +569,7 @@ impl<S: SyncStrategy> SyncTemplate<S> {
             {
                 result_of(source, SyncStatus::Failed, "Sync failed")
             }
-            Err(AppError::Internal(detail)) if detail.starts_with("database") => {
+            Err(AppError::Db(_)) => {
                 tracing::error!(
                     "Database error during scheduled {label} sync (member={member_id})"
                 );
@@ -715,7 +716,7 @@ impl<S: SyncStrategy> SyncTemplate<S> {
                     tracing::error!(
                         "{label} sync failed unexpectedly (member={}; type={})",
                         job.member_id,
-                        kind(&other)
+                        other.type_name()
                     );
                 } else {
                     tracing::error!(
@@ -855,7 +856,7 @@ impl<S: SyncStrategy> SyncTemplate<S> {
                 tracing::error!(
                     "Could not persist {label} sync failure (member={}; code={code}; type={})",
                     job.member_id,
-                    kind(&e)
+                    e.type_name()
                 );
             } else {
                 tracing::error!(
@@ -873,14 +874,6 @@ impl<S: SyncStrategy> SyncTemplate<S> {
             self.bank,
             SidecarErrorCode::UpstreamUnavailable,
         )
-    }
-}
-
-fn kind(error: &JobError) -> &'static str {
-    match error {
-        JobError::Sync(_) => "SyncException",
-        JobError::Db(_) => "DataAccessException",
-        JobError::App(_) => "RuntimeException",
     }
 }
 

@@ -7,7 +7,6 @@
 mod adapter;
 mod codes;
 mod controller;
-pub mod error;
 mod mapper;
 mod mcp;
 mod oauth;
@@ -25,6 +24,27 @@ pub use registry::{AppSettingTable, ClientSettings};
 pub use service::resync_reporting;
 
 use crate::http::routes::Routes;
+use crate::ledger::sidecar::SidecarErrorCode;
+use crate::ledger::sync_error::{SyncError, SyncErrorKind};
+
+fn format_changed(message: impl Into<String>) -> SyncError {
+    SyncError::new(SidecarErrorCode::UpstreamFormatChanged, message)
+}
+
+fn unavailable() -> SyncError {
+    SyncError::new(
+        SidecarErrorCode::UpstreamUnavailable,
+        "Louve Invest is temporarily unavailable",
+    )
+    .kind(SyncErrorKind::NETWORK)
+}
+
+fn rate_limited() -> SyncError {
+    SyncError::new(
+        SidecarErrorCode::RateLimited,
+        "Louve Invest is limiting requests, try again later",
+    )
+}
 
 pub fn register(routes: &mut Routes) {
     routes

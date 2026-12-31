@@ -13,9 +13,9 @@ use unicode_normalization::UnicodeNormalization;
 
 use super::adapter::{Fund, Position, Snapshot};
 use super::codes;
-use super::error::{Failure, LouveResult};
 use crate::ledger::decimal::{HALF_UP, divide, set_scale};
 use crate::ledger::sidecar::SidecarErrorCode;
+use crate::ledger::sync_error::SyncError;
 use crate::wealth::scpi::reconciler::{SyncedFund, UnsupportedFund};
 
 /// Several lines each rounded to the cent; one euro absorbs that and nothing a missing line hides.
@@ -49,11 +49,11 @@ pub struct Mapped {
     pub unsupported: Vec<UnsupportedFund>,
 }
 
-fn error(code: SidecarErrorCode, message: &str) -> Failure {
-    Failure::sync(code, message)
+fn error(code: SidecarErrorCode, message: &str) -> SyncError {
+    SyncError::new(code, message)
 }
 
-pub fn map(snapshot: &Snapshot) -> LouveResult<Mapped> {
+pub fn map(snapshot: &Snapshot) -> Result<Mapped, SyncError> {
     for position in &snapshot.positions {
         if !position
             .fund_code
@@ -130,7 +130,7 @@ pub fn map(snapshot: &Snapshot) -> LouveResult<Mapped> {
     Ok(Mapped { funds, unsupported })
 }
 
-fn check_envelope(snapshot: &Snapshot) -> LouveResult<()> {
+fn check_envelope(snapshot: &Snapshot) -> Result<(), SyncError> {
     if snapshot.positions.is_empty() {
         if snapshot
             .declared_selling_total

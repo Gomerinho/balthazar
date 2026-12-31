@@ -20,7 +20,7 @@ import {
 } from '@/features/sync/hooks'
 import { useConnectorError } from '@/features/sync/use-connector-error'
 import { extractTypedErrorCode } from '@/lib/connector-report'
-import { extractErrorMessage, getErrorDetail, getErrorStatus } from '@/lib/errors'
+import { extractErrorMessage, getErrorCode, getErrorDetail, getErrorStatus } from '@/lib/errors'
 import { formatDate } from '@/lib/utils'
 
 type AuthState = 'IDLE' | 'AWAITING_TOTP' | 'ERROR'
@@ -48,7 +48,8 @@ export function DegiroPanel({ onConnected }: DegiroPanelProps = {}) {
 
   const formatError = (value: unknown) => {
     const httpStatus = getErrorStatus(value)
-    if (httpStatus === 429) return t('sync.degiro.errors.tooManyAttempts')
+    if (httpStatus === 429 || getErrorCode(value) === 'RATE_LIMITED')
+      return t('sync.degiro.errors.tooManyAttempts')
     if (httpStatus === 401) return t('sync.degiro.errors.invalidCredentials')
     const detail = (getErrorDetail(value) ?? '').toLowerCase()
     if (detail.includes('expired') || detail.includes('reconnect'))
