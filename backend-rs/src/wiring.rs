@@ -182,13 +182,8 @@ impl ConnectionRemoval for SyncConnectionRemoval {
                 let Ok(wallet_id) = connection.discriminator.parse::<i64>() else {
                     return Ok(RemovedConnection::simple(false));
                 };
-                crate::sync::wallets::remove_wallet_if_owned(
-                    conn,
-                    state.clock.now(),
-                    wallet_id,
-                    member_id,
-                )
-                .await?
+                crate::sync::wallets::remove_wallet_if_owned(&state, conn, wallet_id, member_id)
+                    .await?
             }
             K::Exchange => {
                 let exchange = &connection.discriminator;

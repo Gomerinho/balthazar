@@ -46,12 +46,15 @@ pub fn register(routes: &mut Routes) {
 pub struct Hooks {
     /// The background history imports, by wallet.
     history: Mutex<HashMap<i64, JoinHandle<()>>>,
+    /// The Bitcoin transactions already read, by wallet.
+    bitcoin: bitcoin_history::Remembered,
 }
 
 impl Hooks {
     pub fn new() -> Self {
         Self {
             history: Mutex::default(),
+            bitcoin: Default::default(),
         }
     }
 
@@ -224,7 +227,7 @@ async fn remove(
     Path(id): Path<i64>,
 ) -> AppResult<Response> {
     let mut tx = state.db.begin().await?;
-    remove_wallet(&mut tx.as_handle(), state.clock.now(), id, auth.member_id).await?;
+    remove_wallet(&state, &mut tx.as_handle(), id, auth.member_id).await?;
     tx.commit().await?;
     Ok(StatusCode::NO_CONTENT.into_response())
 }

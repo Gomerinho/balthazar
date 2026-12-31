@@ -3,13 +3,14 @@
 //! logged, without address, txid or amount.
 
 use std::collections::{HashMap, HashSet};
+use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 
-use chrono::{DateTime, NaiveDate};
+use chrono::{DateTime, NaiveDate, TimeDelta, Utc};
 use rust_decimal::Decimal;
 use serde_json::Value;
 
-use super::bitcoin::{self, Scan};
+use super::bitcoin::{self, Scan, Used};
 use super::history::{self, Movement};
 use super::rpc;
 use crate::AppState;
@@ -21,15 +22,62 @@ const MAX_PAGES: usize = 200;
 const MAX_PAGE_BYTES: usize = 8 * 1024 * 1024;
 /// The whole download: the member waits for it when adding or syncing the wallet.
 const FETCH_BUDGET: Duration = Duration::from_secs(45);
+/// A reorganisation can move a young transaction to another block, hence another day, and leave
+/// every total as it was.
+const SETTLED_AFTER: TimeDelta = TimeDelta::hours(6);
+/// Transactions remembered over all wallets, at about 150 bytes each: 1.5 MB per 10,000.
+const MAX_REMEMBERED: usize = 50_000;
 
 /// One transaction as it moved the wallet as a whole.
 struct BitcoinTx {
     txid: String,
     height: i64,
+    mined: DateTime<Utc>,
     date: NaiveDate,
     net_sats: i64,
     /// Set only when the wallet paid it, i.e. spent one of its outputs.
     fee_sats: Option<i64>,
+}
+
+/// The last full read of each wallet that added up to its balance, so that a sync that finds the
+/// same totals downloads nothing. In memory only: a restart reads again.
+#[derive(Default)]
+pub struct Remembered(Mutex<HashMap<i64, Read>>);
+
+struct Read {
+    used: Vec<Used>,
+    movements: Arc<Vec<BitcoinTx>>,
+}
+
+impl Remembered {
+    fn reads(&self) -> MutexGuard<'_, HashMap<i64, Read>> {
+        self.0.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// The wallet's movements, if every address and its totals are those of the last full read.
+    fn get(&self, wallet_id: i64, used: &[Used]) -> Option<Arc<Vec<BitcoinTx>>> {
+        let reads = self.reads();
+        let read = reads.get(&wallet_id).filter(|r| r.used == used)?;
+        Some(read.movements.clone())
+    }
+
+    fn keep(&self, wallet_id: i64, used: &[Used], movements: Arc<Vec<BitcoinTx>>) {
+        let mut reads = self.reads();
+        reads.remove(&wallet_id);
+        if movements.len() > MAX_REMEMBERED {
+            return;
+        }
+        let held: usize = reads.values().map(|r| r.movements.len()).sum();
+        if held + movements.len() > MAX_REMEMBERED {
+            reads.clear();
+        }
+        let used = used.to_vec();
+        reads.insert(wallet_id, Read { used, movements });
+    }
+
+    pub fn forget(&self, wallet_id: i64) {
+        self.reads().remove(&wallet_id);
+    }
 }
 
 pub async fn import(state: &AppState, wallet_id: i64, member_id: i64, scan: &Scan) {
@@ -39,18 +87,30 @@ pub async fn import(state: &AppState, wallet_id: i64, member_id: i64, scan: &Sca
 }
 
 async fn run(state: &AppState, wallet_id: i64, member_id: i64, scan: &Scan) -> Result<(), String> {
-    let movements = tokio::time::timeout(FETCH_BUDGET, fetch_movements(state, &scan.addresses))
-        .await
-        .map_err(|_| "the explorer took too long".to_owned())??;
-    let total = movements
-        .iter()
-        .try_fold(0i64, |sum, m| sum.checked_add(m.net_sats))
-        .ok_or_else(out_of_range)?;
-    if total != scan.sats {
-        return Err("the transactions do not add up to the confirmed balance".into());
-    }
+    let remembered = &state.sync.wallets.bitcoin;
+    let movements = match remembered.get(wallet_id, &scan.used) {
+        Some(movements) => movements,
+        None => {
+            let (movements, settled) =
+                tokio::time::timeout(FETCH_BUDGET, fetch_movements(state, &scan.used))
+                    .await
+                    .map_err(|_| "the explorer took too long".to_owned())??;
+            let total = movements
+                .iter()
+                .try_fold(0i64, |sum, m| sum.checked_add(m.net_sats))
+                .ok_or_else(out_of_range)?;
+            if total != scan.sats {
+                return Err("the transactions do not add up to the confirmed balance".into());
+            }
+            let movements = Arc::new(movements);
+            if settled {
+                remembered.keep(wallet_id, &scan.used, movements.clone());
+            }
+            movements
+        }
+    };
     let movements = movements
-        .into_iter()
+        .iter()
         .map(|tx| Movement {
             external_id: format!("btc_{}", tx.txid),
             date: tx.date,
@@ -77,11 +137,20 @@ fn malformed() -> String {
     "unreadable explorer transaction".into()
 }
 
-/// Every confirmed transaction of the addresses, each counted once over the whole set.
-async fn fetch_movements(state: &AppState, addresses: &[String]) -> Result<Vec<BitcoinTx>, String> {
-    let own: HashSet<String> = addresses.iter().map(|a| normalize(a)).collect();
+/// Every confirmed transaction of the addresses, each counted once over the whole set, and
+/// whether the read may be remembered: each address listed as many as it counts, none young.
+async fn fetch_movements(
+    state: &AppState,
+    used: &[Used],
+) -> Result<(Vec<BitcoinTx>, bool), String> {
+    let own: HashSet<String> = used.iter().map(|u| normalize(&u.address)).collect();
+    let mut complete = true;
     let mut found: HashMap<String, BitcoinTx> = HashMap::new();
-    for address in addresses {
+    for Used {
+        address, tx_count, ..
+    } in used
+    {
+        let mut listed = 0;
         let base = format!("{}/txs/chain", bitcoin::address_url(state, address));
         let mut url = base.clone();
         let mut pages = 0;
@@ -94,6 +163,7 @@ async fn fetch_movements(state: &AppState, addresses: &[String]) -> Result<Vec<B
                 return Err(malformed());
             };
             pages += 1;
+            listed += rows.len() as i64;
             let mut last = None;
             for row in &rows {
                 let movement = movement(state, row, &own)?;
@@ -108,6 +178,7 @@ async fn fetch_movements(state: &AppState, addresses: &[String]) -> Result<Vec<B
             }
             url = format!("{base}/{last}");
         }
+        complete &= listed == *tx_count;
     }
     let mut movements: Vec<BitcoinTx> = found.into_values().collect();
     movements.sort_by(|a, b| a.height.cmp(&b.height).then_with(|| a.txid.cmp(&b.txid)));
@@ -117,7 +188,9 @@ async fn fetch_movements(state: &AppState, addresses: &[String]) -> Result<Vec<B
         latest = latest.max(movement.date);
         movement.date = latest;
     }
-    Ok(movements)
+    let young = state.clock.now() - SETTLED_AFTER;
+    let settled = complete && movements.iter().all(|m| m.mined < young);
+    Ok((movements, settled))
 }
 
 /// Bech32 addresses are case-insensitive, and the explorer answers in lower case.
@@ -184,6 +257,7 @@ fn movement(state: &AppState, row: &Value, own: &HashSet<String>) -> Result<Bitc
     Ok(BitcoinTx {
         txid: txid.to_owned(),
         height,
+        mined: time,
         date: time.with_timezone(&state.clock.zone()).date_naive(),
         net_sats: net,
         fee_sats: row.get("fee").and_then(Value::as_i64).filter(|_| spent),
