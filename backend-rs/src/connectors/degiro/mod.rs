@@ -180,7 +180,8 @@ fn expired() -> SyncError {
     SyncError::new(SidecarErrorCode::SessionExpired, EXPIRED)
 }
 
-/// `rejected` is what the member reads for an error status, `on_401` what a 401 means here.
+/// `rejected` is what the member reads for a refusal, `on_401` what a 401 means here. An outage or a
+/// changed format at sign-in says so, and never blames the credentials or the code.
 async fn call(
     state: &AppState,
     path: &str,
@@ -191,6 +192,10 @@ async fn call(
     let no_response = || {
         SyncError::new(SidecarErrorCode::UpstreamUnavailable, NO_RESPONSE)
             .kind(SyncErrorKind::NETWORK)
+    };
+    let (unavailable, unreadable) = match on_401 {
+        SidecarErrorCode::SessionExpired => (rejected, rejected),
+        _ => (NO_RESPONSE, UNREADABLE),
     };
     let response = sidecar(state)
         .send(Method::POST, path, Some(body), SIDECAR_TIMEOUT)
@@ -205,7 +210,6 @@ async fn call(
             return Err(expired());
         }
         tracing::error!("degiro-auth {path} failed ({})", status.as_u16());
-        let format_changed = SidecarErrorCode::UpstreamFormatChanged;
         let detail = response.json::<Value>().unwrap_or_default();
         return Err(match status {
             StatusCode::TOO_MANY_REQUESTS => {
@@ -215,20 +219,17 @@ async fn call(
             StatusCode::NOT_FOUND if on_401 == SidecarErrorCode::InvalidOtp => {
                 SyncError::new(SidecarErrorCode::AuthAttemptExpired, rejected)
             }
-            _ if detail["detail"] == format_changed.as_str() => {
-                SyncError::new(format_changed, rejected)
+            _ if detail["detail"] == SidecarErrorCode::UpstreamFormatChanged.as_str() => {
+                incomplete(unreadable)
             }
-            _ => SyncError::new(SidecarErrorCode::UpstreamUnavailable, rejected)
+            _ => SyncError::new(SidecarErrorCode::UpstreamUnavailable, unavailable)
                 .kind(SyncErrorKind::of_status(status.as_u16())),
         });
     }
     match response.json::<Value>() {
         Ok(value) if !value.is_null() => Ok(value),
         Ok(_) => Err(no_response()),
-        Err(_) => Err(SyncError::new(
-            SidecarErrorCode::UpstreamFormatChanged,
-            rejected,
-        )),
+        Err(_) => Err(incomplete(unreadable)),
     }
 }
 

@@ -48,8 +48,11 @@ export function DegiroPanel({ onConnected }: DegiroPanelProps = {}) {
 
   const formatError = (value: unknown) => {
     const httpStatus = getErrorStatus(value)
-    if (httpStatus === 429 || getErrorCode(value) === 'RATE_LIMITED')
+    const code = getErrorCode(value)
+    if (httpStatus === 429 || code === 'RATE_LIMITED')
       return t('sync.degiro.errors.tooManyAttempts')
+    if (code === 'UPSTREAM_UNAVAILABLE') return t('sync.failure.unavailable')
+    if (code === 'UPSTREAM_FORMAT_CHANGED') return t('sync.failure.formatChanged')
     if (httpStatus === 401) return t('sync.degiro.errors.invalidCredentials')
     const detail = (getErrorDetail(value) ?? '').toLowerCase()
     if (detail.includes('expired') || detail.includes('reconnect'))
