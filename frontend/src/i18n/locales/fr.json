@@ -411,6 +411,8 @@
     "positions": {
       "title": "Positions",
       "columns": "Valeur et gain depuis l'achat",
+      "heldIn_one": "{{count}} compte",
+      "heldIn_other": "{{count}} comptes",
       "search": "Rechercher une position",
       "priceFrom": "Dernier cours connu : {{date}}"
     },
@@ -1098,6 +1100,7 @@
     "firstPurchase": "Premier achat",
     "gainOver": "en {{duration}}",
     "quantity": "Quantité",
+    "byAccount": "Par compte",
     "account": "Compte",
     "lastUpdated": "Dernière mise à jour",
     "assetPrice": "Prix du titre",

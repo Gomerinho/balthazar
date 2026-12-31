@@ -51,6 +51,8 @@ export interface PortfolioLine {
   priceUpdatedAt?: string | null
   priceAsOf?: string | null
   priceStale?: boolean
+  /** The same asset's line in each account, when this one merges several (`mergePositions`). */
+  parts?: readonly PortfolioLine[]
 }
 
 /** Maps a single account holding row into the PortfolioLine shape expected by HoldingDetailSheet. */

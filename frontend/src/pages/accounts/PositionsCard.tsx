@@ -11,16 +11,9 @@ import { MagnifyingGlassIcon, PiggyBankIcon, WarningIcon } from '@phosphor-icons
 import { usePortfolio, type PortfolioLine } from '@/features/accounts/hooks'
 import { useBatches } from '@/hooks/use-batches'
 import { useMoney } from '@/hooks/use-money'
+import { accountCount, byValue, mergePositions } from '@/features/accounts/merge-positions'
 import { signedAmountClass } from '@/lib/money'
-import {
-  cn,
-  FRESHNESS_TEXT_CLASS,
-  formatDate,
-  formatDuration,
-  formatPercent,
-  formatQuantity,
-  toLocalIsoDate,
-} from '@/lib/utils'
+import { cn, FRESHNESS_TEXT_CLASS, formatDate, formatPercent, toLocalIsoDate } from '@/lib/utils'
 import { formatApiError } from '@/lib/errors'
 import { ErrorState } from '@/components/shared/ErrorState'
 import { HoldingDetailSheet } from '@/components/shared/HoldingDetailSheet'
@@ -31,14 +24,6 @@ import { GROUP_ICON } from './group-icon'
 /** Past a phone screen of rows, a search earns its place; below it, it is one more control. */
 const SEARCH_FROM = 9
 
-/** Largest first; a line without a value goes last, as in the tables. */
-function byValue(a: PortfolioLine, b: PortfolioLine): number {
-  if (a.valueEur == null || b.valueEur == null) {
-    return Number(a.valueEur == null) - Number(b.valueEur == null)
-  }
-  return b.valueEur - a.valueEur
-}
-
 /** The rows drawn at once: above what an ordinary portfolio holds, so only a long one is cut. */
 const PAGE = 50
 
@@ -48,7 +33,7 @@ interface PositionsCardProps {
 }
 
 /**
- * What the open tab's investment accounts hold, one row per line, largest first.
+ * What the open tab's investment accounts hold, one row per asset, largest first.
  *
  * It replaces a "Patrimoine" card with type pills of its own over the page's tabs, "Value" on
  * every row, a coloured dot and a type badge per line, and a "Euros" line that added the current
@@ -64,7 +49,10 @@ export function PositionsCard({ accountIds }: PositionsCardProps) {
   const open = useCallback((line: PortfolioLine) => setSelected(line), [])
 
   const lines = useMemo(
-    () => (data ?? []).filter((line) => accountIds.has(line.accountId)).toSorted(byValue),
+    () =>
+      mergePositions((data ?? []).filter((line) => accountIds.has(line.accountId))).toSorted(
+        byValue,
+      ),
     [data, accountIds],
   )
   const searchable = lines.length >= SEARCH_FROM
@@ -74,8 +62,10 @@ export function PositionsCard({ accountIds }: PositionsCardProps) {
     const query = searchable ? deferredSearch.trim().toLowerCase() : ''
     if (!query) return lines
     return lines.filter((line) =>
-      [line.nameKey ? t(line.nameKey) : line.name, line.ticker ?? '', line.accountName].some(
-        (text) => text.toLowerCase().includes(query),
+      (line.parts ?? [line]).some((part) =>
+        [part.nameKey ? t(part.nameKey) : part.name, part.ticker ?? '', part.accountName].some(
+          (text) => text.toLowerCase().includes(query),
+        ),
       ),
     )
   }, [lines, searchable, deferredSearch, t])
@@ -207,10 +197,9 @@ function PositionMark({ line, name }: { line: PortfolioLine; name: string }) {
 }
 
 /**
- * One line: its mark, its name, what and where it is in two words ("NVDA · PEA", "0.032 BTC ·
- * Wallet"), its value and, under it, its gain. A share's count made a third word, and a run of
- * three read as a chain: it is in the position's sheet. A coin's count is its name in its own
- * unit, so it stays. A euro fund has no ticker, quantity or detail sheet.
+ * One asset: its mark, its name, the account that holds it (or how many do), its value and, under
+ * it, its gain. The ticker, the quantity and how long it has been held made six facts a row, on
+ * four lines on a phone: they are in the position's sheet, one tap away.
  */
 const PositionRow = memo(function PositionRow({
   line,
@@ -222,15 +211,9 @@ const PositionRow = memo(function PositionRow({
   const { t } = useTranslation()
   const money = useMoney()
   const name = line.nameKey ? t(line.nameKey) : line.name
-  const quantity = line.quantity > 0 ? money.quantity(formatQuantity(line.quantity)) : null
-  // A coin is counted in its own unit ("0,032 BTC"); "0,032 shares" of Bitcoin meant nothing.
-  const inCoins = ASSET_GROUP_OF[line.accountType] === 'CRYPTO' && line.ticker != null
-  const what = [
-    line.isCash ? null : inCoins ? quantity && `${quantity} ${line.ticker}` : line.ticker,
-    line.accountName,
-  ]
-    .filter(Boolean)
-    .join(' · ')
+  const where = line.parts
+    ? t('accounts.positions.heldIn', { count: accountCount(line.parts) })
+    : line.accountName
 
   return (
     <ListItem
@@ -238,12 +221,14 @@ const PositionRow = memo(function PositionRow({
       className="[contain-intrinsic-size:auto_52px] [content-visibility:auto]"
       onClick={onOpen ? () => onOpen(line) : undefined}
       startContent={<PositionMark line={line} name={name} />}
-      // A node, not a string: Astryx cuts a string label on one line ("iShares Core MSCI…"), and
-      // the name wraps rather than being cut, as an account's does.
-      label={<span>{name}</span>}
+      // A node, not a string: Astryx cuts a string label on one line, where two funds of one
+      // issuer read the same ("iShares Core MSCI…"). Two lines tell them apart.
+      label={<span className="line-clamp-2">{name}</span>}
       description={
-        <span className="flex flex-col gap-0.5">
-          <span data-position-what>{what}</span>
+        <span className="flex min-w-0 flex-col gap-0.5">
+          <span className="truncate" data-position-where>
+            {where}
+          </span>
           {/* Only a price that is not today's is worth a line: a live one needs none. */}
           {line.priceStale && line.priceAsOf && line.priceAsOf !== toLocalIsoDate() && (
             <span
@@ -272,8 +257,6 @@ const PositionRow = memo(function PositionRow({
               <span className={signedAmountClass(line.pnlPercent)}>
                 {formatPercent(line.pnlPercent, { signed: true })}
               </span>
-              {line.heldSince &&
-                ` ${t('holdings.gainOver', { duration: formatDuration(line.heldSince) })}`}
             </Text>
           )}
         </span>

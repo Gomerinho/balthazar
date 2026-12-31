@@ -6,6 +6,7 @@ import { Link, useLocation } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@astryxdesign/core/Button'
 import { Collapsible } from '@astryxdesign/core/Collapsible'
+import { Heading } from '@astryxdesign/core/Heading'
 import { Icon } from '@astryxdesign/core/Icon'
 import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
 import { Skeleton } from '@astryxdesign/core/Skeleton'
@@ -14,6 +15,7 @@ import { TagIcon } from '@phosphor-icons/react'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { useMoney } from '@/hooks/use-money'
 import { usePriceHistory, useSecurityInsight, type PortfolioLine } from '@/features/accounts/hooks'
+import { accountCount } from '@/features/accounts/merge-positions'
 import { DetailPanel } from '@/components/shared/DetailPanel'
 import { EarlierSign } from '@/components/shared/PriceFreshnessDot'
 import { HoldingInsightSection } from '@/components/shared/HoldingInsightSection'
@@ -84,7 +86,7 @@ interface HoldingDetailSheetProps {
  * whole line is, its curve over a period with the change in words, the facts of the line (the
  * quantity, what went in, the unrealised gain, its account), what the security is made of, and
  * behind "Advanced" the two corrections a member rarely needs (the price a line follows, and how
- * the security is classified).
+ * the security is classified). An asset several accounts hold shows its total, then each account.
  */
 export function HoldingDetailSheet({ line, onClose, now: nowProp }: HoldingDetailSheetProps) {
   const location = useLocation()
@@ -174,9 +176,21 @@ export function HoldingDetailSheet({ line, onClose, now: nowProp }: HoldingDetai
   const delta = first != null && last != null ? last - first : null
   const share = first && last != null ? (last - first) / Math.abs(first) : null
 
-  const accountPath = shown ? `/accounts/${shown.accountId}` : null
   const normalizedPathname = location.pathname.replace(/\/+$/, '') || '/'
-  const canNavigateToAccount = accountPath != null && normalizedPathname !== accountPath
+  const accountName = ({ accountId, accountName: name }: PortfolioLine) => {
+    const path = `/accounts/${accountId}`
+    if (path === normalizedPathname) return name
+    return (
+      <Link
+        to={path}
+        state={buildBackState(location)}
+        onClick={onClose}
+        className="text-primary underline-offset-4 hover:underline"
+      >
+        {name}
+      </Link>
+    )
+  }
   const valueLabel = mode === 'holding' ? t('holdings.totalValue') : t('holdings.unitPrice')
   // Seven periods in words do not fit a phone's row: there, the short marks of a stock app
   // ("1M", "1A"), each segment as wide as its mark.
@@ -193,7 +207,14 @@ export function HoldingDetailSheet({ line, onClose, now: nowProp }: HoldingDetai
         title={shown?.name ?? ''}
         subtitle={
           shown
-            ? [shown.ticker, t(accountTypeLabelKey(shown.accountType))].filter(Boolean).join(' · ')
+            ? [
+                shown.ticker,
+                shown.parts
+                  ? t('accounts.positions.heldIn', { count: accountCount(shown.parts) })
+                  : t(accountTypeLabelKey(shown.accountType)),
+              ]
+                .filter(Boolean)
+                .join(' · ')
             : undefined
         }
         width={560}
@@ -353,23 +374,7 @@ export function HoldingDetailSheet({ line, onClose, now: nowProp }: HoldingDetai
                   detail={formatDuration(shown.heldSince, now)}
                 />
               )}
-              <FactRow
-                label={t('holdings.account')}
-                value={
-                  canNavigateToAccount && accountPath ? (
-                    <Link
-                      to={accountPath}
-                      state={buildBackState(location)}
-                      onClick={onClose}
-                      className="text-primary underline-offset-4 hover:underline"
-                    >
-                      {shown.accountName}
-                    </Link>
-                  ) : (
-                    shown.accountName
-                  )
-                }
-              />
+              {!shown.parts && <FactRow label={t('holdings.account')} value={accountName(shown)} />}
               {insight?.assetType && insight.assetType !== 'UNKNOWN' && (
                 <FactRow
                   label={t('holdings.kind')}
@@ -389,6 +394,35 @@ export function HoldingDetailSheet({ line, onClose, now: nowProp }: HoldingDetai
               />
             </FactTable>
 
+            {shown.parts && (
+              <div className="flex flex-col gap-3">
+                <Heading level={3}>{t('holdings.byAccount')}</Heading>
+                <FactTable label={t('holdings.byAccount')}>
+                  {shown.parts.map((part) => (
+                    <FactRow
+                      key={part.id}
+                      label={accountName(part)}
+                      value={part.valueEur != null ? money.amount(part.valueEur) : '–'}
+                      detail={
+                        <span className="flex flex-col tabular-nums">
+                          {part.pnlPercent != null && (
+                            <span className={signedAmountClass(part.pnlPercent)}>
+                              <span className="sr-only">{t('accounts.unrealisedGain')} </span>
+                              {formatPercent(part.pnlPercent, { signed: true })}
+                            </span>
+                          )}
+                          <span>
+                            {t('common.labelColon', { label: t('holdings.quantity') })}{' '}
+                            {money.quantity(formatQuantity(part.quantity))}
+                          </span>
+                        </span>
+                      }
+                    />
+                  ))}
+                </FactTable>
+              </div>
+            )}
+
             <HoldingInsightSection
               ticker={shown.ticker}
               name={shown.name}
@@ -406,7 +440,8 @@ export function HoldingDetailSheet({ line, onClose, now: nowProp }: HoldingDetai
                 >
                   <div className="flex flex-col gap-5 pt-2">
                     {/* Only the history of synced PEA and securities accounts reads a price alias yet. */}
-                    {PRICE_ALIAS_ACCOUNT_TYPES.has(shown.accountType) && (
+                    {/* It belongs to one account's line: a merged one is corrected from its account. */}
+                    {!shown.parts && PRICE_ALIAS_ACCOUNT_TYPES.has(shown.accountType) && (
                       <HoldingPriceAliasField
                         // A new line starts from its own alias, not the previous line's draft or error.
                         key={`${shown.accountId}:${shown.ticker}`}
