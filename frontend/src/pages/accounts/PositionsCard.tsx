@@ -120,7 +120,10 @@ export function PositionsCard({ accountIds }: PositionsCardProps) {
     <Card padding={5}>
       <div ref={listRef}>
         <List
-          className="picsou-list-ends-card"
+          // Not the card's end when a button or the empty message follows.
+          className={
+            shown.length > 0 && shown.length <= limit ? 'picsou-list-ends-card' : undefined
+          }
           density="compact"
           edge="outset"
           hasDividers
