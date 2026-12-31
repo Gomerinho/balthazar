@@ -1,4 +1,4 @@
-import { Suspense, useState, useMemo } from 'react'
+import { useState, useMemo } from 'react'
 import { useNavigate } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import {
@@ -14,7 +14,7 @@ import type { NetWorthPoint } from '@/features/history/api'
 import { useSavingsSuggestions } from '@/features/savings/hooks'
 import { usePeerLoansOverview } from '@/features/peer-loans/hooks'
 import { AddPropertyModal } from '@/components/property/AddPropertyModal'
-import { lazyWithRetry } from '@/lib/chunk-reload'
+import { lazy, LazyBoundary } from '@/lib/lazy'
 import { ExportAccountsModal } from '@/components/shared/ExportAccountsModal'
 import { AddScpiModal } from '@/components/scpi/AddScpiModal'
 import { EmptyState } from '@/components/shared/EmptyState'
@@ -72,7 +72,7 @@ type AssetFilter = 'ALL' | AssetGroup
 // The tab panel the type tabs control: the summary and the list below them.
 const PANEL_ID = 'accounts-panel'
 
-const AddAccountModal = lazyWithRetry(() =>
+const AddAccountModal = lazy(() =>
   import('@/components/shared/AddAccountModal').then((m) => ({ default: m.AddAccountModal })),
 )
 
@@ -599,7 +599,7 @@ export function AccountsPage() {
       {showScpiModal && <AddScpiModal open onOpenChange={setShowScpiModal} />}
 
       {createModalMounted && (
-        <Suspense fallback={null}>
+        <LazyBoundary fallback={null}>
           <AddAccountModal
             open={showCreateModal}
             onOpenChange={setShowCreateModal}
@@ -610,7 +610,7 @@ export function AccountsPage() {
               }
             }}
           />
-        </Suspense>
+        </LazyBoundary>
       )}
     </div>
   )

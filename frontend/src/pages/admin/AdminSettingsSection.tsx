@@ -1,27 +1,26 @@
-import { Suspense } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { ErrorState } from '@/components/shared/ErrorState'
 import { useAdminSettings } from '@/features/admin/hooks'
-import { lazyWithRetry } from '@/lib/chunk-reload'
+import { lazy, LazyBoundary } from '@/lib/lazy'
 
-const AiActivitySection = lazyWithRetry(() =>
+const AiActivitySection = lazy(() =>
   import('./sections/AiActivitySection').then((m) => ({ default: m.AiActivitySection })),
 )
-const AiCategorizationSection = lazyWithRetry(() =>
+const AiCategorizationSection = lazy(() =>
   import('./sections/AiCategorizationSection').then((m) => ({
     default: m.AiCategorizationSection,
   })),
 )
-const EnableBankingDebugSection = lazyWithRetry(() =>
+const EnableBankingDebugSection = lazy(() =>
   import('./sections/EnableBankingDebugSection').then((m) => ({
     default: m.EnableBankingDebugSection,
   })),
 )
-const EnableBankingSection = lazyWithRetry(() =>
+const EnableBankingSection = lazy(() =>
   import('./sections/EnableBankingSection').then((m) => ({ default: m.EnableBankingSection })),
 )
-const SecuritySection = lazyWithRetry(() =>
+const SecuritySection = lazy(() =>
   import('./sections/SecuritySection').then((m) => ({ default: m.SecuritySection })),
 )
 
@@ -40,7 +39,7 @@ export function AdminSettingsSection({ section }: { section: AdminSettingsSectio
     return <ErrorState title={t('common.error')} onRetry={() => void refetch()} />
 
   return (
-    <Suspense fallback={<Skeleton height={240} />}>
+    <LazyBoundary fallback={<Skeleton height={240} />}>
       <div className="flex flex-col gap-6">
         {section === 'access' && <SecuritySection settings={data.security} />}
         {/* The sync times live in Synchronisation only, beside the sync they set. */}
@@ -53,6 +52,6 @@ export function AdminSettingsSection({ section }: { section: AdminSettingsSectio
         )}
         {section === 'diagnostics' && <EnableBankingDebugSection />}
       </div>
-    </Suspense>
+    </LazyBoundary>
   )
 }

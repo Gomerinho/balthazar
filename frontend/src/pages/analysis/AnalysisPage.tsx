@@ -1,4 +1,4 @@
-import { Suspense, useState } from 'react'
+import { useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { Triangle, SlidersHorizontal } from '@phosphor-icons/react'
@@ -15,20 +15,20 @@ import {
   useDiversification,
   useWealthPyramid,
 } from '@/features/analysis/hooks'
-import { lazyWithRetry } from '@/lib/chunk-reload'
+import { lazy, LazyBoundary } from '@/lib/lazy'
 import { AllocationTargetsModal, type AllocationTargetsFocusField } from './AllocationTargetsModal'
 
 // Each tab is its own chunk: the charts of one are not downloaded to read another.
-const PyramidSection = lazyWithRetry(() =>
+const PyramidSection = lazy(() =>
   import('./PyramidSection').then((m) => ({ default: m.PyramidSection })),
 )
-const DiversificationSection = lazyWithRetry(() =>
+const DiversificationSection = lazy(() =>
   import('./DiversificationSection').then((m) => ({ default: m.DiversificationSection })),
 )
-const ProjectionSection = lazyWithRetry(() =>
+const ProjectionSection = lazy(() =>
   import('./ProjectionSection').then((m) => ({ default: m.ProjectionSection })),
 )
-const SimulationSection = lazyWithRetry(() =>
+const SimulationSection = lazy(() =>
   import('./SimulationSection').then((m) => ({ default: m.SimulationSection })),
 )
 
@@ -125,9 +125,7 @@ export function AnalysisPage() {
           </TabList>
 
           <div id={PANEL_ID} role="tabpanel" aria-label={t(`analysis.tabs.${activeTab}`)}>
-            {/* Keyed by tab: the router switches in a transition, which would otherwise keep the
-                previous tab on screen while the next one's code loads. */}
-            <Suspense key={activeTab} fallback={<Skeleton height={288} />}>
+            <LazyBoundary fallback={<Skeleton height={288} />}>
               {activeTab === 'pyramid' && (
                 <PyramidSection
                   pyramid={pyramid.data}
@@ -155,7 +153,7 @@ export function AnalysisPage() {
                   onConfigureExpenses={targets.data ? () => openTargets('expenses') : undefined}
                 />
               )}
-            </Suspense>
+            </LazyBoundary>
           </div>
         </div>
       )}
