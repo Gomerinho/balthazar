@@ -14,7 +14,7 @@ import { ValueChart } from '@/components/shared/ValueChart'
 import { usePeriodGain } from '@/features/dashboard/use-period-gain'
 import { useHistory } from '@/features/history/hooks'
 import { useMoney } from '@/hooks/use-money'
-import { historyMonths, PERIODS, pointsInRange, type Period } from '@/lib/periods'
+import { historyMonths, PERIODS, changeBase, pointsInRange, type Period } from '@/lib/periods'
 import type { DashboardData } from '@/types/api'
 import {
   accountIdsForMode,
@@ -72,9 +72,7 @@ export function WealthCard({
   }))
 
   const value = valueForMode(data, mode)
-  // A change needs two readings: with one, or none, the curve is not drawn and no change is
-  // claimed.
-  const first = points && points.length >= 2 ? points[0]?.total : null
+  const first = changeBase(points)
   const delta = first != null ? value - first : null
   const investments = useMemo(() => investmentsForMode(data, mode), [data, mode])
   const gain = usePeriodGain(investments, range, now)

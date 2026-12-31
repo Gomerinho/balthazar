@@ -18,7 +18,7 @@ import { usePeriodGain } from '@/features/dashboard/use-period-gain'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { useMoney } from '@/hooks/use-money'
 import { signedAmountClass } from '@/lib/money'
-import { PERIODS, pointsInRange, type Period } from '@/lib/periods'
+import { PERIODS, changeBase, pointsInRange, type Period } from '@/lib/periods'
 import { cn } from '@/lib/utils'
 import { CaretDownIcon, CaretUpIcon } from '@phosphor-icons/react'
 
@@ -115,8 +115,7 @@ export function AccountsSummaryCard({
     () => (showsCurve && history ? pointsInRange(history, period, now) : null),
     [showsCurve, history, period, now],
   )
-  // A change needs two readings: with one, or none, no change is claimed and no curve drawn.
-  const first = points && points.length >= 2 ? points[0]?.total : null
+  const first = changeBase(points)
   const delta = first != null ? value - first : null
   const deltaShare = first ? (value - first) / Math.abs(first) : null
   const gain = usePeriodGain(gainAccounts, period, now)
