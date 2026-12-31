@@ -3,7 +3,7 @@
 BUN  := $(shell command -v bun || echo npx --yes bun@1)
 DATA := $(CURDIR)/backend-rs/.local
 
-.PHONY: help dev dev-backend dev-frontend dev-data verify verify-check verify-self verify-pr hooks \
+.PHONY: help dev dev-prod-like dev-backend dev-frontend dev-data verify verify-check verify-self verify-pr hooks \
         check check-backend check-frontend check-services \
         check-repo check-types check-layers check-rules types fix deps warm new-migration deploy
 .DEFAULT_GOAL := help
@@ -13,6 +13,9 @@ help: ## this list
 
 dev: ## the app: backend on :8080 with its own SQLite database, Vite on :5173, or the next free ports
 	+@backend-rs/scripts/dev
+
+dev-prod-like: ## production-like single binary serving built SPA, sidecar key, and proxy headers
+	+@backend-rs/scripts/dev-prod-like
 
 # Not `cargo run`: the save holds cargo's lock for a moment, and the app must not wait for it.
 # The database is encrypted with a key kept in secrets/: move or delete both together.

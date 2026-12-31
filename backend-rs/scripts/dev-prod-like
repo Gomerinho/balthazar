@@ -1,0 +1,93 @@
+#!/usr/bin/env bash
+# `make dev-prod-like`: single `picsou` binary serving the built SPA (`SPA_LOCATION`),
+# with trusted proxy headers (`PICSOU_PROXY_IP`), HSTS on forwarded HTTPS (`HSTS_ENABLED`),
+# and sidecar auth wiring (`APP_SIDECAR_API_KEY`).
+#
+# Picks 8080 or the next free port (shared lock dir with `make dev`); SERVER_PORT wins when set.
+# Reuses `backend-rs/.local` (DATABASE_URL and PICSOU_SECRETS_DIR overridable) for `make dev-data`
+# and `make verify URL=http://127.0.0.1:<port>`.
+#
+# PICSOU_PROFILE defaults to `dev` so `make verify` (plain HTTP, repeated logins), `PICSOU_DEV_NOW`,
+# and `PICSOU_REPLAY_DIR` work out of the box while still enforcing production CSP, SPA routing,
+# cache headers, trusted proxy resolution, HSTS (when X-Forwarded-Proto: https), and sidecar auth.
+# Set `PICSOU_PROFILE=prod` (or `SECURE_COOKIES=true`) to also enable `Secure` cookies and login
+# rate limiting.
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+repo=$PWD
+data="$repo/backend-rs/.local"
+locks=${XDG_CACHE_HOME:-$HOME/.cache}/picsou-dev-ports
+mkdir -p "$locks"
+
+taken() {
+  (exec 3<> "/dev/tcp/127.0.0.1/$1") 2> /dev/null || (exec 3<> "/dev/tcp/::1/$1") 2> /dev/null
+}
+
+# Without flock (macOS), only two starts at the same moment can still collide, with an error.
+reserved() {
+  ! command -v flock > /dev/null || flock --nonblock 9
+}
+
+if [ -n "${SERVER_PORT:-}" ] && taken "$SERVER_PORT"; then
+  echo "✗ SERVER_PORT=$SERVER_PORT is already in use" >&2
+  exit 1
+fi
+
+port=""
+for n in {0..99}; do
+  candidate=${SERVER_PORT:-$((8080 + n))}
+  # Never closed: the exec'd picsou inherits it, and the lock ends when the server exits.
+  exec 9> "$locks/$n"
+  if reserved && ! taken "$candidate"; then
+    port=$candidate
+    break
+  fi
+done
+
+if [ -z "$port" ]; then
+  echo "✗ no free port from 8080" >&2
+  exit 1
+fi
+
+if command -v bun > /dev/null; then
+  bun_cmd=(bun)
+else
+  bun_cmd=(npx --yes bun@1)
+fi
+
+if [ ! -d "$repo/frontend/node_modules" ]; then
+  (cd "$repo/frontend" && "${bun_cmd[@]}" install --frozen-lockfile)
+fi
+
+"$repo/backend-rs/scripts/target-cache" seed
+
+(cd "$repo/frontend" && "${bun_cmd[@]}" run build)
+(cd "$repo/backend-rs" && cargo build --target-dir target --bin picsou)
+"$repo/backend-rs/scripts/target-cache" save > /dev/null 2>&1 9>&- &
+
+export SERVER_PORT="$port"
+export PICSOU_PROFILE="${PICSOU_PROFILE:-dev}"
+export SPA_LOCATION="${SPA_LOCATION:-$repo/frontend/dist}"
+export DATABASE_URL="${DATABASE_URL:-sqlite://$data/picsou.db}"
+export PICSOU_SECRETS_DIR="${PICSOU_SECRETS_DIR:-$data/secrets}"
+export PICSOU_PROXY_IP="${PICSOU_PROXY_IP:-127.0.0.1}"
+export HSTS_ENABLED="${HSTS_ENABLED:-true}"
+
+if [ -n "${APP_SIDECAR_API_KEY:-}" ]; then
+  sidecar_key_source="env"
+else
+  export APP_SIDECAR_API_KEY="dev-prod-like-sidecar-key"
+  sidecar_key_source="default"
+fi
+
+mkdir -p "$PICSOU_SECRETS_DIR"
+
+echo "dev-prod-like on http://127.0.0.1:$SERVER_PORT"
+echo "  PICSOU_PROFILE=$PICSOU_PROFILE"
+echo "  SPA_LOCATION=$SPA_LOCATION"
+echo "  PICSOU_PROXY_IP=$PICSOU_PROXY_IP"
+echo "  HSTS_ENABLED=$HSTS_ENABLED"
+echo "  APP_SIDECAR_API_KEY=active ($sidecar_key_source)"
+
+cd "$repo/backend-rs"
+exec target/debug/picsou

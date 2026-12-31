@@ -32,6 +32,12 @@ Verify the fix from a fresh context against the frozen scenario, then probe the 
 
 - Re-run the frozen scenario **after** the fix (via `make verify` / `scripts/verify-scenario` or direct UI/HTTP
   reproduction) and capture **after** proof matching the **before** format.
+- When a change touches production-only paths (CSP on the built SPA bundle, `SPA_LOCATION` fallback/cache headers,
+  `APP_SIDECAR_API_KEY`, or trusted reverse-proxy headers `PICSOU_PROXY_IP` / `X-Forwarded-*`), run
+  `make dev-prod-like` and attach `make verify URL=http://127.0.0.1:<port>`. `PICSOU_PROFILE` defaults to `dev` so
+  plain-HTTP `make verify`, `PICSOU_DEV_NOW`, and `PICSOU_REPLAY_DIR` work out of the box while still enforcing
+  production CSP, SPA routing, HSTS on forwarded HTTPS, and sidecar auth; pass `PICSOU_PROFILE=prod` (or
+  `SECURE_COOKIES=true`) to also test `Secure` cookies and login rate limiting.
 - Exercise the failure cases that no static check sees:
   - **Cross-member isolation (`404`):** request the affected resource as another member (`bob`) and confirm it answers
     `404`, not `403` or another member's data.
