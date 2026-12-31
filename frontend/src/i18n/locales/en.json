@@ -411,6 +411,8 @@
     "positions": {
       "title": "Holdings",
       "columns": "Value and gain since purchase",
+      "heldIn_one": "{{count}} account",
+      "heldIn_other": "{{count}} accounts",
       "search": "Search holdings",
       "priceFrom": "Last known price: {{date}}"
     },
@@ -1098,6 +1100,7 @@
     "firstPurchase": "First bought",
     "gainOver": "in {{duration}}",
     "quantity": "Quantity",
+    "byAccount": "By account",
     "account": "Account",
     "lastUpdated": "Last updated",
     "assetPrice": "Asset price",
