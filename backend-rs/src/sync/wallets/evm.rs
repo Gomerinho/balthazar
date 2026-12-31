@@ -1,16 +1,16 @@
 //! EvmWalletAdapter: one 0x address across every enabled EVM network, queried concurrently.
 //!
-//! A native-balance failure on any network fails the whole sync (dropping a chain would
-//! understate net worth while marking the wallet synced); a token failure skips that token only.
+//! A read that fails, native or token, on any network fails the whole sync: leaving it out would
+//! understate net worth while marking the wallet synced.
 
 use std::time::Duration;
 
-use futures::future::{join_all, try_join_all};
+use futures::future::try_join_all;
 use rust_decimal::Decimal;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use super::rpc::{self, ErrorKind, WalletBalance, WalletError};
+use super::rpc::{self, WalletBalance, WalletError};
 use crate::AppState;
 
 const BALANCE_OF_SELECTOR: &str = "0x70a08231";
@@ -244,8 +244,8 @@ fn for_message(address: &str) -> String {
 /// The networks whose past the history import reads.
 pub(super) const HISTORY_NETWORKS: [&str; 2] = ["Ethereum", "Base"];
 
-/// The balances, and whether the history networks explain all of them: every token was read and
-/// no other network holds anything.
+/// The balances, and whether the history networks explain all of them: no other network holds
+/// anything.
 pub async fn fetch_balances(
     state: &AppState,
     address: &str,
@@ -267,13 +267,11 @@ pub async fn fetch_balances(
     // as the account's display ticker. Its zero seed never becomes a holding.
     let mut by_symbol: Vec<(String, Decimal)> =
         vec![(NETWORKS[0].native_symbol.to_owned(), Decimal::ZERO)];
-    let mut covered = true;
-    for (net, (balances, failures)) in NETWORKS.iter().zip(&per_network) {
-        let elsewhere = !HISTORY_NETWORKS.contains(&net.display_name)
-            && balances.iter().any(|b| b.amount > Decimal::ZERO);
-        covered &= *failures == 0 && !elsewhere;
-    }
-    for balance in per_network.into_iter().flat_map(|(balances, _)| balances) {
+    let covered = NETWORKS.iter().zip(&per_network).all(|(net, balances)| {
+        HISTORY_NETWORKS.contains(&net.display_name)
+            || balances.iter().all(|b| b.amount <= Decimal::ZERO)
+    });
+    for balance in per_network.into_iter().flatten() {
         if balance.amount <= Decimal::ZERO {
             continue;
         }
@@ -293,42 +291,16 @@ async fn fetch_network(
     state: &AppState,
     net: &EvmNetwork,
     address: &str,
-) -> Result<(Vec<WalletBalance>, usize), WalletError> {
+) -> Result<Vec<WalletBalance>, WalletError> {
     let url = state.config.sync_url(net.url_key);
     let native = fetch_native(state, url, net, address).await?;
-    let tokens = join_all(
+    let tokens = try_join_all(
         net.tokens
             .iter()
             .map(|t| fetch_token(state, url, net, t, address)),
     )
-    .await;
-    let mut balances = vec![native];
-    let mut failures = 0;
-    for (token, outcome) in net.tokens.iter().zip(tokens) {
-        match outcome {
-            Ok(balance) => balances.push(balance),
-            // The node no longer answers what this code reads: leaving the token out would show a
-            // smaller wallet at every sync.
-            Err(e) if e.kind == ErrorKind::Shape => return Err(e),
-            Err(e) => {
-                failures += 1;
-                tracing::warn!(
-                    "EVM token {} on {} failed: {} -- skipping token",
-                    token.symbol,
-                    net.display_name,
-                    e.message
-                );
-            }
-        }
-    }
-    if failures > 0 {
-        tracing::warn!(
-            "EVM {}: {failures} of {} tokens failed -- balance reported without them",
-            net.display_name,
-            net.tokens.len()
-        );
-    }
-    Ok((balances, failures))
+    .await?;
+    Ok(std::iter::once(native).chain(tokens).collect())
 }
 
 async fn fetch_native(

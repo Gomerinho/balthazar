@@ -84,8 +84,7 @@ pub async fn import(
     }
     if !covered {
         tracing::info!(
-            "Wallet {wallet_id}: past days not drawn, a network without history holds funds or a \
-             token could not be read"
+            "Wallet {wallet_id}: past days not drawn, a network without history holds funds"
         );
     }
     history::write(app, wallet_id, member_id, movements, covered).await
