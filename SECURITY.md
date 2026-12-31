@@ -5,9 +5,9 @@ fixed: there are no maintained older versions and no promised delay.
 
 ## Reporting a Vulnerability
 
-**Never put the details in a public issue.** Open an
-[issue](https://github.com/Gomerinho/balthazar/issues/new) that only says you found a vulnerability, without
-what it is or where: the maintainer answers there with a private way to send the rest.
+**Never open a public issue for a vulnerability.** Send a
+[private report](https://github.com/Gomerinho/balthazar/security/advisories/new): only the maintainer sees it.
+Say what an attacker can do, and how to reproduce it.
 
 ## Threat Model
 
