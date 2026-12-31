@@ -87,6 +87,7 @@ pub async fn estimate(
     let to = this_month - chrono::Days::new(1);
     let by_id: HashMap<i64, &Account> = readable.iter().map(|a| (a.id, a)).collect();
     let ids: Vec<i64> = readable.iter().map(|a| a.id).collect();
+    // allowed(any-member): the account ids are those the caller may read
     let all: Vec<Transaction> = db::query_as(&format!(
         "SELECT {TRANSACTION_COLUMNS} FROM \"transaction\" t WHERE t.account_id IN (SELECT value FROM json_each(?1)) \
          AND t.date BETWEEN ?2 AND ?3 ORDER BY t.date, t.id"

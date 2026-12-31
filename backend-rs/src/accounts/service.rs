@@ -744,7 +744,8 @@ pub async fn update(
             account.external_account_id.as_deref(),
         )
     {
-        db::query(db::sql!(
+        // The account was loaded for its member.
+        db::query(db::sql_any_member!(
             "UPDATE \"transaction\" SET merchant_label = ?2 WHERE account_id = ?1"
         ))
         .bind(account.id)
@@ -865,7 +866,8 @@ async fn take_over_synced_history(
     // Only a statement the member typed says when: the bank's figure was read during the day, so what
     // is booked later that day still moves it (`manual_ledger::counted_days`).
     db::query(
-        db::sql!("UPDATE balance_snapshot SET source = 'MANUAL', native_balance = ?2, statement_entered_at = ?3 \
+        // The account was loaded for its member.
+        db::sql_any_member!("UPDATE balance_snapshot SET source = 'MANUAL', native_balance = ?2, statement_entered_at = ?3 \
          WHERE id = ?1"),
     )
     .bind(anchor_id)
@@ -873,7 +875,7 @@ async fn take_over_synced_history(
     .bind(typed_at)
     .execute(&mut *conn)
     .await?;
-    db::query(db::sql!(
+    db::query(db::sql_any_member!(
         "UPDATE balance_snapshot SET source = 'MANUAL' \
          WHERE account_id = ?1 AND date < ?2 AND source <> 'MANUAL'"
     ))
@@ -963,7 +965,8 @@ async fn mark_manual(
     native: Decimal,
     now: DateTime<Utc>,
 ) -> db::Result<BalanceSnapshot> {
-    db::query(db::sql!(
+    // The account was loaded for its member.
+    db::query(db::sql_any_member!(
         "UPDATE balance_snapshot SET source = 'MANUAL' WHERE id = ?1"
     ))
     .bind(snapshot_id)
@@ -988,6 +991,7 @@ async fn update_pocket_wallet_side(
     let raw_id = pocket_external_id
         .strip_prefix(crate::ledger::providers::REVOLUT_ID_PREFIX)
         .unwrap_or(pocket_external_id);
+    // allowed(any-member): the account was loaded for its member
     db::query(POCKET_WALLET_SIDE_SQL)
         .bind(parent_id)
         .bind(pocket_external_id)

@@ -21,6 +21,7 @@ pub async fn find_by_account<'e>(
     db: impl DbExec<'e>,
     account_id: i64,
 ) -> db::Result<Vec<AccountHolding>> {
+    // allowed(any-member): the callers pass accounts they checked for their member, or serve everyone
     db::query_as(&format!("{} ORDER BY h.id", select("h.account_id = ?1")))
         .bind(account_id)
         .fetch_all(db)
@@ -35,6 +36,7 @@ pub async fn find_by_accounts<'e>(
     if account_ids.is_empty() {
         return Ok(HashMap::new());
     }
+    // allowed(any-member): the callers pass accounts they checked for their member, or serve everyone
     let rows: Vec<AccountHolding> = db::query_as(&format!(
         "{} ORDER BY h.account_id, h.id",
         select("h.account_id IN (SELECT value FROM json_each(?1))")
@@ -58,7 +60,8 @@ pub async fn account_ids_with_holdings<'e>(
     if account_ids.is_empty() {
         return Ok(HashSet::new());
     }
-    let ids: Vec<i64> = db::query_scalar(db::sql!(
+    // The callers pass accounts they checked for their member, or serve everyone.
+    let ids: Vec<i64> = db::query_scalar(db::sql_any_member!(
         "SELECT DISTINCT h.account_id FROM account_holding h WHERE h.account_id IN (SELECT value FROM json_each(?1))"
     ))
     .bind(account_ids)
@@ -72,6 +75,7 @@ pub async fn find_by_account_and_ticker<'e>(
     account_id: i64,
     ticker: &str,
 ) -> db::Result<Option<AccountHolding>> {
+    // allowed(any-member): the callers pass accounts they checked for their member, or serve everyone
     db::query_as(&format!(
         "{} ORDER BY h.id LIMIT 1",
         select("h.account_id = ?1 AND h.ticker = ?2")
@@ -252,6 +256,7 @@ pub async fn insert<'e>(
     holding: &HoldingDraft,
     now: DateTime<Utc>,
 ) -> db::Result<AccountHolding> {
+    // allowed(any-member): the callers pass accounts they checked for their member, or serve everyone
     db::query_as(&format!(
         "INSERT INTO account_holding (account_id, ticker, name, quantity, average_buy_in, current_price, \
          quote_currency, provider_value_eur, provider_price_date, provider_pnl_eur, last_synced_at, \
@@ -283,6 +288,7 @@ pub async fn update<'e>(
     holding: &HoldingDraft,
     now: DateTime<Utc>,
 ) -> db::Result<AccountHolding> {
+    // allowed(any-member): the callers pass accounts they checked for their member, or serve everyone
     db::query_as(&format!(
         "UPDATE account_holding SET ticker = ?2, name = ?3, quantity = ?4, average_buy_in = ?5, \
          current_price = ?6, quote_currency = ?7, provider_value_eur = ?8, provider_price_date = ?9, \
@@ -308,7 +314,8 @@ pub async fn update<'e>(
 }
 
 pub async fn delete_by_account<'e>(db: impl DbExec<'e>, account_id: i64) -> db::Result<u64> {
-    db::query(db::sql!(
+    // The callers pass accounts they checked for their member, or serve everyone.
+    db::query(db::sql_any_member!(
         "DELETE FROM account_holding WHERE account_id = ?1"
     ))
     .bind(account_id)
@@ -321,7 +328,8 @@ pub async fn delete_by_account_except<'e>(
     account_id: i64,
     keep_tickers: &[String],
 ) -> db::Result<u64> {
-    db::query(db::sql!(
+    // The callers pass accounts they checked for their member, or serve everyone.
+    db::query(db::sql_any_member!(
         "DELETE FROM account_holding WHERE account_id = ?1 AND NOT (ticker IN (SELECT value FROM json_each(?2)))"
     ))
     .bind(account_id)
@@ -335,7 +343,8 @@ pub async fn delete_by_accounts_and_tickers<'e>(
     account_ids: &[i64],
     tickers: &[String],
 ) -> db::Result<u64> {
-    db::query(db::sql!(
+    // The callers pass accounts they checked for their member, or serve everyone.
+    db::query(db::sql_any_member!(
         "DELETE FROM account_holding WHERE account_id IN (SELECT value FROM json_each(?1)) AND ticker IN (SELECT value FROM json_each(?2))"
     ))
     .bind(account_ids)

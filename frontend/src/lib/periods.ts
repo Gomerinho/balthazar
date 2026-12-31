@@ -35,18 +35,60 @@ export function historyMonths(range: Period): number {
   return range === 'ALL' ? 1200 : 12
 }
 
+interface PeriodPoint {
+  t: number
+  total: number
+  /** Whether the total counts every account. */
+  isWhole: boolean
+}
+
 /**
  * Points of a history inside the period, as epoch milliseconds for a time axis. A `yyyy-MM-dd`
  * date is read in local time (`toDate`), like `rangeStart`, so the period's first day is kept in
  * every time zone.
  */
 export function pointsInRange(
-  history: readonly { date: string; total: number }[],
+  history: readonly { date: string; total: number; leftOutAccountIds?: number[] }[],
   range: Period,
   now: Date,
-): { t: number; total: number }[] {
+): PeriodPoint[] {
   const start = rangeStart(range, now)?.getTime() ?? -Infinity
   return history
-    .map((p) => ({ t: toDate(p.date).getTime(), total: p.total }))
+    .map((p) => ({
+      t: toDate(p.date).getTime(),
+      total: p.total,
+      isWhole: !p.leftOutAccountIds?.length,
+    }))
     .filter((p) => p.t >= start)
+}
+
+/**
+ * The amount a period's change is measured from, or null when no change can be claimed: it needs two
+ * readings, and a first one that counts every account, or an account's first reading reads as a rise.
+ */
+export function changeBase(points: readonly PeriodPoint[] | null): number | null {
+  const first = points && points.length >= 2 ? points[0] : undefined
+  return first?.isWhole ? first.total : null
+}
+
+/**
+ * The accounts a point of the period leaves out of its total, grouped by the date they count from:
+ * that of the first point after the last one without them. `history` is whole and oldest first.
+ */
+export function leftOutInRange(
+  history: readonly { date: string; leftOutAccountIds?: number[] }[],
+  range: Period,
+  now: Date,
+): { date: string; ids: number[] }[] {
+  const start = rangeStart(range, now)?.getTime() ?? -Infinity
+  const shown = history.filter((p) => toDate(p.date).getTime() >= start)
+  const ids = new Set(shown.flatMap((p) => p.leftOutAccountIds ?? []))
+  const byDate = new Map<string, number[]>()
+  for (const id of ids) {
+    const last = history.findLastIndex((p) => p.leftOutAccountIds?.includes(id))
+    const date = history[last + 1]?.date
+    if (date) byDate.set(date, [...(byDate.get(date) ?? []), id])
+  }
+  const groups = [...byDate].map(([date, leftOut]) => ({ date, ids: leftOut }))
+  return groups.toSorted((a, b) => a.date.localeCompare(b.date))
 }

@@ -522,7 +522,8 @@ async fn dividend_cash_dates(
     let since = today
         .checked_sub_months(Months::new(CASH_LAG_LOOKBACK_MONTHS))
         .unwrap_or(today);
-    Ok(crate::db::query_as::<CashDate>(crate::db::sql!(
+    // The account ids are those the caller may read.
+    Ok(crate::db::query_as::<CashDate>(crate::db::sql_any_member!(
         "SELECT account_id, ticker, date FROM \"transaction\" WHERE account_id IN (SELECT value FROM json_each(?1)) \
          AND tx_type = 'DIVIDEND' AND ticker IS NOT NULL AND date >= ?2"
     ))

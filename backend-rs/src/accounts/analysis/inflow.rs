@@ -459,7 +459,8 @@ async fn load_peer_loan_transaction_ids(
     if ids.is_empty() {
         return Ok(HashSet::new());
     }
-    let found: Vec<i64> = db::query_scalar(db::sql!(
+    // The ids are those of accounts the caller may read.
+    let found: Vec<i64> = db::query_scalar(db::sql_any_member!(
         "SELECT cash_transaction_id FROM peer_loan_repayment WHERE cash_transaction_id IN (SELECT value FROM json_each(?1)) \
          UNION \
          SELECT lending_transaction_id FROM peer_loan_terms WHERE lending_transaction_id IN (SELECT value FROM json_each(?2))"
@@ -508,7 +509,8 @@ async fn load_member_debits(
         return Ok(debits);
     }
 
-    let extra: Vec<(i64, NaiveDate, String, Decimal)> = db::query_as(db::sql!(
+    // The ids are those of accounts the caller may read.
+    let extra: Vec<(i64, NaiveDate, String, Decimal)> = db::query_as(db::sql_any_member!(
         "SELECT t.account_id, t.date, t.native_currency, t.amount \
          FROM \"transaction\" t \
          WHERE t.account_id IN (SELECT value FROM json_each(?1)) \
@@ -740,6 +742,7 @@ pub async fn detect(
         .copied()
         .collect();
     let query_ids: Vec<i64> = loaded_ids.iter().copied().collect();
+    // allowed(any-member): the ids are those of accounts the caller may read
     let rows: Vec<Transaction> = db::query_as(&format!(
         "SELECT {TRANSACTION_COLUMNS} FROM \"transaction\" t WHERE t.account_id IN (SELECT value FROM json_each(?1)) \
          AND t.date BETWEEN ?2 AND ?3 ORDER BY t.date, t.id"

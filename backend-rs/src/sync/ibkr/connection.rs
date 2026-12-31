@@ -114,13 +114,15 @@ pub async fn trade_progress<'e>(
     db: impl DbExec<'e>,
     account_id: i64,
 ) -> db::Result<Option<TradeProgress>> {
-    let row: Option<(NaiveDate, bool, bool, Option<NaiveDate>)> = db::query_as(db::sql!(
-        "SELECT fetched_through, cash_from_opening, cash_drawn, cash_asked_through \
+    // The callers pass the account of the member's own connection.
+    let row: Option<(NaiveDate, bool, bool, Option<NaiveDate>)> =
+        db::query_as(db::sql_any_member!(
+            "SELECT fetched_through, cash_from_opening, cash_drawn, cash_asked_through \
          FROM ibkr_trade_history WHERE account_id = ?1"
-    ))
-    .bind(account_id)
-    .fetch_optional(db)
-    .await?;
+        ))
+        .bind(account_id)
+        .fetch_optional(db)
+        .await?;
     Ok(row.map(
         |(fetched_through, cash_from_opening, cash_drawn, cash_asked_through)| TradeProgress {
             fetched_through,
@@ -137,7 +139,8 @@ pub async fn mark_trades_fetched<'e>(
     account_id: i64,
     progress: TradeProgress,
 ) -> db::Result<()> {
-    db::query(db::sql!(
+    // The callers pass the account of the member's own connection.
+    db::query(db::sql_any_member!(
         "INSERT INTO ibkr_trade_history (account_id, fetched_through, cash_from_opening, \
          cash_drawn, cash_asked_through) VALUES (?1, ?2, ?3, ?4, ?5) ON CONFLICT (account_id) \
          DO UPDATE SET fetched_through = EXCLUDED.fetched_through, \
@@ -156,7 +159,8 @@ pub async fn mark_trades_fetched<'e>(
 
 /// Records that the account's days were drawn again with the cash fetched from its opening.
 pub async fn mark_cash_drawn<'e>(db: impl DbExec<'e>, account_id: i64) -> db::Result<()> {
-    db::query(db::sql!(
+    // The callers pass the account of the member's own connection.
+    db::query(db::sql_any_member!(
         "UPDATE ibkr_trade_history SET cash_drawn = ?1 WHERE account_id = ?2"
     ))
     .bind(true)
@@ -232,6 +236,7 @@ pub async fn record_cash_days(
              ON CONFLICT (account_id, date) DO UPDATE SET cash_eur = EXCLUDED.cash_eur",
             db::values_list(chunk.len(), 3)
         );
+        // allowed(any-member): the callers pass the account of the member's own connection
         let mut query = db::query(&sql);
         for (date, cash) in chunk {
             query = query.bind(account_id).bind(*date).bind(*cash);
@@ -247,7 +252,8 @@ pub async fn last_cash_days<'e>(
     account_id: i64,
     limit: i64,
 ) -> db::Result<Vec<NaiveDate>> {
-    db::query_scalar(db::sql!(
+    // The callers pass the account of the member's own connection.
+    db::query_scalar(db::sql_any_member!(
         "SELECT date FROM ibkr_cash_history WHERE account_id = ?1 ORDER BY date DESC LIMIT ?2"
     ))
     .bind(account_id)
@@ -261,7 +267,8 @@ pub async fn cash_history<'e>(
     db: impl DbExec<'e>,
     account_id: i64,
 ) -> db::Result<BTreeMap<NaiveDate, Decimal>> {
-    let rows: Vec<(NaiveDate, Decimal)> = db::query_as(db::sql!(
+    // The callers pass the account of the member's own connection.
+    let rows: Vec<(NaiveDate, Decimal)> = db::query_as(db::sql_any_member!(
         "SELECT date, cash_eur FROM ibkr_cash_history WHERE account_id = ?1 ORDER BY date"
     ))
     .bind(account_id)

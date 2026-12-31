@@ -75,13 +75,17 @@ fn source_dir() -> Result<PathBuf, String> {
 
 /// Returns its literal unchanged, after preparing it against the schema and every migration: an
 /// unknown table or column, or a syntax error, stops the build at the query. So does a statement on
-/// rows of a member that does not filter on `member_id`: see [`sql_any_member`].
+/// rows of a member that does not filter on `member_id`, those of a table that only goes with such a
+/// row (a transaction with its account) included: see [`sql_any_member`].
 #[proc_macro]
 pub fn sql(input: TokenStream) -> TokenStream {
     checked(input, |sql| match sql::unscoped(sql) {
         Some(table) => Err(format!(
             "`{table}` holds the rows of every member: compare `member_id`, taken from `Auth`, in the WHERE or \
-             ON of this very query, an INSERT naming it in its columns and in its ON CONFLICT. When \
+             ON of this very query, an INSERT naming it in its columns and in its ON CONFLICT. A table \
+             without `member_id` belongs to a member through its parent: join it (`JOIN account a ... \
+             AND a.member_id = ?1`), or keep its rows with `EXISTS (SELECT ...)` or `IN (SELECT ...)` \
+             filtered on `member_id`; an INSERT into it is an INSERT ... SELECT from such a query. When \
              the caller already checked whose row it is, or the job serves everyone, write `sql_any_member!`"
         )),
         None => Ok(()),
