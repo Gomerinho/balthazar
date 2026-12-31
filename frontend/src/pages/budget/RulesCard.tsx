@@ -99,7 +99,11 @@ export function RulesCard() {
       />
       {isLoading && <Skeleton height={120} />}
       {!isLoading && isError && !rules && (
-        <ErrorState message={t('budget.rule.error')} onRetry={() => void refetch()} />
+        <ErrorState
+          headingLevel={3}
+          message={t('budget.rule.error')}
+          onRetry={() => void refetch()}
+        />
       )}
       {rules && count === 0 && <Text color="secondary">{t('budget.rule.empty')}</Text>}
       {rules && count > 0 && (

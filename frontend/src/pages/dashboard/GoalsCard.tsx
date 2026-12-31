@@ -11,7 +11,7 @@ import { formatPercent, toLocalIsoDate } from '@/lib/utils'
 import { GoalStateLabel } from '@/pages/goals/GoalCards'
 import { savingsGoalState } from '@/pages/goals/plan-math'
 import type { GoalProgress } from '@/types/api'
-import { CardTitleRow, CardLink } from '@/components/shared/CardTitleRow'
+import { CardHeader, CardLink } from '@/components/shared/CardHeader'
 import { EarlierPrices } from '@/components/shared/PriceFreshnessDot'
 
 const SHOWN = 3
@@ -33,9 +33,9 @@ export function GoalsCard({ goals }: { goals: readonly GoalProgress[] }) {
 
   return (
     <Card padding={5} height="100%">
-      <CardTitleRow
+      <CardHeader
         title={t('dashboard.goals')}
-        action={
+        actions={
           targets.length > 0 ? (
             // Past three, the link says how many more there are.
             <CardLink
@@ -50,7 +50,7 @@ export function GoalsCard({ goals }: { goals: readonly GoalProgress[] }) {
         }
       >
         <EarlierPrices path="/dashboard" />
-      </CardTitleRow>
+      </CardHeader>
       {targets.length === 0 ? (
         <div className="flex flex-col items-start gap-3">
           <Text color="secondary">{t('dashboard.noGoals')}</Text>

@@ -71,7 +71,11 @@ export function BudgetPreferencesCard() {
       <CardHeader title={t('budget.settings.preferencesTitle')} />
       {isLoading && <Skeleton height={180} />}
       {!isLoading && isError && !data && (
-        <ErrorState message={t('budget.settings.error')} onRetry={() => void refetch()} />
+        <ErrorState
+          headingLevel={3}
+          message={t('budget.settings.error')}
+          onRetry={() => void refetch()}
+        />
       )}
       {data && (
         <>

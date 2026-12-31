@@ -296,7 +296,7 @@ export function ProfileSection() {
   const save = useSaveMemberProfile()
 
   if (isError) {
-    return <ErrorState title={t('common.error')} onRetry={() => void refetch()} />
+    return <ErrorState headingLevel={3} title={t('common.error')} onRetry={() => void refetch()} />
   }
 
   if (isLoading || !profile) return <Skeleton height={256} width="100%" />

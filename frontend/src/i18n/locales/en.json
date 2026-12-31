@@ -120,7 +120,6 @@
     "noHistoryForRange": "No history for this period",
     "allocation": {
       "title": "Allocation",
-      "helpLabel": "What the allocation counts",
       "help": "Your holdings by account family, as in Accounts, without debts or money you have lent. In Financial mode it counts the same accounts as the figure.",
       "empty": "No holdings in this view."
     },
@@ -188,7 +187,6 @@
     },
     "month": {
       "title": "This month",
-      "helpLabel": "About this month",
       "help": "Income and spending of your current budget cycle. What is left also takes off the money put aside and the dues ahead, as in the Budget. Moves between your current accounts are left out.",
       "in": "Money in",
       "out": "Money out",

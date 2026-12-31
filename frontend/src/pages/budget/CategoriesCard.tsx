@@ -158,7 +158,11 @@ export function CategoriesCard() {
       />
       {isLoading && <Skeleton height={200} />}
       {!isLoading && isError && !categories && (
-        <ErrorState message={t('budget.category.error')} onRetry={() => void refetch()} />
+        <ErrorState
+          headingLevel={3}
+          message={t('budget.category.error')}
+          onRetry={() => void refetch()}
+        />
       )}
       {categories && (
         <div className="flex flex-col gap-5">
