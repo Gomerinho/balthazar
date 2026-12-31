@@ -9,14 +9,17 @@ use std::time::{Duration, Instant};
 
 use futures::stream::{self, StreamExt};
 use regex::Regex;
+use serde::Deserialize;
 use serde_json::{Value, json};
 
+use super::answer::{self, AnswerError, Row, nullable};
 use super::coingecko::CoinGecko;
 use super::prices::ISIN_LOOKUPS_IN_FLIGHT;
 use super::yahoo::{YahooFinance, safe, transport_message};
-use crate::http::body::{MAX_RESPONSE_BYTES, read_capped_json};
+use crate::http::body::MAX_RESPONSE_BYTES;
 use crate::ledger::instrument::TickerResult;
 
+const PROVIDER: &str = "OpenFIGI";
 const TIMEOUT: Duration = Duration::from_secs(5);
 /// What OpenFIGI takes in one request without an API key (and it takes 25 requests a minute).
 const JOBS_PER_REQUEST: usize = 10;
@@ -313,18 +316,15 @@ impl OpenFigi {
     /// OpenFIGI's listing for `isin`: `Ok(None)` when it answered without one, `Err` when the
     /// call failed (transport error, timeout, non-2xx status, unreadable body).
     async fn fetch(&self, isin: &str) -> Result<Option<TickerResult>, LookupFailed> {
-        let body = self.post_mapping(&[isin], &format!("ISIN {isin}")).await?;
-        let Some(first) = body.as_array().and_then(|a| a.first()) else {
+        let what = format!("ISIN {isin}");
+        let Some(answer) = self.post_mapping(&[isin], &what).await?.into_iter().next() else {
             return Ok(None);
         };
-        if let Some(error) = first.get("error") {
-            tracing::warn!(
-                "OpenFIGI error for ISIN {isin}: {}",
-                safe(&error.to_string())
-            );
+        if let Some(error) = &answer.error {
+            tracing::warn!("OpenFIGI error for ISIN {isin}: {}", safe(error));
             return Ok(None);
         }
-        Ok(listing(isin, first))
+        listing(isin, answer)
     }
 
     /// The listing of each of `isins` (OpenFIGI answers job by job, in order), without the
@@ -335,20 +335,20 @@ impl OpenFigi {
     ) -> Result<Vec<(String, Option<TickerResult>)>, LookupFailed> {
         let jobs: Vec<&str> = isins.iter().map(String::as_str).collect();
         let what = format!("{} ISINs", isins.len());
-        let body = self.post_mapping(&jobs, &what).await?;
-        let Some(answers) = body.as_array().filter(|a| a.len() == isins.len()) else {
+        let answers = self.post_mapping(&jobs, &what).await?;
+        if answers.len() != isins.len() {
             tracing::warn!("OpenFIGI API answer incomplete for {what}");
             return Err(LookupFailed);
-        };
-        Ok(isins
+        }
+        isins
             .iter()
             .zip(answers)
-            .filter(|(_, answer)| answer.get("error").is_none())
-            .map(|(isin, answer)| (isin.clone(), listing(isin, answer)))
-            .collect())
+            .filter(|(_, answer)| answer.error.is_none())
+            .map(|(isin, answer)| Ok((isin.clone(), listing(isin, answer)?)))
+            .collect()
     }
 
-    async fn post_mapping(&self, isins: &[&str], what: &str) -> Result<Value, LookupFailed> {
+    async fn post_mapping(&self, isins: &[&str], what: &str) -> Result<Vec<Job>, LookupFailed> {
         let jobs: Vec<Value> = isins
             .iter()
             .map(|isin| json!({"idType": "ID_ISIN", "idValue": isin}))
@@ -361,38 +361,47 @@ impl OpenFigi {
             .timeout(TIMEOUT)
             .send()
             .await;
-        let response = match response {
-            Ok(r) if r.status().is_success() => r,
-            Ok(r) => {
-                tracing::warn!(
-                    "OpenFIGI API request failed for {what}: HTTP {}",
-                    r.status().as_u16()
-                );
-                return Err(LookupFailed);
-            }
-            Err(e) => {
-                tracing::warn!(
-                    "OpenFIGI API request failed for {what}: {}",
-                    transport_message(&e)
-                );
-                return Err(LookupFailed);
-            }
+        let read = match response {
+            Ok(response) => answer::read(PROVIDER, response, MAX_RESPONSE_BYTES).await,
+            Err(e) => Err(AnswerError::Network(transport_message(&e))),
         };
-        read_capped_json(response, MAX_RESPONSE_BYTES)
-            .await
-            .ok_or_else(|| {
-                tracing::warn!("OpenFIGI API answer unreadable for {what}");
-                LookupFailed
-            })
+        read.map_err(|e| {
+            tracing::warn!("OpenFIGI API request failed for {what}: {e}");
+            LookupFailed
+        })
     }
 }
 
+/// One job's answer: listings, a warning (no identifier found) or an error.
+#[derive(Deserialize)]
+struct Job {
+    data: Option<Vec<Row<Listing>>>,
+    warning: Option<String>,
+    error: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Listing {
+    #[serde(deserialize_with = "nullable")]
+    ticker: Option<String>,
+    #[serde(deserialize_with = "nullable")]
+    exch_code: Option<String>,
+    name: Option<String>,
+}
+
 /// The listing to quote among one job's answer.
-fn listing(isin: &str, answer: &Value) -> Option<TickerResult> {
-    answer
-        .get("data")
-        .and_then(Value::as_array)
-        .and_then(|data| pick_best(isin, data))
+fn listing(isin: &str, answer: Job) -> Result<Option<TickerResult>, LookupFailed> {
+    match answer.data {
+        Some(data) => answer::rows(PROVIDER, "[].data", data)
+            .map(|data| pick_best(isin, &data))
+            .map_err(|_| LookupFailed),
+        None if answer.warning.is_some() => Ok(None),
+        None => {
+            answer::unexpected(PROVIDER, "[]: missing field `data`");
+            Err(LookupFailed)
+        }
+    }
 }
 
 /// An OpenFIGI call that did not get an answer.
@@ -418,23 +427,20 @@ fn blank(isin: &str) -> TickerResult {
     }
 }
 
-fn symbol_of(entry: &Value) -> Option<String> {
-    let normalized = entry.get("ticker")?.as_str()?.trim().to_uppercase();
+fn symbol_of(entry: &Listing) -> Option<String> {
+    let normalized = entry.ticker.as_deref()?.trim().to_uppercase();
     SYMBOL.is_match(&normalized).then_some(normalized)
 }
 
 /// The listing to quote: the home exchange, else a US one, else a preferred European one, else
 /// the first mapped exchange, else any ticker.
-pub fn pick_best(isin: &str, entries: &[Value]) -> Option<TickerResult> {
+fn pick_best(isin: &str, entries: &[Listing]) -> Option<TickerResult> {
     let mut by_exchange: Vec<(&str, TickerResult)> = Vec::new();
     for entry in entries {
-        let (Some(ticker), Some(exchange)) = (
-            symbol_of(entry),
-            entry.get("exchCode").and_then(Value::as_str),
-        ) else {
+        let (Some(ticker), Some(exchange)) = (symbol_of(entry), entry.exch_code.as_deref()) else {
             continue;
         };
-        let name = entry.get("name").and_then(Value::as_str).map(str::to_owned);
+        let name = entry.name.clone();
         if let Some((code, suffix)) = EXCHANGE_SUFFIX.iter().find(|(c, _)| *c == exchange)
             && !by_exchange.iter().any(|(c, _)| c == code)
         {
@@ -473,7 +479,7 @@ pub fn pick_best(isin: &str, entries: &[Value]) -> Option<TickerResult> {
     entries.iter().find_map(|entry| {
         symbol_of(entry).map(|ticker| TickerResult {
             ticker,
-            name: entry.get("name").and_then(Value::as_str).map(str::to_owned),
+            name: entry.name.clone(),
         })
     })
 }

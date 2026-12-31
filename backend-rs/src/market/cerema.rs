@@ -3,11 +3,13 @@
 use std::time::Duration;
 
 use rust_decimal::Decimal;
-use serde_json::Value;
+use serde::Deserialize;
+use serde_json::{Map, Value};
 
+use super::answer::{self, AnswerError};
 use super::num::{json_decimal, json_i64};
 use super::yahoo::{QUERY_VALUE, transport_message};
-use crate::http::body::{MAX_RESPONSE_BYTES, read_capped_json};
+use crate::http::body::MAX_RESPONSE_BYTES;
 use crate::ledger::decimal::{HALF_UP, set_scale};
 use crate::ledger::model::ValuationConfidence;
 
@@ -80,10 +82,12 @@ pub struct ValuationResult {
     pub scale: String,
 }
 
-/// Raised when Cerema cannot be reached or answers an error status, distinct from "no data".
-#[derive(Debug, Clone, thiserror::Error)]
-#[error("{0}")]
-pub struct ProviderError(pub String);
+/// The yearly indicators of one area, oldest first: a column by figure and kind of home, null
+/// where too few were sold.
+#[derive(Deserialize)]
+struct Indicators {
+    results: Vec<Map<String, Value>>,
+}
 
 pub struct CeremaDv3f {
     http: reqwest::Client,
@@ -130,7 +134,7 @@ impl CeremaDv3f {
     pub async fn estimate(
         &self,
         input: &ValuationInput,
-    ) -> Result<Option<ValuationResult>, ProviderError> {
+    ) -> Result<Option<ValuationResult>, AnswerError> {
         if !Self::supports(input) {
             return Ok(None);
         }
@@ -155,24 +159,31 @@ impl CeremaDv3f {
         code: &str,
         input: &ValuationInput,
         degraded: bool,
-    ) -> Result<Option<ValuationResult>, ProviderError> {
-        let payload = self.fetch(scale, code).await?;
-        let Some(results) = payload
-            .get("results")
-            .and_then(Value::as_array)
-            .filter(|a| !a.is_empty())
-        else {
-            return Ok(None);
-        };
+    ) -> Result<Option<ValuationResult>, AnswerError> {
+        let Indicators { results } = self.fetch(scale, code).await.inspect_err(|e| {
+            tracing::warn!("Cerema DV3F {scale} failed: {e}");
+        })?;
         for row in results.iter().rev() {
             if let Some(built) = build(row, input, scale, degraded) {
                 return Ok(Some(built));
             }
         }
+        // Too few sales is a null median. No row naming the column is another shape.
+        if let Some(last) = results.last()
+            && let Some(series) = series_for(input, last)
+        {
+            let column = format!("pxm2_median_{series}");
+            if !results.iter().any(|row| row.contains_key(&column)) {
+                return Err(answer::unexpected(
+                    PROVIDER_NAME,
+                    &format!("results[]: missing field `{column}`"),
+                ));
+            }
+        }
         Ok(None)
     }
 
-    async fn fetch(&self, scale: &str, code: &str) -> Result<Value, ProviderError> {
+    async fn fetch(&self, scale: &str, code: &str) -> Result<Indicators, AnswerError> {
         let url = format!(
             "{}/indicateurs/dv3f/prix/annuel/?echelle={}&code={}",
             self.base_url,
@@ -186,29 +197,13 @@ impl CeremaDv3f {
             .timeout(TIMEOUT)
             .send()
             .await
-            .map_err(|e| {
-                let msg = transport_message(&e);
-                tracing::warn!("Cerema DV3F unreachable for {scale} ({msg})");
-                ProviderError(format!("Cerema DV3F {scale} failed: {msg}"))
-            })?;
-        if !response.status().is_success() {
-            let status = response.status().as_u16();
-            tracing::warn!("Cerema DV3F {scale} failed: HTTP {status}");
-            return Err(ProviderError(format!(
-                "Cerema DV3F {scale} failed: HTTP {status}"
-            )));
-        }
-        read_capped_json(response, MAX_RESPONSE_BYTES)
-            .await
-            .ok_or_else(|| {
-                tracing::warn!("Cerema DV3F {scale} returned unreadable JSON");
-                ProviderError(format!("Cerema DV3F {scale} unreadable JSON"))
-            })
+            .map_err(|e| AnswerError::Network(transport_message(&e)))?;
+        answer::read(PROVIDER_NAME, response, MAX_RESPONSE_BYTES).await
     }
 }
 
 fn build(
-    row: &Value,
+    row: &Map<String, Value>,
     input: &ValuationInput,
     scale: &str,
     degraded: bool,
@@ -233,7 +228,7 @@ fn build(
     })
 }
 
-fn series_for(input: &ValuationInput, row: &Value) -> Option<String> {
+fn series_for(input: &ValuationInput, row: &Map<String, Value>) -> Option<String> {
     match input.kind? {
         PropertyKind::House => Some("cod111".to_owned()),
         PropertyKind::Apartment => {
@@ -270,17 +265,17 @@ fn scale2(value: Decimal) -> Decimal {
     set_scale(value, 2, HALF_UP)
 }
 
-fn decimal(row: &Value, field: &str) -> Option<Decimal> {
+fn decimal(row: &Map<String, Value>, field: &str) -> Option<Decimal> {
     row.get(field).and_then(json_decimal)
 }
 
-fn integer(row: &Value, field: &str) -> Option<i32> {
+fn integer(row: &Map<String, Value>, field: &str) -> Option<i32> {
     row.get(field)
         .and_then(json_i64)
         .and_then(|v| i32::try_from(v).ok())
 }
 
-fn short_value(row: &Value, field: &str) -> Option<i16> {
+fn short_value(row: &Map<String, Value>, field: &str) -> Option<i16> {
     let node = row.get(field)?;
     if let Some(s) = node.as_str() {
         return s.trim().parse().ok();
