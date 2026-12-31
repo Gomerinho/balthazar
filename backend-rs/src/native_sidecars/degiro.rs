@@ -624,6 +624,25 @@ fn check_named(rows: &[Map<String, Value>], field: &str) -> Result<(), NativeSid
     Ok(())
 }
 
+/// The rows as `name: value`. The rows of a changed format can still name every field and give none a
+/// value, which reads as an account that holds nothing.
+fn flatten(rows: &[Value]) -> Result<Vec<Map<String, Value>>, NativeSidecarError> {
+    let flat: Vec<_> = rows.iter().map(value_pairs_to_dict).collect();
+    if !flat.is_empty() && flat.iter().flat_map(Map::values).all(Value::is_null) {
+        return Err(format_changed("no row gives a value to any field"));
+    }
+    Ok(flat)
+}
+
+/// Like [`check_named`], for a field without which no row says what it is about.
+fn check_readable(rows: &[Map<String, Value>], field: &str) -> Result<(), NativeSidecarError> {
+    check_named(rows, field)?;
+    if !rows.is_empty() && rows.iter().all(|r| sanitize_string(r.get(field)).is_none()) {
+        return Err(format_changed(&format!("`{field}` is empty in every row")));
+    }
+    Ok(())
+}
+
 /// An ISO 4217 code (three letters) or GBp/GBX pence. Anything else (DEGIRO also reports
 /// internal pockets such as `FLATEX_EUR`) is not a currency and gets no FX lookup.
 fn sanitize_currency(value: Option<&Value>) -> Option<String> {
@@ -669,8 +688,8 @@ pub fn parse_cash_balances(
     cash_funds_rows: &[Value],
 ) -> Result<Vec<CashBalanceOutput>, NativeSidecarError> {
     let mut totals: BTreeMap<String, Decimal> = BTreeMap::new();
-    let rows: Vec<_> = cash_funds_rows.iter().map(value_pairs_to_dict).collect();
-    check_named(&rows, "currencyCode")?;
+    let rows = flatten(cash_funds_rows)?;
+    check_readable(&rows, "currencyCode")?;
     check_named(&rows, "value")?;
     for flat in &rows {
         let Some(currency) = sanitize_currency(flat.get("currencyCode")) else {
@@ -712,17 +731,15 @@ fn product_id_string(val: &Value) -> Option<String> {
 pub fn parse_raw_positions(
     portfolio_rows: &[Value],
 ) -> Result<Vec<RawPosition>, NativeSidecarError> {
-    let mut rows = Vec::with_capacity(portfolio_rows.len());
-    for row in portfolio_rows {
-        let mut flat = value_pairs_to_dict(row);
+    let mut rows = flatten(portfolio_rows)?;
+    for (flat, row) in rows.iter_mut().zip(portfolio_rows) {
         if flat.get("id").is_none_or(|v| v.is_null() || v == "")
             && let Some(id) = row.get("id")
         {
             flat.insert("id".to_owned(), id.clone());
         }
-        rows.push(flat);
     }
-    check_named(&rows, "id")?;
+    check_readable(&rows, "id")?;
     rows.retain(|row| is_real_product_id(row.get("id")));
     check_named(&rows, "size")?;
     let mut positions = Vec::new();

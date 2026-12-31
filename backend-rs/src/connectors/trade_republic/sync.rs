@@ -550,7 +550,12 @@ pub async fn upsert_account(
         let unread = data.account_type == AccountType::Pea && data.cash_eur.is_none();
         account.cash_balance.filter(|_| unread && tickers.is_some())
     });
-    let balance = kept_cash.map_or(data.balance_eur, |cash| data.balance_eur + cash);
+    let kept_values = match (&existing, tickers) {
+        (Some(account), Some(tickers)) => kept_values(conn, account.id, data, tickers).await?,
+        _ => HashMap::new(),
+    };
+    let balance = kept_cash.map_or(data.balance_eur, |cash| data.balance_eur + cash)
+        + kept_values.values().sum::<Decimal>();
     let account = match existing {
         Some(account) if accounts::kept_by_hand(&account, PROVIDER) => return Ok(None),
         Some(mut account) => {
@@ -586,7 +591,7 @@ pub async fn upsert_account(
     // The snapshot comes after the holdings are replaced: its invested amount is read from them.
     if let Some(tickers) = tickers {
         holdings::delete_by_account(&mut *conn, account.id).await?;
-        write_holdings(conn, &account, data, tickers, now).await?;
+        write_holdings(conn, &account, data, tickers, &kept_values, now).await?;
     }
     let ctx = SnapshotContext {
         prices: &*state.ledger.prices,
@@ -597,12 +602,50 @@ pub async fn upsert_account(
     Ok(Some(account))
 }
 
+/// By ISIN, what the positions that came with neither a price nor a buy-in are worth at the value per
+/// share stored by the last sync: the total would otherwise lose them. Stored again with the line, so
+/// that the next sync finds it too; the line's price stays empty.
+async fn kept_values(
+    conn: &mut DbHandle<'_>,
+    account_id: i64,
+    data: &TrAccountData,
+    tickers: &HashMap<String, TickerResult>,
+) -> AppResult<HashMap<String, Decimal>> {
+    let mut kept = HashMap::new();
+    if data
+        .positions
+        .iter()
+        .all(|p| provider_value_eur(p).is_some())
+    {
+        return Ok(kept);
+    }
+    let stored = holdings::find_by_account(&mut *conn, account_id).await?;
+    for position in &data.positions {
+        if provider_value_eur(position).is_some() {
+            continue;
+        }
+        let ticker = tickers
+            .get(&position.isin)
+            .map_or(position.isin.as_str(), |resolved| resolved.ticker.as_str());
+        let per_share = stored
+            .iter()
+            .find(|line| line.ticker == ticker)
+            .and_then(|line| line.provider_value_eur?.checked_div(line.quantity));
+        if let Some(per_share) = per_share {
+            let value = set_scale(per_share * position.quantity, 2, HALF_UP);
+            kept.insert(position.isin.clone(), value);
+        }
+    }
+    Ok(kept)
+}
+
 /// The positions merged by ticker (VWAP), each with the broker's value at cents per position.
 async fn write_holdings(
     conn: &mut DbHandle<'_>,
     account: &Account,
     data: &TrAccountData,
     tickers: &HashMap<String, TickerResult>,
+    kept_values: &HashMap<String, Decimal>,
     now: DateTime<Utc>,
 ) -> AppResult<()> {
     if data.positions.is_empty() {
@@ -626,7 +669,7 @@ async fn write_holdings(
         {
             isin_by_ticker.entry(ticker.clone()).or_insert(isin);
         }
-        match provider_value_eur(position) {
+        match provider_value_eur(position).or_else(|| kept_values.get(&position.isin).copied()) {
             Some(value) => *provider_values.entry(ticker.clone()).or_default() += value,
             None => incomplete.push(ticker.clone()),
         }

@@ -677,6 +677,8 @@ struct Exchange<'a> {
     /// The global availableCash subscription answered (with data or an error frame).
     cash_answered: bool,
     received_scoped_cash_subs: HashSet<i64>,
+    /// Cash pockets TR refuses with FORBIDDEN, closed like `forbidden_portfolio_subs`.
+    forbidden_scoped_cash_subs: HashSet<i64>,
     auth_expired: bool,
     expected_tickers: i64,
     answered_ticker_subs: HashSet<i64>,
@@ -731,6 +733,7 @@ impl<'a> Exchange<'a> {
             forbidden_portfolio_subs: HashSet::new(),
             cash_answered: false,
             received_scoped_cash_subs: HashSet::new(),
+            forbidden_scoped_cash_subs: HashSet::new(),
             auth_expired: false,
             expected_tickers: -1,
             answered_ticker_subs: HashSet::new(),
@@ -776,8 +779,12 @@ impl<'a> Exchange<'a> {
         } else if let Some((index, _)) = self.scoped_cash_subs.get(&ws_id) {
             self.received_scoped_cash_subs.insert(ws_id);
             if extract_ws_type(text) == "E" {
+                let closed = is_forbidden_error(payload);
+                if closed {
+                    self.forbidden_scoped_cash_subs.insert(ws_id);
+                }
                 tracing::warn!(
-                    "TR availableCash [{}] answered with an error frame -- ignoring this cash pocket",
+                    "TR availableCash [{}] answered with an error frame (closed pocket: {closed})",
                     self.sec_accounts[*index].name
                 );
             } else {
@@ -1004,8 +1011,9 @@ impl<'a> Exchange<'a> {
         }
     }
 
-    /// None when the account has no cash pocket, when any pocket timed out, or when every pocket
-    /// answered with an error frame (so the sync keeps the last known cash balance).
+    /// None when the account has no cash pocket, or when one of them is unknown: it timed out, answered
+    /// with an error frame, or cannot be read. The sync then keeps the last known cash balance. A pocket
+    /// TR closed (FORBIDDEN) holds nothing, next to one that answered.
     fn pea_cash_for(&self, index: usize) -> Option<Decimal> {
         let subs: Vec<(i64, &str)> = self
             .scoped_cash_subs
@@ -1024,19 +1032,22 @@ impl<'a> Exchange<'a> {
         let mut any_ok = false;
         let mut total = Decimal::ZERO;
         for (ws_id, cash_no) in subs {
-            if let Some(payload) = self.scoped_cash_json.get(&ws_id) {
-                let cash = match answers::cash(payload, Some(cash_no)) {
-                    Ok(cash) => cash,
-                    Err(what) => {
-                        tracing::warn!(
-                            "TR availableCash of a PEA could not be read ({what}) -- keeping the previous cash balance"
-                        );
-                        return None;
-                    }
-                };
-                any_ok = true;
-                total += cash;
+            let Some(payload) = self.scoped_cash_json.get(&ws_id) else {
+                if self.forbidden_scoped_cash_subs.contains(&ws_id) {
+                    continue;
+                }
+                return None;
+            };
+            match answers::cash(payload, Some(cash_no)) {
+                Ok(cash) => total += cash?,
+                Err(what) => {
+                    tracing::warn!(
+                        "TR availableCash of a PEA could not be read ({what}) -- keeping the previous cash balance"
+                    );
+                    return None;
+                }
             }
+            any_ok = true;
         }
         any_ok.then_some(total)
     }
@@ -1147,6 +1158,7 @@ fn build_accounts(exchange: &Exchange<'_>) -> JobResult<TrPortfolio> {
         changed("Trade Republic sent a figure that cannot be read").into()
     };
     let mut format_changed = exchange.format_changed;
+    let mut cash_kept = false;
     let mut accounts = Vec::new();
     let mut has_default = false;
     let mut default_errored = false;
@@ -1255,7 +1267,7 @@ fn build_accounts(exchange: &Exchange<'_>) -> JobResult<TrPortfolio> {
         && accounts.iter().all(|a| a.external_id != EXTERNAL_ID_CASH)
     {
         match answers::cash(cash, None) {
-            Ok(value) => accounts.push(TrAccountData {
+            Ok(Some(value)) => accounts.push(TrAccountData {
                 external_id: EXTERNAL_ID_CASH.to_owned(),
                 name: "TR Cash".to_owned(),
                 account_type: AccountType::Checking,
@@ -1263,6 +1275,7 @@ fn build_accounts(exchange: &Exchange<'_>) -> JobResult<TrPortfolio> {
                 positions: Vec::new(),
                 cash_eur: None,
             }),
+            Ok(None) => cash_kept = true,
             Err(what) => {
                 format_changed = true;
                 tracing::warn!(
@@ -1274,7 +1287,7 @@ fn build_accounts(exchange: &Exchange<'_>) -> JobResult<TrPortfolio> {
     if accounts.is_empty() && format_changed {
         return Err(changed("Trade Republic answered in a format that cannot be read").into());
     }
-    if accounts.is_empty() {
+    if accounts.is_empty() && !cash_kept {
         return Err(SyncError::uncoded(
             "No portfolio data received from Trade Republic. Please try again later.",
         )

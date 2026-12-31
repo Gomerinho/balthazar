@@ -5,7 +5,7 @@ use std::str::FromStr;
 
 use rust_decimal::Decimal;
 use serde::{Deserialize, Deserializer};
-use serde_json::Value;
+use serde_json::{Map, Value};
 
 /// An amount, a price or a number of shares: a number, its text, or either under `value`.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
@@ -79,42 +79,45 @@ fn account_number<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<S
 }
 
 /// The cash of an `availableCash` answer: zero when it lists none, `Err` (what is wrong with it)
-/// when a figure is missing or cannot be read. The caller then leaves the stored balance as it is.
+/// when a figure is missing or cannot be read, `Ok(None)` when it was read and does not say how much
+/// cash there is. The caller leaves the stored balance as it is for both.
 ///
 /// With `account_number`, only that pocket is read when the answer numbers them, so an unscoped
 /// answer can never leak another account's balance or count it twice.
-pub fn cash(json: &str, account_number: Option<&str>) -> Result<Decimal, &'static str> {
+pub fn cash(json: &str, account_number: Option<&str>) -> Result<Option<Decimal>, &'static str> {
     let root: Value = serde_json::from_str(json).map_err(|_| "not JSON")?;
     let pockets = match root.get("availableCash").unwrap_or(&root) {
         Value::Array(items) => items.iter().map(pocket).collect::<Result<Vec<_>, _>>()?,
         target @ Value::Object(_) => vec![pocket(target)?],
         _ => return Err("no list of pockets"),
     };
+    if pockets.is_empty() {
+        return Ok(Some(Decimal::ZERO));
+    }
     let numbered = pockets.iter().any(|p| p.account_number.is_some());
     let wanted = account_number.filter(|_| numbered);
-    let mut read = pockets
+    let figures = pockets
         .iter()
         .filter(|p| wanted.is_none() || p.account_number.as_deref() == wanted)
-        .peekable();
-    if read.peek().is_none() {
-        if !pockets.is_empty() {
-            tracing::warn!("TR availableCash: no pocket has the `accountNumber` asked for");
-        }
-        return Ok(Decimal::ZERO);
+        .map(|pocket| {
+            let figure = match pocket.value {
+                Figure::Absent => pocket.amount,
+                value => value,
+            };
+            figure.optional("unreadable `amount`")?.ok_or("no `amount`")
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    // An overdraft, when there is only one figure to choose from.
+    if let [only] = figures[..] {
+        return Ok(Some(only));
     }
-    for pocket in read {
-        let figure = match pocket.value {
-            Figure::Absent => pocket.amount,
-            value => value,
-        };
-        let value = figure
-            .optional("unreadable `amount`")?
-            .ok_or("no `amount`")?;
-        if value >= Decimal::ZERO {
-            return Ok(value);
-        }
+    let cash = figures.into_iter().find(|value| *value >= Decimal::ZERO);
+    if cash.is_none() {
+        tracing::warn!(
+            "TR availableCash: only negative pockets, or none with the number asked for"
+        );
     }
-    Err("only negative pockets")
+    Ok(cash)
 }
 
 fn pocket(node: &Value) -> Result<Pocket, &'static str> {
@@ -129,7 +132,7 @@ fn pocket(node: &Value) -> Result<Pocket, &'static str> {
 
 #[derive(Deserialize)]
 struct Portfolio {
-    categories: Option<Vec<Category>>,
+    categories: Option<Vec<Map<String, Value>>>,
     positions: Option<Vec<PositionAnswer>>,
 }
 
@@ -137,7 +140,8 @@ struct Portfolio {
 #[serde(rename_all = "camelCase")]
 struct Category {
     category_type: Option<String>,
-    positions: Option<Vec<PositionAnswer>>,
+    #[serde(default)]
+    positions: Vec<PositionAnswer>,
 }
 
 #[derive(Deserialize)]
@@ -181,17 +185,23 @@ pub fn positions(json: &str) -> Result<Vec<Position>, &'static str> {
         add_positions(&mut found, "", list)?;
         return Ok(found);
     };
-    // One category may leave its list out when empty; all of them is another name for the list.
-    if !categories.is_empty() && categories.iter().all(|c| c.positions.is_none()) {
+    // One category may leave its list out when empty; all of them is another name for the list, and so
+    // is a list under another name.
+    let unlisted = |c: &Map<String, Value>| c.get("positions").is_none_or(Value::is_null);
+    if !categories.is_empty() && categories.iter().all(unlisted) {
         return Err("no `positions` in any category");
     }
-    for category in categories {
-        let category_type = category.category_type.unwrap_or_default();
-        if let Some(list) = category.positions {
-            add_positions(&mut found, &category_type, list)?;
-        } else {
+    for fields in categories {
+        if unlisted(&fields) {
+            if fields.values().any(Value::is_array) {
+                return Err("a category with another list than `positions`");
+            }
             tracing::warn!("TR compactPortfolioByType: a category without `positions`");
+            continue;
         }
+        let category: Category = serde_json::from_value(fields.into()).map_err(|_| SHAPE)?;
+        let category_type = category.category_type.unwrap_or_default();
+        add_positions(&mut found, &category_type, category.positions)?;
     }
     Ok(found)
 }
