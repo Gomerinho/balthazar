@@ -52,6 +52,8 @@ pub async fn run(state: &AppState) -> anyhow::Result<()> {
         tracing::warn!("ADMIN RECOVERY ACTIVATED");
         tracing::warn!("Username : {}", log_safe(&username));
         tracing::warn!("Valid    : {TOKEN_TTL_HOURS} hour");
+        // allowed(private-log): the way back in for an admin without a password, who reads it here.
+        // It lasts TOKEN_TTL_HOURS, and only with ADMIN_RECOVERY_ENABLED.
         tracing::warn!("URL      : {base}/activate/{token}");
         tracing::warn!("");
         tracing::warn!("After resetting the password, set ADMIN_RECOVERY_ENABLED=false");

@@ -86,12 +86,20 @@ fn integration_key(name: &str) -> String {
     format!("integration.{name}.enabled")
 }
 
-pub async fn enable_integration(state: &AppState, key: &str) -> AppResult<()> {
-    if !INTEGRATIONS.contains(&key) {
-        return Err(AppError::BadRequest(format!("Unknown integration: {key}")));
+pub async fn enable_integration(state: &AppState, integration: &str) -> AppResult<()> {
+    if !INTEGRATIONS.contains(&integration) {
+        return Err(AppError::BadRequest(format!(
+            "Unknown integration: {integration}"
+        )));
     }
-    settings::upsert(&state.db, &integration_key(key), "true", state.clock.now()).await?;
-    tracing::info!("setup.integration.enabled key={key}");
+    settings::upsert(
+        &state.db,
+        &integration_key(integration),
+        "true",
+        state.clock.now(),
+    )
+    .await?;
+    tracing::info!("setup.integration.enabled key={integration}");
     Ok(())
 }
 
