@@ -127,11 +127,11 @@ function TargetsForm({
   // Single suggestion source: transaction-derived estimate first; recurring series only as a
   // fallback once the estimate query has settled without a figure.
   const suggestion: ExpenseSuggestion | null =
-    estimatedExpenses !== null
+    estimate.data && estimatedExpenses !== null
       ? {
           source: 'estimate',
           amount: estimatedExpenses,
-          monthsObserved: estimate.data?.monthsObserved ?? 0,
+          monthsObserved: estimate.data.monthsObserved,
         }
       : !estimatePending && recurringExpenses !== null
         ? { source: 'recurring', amount: recurringExpenses }
@@ -160,11 +160,13 @@ function TargetsForm({
   const parsedMonths = parseMonths(months)
 
   const parsedShares = TARGET_TIERS.map((tier) => parseShare(shares[tier]))
-  const sharesValid = parsedShares.every((share) => share !== null)
-  const sum = parsedShares.reduce<number>((acc, share) => acc + (share ?? 0), 0)
+  // No total while a share cannot be read: the others would pass for the whole.
+  const sum = parsedShares.reduce<number | null>(
+    (acc, share) => (acc === null || share === null ? null : acc + share),
+    0,
+  )
   // Under half a hundredth from 100 is 100: "33,33 + 33,33 + 33,34" must not read as a gap.
-  const gap = Math.round((100 - sum) * 100) / 100
-  const balanced = sharesValid && gap === 0
+  const gap = sum === null ? null : Math.round((100 - sum) * 100) / 100
 
   const matchesSuggestion =
     suggestion !== null &&
@@ -176,7 +178,7 @@ function TargetsForm({
   function submit() {
     // Save stays pressable: every field already says under it what is wrong, and the total
     // what is missing, so a press that cannot save does nothing more.
-    if (parsedMonths === null || !balanced || !expensesValid) return
+    if (parsedMonths === null || gap !== 0 || !expensesValid) return
     const [realEstatePct, equityPct, cryptoPct, alternativePct] = parsedShares
     if (realEstatePct == null || equityPct == null || cryptoPct == null || alternativePct == null)
       return
@@ -305,7 +307,7 @@ function TargetsForm({
         </div>
         {/* Read out as it changes, politely: the member is still typing. Only a total over 100
             is an overrun, the one case the destructive colour is for. */}
-        {sharesValid && (
+        {gap !== null && (
           <Text
             role="status"
             color={gap < 0 ? 'inherit' : gap > 0 ? 'primary' : 'secondary'}

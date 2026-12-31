@@ -19,7 +19,7 @@ import { EarlierPrices } from '@/components/shared/PriceFreshnessDot'
 import { useMoney } from '@/hooks/use-money'
 import { parseAmount } from '@/lib/utils'
 import { AllocationPicker } from './AllocationPicker'
-import { allocatedTotal, hasIncompleteAllocations } from './plan-math'
+import { allocatedTotal, draftAmount, hasIncompleteAllocations } from './plan-math'
 import type { GoalFormState } from './goal-form-state'
 import type { Account, GoalType } from '@/types/api'
 
@@ -85,7 +85,7 @@ export function GoalForm({
   const set = <K extends keyof GoalFormState>(key: K, value: GoalFormState[K]) =>
     setForm((current) => ({ ...current, [key]: value }))
 
-  const monthlyAmount = positiveAmount(form.monthlyAmount) ?? 0
+  const monthlyAmount = Math.max(0, draftAmount(form.monthlyAmount))
   const overAllocated = recurring && allocatedTotal(form.allocations) - monthlyAmount > 0.005
   const incompleteAllocations = recurring && hasIncompleteAllocations(form.allocations)
   const endDateHasPassed =

@@ -110,7 +110,8 @@ export const setupApi = {
   importArchive: (
     file: File,
     passphrase: string,
-    onUploadProgress?: (fraction: number) => void,
+    /** Null while the browser cannot tell the size to send. */
+    onUploadProgress?: (fraction: number | null) => void,
     signal?: AbortSignal,
   ) => {
     const form = new FormData()
@@ -121,7 +122,7 @@ export const setupApi = {
         signal,
         // Let the browser write the multipart boundary.
         headers: { 'Content-Type': undefined },
-        onUploadProgress: (event) => onUploadProgress?.(event.progress ?? 0),
+        onUploadProgress: (event) => onUploadProgress?.(event.progress ?? null),
       })
       .then((r) => r.data)
   },

@@ -78,7 +78,7 @@ function rowsOf(projection: Projection, customRate: number | null): Row[] {
       reference: point.valueEur,
       range: [Math.min(...values), Math.max(...values)],
       contributed: point.contributedEur,
-      ...(custom ? { custom: custom[i]?.valueEur ?? 0 } : {}),
+      custom: custom?.[i]?.valueEur,
     }
   })
 }
@@ -198,7 +198,9 @@ export function ProjectionSection() {
 
   const yAxis = useMemo(
     () =>
-      projectionMoneyAxis(Math.max(0, ...rows.flatMap((row) => [row.range[1], row.custom ?? 0]))),
+      projectionMoneyAxis(
+        Math.max(0, ...rows.flatMap((row) => [row.range[1], row.custom ?? row.range[1]])),
+      ),
     [rows],
   )
   // Its own gradient id: the range's wash takes the theme's opacity through a stop, which an

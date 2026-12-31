@@ -100,9 +100,11 @@ function FlowSankeyNode(props: {
           fontSize={LABEL_SIZE}
         >
           <tspan className="fill-muted-foreground">{truncate(label)}</tspan>
-          <tspan dx={6} className="fill-foreground font-medium tabular-nums">
-            {money.amount(payload.value ?? 0)}
-          </tspan>
+          {payload.value != null && (
+            <tspan dx={6} className="fill-foreground font-medium tabular-nums">
+              {money.amount(payload.value)}
+            </tspan>
+          )}
         </text>
       )}
     </Layer>
@@ -183,7 +185,7 @@ function FlowTooltip(props: {
   const datum = payload[0]?.payload?.payload
   if (!datum) return null
 
-  const value = datum.value ?? 0
+  const value = datum.value == null ? '–' : money.amount(datum.value)
 
   // A link datum carries source/target; a node datum carries a `type`.
   if ('source' in datum) {
@@ -197,7 +199,7 @@ function FlowTooltip(props: {
         <p className="text-muted-foreground">{flowNodeLabel(source, t, labelContext)}</p>
         <p className="flex items-baseline justify-between gap-3">
           <span className="font-medium">{flowNodeLabel(target, t, labelContext)}</span>
-          <span className="font-medium tabular-nums">{money.amount(value)}</span>
+          <span className="font-medium tabular-nums">{value}</span>
         </p>
         {showBalanceHint && (
           <p className="mt-1 text-muted-foreground">{t('budget.flow.node.addedToBalanceHint')}</p>
@@ -210,7 +212,7 @@ function FlowTooltip(props: {
     <div className={TOOLTIP_FRAME}>
       <p className="flex items-baseline justify-between gap-3">
         <span className="font-medium">{flowNodeLabel(datum, t, labelContext)}</span>
-        <span className="font-medium tabular-nums">{money.amount(value)}</span>
+        <span className="font-medium tabular-nums">{value}</span>
       </p>
       {datum.type === 'UNSPENT' && labelContext?.unspentFromTransfers && (
         <p className="mt-1 text-muted-foreground">{t('budget.flow.node.addedToBalanceHint')}</p>

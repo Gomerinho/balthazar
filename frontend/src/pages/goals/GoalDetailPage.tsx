@@ -57,12 +57,12 @@ function goalPoints(
   if (now === today) points.push(today)
   const deadlineMs = goal.deadline ? toDate(goal.deadline).getTime() : null
   if (deadlineMs == null || deadlineMs <= todayMs) return points
-  if (forecast && goal.avgMonthlyContribution != null) {
+  if (forecast && goal.avgMonthlyContribution != null && now.total != null) {
     now.forecast = now.total
     points.push({
       t: deadlineMs,
       total: null,
-      forecast: (now.total ?? 0) + goal.avgMonthlyContribution * Math.max(goal.monthsLeft, 0),
+      forecast: now.total + goal.avgMonthlyContribution * Math.max(goal.monthsLeft, 0),
     })
   } else {
     points.push({ t: deadlineMs, total: null })
@@ -233,7 +233,7 @@ export function GoalDetailPage({ initialSection = 'overview' }: { initialSection
   const outlookText =
     outlook?.kind === 'reaches'
       ? t('goals.detail.outlookReaches', {
-          target: whole(goal.targetAmount ?? 0),
+          target: whole(outlook.target),
           month: month(outlook.month),
         })
       : outlook?.kind === 'short'
