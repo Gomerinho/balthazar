@@ -15,7 +15,7 @@ use crate::db::archive::{self, ArchiveError, ExportSource, ImportTarget};
 use crate::env::Env;
 
 /// Runs `migrate`, `verify`, `export-archive <out>`, or `import-archive <in> [--replace]` against
-/// the same database the server reads (`DATABASE_URL` or `SPRING_DATASOURCE_URL`); returns the
+/// the same database the server reads (`DATABASE_URL`); returns the
 /// exit code.
 pub async fn run_with_args(command: &str, args: &[String], env: &Env) -> i32 {
     if !matches!(
@@ -45,7 +45,7 @@ pub async fn run_with_args(command: &str, args: &[String], env: &Env) -> i32 {
             return 1;
         }
     }
-    let database = match resolve_database(env) {
+    let database = match DatabaseConfig::from_env(env) {
         Ok(database) => database,
         Err(message) => {
             eprintln!("Database command failed; database state was not accepted.");
@@ -73,14 +73,6 @@ pub async fn run_with_args(command: &str, args: &[String], env: &Env) -> i32 {
             1
         }
     }
-}
-
-fn resolve_database(env: &Env) -> Result<DatabaseConfig, String> {
-    let var = |key: &str| env.get(key).map(str::trim).filter(|v| !v.is_empty());
-    let Some(raw_url) = var("DATABASE_URL").or_else(|| var("SPRING_DATASOURCE_URL")) else {
-        return Err("DATABASE_URL or SPRING_DATASOURCE_URL is required.".to_owned());
-    };
-    DatabaseConfig::parse(raw_url).map_err(|e| e.to_string())
 }
 
 async fn apply_sqlite(command: &str, target: &DatabaseConfig) -> Result<(), Vec<String>> {

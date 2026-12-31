@@ -26,13 +26,13 @@
 #   • Local name — the default `picsou.localhost`, anything under .local /
 #     .internal / .home.arpa, or a bare LAN IP → Caddy's built-in CA issues
 #     the certificate locally. No domain and no internet access required,
-#     but each browser must trust the root once (README explains how).
+#     but each browser must trust the root once (docs/deployment.md explains how).
 #
 # Deliberately absent: Strict-Transport-Security. With a locally-issued
 # certificate an HSTS entry is a one-way trap — the browser stops offering
 # the "proceed anyway" bypass and locks the user out with no in-app
 # recovery. HSTS is opt-in via HSTS_ENABLED once the cert is publicly
-# trusted; see SecurityConfig.
+# trusted; see docker/.env.example.
 # ─────────────────────────────────────────────────────────────────────────
 
 {$PICSOU_DOMAIN:picsou.localhost} {

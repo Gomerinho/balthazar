@@ -36,7 +36,7 @@ FETCH_RETRY_SECONDS = 3.0
 # would keep the attempt live for good and, with MAX_LIVE_ATTEMPTS = 1, refuse every login until a restart.
 COMPLETE_TIMEOUT_SECONDS = 900
 SWEEP_SECONDS = 30
-# One at a time: an Xvnc plus a Firefox is about 500 MB and the containers are limited to 1g (Compose) / 1Gi (Helm).
+# One at a time: an Xvnc plus a Firefox is about 500 MB and docker/docker-compose.yml limits the container to 1g.
 MAX_LIVE_ATTEMPTS = 1
 
 WAITING_LOGIN, FETCHING, DONE, FAILED, CANCELLED = "WAITING_LOGIN", "FETCHING", "DONE", "FAILED", "CANCELLED"

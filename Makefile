@@ -19,7 +19,7 @@ dev-backend: warm
 	@mkdir -p $(DATA)/secrets
 	cd backend-rs && cargo build --target-dir target
 	@backend-rs/scripts/target-cache save > /dev/null 2>&1 & \
-	  cd backend-rs && SPRING_PROFILES_ACTIVE=dev \
+	  cd backend-rs && PICSOU_PROFILE=dev \
 	  DATABASE_URL="$${DATABASE_URL:-sqlite://$(DATA)/picsou.db}" \
 	  PICSOU_SECRETS_DIR="$${PICSOU_SECRETS_DIR:-$(DATA)/secrets}" exec target/debug/picsou
 
