@@ -1,0 +1,97 @@
+{
+  "today": "2026-03-15",
+  "synthesis": {
+    "items": [
+      {
+        "identification": {
+          "contractPfmId": 200001,
+          "contractId": {"id": "000200001", "entityCode": "10207"}
+        },
+        "identity": {
+          "productFamilyPFM": {"code": "1"},
+          "subProductFamilyPFM": {"code": "01"},
+          "productLabel": "COMPTE CHEQUE",
+          "contractLabel": "Compte BP Exemple",
+          "balance": {"value": 1320.0, "currencyCode": "EUR"},
+          "augmentedCards": [
+            {
+              "cardStatusType": {"code": "100"},
+              "cardPfmId": 910001,
+              "cardProductLabel": "Visa Classic BP",
+              "cardCreditIndicator": false,
+              "defferedDebitIndicator": false
+            }
+          ]
+        }
+      },
+      {
+        "identification": {
+          "contractPfmId": 200002,
+          "contractId": {"id": "000200002", "entityCode": "10207"}
+        },
+        "identity": {
+          "productFamilyPFM": {"code": "3"},
+          "subProductFamilyPFM": {"code": "01"},
+          "productLabel": "Livret Jeune",
+          "contractLabel": "Livret Jeune Exemple",
+          "balance": {"value": 1200.0, "currencyCode": "EUR"},
+          "augmentedCards": null
+        }
+      },
+      {
+        "identification": {
+          "contractPfmId": 200003,
+          "contractId": {"id": "000200003", "entityCode": "10207"}
+        },
+        "identity": {
+          "productFamilyPFM": {"code": "3"},
+          "subProductFamilyPFM": {"code": "27"},
+          "productLabel": "LEP",
+          "contractLabel": "LEP Exemple",
+          "balance": {"value": 4100.5, "currencyCode": "EUR"},
+          "augmentedCards": null
+        }
+      },
+      {
+        "identification": {
+          "contractPfmId": 200004,
+          "contractId": {"id": "000200004", "entityCode": "10207"}
+        },
+        "identity": {
+          "productFamilyPFM": {"code": "3"},
+          "subProductFamilyPFM": {"code": "02"},
+          "productLabel": "COMPTE SUR LIVRET",
+          "contractLabel": "CSL Exemple",
+          "balance": {"value": 750.0, "currencyCode": "EUR"},
+          "augmentedCards": null
+        }
+      }
+    ]
+  },
+  "transactions": {
+    "200001": [
+      {
+        "data": [
+          {
+            "id": 7001,
+            "accountId": 200001,
+            "date": "2026-03-11T00:00:00",
+            "dueDate": "2026-03-11",
+            "amount": -19.9,
+            "currency": "EUR",
+            "text": "EXAMPLE BOOKSHOP",
+            "parsedData": {
+              "clientIBAN": "FR0000000000000000000000000",
+              "transactionTypeCode": "CB",
+              "accountingDate": "2026-03-11"
+            }
+          }
+        ],
+        "meta": {}
+      }
+    ],
+    "200002": [{"data": [], "meta": {}}],
+    "200003": [{"data": [], "meta": {}}],
+    "200004": [{"data": [], "meta": {}}]
+  }
+}

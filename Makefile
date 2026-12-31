@@ -23,9 +23,10 @@ dev-backend: warm
 	  DATABASE_URL="$${DATABASE_URL:-sqlite://$(DATA)/picsou.db}" \
 	  PICSOU_SECRETS_DIR="$${PICSOU_SECRETS_DIR:-$(DATA)/secrets}" exec target/debug/picsou
 
-dev-data: warm ## fill the empty database of `make dev` with invented data: accounts, budget
+SCENARIO ?= basic
+dev-data: warm ## fill the empty database of `make dev` with invented data (SCENARIO=basic|edge)
 	cd backend-rs && cargo build --target-dir target
-	@backend-rs/scripts/dev-data
+	@backend-rs/scripts/dev-data --scenario "$(SCENARIO)"
 
 dev-frontend: | frontend/node_modules
 	cd frontend && $(BUN) run dev

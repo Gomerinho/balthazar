@@ -47,9 +47,9 @@ failed=0
 mapfile -t scripts < <(cd .. && git grep -lIE --untracked '^#!.*\b(ba)?sh$')
 (cd .. && "$bin/shellcheck" -S style "${scripts[@]}") || failed=1
 
-for dir in base *-auth; do
+for dir in base replay *-auth; do
   (cd "$dir" && "$bin/ty" check --no-progress --error-on-warning --output-format concise \
-    --python "../.venv/chromium" --python-version "$PYTHON" --extra-search-path ../base .) ||
+    --python "../.venv/chromium" --python-version "$PYTHON" --extra-search-path .. --extra-search-path ../base .) ||
     { echo "✗ services/$dir" >&2; failed=1; }
 done
 exit "$failed"

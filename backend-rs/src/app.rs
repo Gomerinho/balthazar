@@ -11,7 +11,7 @@ use tokio::net::TcpListener;
 use crate::auth::access_key::UsageThrottle;
 use crate::auth::jwt::Jwt;
 use crate::auth::password::TimingEqualizer;
-use crate::clock::{AppClock, Clock, SystemClock};
+use crate::clock::{AppClock, Clock, FixedClock, SystemClock};
 use crate::config::Config;
 use crate::crypto::CryptoEncryption;
 use crate::http::rate_limit::RateLimiter;
@@ -212,7 +212,14 @@ pub fn app(state: AppState) -> Router {
 /// an archive import asks for a restart ([`Exit::Restart`]: the caller loads its configuration
 /// again and calls `serve` again, which applies the staged import).
 pub async fn serve(config: Config, listener: TcpListener) -> anyhow::Result<Exit> {
-    serve_with_shutdown(config, listener, Arc::new(SystemClock), shutdown_signal()).await
+    let clock: Arc<dyn Clock> = match config.dev_now {
+        Some(now) => {
+            tracing::warn!("Using fixed dev clock (PICSOU_DEV_NOW={now})");
+            Arc::new(FixedClock::new(now))
+        }
+        None => Arc::new(SystemClock),
+    };
+    serve_with_shutdown(config, listener, clock, shutdown_signal()).await
 }
 
 pub async fn serve_with_shutdown(

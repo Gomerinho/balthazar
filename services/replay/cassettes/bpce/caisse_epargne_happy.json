@@ -1,0 +1,158 @@
+{
+  "today": "2026-03-15",
+  "synthesis": {
+    "items": [
+      {
+        "identification": {
+          "contractPfmId": 100001,
+          "contractId": {"id": "000100001", "entityCode": "11315"}
+        },
+        "identity": {
+          "productFamilyPFM": {"code": "1"},
+          "subProductFamilyPFM": {"code": "01"},
+          "productLabel": "COMPTE DE DEPOT",
+          "contractLabel": "Compte Courant Exemple",
+          "balance": {"value": 2450.75, "currencyCode": "EUR"},
+          "authorizedOverdraft": {"value": 500.0, "currencyCode": "EUR"},
+          "augmentedCards": [
+            {
+              "cardStatusType": {"code": "100"},
+              "cardPfmId": 900001,
+              "cardProductLabel": "Visa Premier Differee",
+              "cardCreditIndicator": false,
+              "defferedDebitIndicator": true
+            },
+            {
+              "cardStatusType": {"code": "XXX"},
+              "cardPfmId": 900002,
+              "cardProductLabel": "Ancienne Carte Inactive",
+              "cardCreditIndicator": false,
+              "defferedDebitIndicator": false
+            }
+          ]
+        }
+      },
+      {
+        "identification": {
+          "contractPfmId": 100002,
+          "contractId": {"id": "000100002", "entityCode": "11315"}
+        },
+        "identity": {
+          "productFamilyPFM": {"code": "3"},
+          "subProductFamilyPFM": {"code": "01"},
+          "productLabel": "LIVRET A",
+          "contractLabel": "Livret A Exemple",
+          "balance": {"value": 5000.0, "currencyCode": "EUR"},
+          "authorizedCeilingAmount": {"value": 22950.0, "currencyCode": "EUR"},
+          "remainingDepositCapacity": {"value": 17950.0, "currencyCode": "EUR"},
+          "fillingRatio": 21.8,
+          "augmentedCards": null
+        }
+      },
+      {
+        "identification": {
+          "contractPfmId": null,
+          "contractId": {"id": "000100003", "entityCode": "11315"}
+        },
+        "identity": {
+          "productFamilyPFM": {"code": "5"},
+          "subProductFamilyPFM": {"code": "01"},
+          "productLabel": "ASSURANCE HABITATION",
+          "contractLabel": "Contrat Assurance",
+          "balance": {"value": 0.0, "currencyCode": "EUR"},
+          "augmentedCards": []
+        }
+      },
+      {
+        "identification": {
+          "contractPfmId": null,
+          "contractId": {"id": "000100004", "entityCode": "11315"}
+        },
+        "identity": {
+          "productFamilyPFM": {"code": "1"},
+          "subProductFamilyPFM": {"code": "01"},
+          "productLabel": "COMPTE JOINT SANS PFM",
+          "contractLabel": "Compte Sans PFM",
+          "balance": {"value": 100.0, "currencyCode": "EUR"},
+          "augmentedCards": []
+        }
+      }
+    ]
+  },
+  "transactions": {
+    "100001": [
+      {
+        "data": [
+          {
+            "id": 5001,
+            "accountId": 100001,
+            "date": "2026-03-10T00:00:00",
+            "dueDate": "2026-03-10",
+            "amount": -42.5,
+            "currency": "EUR",
+            "text": "EXAMPLE GROCER",
+            "parsedData": {
+              "clientIBAN": "FR0000000000000000000000000",
+              "transactionTypeCode": "CB",
+              "accountingDate": "2026-03-10"
+            }
+          },
+          {
+            "id": 5002,
+            "accountId": 100001,
+            "date": "2026-03-01T00:00:00",
+            "dueDate": "2026-03-01",
+            "amount": 1800.0,
+            "currency": "EUR",
+            "text": "VIREMENT SALAIRE EXEMPLE",
+            "parsedData": {
+              "clientIBAN": "FR0000000000000000000000000",
+              "transactionTypeCode": "VIR",
+              "accountingDate": "2026-03-01"
+            }
+          }
+        ],
+        "meta": {}
+      }
+    ],
+    "900001": [
+      {
+        "data": [
+          {
+            "id": 6001,
+            "accountId": 900001,
+            "date": "2026-03-12T00:00:00",
+            "dueDate": "2026-03-31",
+            "amount": -85.2,
+            "currency": "EUR",
+            "text": "EXAMPLE BAKERY",
+            "parsedData": {
+              "transactionTypeCode": "CB",
+              "accountingDate": "2026-03-12"
+            }
+          },
+          {
+            "id": 6002,
+            "accountId": 900001,
+            "date": "2026-02-20T00:00:00",
+            "dueDate": "2026-02-28",
+            "amount": -30.0,
+            "currency": "EUR",
+            "text": "EXAMPLE COFFEE",
+            "parsedData": {
+              "transactionTypeCode": "CB",
+              "accountingDate": "2026-02-20"
+            }
+          }
+        ],
+        "meta": {}
+      }
+    ],
+    "100002": [
+      {
+        "data": [],
+        "meta": {}
+      }
+    ]
+  }
+}

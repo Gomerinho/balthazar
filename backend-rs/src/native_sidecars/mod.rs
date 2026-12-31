@@ -355,7 +355,9 @@ fn dev_loopback_http_host(raw: &str) -> Option<String> {
         .trim_start_matches('[')
         .trim_end_matches(']')
         .to_ascii_lowercase();
-    let is_loopback = matches!(normalized.as_str(), "localhost" | "::1" | "0:0:0:0:0:0:0:1")
-        || normalized.starts_with("127.");
+    let is_loopback = normalized == "localhost"
+        || normalized
+            .parse::<std::net::IpAddr>()
+            .is_ok_and(|ip| ip.is_loopback());
     is_loopback.then(|| host.to_owned())
 }

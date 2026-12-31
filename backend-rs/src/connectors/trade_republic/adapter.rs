@@ -4,7 +4,6 @@
 //! On 2026-06-21 Trade Republic removed `compactPortfolio`; `compactPortfolioByType` replaced it.
 
 use std::collections::{HashMap, HashSet};
-use std::str::FromStr;
 use std::time::Duration;
 
 use base64::Engine;
@@ -14,6 +13,7 @@ use rust_decimal::Decimal;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
+use super::answers::{self, Position, big_decimal};
 use super::ws;
 use crate::AppState;
 use crate::connectors::sidecar::error::{JobError, JobResult};
@@ -65,7 +65,8 @@ pub struct TrSession {
 pub struct TrPosition {
     pub isin: String,
     pub quantity: Decimal,
-    pub average_buy_in: Decimal,
+    /// None when TR sent no buy-in: unknown, not free.
+    pub average_buy_in: Option<Decimal>,
     /// None when TR sent no price.
     pub current_price: Option<Decimal>,
 }
@@ -250,17 +251,6 @@ fn elements(node: Option<&Value>) -> Vec<&Value> {
     }
 }
 
-/// new BigDecimal(text): plain or scientific notation, no surrounding whitespace.
-fn big_decimal(text: &str) -> Option<Decimal> {
-    if text.is_empty() || text.trim() != text {
-        return None;
-    }
-    Decimal::from_str_exact(text)
-        .or_else(|_| Decimal::from_str(text))
-        .or_else(|_| Decimal::from_scientific(text))
-        .ok()
-}
-
 fn is_blank(text: &str) -> bool {
     text.trim().is_empty()
 }
@@ -406,84 +396,6 @@ fn extract_ws_type(text: &str) -> &str {
     text.split(' ').nth(1).unwrap_or_default()
 }
 
-fn decimal_of(node: Option<&Value>) -> Result<Decimal, String> {
-    let text = match node {
-        None | Some(Value::Null) => return Ok(Decimal::ZERO),
-        Some(Value::Object(fields)) => as_text(fields.get("value"), "0"),
-        other => as_text(other, "0"),
-    };
-    if is_blank(&text) {
-        return Ok(Decimal::ZERO);
-    }
-    big_decimal(&text).ok_or_else(|| "NumberFormatException".to_owned())
-}
-
-fn extract_value(node: &Value) -> Result<Decimal, ()> {
-    let text = if let Some(value) = node.get("value") {
-        as_text(Some(value), "0")
-    } else if let Some(amount) = node.get("amount") {
-        as_text(Some(amount), "0")
-    } else if node.is_number() {
-        as_text(Some(node), "0")
-    } else {
-        return Ok(Decimal::ZERO);
-    };
-    big_decimal(&text).ok_or(())
-}
-
-/// The cash of an `availableCash` answer: zero when it lists none, `Err` when a figure in it cannot be
-/// read. The caller then leaves the stored balance as it is.
-fn parse_cash_value(json: &str) -> Result<Decimal, ()> {
-    if is_blank(json) {
-        return Ok(Decimal::ZERO);
-    }
-    let root: Value = serde_json::from_str(json).map_err(|_| ())?;
-    let target = root.get("availableCash").unwrap_or(&root);
-    first_cash(match target {
-        Value::Array(items) => items,
-        Value::Object(_) => std::slice::from_ref(target),
-        _ => &[],
-    })
-}
-
-/// The first figure that is not negative, or zero.
-fn first_cash<'a>(pockets: impl IntoIterator<Item = &'a Value>) -> Result<Decimal, ()> {
-    for pocket in pockets {
-        let value = extract_value(pocket)?;
-        if value >= Decimal::ZERO {
-            return Ok(value);
-        }
-    }
-    Ok(Decimal::ZERO)
-}
-
-/// Reads the balance of one scoped cash pocket. When TR answers with an array or object carrying
-/// `accountNumber` entries, only the matching pocket is read so an unscoped response can never
-/// leak another account's balance or double-count across multiple pockets.
-fn parse_scoped_cash_value(json: &str, account_number: &str) -> Result<Decimal, ()> {
-    if is_blank(json) {
-        return Ok(Decimal::ZERO);
-    }
-    let root: Value = serde_json::from_str(json).map_err(|_| ())?;
-    let target = root.get("availableCash").unwrap_or(&root);
-    let pockets = match target {
-        Value::Array(items) => items.as_slice(),
-        Value::Object(_) => std::slice::from_ref(target),
-        _ => &[],
-    };
-    let number = |pocket: &Value| {
-        as_text_or_none(pocket.get("accountNumber")).filter(|number| !is_blank(number))
-    };
-    if pockets.iter().all(|pocket| number(pocket).is_none()) {
-        return first_cash(pockets);
-    }
-    first_cash(
-        pockets
-            .iter()
-            .filter(|pocket| number(pocket).as_deref() == Some(account_number)),
-    )
-}
-
 struct Valued {
     total_eur: Decimal,
     positions: Vec<TrPosition>,
@@ -491,34 +403,43 @@ struct Valued {
 }
 
 fn value_portfolio(
-    positions_by_isin: &[(String, Value)],
+    held: &[Position],
     ticker_prices: &HashMap<String, Decimal>,
     cash_pocket: Option<Decimal>,
-) -> Result<Valued, String> {
+) -> Result<Valued, &'static str> {
     // allowed(invented-zero): most accounts have no pocket of their own; an unknown one keeps its
     // stored cash (`cash_eur` is None)
     let mut total = cash_pocket.unwrap_or(Decimal::ZERO);
     let mut positions = Vec::new();
     let mut priced = 0;
-    for (isin, position) in positions_by_isin {
-        let size = decimal_of(position.get("netSize"))?;
+    for position in held {
+        let isin = &position.isin;
+        let size = position.net_size.optional("netSize")?.ok_or("netSize")?;
         if size <= Decimal::ZERO {
             continue;
         }
-        let average_buy_in = decimal_of(position.get("averageBuyIn"))?;
+        let average_buy_in = position.average_buy_in.optional("averageBuyIn")?;
+        if average_buy_in.is_none() {
+            tracing::warn!("TR position {isin}: no `averageBuyIn`, its buy-in is left empty");
+        }
         let current_price = ticker_prices.get(isin).copied();
         match current_price {
             Some(price) if price > Decimal::ZERO => {
                 total += set_scale(price * size, 2, HALF_UP);
                 priced += 1;
             }
-            _ if average_buy_in > Decimal::ZERO => {
-                total += set_scale(average_buy_in * size, 2, HALF_UP);
-                tracing::warn!(
-                    "TR price unavailable for {isin}: counted at averageBuyIn in the account total, its current price left empty"
-                );
+            _ => {
+                if let Some(paid) = average_buy_in.filter(|paid| *paid > Decimal::ZERO) {
+                    total += set_scale(paid * size, 2, HALF_UP);
+                    tracing::warn!(
+                        "TR price unavailable for {isin}: counted at averageBuyIn in the account total, its current price left empty"
+                    );
+                } else {
+                    tracing::warn!(
+                        "TR position {isin}: neither a price nor a buy-in, it adds nothing to the account total"
+                    );
+                }
             }
-            _ => {}
         }
         positions.push(TrPosition {
             isin: isin.clone(),
@@ -615,6 +536,7 @@ fn add_sec_accounts_from_wrapper(
     node: Option<&Value>,
 ) {
     let Some(Value::Array(sec)) = node.and_then(|n| n.get("sec")) else {
+        tracing::warn!("TR session claims: no list `sec` under {wrapper}, no account read for it");
         return;
     };
     let account_type = account_type_for_wrapper(wrapper);
@@ -692,6 +614,7 @@ fn extract_sec_accounts(session_token: &str, claims: Option<&Value>) -> Vec<SecA
         .and_then(|a| a.get("acc"))
         .and_then(|a| a.get("owner"))
     else {
+        tracing::warn!("TR session claims: no `act.acc.owner`, no securities account read");
         return Vec::new();
     };
     let mut result = Vec::new();
@@ -730,10 +653,10 @@ struct Exchange<'a> {
     scoped_cash_json: HashMap<i64, String>,
     /// Positions keyed by `(sec_account_index, sec_acc_no)` so multiple sub-accounts consolidated
     /// under one wrapper do not overwrite each other.
-    positions_by_sec_acc: HashMap<(usize, String), Vec<(String, Value)>>,
+    positions_by_sec_acc: HashMap<(usize, String), Vec<Position>>,
     /// Native crypto positions per default sub-account, cleared on each fresh answer like
     /// `positions_by_sec_acc` so a coin sold since the last frame does not linger.
-    crypto_positions: HashMap<(usize, String), Vec<(String, Value)>>,
+    crypto_positions: HashMap<(usize, String), Vec<Position>>,
     ticker_prices: HashMap<String, Decimal>,
     bond_isins: HashSet<String>,
     unpriced_bond_isins: HashSet<String>,
@@ -747,11 +670,15 @@ struct Exchange<'a> {
     scoped_cash_subs: HashMap<i64, (usize, String)>,
     received_portfolio_subs: HashSet<i64>,
     errored_portfolio_subs: HashSet<i64>,
+    /// A portfolio answer came and could not be read.
+    format_changed: bool,
     /// Sub-accounts TR refuses with FORBIDDEN (a closed legacy pocket): answered, holding nothing.
     forbidden_portfolio_subs: HashSet<i64>,
     /// The global availableCash subscription answered (with data or an error frame).
     cash_answered: bool,
     received_scoped_cash_subs: HashSet<i64>,
+    /// Cash pockets TR refuses with FORBIDDEN, closed like `forbidden_portfolio_subs`.
+    forbidden_scoped_cash_subs: HashSet<i64>,
     auth_expired: bool,
     expected_tickers: i64,
     answered_ticker_subs: HashSet<i64>,
@@ -768,10 +695,10 @@ fn is_forbidden_error(payload: &str) -> bool {
     })
 }
 
-fn put_position(list: &mut Vec<(String, Value)>, isin: &str, position: &Value) {
-    match list.iter_mut().find(|(i, _)| i == isin) {
-        Some(entry) => entry.1 = position.clone(),
-        None => list.push((isin.to_owned(), position.clone())),
+fn put_position(list: &mut Vec<Position>, position: Position) {
+    match list.iter_mut().find(|held| held.isin == position.isin) {
+        Some(held) => *held = position,
+        None => list.push(position),
     }
 }
 
@@ -802,9 +729,11 @@ impl<'a> Exchange<'a> {
             scoped_cash_subs: HashMap::new(),
             received_portfolio_subs: HashSet::new(),
             errored_portfolio_subs: HashSet::new(),
+            format_changed: false,
             forbidden_portfolio_subs: HashSet::new(),
             cash_answered: false,
             received_scoped_cash_subs: HashSet::new(),
+            forbidden_scoped_cash_subs: HashSet::new(),
             auth_expired: false,
             expected_tickers: -1,
             answered_ticker_subs: HashSet::new(),
@@ -850,8 +779,12 @@ impl<'a> Exchange<'a> {
         } else if let Some((index, _)) = self.scoped_cash_subs.get(&ws_id) {
             self.received_scoped_cash_subs.insert(ws_id);
             if extract_ws_type(text) == "E" {
+                let closed = is_forbidden_error(payload);
+                if closed {
+                    self.forbidden_scoped_cash_subs.insert(ws_id);
+                }
                 tracing::warn!(
-                    "TR availableCash [{}] answered with an error frame -- ignoring this cash pocket",
+                    "TR availableCash [{}] answered with an error frame (closed pocket: {closed})",
                     self.sec_accounts[*index].name
                 );
             } else {
@@ -980,42 +913,24 @@ impl<'a> Exchange<'a> {
             );
             return Vec::new();
         }
-        let Ok(root) = serde_json::from_str::<Value>(payload) else {
-            tracing::error!("Failed to parse compactPortfolioByType [{}]", account.name);
-            self.errored_portfolio_subs.insert(ws_id);
-            self.expect_no_tickers_yet();
-            return Vec::new();
+        let positions = match answers::positions(payload) {
+            Ok(positions) => positions,
+            Err(what) => {
+                tracing::error!(
+                    "TR compactPortfolioByType [{}] could not be read ({what}) -- keeping the previous sync's holdings",
+                    account.name
+                );
+                self.format_changed = true;
+                self.errored_portfolio_subs.insert(ws_id);
+                self.expect_no_tickers_yet();
+                return Vec::new();
+            }
         };
         self.errored_portfolio_subs.remove(&ws_id);
         self.forbidden_portfolio_subs.remove(&ws_id);
         self.positions_by_sec_acc
             .remove(&(index, sec_no.to_owned()));
         self.crypto_positions.remove(&(index, sec_no.to_owned()));
-        let mut positions: Vec<(String, &Value)> = Vec::new();
-        if let Some(Value::Array(categories)) = root.get("categories") {
-            for category in categories {
-                let category_type = as_text(category.get("categoryType"), "");
-                let bond_category = is_bond(&category_type);
-                for position in elements(category.get("positions")) {
-                    if bond_category {
-                        let isin = position_isin(position);
-                        if !isin.is_empty() {
-                            self.bond_isins.insert(isin);
-                        }
-                    }
-                    positions.push((category_type.clone(), position));
-                }
-            }
-        } else {
-            let array = if root.is_array() {
-                Some(&root)
-            } else {
-                root.get("positions")
-            };
-            if let Some(Value::Array(items)) = array {
-                positions.extend(items.iter().map(|p| (String::new(), p)));
-            }
-        }
         if positions.is_empty() {
             self.expect_no_tickers_yet();
             tracing::info!(
@@ -1026,36 +941,27 @@ impl<'a> Exchange<'a> {
         }
         let split_native_crypto = account.wrapper == "default";
         let name = account.name.clone();
+        let count = positions.len();
         let mut instrument_messages = Vec::new();
-        for (category_type, position) in &positions {
-            let isin = position_isin(position);
-            if isin.is_empty() {
-                continue;
-            }
-            let instrument_type = as_text(position.get("instrumentType"), "");
-            if is_bond(&instrument_type) {
+        for position in positions {
+            let isin = position.isin.clone();
+            if is_bond(&position.category_type) || is_bond(&position.instrument_type) {
                 self.bond_isins.insert(isin.clone());
             }
-            if split_native_crypto && is_native_crypto(category_type, &instrument_type) {
-                put_position(
-                    self.crypto_positions
-                        .entry((index, sec_no.to_owned()))
-                        .or_default(),
-                    &isin,
-                    position,
-                );
-            } else {
-                put_position(
-                    self.positions_by_sec_acc
-                        .entry((index, sec_no.to_owned()))
-                        .or_default(),
-                    &isin,
-                    position,
-                );
-            }
-            if instrument_type == "privateFund" {
+            if position.instrument_type == "privateFund" {
                 self.private_fund_isins.insert(isin.clone());
             }
+            let crypto = split_native_crypto
+                && is_native_crypto(&position.category_type, &position.instrument_type);
+            let held = if crypto {
+                &mut self.crypto_positions
+            } else {
+                &mut self.positions_by_sec_acc
+            };
+            put_position(
+                held.entry((index, sec_no.to_owned())).or_default(),
+                position,
+            );
             if self.resolving_isins.insert(isin.clone()) {
                 // The instrument answer names the venue the ticker is subscribed on.
                 let id = self.id();
@@ -1069,8 +975,7 @@ impl<'a> Exchange<'a> {
         self.expected_tickers =
             self.expected_tickers.max(0) + i64::try_from(instrument_messages.len()).unwrap_or(0);
         tracing::info!(
-            "TR compactPortfolioByType [{name}]: {} positions, resolving {} instruments",
-            positions.len(),
+            "TR compactPortfolioByType [{name}]: {count} positions, resolving {} instruments",
             instrument_messages.len()
         );
         instrument_messages
@@ -1106,8 +1011,9 @@ impl<'a> Exchange<'a> {
         }
     }
 
-    /// None when the account has no cash pocket, when any pocket timed out, or when every pocket
-    /// answered with an error frame (so the sync keeps the last known cash balance).
+    /// None when the account has no cash pocket, or when one of them is unknown: it timed out, answered
+    /// with an error frame, or cannot be read. The sync then keeps the last known cash balance. A pocket
+    /// TR closed (FORBIDDEN) holds nothing, next to one that answered.
     fn pea_cash_for(&self, index: usize) -> Option<Decimal> {
         let subs: Vec<(i64, &str)> = self
             .scoped_cash_subs
@@ -1126,16 +1032,22 @@ impl<'a> Exchange<'a> {
         let mut any_ok = false;
         let mut total = Decimal::ZERO;
         for (ws_id, cash_no) in subs {
-            if let Some(payload) = self.scoped_cash_json.get(&ws_id) {
-                let Ok(cash) = parse_scoped_cash_value(payload, cash_no) else {
+            let Some(payload) = self.scoped_cash_json.get(&ws_id) else {
+                if self.forbidden_scoped_cash_subs.contains(&ws_id) {
+                    continue;
+                }
+                return None;
+            };
+            match answers::cash(payload, Some(cash_no)) {
+                Ok(cash) => total += cash?,
+                Err(what) => {
                     tracing::warn!(
-                        "TR availableCash of a PEA could not be read -- keeping the previous cash balance"
+                        "TR availableCash of a PEA could not be read ({what}) -- keeping the previous cash balance"
                     );
                     return None;
-                };
-                any_ok = true;
-                total += cash;
+                }
             }
+            any_ok = true;
         }
         any_ok.then_some(total)
     }
@@ -1153,12 +1065,6 @@ impl<'a> Exchange<'a> {
                 >= self.expected_tickers;
         cash_done && tickers_done
     }
-}
-
-/// new API: "isin"; legacy: "instrumentId".
-fn position_isin(position: &Value) -> String {
-    let fallback = as_text(position.get("instrumentId"), "");
-    as_text(position.get("isin"), &fallback)
 }
 
 /// Reads frames until everything expected has answered or the cap elapsed; a dropped socket or a
@@ -1246,7 +1152,13 @@ fn build_accounts(exchange: &Exchange<'_>) -> JobResult<TrPortfolio> {
         )
         .into());
     }
-    let invalid = |e: String| JobError::App(AppError::Internal(format!("TR portfolio: {e}")));
+    let changed = |message: &str| SyncError::new(SidecarErrorCode::UpstreamFormatChanged, message);
+    let invalid = |field: &'static str| -> JobError {
+        tracing::warn!("TR portfolio: a position's `{field}` is not a number");
+        changed("Trade Republic sent a figure that cannot be read").into()
+    };
+    let mut format_changed = exchange.format_changed;
+    let mut cash_kept = false;
     let mut accounts = Vec::new();
     let mut has_default = false;
     let mut default_errored = false;
@@ -1324,7 +1236,7 @@ fn build_accounts(exchange: &Exchange<'_>) -> JobResult<TrPortfolio> {
     let default_complete = has_default && !default_errored;
     let mut crypto_keys: Vec<&(usize, String)> = exchange.crypto_positions.keys().collect();
     crypto_keys.sort();
-    let crypto_positions: Vec<(String, Value)> = crypto_keys
+    let crypto_positions: Vec<Position> = crypto_keys
         .into_iter()
         .flat_map(|key| exchange.crypto_positions[key].iter().cloned())
         .collect();
@@ -1354,22 +1266,28 @@ fn build_accounts(exchange: &Exchange<'_>) -> JobResult<TrPortfolio> {
     if let Some(cash) = &exchange.cash_json
         && accounts.iter().all(|a| a.external_id != EXTERNAL_ID_CASH)
     {
-        if let Ok(value) = parse_cash_value(cash) {
-            accounts.push(TrAccountData {
+        match answers::cash(cash, None) {
+            Ok(Some(value)) => accounts.push(TrAccountData {
                 external_id: EXTERNAL_ID_CASH.to_owned(),
                 name: "TR Cash".to_owned(),
                 account_type: AccountType::Checking,
                 balance_eur: value,
                 positions: Vec::new(),
                 cash_eur: None,
-            });
-        } else {
-            tracing::warn!(
-                "TR availableCash could not be read -- keeping the previous cash balance"
-            );
+            }),
+            Ok(None) => cash_kept = true,
+            Err(what) => {
+                format_changed = true;
+                tracing::warn!(
+                    "TR availableCash could not be read ({what}) -- keeping the previous cash balance"
+                );
+            }
         }
     }
-    if accounts.is_empty() {
+    if accounts.is_empty() && format_changed {
+        return Err(changed("Trade Republic answered in a format that cannot be read").into());
+    }
+    if accounts.is_empty() && !cash_kept {
         return Err(SyncError::uncoded(
             "No portfolio data received from Trade Republic. Please try again later.",
         )

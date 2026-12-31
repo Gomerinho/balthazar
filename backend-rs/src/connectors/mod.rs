@@ -135,8 +135,10 @@ fn is_loopback_host(host: &str) -> bool {
         .trim_start_matches('[')
         .trim_end_matches(']')
         .to_ascii_lowercase();
-    matches!(normalized.as_str(), "localhost" | "::1" | "0:0:0:0:0:0:0:1")
-        || normalized.starts_with("127.")
+    normalized == "localhost"
+        || normalized
+            .parse::<std::net::IpAddr>()
+            .is_ok_and(|ip| ip.is_loopback())
 }
 
 /// What the compiler cannot check of a connector: the start stops instead.
