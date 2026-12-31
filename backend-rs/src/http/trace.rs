@@ -32,11 +32,10 @@ impl Drop for InFlight {
         }
         let duration_ms = u64::try_from(self.started.elapsed().as_millis()).unwrap_or(u64::MAX);
         let _in_request = self.span.enter();
-        match self.status {
-            Some(status) => {
-                tracing::info!(status = status.as_u16(), duration_ms, "request answered");
-            }
-            None => tracing::info!(duration_ms, "request dropped before its answer"),
+        if let Some(status) = self.status {
+            tracing::info!(status = status.as_u16(), duration_ms, "request answered");
+        } else {
+            tracing::info!(duration_ms, "request dropped before its answer");
         }
     }
 }

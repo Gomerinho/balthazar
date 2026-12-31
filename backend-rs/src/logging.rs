@@ -190,10 +190,7 @@ pub fn init(log_file: Option<&Path>, json: bool) {
     );
     // In the log like the rest, on one line and in the span of what panicked, instead of on stderr.
     std::panic::set_hook(Box::new(|panic| {
-        let place = panic
-            .location()
-            .map(ToString::to_string)
-            .unwrap_or_default();
+        let place = panic.location().map_or_default(ToString::to_string);
         let reason = panic.payload_as_str().unwrap_or("no message");
         tracing::error!(place, "panic: {reason}");
     }));
