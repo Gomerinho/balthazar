@@ -967,7 +967,7 @@ impl<'a> Exchange<'a> {
                 self.crypto_positions.remove(&(index, sec_no.to_owned()));
                 self.expect_no_tickers_yet();
                 tracing::info!(
-                    "TR compactPortfolioByType [{}] sub-account {sec_no} is FORBIDDEN (closed) -- treated as empty",
+                    "TR compactPortfolioByType [{}] sub-account is FORBIDDEN (closed) -- treated as empty",
                     account.name
                 );
                 return Vec::new();

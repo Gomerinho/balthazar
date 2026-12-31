@@ -184,23 +184,6 @@ pub(super) fn is_json(response: &reqwest::Response) -> bool {
         })
 }
 
-/// The body for a log line: at most 200 characters of its first 800 bytes.
-pub(super) fn truncate(body: &[u8]) -> String {
-    if body.is_empty() {
-        return "<empty body>".to_owned();
-    }
-    let slice = body.len().min(800);
-    let text = String::from_utf8_lossy(&body[..slice]);
-    if text.trim().is_empty() {
-        return "<empty body>".to_owned();
-    }
-    if slice == body.len() && text.chars().count() <= 200 {
-        return text.into_owned();
-    }
-    let cut: String = text.chars().take(200).collect();
-    format!("{cut}... (truncated)")
-}
-
 /// Character.isWhitespace over every byte: nothing but ASCII whitespace.
 pub(super) fn is_blank(body: &[u8]) -> bool {
     body.iter()

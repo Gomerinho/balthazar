@@ -10,6 +10,8 @@ pub const NO_ACCOUNTS: &str = "ENABLE_BANKING_NO_ACCOUNTS";
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SyncError {
     pub message: String,
+    /// What the logs say instead, when `message` quotes the bank's answer.
+    pub logged: Option<String>,
     pub code: Option<&'static str>,
 }
 
@@ -25,6 +27,7 @@ impl EbError {
     pub fn sync(message: impl Into<String>) -> Self {
         Self::Sync(SyncError {
             message: message.into(),
+            logged: None,
             code: None,
         })
     }
@@ -32,6 +35,7 @@ impl EbError {
     pub fn not_configured(message: impl Into<String>) -> Self {
         Self::Sync(SyncError {
             message: message.into(),
+            logged: None,
             code: Some(NOT_CONFIGURED),
         })
     }
@@ -39,14 +43,24 @@ impl EbError {
     pub fn no_accounts() -> Self {
         Self::Sync(SyncError {
             message: "Enable Banking authorized the connection but shared no accounts. If your Enable Banking application is in restricted mode, link this bank's accounts in the Enable Banking Control Panel, then reconnect.".to_owned(),
+            logged: None,
             code: Some(NO_ACCOUNTS),
         })
     }
 
-    /// The text Java's exception message carries, for the logs and the replay check.
+    /// A call the bank refused: the user reads its answer, the logs only `status`.
+    pub fn refused(context: &str, answer: &str, status: StatusCode) -> Self {
+        Self::Sync(SyncError {
+            message: format!("{context}: {answer}"),
+            logged: Some(format!("{context}: HTTP {}", status.as_u16())),
+            code: None,
+        })
+    }
+
+    /// The text for the logs.
     pub fn message(&self) -> String {
         match self {
-            Self::Sync(e) => e.message.clone(),
+            Self::Sync(e) => e.logged.as_ref().unwrap_or(&e.message).clone(),
             Self::Other(e) => e.to_string(),
         }
     }
@@ -68,7 +82,7 @@ impl From<EbError> for AppError {
     fn from(error: EbError) -> Self {
         match error {
             EbError::Sync(e) => {
-                tracing::warn!("Sync error: {}", e.message);
+                tracing::warn!("Sync error: {}", e.logged.as_ref().unwrap_or(&e.message));
                 match e.code {
                     Some(code) => {
                         AppError::coded(StatusCode::UNPROCESSABLE_ENTITY, code, e.message)
