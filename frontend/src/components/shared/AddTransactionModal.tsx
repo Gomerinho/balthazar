@@ -259,7 +259,7 @@ function TransactionForm({
     if (isInvestment) {
       const qty = parseAmount(quantity)
       const price = parseAmount(pricePerUnit)
-      const feeVal = parseAmount(fees) || 0
+      const feeVal = fees.trim() === '' ? 0 : parseAmount(fees)
       const normalizedTicker = ticker.trim().toUpperCase()
       const normalizedName = name.trim()
       // Sign convention mirrors the backend TransactionAmountCalculator: fees add to a BUY's

@@ -134,9 +134,10 @@ export function HoldingDetailSheet({ line, onClose, now: nowProp }: HoldingDetai
     refetch,
   } = usePriceHistory(shown?.isin ?? shown?.ticker ?? null, monthsFor(range, now), range, priceLine)
 
-  const quantity = shown?.quantity ?? 0
-  const unitPrice = shown && shown.quantity > 0 ? shown.valueEur / shown.quantity : 0
-  const headline = mode === 'holding' ? (shown?.valueEur ?? 0) : unitPrice
+  const quantity = shown?.quantity ?? null
+  const value = shown?.valueEur ?? null
+  const unitPrice = value != null && quantity != null && quantity > 0 ? value / quantity : null
+  const headline = mode === 'holding' ? value : unitPrice
   // What went in, drawn dashed beside the position's value: one figure, so a level line, since
   // the dated purchases are not known here.
   const invested = mode === 'holding' ? (shown?.costBasisEur ?? null) : null
@@ -154,7 +155,7 @@ export function HoldingDetailSheet({ line, onClose, now: nowProp }: HoldingDetai
   const followed = shownHistory?.find((p) => p.followed)?.followed ?? null
 
   const points = useMemo((): ValuePoint[] | null => {
-    if (!shownHistory) return null
+    if (!shownHistory || quantity == null) return null
     return shownHistory.map((p) => ({
       t: p.t,
       total: mode === 'holding' ? p.price * quantity : p.price,
@@ -228,7 +229,7 @@ export function HoldingDetailSheet({ line, onClose, now: nowProp }: HoldingDetai
                     {shown.priceStale && <EarlierSign />}
                   </span>
                   <Text type="display-3" weight="semibold" hasTabularNumbers>
-                    {money.amount(headline)}
+                    {headline != null ? money.amount(headline) : '–'}
                   </Text>
                 </div>
               </div>

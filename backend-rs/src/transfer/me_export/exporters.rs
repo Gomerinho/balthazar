@@ -465,9 +465,9 @@ pub async fn profile(
         conn,
         crate::db::sql!("SELECT u.id, u.username, u.role, u.is_activated, u.acknowledged_warning, u.created_at, u.updated_at, \
          m.id, m.display_name, m.avatar_color, m.is_managed \
-         FROM app_user u JOIN family_member m ON m.id = u.member_id WHERE u.id = ?1"),
+         FROM app_user u JOIN family_member m ON m.id = u.member_id WHERE u.member_id = ?1"),
         &PROFILE_COLUMNS,
-        who.user_id,
+        who.member_id,
     )
     .await?;
     rows.pop().ok_or(crate::db::Error::RowNotFound)
@@ -548,11 +548,12 @@ pub struct GoalChild {
     pub sql: &'static str,
 }
 
+/// `goal_children` is given the goals of the exporting member, read by `goals`.
 pub const GOAL_CHILDREN: [GoalChild; 4] = [
     GoalChild {
         field: "contributors",
         columns: &[("member_id", Int)],
-        sql: crate::db::sql!(
+        sql: crate::db::sql_any_member!(
             "SELECT member_id FROM goal_contributor WHERE goal_id = ?1 ORDER BY member_id"
         ),
     },
@@ -564,7 +565,7 @@ pub const GOAL_CHILDREN: [GoalChild; 4] = [
             ("amount", Dec),
             ("member_id", Int),
         ],
-        sql: crate::db::sql!(
+        sql: crate::db::sql_any_member!(
             "SELECT id, year_month, amount, member_id FROM goal_manual_contribution WHERE goal_id = ?1 ORDER BY id"
         ),
     },

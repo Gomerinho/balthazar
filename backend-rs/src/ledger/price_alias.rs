@@ -82,7 +82,8 @@ pub(crate) async fn followed_for_chart(
     // authorize a later lookup. No account row means 404, a readable account with no matching
     // holding or alias returns NULL. An ISIN can match the chart key but never grants access
     // to the alias of a different line whose ticker happens to equal that ISIN.
-    let row: Option<(Option<String>, Option<String>)> = db::query_as(db::sql!(
+    // For any member: the owner, or whoever holds a share, as the condition says.
+    let row: Option<(Option<String>, Option<String>)> = db::query_as(db::sql_any_member!(
         "SELECT p.ticker, p.target FROM account a \
          LEFT JOIN account_holding h ON h.account_id = a.id \
              AND (upper(h.ticker) = ?3 OR upper(h.isin) = ?3) \

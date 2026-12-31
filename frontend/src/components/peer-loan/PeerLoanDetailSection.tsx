@@ -48,9 +48,9 @@ interface PeerLoanDetailSectionProps {
  * linked transaction only loses its link and stays where it is, and a row with no cash leg
  * touches no cash account at all. A response without the flags keeps the original wording.
  */
-function deleteDescriptionKey(repayment: PeerLoanRepayment | null): string {
-  if (repayment?.hasCashLeg === false) return 'peerLoan.deleteRepayment.descriptionNoCashLeg'
-  if (repayment?.hasCashLeg && !repayment.cashLegOwned) {
+function deleteDescriptionKey(repayment: PeerLoanRepayment): string {
+  if (!repayment.hasCashLeg) return 'peerLoan.deleteRepayment.descriptionNoCashLeg'
+  if (!repayment.cashLegOwned) {
     return 'peerLoan.deleteRepayment.descriptionLinked'
   }
   return 'peerLoan.deleteRepayment.description'
@@ -445,9 +445,12 @@ function RepaymentsCard({ loan, accountId }: { loan: PeerLoanDetail; accountId: 
           if (!open) setDeletingRepayment(null)
         }}
         title={t('peerLoan.deleteRepayment.title')}
-        description={t(deleteDescriptionKey(deletingRepayment), {
-          amount: money.amount(deletingRepayment?.amount ?? 0),
-        })}
+        description={
+          deletingRepayment &&
+          t(deleteDescriptionKey(deletingRepayment), {
+            amount: money.amount(deletingRepayment.amount),
+          })
+        }
         confirmLabel={t('peerLoan.deleteRepayment.confirm')}
         onConfirm={handleDeleteRepayment}
         loading={deleteRepayment.isPending}

@@ -142,7 +142,7 @@ export function PropertyValuationCard({
             <FactRow
               id="estimate"
               label={t('property.valuation.estimate')}
-              value={money.amount(estimate.estimatedValue ?? 0)}
+              value={estimate.estimatedValue != null ? money.amount(estimate.estimatedValue) : '–'}
             />
           )}
           {estimate?.lowValue != null && estimate.highValue != null && (

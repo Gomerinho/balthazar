@@ -11,8 +11,8 @@ function formatCountdown(totalSeconds: number): string {
 }
 
 interface TrAppConfirmationProps {
-  /** Window the member has to confirm the login in the Trade Republic app. */
-  countdownInSeconds: number
+  /** Window the member has to confirm the login in the Trade Republic app, when it says one. */
+  countdownInSeconds: number | null
   className?: string
 }
 
@@ -22,7 +22,9 @@ interface TrAppConfirmationProps {
  */
 export function TrAppConfirmation({ countdownInSeconds, className }: TrAppConfirmationProps) {
   const { t } = useTranslation()
-  const [deadline] = useState(() => Date.now() + countdownInSeconds * 1000)
+  const [deadline] = useState(() =>
+    countdownInSeconds == null ? null : Date.now() + countdownInSeconds * 1000,
+  )
   const [now, setNow] = useState(() => Date.now())
 
   useEffect(() => {
@@ -30,7 +32,7 @@ export function TrAppConfirmation({ countdownInSeconds, className }: TrAppConfir
     return () => clearInterval(timer)
   }, [])
 
-  const remaining = Math.max(0, Math.ceil((deadline - now) / 1000))
+  const remaining = deadline == null ? null : Math.max(0, Math.ceil((deadline - now) / 1000))
 
   return (
     <div className={`flex items-start gap-3 ${className ?? ''}`} data-testid="tr-app-confirmation">
@@ -38,10 +40,16 @@ export function TrAppConfirmation({ countdownInSeconds, className }: TrAppConfir
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <Text>{t('sync.tr.appConfirmPrompt')}</Text>
         <Text type="supporting" color="secondary">
-          {t('sync.tr.appConfirmHint')} {t('sync.tr.countdownLabel')}{' '}
-          <Text weight="semibold" hasTabularNumbers data-testid="tr-countdown">
-            {formatCountdown(remaining)}
-          </Text>
+          {t('sync.tr.appConfirmHint')}
+          {remaining != null && (
+            <>
+              {' '}
+              {t('sync.tr.countdownLabel')}{' '}
+              <Text weight="semibold" hasTabularNumbers data-testid="tr-countdown">
+                {formatCountdown(remaining)}
+              </Text>
+            </>
+          )}
         </Text>
       </div>
       <Spinner size="sm" />

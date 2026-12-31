@@ -23,7 +23,8 @@ export interface Scenario {
 export interface Assumptions {
   annualReturnPercent: number
   monthlySavingsEur: number
-  monthlyExpensesEur: number
+  /** Null until the member states them. */
+  monthlyExpensesEur: number | null
 }
 
 interface ClassImpact {
@@ -47,6 +48,8 @@ export interface GoalImpact {
   name: string
   /** Already at its target today: `beforeMonth` is then this month, not a date the goal is due. */
   reached: boolean
+  /** No pace to date the goal with: a missing date then says nothing about the shock. */
+  paceUnknown: boolean
   /** `yyyy-MM`, or null when the goal cannot be reached at its current pace. */
   beforeMonth: string | null
   afterMonth: string | null
@@ -215,9 +218,10 @@ export function parseDraft(draft: CustomDraft, defaults: Assumptions): ParsedDra
   }
   const incomeLossMonths = parseWhole(draft.incomeLossMonths, MAX_INCOME_LOSS_MONTHS)
   const monthlySavingsEur = parseEuros(draft.monthlySavings, defaults.monthlySavingsEur)
-  const monthlyExpensesEur = parseEuros(draft.monthlyExpenses, defaults.monthlyExpensesEur)
-  if (incomeLossMonths == null || monthlySavingsEur == null || monthlyExpensesEur == null)
-    return null
+  const typedExpenses = parseEuros(draft.monthlyExpenses, 0)
+  if (incomeLossMonths == null || monthlySavingsEur == null || typedExpenses == null) return null
+  const monthlyExpensesEur =
+    draft.monthlyExpenses.trim() === '' ? defaults.monthlyExpensesEur : typedExpenses
   return {
     scenario: { shocks, incomeLossMonths },
     assumptions: { ...defaults, monthlySavingsEur, monthlyExpensesEur },
@@ -228,8 +232,14 @@ function round2(value: number): number {
   return Math.round(value * 100) / 100
 }
 
+/** The percent change a scenario gives a class. */
+export function shockOf(scenario: Scenario, cls: ShockClass): number {
+  // oxlint-disable-next-line app/no-zero-fallback -- a class the scenario does not name does not move
+  return scenario.shocks[cls] ?? 0
+}
+
 function factor(scenario: Scenario, cls: ShockClass): number {
-  return 1 + (scenario.shocks[cls] ?? 0) / 100
+  return 1 + shockOf(scenario, cls) / 100
 }
 
 /** Months until `start` reaches `target`, saving `monthly` after `pausedMonths`, compounded monthly. */
@@ -315,7 +325,11 @@ export function simulate(
     })
   }
 
-  const incomeLossEur = round2(scenario.incomeLossMonths * assumptions.monthlyExpensesEur)
+  // Without stated expenses the screen asks for them instead of showing this result.
+  const incomeLossEur =
+    assumptions.monthlyExpensesEur == null
+      ? 0
+      : round2(scenario.incomeLossMonths * assumptions.monthlyExpensesEur)
   if (incomeLossEur > 0) {
     byAccount.push({
       kind: 'incomeLoss',
@@ -374,21 +388,22 @@ function goalImpacts(
       const cls = classOfAccountType(account.type)
       if (cls == null) continue
       const share = (account.sharePercent ?? 100) / 100
-      loss += (account.currentBalanceEur * share * -(scenario.shocks[cls] ?? 0)) / 100
+      loss += (account.currentBalanceEur * share * -shockOf(scenario, cls)) / 100
     }
-    const pace = goal.avgMonthlyContribution ?? 0
-    const before = monthsToReach(goal.currentTotal, goal.targetAmount, pace, 0)
-    const after = monthsToReach(
-      goal.currentTotal - loss,
-      goal.targetAmount,
-      pace,
-      0,
-      scenario.incomeLossMonths,
-    )
+    const target = goal.targetAmount
+    const pace = goal.avgMonthlyContribution
+    // Without a pace, only a goal already at its target has an answer.
+    const reach = (start: number, pausedMonths: number) => {
+      if (pace != null) return monthsToReach(start, target, pace, 0, pausedMonths)
+      return start >= target ? 0 : null
+    }
+    const before = reach(goal.currentTotal, 0)
+    const after = reach(goal.currentTotal - loss, scenario.incomeLossMonths)
     out.push({
       goalId: goal.id,
       name: goal.name,
       reached: before === 0,
+      paceUnknown: pace == null && (before == null || after == null),
       beforeMonth: before == null ? null : addMonths(today, before),
       afterMonth: after == null ? null : addMonths(today, after),
       slipMonths: before == null || after == null ? null : after - before,

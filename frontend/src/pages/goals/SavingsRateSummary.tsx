@@ -48,7 +48,7 @@ export function SavingsRateSummary({
   const money = useMoney()
 
   const contributions = monthlyContributions(plans, today)
-  if (contributions <= 0) return null
+  if (contributions == null || contributions <= 0) return null
   const amount = money.amount(contributions, undefined, { maximumFractionDigits: 0 })
 
   // No income stated: say what is put aside and offer to fill in what is missing, rather than

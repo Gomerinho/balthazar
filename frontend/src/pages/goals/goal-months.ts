@@ -36,8 +36,8 @@ export function monthTicks(months: readonly GoalMonthEntry[]): number[] {
   let low = 0
   let high = 0
   for (const entry of months) {
-    high = Math.max(high, entry.objective, entry.effective ?? 0)
-    low = Math.min(low, entry.effective ?? 0)
+    high = Math.max(high, entry.objective, entry.effective ?? high)
+    low = Math.min(low, entry.effective ?? low)
   }
   // A goal with nothing to draw yet still gets a scale, rather than every tick on zero. The
   // adaptive steps are the other charts' (25, 30, 40...): the default one drew 0, 35, 70, 105.
@@ -45,7 +45,7 @@ export function monthTicks(months: readonly GoalMonthEntry[]): number[] {
 }
 
 export type GoalOutlook =
-  | { kind: 'reaches'; month: string }
+  | { kind: 'reaches'; target: number; month: string }
   | { kind: 'short'; projected: number; gap: number; month: string }
 
 /**
@@ -65,10 +65,11 @@ export function goalOutlook(goal: GoalProgress, today: string): GoalOutlook | nu
   if (state === 'reached' || (deadlineMonth != null && deadlineMonth < todayMonth)) return null
 
   const reachMonth = addMonths(todayMonth, Math.ceil((target - goal.currentTotal) / avg))
-  if (deadlineMonth == null) return { kind: 'reaches', month: reachMonth }
+  if (deadlineMonth == null) return { kind: 'reaches', target, month: reachMonth }
   const projected = goal.currentTotal + avg * Math.max(goal.monthsLeft, 0)
   if (projected >= target) {
-    return { kind: 'reaches', month: reachMonth < deadlineMonth ? reachMonth : deadlineMonth }
+    const month = reachMonth < deadlineMonth ? reachMonth : deadlineMonth
+    return { kind: 'reaches', target, month }
   }
   return { kind: 'short', projected, gap: target - projected, month: deadlineMonth }
 }

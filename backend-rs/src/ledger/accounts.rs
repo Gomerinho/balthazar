@@ -37,7 +37,10 @@ fn select(filter: &str) -> String {
     format!("SELECT {ACCOUNT_COLUMNS} FROM account a WHERE a.deleted_at IS NULL AND {filter}")
 }
 
+/// Whoever owns it: the caller decides who may see it (access.rs), or already has.
 pub async fn find_by_id<'e>(db: impl DbExec<'e>, id: i64) -> crate::db::Result<Option<Account>> {
+    // allowed(any-member): the guards of access.rs read the account here to decide; the others ask for
+    // the link of an account already checked
     crate::db::query_as(&select("a.id = ?1"))
         .bind(id)
         .fetch_optional(db)
@@ -56,8 +59,10 @@ pub async fn find_by_id_and_member<'e>(
         .await
 }
 
-/// findAllById: the live accounts among ids, in creation order.
+/// findAllById: the live accounts among ids, in creation order, whoever owns them.
 pub async fn find_by_ids<'e>(db: impl DbExec<'e>, ids: &[i64]) -> crate::db::Result<Vec<Account>> {
+    // allowed(any-member): the ids of a request go through `assert_readable` right after (history.rs);
+    // the others come from the member's own rows and shares, or from a price job, for everyone
     crate::db::query_as(&format!(
         "{} ORDER BY a.created_at, a.id",
         select("a.id IN (SELECT value FROM json_each(?1))")
@@ -639,13 +644,14 @@ pub async fn update<'e>(
     now: DateTime<Utc>,
 ) -> crate::db::Result<Account> {
     crate::db::query_as(&format!(
-        "UPDATE account SET member_id = ?2, name = ?3, type = ?4, provider = ?5, \
+        "UPDATE account SET name = ?3, type = ?4, provider = ?5, \
          currency = ?6, current_balance = ?7, cash_balance = ?8, last_synced_at = ?9, payment_due_amount = ?10, \
          payment_due_date = ?11, card_nature = ?12, reward_points = ?13, external_account_id = ?14, is_manual = ?15, \
          color = ?16, iban = ?17, ticker = ?18, logo_url = ?19, logo_key = ?20, institution_name = ?21, \
          institution_domain = ?22, requisition_id = ?23, opened_at = ?24, provider_invested_eur = ?25, \
          provider_paid_in_eur = ?26, scheduled_payment_eur = ?27, scheduled_payment_cadence = ?28, deleted_at = ?29, \
-         parent_account_id = ?30, hidden = ?31, tracked_isin = ?32, updated_at = ?33 WHERE id = ?1 RETURNING {ACCOUNT_RETURNING}"
+         parent_account_id = ?30, hidden = ?31, tracked_isin = ?32, updated_at = ?33 \
+         WHERE id = ?1 AND member_id = ?2 RETURNING {ACCOUNT_RETURNING}"
     ))
     .bind(account.id)
     .bind(account.member_id)

@@ -218,7 +218,7 @@ async fn load_context(state: &AppState, member_id: i64) -> AppResult<Option<AiCo
         .collect();
     let recent = repo::recent_categorized(&state.db, member_id, FEW_SHOT_LIMIT).await?;
     let ids: Vec<i64> = recent.iter().filter_map(|t| t.category_id).collect();
-    let categories = repo::categories_by_ids(&state.db, &ids).await?;
+    let categories = repo::categories_by_ids(&state.db, member_id, &ids).await?;
     let examples = recent
         .iter()
         .filter_map(|t| {

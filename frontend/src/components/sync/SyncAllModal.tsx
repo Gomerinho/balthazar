@@ -522,7 +522,7 @@ export function SyncAllModal({
   const [trTan, setTrTan] = useState('')
   const [trTanAttempted, setTrTanAttempted] = useState(false)
   const [trProcessId, setTrProcessId] = useState<string | null>(null)
-  const [trCountdown, setTrCountdown] = useState(0)
+  const [trCountdown, setTrCountdown] = useState<number | null>(null)
   const [trAuthenticator, setTrAuthenticator] = useState(false)
   const [trReconnectOff, setTrReconnectOff] = useState(false)
   const trMaskedPhone = trStatus?.maskedPhone ?? null
@@ -1014,7 +1014,7 @@ export function SyncAllModal({
         setTrProcessId(data.processId)
         setTrAuthError(null)
         if (data.flow === 'confirmInApp') {
-          setTrCountdown(data.countdownInSeconds ?? 0)
+          setTrCountdown(data.countdownInSeconds ?? null)
           setTrAuthStep('app')
           completeTrLogin(data.processId, { startedAt: data.startedAt })
           return

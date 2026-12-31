@@ -164,10 +164,9 @@ function RuleWordPicker({
     .map((tx) => tx.id)
     .filter((id) => !uncheckedIds.has(id))
 
+  // Null when the preview failed: "no match" would then be a claim.
   const totalCount =
-    !isPreviewLoading && !previewQuery.isError && trimmedPattern.length > 0
-      ? (previewQuery.data?.matchCount ?? 0)
-      : 0
+    !isPreviewLoading && !previewQuery.isError ? (previewQuery.data?.matchCount ?? null) : null
 
   // Stale ids from an earlier preview must never be sent: no confirming while one is on its way.
   // That wait is the one thing that greys Confirm out; a missing word is said under the words.
@@ -280,7 +279,9 @@ function RuleWordPicker({
                     <Text weight="medium">
                       {isPreviewLoading
                         ? t('budget.rule.previewLoading')
-                        : t('budget.rule.previewCount', { count: totalCount })}
+                        : totalCount == null
+                          ? t('budget.rule.previewError')
+                          : t('budget.rule.previewCount', { count: totalCount })}
                     </Text>
                     {isPreviewLoading && <Spinner size="sm" />}
                   </div>
@@ -335,7 +336,7 @@ function RuleWordPicker({
                     </CheckboxList>
                   </div>
                 )}
-                {totalCount > 200 && (
+                {totalCount != null && totalCount > 200 && (
                   <Text type="supporting" color="secondary">
                     {t('budget.rule.previewCapped', { count: totalCount })}
                   </Text>

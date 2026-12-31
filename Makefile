@@ -35,7 +35,8 @@ check: warm ## everything there is to run before a commit
 	@backend-rs/scripts/target-cache save
 
 check-backend: check-layers check-rules ## layers, rules, rustfmt and clippy
-	cd backend-rs && cargo fmt --check && cargo clippy --locked -- -D warnings
+	cd backend-rs && cargo fmt --all --check \
+	  && cargo clippy --locked --workspace --exclude picsou-typegen -- -D warnings
 
 check-frontend: | frontend/node_modules ## oxlint (with types), oxfmt, compiled theme
 	cd frontend && $(BUN) run check
@@ -45,8 +46,8 @@ check-services: ## the Python sidecars (ruff, ty, our own rules) and the shell s
 
 # Reads the Rust sources: neither the backend nor its database has to be built. Run from
 # backend-rs, for its cargo settings and so that it prints paths as clippy does.
-TYPEGEN := cd backend-rs && cargo run --quiet --locked --manifest-path typegen/Cargo.toml \
-           --target-dir target/typegen --
+TYPEGEN_CRATE := --quiet --locked --package picsou-typegen --profile typegen --target-dir target/typegen
+TYPEGEN := cd backend-rs && cargo run $(TYPEGEN_CRATE) --
 TYPES := src ../frontend/src/types/api.gen.ts
 
 types: ## rewrite the TypeScript types from the Rust ones (after a change to what a route answers)
@@ -55,9 +56,9 @@ types: ## rewrite the TypeScript types from the Rust ones (after a change to wha
 check-repo: ## what no compiler sees: shipped migrations, dead links, personal data, sidecar ports and codes
 	@./check-repo
 
-check-types: ## the generated TypeScript types match the Rust ones
+check-types: ## the generated TypeScript types match the Rust ones, and clippy on what writes them
 	$(TYPEGEN) $(TYPES) --check
-	cd backend-rs/typegen && cargo fmt --check
+	cd backend-rs && cargo clippy $(TYPEGEN_CRATE) -- -D warnings
 
 check-layers: ## no backend module names one of a higher layer (backend-rs/layers.tsv)
 	$(TYPEGEN) layers src layers.tsv
@@ -66,7 +67,7 @@ check-rules: ## the mistakes made here that clippy cannot see (backend-rs/typege
 	$(TYPEGEN) rules src
 
 fix: | frontend/node_modules ## format everything, apply the safe lint fixes
-	cd backend-rs && cargo fmt
+	cd backend-rs && cargo fmt --all
 	services/check.sh fix
 	cd frontend && $(BUN) run fix
 

@@ -64,7 +64,9 @@ export function AnalysisPage() {
     (pyramid.data.totalAssetsEur !== 0 ||
       pyramid.data.safetyNet.valueEur + pyramid.data.safetyNet.dailyCashEur !== 0 ||
       pyramid.data.tiers.some((tier) =>
-        tier.accounts.some((line) => line.valueEur !== 0 || (line.grossValueEur ?? 0) !== 0),
+        tier.accounts.some(
+          (line) => line.valueEur !== 0 || (line.grossValueEur ?? line.valueEur) !== 0,
+        ),
       ))
 
   return (

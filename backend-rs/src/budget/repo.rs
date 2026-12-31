@@ -181,6 +181,7 @@ pub(super) async fn movements(
     }
     let refs = Refs::from_ids(
         &state.db,
+        member_id,
         rows.iter().map(|t| t.account_id).collect(),
         rows.iter().filter_map(|t| t.category_id).collect(),
     )
@@ -397,14 +398,16 @@ pub async fn save_automatic_categorization<'e>(
     Ok(saved > 0)
 }
 
-/// Categories by id, whoever owns them (a transaction's category is read through its id).
+/// The member's categories among ids.
 pub async fn categories_by_ids<'e>(
     db: impl DbExec<'e>,
+    member_id: i64,
     ids: &[i64],
 ) -> crate::db::Result<HashMap<i64, Category>> {
     let rows: Vec<Category> = crate::db::query_as::<Category>(&format!(
-        "SELECT {CATEGORY} FROM category c WHERE c.id IN (SELECT value FROM json_each(?1))"
+        "SELECT {CATEGORY} FROM category c WHERE c.member_id = ?1 AND c.id IN (SELECT value FROM json_each(?2))"
     ))
+    .bind(member_id)
     .bind(ids)
     .fetch_all(db)
     .await?;
@@ -435,9 +438,10 @@ pub struct Refs {
 }
 
 impl Refs {
-    pub async fn load(db: &Db, rows: &[Transaction]) -> crate::db::Result<Self> {
+    pub async fn load(db: &Db, member_id: i64, rows: &[Transaction]) -> crate::db::Result<Self> {
         Self::from_ids(
             db,
+            member_id,
             rows.iter().map(|t| t.account_id).collect(),
             rows.iter().filter_map(|t| t.category_id).collect(),
         )
@@ -446,6 +450,7 @@ impl Refs {
 
     async fn from_ids(
         db: &Db,
+        member_id: i64,
         mut account_ids: Vec<i64>,
         mut category_ids: Vec<i64>,
     ) -> crate::db::Result<Self> {
@@ -453,19 +458,19 @@ impl Refs {
         account_ids.dedup();
         category_ids.sort_unstable();
         category_ids.dedup();
-        let accounts = accounts::find_by_ids(db, &account_ids)
+        let accounts = accounts::find_by_ids_and_member(db, &account_ids, member_id)
             .await?
             .into_iter()
             .map(|a| (a.id, a))
             .collect();
-        let mut categories = categories_by_ids(db, &category_ids).await?;
+        let mut categories = categories_by_ids(db, member_id, &category_ids).await?;
         let parent_ids: Vec<i64> = categories
             .values()
             .filter_map(|c| c.parent_id)
             .filter(|id| !categories.contains_key(id))
             .collect();
         if !parent_ids.is_empty() {
-            categories.extend(categories_by_ids(db, &parent_ids).await?);
+            categories.extend(categories_by_ids(db, member_id, &parent_ids).await?);
         }
         Ok(Self {
             accounts,

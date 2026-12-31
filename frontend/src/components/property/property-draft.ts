@@ -254,7 +254,7 @@ export function propertyRequest(draft: PropertyDraft): RealEstateMetadataRequest
   const isApartment = draft.propertyType === 'APARTMENT'
   const number = (value: string) => amountOf(value) ?? null
   return {
-    purchasePrice: amountOf(draft.purchasePrice) ?? 0,
+    purchasePrice: parseAmount(draft.purchasePrice),
     purchaseDate: draft.purchaseDate || null,
     agencyFees: number(draft.agencyFees),
     notaryFees: number(draft.notaryFees),
@@ -290,10 +290,10 @@ export function propertyRequest(draft: PropertyDraft): RealEstateMetadataRequest
 
 /** What the property cost in all, the balance a new account starts from before its estimate. */
 export function costBasis(draft: PropertyDraft): number {
-  return [draft.purchasePrice, draft.notaryFees, draft.agencyFees, draft.worksCost].reduce(
-    (sum, value) => sum + (amountOf(value) ?? 0),
-    0,
-  )
+  // Only the price is required: a fee left empty is one the member did not pay.
+  return [draft.purchasePrice, draft.notaryFees, draft.agencyFees, draft.worksCost]
+    .filter((typed) => typed.trim() !== '')
+    .reduce((sum, typed) => sum + parseAmount(typed), 0)
 }
 
 /**
