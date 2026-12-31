@@ -56,18 +56,18 @@ pub async fn reconstruct_with_cash(
     cash_by_day: &BTreeMap<NaiveDate, Decimal>,
 ) -> AppResult<usize> {
     let ledger = transactions::find_synced_by_account(&mut *conn, account.id, None).await?;
-    reconstruct_with_ledger(
+    let days = missing_days(
         conn,
         account,
         prices,
         &ledger,
         balance_as_of_eur,
         as_of,
-        now,
         zone,
         cash_by_day,
     )
-    .await
+    .await?;
+    persist(conn, account, &days, now).await
 }
 
 /// Draws the account's securities days again with the cash of each day: for days drawn before
@@ -311,20 +311,19 @@ pub(crate) fn is_drawn(row: &super::model::BalanceSnapshot, zone: Tz) -> bool {
         && row.created_at.with_timezone(&zone).date_naive() > row.date
 }
 
-/// [`reconstruct_with_cash`] with the synced ledger already fetched: the sweep loads the ledgers
-/// of all its accounts in one query instead of one query per account.
+/// The days a reconstruction has to write for the account, none of them stored yet. Reads only.
+/// The synced ledger is passed in: the sweep loads the ledgers of all its accounts in one query.
 #[allow(clippy::too_many_arguments)]
-async fn reconstruct_with_ledger(
+async fn missing_days(
     conn: &mut DbHandle<'_>,
     account: &Account,
     prices: &dyn PriceRead,
     ledger: &[Transaction],
     balance_as_of_eur: Decimal,
     as_of: NaiveDate,
-    now: DateTime<Utc>,
     zone: Tz,
     cash_by_day: &BTreeMap<NaiveDate, Decimal>,
-) -> AppResult<usize> {
+) -> AppResult<Vec<NewSnapshot>> {
     // Only a ledger-summed balance can be walked back from the anchor; position-valued accounts
     // are replayed from their trades (securities) or skipped entirely.
     let securities_replay = matches!(
@@ -336,12 +335,12 @@ async fn reconstruct_with_ledger(
     if !securities_replay
         && (!account.account_type.is_ledger() || account.account_type.is_liability())
     {
-        return Ok(0);
+        return Ok(Vec::new());
     }
     if ledger.is_empty() {
-        return Ok(0);
+        return Ok(Vec::new());
     }
-    let created = if securities_replay {
+    Ok(if securities_replay {
         securities(
             conn,
             account,
@@ -357,8 +356,7 @@ async fn reconstruct_with_ledger(
         .days
     } else {
         cash(conn, account, prices, ledger, balance_as_of_eur, as_of).await?
-    };
-    persist(conn, account, &created, now).await
+    })
 }
 
 /// Draws the holes of a securities account from `trades`, BUY/SELL rows the caller mapped in
@@ -722,121 +720,86 @@ async fn sweep(
     // opening the write transaction.
     let needs = currency_needs(&mut ctx.db.pool_handle(), member_id, account_ids).await?;
     let prices = FrozenRates::resolve(ctx, &needs).await;
-    let mut tx = ctx.db.begin().await?;
-    super::members::find_or_throw(&mut tx.as_handle(), member_id).await?;
-    let list = match account_ids {
-        Some(ids) => {
-            super::accounts::find_by_ids_and_member(&mut tx.as_handle(), ids, member_id).await?
+    // Most syncs leave no day to write, and finding that out reads the whole history: it is done on
+    // a snapshot, which leaves the only writer free. The writer is then taken for the accounts with
+    // something to write, and everything they are drawn from is read again under it.
+    let mut snapshot = ctx.db.begin_read().await?;
+    let inputs = SweepInputs::read(
+        &mut snapshot.as_handle(),
+        member_id,
+        account_ids,
+        None,
+        today,
+    )
+    .await?;
+    let mut stale = HashSet::new();
+    for account in &inputs.accounts {
+        let work = inputs
+            .work(&mut snapshot.as_handle(), account, &prices, zone, read)
+            .await;
+        // A failure counts: the pass under the writer logs it.
+        if !matches!(work, Ok(Work::Nothing)) {
+            stale.insert(account.id);
         }
-        None => super::accounts::find_all_by_member(&mut tx.as_handle(), member_id).await?,
-    };
-    let mut total = 0usize;
-    // Skip manual, liability and non-ledger accounts before opening savepoints or querying
-    // anchors, avoiding N+1 queries on accounts that reconstruct() would immediately ignore.
-    let eligible: Vec<&Account> = list
-        .iter()
-        .filter(|a| is_reconstructable_account(a) && kept_by_member_sweep(a, account_ids.is_some()))
-        .collect();
-    // One round-trip for every anchor and one for every ledger instead of two per account.
-    let eligible_ids: Vec<i64> = eligible.iter().map(|a| a.id).collect();
-    let anchors: HashMap<i64, super::model::BalanceSnapshot> =
-        snapshots::find_latest_on_or_before_many(&mut tx.as_handle(), &eligible_ids, today, None)
-            .await?
-            .into_iter()
-            .map(|s| (s.account_id, s))
-            .collect();
-    let mut ledgers: HashMap<i64, Vec<Transaction>> = HashMap::new();
-    for row in transactions::find_synced_by_accounts(&mut tx.as_handle(), &eligible_ids).await? {
-        ledgers.entry(row.account_id).or_default().push(row);
     }
-    let known_cash = cash_history::of_accounts(&mut tx.as_handle(), &eligible_ids).await?;
-    let no_cash = CashByDay::new();
-    for account in eligible {
-        let stored_cash = known_cash.get(&account.id).unwrap_or(&no_cash);
-        let read_cash = match read.get(&account.id) {
-            Some(None) if !stored_cash.is_empty() => {
-                tracing::info!(
-                    "The cash of account {} was not read by this sync; its missing days are drawn \
-                     once it is",
-                    account.id
-                );
-                continue;
-            }
-            Some(Some(read)) => read,
-            _ => &no_cash,
-        };
+    drop(inputs);
+    drop(snapshot);
+    if stale.is_empty() {
+        return Ok(0);
+    }
+    let mut tx = ctx.db.begin().await?;
+    let inputs = SweepInputs::read(
+        &mut tx.as_handle(),
+        member_id,
+        account_ids,
+        Some(&stale),
+        today,
+    )
+    .await?;
+    let mut total = 0usize;
+    for account in &inputs.accounts {
         // A nested savepoint per account: a failed account rolls back alone, the others keep
         // their results.
         let mut savepoint = tx.begin().await?;
-        // Walk back from the anchor's own date and balance: movements after the anchor belong to
-        // later snapshots, and counting them would understate every earlier hole.
-        let outcome: AppResult<Option<usize>> = async {
-            let Some(anchor) = anchors.get(&account.id) else {
-                return Ok(None);
-            };
-            let ledger = ledgers.get(&account.id).map(Vec::as_slice).unwrap_or(&[]);
-            // The days drawn before the first read already count the cash the orders prove: adding
-            // the cash read to them would count it twice. The days older than the read keep it.
-            let deduced = if stored_cash.is_empty() && !read_cash.is_empty() {
-                proven_cash(account, ledger, anchor.date)
-            } else {
-                CashByDay::new()
-            };
-            let before = if deduced.is_empty() {
-                stored_cash
-            } else {
-                &deduced
-            };
-            let cash = cash_history::merged(before, read_cash);
-            if !cash.is_empty()
-                && matches!(
-                    account.account_type,
-                    AccountType::Pea | AccountType::CompteTitres
-                )
+        let outcome: AppResult<usize> = async {
+            match inputs
+                .work(&mut savepoint.as_handle(), account, &prices, zone, read)
+                .await?
             {
-                let (written, kept) = draw_with_cash(
-                    &mut savepoint.as_handle(),
-                    account,
-                    &prices,
+                Work::Nothing => Ok(0),
+                Work::Fill(days) => persist(&mut savepoint.as_handle(), account, &days, now).await,
+                Work::Redraw {
                     ledger,
-                    anchor.date,
-                    now,
-                    zone,
-                    (before, &cash),
-                    !deduced.is_empty(),
-                )
-                .await?;
-                let counted = cash_history::keeping(&cash, before, &kept);
-                if counted != *stored_cash {
-                    cash_history::store(&mut savepoint.as_handle(), account.id, &counted).await?;
+                    as_of,
+                    before,
+                    cash,
+                    deduced,
+                } => {
+                    let (written, kept) = draw_with_cash(
+                        &mut savepoint.as_handle(),
+                        account,
+                        &prices,
+                        ledger,
+                        as_of,
+                        now,
+                        zone,
+                        (&before, &cash),
+                        deduced,
+                    )
+                    .await?;
+                    let counted = cash_history::keeping(&cash, &before, &kept);
+                    if Some(&counted) != inputs.cash.get(&account.id) {
+                        cash_history::store(&mut savepoint.as_handle(), account.id, &counted)
+                            .await?;
+                    }
+                    Ok(written)
                 }
-                return Ok(Some(written));
             }
-            reconstruct_with_ledger(
-                &mut savepoint.as_handle(),
-                account,
-                &prices,
-                ledger,
-                anchor.balance,
-                anchor.date,
-                now,
-                zone,
-                &if cash.is_empty() {
-                    proven_cash(account, ledger, anchor.date)
-                } else {
-                    cash
-                },
-            )
-            .await
-            .map(Some)
         }
         .await;
         match outcome {
-            Ok(Some(n)) => {
+            Ok(n) => {
                 total += n;
-                savepoint.commit().await?;
-            }
-            Ok(None) => {
                 savepoint.commit().await?;
             }
             Err(e) => {
@@ -850,6 +813,154 @@ async fn sweep(
     }
     tx.commit().await?;
     Ok(total)
+}
+
+/// What a sweep draws from, read in one transaction.
+struct SweepInputs {
+    accounts: Vec<Account>,
+    anchors: HashMap<i64, super::model::BalanceSnapshot>,
+    ledgers: HashMap<i64, Vec<Transaction>>,
+    cash: HashMap<i64, CashByDay>,
+}
+
+/// What a sweep has to write for one account.
+enum Work<'a> {
+    Nothing,
+    Fill(Vec<NewSnapshot>),
+    /// Its cash by day is known: [`draw_with_cash`] also corrects the days already drawn.
+    Redraw {
+        ledger: &'a [Transaction],
+        as_of: NaiveDate,
+        before: CashByDay,
+        cash: CashByDay,
+        deduced: bool,
+    },
+}
+
+impl SweepInputs {
+    /// Reads the accounts the sweep covers, or those of `only` among them.
+    async fn read(
+        conn: &mut DbHandle<'_>,
+        member_id: i64,
+        account_ids: Option<&[i64]>,
+        only: Option<&HashSet<i64>>,
+        today: NaiveDate,
+    ) -> AppResult<Self> {
+        super::members::find_or_throw(&mut *conn, member_id).await?;
+        let mut accounts = match account_ids {
+            Some(ids) => {
+                super::accounts::find_by_ids_and_member(&mut *conn, ids, member_id).await?
+            }
+            None => super::accounts::find_all_by_member(&mut *conn, member_id).await?,
+        };
+        // Skip manual, liability and non-ledger accounts before querying anchors and ledgers.
+        accounts.retain(|a| {
+            is_reconstructable_account(a)
+                && kept_by_member_sweep(a, account_ids.is_some())
+                && only.is_none_or(|ids| ids.contains(&a.id))
+        });
+        // One round-trip for every anchor and one for every ledger instead of two per account.
+        let ids: Vec<i64> = accounts.iter().map(|a| a.id).collect();
+        let anchors = snapshots::find_latest_on_or_before_many(&mut *conn, &ids, today, None)
+            .await?
+            .into_iter()
+            .map(|s| (s.account_id, s))
+            .collect();
+        let mut ledgers: HashMap<i64, Vec<Transaction>> = HashMap::new();
+        for row in transactions::find_synced_by_accounts(&mut *conn, &ids).await? {
+            ledgers.entry(row.account_id).or_default().push(row);
+        }
+        let cash = cash_history::of_accounts(&mut *conn, &ids).await?;
+        Ok(Self {
+            accounts,
+            anchors,
+            ledgers,
+            cash,
+        })
+    }
+
+    /// Reads only.
+    async fn work(
+        &self,
+        conn: &mut DbHandle<'_>,
+        account: &Account,
+        prices: &dyn PriceRead,
+        zone: Tz,
+        read: &HashMap<i64, Option<CashByDay>>,
+    ) -> AppResult<Work<'_>> {
+        let no_cash = CashByDay::new();
+        let stored_cash = self.cash.get(&account.id).unwrap_or(&no_cash);
+        let read_cash = match read.get(&account.id) {
+            Some(None) if !stored_cash.is_empty() => {
+                tracing::info!(
+                    "The cash of account {} was not read by this sync; its missing days are drawn \
+                     once it is",
+                    account.id
+                );
+                return Ok(Work::Nothing);
+            }
+            Some(Some(read)) => read,
+            _ => &no_cash,
+        };
+        // Walk back from the anchor's own date and balance: movements after the anchor belong to
+        // later snapshots, and counting them would understate every earlier hole.
+        let Some(anchor) = self.anchors.get(&account.id) else {
+            return Ok(Work::Nothing);
+        };
+        let ledger = self
+            .ledgers
+            .get(&account.id)
+            .map(Vec::as_slice)
+            .unwrap_or(&[]);
+        // The days drawn before the first read already count the cash the orders prove: adding
+        // the cash read to them would count it twice. The days older than the read keep it.
+        let deduced = if stored_cash.is_empty() && !read_cash.is_empty() {
+            proven_cash(account, ledger, anchor.date)
+        } else {
+            CashByDay::new()
+        };
+        let before = if deduced.is_empty() {
+            stored_cash
+        } else {
+            &deduced
+        };
+        let cash = cash_history::merged(before, read_cash);
+        if !cash.is_empty()
+            && matches!(
+                account.account_type,
+                AccountType::Pea | AccountType::CompteTitres
+            )
+        {
+            return Ok(Work::Redraw {
+                ledger,
+                as_of: anchor.date,
+                before: before.clone(),
+                cash,
+                deduced: !deduced.is_empty(),
+            });
+        }
+        let cash = if cash.is_empty() {
+            proven_cash(account, ledger, anchor.date)
+        } else {
+            cash
+        };
+        let days = missing_days(
+            conn,
+            account,
+            prices,
+            ledger,
+            anchor.balance,
+            anchor.date,
+            zone,
+            &cash,
+        )
+        .await?;
+        Ok(if days.is_empty() {
+            Work::Nothing
+        } else {
+            Work::Fill(days)
+        })
+    }
 }
 
 async fn currency_needs(
@@ -1050,14 +1161,24 @@ async fn cash(
         Some(r) => round8(v * r),
         None => round8(v),
     };
+    // The net booked on each day and after it, summed once rather than again for every stored day.
+    let mut net = Decimal::ZERO;
+    let net_from: BTreeMap<NaiveDate, Decimal> = daily_movement
+        .iter()
+        .rev()
+        .map(|(day, flow)| {
+            net += flow.net;
+            (*day, net)
+        })
+        .collect();
     for snap in &existing_snaps {
-        let after: Decimal = daily_movement
+        let after = net_from
             .range((
                 std::ops::Bound::Excluded(snap.date),
                 std::ops::Bound::Unbounded,
             ))
-            .map(|(_, flow)| flow.net)
-            .sum();
+            .next()
+            .map_or(Decimal::ZERO, |(_, net)| *net);
         let eod_walk = anchor_walk - after;
         let (min_walk, max_walk) = if snap.date < as_of {
             match daily_movement.get(&snap.date) {
