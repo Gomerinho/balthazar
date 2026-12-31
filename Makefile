@@ -3,7 +3,7 @@
 BUN  := $(shell command -v bun || echo npx --yes bun@1)
 DATA := $(CURDIR)/backend-rs/.local
 
-.PHONY: help dev dev-backend dev-frontend dev-data check check-backend check-frontend check-services \
+.PHONY: help dev dev-backend dev-frontend dev-data verify check check-backend check-frontend check-services \
         check-repo check-types check-layers check-rules types fix deps warm new-migration deploy
 .DEFAULT_GOAL := help
 
@@ -30,6 +30,17 @@ dev-data: warm ## fill the empty database of `make dev` with invented data (SCEN
 
 dev-frontend: | frontend/node_modules
 	cd frontend && $(BUN) run dev
+
+PATHS ?= /
+PHASE ?= after
+verify: ## verify routes across viewports, themes, privacy, and failure probes (URL=, PATHS=, SCENARIO=, PHASE=, VIDEO=1, PROBES=, ARGS=)
+	@scripts/verify-scenario --scenario "$(SCENARIO)" --phase "$(PHASE)" \
+	  $(if $(URL),--url "$(URL)") \
+	  $(foreach p,$(PATHS),--path "$(p)") \
+	  $(if $(DEV_NOW),--dev-now "$(DEV_NOW)") \
+	  $(if $(filter 1 true yes,$(VIDEO)),--video) \
+	  $(foreach probe,$(PROBES),--expect-status "$(probe)") \
+	  $(ARGS)
 
 check: warm ## everything there is to run before a commit
 	@$(MAKE) --no-print-directory -j4 check-backend check-frontend check-services check-types check-repo
