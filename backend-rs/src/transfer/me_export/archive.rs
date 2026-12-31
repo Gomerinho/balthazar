@@ -132,6 +132,7 @@ async fn run(
     tracing::info!(
         user_id = who.user_id,
         exporters = EXPORTERS.len(),
+        // allowed(private-log): yes or no, what the user asked for.
         include_balance_snapshots,
         "export.start"
     );

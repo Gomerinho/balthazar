@@ -169,15 +169,15 @@ async fn sync_with_connection(
     match try_sync(state, connection, member_id).await {
         Ok(responses) => Ok(responses),
         Err(error) => {
-            let token_refused = matches!(
+            let refused = matches!(
                 &error,
                 WiseError::Sync(SyncFailure { code: Some(code), .. }) if *code == TOKEN_REFUSED_CODE
             );
             tracing::error!(
-                "Wise sync failed for connection {} (token refused: {token_refused}): {error}",
+                "Wise sync failed for connection {} (token refused: {refused}): {error}",
                 connection.id
             );
-            let status = if token_refused {
+            let status = if refused {
                 STATUS_REAUTH_REQUIRED
             } else {
                 STATUS_ERROR
@@ -261,17 +261,11 @@ async fn import_jars(
     let mut responses = Vec::new();
     for jar in jars {
         if !currency::is_iso_currency(&jar.currency) {
-            tracing::info!(
-                "Wise: skipping jar {} \u{2014} currency is not ISO 4217",
-                jar.balance_id
-            );
+            tracing::info!("Wise: skipping a jar \u{2014} currency is not ISO 4217");
             continue;
         }
         if !fits_ledger_amount(jar.total_worth) {
-            tracing::info!(
-                "Wise: skipping jar {} \u{2014} balance does not fit the ledger",
-                jar.balance_id
-            );
+            tracing::info!("Wise: skipping a jar \u{2014} balance does not fit the ledger");
             continue;
         }
         if let Some(response) = upsert_jar(state, &mut *conn, jar, member_id, now, today).await? {
@@ -299,9 +293,7 @@ async fn upsert_jar(
     if existing.is_none()
         && accounts::exists_soft_deleted_by_external_id(&mut *conn, &external_id, member_id).await?
     {
-        tracing::info!(
-            "Wise: skipping resurrection of soft-deleted jar {external_id} for member {member_id}"
-        );
+        tracing::info!("Wise: skipping resurrection of soft-deleted jar for member {member_id}");
         return Ok(None);
     }
     let mut account = match existing {

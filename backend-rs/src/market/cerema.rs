@@ -144,9 +144,7 @@ impl CeremaDv3f {
         let Some(department) = input.department_code.as_deref() else {
             return Ok(None);
         };
-        tracing::debug!(
-            "No usable commune median for INSEE {insee} — falling back to department {department}"
-        );
+        tracing::debug!("No usable commune median — falling back to the department");
         self.fetch_and_build("departements", department, input, true)
             .await
     }
@@ -190,21 +188,21 @@ impl CeremaDv3f {
             .await
             .map_err(|e| {
                 let msg = transport_message(&e);
-                tracing::warn!("Cerema DV3F unreachable for {scale}={code} ({msg})");
-                ProviderError(format!("Cerema DV3F {scale}={code} failed: {msg}"))
+                tracing::warn!("Cerema DV3F unreachable for {scale} ({msg})");
+                ProviderError(format!("Cerema DV3F {scale} failed: {msg}"))
             })?;
         if !response.status().is_success() {
             let status = response.status().as_u16();
-            tracing::warn!("Cerema DV3F {scale}={code} failed: HTTP {status}");
+            tracing::warn!("Cerema DV3F {scale} failed: HTTP {status}");
             return Err(ProviderError(format!(
-                "Cerema DV3F {scale}={code} failed: HTTP {status}"
+                "Cerema DV3F {scale} failed: HTTP {status}"
             )));
         }
         read_capped_json(response, MAX_RESPONSE_BYTES)
             .await
             .ok_or_else(|| {
-                tracing::warn!("Cerema DV3F {scale}={code} returned unreadable JSON");
-                ProviderError(format!("Cerema DV3F {scale}={code} unreadable JSON"))
+                tracing::warn!("Cerema DV3F {scale} returned unreadable JSON");
+                ProviderError(format!("Cerema DV3F {scale} unreadable JSON"))
             })
     }
 }

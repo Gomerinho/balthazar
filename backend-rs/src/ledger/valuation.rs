@@ -448,13 +448,13 @@ fn value_holdings(
             if insurer {
                 any_stale = true;
             }
-        } else if let Some(key) = lookup_key {
+        } else if let Some(instrument) = lookup_key {
             all_priced = false;
             if !h.quantity.is_zero() {
                 tracing::warn!(
                     "No EUR price for holding {} (account {}) -- excluding it from both the live balance \
                      and the cost basis",
-                    key,
+                    instrument,
                     account.id
                 );
             }
