@@ -63,14 +63,12 @@ async fn info(State(state): State<AppState>, headers: HeaderMap) -> Response {
 }
 
 pub fn register(routes: &mut Routes) {
-    for path in [
-        "/actuator/health",
-        "/actuator/health/liveness",
-        "/actuator/health/readiness",
-        "/actuator/info",
-    ] {
-        routes.permit_all(None, path);
-    }
+    routes
+        .permit_all(None, "/actuator/health")
+        .permit_all(None, "/actuator/health/liveness")
+        .permit_all(None, "/actuator/health/readiness")
+        .permit_all(None, "/actuator/info");
+
     routes
         .get("/actuator/health", health)
         .get("/actuator/health/liveness", probe)

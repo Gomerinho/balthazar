@@ -15,6 +15,7 @@ pub async fn debt_of_account<'e>(
     db: impl DbExec<'e>,
     account_id: i64,
 ) -> crate::db::Result<Option<Debt>> {
+    // allowed(any-member): the callers hold the account, read for its owner or a co-owner
     crate::db::query_as(&format!(
         "SELECT {DEBT_COLUMNS} FROM debt WHERE account_id = ?1"
     ))
@@ -30,6 +31,7 @@ pub async fn debts_of_accounts<'e>(
     if account_ids.is_empty() {
         return Ok(Vec::new());
     }
+    // allowed(any-member): the callers give accounts they hold, co-owned ones too
     crate::db::query_as(&format!(
         "SELECT {DEBT_COLUMNS} FROM debt WHERE account_id IN (SELECT value FROM json_each(?1)) ORDER BY id"
     ))
@@ -55,6 +57,8 @@ pub async fn debts_linked_to<'e>(
     db: impl DbExec<'e>,
     account_id: i64,
 ) -> crate::db::Result<Vec<Debt>> {
+    // allowed(any-member): the callers hold the linked account, and keep only the loans the member may
+    // read, by their share or `is_readable`
     crate::db::query_as(&format!(
         "SELECT {DEBT_COLUMNS} FROM debt WHERE linked_account_id = ?1 ORDER BY id"
     ))

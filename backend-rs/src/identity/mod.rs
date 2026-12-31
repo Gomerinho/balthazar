@@ -36,6 +36,7 @@ pub fn register(routes: &mut Routes) {
     routes
         .get("/api/connected-apps", oauth::apps::list)
         .delete("/api/connected-apps/{id}", oauth::apps::revoke)
+        // allowed(route-without-auth): the layer wants a session; an OAuth client is no member's row
         .get("/api/oauth2/consent-info", oauth::clients::consent_info)
         .post("/oauth2/register", oauth::clients::register)
         .get(

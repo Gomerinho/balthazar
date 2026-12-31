@@ -16,7 +16,7 @@ use crate::ledger::model::{
     Account, AccountDisplayPref, AccountType, CardNature, Debt, RecurringCadence, ValuationMode,
 };
 use crate::ledger::prices::PriceRead;
-use crate::ledger::{accounts, liabilities, valuation};
+use crate::ledger::{access, accounts, liabilities, valuation};
 
 const FULL_SHARE: Decimal = Decimal::from_parts(100, 0, 0, false, 0);
 
@@ -515,6 +515,8 @@ async fn scpi_positions_of(
     if account_ids.is_empty() {
         return Ok(HashMap::new());
     }
+    // allowed(any-member): `to_responses_batch` is given accounts its callers may read, co-owned ones too,
+    // and keeps the row of each account's owner
     let rows: Vec<ScpiPosition> = db::query_as(&format!(
         "SELECT {SCPI_COLUMNS} FROM scpi_position WHERE account_id IN (SELECT value FROM json_each(?1))"
     ))
@@ -612,6 +614,7 @@ pub async fn real_estate_of(
     db: impl DbExec<'_>,
     account_id: i64,
 ) -> db::Result<Option<RealEstateMetadata>> {
+    // allowed(any-member): the callers hold the account, read for its owner or a co-owner
     db::query_as(&format!(
         "SELECT {REAL_ESTATE_COLUMNS} FROM real_estate_metadata WHERE account_id = ?1"
     ))
@@ -628,6 +631,7 @@ async fn real_estate_of_accounts(
     if account_ids.is_empty() {
         return Ok(HashMap::new());
     }
+    // allowed(any-member): `to_responses_batch` is given accounts its callers may read, co-owned ones too
     let rows: Vec<RealEstateMetadata> = db::query_as(&format!(
         "SELECT {REAL_ESTATE_COLUMNS} FROM real_estate_metadata WHERE account_id IN (SELECT value FROM json_each(?1))"
     ))
@@ -772,6 +776,11 @@ pub async fn to_response(
         }
         _ => {}
     }
+    if response.is_owner == Some(false)
+        && let Some(viewer) = viewer_id
+    {
+        hide_unreadable_link(&mut *conn, &mut response, viewer).await?;
+    }
     response.savings_config = savings_config_of(&mut *conn, account.id).await?;
     response.tracked_ticker = tracked_fund::tracked_tickers(&mut *conn, &[account])
         .await?
@@ -898,6 +907,22 @@ pub async fn to_responses_batch(
     Ok(out)
 }
 
+/// The co-owner of a loan is not told of the account it is linked to, unless that one is shared too.
+async fn hide_unreadable_link(
+    conn: &mut DbHandle<'_>,
+    response: &mut AccountResponse,
+    viewer_id: i64,
+) -> AppResult<()> {
+    if let Some(debt) = response.debt.as_mut()
+        && let Some(linked) = debt.linked_account_id
+        && !access::is_readable(conn, linked, viewer_id).await?
+    {
+        debt.linked_account_id = None;
+        debt.linked_account_name = None;
+    }
+    Ok(())
+}
+
 /// The viewer's responses over readable accounts, with their shares and display prefs.
 pub async fn responses_for_viewer(
     conn: &mut DbHandle<'_>,
@@ -926,6 +951,9 @@ pub async fn responses_for_viewer(
             && let Some(institution) = response.institution.as_mut()
         {
             institution.has_logo = false;
+        }
+        if response.is_owner == Some(false) {
+            hide_unreadable_link(&mut *conn, &mut response, viewer_id).await?;
         }
         out.push(response.with_display_prefs(prefs.get(&account.id)));
     }

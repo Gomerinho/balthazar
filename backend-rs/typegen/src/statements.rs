@@ -84,6 +84,14 @@ impl<'a> Index<'a> {
         }
     }
 
+    /// The function `name` of `file`, or with no file the only one there is, methods left out.
+    pub fn free_function(&self, name: &str, file: Option<usize>) -> Option<Function<'a>> {
+        let mut found = self.functions.get(name)?.iter().filter(|function| {
+            function.signature.receiver().is_none() && file.is_none_or(|file| function.file == file)
+        });
+        found.next().filter(|_| found.next().is_none()).copied()
+    }
+
     /// Whether `file` has a function of its own under that name.
     pub fn defines(&self, file: usize, name: &str) -> bool {
         self.functions
