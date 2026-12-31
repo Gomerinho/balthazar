@@ -46,6 +46,7 @@ import {
   useStartCategorizeAi,
   useUncategorized,
 } from '@/features/budget/hooks'
+import { useBatches } from '@/hooks/use-batches'
 import { useAuthStore } from '@/stores/auth-store'
 import { buildBackState } from '@/lib/back-navigation'
 import { localeFromLanguage, toLocalIsoDate } from '@/lib/utils'
@@ -58,6 +59,9 @@ import { UNDO_TOAST_MS, categoryOptions, shortDay } from './operations'
 
 /** The operation just filed, and where: what "Create a rule" in its notice is about. */
 type RuleTarget = { tx: UncategorizedTransaction; label: string; category: Category }
+
+/** The operations drawn at once: a long history leaves tens of thousands to classify. */
+const PAGE = 50
 
 /**
  * Turn raw bank/broker descriptions (which often carry UUIDs, full IBANs, or English Trade Republic
@@ -233,7 +237,6 @@ export function CategorizeTab({ leading }: { leading?: ReactNode }) {
   const [hidden, setHidden] = useState<ReadonlySet<number>>(() => new Set())
   const [ruleTarget, setRuleTarget] = useState<RuleTarget | null>(null)
   const prevRunningRef = useRef<boolean | undefined>(undefined)
-  const listRef = useRef<HTMLUListElement>(null)
   // The row whose category control takes the focus once the one filed has left: without it, the
   // focus falls back to the page and a keyboard user starts over from the top.
   const focusNext = useRef<number | null>(null)
@@ -261,6 +264,13 @@ export function CategorizeTab({ leading }: { leading?: ReactNode }) {
       return raw.toLowerCase().includes(q) || title.toLowerCase().includes(q)
     })
   }, [txs, hidden, deferredQuery, lang])
+
+  // A row filed leaves the slice, and the next one comes in by itself.
+  const { limit, listRef, showMore } = useBatches<HTMLUListElement>(
+    PAGE,
+    deferredQuery.trim().toLowerCase(),
+    '[data-tx]',
+  )
 
   // Read by the filing callback without making it, and every row, change with the list.
   const shownRef = useRef(filteredTxs)
@@ -318,7 +328,7 @@ export function CategorizeTab({ leading }: { leading?: ReactNode }) {
     listRef.current
       ?.querySelector<HTMLElement>(`[data-tx="${id}"] [aria-haspopup="listbox"]`)
       ?.focus()
-  }, [hidden])
+  }, [hidden, listRef])
 
   const confirmRule = useCallback(
     (payload: RulePayload) => {
@@ -362,7 +372,7 @@ export function CategorizeTab({ leading }: { leading?: ReactNode }) {
       listRef.current?.querySelector<HTMLElement>('[aria-haspopup="listbox"]')?.focus()
     })
     return () => cancelAnimationFrame(frame)
-  }, [ruleTarget])
+  }, [ruleTarget, listRef])
 
   useEffect(() => {
     const running = aiStatus.data?.running
@@ -509,19 +519,32 @@ export function CategorizeTab({ leading }: { leading?: ReactNode }) {
               description={remaining === 0 ? t('budget.categorize.emptyHint') : undefined}
             />
           ) : (
-            <ul ref={listRef} className="@container divide-y divide-[var(--color-border)]">
-              {filteredTxs.map((tx) => (
-                <InboxRow
-                  key={tx.id}
-                  tx={tx}
-                  lang={lang}
-                  dateLocale={dateLocale}
-                  logoUrl={logoUrlFor(tx.merchantBrandId)}
-                  options={options}
-                  onFile={file}
-                />
-              ))}
-            </ul>
+            <>
+              <ul ref={listRef} className="@container divide-y divide-[var(--color-border)]">
+                {filteredTxs.slice(0, limit).map((tx) => (
+                  <InboxRow
+                    key={tx.id}
+                    tx={tx}
+                    lang={lang}
+                    dateLocale={dateLocale}
+                    logoUrl={logoUrlFor(tx.merchantBrandId)}
+                    options={options}
+                    onFile={file}
+                  />
+                ))}
+              </ul>
+              {filteredTxs.length > limit && (
+                <div className="border-t border-[var(--color-border)] px-[calc(1rem-1px)] py-3">
+                  <Button
+                    label={t('budget.operations.showMore', {
+                      count: Math.min(PAGE, filteredTxs.length - limit),
+                    })}
+                    variant="secondary"
+                    onClick={showMore}
+                  />
+                </div>
+              )}
+            </>
           )}
         </Card>
       )}

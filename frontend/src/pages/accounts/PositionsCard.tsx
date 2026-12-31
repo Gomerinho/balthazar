@@ -1,5 +1,6 @@
-import { useCallback, useDeferredValue, useMemo, useState } from 'react'
+import { memo, useCallback, useDeferredValue, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Button } from '@astryxdesign/core/Button'
 import { Card } from '@astryxdesign/core/Card'
 import { Heading } from '@astryxdesign/core/Heading'
 import { List, ListItem } from '@astryxdesign/core/List'
@@ -8,6 +9,7 @@ import { Text } from '@astryxdesign/core/Text'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { MagnifyingGlass, PiggyBank, Warning } from '@phosphor-icons/react'
 import { usePortfolio, type PortfolioLine } from '@/features/accounts/hooks'
+import { useBatches } from '@/hooks/use-batches'
 import { useMoney } from '@/hooks/use-money'
 import { signedAmountClass } from '@/lib/money'
 import {
@@ -27,6 +29,9 @@ import { GROUP_ICON } from './group-icon'
 
 /** Past a phone screen of rows, a search earns its place; below it, it is one more control. */
 const SEARCH_FROM = 9
+
+/** The rows drawn at once: above what an ordinary portfolio holds, so only a long one is cut. */
+const PAGE = 50
 
 interface PositionsCardProps {
   /** The accounts of the open tab: only their positions are listed. */
@@ -68,6 +73,11 @@ export function PositionsCard({ accountIds }: PositionsCardProps) {
       ),
     )
   }, [lines, searchable, deferredSearch, t])
+  const { limit, listRef, showMore } = useBatches<HTMLDivElement>(
+    PAGE,
+    `${[...accountIds].join()}|${deferredSearch.trim().toLowerCase()}`,
+    'li',
+  )
 
   if (isLoading) {
     return (
@@ -101,41 +111,52 @@ export function PositionsCard({ accountIds }: PositionsCardProps) {
 
   return (
     <Card padding={5}>
-      <List
-        className="picsou-list-ends-card"
-        density="compact"
-        edge="outset"
-        hasDividers
-        header={
-          <div className="mb-1 flex flex-col gap-3">
-            {/* Wraps as a whole: where the names do not fit beside the title (German on a phone),
-                they take their own line, still over the figures, rather than leave a word behind. */}
-            <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-              <Heading level={2}>{t('accounts.positions.title')}</Heading>
-              {/* Named once for every row: the value, and the gain since each line was bought. */}
-              <Text type="supporting" color="secondary" className="ms-auto text-end">
-                {t('accounts.positions.columns')}
-              </Text>
+      <div ref={listRef}>
+        <List
+          className="picsou-list-ends-card"
+          density="compact"
+          edge="outset"
+          hasDividers
+          header={
+            <div className="mb-1 flex flex-col gap-3">
+              {/* Wraps as a whole: where the names do not fit beside the title (German on a phone),
+                  they take their own line, still over the figures, rather than leave a word behind. */}
+              <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                <Heading level={2}>{t('accounts.positions.title')}</Heading>
+                {/* Named once for every row: the value, and the gain since each line was bought. */}
+                <Text type="supporting" color="secondary" className="ms-auto text-end">
+                  {t('accounts.positions.columns')}
+                </Text>
+              </div>
+              {searchable && (
+                <TextInput
+                  type="search"
+                  label={t('accounts.positions.search')}
+                  isLabelHidden
+                  placeholder={t('accounts.positions.search')}
+                  startIcon={MagnifyingGlass}
+                  value={search}
+                  onChange={setSearch}
+                  hasClear
+                />
+              )}
             </div>
-            {searchable && (
-              <TextInput
-                type="search"
-                label={t('accounts.positions.search')}
-                isLabelHidden
-                placeholder={t('accounts.positions.search')}
-                startIcon={MagnifyingGlass}
-                value={search}
-                onChange={setSearch}
-                hasClear
-              />
-            )}
-          </div>
-        }
-      >
-        {shown.map((line) => (
-          <PositionRow key={line.id} line={line} onOpen={line.isCash ? undefined : open} />
-        ))}
-      </List>
+          }
+        >
+          {shown.slice(0, limit).map((line) => (
+            <PositionRow key={line.id} line={line} onOpen={line.isCash ? undefined : open} />
+          ))}
+        </List>
+      </div>
+      {shown.length > limit && (
+        <div className="mt-3">
+          <Button
+            label={t('budget.operations.showMore', { count: Math.min(PAGE, shown.length - limit) })}
+            variant="secondary"
+            onClick={showMore}
+          />
+        </div>
+      )}
       {shown.length === 0 && (
         <Text type="supporting" color="secondary" className="block py-4 text-center">
           {t('common.noResults')}
@@ -181,7 +202,7 @@ function PositionMark({ line, name }: { line: PortfolioLine; name: string }) {
  * three read as a chain: it is in the position's sheet. A coin's count is its name in its own
  * unit, so it stays. A euro fund has no ticker, quantity or detail sheet.
  */
-function PositionRow({
+const PositionRow = memo(function PositionRow({
   line,
   onOpen,
 }: {
@@ -242,4 +263,4 @@ function PositionRow({
       }
     />
   )
-}
+})

@@ -191,6 +191,7 @@ export function CategoryDetailPage() {
           {data.count > 0 && (
             <TransactionsList
               title={t('budget.tab.transactions')}
+              filterKey={`${period}|${anchor ?? ''}`}
               transactions={data.transactions}
               logoUrlFor={logoUrlFor}
               categories={categories}
