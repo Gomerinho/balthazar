@@ -64,6 +64,8 @@ pub struct Inner {
     pub jobs: crate::jobs::JobsState,
     /// The MCP server's active sessions.
     pub mcp: crate::mcp::Runtime,
+    /// Dev-only in-process HTTP replay server, kept alive for the lifetime of this state.
+    replay: Mutex<Option<crate::http::replay::ReplayServer>>,
 }
 
 impl Deref for AppState {
@@ -103,7 +105,6 @@ impl AppState {
         budget.ai.set(Arc::new(crate::ai::DynamicCategorizer::new(
             db.clone(),
             crypto.clone(),
-            http.clone(),
         )));
         let mut inner = Inner {
             jwt: Jwt::new(&config.jwt, clock.clone())?,
@@ -130,6 +131,7 @@ impl AppState {
             access_key_usage: UsageThrottle::default(),
             admin: crate::admin::Runtime::default(),
             mcp: crate::mcp::Runtime::default(),
+            replay: Mutex::new(None),
         };
         let state_ref = crate::wiring::wire_all(&mut inner);
         let state = Self(Arc::new(inner));
@@ -191,6 +193,13 @@ impl AppState {
             .archive_import
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner) = outcome;
+    }
+
+    fn set_replay_server(&self, server: Option<crate::http::replay::ReplayServer>) {
+        *self
+            .replay
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = server;
     }
 }
 
@@ -289,7 +298,16 @@ pub async fn start(mut config: Config, clock: Arc<dyn Clock>) -> anyhow::Result<
     if applied > 0 {
         tracing::info!("Successfully applied {applied} SQLite migrations");
     }
+    let replay_server = match config.replay_dir.clone() {
+        Some(dir) if config.is_dev => {
+            let server = crate::http::replay::ReplayServer::start(&dir).await?;
+            config.apply_replay_base_url(server.base_url());
+            Some(server)
+        }
+        _ => None,
+    };
     let state = AppState::new(config, db, clock)?;
+    state.set_replay_server(replay_server);
     state.set_archive_import_outcome(import);
     crate::setup_auth::setup::seed_from_environment(&state)
         .await

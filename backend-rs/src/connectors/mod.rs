@@ -89,7 +89,10 @@ impl Connectors {
             cmes_logins: PendingLogins::default(),
             cic_logins: PendingLogins::default(),
             natixis_logins: PendingLogins::default(),
-            trade_republic: trade_republic::Runtime::default(),
+            trade_republic: trade_republic::Runtime::with_ws_url(validate_ws_url(
+                &config.trade_republic_ws_url,
+                config.is_dev,
+            )?),
             native: NativeSidecars::from_config(config),
         })
     }
@@ -103,6 +106,37 @@ impl Connectors {
     pub fn api_key(&self) -> Option<&str> {
         self.api_key.as_deref()
     }
+}
+
+/// Validates `TRADE_REPUBLIC_WS_URL`: requires `wss://` everywhere, allowing `ws://` only for
+/// loopback hosts when `PICSOU_PROFILE=dev`.
+fn validate_ws_url(raw: &str, is_dev: bool) -> anyhow::Result<String> {
+    let trimmed = raw.trim();
+    let parsed = url::Url::parse(trimmed)
+        .map_err(|_| anyhow::anyhow!("TRADE_REPUBLIC_WS_URL is not a valid URL"))?;
+    let Some(host) = parsed.host_str().filter(|h| !h.trim().is_empty()) else {
+        anyhow::bail!("TRADE_REPUBLIC_WS_URL must have a host");
+    };
+    if !parsed.username().is_empty() || parsed.password().is_some() {
+        anyhow::bail!("TRADE_REPUBLIC_WS_URL must not embed credentials");
+    }
+    match parsed.scheme() {
+        "wss" => Ok(trimmed.to_owned()),
+        "ws" if is_dev && is_loopback_host(host) => Ok(trimmed.to_owned()),
+        "ws" => anyhow::bail!(
+            "TRADE_REPUBLIC_WS_URL must use wss:// outside dev loopback (got host '{host}')"
+        ),
+        other => anyhow::bail!("TRADE_REPUBLIC_WS_URL must use wss:// (got scheme '{other}')"),
+    }
+}
+
+fn is_loopback_host(host: &str) -> bool {
+    let normalized = host
+        .trim_start_matches('[')
+        .trim_end_matches(']')
+        .to_ascii_lowercase();
+    matches!(normalized.as_str(), "localhost" | "::1" | "0:0:0:0:0:0:0:1")
+        || normalized.starts_with("127.")
 }
 
 /// What the compiler cannot check of a connector: the start stops instead.

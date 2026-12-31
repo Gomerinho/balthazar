@@ -204,21 +204,16 @@ impl NativeSidecars {
         );
         registry.register(
             "natixis-auth",
-            Arc::new(natixis::NativeNatixis::with_config(
-                natixis::NatixisConfig {
-                    zone: config.timezone,
-                    ..natixis::NatixisConfig::default()
-                },
-            )),
+            Arc::new(natixis::NativeNatixis::with_config(natixis_config(config))),
         );
         // Linxea has no Python sidecar: it is always served in-process.
-        registry.register("linxea-auth", Arc::new(linxea::NativeLinxea::default()));
+        registry.register(
+            "linxea-auth",
+            Arc::new(linxea::NativeLinxea::with_config(linxea_config(config))),
+        );
         registry.register(
             "bourso-auth",
-            Arc::new(bourso::NativeBourso::with_config(bourso::BoursoConfig {
-                zone: config.timezone,
-                ..bourso::BoursoConfig::default()
-            })),
+            Arc::new(bourso::NativeBourso::with_config(bourso_config(config))),
         );
         registry
     }
@@ -267,4 +262,100 @@ fn canonical_service_name(name: &str) -> &str {
         "linxea" | "linxea-auth" => "linxea-auth",
         other => other,
     }
+}
+
+fn bourso_config(config: &Config) -> bourso::BoursoConfig {
+    let base_url = config
+        .native_sidecar_url("bourso")
+        .trim_end_matches('/')
+        .to_owned();
+    let bootstrap_cookie_domain = if base_url == bourso::DEFAULT_BASE_URL {
+        bourso::DEFAULT_COOKIE_DOMAIN.to_owned()
+    } else {
+        url::Url::parse(&base_url)
+            .ok()
+            .and_then(|u| u.host_str().map(str::to_owned))
+            .unwrap_or_else(|| bourso::DEFAULT_COOKIE_DOMAIN.to_owned())
+    };
+    bourso::BoursoConfig {
+        base_url,
+        bootstrap_cookie_domain,
+        zone: config.timezone,
+        ..bourso::BoursoConfig::default()
+    }
+}
+
+fn natixis_config(config: &Config) -> natixis::NatixisConfig {
+    let mut cfg = natixis::NatixisConfig {
+        oauth_base: config
+            .native_sidecar_url("natixis-oauth")
+            .trim_end_matches('/')
+            .to_owned(),
+        idp_base: config
+            .native_sidecar_url("natixis-idp")
+            .trim_end_matches('/')
+            .to_owned(),
+        api_base: config
+            .native_sidecar_url("natixis-api")
+            .trim_end_matches('/')
+            .to_owned(),
+        zone: config.timezone,
+        ..natixis::NatixisConfig::default()
+    };
+    if cfg.api_base != natixis::DEFAULT_API_BASE
+        && let Ok(parsed) = url::Url::parse(&cfg.api_base)
+    {
+        cfg.api_origin = parsed.origin().ascii_serialization();
+    }
+    if config.is_dev {
+        for raw in [&cfg.oauth_base, &cfg.idp_base, &cfg.api_base] {
+            if let Some(host) = dev_loopback_http_host(raw) {
+                cfg.allow_http = true;
+                cfg.trusted_hosts.insert(host);
+            }
+        }
+    }
+    cfg
+}
+
+fn linxea_config(config: &Config) -> linxea::LinxeaConfig {
+    let mut cfg = linxea::LinxeaConfig {
+        idp_base: config
+            .native_sidecar_url("linxea-idp")
+            .trim_end_matches('/')
+            .to_owned(),
+        api_base: config
+            .native_sidecar_url("linxea-api")
+            .trim_end_matches('/')
+            .to_owned(),
+        spa_origin: config
+            .native_sidecar_url("linxea-spa")
+            .trim_end_matches('/')
+            .to_owned(),
+        ..linxea::LinxeaConfig::default()
+    };
+    if config.is_dev {
+        for raw in [&cfg.idp_base, &cfg.api_base, &cfg.spa_origin] {
+            if let Some(host) = dev_loopback_http_host(raw) {
+                cfg.allow_http = true;
+                cfg.trusted_hosts.insert(host);
+            }
+        }
+    }
+    cfg
+}
+
+fn dev_loopback_http_host(raw: &str) -> Option<String> {
+    let parsed = url::Url::parse(raw).ok()?;
+    if parsed.scheme() != "http" {
+        return None;
+    }
+    let host = parsed.host_str()?;
+    let normalized = host
+        .trim_start_matches('[')
+        .trim_end_matches(']')
+        .to_ascii_lowercase();
+    let is_loopback = matches!(normalized.as_str(), "localhost" | "::1" | "0:0:0:0:0:0:0:1")
+        || normalized.starts_with("127.");
+    is_loopback.then(|| host.to_owned())
 }

@@ -65,6 +65,13 @@ impl Default for Runtime {
 }
 
 impl Runtime {
+    pub fn with_ws_url(ws_url: impl Into<String>) -> Self {
+        Self {
+            ws_url: RwLock::new(ws_url.into()),
+            session_write: std::sync::Arc::new(tokio::sync::Mutex::new(())),
+        }
+    }
+
     pub(crate) async fn session_write_lock_owned(&self) -> tokio::sync::OwnedMutexGuard<()> {
         std::sync::Arc::clone(&self.session_write)
             .lock_owned()
