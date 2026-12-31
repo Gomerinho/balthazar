@@ -113,7 +113,7 @@ export function scpiPositionRequest(
     corumFundCode: code(draft.corumFundCode),
     sofidyFundCode: code(draft.sofidyFundCode),
     louveFundCode: code(draft.louveFundCode),
-    shareCount: amountOf(draft.shareCount) ?? 0,
+    shareCount: parseAmount(draft.shareCount),
     subscriptionPriceEur: amountOf(draft.subscriptionPrice) ?? null,
     withdrawalPriceEur: amountOf(draft.withdrawalPrice) ?? null,
     dividendPolicy: draft.dividendPolicy,

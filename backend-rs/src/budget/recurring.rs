@@ -113,10 +113,12 @@ impl Series {
 /// series' own category decides, else that of its latest counted payment: the detection gives a
 /// series none.
 const COUNTED: &str = "((NOT EXISTS (SELECT 1 FROM \"transaction\" t WHERE t.recurring_series_id = s.id) \
-    OR EXISTS (SELECT 1 FROM \"transaction\" t JOIN account a ON a.id = t.account_id AND a.deleted_at IS NULL \
+    OR EXISTS (SELECT 1 FROM \"transaction\" t JOIN account a ON a.id = t.account_id \
+    AND a.member_id = s.member_id AND a.deleted_at IS NULL \
     WHERE t.recurring_series_id = s.id AND a.hidden = false AND t.budget_neutral = false)) \
-    AND NOT EXISTS (SELECT 1 FROM category k WHERE k.kind = 'TRANSFER' AND k.id = COALESCE(s.category_id, \
-    (SELECT t.category_id FROM \"transaction\" t JOIN account a ON a.id = t.account_id AND a.deleted_at IS NULL \
+    AND NOT EXISTS (SELECT 1 FROM category k WHERE k.member_id = s.member_id AND k.kind = 'TRANSFER' AND k.id = COALESCE(s.category_id, \
+    (SELECT t.category_id FROM \"transaction\" t JOIN account a ON a.id = t.account_id \
+    AND a.member_id = s.member_id AND a.deleted_at IS NULL \
     WHERE t.recurring_series_id = s.id AND a.hidden = false AND t.budget_neutral = false \
     ORDER BY t.date DESC, t.id DESC LIMIT 1))))";
 

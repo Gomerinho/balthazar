@@ -2,6 +2,7 @@
 """What no compiler sees in this repository. Prints each problem with what to do, fails if any."""
 
 import json
+import os
 import re
 import subprocess
 import sys
@@ -53,11 +54,20 @@ def is_iban(text: str) -> bool:
     return len(text) >= 15 and int("".join(str(int(c, 36)) for c in text[4:] + text[:4])) % 97 == 1
 
 
+def exists(document: str, mentioned_in: str) -> bool:
+    """A path is read from the file that mentions it or from the root; a bare name is any file of that name."""
+    if "/" not in document:
+        return document in names
+    paths = {os.path.normpath(Path(base, document.lstrip("/"))) for base in (Path(mentioned_in).parent, ".")}
+    return not paths.isdisjoint(known_files)
+
+
 def line_of(text: str, position: int) -> int:
     return text.count("\n", 0, position) + 1
 
 
 files = [f for f in git("ls-files", "--cached", "--others", "--exclude-standard") if Path(f).is_file()]
+known_files = set(files)
 names = {Path(f).name for f in files}
 errors: list[str] = []
 
@@ -88,7 +98,7 @@ for file in files:
                 f"{file}:{line_of(text, found.start())}: a valid IBAN: use an obviously fake one, and tell the maintainer if it was real"
             )
     for found in DOCUMENT.finditer(text):
-        if Path(found[0]).name not in names:
+        if not exists(found[0], file):
             errors.append(
                 f"{file}:{line_of(text, found.start())}: {found[0]} does not exist: say here what it said, "
                 "or drop the mention"

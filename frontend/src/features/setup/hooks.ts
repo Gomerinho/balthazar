@@ -124,7 +124,7 @@ export function useCompleteSetup() {
 
 export type ArchiveImportPhase =
   | { name: 'idle' }
-  | { name: 'uploading'; progress: number }
+  | { name: 'uploading'; progress: number | null }
   | { name: 'restarting'; reachable: boolean }
   | { name: 'finished'; outcome: ArchiveImportOutcome }
 

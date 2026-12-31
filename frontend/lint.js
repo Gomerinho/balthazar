@@ -72,6 +72,63 @@ const attributeOf = (element, name) =>
 /** `a?.b` is an expression of its own around the member it reads. */
 const unchained = (node) => (node?.type === 'ChainExpression' ? node.expression : node)
 
+/** What an expression can end in: itself, or each branch of a condition. */
+const branchesOf = (node) =>
+  node.type === 'ConditionalExpression'
+    ? [...branchesOf(node.consequent), ...branchesOf(node.alternate)]
+    : [node.type === 'UnaryExpression' ? node.argument : node]
+
+/** `0`, `-0`, or a value else 0; not a choice between constants (`big ? 2 : 0` decimals). */
+function endsInZero(node) {
+  const ends = branchesOf(node)
+  return (
+    ends.some((end) => end.type === 'Literal' && end.value === 0) &&
+    (ends.length === 1 || ends.some((end) => end.type !== 'Literal'))
+  )
+}
+
+// What a zero cannot be mistaken for a figure on: a count (not the shares held), an id, a place on
+// a chart or the screen.
+const NO_FIGURE = /^(?:length|size|id|x|y|t|top)$|(?<!share)Count$|^count$|Id$/
+
+/** Whether a missing `node` is truly none: a count, an id, a coordinate, a `Map` not yet filled. */
+function isNoFigure(expression) {
+  const node = unchained(expression)
+  if (node.type === 'LogicalExpression') return isNoFigure(node.left) && isNoFigure(node.right)
+  if (node.type === 'Identifier') return NO_FIGURE.test(node.name)
+  if (node.type === 'MemberExpression') {
+    return node.computed ? isTicks(node.object) : NO_FIGURE.test(node.property.name)
+  }
+  if (node.type !== 'CallExpression') return false
+  const { callee, parent } = node
+  if (callee.type === 'Identifier') return NO_FIGURE.test(callee.name)
+  if (callee.type !== 'MemberExpression') return false
+  // `sums.set(key, (sums.get(key) ?? 0) + value)`
+  if (callee.property.name === 'get') return isRunningSum(parent)
+  return callee.property.name === 'at' && isTicks(callee.object)
+}
+
+const isTicks = (node) => node.type === 'Identifier' && /ticks$/i.test(node.name)
+
+/** The fallback is what `set` adds to, on the same line. */
+function isRunningSum(node) {
+  let up = node
+  while (up.type === 'ChainExpression' || up.type === 'LogicalExpression') up = up.parent
+  return (
+    up.type === 'BinaryExpression' &&
+    up.parent.type === 'CallExpression' &&
+    up.parent.callee.property?.name === 'set'
+  )
+}
+
+/** Inside the comparator of a sort: the zero orders rows, it is not shown. */
+function inSort(node) {
+  const call = ancestorsOf(node).findLast((up) => /Function/.test(up.type))?.parent
+  return (
+    call?.type === 'CallExpression' && /^(?:sort|toSorted)$/.test(call.callee.property?.name ?? '')
+  )
+}
+
 const isScreen = (context) => /src\/(?:pages|components)\//.test(context.filename)
 
 const nameOf = (attribute) =>
@@ -370,6 +427,19 @@ export default {
           }
         },
       }
+    }),
+
+    // "0 €" for a value the bank did not give reads as a figure, and a sum hides the missing line.
+    'no-zero-fallback': rule((context) => {
+      if (!/\/src\//.test(context.filename)) return {}
+      const check = (node) => {
+        if (!['??', '||', '??=', '||='].includes(node.operator)) return
+        if (!endsInZero(node.right) || isNoFigure(node.left) || inSort(node)) return
+        const message =
+          'A missing figure is not 0: show a dash, leave the figure out, or make the whole sum null (null instead of 0).'
+        context.report({ node, message })
+      }
+      return { LogicalExpression: check, AssignmentExpression: check }
     }),
 
     // An active key, a finished sync and a connected bank all wore the green of a gain.

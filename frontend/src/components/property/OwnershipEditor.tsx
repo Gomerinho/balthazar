@@ -142,6 +142,12 @@ function MemberDot({ color }: { color: string }) {
   )
 }
 
+/** A typed share: empty is not a holder, NaN is what no share can be ("-", "120"). */
+function typedShare(raw: string): number {
+  const share = raw.trim() === '' ? 0 : parseAmount(raw)
+  return share >= 0 && share <= 100 ? share : NaN
+}
+
 function OwnershipForm({
   accountId,
   ownership,
@@ -165,15 +171,16 @@ function OwnershipForm({
   )
 
   const total = Object.values(shares)
-    .map((v) => (v === '' ? 0 : parseAmount(v) || 0))
+    .map((value) => typedShare(value))
     .reduce((a, b) => a + b, 0)
   const unassigned = 100 - total
   const overAllocated = total > 100
+  const unreadable = Number.isNaN(total)
 
   const save = () => {
-    // The overrun is already said under the total, as it is typed: Save stays pressable and
-    // sends nothing until it is fixed.
-    if (overAllocated) return
+    // Both are already said under the total, as it is typed: Save stays pressable and sends
+    // nothing until it is fixed.
+    if (overAllocated || unreadable) return
     update.mutate(
       {
         id: accountId,
@@ -181,7 +188,7 @@ function OwnershipForm({
           shares: Object.entries(shares)
             .map(([memberId, value]) => ({
               memberId: Number(memberId),
-              sharePercent: value === '' ? 0 : parseAmount(value) || 0,
+              sharePercent: typedShare(value),
             }))
             // A zero share means "not a holder", which is expressed by absence, not by a row.
             .filter((s) => s.sharePercent > 0),
@@ -236,14 +243,14 @@ function OwnershipForm({
             color={overAllocated ? 'inherit' : undefined}
             className={cn(overAllocated && 'text-destructive')}
           >
-            {formatShare(total)}
+            {unreadable ? '–' : formatShare(total)}
           </Text>
         </div>
 
-        {overAllocated ? (
+        {overAllocated || unreadable ? (
           <Text role="alert" color="inherit" className="flex items-center gap-2 text-destructive">
             <Icon icon={WarningIcon} />
-            {t('property.ownership.overAllocated')}
+            {t(unreadable ? 'property.ownership.shareInvalid' : 'property.ownership.overAllocated')}
           </Text>
         ) : unassigned > 0.01 ? (
           <Text type="supporting" color="secondary">

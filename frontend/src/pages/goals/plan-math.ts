@@ -88,16 +88,21 @@ export function planSchedule(
 }
 
 /**
- * What the member's running plans add up to per month.
+ * What the member's running plans add up to per month; null when one of them has no amount, since
+ * the others' sum would pass for the whole.
  *
  * Deliberately *not* ownership-weighted, unlike `ProjectionService.monthlyInflowEur`: this figure
  * sits directly above the plan cards, which each print their raw monthly amount, and two numbers
  * that disagree on the same screen are worse than one that is approximate about a joint account.
  */
-export function monthlyContributions(plans: GoalProgress[], today: string): number {
+export function monthlyContributions(plans: GoalProgress[], today: string): number | null {
   return plans
     .filter((plan) => isActiveThisMonth(plan, today))
-    .reduce((sum, plan) => sum + (plan.monthlyAmount ?? 0), 0)
+    .reduce<number | null>(
+      (sum, { monthlyAmount }) =>
+        sum == null || monthlyAmount == null ? null : sum + monthlyAmount,
+      0,
+    )
 }
 
 export type SavingsGoalState = 'onTrack' | 'late' | 'reached'
@@ -109,8 +114,8 @@ export type SavingsGoalState = 'onTrack' | 'late' | 'reached'
  * no state is claimed.
  */
 export function savingsGoalState(goal: GoalProgress, today: string): SavingsGoalState | null {
-  const target = goal.targetAmount ?? 0
-  if (target > 0 && goal.currentTotal >= target) return 'reached'
+  const target = goal.targetAmount
+  if (target != null && target > 0 && goal.currentTotal >= target) return 'reached'
   if (goal.deadline == null) return null
   if (goal.deadline.slice(0, 7) < today.slice(0, 7)) return 'late'
   return goal.isOnTrack ? 'onTrack' : 'late'

@@ -61,6 +61,10 @@ struct Sources {
     requests: Vec<(Module, String, Type)>,
 }
 
+#[expect(
+    clippy::print_stderr,
+    reason = "a command-line tool: what it prints is its answer"
+)]
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let checked = match args.iter().map(String::as_str).collect::<Vec<_>>()[..] {
@@ -106,6 +110,10 @@ fn main() -> ExitCode {
 }
 
 /// Where `sql.rs` finds the schema.
+#[expect(
+    clippy::unnecessary_wraps,
+    reason = "`sql.rs` calls the one of the macro too, which can fail"
+)]
 fn source_dir() -> Result<PathBuf, String> {
     Ok(Path::new(env!("CARGO_MANIFEST_DIR")).join("../src"))
 }
@@ -119,7 +127,7 @@ fn generate(root: &Path) -> Result<String, String> {
         let text =
             std::fs::read_to_string(&file).map_err(|e| format!("{}: {e}", file.display()))?;
         let parsed = syn::parse_file(&text).map_err(|e| format!("{}: {e}", file.display()))?;
-        collect(&mut sources, module_of(root, &file), parsed.items);
+        collect(&mut sources, &module_of(root, &file), parsed.items);
     }
     for (i, def) in sources.defs.iter().enumerate() {
         sources.by_name.entry(def.name.clone()).or_default().push(i);
@@ -154,7 +162,7 @@ fn module_of(root: &Path, file: &Path) -> Module {
     module
 }
 
-fn collect(sources: &mut Sources, module: Module, items: Vec<Item>) {
+fn collect(sources: &mut Sources, module: &Module, items: Vec<Item>) {
     let mut by_hand = BTreeSet::new();
     let mut read_by_hand = BTreeSet::new();
     let mut found = Vec::new();
@@ -199,10 +207,10 @@ fn collect(sources: &mut Sources, module: Module, items: Vec<Item>) {
                 if let Some((_, items)) = m.content {
                     let mut inner = module.clone();
                     inner.push(m.ident.to_string());
-                    collect(sources, inner, items);
+                    collect(sources, &inner, items);
                 }
             }
-            Item::Use(u) => record_use(sources, &module, Vec::new(), &u.tree),
+            Item::Use(u) => record_use(sources, module, Vec::new(), &u.tree),
             _ => {}
         }
     }
@@ -401,8 +409,7 @@ fn capitalized(word: &str) -> String {
     let mut chars = word.chars();
     chars
         .next()
-        .map(|c| c.to_uppercase().chain(chars).collect())
-        .unwrap_or_default()
+        .map_or_default(|c| c.to_uppercase().chain(chars).collect())
 }
 
 /// serde's `rename_all`, for a field or a variant.
@@ -414,8 +421,7 @@ fn renamed(name: &str, rule: Option<&String>) -> String {
             let mut chars = pascal.chars();
             chars
                 .next()
-                .map(|c| c.to_lowercase().chain(chars).collect())
-                .unwrap_or_default()
+                .map_or_default(|c| c.to_lowercase().chain(chars).collect())
         }
         Some("PascalCase") => words.iter().map(|w| capitalized(w)).collect(),
         Some("snake_case") => words.join("_"),
@@ -600,11 +606,7 @@ impl<'a> Generator<'a> {
             if options.contains_key("skip") || options.contains_key(hidden) {
                 continue;
             }
-            let rust_name = field
-                .ident
-                .as_ref()
-                .map(ToString::to_string)
-                .unwrap_or_default();
+            let rust_name = field.ident.as_ref().map_or_default(ToString::to_string);
             let rust_name = rust_name.trim_start_matches("r#");
             let place = format!("{owner}.{rust_name}");
             let ty = self.ty(&def.module, &place, &field.ty, options.contains_key("with"));
@@ -654,7 +656,7 @@ impl<'a> Generator<'a> {
                     let (fields, _) = self.fields(def, owner, &variant.fields, rule, false, "");
                     Some(format!("{{ {} }}", fields.trim().replace('\n', "; ")))
                 }
-                fields => Some(self.tuple(&def.module, owner, fields)),
+                fields @ Fields::Unnamed(_) => Some(self.tuple(&def.module, owner, fields)),
             };
             variants.push(match (body, tag) {
                 (None, None) if untagged => "null".to_owned(),
@@ -705,10 +707,10 @@ impl<'a> Generator<'a> {
         let name = segment.ident.to_string();
         match (name.as_str(), args.as_slice()) {
             (
-                "String" | "str" | "char" | "Uuid" | "NaiveDate" | "NaiveDateTime" | "NaiveTime",
+                "String" | "str" | "char" | "Uuid" | "NaiveDate" | "NaiveDateTime" | "NaiveTime"
+                | "DateTime",
                 _,
-            )
-            | ("DateTime", _) => "string".into(),
+            ) => "string".into(),
             ("bool", _) => "boolean".into(),
             (
                 "i8" | "i16" | "i32" | "i64" | "u8" | "u16" | "u32" | "u64" | "usize" | "isize"

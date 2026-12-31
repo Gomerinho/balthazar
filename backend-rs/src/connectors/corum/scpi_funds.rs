@@ -83,12 +83,17 @@ async fn linked_positions(
     .await
 }
 
-/// The position's account as its lazy association loads it: by id alone.
-async fn account_of<'e>(db: impl DbExec<'e>, position: &Position) -> AppResult<Account> {
+/// The position's account, the member's own.
+async fn account_of<'e>(
+    db: impl DbExec<'e>,
+    position: &Position,
+    member_id: i64,
+) -> AppResult<Account> {
     db::query_as::<Account>(&format!(
-        "SELECT {ACCOUNT_COLUMNS} FROM account a WHERE a.id = ?1"
+        "SELECT {ACCOUNT_COLUMNS} FROM account a WHERE a.id = ?1 AND a.member_id = ?2"
     ))
     .bind(position.account_id)
+    .bind(member_id)
     .fetch_optional(db)
     .await?
     .ok_or_else(|| AppError::internal("SCPI position without its account"))
@@ -131,13 +136,14 @@ fn withdrawal_value(share_count: Decimal, withdrawal_price: Option<Decimal>) -> 
 /// since entry fees sit between it and the subscription price.
 async fn apply_synced_position(
     conn: &mut DbHandle<'_>,
+    member_id: i64,
     position: &mut Position,
     share_count: Decimal,
     subscription_price: Option<Decimal>,
     withdrawal_price: Option<Decimal>,
     now: DateTime<Utc>,
 ) -> AppResult<()> {
-    let mut account = account_of(&mut *conn, position).await?;
+    let mut account = account_of(&mut *conn, position, member_id).await?;
     if account.account_type != AccountType::Scpi {
         // The fund link is data, and data can be wrong: no share balance on another asset type.
         return Err(AppError::internal("Account is not a SCPI account"));
@@ -183,7 +189,16 @@ pub async fn close_unlisted(
             provider.display_name()
         );
         let price = position.withdrawal_price_eur;
-        apply_synced_position(conn, &mut position, Decimal::ZERO, None, price, now).await?;
+        apply_synced_position(
+            conn,
+            member_id,
+            &mut position,
+            Decimal::ZERO,
+            None,
+            price,
+            now,
+        )
+        .await?;
         closed += 1;
     }
     Ok(closed)
