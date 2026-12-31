@@ -7,9 +7,13 @@ use std::sync::LazyLock;
 
 use regex::Regex;
 use rust_decimal::Decimal;
+use serde::de::Error as _;
+use serde::{Deserialize, Deserializer};
 use serde_json::Value;
 
+use crate::ai::error::AiError;
 use crate::budget::ai_job::CategorySuggestion;
+use crate::market::answer::{self, AnswerError, nullable};
 
 /// Patterns from Spring AI's ThinkingTagCleaner.DEFAULT_PATTERNS.
 static THINKING_PATTERNS: LazyLock<Vec<Regex>> = LazyLock::new(|| {
@@ -56,53 +60,58 @@ fn strip_markdown_code_block(input: &str) -> String {
     trimmed.to_owned()
 }
 
-fn parse_decimal(raw: &str) -> Result<Decimal, String> {
-    Decimal::from_str(raw)
-        .or_else(|_| Decimal::from_scientific(raw))
-        .map_err(|e| format!("Invalid confidence number '{raw}': {e}"))
+/// The answer the prompt asks for.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Answer {
+    #[serde(deserialize_with = "nullable")]
+    category_slug: Option<String>,
+    confidence: Option<Confidence>,
+}
+
+/// A number, which some models write as text.
+struct Confidence(Decimal);
+
+impl<'de> Deserialize<'de> for Confidence {
+    fn deserialize<D: Deserializer<'de>>(from: D) -> Result<Self, D::Error> {
+        let text = match Value::deserialize(from)? {
+            Value::Number(number) => number.to_string(),
+            Value::String(text) => text.trim().to_owned(),
+            _ => return Err(D::Error::custom("not a number")),
+        };
+        Decimal::from_str(&text)
+            .or_else(|_| Decimal::from_scientific(&text))
+            .map(Self)
+            .map_err(|_| D::Error::custom("not a number"))
+    }
 }
 
 /// Parses the model's text answer into an optional category suggestion.
 ///
 /// Returns `Ok(None)` when the model abstains (`categorySlug` is empty, null, or `"unknown"`),
-/// `Ok(Some(...))` with normalized slug and confidence clamped to `[0, 1]`, or `Err` on
-/// malformed JSON or wrong field types.
-pub(crate) fn parse_answer(raw: &str) -> Result<Option<CategorySuggestion>, String> {
+/// `Ok(Some(...))` with normalized slug and confidence clamped to `[0, 1]`, or `Err` on malformed
+/// JSON, a missing `categorySlug` or a wrong field type.
+pub(crate) fn parse_answer(
+    provider: &'static str,
+    raw: &str,
+) -> Result<Option<CategorySuggestion>, AiError> {
     let cleaned = clean_response_text(raw);
-    let value: Value =
-        serde_json::from_str(&cleaned).map_err(|e| format!("Failed to parse model answer: {e}"))?;
-    let Some(map) = value.as_object() else {
-        return Err("Failed to parse model answer: expected a JSON object".to_owned());
-    };
+    let answer: Answer =
+        answer::decode(provider, cleaned.as_bytes()).map_err(|error| match error {
+            AnswerError::Shape(place) => AiError::Reply(place),
+            other => AiError::Reply(other.to_string()),
+        })?;
 
-    let raw_slug = match map.get("categorySlug") {
-        None | Some(Value::Null) => None,
-        Some(Value::String(s)) => Some(s.as_str()),
-        Some(_) => {
-            return Err(
-                "Failed to parse model answer: categorySlug must be a string or null".to_owned(),
-            );
-        }
-    };
-
-    let raw_confidence = match map.get("confidence") {
-        None | Some(Value::Null) => Decimal::ZERO,
-        Some(Value::Number(n)) => parse_decimal(n.as_str())?,
-        Some(Value::String(s)) => parse_decimal(s.trim())?,
-        Some(_) => {
-            return Err(
-                "Failed to parse model answer: confidence must be a number or null".to_owned(),
-            );
-        }
-    };
-
-    let slug = raw_slug.unwrap_or("").trim().to_lowercase();
+    let slug = answer.category_slug.unwrap_or_default();
+    let slug = slug.trim().to_lowercase();
     if slug.is_empty() || slug == "unknown" {
         return Ok(None);
     }
 
     Ok(Some(CategorySuggestion {
         category_slug: slug,
-        confidence: raw_confidence.clamp(Decimal::ZERO, Decimal::ONE),
+        confidence: answer
+            .confidence
+            .map_or(Decimal::ZERO, |c| c.0.clamp(Decimal::ZERO, Decimal::ONE)),
     }))
 }

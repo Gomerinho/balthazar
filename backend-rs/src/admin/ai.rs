@@ -11,7 +11,10 @@ use serde_with::skip_serializing_none;
 
 use super::settings::{AiRequest, ai_config};
 use crate::AppState;
-use crate::ai::provider::{ANTHROPIC_MAX_TOKENS, ANTHROPIC_VERSION, MODELS_TIMEOUT};
+use crate::ai::error::AiError;
+use crate::ai::provider::{
+    self, ANTHROPIC_MAX_TOKENS, ANTHROPIC_VERSION, MODELS_TIMEOUT, read_answer,
+};
 use crate::ai::settings::{AiConfig, AiProtocol, AiProvider};
 use crate::error::{AppError, AppResult};
 use crate::http::json::Json;
@@ -103,7 +106,7 @@ async fn resolve_api_key(
 }
 
 /// The text answer of one chat call, or the reason it failed. Provider bodies are never shown.
-async fn chat(state: &AppState, cfg: &AiConfig) -> Result<Option<String>, String> {
+async fn chat(state: &AppState, cfg: &AiConfig) -> Result<Option<String>, AiError> {
     let root = cfg.api_root();
     let model = cfg.effective_model();
     let key = cfg
@@ -140,13 +143,8 @@ async fn chat(state: &AppState, cfg: &AiConfig) -> Result<Option<String>, String
         .timeout(TIMEOUT)
         .send()
         .await
-        .map_err(|e| format!("Connection failed: {}", e.without_url()))?;
-    let status = response.status();
-    if !status.is_success() {
-        return Err(format!("The provider answered HTTP {}", status.as_u16()));
-    }
-    let body = crate::ai::provider::read_json_capped(response).await?;
-    Ok(crate::ai::provider::extract_response(cfg.provider, &body).text)
+        .map_err(|e| provider::unreachable(&e))?;
+    Ok(read_answer(cfg.provider, response).await?.text)
 }
 
 /// Tests the submitted settings without saving them; a blank key reuses the stored one only for the same provider and origin.
@@ -191,7 +189,7 @@ pub async fn test(
     Ok(match chat(&state, &cfg).await {
         Ok(Some(reply)) => result(true, format!("Connected. Model replied: {}", reply.trim())),
         Ok(None) => result(false, "Connected, but the model returned no text answer."),
-        Err(message) => result(false, message),
+        Err(e) => result(false, e.to_string()),
     })
 }
 
@@ -229,9 +227,9 @@ pub async fn models(
         )));
     }
     Ok(
-        match crate::ai::provider::list_models(&state.admin.ai_http, &cfg, MODELS_TIMEOUT).await {
+        match provider::list_models(&state.admin.ai_http, &cfg, MODELS_TIMEOUT).await {
             Ok(list) => models_ok(list),
-            Err(message) => models_err(message),
+            Err(e) => models_err(e.to_string()),
         },
     )
 }
