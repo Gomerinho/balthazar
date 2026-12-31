@@ -365,7 +365,7 @@ fn decimal(element: &Element, name: &str) -> Option<Decimal> {
     let raw = attr(element, name).filter(|v| !java_is_blank(v))?;
     let parsed = parse_big_decimal(&raw);
     if parsed.is_none() {
-        tracing::warn!("IBKR position: non-numeric {name}='{raw}', treating as null");
+        tracing::warn!("IBKR position: non-numeric {name}, treating as null");
     }
     parsed
 }

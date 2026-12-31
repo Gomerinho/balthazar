@@ -297,17 +297,11 @@ async fn do_sync(
     let mut responses = Vec::new();
     for data in &set.accounts {
         if !is_iso_currency(data.currency.as_deref()) {
-            tracing::info!(
-                "SimpleFIN: skipping account {} — currency is not ISO 4217",
-                data.external_id
-            );
+            tracing::info!("SimpleFIN: skipping an account — currency is not ISO 4217");
             continue;
         }
         if !bank_import::fits_ledger_amount(data.balance) {
-            tracing::info!(
-                "SimpleFIN: skipping account {} — balance does not fit the ledger",
-                data.external_id
-            );
+            tracing::info!("SimpleFIN: skipping an account — balance does not fit the ledger");
             continue;
         }
         if let Some(response) =
@@ -339,8 +333,7 @@ async fn upsert_account(
             .await?
     {
         tracing::info!(
-            "SimpleFIN: skipping resurrection of soft-deleted account {} for member {member_id}",
-            data.external_id
+            "SimpleFIN: skipping resurrection of soft-deleted account for member {member_id}"
         );
         return Ok(None);
     }

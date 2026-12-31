@@ -21,8 +21,9 @@ pub enum DecimalCodecError {
     BlobValueForbidden,
     #[error("invalid UTF-8 in SQLite decimal text: {0}")]
     InvalidUtf8(String),
-    #[error("invalid decimal literal '{0}'")]
-    InvalidDecimal(String),
+    /// Without the text, which is an amount: this error reaches the logs.
+    #[error("invalid decimal literal")]
+    InvalidDecimal,
     #[error("decimal arithmetic overflow")]
     Overflow,
     #[error("decimal division by zero")]
@@ -42,11 +43,11 @@ pub fn to_sqlite_text(value: Decimal) -> String {
 pub fn from_sqlite_text(raw: &str) -> Result<Decimal, DecimalCodecError> {
     let trimmed = raw.trim();
     if trimmed.is_empty() {
-        return Err(DecimalCodecError::InvalidDecimal(raw.to_owned()));
+        return Err(DecimalCodecError::InvalidDecimal);
     }
     Decimal::from_str(trimmed)
         .or_else(|_| Decimal::from_scientific(trimmed))
-        .map_err(|_| DecimalCodecError::InvalidDecimal(raw.to_owned()))
+        .map_err(|_| DecimalCodecError::InvalidDecimal)
 }
 
 /// Decodes a SQLite value reference into an optional `Decimal`.
@@ -89,7 +90,7 @@ fn arg_scale(ctx: &Context<'_>, idx: usize) -> rusqlite::Result<Option<u32>> {
             let parsed = s
                 .trim()
                 .parse::<i64>()
-                .map_err(|_| to_rusqlite_err(DecimalCodecError::InvalidDecimal(s.to_owned())))?;
+                .map_err(|_| to_rusqlite_err(DecimalCodecError::InvalidDecimal))?;
             u32::try_from(parsed)
                 .ok()
                 .filter(|&v| v <= 28)

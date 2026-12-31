@@ -284,9 +284,10 @@ impl SidecarClient {
         let Some(value) = self.decode_json(message, response)? else {
             return Ok(None);
         };
-        serde_json::from_value(value).map(Some).map_err(|e| {
+        serde_json::from_value(value).map(Some).map_err(|_| {
+            // The error quotes the value it refused, which can be an amount.
             tracing::error!(
-                "{message}: could not decode the {} sidecar answer: {e}",
+                "{message}: a field of the {} sidecar answer is missing or has the wrong type",
                 self.bank.label()
             );
             SyncError::new(SidecarErrorCode::UpstreamUnavailable, message)

@@ -175,7 +175,7 @@ pub fn validate_address(address: &str) -> Result<(), String> {
     ))
 }
 
-/// Bounds and flattens a rejected address before it is echoed or logged: truncated first (to
+/// Bounds and flattens a rejected address before it is echoed: truncated first (to
 /// 64 UTF-16 units, as Java's substring), then every \s becomes a space.
 fn for_message(address: &str) -> String {
     let mut bounded = String::new();
@@ -215,10 +215,9 @@ pub async fn fetch_balances(
 ) -> Result<(Vec<WalletBalance>, bool), WalletError> {
     // A stored address is re-checked: one written before the add-time gate is a sync failure.
     if !is_evm_address(address) {
-        return Err(WalletError::rpc(format!(
-            "Malformed EVM address '{}' (expected 0x + 40 hex characters)",
-            for_message(address)
-        )));
+        return Err(WalletError::rpc(
+            "Malformed EVM address (expected 0x + 40 hex characters)",
+        ));
     }
     let per_network = try_join_all(
         NETWORKS
@@ -378,7 +377,7 @@ async fn call(
 
 /// new BigInteger(hex.substring(2), 16) after the 0x check.
 pub(super) fn parse_hex(hex: &str, context: &str) -> Result<i128, WalletError> {
-    let malformed = || WalletError::rpc(format!("{context}: malformed hex '{hex}'"));
+    let malformed = || WalletError::rpc(format!("{context}: malformed hex"));
     let digits = hex.strip_prefix("0x").ok_or_else(malformed)?;
     let (negative, digits) = match digits.strip_prefix('-') {
         Some(rest) => (true, rest),
