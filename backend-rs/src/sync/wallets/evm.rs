@@ -354,8 +354,8 @@ async fn fetch_token(
     ))
 }
 
-/// One RPC call with a per-attempt timeout and two retries on transport failures; a JSON-RPC
-/// error payload is an answer, never retried, and an empty body is a failure.
+/// One RPC call with a per-attempt timeout and two retries, whatever failed: the exchange, or the
+/// node answering an error or no result.
 async fn call(
     state: &AppState,
     url: &str,
@@ -364,8 +364,9 @@ async fn call(
 ) -> Result<Value, WalletError> {
     let mut attempt = 0;
     loop {
-        match rpc::send(rpc::post_json(state, url, request)).await {
-            Ok(body) => return rpc::result_of(body).map_err(|e| e.during(context)),
+        let answer = rpc::send(rpc::post_json(state, url, request)).await;
+        match answer.and_then(rpc::result_of) {
+            Ok(result) => return Ok(result),
             Err(e) if attempt >= MAX_RETRIES => {
                 return Err(e.during("RPC failed").during(context));
             }
