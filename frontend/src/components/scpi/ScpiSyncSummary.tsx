@@ -1,3 +1,4 @@
+import { CheckCircleIcon } from '@phosphor-icons/react'
 import { useTranslation } from 'react-i18next'
 import { useScpiFunds } from '@/features/accounts/hooks'
 import type { ScpiFundOutcome, ScpiProvider } from '@/types/api'
@@ -50,9 +51,12 @@ export function ScpiSyncSummary({
   return (
     <div className="mt-2 space-y-1 text-sm" data-testid="scpi-sync-summary">
       {applied > 0 ? (
-        <p className="text-[var(--color-text-success)]">
-          {t('scpi.sync.found', { count: listed.length })}
-          {parts.length > 0 && ` — ${parts.join(', ')}`}
+        <p className="flex items-start gap-1.5">
+          <CheckCircleIcon className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
+          <span>
+            {t('scpi.sync.found', { count: listed.length })}
+            {parts.length > 0 && ` — ${parts.join(', ')}`}
+          </span>
         </p>
       ) : (
         <p className="text-muted-foreground">

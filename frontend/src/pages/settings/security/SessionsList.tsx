@@ -5,7 +5,7 @@ import { Button } from '@astryxdesign/core/Button'
 import { Icon } from '@astryxdesign/core/Icon'
 import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { Text } from '@astryxdesign/core/Text'
-import { DeviceMobileIcon, MonitorIcon, SignOutIcon } from '@phosphor-icons/react'
+import { CheckIcon, DeviceMobileIcon, MonitorIcon, SignOutIcon } from '@phosphor-icons/react'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { ErrorState } from '@/components/shared/ErrorState'
 import {
@@ -131,7 +131,10 @@ function SessionRow({
           <span className="break-words">{name}</span>
           {session.current && <Badge variant="neutral" label={t('settings.sessionsCurrent')} />}
           {session.trustedFor2fa && (
-            <Badge variant="success" label={t('settings.sessionsTrusted')} />
+            <Badge
+              icon={<Icon icon={CheckIcon} size="xsm" />}
+              label={t('settings.sessionsTrusted')}
+            />
           )}
         </span>
       }

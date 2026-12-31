@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
+import { CheckCircleIcon } from '@phosphor-icons/react'
 import { useTranslation } from 'react-i18next'
 import { Badge } from '@astryxdesign/core/Badge'
 import { Card } from '@astryxdesign/core/Card'
@@ -27,16 +28,17 @@ function CardTop({ title, aside }: { title: ReactNode; aside: ReactNode }) {
   )
 }
 
-/** A savings target's state in a word, the dot beside it repeating it in colour, red for a delay. */
+/** A savings target's state in a word, the mark beside it repeating it: a check, or a red dot for a delay. */
 export function GoalStateLabel({ state }: { state: SavingsGoalState }) {
   const { t } = useTranslation()
   return (
     <span className="flex items-center gap-1.5">
       <span aria-hidden className="flex">
-        <StatusDot
-          variant={state === 'late' ? 'error' : 'success'}
-          label={t(`goals.card.state.${state}`)}
-        />
+        {state === 'late' ? (
+          <StatusDot variant="error" label={t(`goals.card.state.${state}`)} />
+        ) : (
+          <CheckCircleIcon className="size-3.5 text-muted-foreground" />
+        )}
       </span>
       <Text type="supporting">{t(`goals.card.state.${state}`)}</Text>
     </span>

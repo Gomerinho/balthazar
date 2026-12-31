@@ -13,7 +13,7 @@ import { Selector } from '@astryxdesign/core/Selector'
 import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { Text } from '@astryxdesign/core/Text'
 import { TextInput } from '@astryxdesign/core/TextInput'
-import { KeyIcon, PlusIcon, ProhibitIcon } from '@phosphor-icons/react'
+import { CheckIcon, KeyIcon, PlusIcon, ProhibitIcon } from '@phosphor-icons/react'
 import { ErrorState } from '@/components/shared/ErrorState'
 import { CardHeader } from '@/components/shared/CardHeader'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
@@ -30,11 +30,11 @@ import { ActionRow } from '../security/ActionRow'
 import { McpQuickConnect } from './McpQuickConnect'
 import { scopeSummary } from './scope-summary'
 
-// Only a usable key is green: an expired or revoked one is a past state, not a failure to flag.
-const STATUS_BADGE: Record<KeyStatus, { variant: 'success' | 'neutral'; key: string }> = {
-  active: { variant: 'success', key: 'statusActive' },
-  expired: { variant: 'neutral', key: 'statusExpired' },
-  revoked: { variant: 'neutral', key: 'statusRevoked' },
+// Only a usable key has a check: an expired or revoked one is a past state, not a failure to flag.
+const STATUS_LABEL: Record<KeyStatus, string> = {
+  active: 'statusActive',
+  expired: 'statusExpired',
+  revoked: 'statusRevoked',
 }
 
 const EXPIRY_PRESET_DAYS = [7, 30, 60, 90] as const
@@ -184,7 +184,6 @@ export function AccessKeysSection() {
 function KeyRow({ entry: accessKey, onRevoke }: { entry: AccessKey; onRevoke: () => void }) {
   const { t } = useTranslation()
   const status = keyStatus(accessKey)
-  const badge = STATUS_BADGE[status]
   const use = accessKey.lastUsedAt
     ? t('accessKeys.lastUsed', { value: formatSince(accessKey.lastUsedAt, t) })
     : t('accessKeys.lastUsedNever')
@@ -205,7 +204,10 @@ function KeyRow({ entry: accessKey, onRevoke }: { entry: AccessKey; onRevoke: ()
       label={
         <span className="flex flex-wrap items-center gap-2">
           <span className="break-words">{accessKey.name}</span>
-          <Badge variant={badge.variant} label={t(`accessKeys.${badge.key}`)} />
+          <Badge
+            icon={status === 'active' ? <Icon icon={CheckIcon} size="xsm" /> : undefined}
+            label={t(`accessKeys.${STATUS_LABEL[status]}`)}
+          />
         </span>
       }
       description={
