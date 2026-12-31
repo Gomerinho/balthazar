@@ -514,8 +514,19 @@
    from the card's edge, but its first and last rows keep the whole padding above and below them:
    hovered, a row at the card's top or bottom left more room there than beside it. A list that
    starts or ends its card says so with these classes, and that row keeps the same margin on every
-   side. A list followed by anything else in its card must not take the end class. */
+   side. A list followed by anything else in its card must not take the end class.
+   Astryx clips a list sideways, and Safari on iPhone then cut that row at the list's bottom edge
+   too: the list grows by the room its row gives up, and takes it back outside, so no row is ever
+   out of its list. */
 @layer components {
+  .picsou-list-starts-card {
+    padding-block-start: 1rem;
+    margin-block-start: -1rem;
+  }
+  .picsou-list-ends-card {
+    padding-block-end: 1rem;
+    margin-block-end: -1rem;
+  }
   .picsou-list-starts-card > li:first-child {
     margin-block-start: calc(var(--_item-inset-inline, 0.5rem) * -1);
   }
