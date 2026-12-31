@@ -260,7 +260,16 @@ async fn history(
     let mut conn = state.db.pool_handle();
     let goal = get_or_throw(&mut conn, id, auth.member_id).await?;
     let ids: Vec<i64> = goal.accounts.iter().map(|a| a.id).collect();
-    let points = build_history(&state, &mut conn, &ids, 12, false, auth.member_id).await?;
+    let points = build_history(
+        &state,
+        &*state.ledger.prices,
+        &mut conn,
+        &ids,
+        12,
+        false,
+        auth.member_id,
+    )
+    .await?;
     Ok(axum::Json(
         points.into_iter().map(GoalHistoryPoint::from).collect(),
     ))

@@ -28,6 +28,7 @@ export function CardTitleRow({
   info,
   action,
   isActionGhost = true,
+  children,
 }: {
   title: string
   /** Accessible name and content of the explanation beside the title. */
@@ -38,12 +39,15 @@ export function CardTitleRow({
    * control with its own edge (a period choice) is left where it is, on the content edge.
    */
   isActionGhost?: boolean
+  /** What stands after the title: a state of the card's figures. */
+  children?: ReactNode
 }) {
   return (
     <div className="mb-3 flex min-h-8 flex-wrap items-center justify-between gap-x-3 gap-y-2">
       <div className="flex min-w-0 items-center gap-1.5">
         <Heading level={2}>{title}</Heading>
         {info && <InfoTip label={info.label} content={info.content} />}
+        {children}
       </div>
       {/* A ghost button keeps 12 px of padding around its label; pulling it out by as much
           lands its caret on the content edge, where the amounts and chevrons below end. */}

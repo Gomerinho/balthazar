@@ -95,7 +95,7 @@ pub async fn positions(
     let tickers: BTreeSet<String> = rows.iter().map(|p| p.ticker.clone()).collect();
     let quotes = state
         .ledger
-        .prices
+        .screen_prices
         .quotes(&tickers, true, state.clock.today())
         .await;
     let logos = state.market.coingecko().logo_urls(&tickers).await;

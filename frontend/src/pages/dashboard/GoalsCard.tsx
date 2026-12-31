@@ -12,6 +12,7 @@ import { GoalStateLabel } from '@/pages/goals/GoalCards'
 import { savingsGoalState } from '@/pages/goals/plan-math'
 import type { GoalProgress } from '@/types/api'
 import { CardTitleRow, CardLink } from '@/components/shared/CardTitleRow'
+import { EarlierPrices } from '@/components/shared/PriceFreshnessDot'
 
 const SHOWN = 3
 
@@ -47,7 +48,9 @@ export function GoalsCard({ goals }: { goals: readonly GoalProgress[] }) {
             />
           ) : undefined
         }
-      />
+      >
+        <EarlierPrices path="/dashboard" />
+      </CardTitleRow>
       {targets.length === 0 ? (
         <div className="flex flex-col items-start gap-3">
           <Text color="secondary">{t('dashboard.noGoals')}</Text>

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react'
 import { useBudgetSettings } from '@/features/budget/hooks'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import type { QueryKey } from '@tanstack/react-query'
+import type { QueryClient, QueryKey } from '@tanstack/react-query'
 import { useInvalidatingMutation } from '@/hooks/use-invalidating-mutation'
 import { accountsApi, realEstateApi, type PriceLine } from './api'
 import type {
@@ -217,6 +217,25 @@ function invalidatePortfolioDependentQueries(
   ])
 }
 
+/**
+ * On a first load, shows what the backend knows while the live prices are still being asked
+ * for: a slow provider would otherwise keep the screen empty. A later read keeps the figures
+ * already on screen until the new ones are complete.
+ */
+function showWhilePricing<T extends object>(
+  queryClient: QueryClient,
+  queryKey: QueryKey,
+  known: T,
+) {
+  if (queryClient.getQueryData(queryKey) !== undefined) return
+  provisional.add(known)
+  queryClient.setQueryData(queryKey, known)
+}
+
+// Figures shown before their live prices: the first complete read differs from them without any
+// price having moved, so nothing downstream is to be read again for it.
+const provisional = new WeakSet<object>()
+
 // Balance and price screens opt into focus refetching: a mounted page in an installed web
 // app must refresh when it comes back to the foreground. staleTime still gates each refetch,
 // and the global default stays off so unrelated queries and form drafts are left alone.
@@ -302,6 +321,8 @@ export function usePortfolio() {
         })
       }
 
+      showWhilePricing(queryClient, ['accounts', 'portfolio'], lines)
+
       // Fetch live prices for all tickers
       const allTickers = [
         ...new Set(
@@ -357,7 +378,7 @@ export function usePortfolio() {
 
     const previous = previousPortfolio.current
     previousPortfolio.current = query.data
-    if (!previous) return
+    if (!previous || provisional.has(previous)) return
 
     const affectedAccountIds = portfolioValueChangedAccountIds(previous, query.data)
     if (affectedAccountIds.length === 0) return
@@ -512,6 +533,7 @@ export function useHoldingsWithLivePrices(id: number, enabled = true) {
         isPricedByTicker({ accountType: account.type, ...h })
       const tickers = [...new Set(holdings.filter(pricedByTicker).map((h) => h.ticker))]
       if (tickers.length === 0) return holdings
+      showWhilePricing(queryClient, ['accounts', id, 'holdings'], holdings)
 
       try {
         const livePrices = await accountsApi.prices(tickers)
@@ -550,8 +572,8 @@ export function useHoldingsWithLivePrices(id: number, enabled = true) {
 
     const previous = previousHoldings.current
     previousHoldings.current = { accountId: id, holdings: current }
-    if (!previous || previous.accountId !== id || !holdingsValueChanged(previous.holdings, current))
-      return
+    if (!previous || previous.accountId !== id || provisional.has(previous.holdings)) return
+    if (!holdingsValueChanged(previous.holdings, current)) return
 
     void Promise.all([
       queryClient.invalidateQueries({ queryKey: ['accounts', id], exact: true }),

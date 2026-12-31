@@ -315,7 +315,7 @@ pub async fn viewer_response(
     let pref = display_prefs::find_by_member_and_account(&mut *conn, member_id, account.id).await?;
     Ok(to_response(
         &mut *conn,
-        &*state.ledger.prices,
+        &*state.ledger.screen_prices,
         account,
         Some(share),
         Some(member_id),
@@ -341,7 +341,7 @@ pub async fn find_all(
     let prefs = prefs_by_account(&mut conn, auth.member_id).await?;
     let out = responses_for_viewer(
         &mut conn,
-        &*state.ledger.prices,
+        &*state.ledger.screen_prices,
         &list,
         &shares,
         &prefs,

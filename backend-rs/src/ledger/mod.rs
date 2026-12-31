@@ -52,8 +52,13 @@ use self::transfers::{DividendClassifier, NoDividendClassifier};
 /// behavior Java has when the provider is absent; `AppState::new` puts in the one of the module
 /// above, which `ledger` cannot name.
 pub struct Ledger {
-    /// `market`'s provider-backed price service.
+    /// `market`'s provider-backed price service: a ticker without a fresh price is asked of the
+    /// providers and waited for. What gets stored is read through this one.
     pub prices: Arc<dyn PriceRead>,
+    /// The screens' reader: the last known price at once, the live one fetched behind the
+    /// answer. Only inside a screen's GET: elsewhere it reads as `prices` does. For figures that
+    /// are only shown, never stored.
+    pub screen_prices: Arc<dyn PriceRead>,
     /// `wealth`'s DividendReceiptService.classifyRecent.
     pub dividends: Arc<dyn DividendClassifier>,
     knowledge_base: OnceCell<Arc<KnowledgeBase>>,
@@ -62,7 +67,8 @@ pub struct Ledger {
 impl Ledger {
     pub fn new(db: Db) -> Self {
         Self {
-            prices: Arc::new(RecordedPrices::new(db)),
+            prices: Arc::new(RecordedPrices::new(db.clone())),
+            screen_prices: Arc::new(RecordedPrices::new(db)),
             dividends: Arc::new(NoDividendClassifier),
             knowledge_base: OnceCell::new(),
         }

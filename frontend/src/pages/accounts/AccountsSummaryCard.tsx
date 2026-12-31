@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useLocation } from 'react-router'
 import { Button } from '@astryxdesign/core/Button'
 import { Card } from '@astryxdesign/core/Card'
 import { Icon } from '@astryxdesign/core/Icon'
@@ -9,6 +10,7 @@ import { Text } from '@astryxdesign/core/Text'
 import { FactRow, FactTable } from '@/components/shared/FactTable'
 import { PeriodChange } from '@/components/shared/PeriodChange'
 import { PeriodGain, PeriodGainRow } from '@/components/shared/PeriodGain'
+import { EarlierPrices } from '@/components/shared/PriceFreshnessDot'
 import { ValueChart } from '@/components/shared/ValueChart'
 import { usePeriodGain } from '@/features/dashboard/use-period-gain'
 import { useIsMobile } from '@/hooks/use-mobile'
@@ -92,6 +94,7 @@ export function AccountsSummaryCard({
   onPeriodChange,
 }: AccountsSummaryCardProps) {
   const { t } = useTranslation()
+  const { pathname } = useLocation()
   const money = useMoney()
   const [period, setPeriod] = useState<Period>('1Y')
   const isPhone = useIsMobile()
@@ -122,14 +125,19 @@ export function AccountsSummaryCard({
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className={cn('flex min-w-0 flex-col gap-1.5', folds && 'w-full')}>
             <div className="flex items-center justify-between gap-2">
-              <Text type="label" color="secondary">
-                {label}
-              </Text>
+              <span className="flex min-w-0 flex-wrap items-center gap-x-1.5">
+                <Text type="label" color="secondary">
+                  {label}
+                </Text>
+                {/* The accounts pages sit at the path they read. */}
+                <EarlierPrices path={pathname} />
+              </span>
               {folds && (
                 <Button
                   label={t('accounts.chart')}
                   variant="ghost"
                   size="sm"
+                  className="shrink-0"
                   endContent={<Icon icon={unfolded ? CaretUp : CaretDown} />}
                   onClick={() => setUnfolded((open) => !open)}
                   aria-expanded={unfolded}

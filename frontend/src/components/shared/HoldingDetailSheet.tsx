@@ -13,6 +13,7 @@ import { useIsMobile } from '@/hooks/use-mobile'
 import { useMoney } from '@/hooks/use-money'
 import { usePriceHistory, useSecurityInsight, type PortfolioLine } from '@/features/accounts/hooks'
 import { DetailPanel } from '@/components/shared/DetailPanel'
+import { EarlierSign } from '@/components/shared/PriceFreshnessDot'
 import { HoldingInsightSection } from '@/components/shared/HoldingInsightSection'
 import { HoldingPriceAliasField } from '@/components/shared/HoldingPriceAliasField'
 import { HoldingLogo } from '@/components/shared/HoldingLogo'
@@ -216,9 +217,12 @@ export function HoldingDetailSheet({ line, onClose, now: nowProp }: HoldingDetai
                   />
                 )}
                 <div className="flex min-w-0 flex-col gap-1">
-                  <Text type="label" color="secondary">
-                    {valueLabel}
-                  </Text>
+                  <span className="flex items-center gap-1.5">
+                    <Text type="label" color="secondary">
+                      {valueLabel}
+                    </Text>
+                    {shown.priceStale && <EarlierSign />}
+                  </span>
                   <Text type="display-3" weight="semibold" hasTabularNumbers>
                     {money.amount(headline)}
                   </Text>

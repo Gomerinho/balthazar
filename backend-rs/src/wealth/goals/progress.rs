@@ -389,7 +389,11 @@ pub async fn to_responses_batch(
     }
     debug_assert!(goals.iter().all(|g| g.member_id == member_id));
 
-    let ctx = Ctx::of(state);
+    let mut ctx = Ctx::of(state);
+    // Preloaded is the dashboard's call: it shows these beside its own figures, priced alike.
+    if preloaded.is_some() {
+        ctx.prices = &*state.ledger.screen_prices;
+    }
 
     let mut seen_accounts = HashSet::new();
     let mut unique_accounts: Vec<Account> = Vec::new();
