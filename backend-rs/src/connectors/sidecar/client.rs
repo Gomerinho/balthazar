@@ -424,3 +424,14 @@ impl SidecarClient {
         SyncError::new(code, self.bank.message(code).unwrap_or(fallback))
     }
 }
+
+/// Why an answer was refused, for the log: the name of the missing field, never the value of another
+/// one, which the error quotes and which can be an amount.
+pub fn decode_failure(error: &serde_json::Error) -> String {
+    let text = error.to_string();
+    if text.starts_with("missing field") {
+        text
+    } else {
+        "a field has the wrong type".to_owned()
+    }
+}

@@ -11,10 +11,13 @@ use chrono::NaiveDate;
 use http::{Method, StatusCode};
 use regex::Regex;
 use rust_decimal::Decimal;
-use serde_json::{Value, json};
+use serde::de::Error as _;
+use serde::{Deserialize, Deserializer};
+use serde_json::{Number, Value, json};
 
 use super::progress::PhaseUpdate;
 use crate::AppState;
+use crate::connectors::sidecar::client::decode_failure;
 use crate::connectors::sidecar::{CallError, JobError, SidecarHttp, SyncError};
 use crate::error::AppError;
 use crate::ledger::model::{AccountType, CategoryKind};
@@ -132,10 +135,7 @@ pub async fn sync(state: &AppState, member_id: i64) -> Result<Vec<RevolutAccount
     if response.body.iter().all(u8::is_ascii_whitespace) {
         return Err(sync_error(NO_RESPONSE));
     }
-    let node: Value = response
-        .json()
-        .map_err(|_| unexpected("revolut-auth sidecar answered malformed JSON"))?;
-    let accounts = parse_accounts(&node)?;
+    let accounts = parse_accounts(&response.body)?;
     tracing::info!(
         "Revolut sync complete: {} account(s) for member {member_id}",
         accounts.len()
@@ -209,127 +209,153 @@ async fn poll_progress(state: AppState, http: SidecarHttp, member_id: i64) {
         if !response.is_success() {
             continue;
         }
-        let Ok(node) = response.json::<Value>() else {
+        let Ok(progress) = response.json::<ProgressAnswer>() else {
             continue;
         };
-        let Some(phase) = node.get("phase").filter(|p| !p.is_null()) else {
+        let Some(phase) = progress.phase else {
             continue;
         };
         state.connectors.seams.revolut_progress.phase(
             member_id,
             PhaseUpdate {
-                phase: as_text(phase),
-                remaining_seconds: int_field(&node, "remainingSeconds"),
-                elapsed_seconds: int_field(&node, "elapsedSeconds"),
-                accounts_found: int_field(&node, "accountsFound"),
+                phase,
+                remaining_seconds: progress.remaining_seconds,
+                elapsed_seconds: progress.elapsed_seconds,
+                accounts_found: progress.accounts_found,
             },
         );
     }
 }
 
-fn parse_accounts(response: &Value) -> Result<Vec<RevolutAccountData>, JobError> {
+/// The sidecar's `GET /progress/{member}`; the fields it leaves out are not known at that phase.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ProgressAnswer {
+    phase: Option<String>,
+    remaining_seconds: Option<i32>,
+    elapsed_seconds: Option<i32>,
+    accounts_found: Option<i32>,
+}
+
+/// The sidecar's `POST /sync` (`SnapshotPayload` in its `main.py`).
+#[derive(Deserialize)]
+struct Snapshot {
+    accounts: Vec<AccountAnswer>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct AccountAnswer {
+    #[serde(deserialize_with = "text")]
+    external_id: Option<String>,
+    #[serde(deserialize_with = "text")]
+    name: Option<String>,
+    #[serde(rename = "type")]
+    kind: String,
+    #[serde(default, deserialize_with = "text")]
+    iban: Option<String>,
+    #[serde(deserialize_with = "figure")]
+    balance: Decimal,
+    #[serde(deserialize_with = "text")]
+    currency: Option<String>,
+    #[serde(default, deserialize_with = "text")]
+    parent_external_id: Option<String>,
+    transactions: Vec<TransactionAnswer>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct TransactionAnswer {
+    #[serde(deserialize_with = "text")]
+    external_id: Option<String>,
+    date: String,
+    #[serde(default, deserialize_with = "text")]
+    description: Option<String>,
+    #[serde(deserialize_with = "figure")]
+    amount: Decimal,
+    #[serde(default, deserialize_with = "text")]
+    counterparty: Option<String>,
+    kind: Option<String>,
+    /// Null for the pocket's own.
+    #[serde(default, deserialize_with = "text")]
+    currency: Option<String>,
+}
+
+fn format_changed(what: &str) -> JobError {
+    tracing::error!("revolut-auth sidecar /sync cannot be read: {what}");
+    coded("UPSTREAM_FORMAT_CHANGED")
+}
+
+fn parse_accounts(body: &[u8]) -> Result<Vec<RevolutAccountData>, JobError> {
+    let snapshot: Snapshot =
+        serde_json::from_slice(body).map_err(|e| format_changed(&decode_failure(&e)))?;
     let mut accounts = Vec::new();
-    for node in elements(response.get("accounts")) {
-        let account_type = if text_or_null(node, "type").as_deref() == Some("SAVINGS") {
-            AccountType::Savings
-        } else {
-            AccountType::Checking
-        };
-        let currency = node
-            .get("currency")
-            .filter(|c| !c.is_null())
-            // allowed(invented-currency): `harvest.py` writes a currency on every account, and
-            // euros itself on the one Revolut gives none for
-            .map_or_else(|| "EUR".to_owned(), as_text);
+    for account in snapshot.accounts {
         let mut txns = Vec::new();
-        for tx in elements(node.get("transactions")) {
-            let date = tx.get("date").map_or_default(as_text);
+        for tx in account.transactions {
             let date = ISO_DATE
-                .is_match(&date)
-                .then(|| NaiveDate::parse_from_str(&date, "%Y-%m-%d").ok())
+                .is_match(&tx.date)
+                .then(|| NaiveDate::parse_from_str(&tx.date, "%Y-%m-%d").ok())
                 .flatten()
-                .ok_or_else(|| unexpected("Revolut returned a transaction without a valid date"))?;
+                .ok_or_else(|| format_changed("a transaction without a valid date"))?;
             txns.push(RevolutTxn {
-                external_id: text_or_null(tx, "externalId"),
+                external_id: tx.external_id,
                 date,
-                description: text_or_null(tx, "description"),
-                amount: decimal_value(tx.get("amount")),
-                counterparty: text_or_null(tx, "counterparty"),
-                kind: text_or_null(tx, "kind").and_then(|k| category_kind(&k)),
-                currency: text_or_null(tx, "currency"),
+                description: tx.description,
+                amount: tx.amount,
+                counterparty: tx.counterparty,
+                kind: tx.kind.and_then(|k| category_kind(&k)),
+                currency: tx.currency,
             });
         }
         accounts.push(RevolutAccountData {
-            external_id: text_or_null(node, "externalId"),
-            name: text_or_null(node, "name"),
-            account_type,
-            iban: text_or_null(node, "iban"),
-            balance: decimal_value(node.get("balance")),
-            currency,
-            parent_external_id: text_or_null(node, "parentExternalId"),
+            external_id: account.external_id,
+            name: account.name,
+            account_type: if account.kind == "SAVINGS" {
+                AccountType::Savings
+            } else {
+                AccountType::Checking
+            },
+            iban: account.iban,
+            balance: account.balance,
+            currency: account
+                .currency
+                .ok_or_else(|| format_changed("an account without a currency"))?,
+            parent_external_id: account.parent_external_id,
             txns,
         });
     }
     Ok(accounts)
 }
 
-fn elements(node: Option<&Value>) -> &[Value] {
-    node.and_then(Value::as_array).map_or(&[], Vec::as_slice)
-}
-
-/// JsonNode.asText: a string as is, a number or a boolean as its text, anything else empty.
-fn as_text(node: &Value) -> String {
-    match node {
-        Value::String(s) => s.clone(),
-        Value::Number(n) => n.to_string(),
-        Value::Bool(b) => b.to_string(),
-        _ => String::new(),
-    }
-}
-
-fn text_or_null(node: &Value, field: &str) -> Option<String> {
-    node.get(field).filter(|v| !v.is_null()).map(as_text)
-}
-
-/// JsonNode.asInt of a present, non-null field: a number truncated, a numeric string parsed,
-/// anything else 0.
-fn int_field(node: &Value, field: &str) -> Option<i32> {
-    let value = node.get(field).filter(|v| !v.is_null())?;
-    Some(match value {
-        Value::Number(n) => n
-            .as_i64()
-            .and_then(|v| i32::try_from(v).ok())
-            .or_else(|| {
-                Decimal::from_str(&n.to_string())
-                    .ok()
-                    .and_then(|d| i32::try_from(d.trunc().mantissa()).ok())
-            })
-            .unwrap_or(0),
-        Value::String(s) => s.trim().parse().unwrap_or(0),
-        Value::Bool(b) => i32::from(*b),
-        _ => 0,
+/// A label or an id: Revolut's own type goes through the sidecar, so a number is read as its text.
+fn text<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<String>, D::Error> {
+    Ok(match Value::deserialize(deserializer)? {
+        Value::Null => None,
+        Value::String(s) => Some(s),
+        Value::Number(n) => Some(n.to_string()),
+        Value::Bool(b) => Some(b.to_string()),
+        Value::Array(_) | Value::Object(_) => {
+            return Err(D::Error::custom("a label is not a text"));
+        }
     })
 }
 
-/// JsonNode.decimalValue as Jackson reads an untyped tree: an integer exactly, a fraction through
-/// a double (BigDecimal.valueOf drops trailing zeros but keeps one fraction digit), anything that
-/// is not a number zero.
-fn decimal_value(node: Option<&Value>) -> Decimal {
-    let Some(Value::Number(number)) = node else {
-        return Decimal::ZERO;
-    };
-    let text = number.to_string();
-    let Ok(value) = Decimal::from_str(&text).or_else(|_| Decimal::from_scientific(&text)) else {
-        return Decimal::ZERO;
-    };
+/// An amount as Jackson read it: an integer exactly, a fraction through a double (BigDecimal.valueOf
+/// drops trailing zeros but keeps one fraction digit).
+fn figure<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Decimal, D::Error> {
+    let text = Number::deserialize(deserializer)?.to_string();
+    let value = Decimal::from_str(&text)
+        .or_else(|_| Decimal::from_scientific(&text))
+        .map_err(|_| D::Error::custom("an amount is out of range"))?;
     if !text.contains(['.', 'e', 'E']) {
-        return value;
+        return Ok(value);
     }
     let mut value = value.normalize();
     if value.scale() == 0 {
         value.rescale(1);
     }
-    value
+    Ok(value)
 }
 
 /// CategoryKind.valueOf of the trimmed, upper-cased name; None for anything else.
