@@ -1122,11 +1122,9 @@ async fn cash(
         let implied = to_eur_pre(anchor_walk0 - total, rate);
         if (implied - pre.balance).abs() > Decimal::new(1, 2) {
             tracing::warn!(
-                "History reconstruction skipped account {}: its ledger does not reconcile with the snapshot of {} before the first movement (implied {}, stored {})",
+                "History reconstruction skipped account {}: its ledger does not reconcile with the snapshot of {} before the first movement",
                 account.id,
-                pre.date,
-                implied,
-                pre.balance
+                pre.date
             );
             return Ok(Vec::new());
         }
@@ -1178,12 +1176,9 @@ async fn cash(
         let max_eur = to_eur(max_walk);
         if snap.balance < min_eur - tolerance || snap.balance > max_eur + tolerance {
             tracing::warn!(
-                "History reconstruction skipped account {}: its ledger does not reconcile with the snapshot of {} (expected {}..={}, stored {})",
+                "History reconstruction skipped account {}: its ledger does not reconcile with the snapshot of {}",
                 account.id,
-                snap.date,
-                min_eur,
-                max_eur,
-                snap.balance
+                snap.date
             );
             return Ok(Vec::new());
         }

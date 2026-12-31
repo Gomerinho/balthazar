@@ -397,7 +397,7 @@ export function LbpPanel({ onConnected }: LbpPanelProps = {}) {
           </ConnectorNote>
         )}
         {syncStatus === 'SUCCESS' && status.data?.lastSyncCompletedAt && (
-          <ConnectorNote tone="success">{t('sync.lbp.syncSuccess')}</ConnectorNote>
+          <ConnectorNote done>{t('sync.lbp.syncSuccess')}</ConnectorNote>
         )}
       </ConnectorStatus>
 

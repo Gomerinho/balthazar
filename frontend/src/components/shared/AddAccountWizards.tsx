@@ -70,7 +70,7 @@ export function BackButton({ onClick }: { onClick: () => void }) {
 function SuccessState({ message }: { message: string }) {
   return (
     <div className="flex flex-col items-center gap-3 py-10 text-center">
-      <CheckCircleIcon className="size-8 text-[var(--color-text-success)]" />
+      <CheckCircleIcon className="size-8 text-muted-foreground" />
       <p className="text-sm font-medium">{message}</p>
     </div>
   )

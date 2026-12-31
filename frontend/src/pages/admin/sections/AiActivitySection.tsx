@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { FactRow, FactTable } from '@/components/shared/FactTable'
 import { useTranslation } from 'react-i18next'
-import { ClockCounterClockwiseIcon } from '@phosphor-icons/react'
+import { CheckIcon, ClockCounterClockwiseIcon } from '@phosphor-icons/react'
 import { Badge, type BadgeVariant } from '@astryxdesign/core/Badge'
 import { Banner } from '@astryxdesign/core/Banner'
 import { Button } from '@astryxdesign/core/Button'
@@ -31,10 +31,14 @@ const LIMIT = 50
  * set or left as a suggestion, `EMPTY` when the model found none, and `ERROR`. Red is kept for the
  * failure alone; the others stay in the app's one voice.
  */
-function callOutcome(call: AiCallLog): { key: string; variant: BadgeVariant } {
+function callOutcome(call: AiCallLog): {
+  key: string
+  variant: BadgeVariant
+  done?: boolean
+} {
   if (call.status === 'ERROR') return { key: 'admin.aiActivity.statusFailed', variant: 'error' }
   if (call.status === 'OK' && call.applied)
-    return { key: 'admin.aiActivity.statusApplied', variant: 'success' }
+    return { key: 'admin.aiActivity.statusApplied', variant: 'neutral', done: true }
   if (call.status === 'OK') return { key: 'admin.aiActivity.statusSuggested', variant: 'neutral' }
   return { key: 'admin.aiActivity.statusNone', variant: 'neutral' }
 }
@@ -161,7 +165,12 @@ function CallRow({
               <Text weight="medium" className="min-w-0 [overflow-wrap:anywhere]">
                 {call.merchantLabel || t('admin.aiActivity.noLabel')}
               </Text>
-              <Badge variant={outcome.variant} label={t(outcome.key)} className="mt-0.5 shrink-0" />
+              <Badge
+                variant={outcome.variant}
+                icon={outcome.done ? <Icon icon={CheckIcon} size="xsm" /> : undefined}
+                label={t(outcome.key)}
+                className="mt-0.5 shrink-0"
+              />
             </span>
             {/* The date and the tokens at either end of the line: joined by « · », they read as one run. */}
             <span className="flex flex-wrap items-baseline justify-between gap-x-3">

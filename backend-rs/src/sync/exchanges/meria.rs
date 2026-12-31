@@ -12,7 +12,7 @@ use serde_json::{Map, Value};
 use super::model::{ExchangeCredentials, ExchangePosition, ExchangeType, Product};
 use super::port::{
     ExchangePort, FetchError, checked_quantity_sum, describe, is_blank, is_json, json_decimal,
-    scalar_text, truncate,
+    scalar_text,
 };
 use crate::AppState;
 use crate::http::body::{ReadBodyError, read_capped_bytes};
@@ -85,8 +85,7 @@ impl<'a> Meria<'a> {
 
         if !(200..300).contains(&status) {
             tracing::warn!(
-                "Meria answered HTTP {status} for {path} (content-type {content_type}) -- failing the sync: {}",
-                truncate(&body)
+                "Meria answered HTTP {status} for {path} (content-type {content_type}) -- failing the sync"
             );
             return Err(FetchError::Sync(match status {
                 401 | 403 => "Meria rejected the API key.".to_owned(),
@@ -102,10 +101,7 @@ impl<'a> Meria<'a> {
             return Ok(Vec::new());
         }
         let Ok(envelope) = serde_json::from_slice::<Value>(&body) else {
-            tracing::warn!(
-                "Could not parse Meria's response for {path} -- failing the sync: {}",
-                truncate(&body)
-            );
+            tracing::warn!("Could not parse Meria's response for {path} -- failing the sync");
             return Err(unreadable(path));
         };
         let envelope = match envelope {
@@ -116,18 +112,12 @@ impl<'a> Meria<'a> {
             }
             Value::Object(map) => map,
             _ => {
-                tracing::warn!(
-                    "Could not parse Meria's response for {path} -- failing the sync: {}",
-                    truncate(&body)
-                );
+                tracing::warn!("Could not parse Meria's response for {path} -- failing the sync");
                 return Err(unreadable(path));
             }
         };
         let parsed = parse_envelope(&envelope, shape).ok_or_else(|| {
-            tracing::warn!(
-                "Could not parse Meria's response for {path} -- failing the sync: {}",
-                truncate(&body)
-            );
+            tracing::warn!("Could not parse Meria's response for {path} -- failing the sync");
             unreadable(path)
         })?;
         // Gate on the envelope, never on the status: Meria can answer success:false on HTTP 200.

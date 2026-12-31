@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Banner } from '@astryxdesign/core/Banner'
+import { DoneBanner } from '@/components/shared/DoneBanner'
 import { Button } from '@astryxdesign/core/Button'
 import { Collapsible } from '@astryxdesign/core/Collapsible'
 import { FileInput } from '@astryxdesign/core/FileInput'
@@ -108,8 +109,7 @@ export function EBStep3Keypair({ onNext, onBack }: Props) {
       </SetupHeader>
 
       {keyPair?.mode === 'import' && (
-        <Banner
-          status="success"
+        <DoneBanner
           role="status"
           title={t('admin.enableBanking.key.imported')}
           description={t('setup.enablebanking.keypair.importedDetail')}

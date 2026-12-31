@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react'
 import { WEALTH_TIER_COLOR } from '@/lib/asset-colors'
 import { useTranslation } from 'react-i18next'
-import { InfoIcon } from '@phosphor-icons/react'
+import { CheckIcon, InfoIcon } from '@phosphor-icons/react'
 import { Badge } from '@astryxdesign/core/Badge'
 import { Button } from '@astryxdesign/core/Button'
 import { Card } from '@astryxdesign/core/Card'
@@ -248,7 +248,10 @@ function SafetyNetCard({
                 />
               )}
               {!short && safetyNet.excessEur === 0 && (
-                <Badge variant="success" label={t('analysis.safetyNet.covered')} />
+                <Badge
+                  icon={<Icon icon={CheckIcon} size="xsm" />}
+                  label={t('analysis.safetyNet.covered')}
+                />
               )}
             </div>
           </>

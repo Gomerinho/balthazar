@@ -1,6 +1,7 @@
 import { Children, useEffect, useRef, type ReactNode } from 'react'
 import {
   ArrowsClockwiseIcon,
+  CheckCircleIcon,
   DeviceMobileIcon,
   EnvelopeSimpleIcon,
   KeyIcon,
@@ -17,7 +18,6 @@ import { StatusDot } from '@astryxdesign/core/StatusDot'
 import { Text } from '@astryxdesign/core/Text'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { useNativeFieldError } from '@/hooks/use-native-field-error'
-import { POSITIVE_AMOUNT_CLASS } from '@/lib/money'
 import { cn } from '@/lib/utils'
 
 const FIELD_DEFAULTS = {
@@ -229,7 +229,7 @@ export function ConnectorSessionActions({
 }
 
 interface ConnectorStatusProps {
-  /** Whether a session with the bank is open: said in words, the dot only repeats it. */
+  /** Whether a session with the bank is open: said in words, the mark only repeats it. */
   connected: boolean
   activeLabel: string
   /** What outranks the open session: a sign-in the bank wants renewed, or a failed sync. */
@@ -254,7 +254,7 @@ export function ConnectorStatus({
   const state = attention
     ? { variant: attention.severity, label: attention.label }
     : connected
-      ? { variant: 'success' as const, label: activeLabel }
+      ? { variant: null, label: activeLabel }
       : null
   // Nothing to say (no session, no scope, no sync line): no empty block, whose gap in the
   // panel would open a blank band above the sign-in form.
@@ -264,7 +264,11 @@ export function ConnectorStatus({
       {state && (
         <span className="flex items-center gap-1.5">
           <span aria-hidden className="flex">
-            <StatusDot variant={state.variant} label={state.label} />
+            {state.variant ? (
+              <StatusDot variant={state.variant} label={state.label} />
+            ) : (
+              <CheckCircleIcon className="size-3.5 text-muted-foreground" />
+            )}
           </span>
           <Text type="supporting" weight="medium">
             {state.label}
@@ -284,20 +288,23 @@ export function ConnectorStatus({
 /** A line under the panel's head: a sync queued or running, done, or a session note. */
 export function ConnectorNote({
   children,
-  tone = 'secondary',
+  done = false,
 }: {
   children: ReactNode
-  tone?: 'secondary' | 'success'
+  /** The sync ended well: a check says so before the words. */
+  done?: boolean
 }) {
-  return (
-    // Astryx's text has no success ink: a finished sync takes the green of money coming in.
-    <Text
-      type="supporting"
-      color={tone === 'success' ? 'inherit' : 'secondary'}
-      className={tone === 'success' ? POSITIVE_AMOUNT_CLASS : undefined}
-    >
+  const note = (
+    <Text type="supporting" color="secondary">
       {children}
     </Text>
+  )
+  if (!done) return note
+  return (
+    <span className="flex items-start gap-1.5">
+      <CheckCircleIcon className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" aria-hidden />
+      {note}
+    </span>
   )
 }
 
