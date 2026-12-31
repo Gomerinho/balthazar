@@ -41,7 +41,9 @@ Verify the fix from a fresh context against the frozen scenario, then probe the 
   - **Display modes:** check both light and dark themes and `hideAmounts` (privacy mode).
 - **Fix the whole bug class:** search the codebase for other callers or routes with the same pattern and flag any
   remaining instances.
-- Explicitly list what was not tried.
+- **No local excuses:** only external blockers unavailable locally (live bank login/2FA, upstream outage, GitHub web
+  UI, prod `make deploy`) may appear under *What was not tested*. Any locally runnable flag, env var, `dev-data`
+  scenario, or failure branch left untested is an automatic `request-changes` (run `make verify-pr PR=<n>`).
 
 ## Brief templates
 
@@ -118,5 +120,8 @@ Run `make hooks` once per clone to point Git at `.githooks/pre-push`. On every `
 - Runtime changes require a fresh, passing desktop + mobile `make verify` report matching the exact runtime files
   being pushed (`scripts/verify-gate check` / `make verify-check`).
 - Changes to the verification harness itself also require a passing `make verify-self` run (exercising `--help`,
-  `--url` attach mode, `VIDEO=1` summary output, and non-zero failure exit).
+  `verify-gate` block and `PICSOU_SKIP_VERIFY_GATE=1` bypass, the PR proof validator, and both `basic` and `edge`
+  scenarios in isolated temp DBs with `--url` attach, `VIDEO=1` summary output, and non-zero failure exits).
+- Before merging any PR, run `make verify-pr PR=<n>` (or `make verify-pr FILE=<path>` before opening) to reject
+  missing proof sections, unchecked boxes, or locally runnable items deferred to *What was not tested*.
 - Emergency bypass (logged, never silent): `PICSOU_SKIP_VERIFY_GATE=1 git push`.

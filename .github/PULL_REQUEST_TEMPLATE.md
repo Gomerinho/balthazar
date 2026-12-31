@@ -34,4 +34,6 @@ Concrete proof from the running app is required — generic claims ("tested, loo
 
 ## What was not tested
 
-<!-- Explicitly say what you did not try ("Say what you did not try" in `AGENTS.md`). -->
+Only external blockers unavailable locally belong here (live bank login/2FA, upstream provider outage, GitHub web UI, prod `make deploy`). Listing any locally runnable CLI flag, env var, `dev-data` scenario, route, or failure branch is a merge blocker (`make verify-pr`).
+
+<!-- List external blockers only, or write "None (all local paths verified)." -->

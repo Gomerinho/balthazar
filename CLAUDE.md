@@ -27,8 +27,9 @@ For non-trivial changes, split repro, narrow-scope implementation, and independe
 briefs: [docs/agent-workflow.md](docs/agent-workflow.md).
 
 Before pushing runtime changes, run `make verify` (and `make verify-self` when touching the verification harness);
-`make verify-check` and `.githooks/pre-push` (enabled with `make hooks`) reject stale or missing desktop+mobile
-proof. Never list a verification as "not tried" when it can be run locally.
+`make verify-check`, `make verify-pr`, and `.githooks/pre-push` (enabled with `make hooks`) reject stale/missing
+desktop+mobile proof and locally runnable excuses. Only external blockers unavailable locally (live bank 2FA,
+upstream outage, GitHub web UI, prod `make deploy`) may be listed as "not tried".
 
 Never put real personal or financial data in a commit, an issue or a comment (amounts, names, account numbers,
 tokens, hosts). If some was pushed, stop and tell the maintainer: a fix-up commit does not remove it.
