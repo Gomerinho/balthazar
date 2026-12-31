@@ -12,7 +12,7 @@
 
 Concrete proof from the running app is required — generic claims ("tested, looks good") without executed proof are rejected. Never include real personal or financial data.
 
-- [ ] **UI changes**: desktop (`1440px`) and mobile (`390px`) screenshots before and after — include light/dark and `hideAmounts` (discreet mode) when relevant, and a short video if motion or scroll changed.
+- [ ] **UI changes**: desktop (`1440px`) and mobile (`390px`) screenshots before and after — include light/dark and `hideAmounts` (discreet mode) when relevant, and a short video if motion or scroll changed. Name `before`, `after`, `mobile` and `desktop` in the alt texts and upload with `gh pr create --attach`; `make verify-pr` rejects a table in their place. Nothing changes on screen: `N/A (no visual change: <why>)`.
 - [ ] **API / backend changes**: exact HTTP request and response (status and body) before and after, with invented data only.
 - [ ] **Checks**: `make check` passes cleanly.
 

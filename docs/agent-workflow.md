@@ -112,7 +112,8 @@ Every handoff uses the same three headings: **What to do**, **What NOT to do**, 
 Fill out the repository PR template with concrete evidence from Agents 1 and 3:
 
 - **Before / after proof:** screenshots, short video, exact HTTP status/body, or `make verify` /
-  `scripts/verify-scenario` output. A generic "verified, passes" is not enough.
+  `scripts/verify-scenario` output. A generic "verified, passes" is not enough. A change to the screens needs its
+  before/after screenshots in the PR itself, desktop and mobile (`gh pr create --attach`).
 - **Failure cases checked:** note what was exercised (`bob` `404`, missing provider data, `390px` mobile, light/dark,
   `hideAmounts`) and explicitly state anything not tried.
 - **No real data:** use only invented dev data (`alice`, `bob`). Never paste real amounts, names, account numbers,
