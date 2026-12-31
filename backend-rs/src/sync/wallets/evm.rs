@@ -7,9 +7,10 @@ use std::time::Duration;
 
 use futures::future::{join_all, try_join_all};
 use rust_decimal::Decimal;
+use serde::Deserialize;
 use serde_json::{Value, json};
 
-use super::rpc::{self, WalletBalance, WalletError, as_text};
+use super::rpc::{self, ErrorKind, WalletBalance, WalletError};
 use crate::AppState;
 
 const BALANCE_OF_SELECTOR: &str = "0x70a08231";
@@ -76,9 +77,45 @@ pub(super) fn call_data(selector: &str, address: &str) -> String {
     )
 }
 
-/// The first 32-byte word of an answer: a struct getter returns several.
-pub(super) fn first_word(hex: &str) -> &str {
-    hex.get(..66).unwrap_or(hex)
+/// A quantity as nodes write it: 0x, then hexadecimal digits. Never negative.
+#[derive(Clone, Copy, Deserialize)]
+#[serde(try_from = "String")]
+pub(super) struct Quantity(pub i128);
+
+impl TryFrom<String> for Quantity {
+    type Error = &'static str;
+
+    fn try_from(text: String) -> Result<Self, Self::Error> {
+        parse_hex(&text).map(Self)
+    }
+}
+
+/// The amount a token read answers: the first 32-byte word, as a struct getter returns several.
+/// Without a contract at the address it answers "0x": nothing held.
+#[derive(Clone, Copy, Deserialize)]
+#[serde(try_from = "String")]
+pub(super) struct Held(pub i128);
+
+impl TryFrom<String> for Held {
+    type Error = &'static str;
+
+    fn try_from(text: String) -> Result<Self, Self::Error> {
+        if text == "0x" {
+            return Ok(Self(0));
+        }
+        parse_hex(text.get(..66).ok_or("shorter than a word")?).map(Self)
+    }
+}
+
+fn parse_hex(text: &str) -> Result<i128, &'static str> {
+    let digits = text.strip_prefix("0x").ok_or("malformed hex")?;
+    if digits.is_empty() || !digits.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return Err("malformed hex");
+    }
+    match digits.trim_start_matches('0') {
+        "" => Ok(0),
+        significant => i128::from_str_radix(significant, 16).map_err(|_| "out of range"),
+    }
 }
 
 /// Curated tokens only: ones the price service can price, at contracts verified by hand. BSC
@@ -165,14 +202,14 @@ pub(super) fn is_evm_address(address: &str) -> bool {
 }
 
 /// The add-wallet gate: a typo is a 400 naming the expected format.
-pub fn validate_address(address: &str) -> Result<(), String> {
+pub fn validate_address(address: &str) -> Result<(), WalletError> {
     if is_evm_address(address) {
         return Ok(());
     }
-    Err(format!(
+    Err(WalletError::address(format!(
         "Invalid EVM address '{}' (expected 0x followed by 40 hex characters)",
         for_message(address)
-    ))
+    )))
 }
 
 /// Bounds and flattens a rejected address before it is echoed: truncated first (to
@@ -215,7 +252,7 @@ pub async fn fetch_balances(
 ) -> Result<(Vec<WalletBalance>, bool), WalletError> {
     // A stored address is re-checked: one written before the add-time gate is a sync failure.
     if !is_evm_address(address) {
-        return Err(WalletError::rpc(
+        return Err(WalletError::address(
             "Malformed EVM address (expected 0x + 40 hex characters)",
         ));
     }
@@ -270,6 +307,9 @@ async fn fetch_network(
     for (token, outcome) in net.tokens.iter().zip(tokens) {
         match outcome {
             Ok(balance) => balances.push(balance),
+            // The node no longer answers what this code reads: leaving the token out would show a
+            // smaller wallet at every sync.
+            Err(e) if e.kind == ErrorKind::Shape => return Err(e),
             Err(e) => {
                 failures += 1;
                 tracing::warn!(
@@ -304,8 +344,7 @@ async fn fetch_native(
         "method": "eth_getBalance",
         "params": [address, "latest"],
     });
-    let result = call(state, url, &request, &context).await?;
-    let wei = parse_hex(&as_text(&result), &context)?;
+    let Quantity(wei) = rpc::decode(call(state, url, &request, &context).await?, &context)?;
     Ok(WalletBalance::new(
         net.native_symbol,
         scaled(wei, NATIVE_DECIMALS, &context)?,
@@ -331,14 +370,10 @@ async fn fetch_token(
             "method": "eth_call",
             "params": [{"to": contract, "data": call_data(selector, address)}, "latest"],
         });
-        let result = call(state, url, &request, &context).await?;
-        let hex = as_text(&result);
-        // A call to a non-contract address answers "0x": no balance.
-        if hex.chars().count() <= 2 {
-            continue;
-        }
+        let answer = call(state, url, &request, &context).await?;
+        let Held(held) = rpc::decode(answer, &context)?;
         raw = raw
-            .checked_add(parse_hex(first_word(&hex), &context)?)
+            .checked_add(held)
             .ok_or_else(|| out_of_range(&context))?;
     }
     Ok(WalletBalance::new(
@@ -358,14 +393,9 @@ async fn call(
     let mut attempt = 0;
     loop {
         match rpc::send(rpc::post_json(state, url, request)).await {
-            Ok(Some(body)) => return rpc::require_result(&body, context).cloned(),
-            Ok(None) => {
-                return Err(WalletError::rpc(format!(
-                    "{context}: RPC returned no response"
-                )));
-            }
+            Ok(body) => return rpc::result_of(body).map_err(|e| e.during(context)),
             Err(e) if attempt >= MAX_RETRIES => {
-                return Err(WalletError::rpc(format!("{context}: RPC failed - {}", e.0)));
+                return Err(e.during("RPC failed").during(context));
             }
             Err(_) => {
                 tokio::time::sleep(RETRY_BACKOFF * 2u32.pow(attempt)).await;
@@ -375,28 +405,8 @@ async fn call(
     }
 }
 
-/// new BigInteger(hex.substring(2), 16) after the 0x check.
-pub(super) fn parse_hex(hex: &str, context: &str) -> Result<i128, WalletError> {
-    let malformed = || WalletError::rpc(format!("{context}: malformed hex"));
-    let digits = hex.strip_prefix("0x").ok_or_else(malformed)?;
-    let (negative, digits) = match digits.strip_prefix('-') {
-        Some(rest) => (true, rest),
-        None => (false, digits.strip_prefix('+').unwrap_or(digits)),
-    };
-    if digits.is_empty() || !digits.bytes().all(|b| b.is_ascii_hexdigit()) {
-        return Err(malformed());
-    }
-    let significant = digits.trim_start_matches('0');
-    let magnitude = if significant.is_empty() {
-        0
-    } else {
-        i128::from_str_radix(significant, 16).map_err(|_| out_of_range(context))?
-    };
-    Ok(if negative { -magnitude } else { magnitude })
-}
-
 fn out_of_range(context: &str) -> WalletError {
-    WalletError::rpc(format!("{context}: balance out of range"))
+    WalletError::shape(format!("{context}: balance out of range"))
 }
 
 /// raw / 10^decimals at that scale, exact.

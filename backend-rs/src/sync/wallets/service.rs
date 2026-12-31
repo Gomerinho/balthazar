@@ -10,7 +10,7 @@ use rust_decimal::Decimal;
 
 use super::repo::{self, Wallet};
 use super::response::{self, AccountResponse};
-use super::rpc::{WalletBalance, WalletError};
+use super::rpc::{ErrorKind, WalletBalance, WalletError};
 use super::{Chain, bitcoin, bitcoin_history, evm, evm_history, solana, solana_history};
 use crate::AppState;
 use crate::error::{AppError, AppResult};
@@ -85,7 +85,7 @@ pub async fn add_wallet(
         )));
     }
     if chain == Chain::Evm {
-        evm::validate_address(&address).map_err(AppError::BadRequest)?;
+        evm::validate_address(&address).map_err(|e| AppError::BadRequest(e.message))?;
     }
     members::find_by_id(&state.db, member_id)
         .await?
@@ -155,7 +155,12 @@ async fn import_history(state: &AppState, wallet_id: i64, member_id: i64, prepar
         };
         let outcome = tokio::time::timeout(budget, import)
             .await
-            .unwrap_or_else(|_| Err("the chain took too long".into()));
+            .unwrap_or_else(|_| {
+                Err(WalletError::new(
+                    ErrorKind::Network,
+                    "the chain took too long",
+                ))
+            });
         if let Err(reason) = outcome {
             tracing::warn!("On-chain history import skipped for wallet {wallet_id}: {reason}");
         }
@@ -364,7 +369,7 @@ async fn prepare(
         Ok(prepared) => Ok(prepared),
         Err(e) => {
             let id_label = wallet_id.map_or_else(|| "new".to_owned(), |id| id.to_string());
-            if e.expected {
+            if e.is_routine() {
                 tracing::warn!(
                     "Wallet sync failed for {chain} wallet {id_label}: {}",
                     e.message
@@ -388,7 +393,7 @@ async fn try_prepare(
 ) -> Result<Prepared, WalletError> {
     let (balances, history) = fetch_balances(state, chain, address).await?;
     let Some(first) = balances.first() else {
-        return Err(WalletError::rpc(format!(
+        return Err(WalletError::shape(format!(
             "Adapter returned no balances for {chain}"
         )));
     };
@@ -429,9 +434,12 @@ async fn try_prepare(
     // Holding assets yet pricing none means the price service is down, not an empty wallet:
     // recording the zero would corrupt the net-worth history. A partial total is still written.
     if any_held && !any_priced {
-        return Err(WalletError::rpc(format!(
-            "No EUR price available for any asset held in this wallet -- refusing to record a zero balance for {chain}"
-        )));
+        return Err(WalletError::new(
+            ErrorKind::Price,
+            format!(
+                "No EUR price available for any asset held in this wallet -- refusing to record a zero balance for {chain}"
+            ),
+        ));
     }
     // The snapshot written with these balances values the wallet's holdings with the ledger's
     // prices: asked here, so the write transaction finds the answers in memory and awaits no
