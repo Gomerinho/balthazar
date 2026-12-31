@@ -760,23 +760,26 @@ def render_markdown_summary(report: dict[str, Any], out_dir: Path) -> str:
     ]
     if report.get("dev_now"):
         lines.append(f"- **Clock (`PICSOU_DEV_NOW`)**: `{report['dev_now']}`")
-    lines.extend(
-        [
-            f"- **Artifacts**: `{rel_out}`",
-            "",
-            "| Route | Viewport | Theme | Privacy | Width | Console / 5xx | Result | Screenshot |",
-            "| --- | --- | --- | --- | --- | --- | --- | --- |",
-        ]
-    )
+    has_video = any(row.get("video") for row in report["routes"])
+    header = "| Route | Viewport | Theme | Privacy | Width | Console / 5xx | Result | Screenshot |"
+    sep = "| --- | --- | --- | --- | --- | --- | --- | --- |"
+    if has_video:
+        header += " Video |"
+        sep += " --- |"
+    lines.extend([f"- **Artifacts**: `{rel_out}`", "", header, sep])
     for row in report["routes"]:
         width_cell = f"{row['scroll_width']}/{row['client_width']}px"
         errs = len(row["console_errors"]) + len(row["page_errors"])
         fives = len(row["http_5xx"])
         result_cell = "PASS" if row["passed"] else f"FAIL ({'; '.join(row['failures'])})"
-        lines.append(
+        table_row = (
             f"| `{row['route']}` | {row['viewport']} ({row['width']}x{row['height']}) | {row['theme']} "
             f"| {row['privacy']} | {width_cell} | {errs} / {fives} | {result_cell} | `{row['screenshot']}` |"
         )
+        if has_video:
+            video_cell = f"`{row['video']}`" if row.get("video") else "—"
+            table_row += f" {video_cell} |"
+        lines.append(table_row)
 
     cm = report["cross_member"]
     lines.extend(
@@ -806,8 +809,8 @@ def write_reports(report: dict[str, Any], out_dir: Path) -> tuple[Path, Path]:
 
 
 def main(argv: list[str] | None = None) -> int:
-    ensure_playwright_venv()
     args = parse_args(sys.argv[1:] if argv is None else argv)
+    ensure_playwright_venv()
 
     from playwright.sync_api import TimeoutError as PlaywrightTimeoutError, sync_playwright  # noqa: PLC0415
 
