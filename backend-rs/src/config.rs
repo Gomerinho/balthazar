@@ -6,6 +6,7 @@ use std::net::IpAddr;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
+use chrono::{DateTime, NaiveDate, TimeZone, Utc};
 use chrono_tz::Tz;
 use regex::Regex;
 
@@ -265,6 +266,8 @@ pub struct Config {
     pub server_port: u16,
     pub database: DatabaseConfig,
     pub timezone: Tz,
+    /// Fixed clock instant from `PICSOU_DEV_NOW`, accepted only under `PICSOU_PROFILE=dev`.
+    pub dev_now: Option<DateTime<Utc>>,
     pub app_version: String,
     pub jwt: JwtConfig,
     pub crypto_key: String,
@@ -531,6 +534,37 @@ pub fn parse_timezone(value: Option<&str>) -> Result<Tz, ConfigError> {
     })
 }
 
+/// `PICSOU_DEV_NOW`: an RFC 3339 timestamp or `YYYY-MM-DD` date pinning `AppClock` in dev.
+/// Rejected outside `PICSOU_PROFILE=dev` so production can never run on a frozen clock.
+fn parse_dev_now(
+    value: Option<&str>,
+    dev: bool,
+    timezone: Tz,
+) -> Result<Option<DateTime<Utc>>, ConfigError> {
+    let Some(raw) = value.map(str::trim).filter(|v| !v.is_empty()) else {
+        return Ok(None);
+    };
+    if !dev {
+        return Err(invalid(
+            "PICSOU_DEV_NOW is only allowed when PICSOU_PROFILE=dev",
+        ));
+    }
+    if let Ok(dt) = DateTime::parse_from_rfc3339(raw) {
+        return Ok(Some(dt.with_timezone(&Utc)));
+    }
+    if let Ok(date) = NaiveDate::parse_from_str(raw, "%Y-%m-%d") {
+        let noon = date.and_hms_opt(12, 0, 0).expect("12:00:00 is valid");
+        let dt = timezone
+            .from_local_datetime(&noon)
+            .earliest()
+            .map_or_else(|| noon.and_utc(), |local| local.with_timezone(&Utc));
+        return Ok(Some(dt));
+    }
+    Err(invalid(
+        "PICSOU_DEV_NOW must be an RFC 3339 timestamp (e.g. 2026-06-15T12:00:00Z) or a YYYY-MM-DD date",
+    ))
+}
+
 impl Config {
     /// Resolves the install secrets (SecretBootstrap) and then every key.
     /// LOGGING_FILE_NAME, else spring.log under LOGGING_FILE_PATH. Read on its own so the log is
@@ -638,6 +672,8 @@ impl Config {
             }))
             .collect();
 
+        let timezone = parse_timezone(env.get("APP_TIMEZONE"))?;
+        let dev_now = parse_dev_now(env.get("PICSOU_DEV_NOW"), dev, timezone)?;
         let server_address = env
             .non_blank("SERVER_ADDRESS")
             .map(|a| {
@@ -661,7 +697,8 @@ impl Config {
                 .transpose()?
                 .unwrap_or(8080),
             database,
-            timezone: parse_timezone(env.get("APP_TIMEZONE"))?,
+            timezone,
+            dev_now,
             app_version: env.or("APP_VERSION", "dev").to_owned(),
             jwt,
             crypto_key: secrets.crypto_key.clone().unwrap_or_default(),
