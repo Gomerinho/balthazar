@@ -589,7 +589,11 @@
     will-change: transform, translate;
     animation:
       picsou-snow-fall var(--snow-fall) linear var(--snow-delay) infinite,
-      picsou-snow-sway 5s ease-in-out var(--snow-delay) infinite alternate;
+      picsou-snow-sway 40s ease-in-out var(--snow-delay) infinite;
+  }
+  /* Nobody at the page (Snowfall.tsx): the flakes stay where they are, and go on from there. */
+  .picsou-snowfall[data-resting] > div {
+    animation-play-state: paused;
   }
   .picsou-snow-top {
     stop-color: var(--snow-top);
@@ -690,11 +694,19 @@
     transform: translate3d(0, 100vh, 0);
   }
 }
+/* Eight 5 s legs in one iteration: each end of an iteration wakes the main thread. */
 @keyframes picsou-snow-sway {
-  from {
+  0%,
+  25%,
+  50%,
+  75%,
+  100% {
     translate: calc(var(--snow-sway) * -1) 0;
   }
-  to {
+  12.5%,
+  37.5%,
+  62.5%,
+  87.5% {
     translate: var(--snow-sway) 0;
   }
 }
