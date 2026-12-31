@@ -67,6 +67,11 @@ CONCRETE_PROOF_RE = re.compile(
     r"```|\.png\b|\.webm\b|\.local/verify|\bHTTP\s+[1-5]\d{2}\b|\bexit\s+0\b|\bPASS\b|\bN/A\b",
     re.IGNORECASE,
 )
+UI_FILE_RE = re.compile(r"^frontend/src/.+\.(?:tsx|css)$")
+IMAGE_RE = re.compile(r"!\[(?P<alt>[^\]]*)\]\([^)\s]+[^)]*\)|<img\b(?P<tag>[^>]*)>", re.IGNORECASE)
+NO_VISUAL_CHANGE_RE = re.compile(r"\bN/A \(no visual change: [^)]+\)", re.IGNORECASE)
+# What the alt texts of the screenshots must name between them.
+SCREENSHOT_WORDS = ("before", "after", "mobile", "desktop")
 LOCAL_EXCUSE_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("SCENARIO=basic|edge", re.compile(r"\bSCENARIO\s*=\s*(?:basic|edge)\b", re.IGNORECASE)),
     (
@@ -311,7 +316,23 @@ def parse_pr_sections(body: str) -> dict[str, str]:
     return sections
 
 
-def validate_pr_body(body: str) -> list[str]:
+def missing_screenshots(proof: str) -> str | None:
+    """Why the proof of a change to the screens is not enough: a table of figures shows no screen."""
+    if NO_VISUAL_CHANGE_RE.search(proof):
+        return None
+    alts = " ".join((m["alt"] or m["tag"] or "").lower() for m in IMAGE_RE.finditer(proof))
+    missing = [word for word in SCREENSHOT_WORDS if word not in alts]
+    if not missing:
+        return None
+    return (
+        "this PR changes the screens (`frontend/src`), and `## Before / After proof` has no image whose alt text says "
+        f"{', '.join(missing)}. Take the screenshots with invented data, write "
+        "`![Mobile, before and after](./shot.png)` and pass `--attach ./shot.png` to `gh pr create` or `gh pr edit`. "
+        "If nothing changes on screen, write `N/A (no visual change: <why>)`"
+    )
+
+
+def validate_pr_body(body: str, *, changes_ui: bool) -> list[str]:
     errors: list[str] = []
     sections = parse_pr_sections(body)
 
@@ -329,6 +350,11 @@ def validate_pr_body(body: str) -> list[str]:
     if proof_content and not CONCRETE_PROOF_RE.search(proof_content):
         errors.append("section `## Before / After proof` has no concrete artifact, command output, HTTP status, or N/A")
 
+    if changes_ui and proof_content:
+        screenshots = missing_screenshots(proof_content)
+        if screenshots:
+            errors.append(screenshots)
+
     not_tested = sections.get("What was not tested", "")
     if not_tested:
         for label, pattern in LOCAL_EXCUSE_PATTERNS:
@@ -343,29 +369,30 @@ def validate_pr_body(body: str) -> list[str]:
     return errors
 
 
-def read_pr_body(args: argparse.Namespace) -> str:
-    if args.stdin:
-        return sys.stdin.read()
-    if args.file is not None:
-        return Path(args.file).read_text(encoding="utf-8")
+def read_pr(args: argparse.Namespace) -> tuple[str, list[str]]:
+    """The description and the files changed: the PR's own, or this checkout's before it is opened."""
+    if args.stdin or args.file is not None:
+        body = sys.stdin.read() if args.stdin else Path(args.file).read_text(encoding="utf-8")
+        return body, changed_files(resolve_base(None, None), None)
     gh_cmd = ["gh", "pr", "view"]
     if args.number is not None:
         gh_cmd.append(str(args.number))
-    gh_cmd.extend(["--json", "body", "-q", ".body"])
+    gh_cmd.extend(["--json", "body,files"])
     proc = subprocess.run(gh_cmd, cwd=REPO_ROOT, capture_output=True, text=True, check=False)
     if proc.returncode != 0:
         raise RuntimeError(f"gh pr view failed: {proc.stderr.strip()}")
-    return proc.stdout
+    pr = json.loads(proc.stdout)
+    return pr["body"], [changed["path"] for changed in pr["files"]]
 
 
 def cmd_pr(args: argparse.Namespace) -> int:
     try:
-        body = read_pr_body(args)
+        body, files = read_pr(args)
     except (OSError, RuntimeError) as exc:
         say(f"✗ verify-gate pr: {exc}", err=True)
         return 1
 
-    errors = validate_pr_body(body)
+    errors = validate_pr_body(body, changes_ui=any(UI_FILE_RE.match(f) for f in files))
     if errors:
         say("✗ verify-gate pr rejected PR proof:", err=True)
         for err in errors:
@@ -512,8 +539,27 @@ def check_gate_and_pr_validator() -> list[str]:
         "## What was not tested\n"
         "- None (all local paths verified).\n"
     )
-    if validate_pr_body(valid_body):
-        raise RuntimeError(f"PR validator rejected valid body: {validate_pr_body(valid_body)}")
+    with_proof = "- [x] **UI changes**: {}\n- [x] **Checks**"
+    good_samples = (
+        ("no-ui", valid_body, False),
+        (
+            "ui-screenshots",
+            valid_body.replace(
+                "- [x] **Checks**",
+                with_proof.format("![Mobile, before and after](./m.png) <img alt='Desktop before and after' src='d'>"),
+            ),
+            True,
+        ),
+        (
+            "ui-no-visual-change",
+            valid_body.replace("- [x] **Checks**", with_proof.format("N/A (no visual change: test ids only)")),
+            True,
+        ),
+    )
+    for label, sample, changes_ui in good_samples:
+        errors = validate_pr_body(sample, changes_ui=changes_ui)
+        if errors:
+            raise RuntimeError(f"PR validator rejected {label}: {errors}")
     checks.append("pr-validator-pass")
 
     bad_samples = (
@@ -527,9 +573,17 @@ def check_gate_and_pr_validator() -> list[str]:
         ),
     )
     for label, sample in bad_samples:
-        if not validate_pr_body(sample):
+        if not validate_pr_body(sample, changes_ui=False):
             raise RuntimeError(f"PR validator unexpectedly accepted {label}")
     checks.append("pr-validator-rejects-excuses")
+
+    figures_only = with_proof.format("| Before | After |")
+    mobile_only = with_proof.format("![Mobile, before and after](./m.png)")
+    bare_na = with_proof.format("N/A")
+    for proof in (figures_only, mobile_only, bare_na):
+        if not validate_pr_body(valid_body.replace("- [x] **Checks**", proof), changes_ui=True):
+            raise RuntimeError(f"PR validator accepted a UI change without its screenshots: {proof}")
+    checks.append("pr-validator-requires-screenshots")
 
     return checks
 
