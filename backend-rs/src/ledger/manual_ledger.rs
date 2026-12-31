@@ -406,7 +406,8 @@ pub async fn reconstruct_snapshots_from_db(
 ) -> AppResult<usize> {
     let today = now.with_timezone(&zone).date_naive();
     let ledger =
-        crate::db::query_as::<(NaiveDate, Decimal, String, DateTime<Utc>, bool)>(crate::db::sql!(
+        // The callers loaded this account for its member.
+        crate::db::query_as::<(NaiveDate, Decimal, String, DateTime<Utc>, bool)>(crate::db::sql_any_member!(
             "SELECT date, amount, native_currency, created_at, is_manual FROM \"transaction\" \
          WHERE account_id = ?1 ORDER BY date DESC, id DESC"
         ))
@@ -438,7 +439,7 @@ pub async fn reconstruct_snapshots_from_db(
 
     let plan = plan_reconstruction(current, &ledger_eur, &stored, &kept, &known, today);
     if !plan.delete_ids.is_empty() {
-        crate::db::query(crate::db::sql!("DELETE FROM balance_snapshot WHERE account_id = ?1 AND id IN (SELECT value FROM json_each(?2)) AND source = 'DERIVED'"))
+        crate::db::query(crate::db::sql_any_member!("DELETE FROM balance_snapshot WHERE account_id = ?1 AND id IN (SELECT value FROM json_each(?2)) AND source = 'DERIVED'"))
             .bind(account.id)
             .bind(&plan.delete_ids)
             .execute(&mut *conn)
@@ -451,6 +452,7 @@ pub async fn reconstruct_snapshots_from_db(
             "INSERT INTO balance_snapshot (account_id,date,balance,invested_amount,created_at,source) VALUES {}",
             crate::db::values_list(days.len(), 6),
         );
+        // allowed(any-member): the callers loaded this account for its member
         let mut query = crate::db::query(&sql);
         for &(date, balance) in days {
             query = query

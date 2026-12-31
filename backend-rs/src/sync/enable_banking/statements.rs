@@ -231,24 +231,27 @@ pub(super) fn fold(
 /// Deletes an operation the card account already holds. A peer loan lent or repaid through the
 /// copy keeps its cash movement: the operation that stays.
 async fn drop_copy(conn: &mut DbHandle<'_>, copy: i64, stays: i64) -> Result<(), EbError> {
-    db::query(db::sql!(
+    // The synchronisation of one member, on the accounts and rows it read for them.
+    db::query(db::sql_any_member!(
         "UPDATE peer_loan_terms SET lending_transaction_id = ?2 WHERE lending_transaction_id = ?1"
     ))
     .bind(copy)
     .bind(stays)
     .execute(&mut *conn)
     .await?;
-    db::query(db::sql!(
+    db::query(db::sql_any_member!(
         "UPDATE peer_loan_repayment SET cash_transaction_id = ?2 WHERE cash_transaction_id = ?1"
     ))
     .bind(copy)
     .bind(stays)
     .execute(&mut *conn)
     .await?;
-    db::query(db::sql!("DELETE FROM \"transaction\" WHERE id = ?1"))
-        .bind(copy)
-        .execute(&mut *conn)
-        .await?;
+    db::query(db::sql_any_member!(
+        "DELETE FROM \"transaction\" WHERE id = ?1"
+    ))
+    .bind(copy)
+    .execute(&mut *conn)
+    .await?;
     Ok(())
 }
 
@@ -348,7 +351,8 @@ async fn merge_into(
     // banks reuse a reference (V88): a row is the same only with the same date, label and amount
     // too. Amounts compare in Rust: SQLite stores them as text. A category the member set by hand
     // on the copy that goes moves to the one that stays, unless that one has its own.
-    let pairs: Vec<SamePair> = db::query_as(db::sql!(
+    // The synchronisation of one member, on the accounts and rows it read for them.
+    let pairs: Vec<SamePair> = db::query_as(db::sql_any_member!(
         "SELECT d.id, k.id, d.amount, k.amount, d.category_id, d.category_manual, \
          k.category_manual FROM \"transaction\" d \
          JOIN \"transaction\" k ON k.external_transaction_id = d.external_transaction_id \
@@ -367,7 +371,7 @@ async fn merge_into(
             continue;
         }
         if copy_manual && !stays_manual {
-            db::query(db::sql!(
+            db::query(db::sql_any_member!(
                 "UPDATE \"transaction\" SET category_id = ?2, category_manual = true WHERE id = ?1"
             ))
             .bind(stays)
@@ -379,7 +383,7 @@ async fn merge_into(
         removed.push(copy);
         claimed.push(stays);
     }
-    let same_id: Vec<(i64, i64)> = db::query_as(db::sql!(
+    let same_id: Vec<(i64, i64)> = db::query_as(db::sql_any_member!(
         "SELECT d.id, MIN(k.id) FROM \"transaction\" d \
          JOIN \"transaction\" k ON k.external_id = d.external_id \
          WHERE d.account_id = ?1 AND k.account_id = ?2 AND d.external_id IS NOT NULL \
@@ -394,14 +398,14 @@ async fn merge_into(
             drop_copy(&mut *conn, copy, stays).await?;
         }
     }
-    db::query(db::sql!(
+    db::query(db::sql_any_member!(
         "UPDATE \"transaction\" SET account_id = ?2 WHERE account_id = ?1"
     ))
     .bind(duplicate.id)
     .bind(kept.id)
     .execute(&mut *conn)
     .await?;
-    db::query(db::sql!(
+    db::query(db::sql_any_member!(
         "DELETE FROM balance_snapshot WHERE account_id = ?1"
     ))
     .bind(duplicate.id)
@@ -447,7 +451,8 @@ pub(super) async fn finish(
     // An account an earlier release made for a statement is now the card: a peer loan may only
     // link a cash account, so its link to this one goes. Not before: an account left a current
     // account (no readable balance yet) keeps it.
-    db::query(db::sql!(
+    // The synchronisation of one member, on the accounts and rows it read for them.
+    db::query(db::sql_any_member!(
         "UPDATE peer_loan_terms SET linked_account_id = NULL WHERE linked_account_id = ?1"
     ))
     .bind(account.id)
@@ -610,7 +615,8 @@ pub(super) async fn tag_settlements(
         let mut changed = false;
         for row in candidates.iter().filter(|row| !already_tagged(row)) {
             // A manual edit can commit between selection and update.
-            let written = db::query(db::sql!(
+            // The synchronisation of one member, on the accounts and rows it read for them.
+            let written = db::query(db::sql_any_member!(
                 "UPDATE \"transaction\" SET category_id = ?2 WHERE id = ?1 AND category_manual = false \
                  AND (category_id IS NULL OR category_id = ?3)"
             ))

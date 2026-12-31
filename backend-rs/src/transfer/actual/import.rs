@@ -712,7 +712,8 @@ pub(super) async fn execute(
 
         let plan = &resolved.plan;
         if !plan.to_delete.is_empty() {
-            crate::db::query(crate::db::sql!("DELETE FROM \"transaction\" WHERE id IN (SELECT value FROM json_each(?1))"))
+            // The plan holds only rows of accounts read for the importing member.
+            crate::db::query(crate::db::sql_any_member!("DELETE FROM \"transaction\" WHERE id IN (SELECT value FROM json_each(?1))"))
                 .bind(&plan.to_delete)
                 .execute(&mut tx)
                 .await?;
@@ -720,7 +721,7 @@ pub(super) async fn execute(
         let mut moved = 0u64;
         for (row_id, source) in &plan.to_move {
             let target = &resolved.targets[source];
-            moved += crate::db::query(crate::db::sql!("UPDATE \"transaction\" SET account_id = ?2 WHERE id = ?1"))
+            moved += crate::db::query(crate::db::sql_any_member!("UPDATE \"transaction\" SET account_id = ?2 WHERE id = ?1"))
                 .bind(row_id)
                 .bind(target.id)
                 .execute(&mut tx)

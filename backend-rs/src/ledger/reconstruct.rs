@@ -1000,7 +1000,8 @@ async fn currency_needs(
         // id) and the allow-listed id prefixes only — never a user-editable provider
         // label (#1447). Exact prefix comparison via substr, not LIKE, where `_` is a
         // wildcard.
-        crate::db::query_scalar(crate::db::sql!(
+        // `kept` holds only the accounts of ?1, and the other side joins it.
+        crate::db::query_scalar(crate::db::sql_any_member!(
             "WITH kept AS (SELECT a.id, a.currency FROM account a \
              WHERE a.member_id = ?1 AND a.deleted_at IS NULL AND a.is_manual = false \
                AND a.type IN (SELECT value FROM json_each(?2)) \

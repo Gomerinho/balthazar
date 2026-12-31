@@ -21,6 +21,7 @@ pub async fn find_by_id_and_account<'e>(
     id: i64,
     account_id: i64,
 ) -> crate::db::Result<Option<Transaction>> {
+    // allowed(any-member): the callers pass accounts they checked for their member, or serve everyone
     crate::db::query_as(&select("t.id = ?1 AND t.account_id = ?2"))
         .bind(id)
         .bind(account_id)
@@ -34,6 +35,7 @@ pub async fn not_filed_by_hand<'e>(
     db: impl DbExec<'e>,
     ids: &[i64],
 ) -> crate::db::Result<HashMap<i64, Transaction>> {
+    // allowed(any-member): the callers pass accounts they checked for their member, or serve everyone
     let rows: Vec<Transaction> = crate::db::query_as(&format!(
         "{} ORDER BY t.id",
         select("t.id IN (SELECT value FROM json_each(?1)) AND t.category_manual = false")
@@ -64,6 +66,7 @@ pub async fn find_by_account_newest_first<'e>(
     db: impl DbExec<'e>,
     account_id: i64,
 ) -> crate::db::Result<Vec<Transaction>> {
+    // allowed(any-member): the callers pass accounts they checked for their member, or serve everyone
     crate::db::query_as(&format!(
         "{} ORDER BY t.date DESC, t.id DESC",
         select("t.account_id = ?1")
@@ -79,6 +82,7 @@ pub async fn find_synced_by_account<'e>(
     account_id: i64,
     from: Option<NaiveDate>,
 ) -> crate::db::Result<Vec<Transaction>> {
+    // allowed(any-member): the callers pass accounts they checked for their member, or serve everyone
     crate::db::query_as(&format!(
         "{} ORDER BY t.id",
         select("t.account_id = ?1 AND t.is_manual = false AND (?2 IS NULL OR t.date >= ?2)")
@@ -98,6 +102,7 @@ pub async fn find_synced_by_accounts<'e>(
     if account_ids.is_empty() {
         return Ok(Vec::new());
     }
+    // allowed(any-member): the callers pass accounts they checked for their member, or serve everyone
     crate::db::query_as(&format!(
         "{} ORDER BY t.account_id, t.id",
         select("t.account_id IN (SELECT value FROM json_each(?1)) AND t.is_manual = false")
@@ -115,6 +120,7 @@ pub async fn find_security_moves<'e>(
     if account_ids.is_empty() {
         return Ok(Vec::new());
     }
+    // allowed(any-member): the callers pass accounts they checked for their member, or serve everyone
     crate::db::query_as(&format!(
         "{} ORDER BY t.account_id, t.date, t.id",
         select("t.account_id IN (SELECT value FROM json_each(?1)) AND t.ticker IS NOT NULL")
@@ -141,7 +147,8 @@ pub(super) async fn synced_for_import<'e>(
     account_id: i64,
     from: Option<NaiveDate>,
 ) -> crate::db::Result<Vec<StoredMovement>> {
-    crate::db::query_as(crate::db::sql!(
+    // The callers pass accounts they checked for their member, or serve everyone.
+    crate::db::query_as(crate::db::sql_any_member!(
         "SELECT date, amount, description, external_id, external_transaction_id, native_currency \
          FROM \"transaction\" \
          WHERE account_id = ?1 AND is_manual = false AND (?2 IS NULL OR date >= ?2) ORDER BY id"
@@ -159,7 +166,8 @@ pub(super) async fn set_synced_amount<'e>(
     external_id: &str,
     amount: Decimal,
 ) -> crate::db::Result<()> {
-    crate::db::query(crate::db::sql!(
+    // The callers pass accounts they checked for their member, or serve everyone.
+    crate::db::query(crate::db::sql_any_member!(
         "UPDATE \"transaction\" SET amount = ?3 \
          WHERE account_id = ?1 AND external_id = ?2 AND is_manual = false"
     ))
@@ -178,6 +186,7 @@ pub async fn find_by_accounts_between<'e>(
     from: NaiveDate,
     to: NaiveDate,
 ) -> crate::db::Result<Vec<Transaction>> {
+    // allowed(any-member): the callers pass accounts they checked for their member, or serve everyone
     crate::db::query_as(&format!(
         "{} ORDER BY t.date, t.id",
         select("t.account_id IN (SELECT value FROM json_each(?1)) AND t.date BETWEEN ?2 AND ?3")
@@ -213,6 +222,7 @@ pub async fn find_by_account_and_tx_types<'e>(
     types: &[TransactionType],
 ) -> crate::db::Result<Vec<Transaction>> {
     let types: Vec<&str> = types.iter().map(|t| t.as_str()).collect();
+    // allowed(any-member): the callers pass accounts they checked for their member, or serve everyone
     crate::db::query_as(&format!(
         "{} ORDER BY t.date, t.id",
         select("t.account_id = ?1 AND t.tx_type IN (SELECT value FROM json_each(?2))")
@@ -228,7 +238,8 @@ pub async fn native_currencies<'e>(
     db: impl DbExec<'e>,
     account_id: i64,
 ) -> crate::db::Result<Vec<String>> {
-    crate::db::query_scalar(crate::db::sql!(
+    // The callers pass accounts they checked for their member, or serve everyone.
+    crate::db::query_scalar(crate::db::sql_any_member!(
         "SELECT DISTINCT native_currency FROM \"transaction\" WHERE account_id = ?1 \
          AND native_currency IS NOT NULL"
     ))
@@ -242,7 +253,8 @@ pub async fn latest_synced_date<'e>(
     db: impl DbExec<'e>,
     account_id: i64,
 ) -> crate::db::Result<Option<NaiveDate>> {
-    crate::db::query_scalar(crate::db::sql!(
+    // The callers pass accounts they checked for their member, or serve everyone.
+    crate::db::query_scalar(crate::db::sql_any_member!(
         "SELECT MAX(date) FROM \"transaction\" WHERE account_id = ?1 AND is_manual = false"
     ))
     .bind(account_id)
@@ -255,6 +267,7 @@ pub async fn find_by_account_and_external_id<'e>(
     account_id: i64,
     external_id: &str,
 ) -> crate::db::Result<Option<Transaction>> {
+    // allowed(any-member): the callers pass accounts they checked for their member, or serve everyone
     crate::db::query_as(&select("t.account_id = ?1 AND t.external_id = ?2"))
         .bind(account_id)
         .bind(external_id)
@@ -268,6 +281,7 @@ pub async fn sum_amount_by_currency<'e>(
     account_id: i64,
 ) -> crate::db::Result<Vec<(String, Decimal)>> {
     let sum = "COALESCE(dec_sum(amount), '0') AS amount";
+    // allowed(any-member): the callers pass accounts they checked for their member, or serve everyone
     crate::db::query_as(&format!(
         "SELECT native_currency, {sum} FROM \"transaction\" WHERE account_id = ?1 \
          GROUP BY native_currency ORDER BY native_currency"
@@ -286,6 +300,7 @@ pub async fn sum_amount_by_currency_after_statement<'e>(
     entered_at: DateTime<Utc>,
 ) -> crate::db::Result<Vec<(String, Decimal)>> {
     let sum = "COALESCE(dec_sum(amount), '0') AS amount";
+    // allowed(any-member): the callers pass accounts they checked for their member, or serve everyone
     crate::db::query_as(&format!(
         "SELECT native_currency, {sum} FROM \"transaction\" WHERE account_id = ?1 \
          AND (date > ?2 OR (date = ?2 AND created_at > ?3)) \
@@ -305,6 +320,7 @@ pub async fn sum_synced_after<'e>(
     instant: DateTime<Utc>,
 ) -> crate::db::Result<Vec<(String, Decimal)>> {
     let sum = "COALESCE(dec_sum(amount), '0') AS amount";
+    // allowed(any-member): the callers pass accounts they checked for their member, or serve everyone
     crate::db::query_as(&format!(
         "SELECT native_currency, {sum} FROM \"transaction\" \
          WHERE account_id = ?1 AND is_manual = false AND created_at > ?2 \
@@ -379,7 +395,8 @@ pub(crate) async fn complete_trade_leg<'e>(
     detail: &TradeDetail,
 ) -> crate::db::Result<()> {
     crate::db::query(
-        crate::db::sql!("UPDATE \"transaction\" SET ticker = COALESCE(ticker, ?3), quantity = COALESCE(quantity, ?4), \
+        // The callers pass accounts they checked for their member, or serve everyone.
+        crate::db::sql_any_member!("UPDATE \"transaction\" SET ticker = COALESCE(ticker, ?3), quantity = COALESCE(quantity, ?4), \
          price_per_unit = COALESCE(price_per_unit, ?5), fees = COALESCE(fees, ?6) \
          WHERE account_id = ?1 AND external_id = ?2 AND is_manual = false \
            AND upper(type) IN ('BUY', 'SELL') AND (ticker IS NULL OR quantity IS NULL)"),
@@ -400,7 +417,8 @@ pub(crate) async fn oldest_leg_without_quantity<'e>(
     db: impl DbExec<'e>,
     account_ids: &[i64],
 ) -> crate::db::Result<Option<NaiveDate>> {
-    crate::db::query_scalar(crate::db::sql!(
+    // The callers pass accounts they checked for their member, or serve everyone.
+    crate::db::query_scalar(crate::db::sql_any_member!(
         "SELECT MIN(date) FROM \"transaction\" WHERE account_id IN (SELECT value FROM json_each(?1)) AND is_manual = false \
          AND quantity IS NULL AND upper(type) IN ('BUY', 'SELL') AND external_id LIKE '%_inv'"
     ))
@@ -452,6 +470,7 @@ pub async fn insert<'e>(
     let sql = format!(
         "{INSERT}(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18,?19,?20,?21,?22,?23) RETURNING {TRANSACTION_RETURNING}"
     );
+    // allowed(any-member): the callers pass accounts they checked for their member, or serve everyone
     let row = bind_insert(crate::db::query(&sql), tx, now)
         .fetch_one(db)
         .await?;
@@ -469,6 +488,7 @@ pub(crate) async fn insert_batch(
 ) -> crate::db::Result<()> {
     for chunk in rows.chunks(INSERT_BATCH_SIZE) {
         let sql = format!("{INSERT}{}", crate::db::values_list(chunk.len(), 23));
+        // allowed(any-member): the callers pass accounts they checked for their member, or serve everyone
         let mut query = crate::db::query(&sql);
         for row in chunk {
             query = bind_insert(query, row, now);
@@ -520,6 +540,7 @@ async fn write_back<'e>(
          external_transaction_id = ?20, tx_type = ?21, ticker = ?22, name = ?23, quantity = ?24, \
          price_per_unit = ?25, fees = ?26 WHERE id = ?1 RETURNING {TRANSACTION_RETURNING}"
     );
+    // allowed(any-member): the callers pass accounts they checked for their member, or serve everyone
     let mut query = crate::db::query_as(&sql)
         .bind(tx.id)
         .bind(tx.account_id)
@@ -554,10 +575,13 @@ async fn write_back<'e>(
 }
 
 pub async fn delete<'e>(db: impl DbExec<'e>, id: i64) -> crate::db::Result<()> {
-    crate::db::query(crate::db::sql!("DELETE FROM \"transaction\" WHERE id = ?1"))
-        .bind(id)
-        .execute(db)
-        .await?;
+    // The callers pass accounts they checked for their member, or serve everyone.
+    crate::db::query(crate::db::sql_any_member!(
+        "DELETE FROM \"transaction\" WHERE id = ?1"
+    ))
+    .bind(id)
+    .execute(db)
+    .await?;
     Ok(())
 }
 
@@ -566,7 +590,8 @@ pub async fn earliest_synced_date<'e>(
     db: impl DbExec<'e>,
     account_id: i64,
 ) -> crate::db::Result<Option<NaiveDate>> {
-    crate::db::query_scalar(crate::db::sql!(
+    // The callers pass accounts they checked for their member, or serve everyone.
+    crate::db::query_scalar(crate::db::sql_any_member!(
         "SELECT MIN(date) FROM \"transaction\" WHERE account_id = ?1 AND is_manual = false"
     ))
     .bind(account_id)
@@ -597,7 +622,8 @@ pub async fn leave_card_copies_out_of_budget(
             since = Some(since.map_or(date, |s| s.max(date)));
         }
     }
-    crate::db::query(crate::db::sql!(
+    // The callers pass accounts they checked for their member, or serve everyone.
+    crate::db::query(crate::db::sql_any_member!(
         "UPDATE \"transaction\" SET budget_neutral = (?2 IS NOT NULL AND date >= ?2) \
          WHERE account_id = ?1 AND is_manual = false \
          AND budget_neutral <> (?2 IS NOT NULL AND date >= ?2)"
@@ -687,7 +713,8 @@ pub async fn replace_synced(
         }
     }
     let gone: Vec<i64> = stored.left().iter().map(|row| row.id).collect();
-    crate::db::query(crate::db::sql!(
+    // The callers pass accounts they checked for their member, or serve everyone.
+    crate::db::query(crate::db::sql_any_member!(
         "DELETE FROM \"transaction\" WHERE id IN (SELECT value FROM json_each(?1))"
     ))
     .bind(&gone)

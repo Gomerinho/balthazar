@@ -33,13 +33,13 @@ function revealInStrip(strip: HTMLElement, tab: HTMLElement) {
 export function BudgetLayout() {
   const { t } = useTranslation()
   const location = useLocation()
-  const toReview = useUncategorizedCount() ?? 0
+  const toReview = useUncategorizedCount()
 
   // On a phone the strip scrolls, and the TabList reveals the current tab once laid out. The
   // count arrives later and widens "Operations", which pushed a tab after it out of the strip
   // ("Envelopes" cut at 375 px). Reveal it again whenever the count's width can change.
   const rootRef = useRef<HTMLDivElement>(null)
-  const countWidth = toReview > 0 ? String(toReview).length : 0
+  const countWidth = toReview ? String(toReview).length : 0
   const revealedForWidth = useRef(countWidth)
   useLayoutEffect(() => {
     if (revealedForWidth.current === countWidth) return
@@ -73,7 +73,7 @@ export function BudgetLayout() {
             href={budgetPath(to)}
             endContent={
               // The count alone would read "Operations 3": a screen reader hears what it counts.
-              badge && toReview > 0 ? (
+              badge && toReview ? (
                 <>
                   <Badge label={toReview} aria-hidden />
                   <VisuallyHidden>

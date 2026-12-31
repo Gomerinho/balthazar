@@ -67,7 +67,8 @@ impl Validate for PriceAliasRequest {
 /// Whether the account holds a line under `ticker` (upper-cased): what a co-owner may read the
 /// owner's alias of.
 pub async fn holds<'e>(db: impl DbExec<'e>, account_id: i64, ticker: &str) -> db::Result<bool> {
-    db::query_scalar::<bool>(db::sql!(
+    // `view` checked the account with `require_readable`.
+    db::query_scalar::<bool>(db::sql_any_member!(
         "SELECT EXISTS (SELECT 1 FROM account_holding WHERE account_id = ?1 AND upper(ticker) = ?2)"
     ))
     .bind(account_id)

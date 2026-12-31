@@ -1996,6 +1996,8 @@ export interface NetWorthPoint {
   invested?: number
   pnl?: number
   accounts?: Record<number, AccountPoint>
+  /** Insurer contracts not yet read on that date: the figures of this point do not count them. */
+  leftOutAccountIds?: number[]
 }
 
 export type NodeType = 'INCOME' | 'HUB' | 'EXPENSE' | 'SAVINGS' | 'WITHDRAWAL' | 'TRANSFER_IN' | 'TRANSFER_OUT' | 'UNSPENT' | 'SHORTFALL'

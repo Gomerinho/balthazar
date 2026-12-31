@@ -244,6 +244,7 @@ async fn gather(
     let prices = &*state.ledger.prices;
     let balance_eur = valuation::live_balance_eur(conn, prices, &account, today).await?;
 
+    // allowed(any-member): the accounts and goals were read for the exporting member
     let mut stored: Vec<AccountHolding> = crate::db::query_as(&format!(
         "SELECT {HOLDING_COLUMNS} FROM account_holding h WHERE h.account_id = ?1 ORDER BY h.id"
     ))
@@ -419,7 +420,8 @@ async fn recurring_plans(conn: &mut DbHandle<'_>, member_id: i64) -> AppResult<V
         .bind(plan.id)
         .fetch_optional(&mut *conn)
         .await?;
-        let lines: Vec<(String, Decimal)> = crate::db::query_as(crate::db::sql!(
+        // The accounts and goals were read for the exporting member.
+        let lines: Vec<(String, Decimal)> = crate::db::query_as(crate::db::sql_any_member!(
             "SELECT ticker, monthly_amount FROM goal_allocation WHERE goal_id = ?1 ORDER BY id"
         ))
         .bind(plan.id)
@@ -429,12 +431,13 @@ async fn recurring_plans(conn: &mut DbHandle<'_>, member_id: i64) -> AppResult<V
         if let Some((account_id, _)) = &first
             && !lines.is_empty()
         {
-            let held: Vec<(String, Option<String>)> = crate::db::query_as(crate::db::sql!(
-                "SELECT ticker, name FROM account_holding WHERE account_id = ?1"
-            ))
-            .bind(account_id)
-            .fetch_all(&mut *conn)
-            .await?;
+            let held: Vec<(String, Option<String>)> =
+                crate::db::query_as(crate::db::sql_any_member!(
+                    "SELECT ticker, name FROM account_holding WHERE account_id = ?1"
+                ))
+                .bind(account_id)
+                .fetch_all(&mut *conn)
+                .await?;
             names.extend(held);
         }
         out.push(PlanData {

@@ -49,13 +49,13 @@ export function AllocationPicker({
       undefined,
       Number.isInteger(Math.round(value * 100) / 100) ? { maximumFractionDigits: 0 } : undefined,
     )
-  // `enabled: !!id` inside the hook covers the no-account-yet case; 0 is never a real id.
   const {
     data: holdings,
     isLoading,
     isLoadingError,
     error,
     refetch,
+    // oxlint-disable-next-line app/no-zero-fallback -- an account id: no account is 0, and the hook asks nothing for it
   } = useHoldingsWithLivePrices(accountId ?? 0)
 
   const allocated = allocatedTotal(allocations)

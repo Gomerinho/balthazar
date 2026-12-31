@@ -24,9 +24,9 @@ export function CorumPanel({ onConnected }: CorumPanelProps = {}) {
   // Hidden accounts included: a hidden contract the run updated is still a Life run.
   const accounts = useAllAccounts()
   const completedAt = status.data?.lastSyncCompletedAt
-  const lifeAmbiguous = status.data?.lifeAmbiguousCount ?? 0
+  const lifeAmbiguous = status.data?.lifeAmbiguousCount
   const hasLife =
-    lifeAmbiguous > 0 ||
+    !!lifeAmbiguous ||
     (!!accounts.data && !!completedAt && lifeRun(accounts.data, completedAt).length > 0)
   return (
     <SidecarSessionPanel

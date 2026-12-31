@@ -71,7 +71,8 @@ pub async fn import(state: &AppState, account: &Account, content: &str) -> AppRe
     let mut db_tx = state.db.begin().await?;
     // Two imports of one file wait for each other here, so the second one sees the first's rows.
     accounts::get_or_throw(&mut db_tx, account.id, account.member_id).await?;
-    let mut held: HashSet<String> = crate::db::query_scalar(crate::db::sql!(
+    // `importable_account` checked the account.
+    let mut held: HashSet<String> = crate::db::query_scalar(crate::db::sql_any_member!(
         "SELECT external_id FROM \"transaction\" WHERE account_id = ?1 AND external_id IN (SELECT value FROM json_each(?2))"
     ))
     .bind(account.id)

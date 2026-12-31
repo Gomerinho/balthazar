@@ -287,14 +287,18 @@ export function AccountsPage() {
     if (!historyData) return null
     const ids = filteredNonPockets.map((a) => a.id)
     return historyData.flatMap((point) => {
-      const { accounts: byId } = point
+      const { accounts: byId, leftOutAccountIds = [] } = point
       if (!byId) return []
-      const total = ids.reduce(
-        // oxlint-disable-next-line app/no-zero-fallback -- only a PER before its first reading is absent, and the dashboard's curve leaves it out too
-        (sum, id) => sum + (byId[id]?.total ?? 0),
-        0,
-      )
-      return [{ ...point, total: isDebtFilter ? -total : total }]
+      const leftOut = leftOutAccountIds.filter((id) => ids.includes(id))
+      let total = 0
+      for (const id of ids) {
+        if (leftOut.includes(id)) continue
+        const own = byId[id]
+        // Absent without the point saying so: its total is not known.
+        if (!own) return []
+        total += own.total
+      }
+      return [{ ...point, total: isDebtFilter ? -total : total, leftOutAccountIds: leftOut }]
     })
   }, [historyData, isHistoryPartial, filteredNonPockets, isDebtFilter])
   const isReceivables = filter === 'RECEIVABLES'
@@ -496,6 +500,7 @@ export function AccountsPage() {
             label={summaryLabel}
             value={isDebtFilter ? -totalBalance : totalBalance}
             history={summaryHistory}
+            accounts={filteredNonPockets}
             onRetryHistory={isHistoryError ? () => void refetchHistory() : undefined}
             changeIsGain={filter === 'REAL_ESTATE'}
             gainAccounts={gainAccounts}

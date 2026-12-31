@@ -1,5 +1,6 @@
 //! Prices, FX, metals and instrument data providers.
 
+pub mod answer;
 pub mod boursorama;
 pub mod cerema;
 pub mod coingecko;
@@ -174,7 +175,7 @@ impl Market {
     }
 
     /// The Yahoo Finance client: fetch_dividend_history(ticker) -> Result<DividendHistory,
-    /// YahooError>, fx_rate_to_eur(Some(currency)) -> Option<Decimal>, historical_prices_eur,
+    /// AnswerError>, fx_rate_to_eur(Some(currency)) -> Option<Decimal>, historical_prices_eur,
     /// intraday_prices_eur, probe_quote, search_symbols, equity_sector, instrument_type.
     pub fn yahoo(&self) -> &Arc<YahooFinance> {
         &self.yahoo
