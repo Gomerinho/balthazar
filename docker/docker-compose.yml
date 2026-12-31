@@ -37,8 +37,15 @@ services:
         condition: service_completed_successfully
     networks:
       default:
+      amundi-auth-net:
+      banque-populaire-auth-net:
+      bourse-direct-auth-net:
+      caisse-epargne-auth-net:
+      corum-auth-net:
       fortuneo-auth-net:
+      lbp-auth-net:
       revolut-auth-net:
+      tr-auth-net:
       tls-proxy:
         aliases:
           - app-tls
@@ -133,6 +140,9 @@ services:
     security_opt: ["no-new-privileges:true"]
     environment:
       APP_SIDECAR_API_KEY: ${APP_SIDECAR_API_KEY:-}
+    networks:
+      - tr-auth-net
+      - tr-egress
 
   revolut-auth:
     image: picsou-revolut-auth
@@ -179,6 +189,9 @@ services:
       # Diagnostics only, off unless set to 1: adds the bank's catalogue product name to the
       # log line of a contract Picsou does not import.
       CE_LOG_PRODUCT_DETAILS: ${CE_LOG_PRODUCT_DETAILS:-}
+    networks:
+      - caisse-epargne-auth-net
+      - caisse-epargne-egress
 
   lbp-auth:
     image: picsou-lbp-auth
@@ -200,6 +213,9 @@ services:
       # faster than a release (comma-separated, empty by default: unknown
       # distributions are auto-admitted on first sight).
       LBP_EXTRA_CDN_HOSTS: ${LBP_EXTRA_CDN_HOSTS:-}
+    networks:
+      - lbp-auth-net
+      - lbp-egress
 
   banque-populaire-auth:
     image: picsou-banque-populaire-auth
@@ -218,6 +234,9 @@ services:
     environment:
       APP_SIDECAR_API_KEY: ${APP_SIDECAR_API_KEY:-}
       CE_LOG_PRODUCT_DETAILS: ${CE_LOG_PRODUCT_DETAILS:-}
+    networks:
+      - banque-populaire-auth-net
+      - banque-populaire-egress
 
   bourse-direct-auth:
     image: picsou-bourse-direct-auth
@@ -235,6 +254,9 @@ services:
     security_opt: ["no-new-privileges:true"]
     environment:
       APP_SIDECAR_API_KEY: ${APP_SIDECAR_API_KEY:-}
+    networks:
+      - bourse-direct-auth-net
+      - bourse-direct-egress
 
   amundi-auth:
     image: picsou-amundi-auth
@@ -252,6 +274,9 @@ services:
     security_opt: ["no-new-privileges:true"]
     environment:
       APP_SIDECAR_API_KEY: ${APP_SIDECAR_API_KEY:-}
+    networks:
+      - amundi-auth-net
+      - amundi-egress
 
   fortuneo-auth:
     image: picsou-fortuneo-auth
@@ -289,6 +314,9 @@ services:
     security_opt: ["no-new-privileges:true"]
     environment:
       APP_SIDECAR_API_KEY: ${APP_SIDECAR_API_KEY:-}
+    networks:
+      - corum-auth-net
+      - corum-egress
 
   ollama:
     image: ollama/ollama:0.40.25@sha256:d77166071334b4e4f1047054cbf9492e444b2d34dcd4b4dea571ef3aeeed896d
@@ -313,15 +341,50 @@ networks:
         - subnet: ${PICSOU_PROXY_SUBNET:-172.30.253.0/29}
           # Keep Caddy outside automatic allocation, including migration CLI runs.
           ip_range: ${PICSOU_PROXY_IP_RANGE:-172.30.253.4/30}
+  # Each browser sidecar sits on its own internal *-auth-net (reachable by app only)
+  # and a dedicated *-egress network for outbound bank traffic, never on default.
+  amundi-auth-net:
+    driver: bridge
+    internal: true
+  amundi-egress:
+    driver: bridge
+  banque-populaire-auth-net:
+    driver: bridge
+    internal: true
+  banque-populaire-egress:
+    driver: bridge
+  bourse-direct-auth-net:
+    driver: bridge
+    internal: true
+  bourse-direct-egress:
+    driver: bridge
+  caisse-epargne-auth-net:
+    driver: bridge
+    internal: true
+  caisse-epargne-egress:
+    driver: bridge
+  corum-auth-net:
+    driver: bridge
+    internal: true
+  corum-egress:
+    driver: bridge
   fortuneo-auth-net:
     driver: bridge
     internal: true
   fortuneo-egress:
     driver: bridge
-  # revolut-auth: its API is reachable by the app only and the egress network carries its
-  # outbound traffic to Revolut.
+  lbp-auth-net:
+    driver: bridge
+    internal: true
+  lbp-egress:
+    driver: bridge
   revolut-auth-net:
     driver: bridge
     internal: true
   revolut-egress:
+    driver: bridge
+  tr-auth-net:
+    driver: bridge
+    internal: true
+  tr-egress:
     driver: bridge
