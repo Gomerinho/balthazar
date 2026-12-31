@@ -18,6 +18,7 @@ import { BudgetPeriodProvider } from './BudgetPeriodContext'
 function revealInStrip(strip: HTMLElement, tab: HTMLElement) {
   const stripBox = strip.getBoundingClientRect()
   const box = tab.getBoundingClientRect()
+  // oxlint-disable-next-line app/no-zero-fallback -- pixels: the padding reads "auto" when none is set
   const inset = parseFloat(getComputedStyle(strip).scrollPaddingLeft) || 0
   const pastEnd = box.right - (stripBox.right - inset)
   const pastStart = box.left - (stripBox.left + inset)

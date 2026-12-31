@@ -732,6 +732,7 @@
         "slipped": "Expected in {{before}}, then in {{after}} after the shock.",
         "lost": "Expected in {{before}}, then not reached within {{years}} years after the shock.",
         "noDate": "No date at today's pace.",
+        "paceUnknown": "This goal's saving pace is not known yet, so there is no date to give.",
         "reachedKept": "Already reached, and still after the shock.",
         "reachedAgain": "Already reached, then reached again in {{after}} after the shock.",
         "reachedLost": "Already reached, then not reached again within {{years}} years after the shock."
@@ -1649,6 +1650,7 @@
       "matchAll": "All these words",
       "matchAny": "Any of these words",
       "previewLoading": "Finding the operations concerned…",
+      "previewError": "Could not look up the matching transactions.",
       "previewCount_one": "{{count}} other operation matches",
       "previewCount_other": "{{count}} other operations match",
       "previewCapped": "The first 200 of {{count}}",
@@ -1907,6 +1909,7 @@
         "checkingSession": "Checking your Revolut session…",
         "loggingIn": "Logging in to Revolut…",
         "awaitingApproval": "Approve the connection in your Revolut app… ({{remaining}}s left)",
+        "awaitingApprovalNoTime": "Approve the connection in your Revolut app.",
         "harvesting_one": "Fetching your accounts… ({{count}} found)",
         "harvesting_other": "Fetching your accounts… ({{count}} found)"
       },
@@ -4074,6 +4077,7 @@
       "hint": "Set the share you own. The rest belongs to someone else and does not count in your net worth.",
       "total": "Total assigned",
       "overAllocated": "The shares add up to more than 100%.",
+      "shareInvalid": "Each share must be a number from 0 to 100.",
       "unassigned": "{{percent}} is held outside Balthazar: that part does not count in net worth.",
       "saveError": "Could not save the ownership split"
     },

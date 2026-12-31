@@ -732,6 +732,7 @@
         "slipped": "Prévu en {{before}}, puis en {{after}} après le choc.",
         "lost": "Prévu en {{before}}, plus atteint dans les {{years}} ans après le choc.",
         "noDate": "Pas de date au rythme d'aujourd'hui.",
+        "paceUnknown": "Le rythme d'épargne de cet objectif n'est pas encore connu : pas de date à donner.",
         "reachedKept": "Déjà atteint, et encore après le choc.",
         "reachedAgain": "Déjà atteint, puis de nouveau atteint en {{after}} après le choc.",
         "reachedLost": "Déjà atteint, puis plus atteint dans les {{years}} ans après le choc."
@@ -1649,6 +1650,7 @@
       "matchAll": "Tous ces mots",
       "matchAny": "Un de ces mots",
       "previewLoading": "Recherche des opérations concernées…",
+      "previewError": "Impossible de chercher les opérations concernées.",
       "previewCount_one": "{{count}} autre opération correspond",
       "previewCount_other": "{{count}} autres opérations correspondent",
       "previewCapped": "Les 200 premières sur {{count}}",
@@ -1907,6 +1909,7 @@
         "checkingSession": "Vérification de votre session Revolut…",
         "loggingIn": "Connexion à Revolut…",
         "awaitingApproval": "Approuvez la connexion dans votre application Revolut ({{remaining}} s restantes).",
+        "awaitingApprovalNoTime": "Approuvez la connexion dans votre application Revolut.",
         "harvesting_one": "Récupération de vos comptes en cours ({{count}} trouvé).",
         "harvesting_other": "Récupération de vos comptes en cours ({{count}} trouvés)."
       },
@@ -4074,6 +4077,7 @@
       "hint": "Indiquez la part que vous détenez. Le reste est à quelqu’un d’autre et n’entre pas dans votre patrimoine.",
       "total": "Total réparti",
       "overAllocated": "La somme dépasse 100 %.",
+      "shareInvalid": "Chaque part doit être un nombre entre 0 et 100.",
       "unassigned": "{{percent}} est détenu hors de Balthazar : cette part n’entre pas dans le patrimoine.",
       "saveError": "Impossible d'enregistrer la répartition"
     },

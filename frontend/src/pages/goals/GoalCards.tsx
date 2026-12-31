@@ -59,20 +59,20 @@ export function SavingsGoalSummary({ goal, today }: { goal: GoalProgress; today:
   const month = useMonthFormat()
   const whole = (value: number) => money.amount(value, undefined, { maximumFractionDigits: 0 })
 
-  const target = goal.targetAmount ?? 0
-  const percent = goal.percentComplete ?? 0
-  const remaining = Math.max(0, target - goal.currentTotal)
+  const target = goal.targetAmount
+  const percent = goal.percentComplete
+  const remaining = target != null ? whole(Math.max(0, target - goal.currentTotal)) : '–'
   const state = savingsGoalState(goal, today)
   const overdue =
     state === 'late' && goal.deadline != null && goal.deadline.slice(0, 7) < today.slice(0, 7)
 
   const sentence =
     state === 'reached'
-      ? goal.currentTotal - target >= 1
+      ? target != null && goal.currentTotal - target >= 1
         ? t('goals.card.reachedOver', { amount: whole(goal.currentTotal - target) })
         : t('goals.card.reached')
       : overdue && goal.deadline
-        ? t('goals.card.overdue', { month: month(goal.deadline), amount: whole(remaining) })
+        ? t('goals.card.overdue', { month: month(goal.deadline), amount: remaining })
         : null
   // What is asked a month until the deadline; without one, the amount still missing. The amount
   // missing by the deadline is left out there: it is the two figures above, one taken from the
@@ -85,7 +85,7 @@ export function SavingsGoalSummary({ goal, today }: { goal: GoalProgress; today:
           label: t('goals.card.monthlyUntil', { month: month(goal.deadline) }),
           value: whole(goal.monthlyNeeded),
         }
-      : { id: 'remaining', label: t('goals.card.remainingNoDeadline'), value: whole(remaining) }
+      : { id: 'remaining', label: t('goals.card.remainingNoDeadline'), value: remaining }
   // What actually goes in, beside what is asked: the two figures the member compares. Left out
   // once the target is reached, and while there is no history to average.
   const avg = goal.avgMonthlyContribution
@@ -100,21 +100,23 @@ export function SavingsGoalSummary({ goal, today }: { goal: GoalProgress; today:
             {whole(goal.currentTotal)}
           </Text>
           <Text color="secondary" hasTabularNumbers>
-            {t('goals.card.of', { target: whole(target) })}
+            {t('goals.card.of', { target: target != null ? whole(target) : '–' })}
           </Text>
         </span>
         {/* A share, so it survives privacy mode when the amounts beside it do not. */}
         <Text color="secondary" hasTabularNumbers>
-          {formatPercent(percent, { fractionDigits: 0 })}
+          {percent != null ? formatPercent(percent, { fractionDigits: 0 }) : '–'}
         </Text>
       </div>
-      <div className="mt-3">
-        <ProgressBar
-          label={t('goals.card.progressLabel', { name: goal.name })}
-          isLabelHidden
-          value={Math.min(100, Math.max(0, percent))}
-        />
-      </div>
+      {percent != null && (
+        <div className="mt-3">
+          <ProgressBar
+            label={t('goals.card.progressLabel', { name: goal.name })}
+            isLabelHidden
+            value={Math.min(100, Math.max(0, percent))}
+          />
+        </div>
+      )}
       {sentence && <Text className="mt-3">{sentence}</Text>}
       {(asked !== null || pace !== null) && (
         <FactTable className="mt-3">
@@ -190,11 +192,11 @@ export function RecurringPlanSummary({
   const whole = (value: number) => money.amount(value, undefined, { maximumFractionDigits: 0 })
   const account = goal.accounts[0]
 
-  const monthlyAmount = goal.monthlyAmount ?? 0
+  const monthlyAmount = goal.monthlyAmount
   const allocated = goal.allocations.reduce((sum, line) => sum + line.monthlyAmount, 0)
   // Shown as its own row rather than left implicit: an incomplete split is a legitimate state,
   // and a breakdown that silently does not add up to the amount above it reads as a bug.
-  const unallocated = monthlyAmount - allocated
+  const unallocated = monthlyAmount != null ? monthlyAmount - allocated : null
 
   const scheduleText =
     status === 'active' && schedule && goal.endDate
@@ -217,7 +219,7 @@ export function RecurringPlanSummary({
     <>
       <div className="flex flex-wrap items-baseline gap-x-2">
         <Text type="display-3" weight="semibold" hasTabularNumbers>
-          {whole(monthlyAmount)}
+          {monthlyAmount != null ? whole(monthlyAmount) : '–'}
         </Text>
         <Text color="secondary">{t('goals.card.perMonth')}</Text>
       </div>
@@ -254,7 +256,7 @@ export function RecurringPlanSummary({
                   </span>
                   <span className="flex shrink-0 items-baseline gap-3">
                     {/* A share, so it survives privacy mode; the amount beside it does not. */}
-                    {monthlyAmount > 0 && (
+                    {monthlyAmount != null && monthlyAmount > 0 && (
                       <Text color="secondary" hasTabularNumbers>
                         {formatPercent((line.monthlyAmount / monthlyAmount) * 100, {
                           fractionDigits: 0,
@@ -265,7 +267,7 @@ export function RecurringPlanSummary({
                   </span>
                 </li>
               ))}
-              {unallocated >= 1 && (
+              {unallocated != null && unallocated >= 1 && (
                 <li className="flex items-baseline justify-between gap-3">
                   <Text color="secondary">{t('goals.allocation.unallocated')}</Text>
                   <Text hasTabularNumbers>{whole(unallocated)}</Text>

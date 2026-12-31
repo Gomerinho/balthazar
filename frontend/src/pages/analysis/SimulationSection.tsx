@@ -27,6 +27,7 @@ import {
   PRESET_GROUPS,
   SHOCK_CLASSES,
   parseDraft,
+  shockOf,
   simulate,
   type Assumptions,
   type CustomDraft,
@@ -56,9 +57,9 @@ function shockPercent(value: number): string {
 /** What a scenario does, in words: "actions et ETF −50 %, immobilier −15 % et crypto −70 %". */
 function describeShocks(scenario: Scenario, t: TFunction, locale: string): string | null {
   const parts = [
-    ...SHOCK_CLASSES.filter((cls) => (scenario.shocks[cls] ?? 0) !== 0).map((cls) =>
+    ...SHOCK_CLASSES.filter((cls) => shockOf(scenario, cls) !== 0).map((cls) =>
       t(`analysis.simulation.shockPart.${cls}`, {
-        percent: shockPercent(scenario.shocks[cls] ?? 0),
+        percent: shockPercent(shockOf(scenario, cls)),
       }),
     ),
     ...(scenario.incomeLossMonths > 0
@@ -175,6 +176,7 @@ function ImpactTable({ rows, nameHeader }: { rows: ImpactRow[]; nameHeader: stri
 /** One sentence per goal: when it was due, when it would be, and what that means for a reached one. */
 function goalSentence(goal: GoalImpact, t: TFunction, month: (ym: string) => string): string {
   const years = MAX_MONTHS / 12
+  if (goal.paceUnknown) return t('analysis.simulation.goalStatus.paceUnknown')
   if (goal.reached) {
     if (goal.afterMonth == null) return t('analysis.simulation.goalStatus.reachedLost', { years })
     return goal.slipMonths === 0
@@ -349,18 +351,20 @@ export function SimulationSection({
   // A failed query must not pass for an empty answer: no goals, no return, no expenses.
   const failed = queries.filter((q) => q.isError)
 
-  const defaults = useMemo<Assumptions>(
-    () => ({
-      annualReturnPercent:
-        projection.data?.scenarios.find((s) => s.key === 'REFERENCE')?.annualPercent ?? 0,
-      monthlySavingsEur: projection.data?.monthlyInflowEur ?? 0,
-      monthlyExpensesEur: targets.data?.monthlyEssentialExpenses ?? 0,
-    }),
-    [projection.data, targets.data],
-  )
+  // Null until both are read: nothing is simulated on a return or savings nobody gave.
+  const defaults = useMemo<Assumptions | null>(() => {
+    const reference = projection.data?.scenarios.find((s) => s.key === 'REFERENCE')
+    if (!projection.data || !reference || !targets.data) return null
+    return {
+      annualReturnPercent: reference.annualPercent,
+      monthlySavingsEur: projection.data.monthlyInflowEur,
+      monthlyExpensesEur: targets.data.monthlyEssentialExpenses ?? null,
+    }
+  }, [projection.data, targets.data])
 
   // An invalid custom field shows no result rather than a figure computed from half the input.
   const active = useMemo(() => {
+    if (!defaults) return null
     if (presetId === CUSTOM) return parseDraft(draft, defaults)
     return {
       scenario: (PRESETS.find((p) => p.id === presetId) ?? PRESETS[0]).scenario,
@@ -381,7 +385,7 @@ export function SimulationSection({
   const expensesMissing =
     active != null &&
     active.scenario.incomeLossMonths > 0 &&
-    active.assumptions.monthlyExpensesEur <= 0 &&
+    (active.assumptions.monthlyExpensesEur == null || active.assumptions.monthlyExpensesEur <= 0) &&
     !expensesStated
 
   // The scenario starts from the net worth the dashboard shows, not from the pyramid's total: the
@@ -520,10 +524,12 @@ export function SimulationSection({
           <div className="border-t border-border pt-4">
             {loading ? (
               <Skeleton height={56} />
-            ) : failed.length > 0 ? (
+            ) : failed.length > 0 || defaults == null ? (
               <ErrorState
                 title={t('analysis.error')}
-                onRetry={() => failed.forEach((q) => void q.refetch())}
+                onRetry={() =>
+                  (failed.length > 0 ? failed : queries).forEach((q) => void q.refetch())
+                }
               />
             ) : active == null ? (
               <Text color="secondary">{t('analysis.simulation.custom.invalid')}</Text>

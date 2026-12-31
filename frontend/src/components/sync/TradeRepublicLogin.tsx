@@ -55,7 +55,7 @@ export function TradeRepublicLogin({
   const [codeLength, setCodeLength] = useState(TR_VERIFICATION_CODE_LENGTH)
   const [authenticator, setAuthenticator] = useState(false)
   const [reconnectDisabled, setReconnectDisabled] = useState(false)
-  const [countdown, setCountdown] = useState(0)
+  const [countdown, setCountdown] = useState<number | null>(null)
   const { error: errorMsg, errorCode, setError: setErrorMsg } = useConnectorError()
 
   const initiateMutation = useInitiateTrAuth()
@@ -114,7 +114,7 @@ export function TradeRepublicLogin({
     setErrorMsg(null)
     if (data.flow === 'confirmInApp') {
       // Nothing to type: hold the completion request open while the member confirms in the app.
-      setCountdown(data.countdownInSeconds ?? 0)
+      setCountdown(data.countdownInSeconds ?? null)
       setAuthState('AWAITING_APP')
       completeLogin(data.processId, { startedAt: data.startedAt })
       return

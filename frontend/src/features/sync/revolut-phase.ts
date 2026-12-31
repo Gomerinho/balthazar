@@ -16,11 +16,13 @@ export function revolutPhaseLabel(t: TFunction, progress: SyncProgress | undefin
     case 'LOGGING_IN':
       return t('sync.revolut.phase.loggingIn')
     case 'AWAITING_APPROVAL':
-      return t('sync.revolut.phase.awaitingApproval', {
-        remaining: progress.remainingSeconds ?? 0,
-      })
+      return progress.remainingSeconds == null
+        ? t('sync.revolut.phase.awaitingApprovalNoTime')
+        : t('sync.revolut.phase.awaitingApproval', { remaining: progress.remainingSeconds })
     case 'HARVESTING':
-      return t('sync.revolut.phase.harvesting', { count: progress.accountsFound ?? 0 })
+      return progress.accountsFound == null
+        ? t('sync.revolut.syncing')
+        : t('sync.revolut.phase.harvesting', { count: progress.accountsFound })
     case undefined:
     default:
       return t('sync.revolut.syncing')

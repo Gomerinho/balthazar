@@ -10,7 +10,8 @@ const POLL_INTERVAL_MS = 1500
 const POLL_TIMEOUT_MS = 5 * 60_000
 
 export type ArchiveImportOutcome =
-  | { state: 'done'; tables: number; rows: number }
+  /** The counts are missing when another reader took the outcome that held them. */
+  | { state: 'done'; tables?: number; rows?: number }
   | { state: 'failed'; code: string }
   | { state: 'timeout' }
 
@@ -132,5 +133,5 @@ function outcomeOf(
   // restarted server did not apply anything.
   return status.needsSetup
     ? { state: 'failed', code: 'ARCHIVE_FAILED' }
-    : { state: 'done', tables: accepted?.tables ?? 0, rows: accepted?.rows ?? 0 }
+    : { state: 'done', tables: accepted?.tables, rows: accepted?.rows }
 }

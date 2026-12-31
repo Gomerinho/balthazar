@@ -289,7 +289,11 @@ export function AccountsPage() {
     return historyData.flatMap((point) => {
       const { accounts: byId } = point
       if (!byId) return []
-      const total = ids.reduce((sum, id) => sum + (byId[id]?.total ?? 0), 0)
+      const total = ids.reduce(
+        // oxlint-disable-next-line app/no-zero-fallback -- only a PER before its first reading is absent, and the dashboard's curve leaves it out too
+        (sum, id) => sum + (byId[id]?.total ?? 0),
+        0,
+      )
       return [{ ...point, total: isDebtFilter ? -total : total }]
     })
   }, [historyData, isHistoryPartial, filteredNonPockets, isDebtFilter])

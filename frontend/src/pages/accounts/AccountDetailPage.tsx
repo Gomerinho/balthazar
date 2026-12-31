@@ -190,8 +190,9 @@ export function AccountDetailPage() {
     refetch: refetchPeerLoan,
   } = usePeerLoan(accountId, peerLoanTemplate)
   // The server refuses a schedule for a loan without its terms: that one keeps its balance alone.
+  const loanErrorStatus = getErrorStatus(loanError)
   const isLoanError =
-    !loan && loanError != null && ![400, 404].includes(getErrorStatus(loanError) ?? 0)
+    !loan && loanError != null && loanErrorStatus !== 400 && loanErrorStatus !== 404
   // Closing one belongs to its owner, in the page's menu.
   const closePeerLoan = useClosePeerLoanItem(
     accountId,
@@ -427,8 +428,6 @@ export function AccountDetailPage() {
       (account.isManual || !INVESTMENT_ACCOUNT_TYPES.includes(account.type))
     : false
 
-  // The backend owns EUR valuation and falls back atomically to the broker snapshot.
-  const displayBalance = account?.currentBalanceEur ?? 0
   const today = toLocalIsoDate(now)
 
   // Gain since the money went in, from the same history. Only an account with holdings has a
@@ -452,6 +451,8 @@ export function AccountDetailPage() {
 
   const summary = (() => {
     if (!account || !template) return null
+    // The backend owns EUR valuation and falls back atomically to the broker snapshot.
+    const displayBalance = account.currentBalanceEur
     const native = nativeBalanceFact(account, referenceCurrency, t, money)
     if (template === 'property') {
       // The estimate leads, under its own name: "balance" called a house's value what a bank
