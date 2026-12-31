@@ -3,7 +3,7 @@
 BUN  := $(shell command -v bun || echo npx --yes bun@1)
 DATA := $(CURDIR)/backend-rs/.local
 
-.PHONY: help dev dev-backend dev-frontend dev-data verify verify-check verify-self hooks \
+.PHONY: help dev dev-backend dev-frontend dev-data verify verify-check verify-self verify-pr hooks \
         check check-backend check-frontend check-services \
         check-repo check-types check-layers check-rules types fix deps warm new-migration deploy
 .DEFAULT_GOAL := help
@@ -46,8 +46,11 @@ verify: ## verify routes across viewports, themes, privacy, and failure probes (
 verify-check: ## fail if runtime changes lack fresh passing desktop+mobile `make verify` proof
 	@scripts/verify-gate check
 
-verify-self: ## exercise verify-scenario (--help, --url attach, video summary, failure exit)
+verify-self: ## exercise every branch of verify-scenario & verify-gate (basic+edge, --url, video, gate, PR check)
 	@scripts/verify-gate self-check
+
+verify-pr: ## validate a PR description against the proof template and reject local excuses (PR= or FILE=)
+	@scripts/verify-gate pr $(if $(FILE),--file "$(FILE)",$(PR))
 
 hooks: ## enable .githooks/pre-push so `git push` runs `make verify-check` automatically
 	@git config core.hooksPath .githooks && echo "✓ git hooks enabled (.githooks/pre-push)"

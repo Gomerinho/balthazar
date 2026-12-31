@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
-"""Proof gate & harness self-check for Balthazar (`make verify-check`, `make verify-self`, `.githooks/pre-push`).
+"""Proof gate, PR proof validator & exhaustive self-check for Balthazar.
 
-Prevents pushing or shipping runtime changes without fresh, passing `make verify` proof matching
-the exact runtime files being shipped, and provides an automated self-check for `scripts/verify-scenario`.
+Subcommands:
+  check      Block pushing runtime changes without fresh passing desktop+mobile `make verify` proof.
+  pr         Validate a PR description against the proof template and reject locally runnable excuses.
+  self-check Exercise every branch of `verify-scenario` and `verify-gate` (both `basic` and `edge`
+             in isolated temporary DBs, gate block/bypass, and PR proof validator).
 """
 
 from __future__ import annotations
@@ -13,9 +16,9 @@ import hashlib
 import http.client
 import json
 import os
+import re
 import signal
 import socket
-import sqlite3
 import ssl
 import subprocess
 import sys
@@ -23,12 +26,18 @@ import tempfile
 import time
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 VERIFY_DIR = REPO_ROOT / ".local" / "verify"
-BACKEND_DB = REPO_ROOT / "backend-rs" / ".local" / "picsou.db"
+BACKEND_DIR = REPO_ROOT / "backend-rs"
+DEV_DATA_SCRIPT = BACKEND_DIR / "scripts" / "dev-data"
+DEV_SCRIPT = BACKEND_DIR / "scripts" / "dev"
 VERIFY_SCRIPT = REPO_ROOT / "scripts" / "verify-scenario"
+GATE_SCRIPT = Path(__file__).resolve()
 EDGE_DEV_NOW = "2026-06-15"
 HARNESS_PATHS = {
     "scripts/verify-scenario",
@@ -37,6 +46,46 @@ HARNESS_PATHS = {
     "backend-rs/scripts/dev-data",
     "Makefile",
 }
+
+REQUIRED_PR_SECTIONS = (
+    "Summary",
+    "Scenario reproduced",
+    "Before / After proof",
+    "Failure cases verified",
+    "Bug class check",
+    "What was not tested",
+)
+CHECKBOX_SECTIONS = (
+    "Before / After proof",
+    "Failure cases verified",
+    "Bug class check",
+)
+HTML_COMMENT_RE = re.compile(r"<!--.*?-->", re.DOTALL)
+SECTION_HEADER_RE = re.compile(r"^##\s+(.+?)\s*$", re.MULTILINE)
+UNCHECKED_BOX_RE = re.compile(r"^\s*-\s*\[\s\]", re.MULTILINE)
+CONCRETE_PROOF_RE = re.compile(
+    r"```|\.png\b|\.webm\b|\.local/verify|\bHTTP\s+[1-5]\d{2}\b|\bexit\s+0\b|\bPASS\b|\bN/A\b",
+    re.IGNORECASE,
+)
+LOCAL_EXCUSE_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
+    ("SCENARIO=basic|edge", re.compile(r"\bSCENARIO\s*=\s*(?:basic|edge)\b", re.IGNORECASE)),
+    (
+        "CLI flag (--url/--video/--check-cross-member/--expect-status/--dev-now)",
+        re.compile(
+            r"--(?:url|video|check-cross-member|no-check-cross-member|expect-status|dev-now|output|verify-dir)\b"
+        ),
+    ),
+    (
+        "local env flag (PICSOU_SKIP_VERIFY_GATE / PICSOU_DEV_NOW)",
+        re.compile(r"\bPICSOU_(?:SKIP_VERIFY_GATE|DEV_NOW)\b"),
+    ),
+    (
+        "local make target",
+        re.compile(r"\bmake\s+(?:dev|dev-data|check|fix|types|hooks|verify|verify-check|verify-self|verify-pr)\b"),
+    ),
+    ("local verify script", re.compile(r"scripts/verify-(?:scenario|gate)\b")),
+    ("local pre-push hook", re.compile(r"\.githooks/pre-push\b")),
+)
 
 
 def say(message: str, *, err: bool = False) -> None:
@@ -187,11 +236,12 @@ def cmd_check(args: argparse.Namespace) -> int:
         return 0
 
     ref: str | None = args.ref
+    verify_dir: Path = args.verify_dir or VERIFY_DIR
     base = resolve_base(args.base, ref)
     changed = changed_files(base, ref)
     runtime_changed = [p for p in changed if not is_docs_only_path(p)]
 
-    if not runtime_changed:
+    if not runtime_changed and not args.require_runtime:
         say("✓ verify-gate: docs-only change (no live verification required)")
         return 0
 
@@ -201,8 +251,8 @@ def cmd_check(args: argparse.Namespace) -> int:
     matching_scenario: Path | None = None
     matching_self_check: Path | None = None
 
-    if VERIFY_DIR.is_dir():
-        for summary_path in sorted(VERIFY_DIR.rglob("summary.json")):
+    if verify_dir.is_dir():
+        for summary_path in sorted(verify_dir.rglob("summary.json")):
             data = load_json(summary_path)
             if data is None or data.get("passed") is not True:
                 continue
@@ -232,11 +282,97 @@ def cmd_check(args: argparse.Namespace) -> int:
         say("  (Emergency bypass: PICSOU_SKIP_VERIFY_GATE=1)", err=True)
         return 1
 
-    rel_scenario = matching_scenario.relative_to(REPO_ROOT) if matching_scenario else None
+    rel_scenario = (
+        matching_scenario.relative_to(REPO_ROOT)
+        if matching_scenario and matching_scenario.is_relative_to(REPO_ROOT)
+        else matching_scenario
+    )
     msg = f"✓ verify-gate: fresh passing proof found ({rel_scenario})"
     if needs_self_check and matching_self_check is not None:
-        msg += f" + self-check ({matching_self_check.relative_to(REPO_ROOT)})"
+        rel_self = (
+            matching_self_check.relative_to(REPO_ROOT)
+            if matching_self_check.is_relative_to(REPO_ROOT)
+            else matching_self_check
+        )
+        msg += f" + self-check ({rel_self})"
     say(msg)
+    return 0
+
+
+def parse_pr_sections(body: str) -> dict[str, str]:
+    matches = list(SECTION_HEADER_RE.finditer(body))
+    sections: dict[str, str] = {}
+    for idx, match in enumerate(matches):
+        name = match.group(1).strip()
+        start = match.end()
+        end = matches[idx + 1].start() if idx + 1 < len(matches) else len(body)
+        cleaned = HTML_COMMENT_RE.sub("", body[start:end]).strip()
+        sections[name] = cleaned
+    return sections
+
+
+def validate_pr_body(body: str) -> list[str]:
+    errors: list[str] = []
+    sections = parse_pr_sections(body)
+
+    for section in REQUIRED_PR_SECTIONS:
+        content = sections.get(section, "")
+        if not content:
+            errors.append(f"missing or empty section `## {section}`")
+
+    for section in CHECKBOX_SECTIONS:
+        content = sections.get(section, "")
+        if content and UNCHECKED_BOX_RE.search(content):
+            errors.append(f"section `## {section}` still has unchecked `- [ ]` item(s)")
+
+    proof_content = sections.get("Before / After proof", "")
+    if proof_content and not CONCRETE_PROOF_RE.search(proof_content):
+        errors.append("section `## Before / After proof` has no concrete artifact, command output, HTTP status, or N/A")
+
+    not_tested = sections.get("What was not tested", "")
+    if not_tested:
+        for label, pattern in LOCAL_EXCUSE_PATTERNS:
+            found = pattern.search(not_tested)
+            if found:
+                errors.append(
+                    f"section `## What was not tested` defers locally runnable check `{found.group(0)}` ({label}): "
+                    "run it locally instead. Only external blockers (live bank 2FA/credentials, upstream outage, "
+                    "GitHub web UI, prod deploy) belong here."
+                )
+
+    return errors
+
+
+def read_pr_body(args: argparse.Namespace) -> str:
+    if args.stdin:
+        return sys.stdin.read()
+    if args.file is not None:
+        return Path(args.file).read_text(encoding="utf-8")
+    gh_cmd = ["gh", "pr", "view"]
+    if args.number is not None:
+        gh_cmd.append(str(args.number))
+    gh_cmd.extend(["--json", "body", "-q", ".body"])
+    proc = subprocess.run(gh_cmd, cwd=REPO_ROOT, capture_output=True, text=True, check=False)
+    if proc.returncode != 0:
+        raise RuntimeError(f"gh pr view failed: {proc.stderr.strip()}")
+    return proc.stdout
+
+
+def cmd_pr(args: argparse.Namespace) -> int:
+    try:
+        body = read_pr_body(args)
+    except (OSError, RuntimeError) as exc:
+        say(f"✗ verify-gate pr: {exc}", err=True)
+        return 1
+
+    errors = validate_pr_body(body)
+    if errors:
+        say("✗ verify-gate pr rejected PR proof:", err=True)
+        for err in errors:
+            say(f"  - {err}", err=True)
+        return 1
+
+    say("✓ verify-gate pr: all required proof sections complete, no local excuses")
     return 0
 
 
@@ -249,19 +385,6 @@ def pick_free_port(exclude: set[int] | None = None) -> int:
         if port not in blocked:
             return port
     raise RuntimeError("could not allocate a free TCP port")
-
-
-def db_has_user(username: str) -> bool:
-    if not BACKEND_DB.is_file():
-        return False
-    try:
-        conn = sqlite3.connect(f"file:{BACKEND_DB}?mode=ro", uri=True)
-        try:
-            return conn.execute("SELECT 1 FROM app_user WHERE username = ?", (username,)).fetchone() is not None
-        finally:
-            conn.close()
-    except sqlite3.Error:
-        return False
 
 
 def probe_setup_status(scheme: str, host: str, port: int) -> bool:
@@ -285,26 +408,13 @@ def probe_setup_status(scheme: str, host: str, port: int) -> bool:
             conn.close()
 
 
-def cmd_self_check(args: argparse.Namespace) -> int:
-    if not BACKEND_DB.is_file():
-        say(
-            f"✗ {BACKEND_DB} does not exist yet.\n  Run `make dev-data SCENARIO=edge` (or `make dev-data`) first.",
-            err=True,
-        )
-        return 1
-
-    checks_run: list[str] = []
-
-    say("1/4 Checking `scripts/verify-scenario --help`...")
-    help_proc = subprocess.run(
-        [str(VERIFY_SCRIPT), "--help"], cwd=REPO_ROOT, capture_output=True, text=True, check=False
-    )
-    if help_proc.returncode != 0 or "--url" not in help_proc.stdout:
-        say(f"✗ --help check failed (exit {help_proc.returncode})", err=True)
-        return 1
-    checks_run.append("help-exit-0")
-
-    has_bob = db_has_user("bob")
+@contextlib.contextmanager
+def external_dev_server(
+    *,
+    db_dir: Path,
+    dev_now: str | None,
+    timeout_s: int,
+) -> Iterator[tuple[str, str, int]]:
     backend_port = pick_free_port()
     vite_port = pick_free_port({backend_port})
     disable_https = os.environ.get("VITE_DISABLE_HTTPS") == "true"
@@ -316,14 +426,15 @@ def cmd_self_check(args: argparse.Namespace) -> int:
         "SERVER_PORT": str(backend_port),
         "PORT": str(vite_port),
         "VITE_API_TARGET": f"http://127.0.0.1:{backend_port}",
+        "DATABASE_URL": f"sqlite://{db_dir / 'picsou.db'}",
+        "PICSOU_SECRETS_DIR": str(db_dir / "secrets"),
     }
-    if has_bob:
-        env["PICSOU_DEV_NOW"] = EDGE_DEV_NOW
+    if dev_now:
+        env["PICSOU_DEV_NOW"] = dev_now
 
-    say(f"2/4 Starting external `make dev` on {base_url} (has_bob={has_bob})...")
     with tempfile.NamedTemporaryFile(mode="w+", prefix="verify-self-dev-", suffix=".log", delete=True) as log_file:
         proc = subprocess.Popen(
-            [str(REPO_ROOT / "backend-rs" / "scripts" / "dev")],
+            [str(DEV_SCRIPT)],
             cwd=REPO_ROOT,
             env=env,
             stdout=log_file,
@@ -331,7 +442,7 @@ def cmd_self_check(args: argparse.Namespace) -> int:
             start_new_session=True,
         )
         try:
-            deadline = time.monotonic() + args.startup_timeout
+            deadline = time.monotonic() + timeout_s
             ready = False
             while time.monotonic() < deadline:
                 if proc.poll() is not None:
@@ -343,88 +454,9 @@ def cmd_self_check(args: argparse.Namespace) -> int:
             if not ready:
                 log_file.flush()
                 log_file.seek(0)
-                say("✗ external `make dev` did not become ready:\n" + "".join(log_file.readlines()[-30:]), err=True)
-                return 1
-
-            say("3/4 Running `--url` attach mode (desktop+mobile, `/` + `/accounts`, `--video`)...")
-            attach_proc = subprocess.run(
-                [
-                    str(VERIFY_SCRIPT),
-                    "--url",
-                    base_url,
-                    "--scenario",
-                    "_self-check-attach",
-                    "--phase",
-                    "after",
-                    "--path",
-                    "/",
-                    "--path",
-                    "/accounts",
-                    "--viewports",
-                    "desktop,mobile",
-                    "--themes",
-                    "light",
-                    "--privacy",
-                    "normal",
-                    "--video",
-                ],
-                cwd=REPO_ROOT,
-                check=False,
-            )
-            if attach_proc.returncode != 0:
-                say(f"✗ --url attach mode failed (exit {attach_proc.returncode})", err=True)
-                return 1
-
-            attach_dir = VERIFY_DIR / "_self-check-attach" / "after"
-            attach_json = load_json(attach_dir / "summary.json")
-            attach_md_path = (attach_dir / "summary").with_suffix(".md")
-            attach_md = attach_md_path.read_text(encoding="utf-8") if attach_md_path.is_file() else ""
-            if attach_json is None or not has_desktop_and_mobile(attach_json.get("routes")):
-                say("✗ attach summary.json missing desktop/mobile rows", err=True)
-                return 1
-            if "| Video |" not in attach_md or ".webm`" not in attach_md:
-                say("✗ Markdown summary did not include recorded video column/paths", err=True)
-                return 1
-
-            expected_cm = "passed" if has_bob else "skipped"
-            actual_cm = (attach_json.get("cross_member") or {}).get("status")
-            if actual_cm != expected_cm:
-                say(f"✗ cross-member status was {actual_cm!r}, expected {expected_cm!r}", err=True)
-                return 1
-            checks_run.append(f"url-attach-video-cross-member-{expected_cm}")
-
-            if not probe_setup_status(scheme, "localhost", vite_port):
-                say("✗ external `make dev` stopped responding after `--url` run", err=True)
-                return 1
-            checks_run.append("external-server-kept-alive")
-
-            say("4/4 Checking non-zero failure exit on `--url`...")
-            fail_cmd = [
-                str(VERIFY_SCRIPT),
-                "--url",
-                base_url,
-                "--scenario",
-                "_self-check-fail",
-                "--phase",
-                "before",
-                "--path",
-                "/",
-                "--viewports",
-                "mobile",
-                "--themes",
-                "dark",
-                "--privacy",
-                "discreet",
-            ]
-            if has_bob:
-                fail_cmd.extend(["--expect-status", "GET:/api/accounts/999999=200"])
-            else:
-                fail_cmd.extend(["--check-cross-member", "always"])
-            fail_proc = subprocess.run(fail_cmd, cwd=REPO_ROOT, check=False)
-            if fail_proc.returncode == 0:
-                say("✗ failure-case run unexpectedly exited 0", err=True)
-                return 1
-            checks_run.append("failure-case-nonzero-exit")
+                tail = "".join(log_file.readlines()[-30:])
+                raise RuntimeError(f"external `make dev` did not become ready at {base_url}:\n{tail}")
+            yield base_url, scheme, vite_port
         finally:
             with contextlib.suppress(ProcessLookupError):
                 os.killpg(proc.pid, signal.SIGTERM)
@@ -436,13 +468,289 @@ def cmd_self_check(args: argparse.Namespace) -> int:
                 with contextlib.suppress(subprocess.TimeoutExpired):
                     proc.wait(timeout=5)
 
+
+def check_gate_and_pr_validator() -> list[str]:
+    checks: list[str] = []
+
+    with tempfile.TemporaryDirectory(prefix="verify-gate-empty-") as empty_dir:
+        clean_env = {k: v for k, v in os.environ.items() if k != "PICSOU_SKIP_VERIFY_GATE"}
+        blocked = subprocess.run(
+            [str(GATE_SCRIPT), "check", "--verify-dir", empty_dir, "--require-runtime"],
+            cwd=REPO_ROOT,
+            env=clean_env,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if blocked.returncode == 0:
+            raise RuntimeError("verify-gate check unexpectedly passed with empty verify-dir")
+        checks.append("gate-blocks-without-proof")
+
+        bypassed = subprocess.run(
+            [str(GATE_SCRIPT), "check", "--verify-dir", empty_dir, "--require-runtime"],
+            cwd=REPO_ROOT,
+            env={**clean_env, "PICSOU_SKIP_VERIFY_GATE": "1"},
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if bypassed.returncode != 0 or "PICSOU_SKIP_VERIFY_GATE=1" not in bypassed.stderr:
+            raise RuntimeError(f"PICSOU_SKIP_VERIFY_GATE=1 bypass failed (exit {bypassed.returncode})")
+        checks.append("gate-bypass-logged")
+
+    valid_body = (
+        "## Summary\n"
+        "Tighten verification gate.\n"
+        "## Scenario reproduced\n"
+        "- Route: `/`\n"
+        "## Before / After proof\n"
+        "- [x] **Checks**: `make check` (`exit 0`, PASS).\n"
+        "## Failure cases verified\n"
+        "- [x] **Cross-member `404`**: verified (`HTTP 404`).\n"
+        "## Bug class check\n"
+        "- [x] Checked all callers.\n"
+        "## What was not tested\n"
+        "- None (all local paths verified).\n"
+    )
+    if validate_pr_body(valid_body):
+        raise RuntimeError(f"PR validator rejected valid body: {validate_pr_body(valid_body)}")
+    checks.append("pr-validator-pass")
+
+    bad_samples = (
+        ("missing-section", "## Summary\nOnly summary.\n"),
+        ("unchecked-box", valid_body.replace("- [x] **Checks**", "- [ ] **Checks**")),
+        (
+            "local-excuse",
+            valid_body.replace(
+                "- None (all local paths verified).", "- Did not run `make verify-self` on `SCENARIO=edge`."
+            ),
+        ),
+    )
+    for label, sample in bad_samples:
+        if not validate_pr_body(sample):
+            raise RuntimeError(f"PR validator unexpectedly accepted {label}")
+    checks.append("pr-validator-rejects-excuses")
+
+    return checks
+
+
+def cmd_self_check(args: argparse.Namespace) -> int:
+    checks_run: list[str] = []
+
+    say("1/5 Checking `scripts/verify-scenario --help`...")
+    help_proc = subprocess.run(
+        [str(VERIFY_SCRIPT), "--help"], cwd=REPO_ROOT, capture_output=True, text=True, check=False
+    )
+    if help_proc.returncode != 0 or "--url" not in help_proc.stdout:
+        say(f"✗ --help check failed (exit {help_proc.returncode})", err=True)
+        return 1
+    checks_run.append("help-exit-0")
+
+    say("2/5 Checking `verify-gate` block, `PICSOU_SKIP_VERIFY_GATE=1` bypass, and PR validator...")
+    try:
+        checks_run.extend(check_gate_and_pr_validator())
+    except RuntimeError as exc:
+        say(f"✗ {exc}", err=True)
+        return 1
+
+    say("3/5 Building backend binary once for isolated `basic` + `edge` self-checks...")
+    build_proc = subprocess.run(["cargo", "build", "--target-dir", "target"], cwd=BACKEND_DIR, check=False)
+    if build_proc.returncode != 0:
+        say(f"✗ cargo build failed (exit {build_proc.returncode})", err=True)
+        return 1
+
+    VERIFY_DIR.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="_self-check-dbs.", dir=VERIFY_DIR) as db_root_str:
+        db_root = Path(db_root_str)
+        basic_db = db_root / "basic"
+        edge_db = db_root / "edge"
+
+        say("4/5 Exercising `SCENARIO=basic` in isolated DB (--url attach, bob auto-skip, strict bob failure)...")
+        seed_basic = subprocess.run(
+            [str(DEV_DATA_SCRIPT), "--scenario", "basic", "--output", str(basic_db)],
+            cwd=REPO_ROOT,
+            check=False,
+        )
+        if seed_basic.returncode != 0:
+            say(f"✗ dev-data basic failed (exit {seed_basic.returncode})", err=True)
+            return 1
+
+        try:
+            with external_dev_server(db_dir=basic_db, dev_now=None, timeout_s=args.startup_timeout) as (
+                base_url,
+                scheme,
+                vite_port,
+            ):
+                basic_pass = subprocess.run(
+                    [
+                        str(VERIFY_SCRIPT),
+                        "--url",
+                        base_url,
+                        "--scenario",
+                        "_self-check-basic",
+                        "--phase",
+                        "after",
+                        "--path",
+                        "/",
+                        "--viewports",
+                        "mobile",
+                        "--themes",
+                        "light",
+                        "--privacy",
+                        "normal",
+                    ],
+                    cwd=REPO_ROOT,
+                    check=False,
+                )
+                if basic_pass.returncode != 0:
+                    say(f"✗ basic --url attach failed (exit {basic_pass.returncode})", err=True)
+                    return 1
+                basic_json = load_json(VERIFY_DIR / "_self-check-basic" / "after" / "summary.json")
+                if (basic_json or {}).get("cross_member", {}).get("status") != "skipped":
+                    say("✗ basic scenario did not auto-skip bob cross-member check", err=True)
+                    return 1
+                checks_run.append("basic-url-attach-bob-skipped")
+
+                if not probe_setup_status(scheme, "localhost", vite_port):
+                    say("✗ external basic server stopped responding after --url run", err=True)
+                    return 1
+                checks_run.append("basic-server-kept-alive")
+
+                basic_fail = subprocess.run(
+                    [
+                        str(VERIFY_SCRIPT),
+                        "--url",
+                        base_url,
+                        "--scenario",
+                        "_self-check-basic-fail",
+                        "--phase",
+                        "before",
+                        "--path",
+                        "/",
+                        "--viewports",
+                        "mobile",
+                        "--themes",
+                        "dark",
+                        "--privacy",
+                        "discreet",
+                        "--check-cross-member",
+                        "always",
+                    ],
+                    cwd=REPO_ROOT,
+                    check=False,
+                )
+                if basic_fail.returncode == 0:
+                    say("✗ basic --check-cross-member always unexpectedly exited 0", err=True)
+                    return 1
+                checks_run.append("basic-strict-bob-fails")
+        except RuntimeError as exc:
+            say(f"✗ {exc}", err=True)
+            return 1
+
+        say(
+            "5/5 Exercising `SCENARIO=edge` in isolated DB (--url attach, desktop+mobile, --video, bob 404, probe fail)..."
+        )
+        seed_edge = subprocess.run(
+            [str(DEV_DATA_SCRIPT), "--scenario", "edge", "--output", str(edge_db)],
+            cwd=REPO_ROOT,
+            check=False,
+        )
+        if seed_edge.returncode != 0:
+            say(f"✗ dev-data edge failed (exit {seed_edge.returncode})", err=True)
+            return 1
+
+        try:
+            with external_dev_server(db_dir=edge_db, dev_now=EDGE_DEV_NOW, timeout_s=args.startup_timeout) as (
+                base_url,
+                scheme,
+                vite_port,
+            ):
+                edge_pass = subprocess.run(
+                    [
+                        str(VERIFY_SCRIPT),
+                        "--url",
+                        base_url,
+                        "--scenario",
+                        "_self-check-attach",
+                        "--phase",
+                        "after",
+                        "--path",
+                        "/",
+                        "--path",
+                        "/accounts",
+                        "--viewports",
+                        "desktop,mobile",
+                        "--themes",
+                        "light",
+                        "--privacy",
+                        "normal",
+                        "--video",
+                    ],
+                    cwd=REPO_ROOT,
+                    check=False,
+                )
+                if edge_pass.returncode != 0:
+                    say(f"✗ edge --url attach failed (exit {edge_pass.returncode})", err=True)
+                    return 1
+
+                attach_dir = VERIFY_DIR / "_self-check-attach" / "after"
+                attach_json = load_json(attach_dir / "summary.json")
+                attach_md_path = (attach_dir / "summary").with_suffix(".md")
+                attach_md = attach_md_path.read_text(encoding="utf-8") if attach_md_path.is_file() else ""
+                if attach_json is None or not has_desktop_and_mobile(attach_json.get("routes")):
+                    say("✗ edge summary.json missing desktop/mobile rows", err=True)
+                    return 1
+                if "| Video |" not in attach_md or ".webm`" not in attach_md:
+                    say("✗ Markdown summary missing Video column or .webm path", err=True)
+                    return 1
+                if (attach_json.get("cross_member") or {}).get("status") != "passed":
+                    say("✗ edge cross-member 404 check did not pass", err=True)
+                    return 1
+                checks_run.append("edge-url-attach-video-bob-404")
+
+                if not probe_setup_status(scheme, "localhost", vite_port):
+                    say("✗ external edge server stopped responding after --url run", err=True)
+                    return 1
+                checks_run.append("edge-server-kept-alive")
+
+                edge_fail = subprocess.run(
+                    [
+                        str(VERIFY_SCRIPT),
+                        "--url",
+                        base_url,
+                        "--scenario",
+                        "_self-check-edge-fail",
+                        "--phase",
+                        "before",
+                        "--path",
+                        "/",
+                        "--viewports",
+                        "mobile",
+                        "--themes",
+                        "dark",
+                        "--privacy",
+                        "discreet",
+                        "--expect-status",
+                        "GET:/api/accounts/999999=200",
+                    ],
+                    cwd=REPO_ROOT,
+                    check=False,
+                )
+                if edge_fail.returncode == 0:
+                    say("✗ edge mismatched probe unexpectedly exited 0", err=True)
+                    return 1
+                checks_run.append("edge-bad-probe-fails")
+        except RuntimeError as exc:
+            say(f"✗ {exc}", err=True)
+            return 1
+
     out_dir = VERIFY_DIR / "_self-check"
     out_dir.mkdir(parents=True, exist_ok=True)
     record = {
         "kind": "self-check",
         "timestamp": datetime.now(UTC).isoformat(),
         "runtime_fingerprint": working_tree_fingerprint(),
-        "has_bob": has_bob,
+        "scenarios": ["basic", "edge"],
         "checks": checks_run,
         "passed": True,
     }
@@ -453,14 +761,25 @@ def cmd_self_check(args: argparse.Namespace) -> int:
 
 
 def parse_args(argv: list[str]) -> argparse.Namespace:
-    parser = argparse.ArgumentParser(prog="verify-gate", description="Proof gate & self-check for make verify.")
+    parser = argparse.ArgumentParser(prog="verify-gate", description="Proof gate, PR validator & self-check.")
     sub = parser.add_subparsers(dest="command", required=True)
 
     p_check = sub.add_parser("check", help="Ensure fresh passing proof exists for runtime changes.")
     p_check.add_argument("--base", default=None, help="Base git ref to diff against (default: origin/main).")
     p_check.add_argument("--ref", default=None, help="Committed git ref to verify (default: working tree).")
+    p_check.add_argument("--verify-dir", type=Path, default=None, help="Override .local/verify directory.")
+    p_check.add_argument(
+        "--require-runtime",
+        action="store_true",
+        help="Require proof even when no runtime files differ from base.",
+    )
 
-    p_self = sub.add_parser("self-check", help="Exercise --help, --url attach, video summary, and failure exit.")
+    p_pr = sub.add_parser("pr", help="Validate a PR description against the proof template.")
+    p_pr.add_argument("number", nargs="?", type=int, default=None, help="PR number (default: current branch PR).")
+    p_pr.add_argument("--file", default=None, help="Read PR body from a file instead of GitHub.")
+    p_pr.add_argument("--stdin", action="store_true", help="Read PR body from stdin.")
+
+    p_self = sub.add_parser("self-check", help="Exercise all verify-scenario and verify-gate branches.")
     p_self.add_argument("--startup-timeout", type=int, default=180, help="Seconds to wait for external make dev.")
 
     return parser.parse_args(argv)
@@ -470,6 +789,8 @@ def main(argv: list[str] | None = None) -> int:
     args = parse_args(sys.argv[1:] if argv is None else argv)
     if args.command == "check":
         return cmd_check(args)
+    if args.command == "pr":
+        return cmd_pr(args)
     return cmd_self_check(args)
 
 

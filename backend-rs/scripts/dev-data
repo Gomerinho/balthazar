@@ -462,20 +462,43 @@ def parse_args():
         default=os.environ.get("SCENARIO", "basic"),
         help="Seed scenario: basic (default) or edge.",
     )
+    parser.add_argument(
+        "--output",
+        type=Path,
+        default=None,
+        help="Isolated output directory inside backend-rs/target or .local (default: backend-rs/.local).",
+    )
     return parser.parse_args()
+
+
+def resolve_output(explicit):
+    if explicit is None:
+        return LOCAL
+    target = explicit.resolve()
+    allowed = ((BACKEND / "target").resolve(), (BACKEND.parent / ".local").resolve())
+    if not any(target.is_relative_to(root) for root in allowed):
+        sys.exit(
+            f"✗ --output {explicit} is outside backend-rs/target and .local: "
+            "no other database can be written to."
+        )
+    return target
 
 
 def main():
     args = parse_args()
     scenario = args.scenario
+    target_dir = resolve_output(args.output)
     today = EDGE_DATE if scenario == "edge" else date.today()
     dev_now = today.isoformat() if scenario == "edge" else None
 
-    if LOCAL.exists() and any(not path.is_dir() for path in LOCAL.rglob("*")):
-        sys.exit(f"✗ {LOCAL} already holds data: nothing was changed.\n"
+    if target_dir.exists() and any(not path.is_dir() for path in target_dir.rglob("*")):
+        sys.exit(f"✗ {target_dir} already holds data: nothing was changed.\n"
                  "  To start over, stop `make dev` and delete that folder yourself.")
-    # In target/: ignored by git, and on the same disk, so the last step is one rename.
-    with tempfile.TemporaryDirectory(prefix="dev-data.", dir=BACKEND / "target") as temporary:
+    target_dir.parent.mkdir(parents=True, exist_ok=True)
+    # Same parent directory so the final step is one atomic rename on the same disk.
+    staging_root = BACKEND / "target" if target_dir == LOCAL else target_dir.parent
+    staging_root.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="dev-data.", dir=staging_root) as temporary:
         folder = Path(temporary) / "local"
         (folder / "secrets").mkdir(parents=True)
         with open(Path(temporary) / "backend.log", "w+") as log:
@@ -487,19 +510,19 @@ def main():
         # `make dev` stopped before its first start leaves empty folders. The rename itself refuses
         # a folder where a database appeared in the meantime.
         with contextlib.suppress(OSError):
-            (LOCAL / "secrets").rmdir()
+            (target_dir / "secrets").rmdir()
         try:
-            os.rename(folder, LOCAL)
+            os.rename(folder, target_dir)
         except OSError as error:
-            sys.exit(f"✗ {LOCAL} was left as it is: {error.strerror}")
+            sys.exit(f"✗ {target_dir} was left as it is: {error.strerror}")
 
     if scenario == "edge":
         print(
-            f"✓ {LOCAL} (scenario=edge, clock={dev_now})\n"
+            f"✓ {target_dir} (scenario=edge, clock={dev_now})\n"
             f"  Run `PICSOU_DEV_NOW={dev_now} make dev`, then sign in as alice or bob, password {PASSWORD}"
         )
     else:
-        print(f"✓ {LOCAL} (scenario=basic)\n  Run `make dev`, then sign in as alice, password {PASSWORD}")
+        print(f"✓ {target_dir} (scenario=basic)\n  Run `make dev`, then sign in as alice, password {PASSWORD}")
 
 
 if __name__ == "__main__":
