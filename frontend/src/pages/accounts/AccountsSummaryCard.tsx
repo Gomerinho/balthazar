@@ -125,7 +125,7 @@ export function AccountsSummaryCard({
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className={cn('flex min-w-0 flex-col gap-1.5', folds && 'w-full')}>
             <div className="flex items-center justify-between gap-2">
-              <span className="flex items-center gap-1.5">
+              <span className="flex min-w-0 flex-wrap items-center gap-x-1.5">
                 <Text type="label" color="secondary">
                   {label}
                 </Text>
@@ -137,6 +137,7 @@ export function AccountsSummaryCard({
                   label={t('accounts.chart')}
                   variant="ghost"
                   size="sm"
+                  className="shrink-0"
                   endContent={<Icon icon={unfolded ? CaretUp : CaretDown} />}
                   onClick={() => setUnfolded((open) => !open)}
                   aria-expanded={unfolded}
