@@ -272,7 +272,7 @@ export function GoalsPage() {
 
   if (isError) {
     return (
-      <div className="flex flex-col space-y-6">
+      <div data-testid="page-goals" className="flex flex-col space-y-6">
         {header}
         <ErrorState title={t('common.error')} onRetry={() => void refetch()} />
       </div>
@@ -281,7 +281,7 @@ export function GoalsPage() {
 
   if (isLoading) {
     return (
-      <div className="@container flex flex-col space-y-6" aria-busy="true">
+      <div data-testid="page-goals" className="@container flex flex-col space-y-6" aria-busy="true">
         {header}
         <div className="grid gap-4 @2xl:grid-cols-2">
           <Skeleton height={200} index={0} />
@@ -305,7 +305,7 @@ export function GoalsPage() {
   return (
     // A container, so the cards go two by two from the page's own width, not the window's: the
     // sidebar takes a third of a laptop screen.
-    <div className="@container flex flex-col space-y-6">
+    <div data-testid="page-goals" className="@container flex flex-col space-y-6">
       {header}
 
       {goalList.length === 0 ? (

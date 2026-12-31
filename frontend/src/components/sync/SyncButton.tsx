@@ -23,6 +23,7 @@ export function SyncIconButton() {
   const label = t(isSyncing ? 'sync.all.running' : 'sync.all.title')
   return (
     <IconButton
+      data-testid="header-sync-button"
       label={label}
       tooltip={label}
       icon={<SyncGlyph />}
@@ -37,12 +38,13 @@ export function SyncIconButton() {
  * A page header's sync button. Without an account it shows from 1024 px only: below that, the top
  * bar has the same button on every page. With one, it syncs that account's connection at once.
  */
-export function SyncButton({ account }: { account?: Account }) {
+export function SyncButton({ account, testId }: { account?: Account; testId?: string }) {
   const { t } = useTranslation()
   const open = useSyncDialogStore((s) => s.open)
   return (
     <span className={account ? 'flex' : 'hidden rounded-lg bg-background lg:flex'}>
       <Button
+        data-testid={testId}
         label={t('dashboard.syncAccounts')}
         icon={<SyncGlyph />}
         variant="secondary"

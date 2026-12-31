@@ -107,7 +107,10 @@ export function PriceFreshnessDot({ priceUpdatedAt, staleAsOf = null }: PriceFre
 export function EarlierSign() {
   const { t } = useTranslation()
   return (
-    <span className="flex items-center gap-1 text-xs whitespace-nowrap text-muted-foreground">
+    <span
+      data-testid="price-earlier-indicator"
+      className="flex items-center gap-1 text-xs whitespace-nowrap text-muted-foreground"
+    >
       <span aria-hidden className="size-1.5 rounded-full bg-[var(--color-icon-secondary)]" />
       {t('accounts.earlierPrices')}
     </span>

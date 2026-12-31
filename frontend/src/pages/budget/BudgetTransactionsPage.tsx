@@ -18,6 +18,7 @@ export function BudgetTransactionsPage() {
 
   const filter = (
     <SegmentedControl
+      data-testid="budget-view-filter"
       label={t('budget.transactions.shown')}
       value={shown}
       onChange={(next) =>
@@ -25,9 +26,17 @@ export function BudgetTransactionsPage() {
       }
       size="sm"
     >
-      <SegmentedControlItem value="all" label={t('budget.transactions.all')} />
+      <SegmentedControlItem
+        value="all"
+        data-testid="budget-filter-all"
+        label={t('budget.transactions.all')}
+      />
       {/* No count here: the tab above already carries it. */}
-      <SegmentedControlItem value="toReview" label={t('budget.transactions.toReview')} />
+      <SegmentedControlItem
+        value="toReview"
+        data-testid="budget-filter-uncategorized"
+        label={t('budget.transactions.toReview')}
+      />
     </SegmentedControl>
   )
 

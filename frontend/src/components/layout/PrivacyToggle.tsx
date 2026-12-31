@@ -21,6 +21,7 @@ export function PrivacyToggle() {
   const shortcut = isApple() ? '⌥⇧H' : t('nav.privacyShortcut')
   return (
     <IconButton
+      data-testid="privacy-toggle"
       label={label}
       tooltip={`${label} (${shortcut})`}
       icon={<Icon icon={hidden ? EyeSlashIcon : EyeIcon} />}

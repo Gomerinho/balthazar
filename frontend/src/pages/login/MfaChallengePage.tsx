@@ -75,11 +75,17 @@ export function MfaChallengePage() {
         title={t('auth.mfaTitle')}
         subtitle={isRecoveryCode ? t('auth.mfaRecoveryDesc') : t('auth.mfaDesc')}
       >
-        <form noValidate onSubmit={handleSubmit} className="flex flex-col gap-5">
+        <form
+          data-testid="login-totp-form"
+          noValidate
+          onSubmit={handleSubmit}
+          className="flex flex-col gap-5"
+        >
           <div className="flex flex-col gap-2">
             {/* Keyed: the field changes kind, so it starts empty rather than with the other's text. */}
             <CodeField
               key={String(isRecoveryCode)}
+              data-testid="login-totp-input"
               value={code}
               onChange={(value) => {
                 setCode(value)
@@ -113,9 +119,10 @@ export function MfaChallengePage() {
             onChange={setTrustDevice}
           />
 
-          {error && <Banner role="alert" status="error" title={error} />}
+          {error && <Banner data-testid="login-error" role="alert" status="error" title={error} />}
 
           <Button
+            data-testid="login-submit"
             type="submit"
             label={t('auth.mfaVerifyButton')}
             variant="primary"

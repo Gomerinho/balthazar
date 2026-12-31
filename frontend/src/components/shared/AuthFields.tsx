@@ -17,6 +17,7 @@ interface PasswordFieldProps {
   revealed?: boolean
   /** For a caller that moves the cursor here once the field above is filled for the member. */
   ref?: React.Ref<HTMLInputElement>
+  'data-testid'?: string
 }
 
 /** A password the member types to prove who they are, or a new one. */
@@ -31,10 +32,12 @@ export function PasswordField({
   error,
   revealed = false,
   ref,
+  'data-testid': testId,
 }: PasswordFieldProps) {
   return (
     <TextInput
       ref={ref}
+      data-testid={testId}
       // Astryx's field names no `maxLength` but hands its other props to the <input>.
       {...(maxLength ? ({ maxLength } as Record<string, unknown>) : {})}
       type={revealed ? 'text' : 'password'}
@@ -58,6 +61,7 @@ interface CodeFieldProps {
   recovery?: boolean
   autoFocus?: boolean
   error?: string
+  'data-testid'?: string
 }
 
 /**
@@ -65,10 +69,18 @@ interface CodeFieldProps {
  * so a code copied with a space still fits. A recovery code is taken as typed. No placeholder:
  * a sample code in the field reads as one already typed.
  */
-export function CodeField({ value, onChange, recovery = false, autoFocus, error }: CodeFieldProps) {
+export function CodeField({
+  value,
+  onChange,
+  recovery = false,
+  autoFocus,
+  error,
+  'data-testid': testId,
+}: CodeFieldProps) {
   const { t } = useTranslation()
   return (
     <TextInput
+      data-testid={testId}
       label={recovery ? t('auth.mfaRecoveryLabel') : t('auth.mfaCodeLabel')}
       value={value}
       onChange={(raw) => onChange(recovery ? raw.slice(0, 16) : raw.replace(/\D/g, '').slice(0, 6))}

@@ -50,7 +50,7 @@ export function BudgetLayout() {
   }, [countWidth])
 
   return (
-    <div ref={rootRef} className="flex flex-col space-y-6">
+    <div ref={rootRef} data-testid="page-budget" className="flex flex-col space-y-6">
       <PageHeader title={t('budget.title')} actions={<SyncButton />} actionsBeside />
 
       {/* A navigation strip, not a tablist: each tab is a link to its own address, which the
@@ -75,7 +75,7 @@ export function BudgetLayout() {
               // The count alone would read "Operations 3": a screen reader hears what it counts.
               badge && toReview ? (
                 <>
-                  <Badge label={toReview} aria-hidden />
+                  <Badge data-testid="budget-uncategorized-badge" label={toReview} aria-hidden />
                   <VisuallyHidden>
                     {t('budget.transactions.toReviewCount', { count: toReview })}
                   </VisuallyHidden>

@@ -98,7 +98,12 @@ export function WealthCard({
               <InfoTip label={t('dashboard.modeHelpLabel')} content={t('dashboard.modeHelp')} />
               <EarlierPrices path="/dashboard" />
             </div>
-            <Text type="display-1" weight="semibold" hasTabularNumbers>
+            <Text
+              type="display-1"
+              weight="semibold"
+              hasTabularNumbers
+              data-testid="dashboard-net-worth"
+            >
               {money.amount(value)}
             </Text>
             {gainLeads ? (

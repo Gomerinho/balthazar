@@ -86,7 +86,10 @@ export function AppLayout() {
             safe area. The sides add the safe area to their gutter as
             AppShell does around the top bar: a phone held sideways keeps the page clear of its
             camera cutout and in line with the logo. */}
-        <div className="relative mx-auto flex min-h-full w-full max-w-7xl flex-col pt-4 pr-[calc(1rem+env(safe-area-inset-right))] pb-[calc(5rem+env(safe-area-inset-bottom))] pl-[calc(1rem+env(safe-area-inset-left))] md:pr-[calc(1.5rem+env(safe-area-inset-right))] md:pl-[calc(1.5rem+env(safe-area-inset-left))] lg:px-8 lg:pt-6 lg:pb-8">
+        <div
+          data-testid="app-main"
+          className="relative mx-auto flex min-h-full w-full max-w-7xl flex-col pt-4 pr-[calc(1rem+env(safe-area-inset-right))] pb-[calc(5rem+env(safe-area-inset-bottom))] pl-[calc(1rem+env(safe-area-inset-left))] md:pr-[calc(1.5rem+env(safe-area-inset-right))] md:pl-[calc(1.5rem+env(safe-area-inset-left))] lg:px-8 lg:pt-6 lg:pb-8"
+        >
           <Outlet />
         </div>
       </AppShell>

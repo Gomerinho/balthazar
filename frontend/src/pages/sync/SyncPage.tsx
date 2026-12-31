@@ -138,7 +138,7 @@ function ConnectionList() {
   )
 
   return (
-    <div className="space-y-6">
+    <div data-testid="page-sync" className="space-y-6">
       <PageHeader
         title={t('sync.connections')}
         back={{ to: '/accounts' }}
@@ -194,6 +194,7 @@ function ConnectorRow({ connector }: { connector: SyncConnectorEntry }) {
   const Logo = connector.icon
   return (
     <ListItem
+      data-testid={`connector-card-${connector.id}`}
       href={connectorPath(connector.id)}
       // A node label wraps; Astryx cuts a string one on a single line ("Crédit Mutuel / CIC Épa…").
       label={<span>{t(connector.labelKey)}</span>}
@@ -216,7 +217,7 @@ function ConnectorPage({ entry }: { entry: SyncConnectorEntry }) {
   const Panel = entry.id === 'banks' ? null : PANELS[entry.id]
 
   return (
-    <div className="space-y-6">
+    <div data-testid="page-sync" className="space-y-6">
       <PageHeader title={t(entry.labelKey)} back={{ to: '/sync' }} />
       <LazyBoundary fallback={<PanelFallback />}>
         {!Panel ? (

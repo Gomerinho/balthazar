@@ -1072,7 +1072,14 @@ export function SyncAllModal({
   }
 
   return (
-    <Dialog isOpen={open} onOpenChange={onOpenChange} width={560} padding={6} purpose="info">
+    <Dialog
+      data-testid="sync-all-modal"
+      isOpen={open}
+      onOpenChange={onOpenChange}
+      width={560}
+      padding={6}
+      purpose="info"
+    >
       <DialogLayout
         title={t('sync.all.title')}
         onClose={() => onOpenChange(false)}

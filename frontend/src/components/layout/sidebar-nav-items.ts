@@ -12,6 +12,7 @@ export interface NavEntry {
   path: string
   icon: Icon
   labelKey: string
+  testId: string
   /** Pages outside `path` that belong to this destination, so it stays lit on them. */
   nested?: readonly string[]
 }
@@ -22,17 +23,23 @@ export interface NavEntry {
  * reachable from one and missing from another.
  */
 export const NAV_ITEMS = [
-  { path: '/', icon: HouseIcon, labelKey: 'nav.dashboard' },
+  { path: '/', icon: HouseIcon, labelKey: 'nav.dashboard', testId: 'nav-dashboard' },
   // The connections page keeps its /sync address: the providers' OAuth callbacks are registered there.
-  { path: '/accounts', icon: BankIcon, labelKey: 'nav.accounts', nested: ['/sync'] },
-  { path: '/budget', icon: WalletIcon, labelKey: 'nav.budget' },
-  { path: '/goals', icon: TargetIcon, labelKey: 'nav.goals' },
-  { path: '/analysis', icon: ChartPieSliceIcon, labelKey: 'nav.analysis' },
+  {
+    path: '/accounts',
+    icon: BankIcon,
+    labelKey: 'nav.accounts',
+    testId: 'nav-accounts',
+    nested: ['/sync'],
+  },
+  { path: '/budget', icon: WalletIcon, labelKey: 'nav.budget', testId: 'nav-budget' },
+  { path: '/goals', icon: TargetIcon, labelKey: 'nav.goals', testId: 'nav-goals' },
+  { path: '/analysis', icon: ChartPieSliceIcon, labelKey: 'nav.analysis', testId: 'nav-analysis' },
 ] as const satisfies readonly NavEntry[]
 
 /** Below the destinations. */
 export const SECONDARY_NAV_ITEMS = [
-  { path: '/settings', icon: GearSixIcon, labelKey: 'nav.settings' },
+  { path: '/settings', icon: GearSixIcon, labelKey: 'nav.settings', testId: 'nav-settings' },
 ] as const satisfies readonly NavEntry[]
 
 /** The phone's tab bar: the four daily destinations. The rest is one tap away in its menu. */

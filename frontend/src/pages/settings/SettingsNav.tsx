@@ -55,6 +55,7 @@ export function SettingsNav({
               {group.items.map((section) => (
                 <ListItem
                   key={section.id}
+                  data-testid={`settings-section-${section.id}`}
                   startContent={<Icon icon={section.icon} />}
                   label={<span>{t(section.labelKey)}</span>}
                   endContent={beside ? undefined : <Icon icon={CaretRightIcon} color="secondary" />}

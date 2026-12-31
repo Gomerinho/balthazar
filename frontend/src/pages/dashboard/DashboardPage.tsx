@@ -104,7 +104,7 @@ export function DashboardPage() {
               <SnowfallToggle />
             </span>
           )}
-          <SyncButton />
+          <SyncButton testId="dashboard-sync-button" />
         </>
       }
     />
@@ -113,7 +113,7 @@ export function DashboardPage() {
   // A failed refresh still has cached figures. Keep the dialogs mounted so a draft survives.
   if (isError && !data) {
     return (
-      <div className="space-y-6">
+      <div data-testid="page-dashboard" className="space-y-6">
         <PageHeader title={t('dashboard.title')} />
         <ErrorState title={t('common.error')} onRetry={() => void refetch()} />
       </div>
@@ -124,7 +124,7 @@ export function DashboardPage() {
     // The header does not wait for the figures, and the placeholders take the grid and about
     // the height of the cards they stand for, so little moves when the figures arrive.
     return withSnow(
-      <div className="@container relative space-y-6" aria-busy="true">
+      <div data-testid="page-dashboard" className="@container relative space-y-6" aria-busy="true">
         {header}
         <div className={TOP_GRID}>
           <div className={HERO_CELL}>
@@ -157,7 +157,7 @@ export function DashboardPage() {
   const bottomCell = hasDebts ? '@min-[65rem]:col-span-4' : '@min-[65rem]:col-span-6'
 
   return withSnow(
-    <div className="@container relative space-y-6">
+    <div data-testid="page-dashboard" className="@container relative space-y-6">
       {header}
 
       {isError && <ErrorState title={t('common.error')} onRetry={() => void refetch()} />}

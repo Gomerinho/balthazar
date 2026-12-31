@@ -39,6 +39,7 @@ export function FavouriteAccounts({ holdingAccountIds, range, now }: Props) {
     // The columns follow the page's width, like the cards above, not the window's: the menu
     // takes 15rem of it from 1024 px.
     <section
+      data-testid="dashboard-favourites"
       aria-label={t('dashboard.favouriteAccounts')}
       className="grid grid-cols-1 gap-4 @2xl:grid-cols-2 @min-[65rem]:grid-cols-3"
     >

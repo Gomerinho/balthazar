@@ -48,6 +48,7 @@ export function MobileBottomNav({
 
   return (
     <nav
+      data-testid="mobile-bottom-nav"
       aria-label={t('nav.tabBar')}
       className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] lg:hidden"
     >
@@ -62,6 +63,7 @@ export function MobileBottomNav({
             // Accounts tab is also the current one on the connections page.
             <Link
               key={item.path}
+              data-testid={`mobile-${item.testId}`}
               to={item.path}
               aria-current={active ? 'page' : undefined}
               className={tabClass(active)}
@@ -75,6 +77,7 @@ export function MobileBottomNav({
         })}
         <button
           type="button"
+          data-testid="mobile-nav-more"
           className={tabClass(menuOpen || elsewhere)}
           aria-haspopup="dialog"
           aria-expanded={menuOpen}

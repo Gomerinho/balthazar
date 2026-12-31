@@ -71,8 +71,14 @@ export function LoginPage() {
   return (
     <PublicPage>
       <PublicCard title={t('auth.login')} subtitle={t('auth.loginTagline')}>
-        <form noValidate onSubmit={handleSubmit} className="flex flex-col gap-5">
+        <form
+          data-testid="login-form"
+          noValidate
+          onSubmit={handleSubmit}
+          className="flex flex-col gap-5"
+        >
           <TextInput
+            data-testid="login-username"
             label={t('auth.username')}
             value={username}
             onChange={setUsername}
@@ -88,6 +94,7 @@ export function LoginPage() {
           />
           <div className="flex flex-col gap-2">
             <PasswordField
+              data-testid="login-password"
               label={t('auth.password')}
               value={password}
               onChange={setPassword}
@@ -106,9 +113,10 @@ export function LoginPage() {
             onChange={setRememberMe}
           />
 
-          {error && <Banner role="alert" status="error" title={error} />}
+          {error && <Banner data-testid="login-error" role="alert" status="error" title={error} />}
 
           <Button
+            data-testid="login-submit"
             type="submit"
             label={t('auth.loginButton')}
             variant="primary"
