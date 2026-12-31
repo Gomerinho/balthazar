@@ -9,6 +9,7 @@ import { EmptyState } from '@astryxdesign/core/EmptyState'
 import { Icon } from '@astryxdesign/core/Icon'
 import { Text } from '@astryxdesign/core/Text'
 import { CurrencyDisplay } from '@/components/shared/CurrencyDisplay'
+import { EarlierPrices } from '@/components/shared/PriceFreshnessDot'
 import { DialogActions, DialogForm, DialogLayout } from '@/components/shared/DialogForm'
 import {
   ASSET_GROUP_OF,
@@ -128,6 +129,7 @@ function ExportPicker({ accounts, onClose }: { accounts: Account[]; onClose: () 
       <Text type="supporting" color="secondary">
         {t('accounts.export.description')}
       </Text>
+      <EarlierPrices path="/accounts" />
       <CheckboxInput
         label={t('accounts.export.all')}
         description={t('accounts.export.selected', { count: selected.size })}

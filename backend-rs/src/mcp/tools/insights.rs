@@ -108,6 +108,7 @@ pub async fn call(
             let mut conn = state.db.pool_handle();
             let points = crate::accounts::history::build_history(
                 state,
+                &*state.ledger.prices,
                 &mut conn,
                 &ids,
                 months,

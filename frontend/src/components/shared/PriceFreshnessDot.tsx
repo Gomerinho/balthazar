@@ -103,14 +103,18 @@ export function PriceFreshnessDot({ priceUpdatedAt, staleAsOf = null }: PriceFre
   return <LiveFreshnessDot priceUpdatedAt={priceUpdatedAt} />
 }
 
-/** Beside a total's name: the figure holds a price from before, and nothing when it does not. */
-export function EarlierPrices({ path }: { path: string }) {
+/** Beside a figure's name: it holds a price from before. */
+export function EarlierSign() {
   const { t } = useTranslation()
-  if (!useEarlierPrices(path)) return null
   return (
     <span className="flex items-center gap-1 text-xs whitespace-nowrap text-muted-foreground">
       <span aria-hidden className="size-1.5 rounded-full bg-[var(--color-icon-secondary)]" />
       {t('accounts.earlierPrices')}
     </span>
   )
+}
+
+/** The sign, when the latest answer of `path` held such a price, and nothing when it did not. */
+export function EarlierPrices({ path }: { path: string }) {
+  return useEarlierPrices(path) ? <EarlierSign /> : null
 }

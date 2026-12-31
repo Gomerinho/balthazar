@@ -15,6 +15,7 @@ import {
 import { DialogForm } from '@/components/shared/DialogForm'
 import { NumericField } from '@/components/shared/NumericInput'
 import { PrivateAmountField } from '@/components/shared/PrivateAmountField'
+import { EarlierPrices } from '@/components/shared/PriceFreshnessDot'
 import { useMoney } from '@/hooks/use-money'
 import { parseAmount } from '@/lib/utils'
 import { AllocationPicker } from './AllocationPicker'
@@ -194,9 +195,12 @@ export function GoalForm({
             />
           </div>
           <section className="flex flex-col gap-1" aria-labelledby="goal-accounts-title">
-            <Text weight="medium" color="secondary" id="goal-accounts-title">
-              {t('goals.includedAccounts')}
-            </Text>
+            <span className="flex items-center gap-1.5">
+              <Text weight="medium" color="secondary" id="goal-accounts-title">
+                {t('goals.includedAccounts')}
+              </Text>
+              <EarlierPrices path="/accounts" />
+            </span>
             <Text type="supporting" color="secondary">
               {t('goals.form.accountsHint')}
             </Text>

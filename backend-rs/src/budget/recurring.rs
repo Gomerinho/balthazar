@@ -572,13 +572,8 @@ pub async fn upcoming(
             && amount > Decimal::ZERO
         {
             // The calendar is totalled in euros, and the due is in the card's currency.
-            let amount = amount_in_eur(
-                &*state.ledger.screen_prices,
-                today,
-                amount,
-                &account.currency,
-            )
-            .await;
+            let amount =
+                amount_in_eur(&*state.ledger.prices, today, amount, &account.currency).await;
             occurrences.push(RecurringOccurrenceResponse {
                 series_id: -account.id,
                 label: account.name.clone(),

@@ -78,7 +78,7 @@ impl Values<'_> {
             return *value;
         }
         let value = valuation::valuation_from_batch(
-            &*self.state.ledger.screen_prices,
+            &*self.state.ledger.prices,
             account,
             &self.batch,
             self.today,

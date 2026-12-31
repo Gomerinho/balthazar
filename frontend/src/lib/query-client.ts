@@ -14,13 +14,10 @@ export function createQueryClient() {
   })
 }
 
-// The cached views whose key does not start like the path they read.
-const BUDGET_PATHS = /^\/(transactions|cashflow|budgets|spending|allocation|recurring)\b/
+// The first key of the cached view a path feeds.
 function viewOf(path: string): string {
-  if (BUDGET_PATHS.test(path)) return 'budget'
   if (path.startsWith('/history/pnl')) return 'pnl'
   if (path.startsWith('/history/net-worth')) return 'net-worth-intraday'
-  if (path.endsWith('/savings-interest')) return 'savings'
   return path.split('/')[1]
 }
 

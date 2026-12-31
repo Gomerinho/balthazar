@@ -682,7 +682,7 @@ pub async fn category_detail(
     // The list names each row's own currency, so it keeps the row's own amount: only the totals are
     // in euros.
     let own_amounts: Vec<Decimal> = rows.iter().map(|tx| tx.amount).collect();
-    repo::amounts_in_eur(&*state.ledger.screen_prices, state.clock.today(), &mut rows).await;
+    repo::amounts_in_eur(&*state.ledger.prices, state.clock.today(), &mut rows).await;
     let refs = Refs::load(&state.db, &rows).await?;
     let mut total = Decimal::ZERO;
     let mut per_child: HashMap<i64, (Decimal, i32)> = HashMap::new();

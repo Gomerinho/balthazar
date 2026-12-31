@@ -256,6 +256,7 @@ pub async fn overview(
         let mut conn = state.db.pool_handle();
         let points = build_history(
             state,
+            &*state.ledger.prices,
             &mut conn,
             &configured_ids,
             months.clamp(1, 24),

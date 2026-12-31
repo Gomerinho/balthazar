@@ -182,7 +182,7 @@ pub async fn find_all(
     }
     let sums = repo::sums_by_categories_between(
         &state.db,
-        &*state.ledger.screen_prices,
+        &*state.ledger.prices,
         state.clock.today(),
         &all_ids,
         cycle.start,

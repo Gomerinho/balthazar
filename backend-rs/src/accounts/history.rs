@@ -21,6 +21,7 @@ use crate::auth::Auth;
 use crate::error::AppResult;
 use crate::ledger::decimal::divide;
 use crate::ledger::model::{Account, AccountHolding, AccountType, BalanceSnapshot};
+use crate::ledger::prices::PriceRead;
 use crate::ledger::sync_values::java_is_blank;
 use crate::ledger::{access, accounts, providers, snapshots, transactions, valuation};
 
@@ -202,6 +203,7 @@ fn carry_added_accounts_back(
 /// buildHistory.
 pub async fn build_history(
     state: &AppState,
+    prices: &dyn PriceRead,
     conn: &mut DbHandle<'_>,
     account_ids: &[i64],
     months: i32,
@@ -215,7 +217,6 @@ pub async fn build_history(
     }
     let shares = assert_readable(&mut *conn, &list, member_id).await?;
     let today = state.clock.today();
-    let prices = &*state.ledger.screen_prices;
     let batch = valuation::ValuationBatch::load(&mut *conn, &list).await?;
     valuation::prefetch_batch(prices, &list, &batch, today).await;
     let mut valuations = HashMap::with_capacity(list.len());
@@ -410,7 +411,16 @@ pub async fn get_history(
     let split = params.boolean("split", false)?;
     let mut conn = state.db.pool_handle();
     Ok(axum::Json(
-        build_history(&state, &mut conn, &ids, months, split, auth.member_id).await?,
+        build_history(
+            &state,
+            &*state.ledger.screen_prices,
+            &mut conn,
+            &ids,
+            months,
+            split,
+            auth.member_id,
+        )
+        .await?,
     ))
 }
 

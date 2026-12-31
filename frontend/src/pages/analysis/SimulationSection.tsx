@@ -12,6 +12,7 @@ import { Text } from '@astryxdesign/core/Text'
 import { CardHeader } from '@/components/shared/CardHeader'
 import { FactRow, FactTable } from '@/components/shared/FactTable'
 import { ErrorState } from '@/components/shared/ErrorState'
+import { EarlierPrices } from '@/components/shared/PriceFreshnessDot'
 import { useAllocationTargets, useProjection } from '@/features/analysis/hooks'
 import { useDashboard } from '@/features/dashboard/hooks'
 import { useGoals } from '@/features/goals/hooks'
@@ -498,11 +499,15 @@ export function SimulationSection({
               />
             </div>
             {active && (
-              <Text color="secondary">
-                {applied
-                  ? t('analysis.simulation.applied', { shocks: applied })
-                  : t('analysis.simulation.appliedNone')}
-              </Text>
+              <div className="flex flex-wrap items-center gap-x-2">
+                <Text color="secondary">
+                  {applied
+                    ? t('analysis.simulation.applied', { shocks: applied })
+                    : t('analysis.simulation.appliedNone')}
+                </Text>
+                {/* The sentence below starts from the dashboard's net worth. */}
+                <EarlierPrices path="/dashboard" />
+              </div>
             )}
           </div>
 

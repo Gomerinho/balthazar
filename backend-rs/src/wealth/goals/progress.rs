@@ -35,14 +35,6 @@ impl<'a> Ctx<'a> {
         }
     }
 
-    /// For the goal screens, which only show these figures.
-    pub fn screen(state: &'a AppState) -> Self {
-        Self {
-            prices: &*state.ledger.screen_prices,
-            ..Self::of(state)
-        }
-    }
-
     fn current_month(&self) -> YearMonth {
         YearMonth::of(self.today)
     }
@@ -397,7 +389,11 @@ pub async fn to_responses_batch(
     }
     debug_assert!(goals.iter().all(|g| g.member_id == member_id));
 
-    let ctx = Ctx::screen(state);
+    let mut ctx = Ctx::of(state);
+    // Preloaded is the dashboard's call: it shows these beside its own figures, priced alike.
+    if preloaded.is_some() {
+        ctx.prices = &*state.ledger.screen_prices;
+    }
 
     let mut seen_accounts = HashSet::new();
     let mut unique_accounts: Vec<Account> = Vec::new();
@@ -632,7 +628,7 @@ pub async fn to_response(
     conn: &mut DbHandle<'_>,
     goal: &Goal,
 ) -> AppResult<GoalProgressResponse> {
-    let ctx = Ctx::screen(state);
+    let ctx = Ctx::of(state);
     let mut accounts = Vec::with_capacity(goal.accounts.len());
     for account in &goal.accounts {
         accounts.push(dto::to_json(&mut *conn, ctx.prices, account, ctx.today).await?);

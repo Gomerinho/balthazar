@@ -14,6 +14,7 @@ import { useDeleteGoal, useGoal } from '@/features/goals/hooks'
 import { useHistory } from '@/features/history/hooks'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { ErrorState } from '@/components/shared/ErrorState'
+import { EarlierPrices } from '@/components/shared/PriceFreshnessDot'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { ValueChart, type ValuePoint } from '@/components/shared/ValueChart'
 import { useMoney } from '@/hooks/use-money'
@@ -334,7 +335,10 @@ export function GoalDetailPage({ initialSection = 'overview' }: { initialSection
             )}
             {!isRecurring && <IncludedAccounts goal={goal} />}
           </div>
-          <div className="min-w-0">{chart}</div>
+          <div className="min-w-0">
+            {chart}
+            <EarlierPrices path="/history" />
+          </div>
         </div>
       </Card>
 
