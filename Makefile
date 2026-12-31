@@ -46,8 +46,8 @@ check-services: ## the Python sidecars (ruff, ty, our own rules) and the shell s
 
 # Reads the Rust sources: neither the backend nor its database has to be built. Run from
 # backend-rs, for its cargo settings and so that it prints paths as clippy does.
-TYPEGEN := cd backend-rs && cargo run --quiet --locked --package picsou-typegen \
-           --target-dir target/typegen --
+TYPEGEN_CRATE := --quiet --locked --package picsou-typegen --profile typegen --target-dir target/typegen
+TYPEGEN := cd backend-rs && cargo run $(TYPEGEN_CRATE) --
 TYPES := src ../frontend/src/types/api.gen.ts
 
 types: ## rewrite the TypeScript types from the Rust ones (after a change to what a route answers)
@@ -58,7 +58,7 @@ check-repo: ## what no compiler sees: shipped migrations, dead links, personal d
 
 check-types: ## the generated TypeScript types match the Rust ones, and clippy on what writes them
 	$(TYPEGEN) $(TYPES) --check
-	cd backend-rs && cargo clippy --quiet --locked --package picsou-typegen --target-dir target/typegen -- -D warnings
+	cd backend-rs && cargo clippy $(TYPEGEN_CRATE) -- -D warnings
 
 check-layers: ## no backend module names one of a higher layer (backend-rs/layers.tsv)
 	$(TYPEGEN) layers src layers.tsv

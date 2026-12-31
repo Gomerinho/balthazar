@@ -132,12 +132,9 @@ verbose_file_reads = "deny"
 [profile.dev.package."*"]
 opt-level = 2
 
-# They run at each build and each `make check`, and "*" leaves out the crates of the workspace.
+# It runs at each build, and "*" leaves out the crates of the workspace.
 [profile.dev.package.picsou-db-macros]
 opt-level = 2
-
-[profile.dev.package.picsou-typegen]
-opt-level = 1
 
 # As many units as modules: with fewer, rustc merges them and a change generates its neighbours again.
 # A build after a change took 10 to 17 s instead of 19 to 24.
@@ -153,4 +150,10 @@ codegen-units = 256
 lto = "off"
 
 [profile.release.package.picsou]
+opt-level = 1
+
+# It parses every source of the backend at each `make check`: three times faster than unoptimized.
+# Not from `dev`, whose optimised dependencies take a new worktree minutes to compile.
+[profile.typegen]
+inherits = "release"
 opt-level = 1
