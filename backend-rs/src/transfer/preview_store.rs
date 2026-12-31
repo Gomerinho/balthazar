@@ -75,7 +75,9 @@ impl<T> PreviewStore<T> {
     }
 
     fn lock(&self) -> std::sync::MutexGuard<'_, Inner<T>> {
-        self.inner.lock().unwrap_or_else(|e| e.into_inner())
+        self.inner
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
     fn is_expired(&self, entry: &Entry<T>, now: DateTime<Utc>) -> bool {

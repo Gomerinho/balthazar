@@ -10,8 +10,8 @@ import { CurrencyDisplay } from '@/components/shared/CurrencyDisplay'
 import { SortHeader } from '@/components/shared/SortHeader'
 import { useAriaSort, useTableSort, type SortColumns } from '@/hooks/use-table-sort'
 import { signedAmountClass } from '@/lib/money'
-import { cn, formatQuantity, localeFromLanguage, toDate } from '@/lib/utils'
-import { TrendDown, TrendUp } from '@phosphor-icons/react'
+import { cn, formatDate, formatQuantity, localeFromLanguage } from '@/lib/utils'
+import { TrendDownIcon, TrendUpIcon } from '@phosphor-icons/react'
 import { useRealizedPnl } from '@/features/accounts/hooks'
 import type { RealizedLot } from '@/types/api'
 
@@ -55,7 +55,7 @@ export function RealizedPnlSection({ accountId, enabled = true }: RealizedPnlSec
   const { t, i18n } = useTranslation()
   const locale = localeFromLanguage(i18n.resolvedLanguage ?? i18n.language)
   const { data } = useRealizedPnl(accountId, enabled)
-  const [measure, tier] = useWidthTier<HTMLDivElement>()
+  const [measure, tier] = useWidthTier()
   const wide = tier === 'wide'
   const narrow = tier === 'narrow'
   // These are closed lots, so there is no "value" column: the realized gain is the figure the
@@ -73,15 +73,11 @@ export function RealizedPnlSection({ accountId, enabled = true }: RealizedPnlSec
   const plugins = useMemo(() => ({ ariaSort }), [ariaSort])
 
   // Defensive: demo mode returns {} for unhandled endpoints, so guard `lots` too.
-  if (!data || !data.lots || data.lots.length === 0) return null
+  const latest = data?.lots[0]
+  if (!data || !latest) return null
 
   const { currency, realizedTotal, lots } = data
-  const firstSale = lots.reduce((first, lot) => (lot.date < first ? lot.date : first), lots[0].date)
-
-  const formatDate = (iso: string) => {
-    const d = toDate(iso)
-    return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString(locale)
-  }
+  const firstSale = lots.reduce((first, lot) => (lot.date < first ? lot.date : first), latest.date)
 
   const header = (key: RealizedSortKey, label: string) => (
     <SortHeader sortKey={key} sort={sort} onSort={toggle}>
@@ -194,9 +190,9 @@ export function RealizedPnlSection({ accountId, enabled = true }: RealizedPnlSec
           )}
         >
           {realizedTotal >= 0 ? (
-            <TrendUp className="size-4" aria-hidden />
+            <TrendUpIcon className="size-4" aria-hidden />
           ) : (
-            <TrendDown className="size-4" aria-hidden />
+            <TrendDownIcon className="size-4" aria-hidden />
           )}
           <CurrencyDisplay value={realizedTotal} currency={currency} showSign />
         </div>

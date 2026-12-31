@@ -192,8 +192,8 @@ pub fn parse_decimal(
 
 /// new BigDecimal(s): optional sign, digits with an optional point, optional exponent.
 pub fn java_big_decimal(s: &str) -> Option<Decimal> {
-    let (mantissa, exponent) = match s.find(['e', 'E']) {
-        Some(i) => (&s[..i], Some(&s[i + 1..])),
+    let (mantissa, exponent) = match s.split_once(['e', 'E']) {
+        Some((mantissa, exponent)) => (mantissa, Some(exponent)),
         None => (s, None),
     };
     let digits = mantissa.strip_prefix(['+', '-']).unwrap_or(mantissa);
@@ -204,11 +204,7 @@ pub fn java_big_decimal(s: &str) -> Option<Decimal> {
     {
         return None;
     }
-    let normalized = if digits.ends_with('.') {
-        &mantissa[..mantissa.len() - 1]
-    } else {
-        mantissa
-    };
+    let normalized = mantissa.strip_suffix('.').unwrap_or(mantissa);
     let mut value = if normalized.starts_with('.')
         || normalized.starts_with("-.")
         || normalized.starts_with("+.")
@@ -338,12 +334,7 @@ impl DatePattern {
                         min_value: 1,
                         max_value: 24,
                     },
-                    'm' if count <= 2 => Token::TimeNumber {
-                        count,
-                        min_value: 0,
-                        max_value: 59,
-                    },
-                    's' if count <= 2 => Token::TimeNumber {
+                    'm' | 's' if count <= 2 => Token::TimeNumber {
                         count,
                         min_value: 0,
                         max_value: 59,
@@ -446,11 +437,11 @@ impl DatePattern {
                 }
                 Token::Month(count) if *count >= 3 => {
                     let rest: String = chars[pos..].iter().collect();
-                    let (number, len) = MONTHS.iter().enumerate().find_map(|(i, name)| {
-                        let label = if *count == 3 { &name[..3] } else { name };
-                        rest.starts_with(label).then_some((i + 1, label.len()))
+                    let (number, len) = (1..).zip(MONTHS).find_map(|(number, name)| {
+                        let label = if *count == 3 { name.get(..3)? } else { name };
+                        rest.starts_with(label).then_some((number, label.len()))
                     })?;
-                    month = Some(number as i64);
+                    month = Some(number);
                     pos += len;
                 }
                 Token::Month(count) => {
@@ -476,7 +467,7 @@ impl DatePattern {
                     let _ = digits(&chars, &mut pos, *count, *count, next_is_number)?;
                 }
                 Token::AmPm => {
-                    if !matches!(chars.get(pos..pos + 2), Some(['A', 'M'] | ['P', 'M'])) {
+                    if !matches!(chars.get(pos..pos + 2), Some(['A' | 'P', 'M'])) {
                         return None;
                     }
                     pos += 2;

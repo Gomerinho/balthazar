@@ -1,21 +1,83 @@
 //! `sql!("...")` prepares the statement against the real schema while the crate compiles;
-//! `migrations!()` lists the scripts that make that schema.
-
-use std::path::PathBuf;
+//! `migrations!()` lists the scripts that make that schema. `typegen` includes this file, to check the
+//! same way the statements put together from constants. Each of the two says where [`source_dir`] is.
 
 use rusqlite::Connection;
 use rusqlite::functions::{Aggregate, Context, FunctionFlags};
+
+use crate::source_dir;
 
 thread_local! {
     static SCHEMA: Result<Connection, String> = open();
 }
 
-/// The error SQLite gives for `sql`, or nothing when it is valid. A migration that fails is reported
-/// once, by [`broken_schema`], not at every query.
+/// The error SQLite gives for `sql`, or what this code never asks of it, or nothing when it is valid.
+/// A migration that fails is reported once, by [`broken_schema`], not at every query.
 pub fn check(sql: &str) -> Result<(), String> {
+    if let Some(refused) = refused(sql) {
+        return Err(refused);
+    }
     SCHEMA.with(|schema| match schema {
         Ok(conn) => conn.prepare(sql).map(|_| ()).map_err(|e| e.to_string()),
         Err(_) => Ok(()),
+    })
+}
+
+/// The words, strings and signs of a statement, words in lower case.
+pub fn tokens(sql: &str) -> Vec<String> {
+    let is_word = |c: char| c.is_alphanumeric() || c == '_';
+    let mut tokens = Vec::new();
+    let mut rest = sql.trim_start();
+    while let Some(first) = rest.chars().next() {
+        let end = if is_word(first) {
+            rest.find(|c| !is_word(c)).unwrap_or(rest.len())
+        } else if first == '\'' {
+            rest[1..].find('\'').map_or(rest.len(), |at| at + 2)
+        } else {
+            first.len_utf8()
+        };
+        let (token, after) = rest.split_at(end);
+        tokens.push(token.to_ascii_lowercase());
+        rest = after.trim_start();
+    }
+    tokens
+}
+
+/// What SQLite accepts and this code does not.
+fn refused(sql: &str) -> Option<String> {
+    let tokens = tokens(sql);
+    let at = |i: usize| tokens.get(i).map_or("", String::as_str);
+    (0..tokens.len()).find_map(|i| match (at(i), at(i + 1)) {
+        ("current_timestamp" | "current_date" | "current_time" | "'now'", _) | ("now", "(") => {
+            Some(format!(
+                "{} reads the machine's clock: bind `state.clock.now()` or `state.clock.today()`",
+                at(i)
+            ))
+        }
+        ("sum" | "avg" | "total", "(") if !(at(i + 3) == ")" && is_integer(at(i + 2))) => Some(format!(
+            "{}() adds binary floats, and an amount is TEXT: write dec_sum(), and divide with dec_div()",
+            at(i)
+        )),
+        ("as", "real" | "numeric" | "float" | "double" | "decimal") => Some(format!(
+            "AS {} makes a binary float of an amount: compare with dec_cmp(), compute with dec_*()",
+            at(i + 1)
+        )),
+        _ => None,
+    })
+}
+
+/// Whether every column of that name is an INTEGER, like a number of tokens.
+fn is_integer(column: &str) -> bool {
+    SCHEMA.with(|schema| {
+        schema.as_ref().is_ok_and(|conn| {
+            conn.query_row(
+                "SELECT count(*) > 0 AND count(*) = sum(c.type = 'INTEGER') \
+                 FROM sqlite_schema t JOIN pragma_table_info(t.name) c WHERE t.type = 'table' AND c.name = ?1",
+                [column],
+                |row| row.get(0),
+            )
+            .unwrap_or_default()
+        })
     })
 }
 
@@ -58,6 +120,9 @@ fn open() -> Result<Connection, String> {
     conn.pragma_update(None, "foreign_keys", false)
         .map_err(|e| e.to_string())?;
 
+    let history = source_dir()?.join("db/history.sql");
+    let history = std::fs::read_to_string(history).map_err(|e| e.to_string())?;
+    conn.execute_batch(&history).map_err(|e| e.to_string())?;
     for (version, _, path) in scripts()? {
         let script = std::fs::read_to_string(&path).map_err(|e| e.to_string())?;
         conn.execute_batch(&script)
@@ -87,8 +152,7 @@ fn inexact(conn: &Connection) -> rusqlite::Result<Option<String>> {
 
 /// (version, description, path) of the baseline, then of every `V<n>__<slug>.sql` by number.
 pub fn scripts() -> Result<Vec<(u32, String, String)>, String> {
-    let root = std::env::var("CARGO_MANIFEST_DIR").map_err(|e| e.to_string())?;
-    let dir = PathBuf::from(root).join("src/db");
+    let dir = source_dir()?.join("db");
     let baseline = dir.join("schema.sql").to_string_lossy().into_owned();
     let mut scripts = vec![(1, "baseline schema".to_owned(), baseline)];
     for entry in std::fs::read_dir(dir.join("migrations")).map_err(|e| e.to_string())? {

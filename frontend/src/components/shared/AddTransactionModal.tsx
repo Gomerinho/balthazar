@@ -89,7 +89,11 @@ function TransactionForm({
   const { t, i18n } = useTranslation()
   const locale = localeFromLanguage(i18n.resolvedLanguage ?? i18n.language)
   const money = useMoney()
-  const isInvestmentTx = initialValues?.txType === 'BUY' || initialValues?.txType === 'SELL'
+  const tradeType =
+    initialValues?.txType === 'BUY' || initialValues?.txType === 'SELL'
+      ? initialValues.txType
+      : null
+  const isInvestmentTx = tradeType !== null
   // A line that is not a trade (deposit, withdrawal, dividend, fee) keeps the cash form when
   // edited on an investment account: the buy/sell form would save it as a trade.
   const isInvestment =
@@ -108,7 +112,7 @@ function TransactionForm({
 
   // Shared state — initialized from initialValues (edit) or sensible defaults (add)
   const [date, setDate] = useState(() =>
-    initialValues?.date ? String(initialValues.date) : toLocalIsoDate(),
+    initialValues?.date ? initialValues.date : toLocalIsoDate(),
   )
   const [description, setDescription] = useState(() =>
     !isInvestmentTx ? (initialValues?.description ?? '') : '',
@@ -122,7 +126,7 @@ function TransactionForm({
 
   // Cash fields
   const initialDirection: 'deposit' | 'withdrawal' =
-    !isInvestmentTx && initialValues?.amount != null && Number(initialValues.amount) < 0
+    !isInvestmentTx && initialValues?.amount != null && initialValues.amount < 0
       ? 'withdrawal'
       : 'deposit'
   const [txDirection, setTxDirection] = useState(initialDirection)
@@ -137,14 +141,12 @@ function TransactionForm({
       : null
   const [cashAmount, setCashAmount] = useState(() =>
     !isInvestmentTx && initialValues?.amount != null
-      ? editableAmount(Math.abs(Number(initialValues.amount)), locale)
+      ? editableAmount(Math.abs(initialValues.amount), locale)
       : '',
   )
 
   // Investment fields
-  const [investType, setInvestType] = useState<'BUY' | 'SELL'>(() =>
-    isInvestmentTx ? (initialValues!.txType as 'BUY' | 'SELL') : 'BUY',
-  )
+  const [investType, setInvestType] = useState<'BUY' | 'SELL'>(tradeType ?? 'BUY')
   const [ticker, setTicker] = useState(() => (isInvestmentTx ? (initialValues?.ticker ?? '') : ''))
   const [name, setName] = useState(() => (isInvestmentTx ? (initialValues?.name ?? '') : ''))
   const [quantity, setQuantity] = useState(() =>

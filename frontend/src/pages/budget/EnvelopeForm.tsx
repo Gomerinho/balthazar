@@ -50,7 +50,7 @@ function EnvelopeFields({
   onOpenChange: (open: boolean) => void
 }) {
   const { t, i18n } = useTranslation()
-  const locale = localeFromLanguage(i18n?.resolvedLanguage ?? i18n?.language)
+  const locale = localeFromLanguage(i18n.resolvedLanguage ?? i18n.language)
   const { data: categories } = useCategories()
   const { data: budgets } = useBudgets()
   const createBudget = useCreateBudget()

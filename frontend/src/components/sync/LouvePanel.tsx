@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useLocation, useNavigate, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
-import { SignOut } from '@phosphor-icons/react'
+import { SignOutIcon } from '@phosphor-icons/react'
 import { Button } from '@astryxdesign/core/Button'
 import { Icon } from '@astryxdesign/core/Icon'
 import { Text } from '@astryxdesign/core/Text'
@@ -17,7 +17,7 @@ import {
   useStartLouveConnection,
   useSyncLouve,
 } from '@/features/sync/hooks'
-import { extractErrorMessage, getErrorCode } from '@/lib/errors'
+import { extractErrorMessage, getErrorCode, formatApiError } from '@/lib/errors'
 import { formatDateTime, isHttpUrl } from '@/lib/utils'
 
 /** Where Louve sends the browser back; also the redirect URI the backend registers. */
@@ -87,9 +87,7 @@ export function LouvePanel({ onConnected }: LouvePanelProps = {}) {
   // replaced so a reload or the back button never replays a single-use code.
   const onCallback = location.pathname === LOUVE_CALLBACK_PATH
   const completeAsync = complete.mutateAsync
-  useEffect(() => {
-    if (!onCallback || handledCallback.current) return
-    handledCallback.current = true
+  const answer = useEffectEvent(() => {
     const code = searchParams.get('code')
     const state = searchParams.get('state')
     const iss = searchParams.get('iss')
@@ -137,7 +135,12 @@ export function LouvePanel({ onConnected }: LouvePanelProps = {}) {
           toast.error(message)
         }
       })
-    // oxlint-disable-next-line react/exhaustive-deps -- runs once per callback visit; the ref guards StrictMode's double effect
+  })
+  useEffect(() => {
+    // Once per callback visit; the ref guards StrictMode's double effect.
+    if (!onCallback || handledCallback.current) return
+    handledCallback.current = true
+    answer()
   }, [onCallback])
 
   function handleConnect() {
@@ -159,6 +162,14 @@ export function LouvePanel({ onConnected }: LouvePanelProps = {}) {
       <Text type="supporting" color="secondary">
         {t('common.loading')}
       </Text>
+    )
+  }
+  if (status.isLoadingError) {
+    return (
+      <ConnectorErrorCard
+        message={formatApiError(status.error, t)}
+        onRetry={() => void status.refetch()}
+      />
     )
   }
 
@@ -246,7 +257,7 @@ export function LouvePanel({ onConnected }: LouvePanelProps = {}) {
             <Button
               type="button"
               label={t('sync.louve.disconnect')}
-              icon={<Icon icon={SignOut} />}
+              icon={<Icon icon={SignOutIcon} />}
               variant="secondary"
               isDisabled={clear.isPending}
               onClick={disconnect}

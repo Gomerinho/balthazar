@@ -66,7 +66,7 @@ export function monthFlowFacts(
         value: money.amount(outgoing, currency),
       },
     ]
-    return own ? facts : facts.filter((_, way) => [incoming, outgoing][way] > 0)
+    return own ? facts : facts.filter((_, way) => (way === 0 ? incoming : outgoing) > 0)
   })
 }
 
@@ -222,7 +222,7 @@ export function propertyFacts(
       help: { label: t('property.summary.netHelpLabel'), content: t('property.details.netHelp') },
     })
   }
-  if (line.rentalIncome != null && line.rentalIncome > 0) {
+  if (line.rentalIncome > 0) {
     facts.push({
       id: 'rent',
       label: t('property.summary.monthlyRent'),

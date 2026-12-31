@@ -244,39 +244,35 @@ fn record_origin(
     isin: Option<String>,
 ) {
     let owned_id = owned.then_some(account_id);
-    match origins.get_mut(&ticker) {
-        Some(existing) => {
-            if existing.owned_account_id.is_none() {
-                existing.owned_account_id = owned_id;
-            }
-            if !account_name.is_empty() && !existing.account_names.iter().any(|n| n == account_name)
-            {
-                existing.account_names.push(account_name.to_owned());
-            }
-            if existing.name.is_none() {
-                existing.name = name;
-            }
-            if existing.isin.is_none() {
-                existing.isin = isin;
-            }
+    if let Some(existing) = origins.get_mut(&ticker) {
+        if existing.owned_account_id.is_none() {
+            existing.owned_account_id = owned_id;
         }
-        None => {
-            let account_names = if account_name.is_empty() {
-                Vec::new()
-            } else {
-                vec![account_name.to_owned()]
-            };
-            origins.insert(
-                ticker,
-                Origin {
-                    account_id,
-                    owned_account_id: owned_id,
-                    account_names,
-                    name,
-                    isin,
-                },
-            );
+        if !account_name.is_empty() && !existing.account_names.iter().any(|n| n == account_name) {
+            existing.account_names.push(account_name.to_owned());
         }
+        if existing.name.is_none() {
+            existing.name = name;
+        }
+        if existing.isin.is_none() {
+            existing.isin = isin;
+        }
+    } else {
+        let account_names = if account_name.is_empty() {
+            Vec::new()
+        } else {
+            vec![account_name.to_owned()]
+        };
+        origins.insert(
+            ticker,
+            Origin {
+                account_id,
+                owned_account_id: owned_id,
+                account_names,
+                name,
+                isin,
+            },
+        );
     }
 }
 

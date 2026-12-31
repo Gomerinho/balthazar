@@ -384,7 +384,7 @@ async fn change_month(
                 amount,
                 auth.member_id,
             )
-            .await?
+            .await?;
         }
         None => repo::delete_month_amount(&mut conn, change.table, id, year_month).await?,
     }

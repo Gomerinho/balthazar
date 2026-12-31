@@ -30,7 +30,9 @@ export function AllocationTrajectory({ allocation }: { allocation: AllocationPoi
   const money = useMoney()
   // Above the early return: hooks must run unconditionally.
   const dateLabel = useProjectionDateLabel()
-  if (allocation.length === 0) return null
+  const first = allocation[0]
+  const last = allocation.at(-1)
+  if (!first || !last) return null
 
   const config = Object.fromEntries(
     TIER_ORDER.map((tier) => [
@@ -45,8 +47,6 @@ export function AllocationTrajectory({ allocation }: { allocation: AllocationPoi
     return row
   })
 
-  const last = allocation[allocation.length - 1]
-  const first = allocation[0]
   const shareTicks = [0, 25, 50, 75, 100]
   const shareLabel = (value: number) => formatPercent(value, { fractionDigits: 0 })
 
@@ -77,7 +77,7 @@ export function AllocationTrajectory({ allocation }: { allocation: AllocationPoi
               active ? (
                 <ProjectionTooltipFrame label={dateLabel(String(label))}>
                   {/* Top to bottom, as the bands are stacked. */}
-                  {[...TIER_ORDER].reverse().map((tier) => {
+                  {TIER_ORDER.toReversed().map((tier) => {
                     const share = allocation
                       .find((point) => point.date === label)
                       ?.tiers.find((s) => s.tier === tier)

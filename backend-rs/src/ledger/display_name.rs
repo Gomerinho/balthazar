@@ -98,7 +98,10 @@ pub fn display_name(name: &str, ticker: &str) -> String {
     }
     let mut short = name.as_str();
     while let Some(suffix) = SUFFIX.find(short) {
-        let rest = short[..suffix.start()].trim_end_matches([' ', ',', '-', '/', '&', '(']);
+        let rest = short
+            .get(..suffix.start())
+            .unwrap_or_default()
+            .trim_end_matches([' ', ',', '-', '/', '&', '(']);
         // "A CORP" and the like: a name is never cut down to nothing.
         if rest.chars().filter(|c| c.is_alphanumeric()).count() < 2 {
             break;

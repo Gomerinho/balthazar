@@ -62,7 +62,7 @@ impl Hooks {
         let mut locks = self
             .refresh_locks
             .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         Arc::clone(
             locks
                 .entry(member_id)

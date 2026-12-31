@@ -93,7 +93,7 @@ impl SecurityCache {
     fn get(&self) -> Option<SecurityValues> {
         self.values
             .read()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .clone()
     }
 
@@ -106,7 +106,7 @@ impl SecurityCache {
         let mut slot = self
             .values
             .write()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         if self.generation.load(Ordering::Acquire) == generation {
             *slot = Some(values);
         }
@@ -116,7 +116,7 @@ impl SecurityCache {
         let mut slot = self
             .values
             .write()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         self.generation.fetch_add(1, Ordering::AcqRel);
         *slot = None;
     }

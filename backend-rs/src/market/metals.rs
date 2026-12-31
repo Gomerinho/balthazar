@@ -13,6 +13,7 @@ use serde::Serialize;
 
 use super::yahoo::{YahooFinance, transport_message};
 use crate::clock::AppClock;
+use crate::http::body::{MAX_RESPONSE_BYTES, read_capped_text};
 use crate::ledger::decimal::{HALF_UP, divide};
 
 const QUOTES_PATH: &str = "/fr/or/cotation-produits/";
@@ -227,9 +228,10 @@ impl PreciousMetals {
             .send()
             .await;
         match response {
-            Ok(r) if r.status().is_success() => {
-                r.text().await.ok().filter(|b| !b.trim().is_empty())
-            }
+            Ok(r) if r.status().is_success() => read_capped_text(r, MAX_RESPONSE_BYTES)
+                .await
+                .ok()
+                .filter(|b| !b.trim().is_empty()),
             Ok(r) => {
                 tracing::warn!(
                     "Loomis FXGS quote page fetch failed: HTTP {}",

@@ -58,7 +58,7 @@ function SeriesFields({
   onOpenChange: (open: boolean) => void
 }) {
   const { t, i18n } = useTranslation()
-  const locale = localeFromLanguage(i18n?.resolvedLanguage ?? i18n?.language)
+  const locale = localeFromLanguage(i18n.resolvedLanguage ?? i18n.language)
   const { data: categories } = useCategories()
   const createRecurring = useCreateRecurring()
   const updateRecurring = useUpdateRecurring()
@@ -133,7 +133,7 @@ function SeriesFields({
       expectedAmount: direction === 'expense' ? -magnitude : magnitude,
       cadence,
       nextDueDate: nextDueDate || undefined,
-      categoryId: categoryId === '' ? undefined : Number(categoryId),
+      categoryId: categoryId === '' ? undefined : categoryId,
     }
     const options = {
       onSuccess: () => onOpenChange(false),

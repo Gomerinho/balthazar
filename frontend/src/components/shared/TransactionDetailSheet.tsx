@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { Button } from '@astryxdesign/core/Button'
 import { Icon } from '@astryxdesign/core/Icon'
 import { Text } from '@astryxdesign/core/Text'
-import { ArrowDownLeft, Coins, PencilSimple, Trash } from '@phosphor-icons/react'
+import { ArrowDownLeftIcon, CoinsIcon, PencilSimpleIcon, TrashIcon } from '@phosphor-icons/react'
 import type { Category, Transaction } from '@/types/api'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { CurrencyDisplay } from '@/components/shared/CurrencyDisplay'
@@ -107,12 +107,13 @@ export function TransactionDetailSheet({
   const canAssign =
     !!onAssignRepayment && (canAssignRepayment ? canAssignRepayment(tx) : tx.amount > 0)
 
+  const loanAccountId = tx.peerLoanLink?.accountId
   const currentId = categoryIdOf(tx)
   const currentName = categoryNameOf(tx, categories)
   const facts = Number(!!tx.accountName) + Number(!canCategorize && !!currentName)
-  const loanAction = (icon: typeof Coins, label: string, onClick: () => void) => (
+  const loanAction = (icon: typeof CoinsIcon, action: string, onClick: () => void) => (
     <Button
-      label={label}
+      label={action}
       variant="secondary"
       icon={<Icon icon={icon} />}
       onClick={onClick}
@@ -161,7 +162,7 @@ export function TransactionDetailSheet({
             isEmpty={currentName == null}
             options={options}
             onChange={(id) => {
-              onCategorize!(tx, Number(id))
+              onCategorize(tx, Number(id))
               onClose()
             }}
           />
@@ -173,23 +174,23 @@ export function TransactionDetailSheet({
           the link actions could only fail, so the panel points at the loan instead. */}
       {!tx.peerLoanLink &&
         canStartLoan &&
-        loanAction(Coins, t('peerLoan.fromTransaction.action'), () => {
+        loanAction(CoinsIcon, t('peerLoan.fromTransaction.action'), () => {
           onCreatePeerLoan(tx)
           onClose()
         })}
       {!tx.peerLoanLink &&
         canAssign &&
-        loanAction(ArrowDownLeft, t('peerLoan.fromTransaction.assignAction'), () => {
-          onAssignRepayment!(tx)
+        loanAction(ArrowDownLeftIcon, t('peerLoan.fromTransaction.assignAction'), () => {
+          onAssignRepayment(tx)
           onClose()
         })}
       {tx.peerLoanLink &&
         loanAction(
-          Coins,
+          CoinsIcon,
           t('peerLoan.linkedTransaction', { name: tx.peerLoanLink.accountName }),
           () => {
             onClose()
-            void navigate(`/accounts/${tx.peerLoanLink!.accountId}`, {
+            void navigate(`/accounts/${loanAccountId}`, {
               state: buildBackState(location),
             })
           },
@@ -206,7 +207,7 @@ export function TransactionDetailSheet({
           <Button
             label={t('common.edit')}
             variant="secondary"
-            icon={<Icon icon={PencilSimple} />}
+            icon={<Icon icon={PencilSimpleIcon} />}
             onClick={() => {
               editable(tx)
               onClose()
@@ -218,7 +219,7 @@ export function TransactionDetailSheet({
           <Button
             label={t('common.delete')}
             variant="destructive"
-            icon={<Icon icon={Trash} />}
+            icon={<Icon icon={TrashIcon} />}
             onClick={() => {
               setDeleteError(null)
               setShowDeleteConfirm(true)

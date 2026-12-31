@@ -19,8 +19,8 @@ use super::port::{self, ExchangePort, FetchError};
 use crate::AppState;
 use crate::clock::AppClock;
 use crate::config::Config;
+use crate::http::body::{ReadBodyError, read_capped_bytes};
 use crate::ledger::sync_values::{java_is_blank, java_strip};
-use crate::native_sidecars::common::{ReadBodyError, read_capped_bytes};
 
 const TIMEOUT: Duration = Duration::from_secs(10);
 const MAX_RESPONSE_BYTES: usize = 256 * 1024;
@@ -53,11 +53,9 @@ type Balances = BTreeMap<String, Decimal>;
 
 pub(super) fn http_client() -> reqwest::Client {
     // Custom authentication headers must never be forwarded to a redirect target.
-    reqwest::Client::builder()
-        .redirect(reqwest::redirect::Policy::none())
+    crate::http::http_client_builder(Some(TIMEOUT))
         .retry(reqwest::retry::never())
         .user_agent("Picsou")
-        .timeout(TIMEOUT)
         .build()
         .expect("the OKX HTTP client builds with the default TLS backend")
 }
@@ -177,8 +175,8 @@ fn signed_headers(
         .as_deref()
         .ok_or_else(|| unexpected_client_failure(path, "missing API passphrase"))?;
     let timestamp = clock.now().to_rfc3339_opts(SecondsFormat::Millis, true);
-    let mut mac =
-        Hmac::<Sha256>::new_from_slice(secret.as_bytes()).expect("HMAC takes any key length");
+    let mut mac = Hmac::<Sha256>::new_from_slice(secret.as_bytes())
+        .map_err(|_| unexpected_client_failure(path, "unusable API secret"))?;
     mac.update(format!("{timestamp}GET{path}").as_bytes());
     let signature = STANDARD.encode(mac.finalize().into_bytes());
     let mut headers = HeaderMap::new();

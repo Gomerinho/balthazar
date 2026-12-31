@@ -305,7 +305,8 @@ impl Wallet<'_> {
                 let key = entry
                     .get("accountIndex")
                     .and_then(Value::as_u64)
-                    .and_then(|i| keys.get(i as usize).copied());
+                    .and_then(|i| usize::try_from(i).ok())
+                    .and_then(|i| keys.get(i).copied());
                 let own = match entry.get("owner").and_then(Value::as_str) {
                     Some(owner) => owner == self.address,
                     None => key.is_some_and(|k| token_accounts.contains(k)),
@@ -413,13 +414,12 @@ impl Wallet<'_> {
                 if skip.contains(signature.as_str()) && !whole {
                     continue;
                 }
-                let effect = match reading.effects.get(signature) {
-                    Some(effect) => effect.clone(),
-                    None => {
-                        let effect = self.effect(signature, &token_accounts).await?;
-                        reading.effects.insert(signature.clone(), effect.clone());
-                        effect
-                    }
+                let effect = if let Some(effect) = reading.effects.get(signature) {
+                    effect.clone()
+                } else {
+                    let effect = self.effect(signature, &token_accounts).await?;
+                    reading.effects.insert(signature.clone(), effect.clone());
+                    effect
                 };
                 listed.push(effect);
             }
@@ -528,15 +528,14 @@ impl Wallet<'_> {
         }
         let mut dates: HashMap<u64, NaiveDate> = HashMap::new();
         for (id, account, amount, slot) in found {
-            let date = match dates.get(&slot) {
-                Some(date) => *date,
-                None => {
-                    let time = self.call("getBlockTime", json!([slot])).await?;
-                    let time = time.as_i64().and_then(|t| DateTime::from_timestamp(t, 0));
-                    let date = self.local_date(time.ok_or("unreadable rewards")?);
-                    dates.insert(slot, date);
-                    date
-                }
+            let date = if let Some(date) = dates.get(&slot) {
+                *date
+            } else {
+                let time = self.call("getBlockTime", json!([slot])).await?;
+                let time = time.as_i64().and_then(|t| DateTime::from_timestamp(t, 0));
+                let date = self.local_date(time.ok_or("unreadable rewards")?);
+                dates.insert(slot, date);
+                date
             };
             let effect = Effect {
                 signature: id.clone(),
@@ -591,7 +590,7 @@ impl Wallet<'_> {
                     fee: None,
                     network: "Solana",
                     fee_only: false,
-                    kind: history::kind_of(quantity),
+                    kind: Some(history::kind_of(quantity)),
                 });
             }
         }
@@ -664,11 +663,13 @@ impl Wallet<'_> {
                     fee,
                     network: "Solana",
                     fee_only: fee.is_some_and(|fee| quantity == -fee),
-                    kind: if effect.reward && ticker == "SOL" && quantity > Decimal::ZERO {
-                        Some(KIND_REWARD)
-                    } else {
-                        history::kind_of(quantity)
-                    },
+                    kind: Some(
+                        if effect.reward && ticker == "SOL" && quantity > Decimal::ZERO {
+                            KIND_REWARD
+                        } else {
+                            history::kind_of(quantity)
+                        },
+                    ),
                 });
             }
         }

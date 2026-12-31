@@ -35,7 +35,7 @@ export function LoginPage() {
   const usernameMissing = username.trim() === ''
   const passwordMissing = password === ''
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.SubmitEvent) => {
     e.preventDefault()
     setSubmitted(true)
     setError(null)

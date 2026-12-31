@@ -1,6 +1,6 @@
-import { useState, type FormEvent } from 'react'
+import { useState, type SubmitEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Eye, EyeSlash } from '@phosphor-icons/react'
+import { EyeIcon, EyeSlashIcon } from '@phosphor-icons/react'
 import { Button } from '@astryxdesign/core/Button'
 import { Icon } from '@astryxdesign/core/Icon'
 import { Selector } from '@astryxdesign/core/Selector'
@@ -85,7 +85,7 @@ export function CryptoExchangeForm({ onSuccess, onCancel, variant }: CryptoExcha
     setError(null)
   }
 
-  function handleSubmit(e: FormEvent) {
+  function handleSubmit(e: SubmitEvent) {
     e.preventDefault()
     // The region list is no native field: Enter in a text field would submit without one.
     if (needsRegion) return
@@ -226,7 +226,7 @@ export function CryptoExchangeForm({ onSuccess, onCancel, variant }: CryptoExcha
           <Button
             type="button"
             label={t(showSecret ? 'sync.exchanges.hideSecret' : 'sync.exchanges.showSecret')}
-            icon={<Icon icon={showSecret ? EyeSlash : Eye} />}
+            icon={<Icon icon={showSecret ? EyeSlashIcon : EyeIcon} />}
             isIconOnly
             variant="secondary"
             onClick={() => setShowSecret((shown) => !shown)}

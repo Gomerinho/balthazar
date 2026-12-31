@@ -24,7 +24,7 @@ pub const BOOKED_BALANCE_TYPES: [&str; 2] = ["CLBD", "ITBD"];
 pub fn is_booked_balance_type(balance_type: Option<&str>) -> bool {
     balance_type
         .map(java_trim)
-        .map(|t| t.to_uppercase())
+        .map(str::to_uppercase)
         .is_some_and(|t| BOOKED_BALANCE_TYPES.contains(&t.as_str()))
 }
 /// account.name is VARCHAR(100).
@@ -384,6 +384,7 @@ fn card_data(
         .and(selected)
         .and_then(|item| real_currency(currency_of(item)))
         .or_else(|| real_currency(details.currency.as_deref()))
+        // allowed(invented-currency): euro-area banks leave it out, or send XXX, on their cards
         .unwrap_or_else(|| "EUR".to_owned());
     let account_name = account_name(details);
     let statement = statement_of(details);
@@ -487,6 +488,7 @@ fn amount_of(uid: &str, item: &BalanceItem) -> Result<Decimal, EbError> {
         .balance_amount
         .as_ref()
         .and_then(|a| a.amount.as_deref())
+        // allowed(invented-zero): an empty text is not a number: the next line returns an error
         .unwrap_or_default();
     parse_big_decimal(java_trim(amount)).ok_or_else(|| {
         EbError::Other(AppError::Internal(format!(

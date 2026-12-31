@@ -16,10 +16,8 @@ const UNREACHABLE: &str = "Could not reach Wise. Try again in a moment.";
 
 /// The client every Wise request goes through: no redirects, 10 s to connect, 30 s per request.
 pub(super) fn http_client() -> reqwest::Client {
-    reqwest::Client::builder()
-        .redirect(reqwest::redirect::Policy::none())
+    crate::http::http_client_builder(Some(Duration::from_secs(30)))
         .connect_timeout(Duration::from_secs(10))
-        .timeout(Duration::from_secs(30))
         .build()
         .expect("the Wise HTTP client builds with the default TLS backend")
 }

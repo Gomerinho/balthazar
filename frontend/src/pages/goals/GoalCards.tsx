@@ -114,7 +114,7 @@ export function SavingsGoalSummary({ goal, today }: { goal: GoalProgress; today:
         />
       </div>
       {sentence && <Text className="mt-3">{sentence}</Text>}
-      {(asked || pace) && (
+      {(asked !== null || pace !== null) && (
         <FactTable className="mt-3">
           {asked && <FactRow id={asked.id} label={asked.label} value={asked.value} />}
           {pace && <FactRow id="pace" label={t('goals.card.pace')} value={pace} />}

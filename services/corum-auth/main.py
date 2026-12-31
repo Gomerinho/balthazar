@@ -26,18 +26,20 @@ from typing import Any
 from urllib.parse import quote, urlsplit
 
 from fastapi import HTTPException
-from picsou_sidecar import configure_logging, create_app, upstream_unavailable
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from playwright.async_api import (
     Browser,
     BrowserContext,
     Error as PlaywrightError,
-    StorageState,
-    Playwright,
     Page,
+    Playwright,
+    StorageState,
     async_playwright,
 )
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
+
 from life_parser import parse_life, parse_operations
+from picsou_sidecar import configure_logging, create_app, error_site, upstream_unavailable
+from picsou_sidecar.pages import first_visible
 from positions_parser import PositionsFormatError, parse_snapshot
 
 log = configure_logging("corum-auth")
@@ -49,8 +51,7 @@ LOGIN_URL = f"{BASE_URL}/connexion"
 # only these headers is answered 403 Error 1010 ("the owner has banned your
 # browser's signature") before any application code runs.
 BROWSER_USER_AGENT = (
-    "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
-    "(KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
+    "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
 )
 # The probes and the payload reads share these. The portal serves the SPA from
 # `/`, so a read that omits Referer/Origin is not the request the app makes.
@@ -74,6 +75,8 @@ LIFE_DETAIL_PATH = "/api/contract/life/{code}"
 OPERATIONS_PATH = "/api/operations/"
 
 LOGIN_FORM_TIMEOUT_SECONDS = 25
+# For a field of a form that is already up.
+FIELD_TIMEOUT_SECONDS = 0.8
 SUBMIT_TIMEOUT_SECONDS = 30
 # No second factor was observed, but the cookie is captured by watching the
 # first authenticated call the dashboard makes, so the wait is bounded by how
@@ -114,20 +117,20 @@ class LoginRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     # A CORUM client id, not an email address.
-    login: str = Field(min_length=1, max_length=100)
-    password: str = Field(min_length=1, max_length=100)
+    login: str = Field(min_length=1, max_length=100, repr=False)
+    password: str = Field(min_length=1, max_length=100, repr=False)
 
 
 class SessionRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    sessionState: str = Field(min_length=2, max_length=2_000_000)
+    sessionState: str = Field(min_length=2, max_length=2_000_000, repr=False)
 
 
 class SessionResponse(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    sessionState: str
+    sessionState: str = Field(repr=False)
 
 
 class HoldingPayload(BaseModel):
@@ -311,8 +314,8 @@ async def _close_resources(
             continue
         try:
             await asyncio.wait_for(getattr(resource, close_method)(), timeout=5)
-        except Exception:
-            log.warning("CORUM browser resource cleanup failed", exc_info=True)
+        except Exception as exc:  # noqa: BLE001 - a resource that does not close must not hide the result
+            log.warning("CORUM browser resource cleanup failed (%s)", error_site(exc))
 
 
 async def _type_into(page: Any, selectors: list[str], value: str) -> bool:
@@ -322,36 +325,21 @@ async def _type_into(page: Any, selectors: list[str], value: str) -> bool:
     the form invalid with nothing on screen to explain it.
     """
     for selector in selectors:
-        locator = page.locator(selector).first
+        locator = await first_visible(page, [selector], FIELD_TIMEOUT_SECONDS)
+        if locator is None:
+            continue
         try:
-            if await locator.is_visible(timeout=800):
-                await locator.click()
-                await locator.press_sequentially(value, delay=45)
-                await locator.blur()
-                return True
-        except Exception:
+            await locator.click()
+            await locator.press_sequentially(value, delay=45)
+            await locator.blur()
+            return True
+        except PlaywrightError:
             continue
     return False
 
 
-async def _wait_for_visible(page: Any, selectors: list[str], timeout_seconds: int):
-    for _ in range(timeout_seconds * 4):
-        for selector in selectors:
-            locator = page.locator(selector).first
-            try:
-                if await locator.is_visible(timeout=800):
-                    return locator
-            except Exception:
-                continue
-        await asyncio.sleep(0.25)
-    return None
-
-
 LAUNCH_ARGS = ["--disable-blink-features=AutomationControlled"]
-USER_AGENT = (
-    "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
-    "(KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
-)
+USER_AGENT = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
 
 
 async def _new_browser(
@@ -385,9 +373,7 @@ async def _new_browser(
         # Fonts and media are dead weight either way.
         await context.route(
             "**/*",
-            lambda route: route.abort()
-            if route.request.resource_type in ("media", "font")
-            else route.continue_(),
+            lambda route: route.abort() if route.request.resource_type in ("media", "font") else route.continue_(),
         )
     except BaseException:
         # The caller never receives the browser, so this is the only place the
@@ -401,10 +387,13 @@ def _is_portal_url(url: str) -> bool:
     try:
         parsed = urlsplit(url)
         origin = urlsplit(BASE_URL)
-        return (parsed.scheme == "https" and parsed.hostname == origin.hostname
-                and (443 if parsed.port is None else parsed.port)
-                == (443 if origin.port is None else origin.port)
-                and not parsed.username and not parsed.password)
+        return (
+            parsed.scheme == "https"
+            and parsed.hostname == origin.hostname
+            and (443 if parsed.port is None else parsed.port) == (443 if origin.port is None else origin.port)
+            and not parsed.username
+            and not parsed.password
+        )
     except ValueError:
         return False
 
@@ -426,8 +415,7 @@ async def _new_page(context: BrowserContext) -> Page:
         count = hops.pop(previous, 0) + 1 if previous else 0
         hops[request_id] = count
         if count > 5 or not _is_portal_url(event["request"]["url"]):
-            await session.send("Fetch.failRequest", {
-                "requestId": request_id, "errorReason": "BlockedByClient"})
+            await session.send("Fetch.failRequest", {"requestId": request_id, "errorReason": "BlockedByClient"})
         else:
             await session.send("Fetch.continueRequest", {"requestId": request_id})
 
@@ -474,7 +462,7 @@ async def initiate(req: LoginRequest) -> dict:
         # The form is server-rendered but the SPA takes a moment to enable the
         # submit button; a missing field must surface as UPSTREAM_FORMAT_CHANGED
         # rather than as a wrong-credentials accusation.
-        if await _wait_for_visible(page, ["#login-id"], LOGIN_FORM_TIMEOUT_SECONDS) is None:
+        if await first_visible(page, ["#login-id"], LOGIN_FORM_TIMEOUT_SECONDS) is None:
             raise HTTPException(status_code=502, detail="UPSTREAM_FORMAT_CHANGED")
 
         if not await _type_into(page, ["#login-id", 'input[inputmode="numeric"]'], req.login):
@@ -482,7 +470,7 @@ async def initiate(req: LoginRequest) -> dict:
         if not await _type_into(page, ["#login-password", 'input[type="password"]'], req.password):
             raise HTTPException(status_code=502, detail="UPSTREAM_FORMAT_CHANGED")
 
-        submit = await _wait_for_visible(
+        submit = await first_visible(
             page,
             ["#login-confirm", 'button[type="submit"]'],
             SUBMIT_TIMEOUT_SECONDS,
@@ -574,7 +562,7 @@ async def _get_json(
             ),
             timeout=READ_TIMEOUT_SECONDS + READ_EVALUATE_GRACE_SECONDS,
         )
-    except asyncio.TimeoutError as exc:
+    except TimeoutError as exc:
         log.warning("CORUM request timed out")
         raise HTTPException(status_code=502, detail="UPSTREAM_UNAVAILABLE") from exc
     if result.get("timedOut"):
@@ -678,9 +666,7 @@ async def _read_real_estate(page: Any, code: str) -> dict[str, Any]:
             raise HTTPException(status_code=502, detail="UPSTREAM_FORMAT_CHANGED")
         _, product = await _get_json(
             page,
-            PRODUCT_PATH.format(
-                code=_segment(code), investment_type="FULL_PROPERTY", product=_segment(fund_code)
-            ),
+            PRODUCT_PATH.format(code=_segment(code), investment_type="FULL_PROPERTY", product=_segment(fund_code)),
         )
         products.append(product)
 
@@ -716,7 +702,7 @@ async def _read_operations(page: Any, life_codes: list[str]) -> dict[str, Any]:
     except PlaywrightError:
         # The page died mid-fetch. The message may quote the page, so only the cause is logged.
         log.warning("CORUM Life operations not read (code=BROWSER_ERROR)")
-    return {code: None for code in life_codes}
+    return dict.fromkeys(life_codes)
 
 
 def _active_totals(active: Any) -> dict[str, Any]:
@@ -740,11 +726,7 @@ async def _read_portfolio(page: Any) -> dict:
         # A Life account is keyed by its contract code. The same code twice
         # would write one account from two reads.
         raise HTTPException(status_code=502, detail="UPSTREAM_FORMAT_CHANGED")
-    real_estate = (
-        await _read_real_estate(page, real_estate_code)
-        if real_estate_code is not None
-        else None
-    )
+    real_estate = await _read_real_estate(page, real_estate_code) if real_estate_code is not None else None
     totals = _active_totals(active)
     life = []
     for code in life_codes:
@@ -763,9 +745,7 @@ async def _read_portfolio(page: Any) -> dict:
         operations = await _read_operations(page, life_codes)
         for snapshot in life:
             snapshot["operations"] = operations.get(snapshot["contractCode"])
-    return PortfolioPayload.model_validate(
-        {"realEstate": real_estate, "life": life}
-    ).model_dump()
+    return PortfolioPayload.model_validate({"realEstate": real_estate, "life": life}).model_dump()
 
 
 async def _read_positions(page: Any) -> dict:

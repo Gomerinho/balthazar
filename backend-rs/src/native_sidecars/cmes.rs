@@ -94,7 +94,7 @@ impl NativeCmes {
             .await
     }
 
-    fn require_session(&self, page: HttpPage) -> Result<HttpPage, NativeSidecarError> {
+    fn require_session(page: HttpPage) -> Result<HttpPage, NativeSidecarError> {
         if matches!(
             page.status,
             StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN
@@ -137,7 +137,7 @@ impl NativeCmes {
             .same_origin(&situation_url, action)
             .map_err(UpstreamError::into_sidecar_error)?;
         let resp = self.euro.post_form(client, target, &fields, None).await?;
-        let summary = self.require_session(self.euro.follow(client, resp).await?)?;
+        let summary = Self::require_session(self.euro.follow(client, resp).await?)?;
         let (isin, fund_code) = parse_fund_identity(&summary.text);
 
         let savings = if summary.url.path().contains(MY_SAVINGS_PATH_MARKER) {
@@ -156,10 +156,11 @@ impl NativeCmes {
                 .same_origin(&summary.url, &tab)
                 .map_err(UpstreamError::into_sidecar_error)?;
             let resp = self.euro.get_url(client, tab_url).await?;
-            self.require_session(self.euro.follow(client, resp).await?)?
+            Self::require_session(self.euro.follow(client, resp).await?)?
         };
 
-        let details = parse_my_savings(&savings.text).map_err(|e| e.into_sidecar_error())?;
+        let details =
+            parse_my_savings(&savings.text).map_err(SituationFormatError::into_sidecar_error)?;
         if !money_close(details.value_eur, fund.value_eur) {
             return Err(
                 UpstreamError::new(INCOMPLETE, "Fund page and situation page disagree")
@@ -197,7 +198,7 @@ impl NativeCmes {
             Err(e) => return Err(e),
         };
         let page = self.fetch_situation(client).await?;
-        let plans = parse_situation(&page).map_err(|e| e.into_sidecar_error())?;
+        let plans = parse_situation(&page).map_err(SituationFormatError::into_sidecar_error)?;
 
         let external_ids: Vec<String> = plans.iter().map(|p| plan_external_id(&p.name)).collect();
         let unique: HashSet<&str> = external_ids.iter().map(String::as_str).collect();
@@ -246,7 +247,7 @@ impl NativeCmes {
             ));
         }
 
-        let (client, jar) = self.euro.new_session_client()?;
+        let (client, jar) = EuroInfoClient::new_session_client()?;
         jar.restore_json(&req.session_state, "INVALID_DATA")?;
         let plans = self.collect_plans(&client).await?;
         Ok(serde_json::to_value(plans).expect("serialize CMES plans"))
@@ -356,10 +357,10 @@ fn slug(label: &str) -> String {
 /// compares ids with that number taken out.
 pub fn plan_external_id(label: &str) -> String {
     let hash = Sha256::digest(label.as_bytes());
-    let digest = &hex::encode(hash)[..16];
+    let digest = hex::encode(hash);
     let s = slug(label);
     let prefix = s.get(..40).unwrap_or(&s).trim_end_matches('-');
-    format!("cmes_{prefix}-{digest}")
+    format!("cmes_{prefix}-{digest:.16}")
 }
 
 /// The ids builds before the digest gave this plan (`cmes_<number>_<KIND>`, or with
@@ -531,12 +532,15 @@ pub fn money_close(actual: Decimal, expected: Decimal) -> bool {
 
 fn table_at(page: &str, start: usize) -> Result<&str, SituationFormatError> {
     let mut depth: i32 = 0;
-    for cap in TABLE_TAG_RE.captures_iter(&page[start..]) {
+    let from_table = page.get(start..).unwrap_or_default();
+    for cap in TABLE_TAG_RE.captures_iter(from_table) {
         let m = cap.get(0).expect("match");
         let closing = !cap.get(1).map_or("", |g| g.as_str()).is_empty();
         depth += if closing { -1 } else { 1 };
-        if depth == 0 {
-            return Ok(&page[start..start + m.end()]);
+        if depth == 0
+            && let Some(table) = from_table.get(..m.end())
+        {
+            return Ok(table);
         }
     }
     Err(SituationFormatError::new(

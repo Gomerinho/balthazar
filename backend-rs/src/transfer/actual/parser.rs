@@ -425,7 +425,7 @@ fn read_database(database: &Path) -> Result<ParsedBudget, Rejected> {
             read_budget(&connection, &schema)
         })();
         drop(done);
-        let _ = watchdog.join();
+        drop(watchdog.join());
         result
     })();
     outcome.map_err(|e| match e {
@@ -576,7 +576,7 @@ fn read_budget(connection: &Connection, schema: &Schema) -> ReadResult<ParsedBud
     };
     let live: HashSet<&str> = accounts.iter().map(|a| a.id.as_str()).collect();
     let transactions = resolve_transactions(
-        read_transactions(connection, schema.has_parent_id)?,
+        &read_transactions(connection, schema.has_parent_id)?,
         &live,
         &categories,
         &category_mapping,
@@ -621,12 +621,11 @@ fn read_accounts(connection: &Connection) -> ReadResult<Vec<AccountRow>> {
             closed: int_at(row, 3) != 0,
             tombstone: int_at(row, 4) != 0,
         };
-        match index.get(&id) {
-            Some(&i) => accounts[i] = account,
-            None => {
-                index.insert(id, accounts.len());
-                accounts.push(account);
-            }
+        if let Some(&i) = index.get(&id) {
+            accounts[i] = account;
+        } else {
+            index.insert(id, accounts.len());
+            accounts.push(account);
         }
     }
     Ok(accounts)
@@ -822,7 +821,7 @@ fn read_transactions(
 /// children carry the categories, sum to the parent, and Actual computes balances from
 /// non-parent rows the same way. A parent whose children are all deleted is imported as is.
 fn resolve_transactions(
-    rows: Vec<TransactionRow>,
+    rows: &[TransactionRow],
     live_accounts: &HashSet<&str>,
     categories: &[(String, SourceCategory)],
     category_mapping: &HashMap<String, String>,
@@ -832,12 +831,12 @@ fn resolve_transactions(
     let category_ids: HashSet<&str> = categories.iter().map(|(id, _)| id.as_str()).collect();
     let mut parents: HashMap<&str, &TransactionRow> = HashMap::new();
     let mut live_children: HashMap<&str, usize> = HashMap::new();
-    for row in &rows {
+    for row in rows {
         if row.parent {
             parents.insert(row.id.as_str(), row);
         }
     }
-    for row in &rows {
+    for row in rows {
         if row.child
             && !row.tombstone
             && let Some(parent) = row.parent_id.as_deref()
@@ -852,7 +851,7 @@ fn resolve_transactions(
     };
     let mut transactions = Vec::new();
     let mut ids: HashSet<&str> = HashSet::new();
-    for row in &rows {
+    for row in rows {
         if !ids.insert(row.id.as_str()) {
             return Err(bad("The Actual Budget file has duplicate transaction ids"));
         }
@@ -937,19 +936,16 @@ fn read_currency(connection: &Connection) -> Option<String> {
     (value.len() == 3 && value.bytes().all(|b| b.is_ascii_uppercase())).then_some(value)
 }
 
-/// YYYYMMDD is a calendar date: built from its parts, never through a zone. The parts are cut
-/// to 32 bits as Java's (int) casts do.
+/// YYYYMMDD is a calendar date: built from its parts, never through a zone.
 fn date(value: &Number) -> Result<NaiveDate, Rejected> {
     let invalid = || bad("Invalid transaction date in the Actual Budget file");
     let raw = integer(value, "date")?;
-    let year = (raw / 10_000) as i32;
-    let month = (raw / 100 % 100) as i32;
-    let day = (raw % 100) as i32;
+    let year = i32::try_from(raw / 10_000).map_err(|_| invalid())?;
     if !(1900..=2200).contains(&year) {
         return Err(invalid());
     }
-    let month = u32::try_from(month).map_err(|_| invalid())?;
-    let day = u32::try_from(day).map_err(|_| invalid())?;
+    let month = u32::try_from(raw / 100 % 100).map_err(|_| invalid())?;
+    let day = u32::try_from(raw % 100).map_err(|_| invalid())?;
     NaiveDate::from_ymd_opt(year, month, day).ok_or_else(invalid)
 }
 
@@ -982,19 +978,17 @@ fn integer(value: &Number, field: &str) -> Result<i64, Rejected> {
 /// new BigDecimal(text).longValueExact(): a decimal with an optional sign, fraction and
 /// exponent, accepted only when it is a whole number within the long range.
 fn exact_long(text: &str) -> Option<i64> {
-    let (negative, rest) = match text.as_bytes().first()? {
-        b'-' => (true, &text[1..]),
-        b'+' => (false, &text[1..]),
-        _ => (false, text),
+    let (negative, rest) = match text.strip_prefix('-') {
+        Some(rest) => (true, rest),
+        None => (false, text.strip_prefix('+').unwrap_or(text)),
     };
-    let (mantissa, exponent) = match rest.find(['e', 'E']) {
-        Some(i) => {
-            let exp = &rest[i + 1..];
+    let (mantissa, exponent) = match rest.split_once(['e', 'E']) {
+        Some((mantissa, exp)) => {
             let digits = exp.strip_prefix(['+', '-']).unwrap_or(exp);
             if digits.is_empty() || !digits.bytes().all(|b| b.is_ascii_digit()) {
                 return None;
             }
-            (&rest[..i], exp.parse::<i64>().ok()?)
+            (mantissa, exp.parse::<i64>().ok()?)
         }
         None => (rest, 0),
     };
@@ -1013,11 +1007,12 @@ fn exact_long(text: &str) -> Option<i64> {
         return Some(0);
     }
     let digits = significant.trim_end_matches('0');
-    let trailing = (significant.len() - digits.len()) as i64;
+    let count = |text: &str| i64::try_from(text.len()).ok();
+    let trailing = count(significant)? - count(digits)?;
     let shift = trailing
         .checked_add(exponent)?
-        .checked_sub(fraction.len() as i64)?;
-    if shift < 0 || digits.len() as i64 + shift > 19 {
+        .checked_sub(count(fraction)?)?;
+    if shift < 0 || count(digits)?.saturating_add(shift) > 19 {
         return None;
     }
     let mut value: i128 = digits.parse().ok()?;

@@ -96,9 +96,11 @@ export async function waitForArchiveImport({
   now = Date.now,
 }: WaitOptions): Promise<ArchiveImportOutcome | null> {
   const deadline = now() + timeoutMs
+  // oxlint-disable-next-line no-unmodified-loop-condition -- the caller's controller aborts it
   while (!signal?.aborted) {
     let status: SetupStatus | null = null
     try {
+      // oxlint-disable-next-line no-await-in-loop -- one read after the other: it waits for a restart
       status = await getStatus()
       onReachable?.(true)
     } catch {
@@ -110,6 +112,7 @@ export async function waitForArchiveImport({
       if (outcome) return outcome
     }
     if (now() >= deadline) return { state: 'timeout' }
+    // oxlint-disable-next-line no-await-in-loop -- the pause between two reads
     await sleep(intervalMs)
   }
   return null

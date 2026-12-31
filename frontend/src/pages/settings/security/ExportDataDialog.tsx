@@ -4,7 +4,7 @@ import { Button } from '@astryxdesign/core/Button'
 import { Icon } from '@astryxdesign/core/Icon'
 import { Switch } from '@astryxdesign/core/Switch'
 import { Text } from '@astryxdesign/core/Text'
-import { DownloadSimple } from '@phosphor-icons/react'
+import { DownloadSimpleIcon } from '@phosphor-icons/react'
 import { DialogActions, DialogLayout } from '@/components/shared/DialogForm'
 import { useExportData } from '@/features/export/hooks'
 import { useMfaStatus } from '@/features/mfa/hooks'
@@ -55,7 +55,7 @@ function ExportDataForm({ close }: { close: () => void }) {
     onClose: close,
   }
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.SubmitEvent) => {
     e.preventDefault()
     if (exportMutation.isPending) return
     if (!ready) {
@@ -96,7 +96,7 @@ function ExportDataForm({ close }: { close: () => void }) {
             <Button
               type="submit"
               label={t('settings.exportDownload')}
-              icon={<Icon icon={DownloadSimple} />}
+              icon={<Icon icon={DownloadSimpleIcon} />}
               variant="primary"
               isLoading={exportMutation.isPending}
               className="picsou-touch-hit"

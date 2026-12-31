@@ -39,12 +39,12 @@ pub struct Movement {
     pub kind: Option<&'static str>,
 }
 
-pub fn kind_of(quantity: Decimal) -> Option<&'static str> {
-    Some(if quantity.is_sign_negative() {
+pub fn kind_of(quantity: Decimal) -> &'static str {
+    if quantity.is_sign_negative() {
         KIND_ONCHAIN_OUT
     } else {
         KIND_ONCHAIN_IN
-    })
+    }
 }
 
 /// The signed quantity of a row an import stored with its [`kind_of`].

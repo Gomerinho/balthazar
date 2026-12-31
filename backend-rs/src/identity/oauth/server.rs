@@ -74,11 +74,12 @@ fn single<'a>(params: &'a HashMap<String, Vec<String>>, name: &str) -> Option<&'
 }
 
 /// The cookie bridge: only the access_token cookie authenticates the authorization endpoint.
-async fn cookie_principal(state: &AppState, headers: &HeaderMap) -> Option<AppUser> {
-    let token = cookies::read(headers, cookies::ACCESS)?;
-    layer::authenticate_access_token(state, &token)
-        .await
-        .map(|p| p.user)
+async fn cookie_principal(state: &AppState, headers: &HeaderMap) -> AppResult<Option<AppUser>> {
+    let Some(token) = cookies::read(headers, cookies::ACCESS) else {
+        return Ok(None);
+    };
+    let principal = layer::authenticate_access_token(state, &token).await?;
+    Ok(principal.map(|p| p.user))
 }
 
 /// The authorization server chain's entry point: the SPA login, carrying the request.
@@ -265,7 +266,6 @@ async fn issue_code(
 }
 
 /// GET (or POST with response_type) /oauth2/authorize, and the consent POST.
-#[allow(clippy::too_many_arguments)]
 pub async fn authorize(
     State(state): State<AppState>,
     origin: RequestOrigin,
@@ -358,7 +358,7 @@ pub async fn authorize(
             state_param,
         ));
     }
-    let Some(user) = cookie_principal(&state, &headers).await else {
+    let Some(user) = cookie_principal(&state, &headers).await? else {
         return Ok(login_redirect(&origin, &uri));
     };
     let request = AuthorizationRequest {
@@ -428,7 +428,7 @@ async fn consent(
     params: &HashMap<String, Vec<String>>,
 ) -> AppResult<Response> {
     let unauthorized = || raw::response(StatusCode::UNAUTHORIZED, raw::UNAUTHORIZED);
-    let Some(user) = cookie_principal(state, headers).await else {
+    let Some(user) = cookie_principal(state, headers).await? else {
         return Ok(unauthorized());
     };
     let (Some(client_id), Some(consent_state)) =
@@ -566,7 +566,8 @@ fn confidential_attempt(headers: &HeaderMap, params: &HashMap<String, Vec<String
     let basic = headers
         .get(header::AUTHORIZATION)
         .and_then(|v| v.to_str().ok())
-        .is_some_and(|v| v.len() >= 6 && v[..6].eq_ignore_ascii_case("basic "));
+        .and_then(|v| v.get(..6))
+        .is_some_and(|scheme| scheme.eq_ignore_ascii_case("basic "));
     if basic || params.contains_key("client_secret") || params.contains_key("client_assertion") {
         ClientAuth::Rejected
     } else {
@@ -808,8 +809,9 @@ pub async fn device_verification(
     headers: HeaderMap,
 ) -> Response {
     match cookie_principal(&state, &headers).await {
-        Some(_) => crate::http::not_found(uri.path()),
-        None => login_redirect(&origin, &uri),
+        Ok(Some(_)) => crate::http::not_found(uri.path()),
+        Ok(None) => login_redirect(&origin, &uri),
+        Err(e) => e.into_response(),
     }
 }
 

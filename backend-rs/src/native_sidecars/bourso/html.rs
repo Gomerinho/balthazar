@@ -17,34 +17,29 @@ pub fn html_unescape(input: &str) -> String {
     if !input.contains('&') {
         return input.to_owned();
     }
-    let bytes = input.as_bytes();
     let mut out = String::with_capacity(input.len());
-    let mut i = 0;
-    while i < bytes.len() {
-        if bytes[i] == b'&'
-            && let Some((decoded, consumed)) = decode_entity(&input[i..])
-        {
+    let mut rest = input;
+    while let Some((before, entity)) = rest.split_once('&') {
+        out.push_str(before);
+        if let Some((decoded, after)) = decode_entity(entity) {
             out.push_str(&decoded);
-            i += consumed;
-            continue;
+            rest = after;
+        } else {
+            out.push('&');
+            rest = entity;
         }
-        let ch = input[i..].chars().next().expect("valid utf-8 boundary");
-        out.push(ch);
-        i += ch.len_utf8();
     }
+    out.push_str(rest);
     out
 }
 
-fn decode_entity(s: &str) -> Option<(String, usize)> {
-    debug_assert!(s.starts_with('&'));
+/// The character an entity stands for and what follows it, from the text after its `&`.
+fn decode_entity(rest: &str) -> Option<(String, &str)> {
+    let (token, after) = rest.split_once(';')?;
     // Cap scan length for an entity reference.
-    let rest = &s[1..];
-    let semi = rest.find(';')?;
-    if semi == 0 || semi > 32 {
+    if token.is_empty() || token.len() > 32 {
         return None;
     }
-    let token = &rest[..semi];
-    let consumed = semi + 2; // '&' + token + ';'
     if let Some(num) = token.strip_prefix('#') {
         let code = if let Some(hex) = num.strip_prefix('x').or_else(|| num.strip_prefix('X')) {
             if hex.is_empty() || !hex.bytes().all(|b| b.is_ascii_hexdigit()) {
@@ -58,7 +53,7 @@ fn decode_entity(s: &str) -> Option<(String, usize)> {
             num.parse::<u32>().ok()?
         };
         let ch = html_numeric_char(code)?;
-        return Some((ch.to_string(), consumed));
+        return Some((ch.to_string(), after));
     }
     let named = match token {
         "amp" | "AMP" => "&",
@@ -144,7 +139,7 @@ fn decode_entity(s: &str) -> Option<(String, usize)> {
         "emsp" => "\u{2003}",
         _ => return None,
     };
-    Some((named.to_owned(), consumed))
+    Some((named.to_owned(), after))
 }
 
 /// HTML5 replacement for Windows-1252 numeric character references in `0x80..=0x9F`.

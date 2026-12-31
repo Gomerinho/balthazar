@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { useCallback, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@astryxdesign/core/Button'
 import { Dialog } from '@astryxdesign/core/Dialog'
@@ -6,6 +6,7 @@ import { Heading } from '@astryxdesign/core/Heading'
 import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { Text } from '@astryxdesign/core/Text'
 import { Tooltip } from '@astryxdesign/core/Tooltip'
+import { ErrorState } from '@/components/shared/ErrorState'
 import { DialogForm } from '@/components/shared/DialogForm'
 import { PrivateAmountField } from '@/components/shared/PrivateAmountField'
 import {
@@ -62,8 +63,8 @@ function MonthBars({
   const initial = useMemo(() => new Intl.DateTimeFormat(locale, { month: 'narrow' }), [locale])
 
   const ticks = useMemo(() => monthTicks(months), [months])
-  const low = ticks[0]
-  const high = ticks[ticks.length - 1]
+  const low = ticks[0] ?? 0
+  const high = ticks.at(-1) ?? 0
   // Distance from the plot's top, in pixels, of an amount on the scale.
   const y = (value: number) => HEADROOM + ((high - value) / (high - low)) * PLOT_HEIGHT
 
@@ -80,13 +81,13 @@ function MonthBars({
   // Which sides hold more months than the box shows: each fades, so that a month cut at the edge
   // reads as "scroll for more".
   const [hidden, setHidden] = useState({ left: false, right: false })
-  function measure() {
+  const measure = useCallback(() => {
     const box = scroller.current
     if (!box) return
     const left = box.scrollLeft > 1
     const right = box.scrollWidth - box.clientWidth - box.scrollLeft > 1
     setHidden((was) => (was.left === left && was.right === right ? was : { left, right }))
-  }
+  }, [])
   useLayoutEffect(() => {
     const box = scroller.current
     if (!box || typeof ResizeObserver === 'undefined') return
@@ -95,7 +96,7 @@ function MonthBars({
     observer.observe(box)
     if (box.firstElementChild) observer.observe(box.firstElementChild)
     return () => observer.disconnect()
-  }, [])
+  }, [measure])
   const fade =
     hidden.left || hidden.right
       ? `linear-gradient(to right, transparent, black ${hidden.left ? '2rem' : '0px'}, black calc(100% - ${hidden.right ? '2rem' : '0px'}), transparent)`
@@ -474,7 +475,7 @@ function MonthDialog({
  */
 export function GoalMonthsSection({ goal, today }: { goal: GoalProgress; today: string }) {
   const { t } = useTranslation()
-  const { data: months, isLoading } = useGoalMonths(goal.id)
+  const { data: months, isLoading, isLoadingError, error, refetch } = useGoalMonths(goal.id)
   const extendYear = useExtendGoalHistory()
   const extendMonth = useExtendGoalHistoryByMonth()
   const [selected, setSelected] = useState<string | null>(null)
@@ -519,6 +520,8 @@ export function GoalMonthsSection({ goal, today }: { goal: GoalProgress; today: 
 
       {isLoading ? (
         <Skeleton height={PLOT_BOX + 32} />
+      ) : isLoadingError ? (
+        <ErrorState messageOnly message={formatApiError(error, t)} onRetry={() => void refetch()} />
       ) : months && months.length > 0 ? (
         <>
           <MonthBars months={months} currentMonth={currentMonth} onSelect={setSelected} />

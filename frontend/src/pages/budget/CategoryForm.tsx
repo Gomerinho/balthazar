@@ -51,7 +51,7 @@ function CategoryFields({
 
   const [name, setName] = useState(editing?.name ?? '')
   const [kind, setKind] = useState<CategoryKind>(editing?.kind ?? 'EXPENSE')
-  const [color, setColor] = useState(editing?.color ?? ACCOUNT_COLORS[0]!)
+  const [color, setColor] = useState(editing?.color ?? ACCOUNT_COLORS[0])
   const [parentId, setParentId] = useState<number | null>(editing?.parentId ?? null)
   const [nameError, setNameError] = useState<string | null>(null)
 

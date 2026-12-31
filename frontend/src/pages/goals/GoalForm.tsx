@@ -78,7 +78,7 @@ export function GoalForm({
         group,
         accounts: (accounts ?? [])
           .filter((account) => ASSET_GROUP_OF[account.type] === group)
-          .sort((a, b) => a.name.localeCompare(b.name)),
+          .toSorted((a, b) => a.name.localeCompare(b.name)),
       })).filter((entry) => entry.accounts.length > 0),
     [accounts],
   )

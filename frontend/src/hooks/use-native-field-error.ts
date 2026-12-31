@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useState, type SubmitEvent } from 'react'
 
 /**
  * Keeps the browser's own checks on a field (required, minLength, pattern…) but says what they
@@ -11,7 +11,7 @@ import { useState, type FormEvent } from 'react'
 export function useNativeFieldError(describe: (validity: ValidityState) => string) {
   const [message, setMessage] = useState<string | null>(null)
 
-  function onInvalid(event: FormEvent<HTMLInputElement>) {
+  function onInvalid(event: SubmitEvent<HTMLInputElement>) {
     // Cancelled, the browser draws no bubble and moves no focus: the first field in error takes
     // it instead. A fieldset matches :invalid too, so only the controls are asked for.
     event.preventDefault()

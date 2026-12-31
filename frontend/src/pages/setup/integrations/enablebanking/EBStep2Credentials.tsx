@@ -28,7 +28,7 @@ export function EBStep2Credentials({ onNext, onBack }: Props) {
   const writeConfig = useWriteEnableBankingConfig()
   const formRef = useRef<HTMLFormElement>(null)
 
-  const [applicationId, setApplicationId] = useState(draft.applicationId ?? '')
+  const [applicationId, setApplicationId] = useState(draft.applicationId)
   const [prodAcknowledged, setProdAcknowledged] = useState(false)
   const [submitted, setSubmitted] = useState(false)
   const [serverError, setServerError] = useState<string | null>(null)
@@ -61,7 +61,7 @@ export function EBStep2Credentials({ onNext, onBack }: Props) {
     !parsed.success && parsed.error.issues.some((issue) => issue.path[0] === 'redirectUri')
   const showAckError = submitted && !prodAcknowledged
 
-  async function submit(event: React.FormEvent) {
+  async function submit(event: React.SubmitEvent) {
     event.preventDefault()
     setSubmitted(true)
     setServerError(null)

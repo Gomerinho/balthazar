@@ -559,8 +559,8 @@ fn parse_unsupported(bank: &Bank, json: Option<&str>) -> Vec<UnsupportedContract
     let Some(json) = json.filter(|j| !j.trim().is_empty()) else {
         return Vec::new();
     };
-    match serde_json::from_str::<Option<Vec<Option<StoredUnsupported>>>>(json) {
-        Ok(stored) => stored
+    if let Ok(stored) = serde_json::from_str::<Option<Vec<Option<StoredUnsupported>>>>(json) {
+        stored
             .unwrap_or_default()
             .into_iter()
             .flatten()
@@ -572,14 +572,13 @@ fn parse_unsupported(bank: &Bank, json: Option<&str>) -> Vec<UnsupportedContract
                     u.sub_family_code.as_deref(),
                 )
             })
-            .collect(),
-        Err(_) => {
-            tracing::warn!(
-                "Stored {} unsupported-contract list is unreadable",
-                bank.provider()
-            );
-            Vec::new()
-        }
+            .collect()
+    } else {
+        tracing::warn!(
+            "Stored {} unsupported-contract list is unreadable",
+            bank.provider()
+        );
+        Vec::new()
     }
 }
 

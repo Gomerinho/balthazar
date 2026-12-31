@@ -8,6 +8,7 @@ use serde_json::Value;
 
 use super::num::json_decimal;
 use super::yahoo::{QUERY_VALUE, safe, transport_message};
+use crate::http::body::{MAX_RESPONSE_BYTES, read_capped_json};
 
 const TIMEOUT: Duration = Duration::from_secs(10);
 const MAX_LIMIT: i64 = 10;
@@ -95,14 +96,13 @@ async fn search(
         );
         return Vec::new();
     }
-    let Ok(body) = response.json::<Value>().await else {
+    let Some(body) = read_capped_json::<Value>(response, MAX_RESPONSE_BYTES).await else {
         tracing::warn!("Geocoding failed for '{}': unreadable body", safe(query));
         return Vec::new();
     };
     body.get("features")
         .and_then(Value::as_array)
-        .map(|features| features.iter().filter_map(to_result).collect())
-        .unwrap_or_default()
+        .map_or_default(|features| features.iter().filter_map(to_result).collect())
 }
 
 fn text(properties: &Value, key: &str) -> Option<String> {

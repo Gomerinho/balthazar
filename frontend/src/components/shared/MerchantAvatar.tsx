@@ -40,9 +40,9 @@ const SIZE_CLASS: Record<NonNullable<MerchantAvatarProps['size']>, string> = {
 
 /** WCAG relative luminance of a #rrggbb colour, used to pick black/white text. */
 function hexLuminance(hex: string): number | null {
-  const m = /^#?([\da-f]{6})$/i.exec(hex.trim())
-  if (!m) return null
-  const int = parseInt(m[1]!, 16)
+  const digits = /^#?([\da-f]{6})$/i.exec(hex.trim())?.[1]
+  if (!digits) return null
+  const int = parseInt(digits, 16)
   const channel = (c: number) => {
     const s = c / 255
     return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4
@@ -88,7 +88,6 @@ export function MerchantAvatar({
     setLastUrl(logoUrl)
     setImgFailed(false)
   }
-  const showImage = Boolean(logoUrl) && !imgFailed
 
   return (
     <span
@@ -102,9 +101,9 @@ export function MerchantAvatar({
       style={{ backgroundColor: background, color: foreground }}
     >
       {text}
-      {showImage && (
+      {logoUrl && !imgFailed && (
         <img
-          src={logoUrl!}
+          src={logoUrl}
           alt=""
           loading="lazy"
           decoding="async"

@@ -31,6 +31,10 @@ fn is_eur(currency: &str) -> bool {
     currency.is_empty() || currency.eq_ignore_ascii_case("EUR")
 }
 
+#[expect(
+    clippy::disallowed_methods,
+    reason = "without a rate the budget counts the amount unconverted, and the log says so"
+)]
 pub(super) async fn amount_in_eur(
     prices: &dyn PriceRead,
     today: NaiveDate,
@@ -216,6 +220,7 @@ pub async fn sums_by_categories_between<'e>(
          GROUP BY t.category_id, t.native_currency",
         member_join()
     );
+    // allowed(any-member): the categories come from budgets read by `member_id`
     let rows: Vec<(i64, String, Option<Decimal>)> = crate::db::query_as(&sql)
         .bind(category_ids)
         .bind(from)

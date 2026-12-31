@@ -30,9 +30,8 @@ export function useBankCountryOptions(value: string, onChange: (country: string)
   // `onChange` is a useState setter from both call sites (referentially stable across
   // renders), so including it here doesn't risk a thrashing loop.
   useEffect(() => {
-    if (options.length > 0 && !options.some((o) => o.code === value)) {
-      onChange(options[0].code)
-    }
+    const [first] = options
+    if (first && !options.some((o) => o.code === value)) onChange(first.code)
   }, [options, value, onChange])
 
   return { options, hasCountries, isError, isSuccess }

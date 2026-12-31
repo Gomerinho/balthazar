@@ -22,12 +22,18 @@ export interface AppLocale {
   weekStartsOn: 0 | 1
 }
 
+export const DEFAULT_LOCALE: AppLocale = {
+  code: 'fr',
+  label: 'FR',
+  nativeName: 'Français',
+  intlLocale: 'fr-FR',
+  weekStartsOn: 1,
+}
+
 export const SUPPORTED_LOCALES: AppLocale[] = [
-  { code: 'fr', label: 'FR', nativeName: 'Français', intlLocale: 'fr-FR', weekStartsOn: 1 },
+  DEFAULT_LOCALE,
   { code: 'en', label: 'EN', nativeName: 'English', intlLocale: 'en-US', weekStartsOn: 0 },
 ]
-
-export const DEFAULT_LOCALE = SUPPORTED_LOCALES[0]
 
 /**
  * Match a raw language tag (i18next code, `navigator.language`, `<html lang>`…)

@@ -62,20 +62,21 @@ fn resolve_amount(
     dialect: &CsvDialect,
 ) -> Result<Decimal, String> {
     const TOO_LARGE: &str = "Amount is too large";
-    let amount = match decimal_cell(cell(row, mapping.amount).as_deref(), dialect, "amount")? {
-        Some(amount) => amount,
-        None => {
-            let debit = decimal_cell(cell(row, mapping.debit).as_deref(), dialect, "debit")?;
-            let credit = decimal_cell(cell(row, mapping.credit).as_deref(), dialect, "credit")?;
-            if debit.is_none() && credit.is_none() {
-                return Err("Missing amount (or debit/credit)".into());
-            }
-            credit
-                .unwrap_or_default()
-                .abs()
-                .checked_sub(debit.unwrap_or_default().abs())
-                .ok_or(TOO_LARGE)?
+    let amount = if let Some(amount) =
+        decimal_cell(cell(row, mapping.amount).as_deref(), dialect, "amount")?
+    {
+        amount
+    } else {
+        let debit = decimal_cell(cell(row, mapping.debit).as_deref(), dialect, "debit")?;
+        let credit = decimal_cell(cell(row, mapping.credit).as_deref(), dialect, "credit")?;
+        if debit.is_none() && credit.is_none() {
+            return Err("Missing amount (or debit/credit)".into());
         }
+        credit
+            .unwrap_or_default()
+            .abs()
+            .checked_sub(debit.unwrap_or_default().abs())
+            .ok_or(TOO_LARGE)?
     };
     let amount = amount.round_dp_with_strategy(LEDGER_SCALE, HALF_UP);
     if amount.is_zero() {
@@ -128,8 +129,8 @@ pub fn map_row(
 pub fn guess_mapping(header: &[String]) -> ColumnMapping {
     let mut m = ColumnMapping::default();
     let has = |h: &str, words: &[&str]| words.iter().any(|w| h.contains(w));
-    for (i, cell) in header.iter().enumerate() {
-        let i = Some(i as i64);
+    for (i, cell) in (0..).zip(header) {
+        let i = Some(i);
         let h = java_trim(&cell.to_lowercase()).to_owned();
         if h.contains("date") {
             if m.date.is_none() {

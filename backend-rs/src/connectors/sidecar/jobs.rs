@@ -69,7 +69,7 @@ impl Jobs {
         let executor = self
             .executors
             .lock()
-            .expect("executor registry")
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .entry(name)
             .or_insert_with(|| {
                 Arc::new(Executor {
@@ -111,6 +111,6 @@ impl Jobs {
             .or_insert_with(|| Arc::new(T::default()))
             .clone()
             .downcast::<T>()
-            .unwrap_or_else(|_| panic!("local state {name} holds another type"))
+            .expect("one type for each name of a local state")
     }
 }

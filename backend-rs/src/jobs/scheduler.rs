@@ -182,7 +182,7 @@ pub async fn daily_snapshots(state: &AppState) -> AppResult<usize> {
                 .map(|_| ()),
             };
             match write {
-                Ok(_) => written += 1,
+                Ok(()) => written += 1,
                 Err(e) => {
                     tracing::error!(
                         "Daily snapshot save failed for account {} (member {member_id}) -- skipping it: {e}",

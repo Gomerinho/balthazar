@@ -2,6 +2,8 @@
 
 mod sql;
 
+use std::path::PathBuf;
+
 use proc_macro::TokenStream;
 use proc_macro2::{Span, TokenStream as TokenStream2};
 use quote::quote;
@@ -63,6 +65,12 @@ fn read_field(field: &Field) -> syn::Result<TokenStream2> {
     }
     let read = read.unwrap_or_else(|| quote!(row.named(#column)?));
     Ok(quote!(#ident: #read))
+}
+
+/// The sources of the crate being compiled.
+fn source_dir() -> Result<PathBuf, String> {
+    let root = std::env::var("CARGO_MANIFEST_DIR").map_err(|e| e.to_string())?;
+    Ok(PathBuf::from(root).join("src"))
 }
 
 /// Returns its literal unchanged, after preparing it against the schema and every migration: an

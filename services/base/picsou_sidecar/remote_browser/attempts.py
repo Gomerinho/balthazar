@@ -16,8 +16,10 @@ import os
 import shutil
 import time
 import uuid
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
-from typing import Any, Awaitable, Callable
+from pathlib import Path
+from typing import Any
 
 from fastapi import HTTPException, WebSocket
 
@@ -94,7 +96,9 @@ class Attempt:
     def expired(self) -> bool:
         """Past the TTL while still waiting. A `complete` in progress, or Firefox stopping after it: never discarded."""
         return (
-            self.live and self.stopping is None and not self.completing
+            self.live
+            and self.stopping is None
+            and not self.completing
             and _clock() - self.created >= ATTEMPT_TTL_SECONDS
         )
 
@@ -144,8 +148,12 @@ class Attempts:
 
     async def _launch(self, profile_dir: str, width: int, height: int, attempt_id: str) -> Any:
         return await display.launch_display(
-            profile_dir, width, height, attempt_id,
-            start_url=self.bank.start_url(), socket_prefix=self.bank.socket_prefix,
+            profile_dir,
+            width,
+            height,
+            attempt_id,
+            start_url=self.bank.start_url(),
+            socket_prefix=self.bank.socket_prefix,
         )
 
     # ── lifecycle ───────────────────────────────────────────────────────
@@ -159,8 +167,8 @@ class Attempts:
         if not PROFILE_KEY_RE.fullmatch(profile_key):
             raise ValueError("invalid profile key")
         root = os.path.realpath(self.profiles_root())
-        path = os.path.realpath(os.path.join(root, profile_key))
-        if not path.startswith(root + os.sep) or os.path.dirname(path) != root:
+        path = os.path.realpath(f"{root}/{profile_key}")
+        if not path.startswith(root + os.sep) or str(Path(path).parent) != root:
             raise ValueError("invalid profile key")
         return path
 
@@ -190,7 +198,10 @@ class Attempts:
             attempt = Attempt(uuid.uuid4().hex, profile_key)
             try:
                 attempt.display = await self.launcher(
-                    self.profile_dir(profile_key), width, height, attempt.process_id[:12],
+                    self.profile_dir(profile_key),
+                    width,
+                    height,
+                    attempt.process_id[:12],
                 )
             except Exception as exc:
                 self.log.warning("%s remote browser did not start error_type=%s", self.bank.label, type(exc).__name__)
@@ -262,9 +273,12 @@ class Attempts:
         except FileNotFoundError:
             return []
         return sorted(
-            e.name for e in entries
-            if e.name not in keep and PROFILE_KEY_RE.fullmatch(e.name)
-            and not e.is_symlink() and e.is_dir(follow_symlinks=False)
+            e.name
+            for e in entries
+            if e.name not in keep
+            and PROFILE_KEY_RE.fullmatch(e.name)
+            and not e.is_symlink()
+            and e.is_dir(follow_symlinks=False)
         )
 
     @staticmethod
@@ -303,7 +317,9 @@ class Attempts:
                     continue
                 try:
                     path = self.profile_dir(key)
-                    if os.path.islink(path) or await asyncio.to_thread(self._recently_touched, path):
+                    if await asyncio.to_thread(
+                        lambda path=path: Path(path).is_symlink() or self._recently_touched(path)
+                    ):
                         continue
                     shutil.rmtree(path)
                     deleted += 1
@@ -312,7 +328,8 @@ class Attempts:
                 except (OSError, ValueError) as exc:
                     self.log.warning(
                         "%s profile reconcile could not delete one profile error_type=%s",
-                        self.bank.label, type(exc).__name__,
+                        self.bank.label,
+                        type(exc).__name__,
                     )
         if deleted:
             self.log.info("%s profile reconcile deleted=%d", self.bank.label, deleted)
@@ -325,7 +342,7 @@ class Attempts:
             await asyncio.sleep(SWEEP_SECONDS)
             try:
                 await self.expire()
-            except Exception as exc:
+            except Exception as exc:  # noqa: BLE001 - one bad sweep must not end the task
                 self.log.warning("%s remote sweep failed error_type=%s", self.bank.label, type(exc).__name__)
 
     async def expire(self) -> None:
@@ -367,7 +384,11 @@ class Attempts:
                         # A timeout of the hook's own is the hook failing, not the bound: INTERNAL_ERROR below.
                         if not deadline.expired():
                             raise
-                        self.log.warning("%s remote login cookie read or hook timed out attempt=%s", self.bank.label, attempt.process_id[:8])
+                        self.log.warning(
+                            "%s remote login cookie read or hook timed out attempt=%s",
+                            self.bank.label,
+                            attempt.process_id[:8],
+                        )
                         outcome = Failed("AUTH_ATTEMPT_EXPIRED")
                     finally:
                         attempt.completing = False
@@ -384,7 +405,7 @@ class Attempts:
                 await asyncio.sleep(POLL_SECONDS)
         except asyncio.CancelledError:
             raise
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 - the member must see the attempt end
             self.log.error("%s remote login watcher failed error_type=%s", self.bank.label, type(exc).__name__)
             await self._end(attempt, FAILED, "INTERNAL_ERROR")
 

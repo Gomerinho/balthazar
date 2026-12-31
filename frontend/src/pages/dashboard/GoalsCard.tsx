@@ -5,7 +5,7 @@ import { Icon } from '@astryxdesign/core/Icon'
 import { List, ListItem } from '@astryxdesign/core/List'
 import { ProgressBar } from '@astryxdesign/core/ProgressBar'
 import { Text } from '@astryxdesign/core/Text'
-import { Plus } from '@phosphor-icons/react'
+import { PlusIcon } from '@phosphor-icons/react'
 import { useMoney } from '@/hooks/use-money'
 import { formatPercent, toLocalIsoDate } from '@/lib/utils'
 import { GoalStateLabel } from '@/pages/goals/GoalCards'
@@ -29,7 +29,7 @@ export function GoalsCard({ goals }: { goals: readonly GoalProgress[] }) {
   // every line below is built on a completion percentage.
   const targets = goals
     .filter((g) => g.percentComplete != null && g.targetAmount != null)
-    .sort((a, b) => (b.percentComplete ?? 0) - (a.percentComplete ?? 0))
+    .toSorted((a, b) => (b.percentComplete ?? 0) - (a.percentComplete ?? 0))
 
   return (
     <Card padding={5} height="100%">
@@ -58,7 +58,7 @@ export function GoalsCard({ goals }: { goals: readonly GoalProgress[] }) {
             label={t('goals.addGoal')}
             variant="secondary"
             size="sm"
-            icon={<Icon icon={Plus} />}
+            icon={<Icon icon={PlusIcon} />}
             href="/goals"
           />
         </div>

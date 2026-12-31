@@ -49,10 +49,7 @@ _CURRENCY_CODE = r"(?:EUR|USD|GBP|CHF|JPY|CAD|AUD|NZD|SEK|NOK|DKK|GBX)"
 
 def _normalize_spaces(value: str) -> str:
     """Fold every Unicode space separator to a plain space."""
-    return "".join(
-        " " if (unicodedata.category(char) == "Zs" or char in "  ") else char
-        for char in value
-    )
+    return "".join(" " if (unicodedata.category(char) == "Zs" or char in "  ") else char for char in value)
 
 
 def decimal_value(raw: Any, field: str = "value") -> Decimal:
@@ -234,7 +231,7 @@ def extract_accounts_from_equipment(equipment: dict[str, Any]) -> list[dict[str,
         raise PortfolioFormatError("Equipment root was not an object")
 
     accounts: list[dict[str, Any]] = []
-    paths = list(_EQUIPMENT_CATEGORY_ACCOUNT_TYPE.items()) + [(_EQUIPMENT_CASH_POCKET_PATH, None)]
+    paths = [*_EQUIPMENT_CATEGORY_ACCOUNT_TYPE.items(), (_EQUIPMENT_CASH_POCKET_PATH, None)]
     for (top, category), account_type in paths:
         top_node = equipment.get(top)
         if top_node is None:
@@ -262,15 +259,17 @@ def extract_accounts_from_equipment(equipment: dict[str, Any]) -> list[dict[str,
                 account_type_info = {}
             if not isinstance(balance, dict) or not isinstance(account_type_info, dict):
                 raise PortfolioFormatError("Equipment account fields had an invalid shape")
-            accounts.append({
-                "webId": account.get("id"),
-                "type": account_type,
-                "productType": account_type_info.get("value"),
-                "label": account.get("label"),
-                "accountNumber": account.get("accountNumber"),
-                "typeLabel": account_type_info.get("label"),
-                "balanceEur": optional_decimal_value(balance.get("amount"), "balance"),
-            })
+            accounts.append(
+                {
+                    "webId": account.get("id"),
+                    "type": account_type,
+                    "productType": account_type_info.get("value"),
+                    "label": account.get("label"),
+                    "accountNumber": account.get("accountNumber"),
+                    "typeLabel": account_type_info.get("label"),
+                    "balanceEur": optional_decimal_value(balance.get("amount"), "balance"),
+                }
+            )
     return accounts
 
 
@@ -361,12 +360,7 @@ def _normalize_nbsp(html: str) -> str:
     the whole document: a blanket `html.unescape` would turn `&lt;` into a
     real `<` and invent tags that were never in the markup.
     """
-    return (
-        html.replace("&nbsp;", "\xa0")
-        .replace("&#160;", "\xa0")
-        .replace("&#xa0;", "\xa0")
-        .replace("&#xA0;", "\xa0")
-    )
+    return html.replace("&nbsp;", "\xa0").replace("&#160;", "\xa0").replace("&#xa0;", "\xa0").replace("&#xA0;", "\xa0")
 
 
 def _fractional_quantity_match(body: str, valuation_match: Any) -> Any:
@@ -430,23 +424,19 @@ def parse_portfolio_positions(html: str) -> list[dict[str, Any]]:
         pru_match = _POSITION_PRU.search(body)
         pnl_match = _POSITION_PNL.search(body)
 
-        positions.append({
-            "isin": isin,
-            "symbol": isin or code,
-            "label": label,
-            "quantity": decimal_value(quantity_match.group(1), "quantity"),
-            "buyingPriceEur": optional_decimal_value(
-                pru_match.group(1) if pru_match else None, "buyingPriceEur"
-            ),
-            "currentPrice": optional_decimal_value(
-                price_match.group(1) if price_match else None, "currentPrice"
-            ),
-            "quoteCurrency": "EUR",
-            "currentValueEur": decimal_value(valuation_match.group(1), "currentValueEur"),
-            "pnlEur": optional_decimal_value(
-                pnl_match.group(1).replace(" ", "") if pnl_match else None, "pnlEur"
-            ),
-        })
+        positions.append(
+            {
+                "isin": isin,
+                "symbol": isin or code,
+                "label": label,
+                "quantity": decimal_value(quantity_match.group(1), "quantity"),
+                "buyingPriceEur": optional_decimal_value(pru_match.group(1) if pru_match else None, "buyingPriceEur"),
+                "currentPrice": optional_decimal_value(price_match.group(1) if price_match else None, "currentPrice"),
+                "quoteCurrency": "EUR",
+                "currentValueEur": decimal_value(valuation_match.group(1), "currentValueEur"),
+                "pnlEur": optional_decimal_value(pnl_match.group(1).replace(" ", "") if pnl_match else None, "pnlEur"),
+            }
+        )
     return positions
 
 
@@ -510,9 +500,7 @@ def _mask(value: str) -> str:
     """
     masked = re.sub(r"[^\W\d_]", "A", value, flags=re.UNICODE)
     masked = re.sub(r"[0-9]", "N", masked)
-    return "".join(
-        char if char.isascii() else f"<U+{ord(char):04X}>" for char in masked
-    )
+    return "".join(char if char.isascii() else f"<U+{ord(char):04X}>" for char in masked)
 
 
 def _history_amount(value: str, field: str) -> Decimal | None:
@@ -544,9 +532,7 @@ def parse_securities_history(html: str) -> list[dict[str, Any]]:
     operations: list[dict[str, Any]] = []
     saw_malformed_data_row = False
     for match in _HISTORY_ROW.finditer(html):
-        cells = [
-            _history_cell_text(cell) for cell in _HISTORY_CELL.findall(match.group("body"))
-        ]
+        cells = [_history_cell_text(cell) for cell in _HISTORY_CELL.findall(match.group("body"))]
         if len(cells) != _HISTORY_COLUMNS:
             # Layout rows (spacers and pagination) legitimately share the class
             # but contain at most one cell. A multi-cell row is provider data
@@ -556,28 +542,23 @@ def parse_securities_history(html: str) -> list[dict[str, Any]]:
         label, operation, place, raw_date, quantity, price, gross, fees, net, currency = cells
         parsed_date = _HISTORY_DATE.match(raw_date)
         if not parsed_date:
-            raise PortfolioFormatError(
-                f"Fortuneo history row has an unparseable date: {raw_date!r}"
-            )
-        operations.append({
-            "date": (
-                f"{parsed_date.group('year')}-"
-                f"{parsed_date.group('month')}-{parsed_date.group('day')}"
-            ),
-            "label": label,
-            "operation": operation,
-            "place": place or None,
-            "quantity": _history_amount(quantity, "quantity"),
-            "unitPrice": _history_amount(price, "unitPrice"),
-            "grossAmount": _history_amount(gross, "grossAmount"),
-            "fees": _history_amount(fees, "fees"),
-            "netAmount": _history_amount(net, "netAmount"),
-            "currency": (currency or None),
-        })
-    if saw_malformed_data_row and not operations:
-        raise PortfolioFormatError(
-            "Fortuneo history rows did not have the expected column count"
+            raise PortfolioFormatError(f"Fortuneo history row has an unparseable date (shape={_mask(raw_date)!r})")
+        operations.append(
+            {
+                "date": (f"{parsed_date.group('year')}-{parsed_date.group('month')}-{parsed_date.group('day')}"),
+                "label": label,
+                "operation": operation,
+                "place": place or None,
+                "quantity": _history_amount(quantity, "quantity"),
+                "unitPrice": _history_amount(price, "unitPrice"),
+                "grossAmount": _history_amount(gross, "grossAmount"),
+                "fees": _history_amount(fees, "fees"),
+                "netAmount": _history_amount(net, "netAmount"),
+                "currency": (currency or None),
+            }
         )
+    if saw_malformed_data_row and not operations:
+        raise PortfolioFormatError("Fortuneo history rows did not have the expected column count")
     return operations
 
 
@@ -594,9 +575,7 @@ _HISTORY_CANCELLATION = "annul."
 # A dividend has an entitlement leg when the coupon detaches and a cash leg when
 # the payment lands. Importing both would double every dividend, so the
 # entitlement leg is dropped and only the cash leg is kept.
-_HISTORY_IGNORED = (
-    "ost de creation de coupons - detachement",
-)
+_HISTORY_IGNORED = ("ost de creation de coupons - detachement",)
 
 _HISTORY_TYPES = (
     ("achat comptant", "BUY"),
@@ -619,7 +598,7 @@ def _normalize_operation(operation: str) -> str:
     """
     normalized = _WHITESPACE.sub(" ", _strip_accents(operation or "")).strip().lower()
     if normalized.startswith(_HISTORY_CANCELLATION):
-        normalized = normalized[len(_HISTORY_CANCELLATION):].strip()
+        normalized = normalized[len(_HISTORY_CANCELLATION) :].strip()
     return normalized
 
 
@@ -667,8 +646,16 @@ def fingerprint_securities_history(
         material = "|".join(
             "" if operation.get(field) is None else str(operation.get(field))
             for field in (
-                "date", "operation", "label", "place",
-                "quantity", "unitPrice", "grossAmount", "fees", "netAmount", "currency",
+                "date",
+                "operation",
+                "label",
+                "place",
+                "quantity",
+                "unitPrice",
+                "grossAmount",
+                "fees",
+                "netAmount",
+                "currency",
             )
         )
         occurrence = seen.get(material, 0)
@@ -688,7 +675,7 @@ def fingerprint_securities_history(
 _CASH_COLUMNS = 6
 _CASH_TOTAL = re.compile(r"il y a (?P<total>\d[\d ]{0,11}) ?operation")
 _CASH_NOTHING_FOUND = "aucune valeur n'a ete trouvee"
-# "Solde au <date> (Titres + Espèces) : <total> EUR (<titres> + <espèces>)"
+# Reads « Solde au <date> (Titres + Espèces) : <total> EUR (<titres> + <espèces>) ».
 _CASH_ANNOUNCED = re.compile(r"\(titres \+ especes\) ?:[^()]*\([^()+]*\+ ?(?P<cash>-?[\d ]+(?:,\d+)?) ?\)")
 # The transfers in and out, the only movements the securities history does not
 # report. Matched as the whole label: a longer one ("versement dividende") may
@@ -739,13 +726,15 @@ def parse_cash_history(html: str) -> list[dict[str, Any]]:
             raise PortfolioFormatError("Fortuneo cash history row had an unexpected shape")
         amount = into if out is None else out
         assert amount is not None  # exactly one of the two columns, checked above
-        movements.append({
-            "date": _history_iso_date(value_date),
-            "operationDate": _history_iso_date(operation_date),
-            "label": label[:255],
-            "amount": amount,
-            "txType": classify_cash_movement(label, amount),
-        })
+        movements.append(
+            {
+                "date": _history_iso_date(value_date),
+                "operationDate": _history_iso_date(operation_date),
+                "label": label[:255],
+                "amount": amount,
+                "txType": classify_cash_movement(label, amount),
+            }
+        )
     return movements
 
 
@@ -765,9 +754,7 @@ def fingerprint_cash_history(movements: list[dict[str, Any]]) -> list[dict[str, 
     seen: dict[str, int] = {}
     fingerprinted: list[dict[str, Any]] = []
     for movement in movements:
-        material = "|".join(
-            str(movement[field]) for field in ("date", "operationDate", "label", "amount")
-        )
+        material = "|".join(str(movement[field]) for field in ("date", "operationDate", "label", "amount"))
         occurrence = seen.get(material, 0)
         seen[material] = occurrence + 1
         digest = hashlib.sha256(f"{material}|{occurrence}".encode()).hexdigest()[:32]
@@ -878,9 +865,7 @@ _SUMMARY_FIELDS = (
 
 
 def _strip_accents(value: str) -> str:
-    return "".join(
-        c for c in unicodedata.normalize("NFD", value) if unicodedata.category(c) != "Mn"
-    )
+    return "".join(c for c in unicodedata.normalize("NFD", value) if unicodedata.category(c) != "Mn")
 
 
 def parse_portfolio_summary(html: str) -> dict[str, Any]:
@@ -970,10 +955,7 @@ def parse_life_insurance_positions(html: str) -> list[dict[str, Any]]:
     """
     html = _normalize_nbsp(html)
     for table in _TABLE.finditer(html):
-        headers = [
-            _strip_accents(_text_of(m.group("cell"))).lower()
-            for m in _HEADER_CELL.finditer(table.group(0))
-        ]
+        headers = [_strip_accents(_text_of(m.group("cell"))).lower() for m in _HEADER_CELL.finditer(table.group(0))]
         if not any(h.startswith("code isin") for h in headers):
             continue
         index: dict[str, int] = {}
@@ -1002,31 +984,35 @@ def parse_life_insurance_positions(html: str) -> list[dict[str, Any]]:
                 raise PortfolioFormatError("life insurance row is missing units or nav")
             if units is None and nav is None:
                 # Euro fund: a plain amount.
-                positions.append({
-                    "isin": None,
+                positions.append(
+                    {
+                        "isin": None,
+                        "symbol": code,
+                        "label": label,
+                        "quantity": amount,
+                        # The page reports no gain for a euro fund (interest is
+                        # credited into the amount), so its cost is its amount.
+                        "buyingPriceEur": Decimal(1) if pnl is None else None,
+                        "currentPrice": Decimal(1),
+                        "quoteCurrency": "EUR",
+                        "currentValueEur": amount,
+                        "pnlEur": pnl,
+                    }
+                )
+                continue
+            assert units is not None  # units and nav come together, both None handled above
+            positions.append(
+                {
+                    "isin": code if _ISIN_PATTERN.match(code) else None,
                     "symbol": code,
                     "label": label,
-                    "quantity": amount,
-                    # The page reports no gain for a euro fund (interest is
-                    # credited into the amount), so its cost is its amount.
-                    "buyingPriceEur": Decimal("1") if pnl is None else None,
-                    "currentPrice": Decimal("1"),
+                    "quantity": units,
+                    "buyingPriceEur": _life_insurance_cost(cost, units, amount, pnl),
+                    "currentPrice": nav,
                     "quoteCurrency": "EUR",
                     "currentValueEur": amount,
                     "pnlEur": pnl,
-                })
-                continue
-            assert units is not None  # units and nav come together, both None handled above
-            positions.append({
-                "isin": code if _ISIN_PATTERN.match(code) else None,
-                "symbol": code,
-                "label": label,
-                "quantity": units,
-                "buyingPriceEur": _life_insurance_cost(cost, units, amount, pnl),
-                "currentPrice": nav,
-                "quoteCurrency": "EUR",
-                "currentValueEur": amount,
-                "pnlEur": pnl,
-            })
+                }
+            )
         return positions
     return []

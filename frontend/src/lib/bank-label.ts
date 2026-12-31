@@ -43,8 +43,7 @@ export function formatBankLabel(
     /^(?:recu|reçu|virement(?:\s+sepa)?(?:\s+recu|\s+reçu)?)\s+de\s+(.+?)\s+motif\s+(.+)$/i,
   )
   if (transferWithMotif) {
-    const sender = transferWithMotif[1]!.trim()
-    const motif = transferWithMotif[2]!.trim()
+    const [, sender = '', motif = ''] = transferWithMotif.map((part) => part.trim())
     if (motif) {
       // An all-capitals word in a mixed-case motif is an acronym, which the backend wrote so.
       const mixed = motif !== motif.toUpperCase()
@@ -60,27 +59,27 @@ export function formatBankLabel(
   }
 
   // Handle "Recu De <Sender>" without a Motif.
-  const transferOnly = cleaned.match(/^(?:recu|reçu)\s+de\s+(.+)$/i)
-  if (transferOnly && transferOnly[1]!.trim()) {
+  const transferOnly = cleaned.match(/^(?:recu|reçu)\s+de\s+(.+)$/i)?.[1]?.trim()
+  if (transferOnly) {
     return {
-      title: t('budget.recurring.labels.transferFrom', { name: transferOnly[1]!.trim() }),
+      title: t('budget.recurring.labels.transferFrom', { name: transferOnly }),
       detail: null,
     }
   }
 
   // Handle English Trade Republic boilerplate when UI is in French.
   if (locale.toLowerCase().startsWith('fr')) {
-    const incoming = cleaned.match(/^Incoming\s+Transfer\s+From\s+(.+)$/i)
-    const outgoing = cleaned.match(/^Outgoing\s+Transfer\s+(?:To|For)\s+(.+)$/i)
+    const incoming = cleaned.match(/^Incoming\s+Transfer\s+From\s+(.+)$/i)?.[1]
+    const outgoing = cleaned.match(/^Outgoing\s+Transfer\s+(?:To|For)\s+(.+)$/i)?.[1]
     if (incoming) {
       return {
-        title: t('budget.recurring.labels.transferIncoming', { name: incoming[1]!.trim() }),
+        title: t('budget.recurring.labels.transferIncoming', { name: incoming.trim() }),
         detail: null,
       }
     }
     if (outgoing) {
       return {
-        title: t('budget.recurring.labels.transferOutgoing', { name: outgoing[1]!.trim() }),
+        title: t('budget.recurring.labels.transferOutgoing', { name: outgoing.trim() }),
         detail: null,
       }
     }

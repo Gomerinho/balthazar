@@ -1,5 +1,6 @@
+import { getErrorStatus } from '@/lib/errors'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { useQuery, useMutation } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import { useInvalidatingMutation } from '@/hooks/use-invalidating-mutation'
 import { useAppStore } from '@/stores/app-store'
 import { setupApi } from './api'
@@ -39,7 +40,7 @@ export function useSetupStatus(enabled = true) {
     retry: (failureCount, error) => {
       // Don't retry on 410 Gone (setup already complete) — the UI should
       // redirect immediately, not wait for 3 more 410 round-trips.
-      const status = (error as { response?: { status?: number } })?.response?.status
+      const status = getErrorStatus(error)
       if (status === 410) return false
       return failureCount < 2
     },
@@ -63,18 +64,23 @@ export function useSubmitSecurity() {
 }
 
 export function useWriteEnableBankingConfig() {
-  return useMutation({
+  return useInvalidatingMutation({
     mutationFn: (body: EnableBankingConfigRequest) => setupApi.writeEnableBankingConfig(body),
+    invalidates: [SETUP_STATUS_KEY],
   })
 }
 
 export function useGenerateEnableBankingKeyPair() {
-  return useMutation({ mutationFn: () => setupApi.generateEnableBankingKeyPair() })
+  return useInvalidatingMutation({
+    mutationFn: () => setupApi.generateEnableBankingKeyPair(),
+    invalidates: [SETUP_STATUS_KEY],
+  })
 }
 
 export function useImportEnableBankingPrivateKey() {
-  return useMutation({
+  return useInvalidatingMutation({
     mutationFn: (body: EnableBankingImportRequest) => setupApi.importEnableBankingPrivateKey(body),
+    invalidates: [SETUP_STATUS_KEY],
   })
 }
 

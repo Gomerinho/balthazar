@@ -7,12 +7,11 @@ import * as React from 'react'
  */
 export function useIsTouchDevice() {
   const [isTouch, setIsTouch] = React.useState<boolean>(() => {
-    if (typeof window === 'undefined' || !window.matchMedia) return false
+    if (typeof window === 'undefined') return false
     return window.matchMedia('(pointer: coarse)').matches
   })
 
   React.useEffect(() => {
-    if (typeof window.matchMedia !== 'function') return
     const mql = window.matchMedia('(pointer: coarse)')
     const onChange = () => setIsTouch(mql.matches)
     mql.addEventListener('change', onChange)

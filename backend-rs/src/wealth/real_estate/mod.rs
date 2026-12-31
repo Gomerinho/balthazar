@@ -31,7 +31,18 @@ pub fn register(routes: &mut Routes) {
     routes
         .get("/api/real-estate/summary", summary)
         .get("/api/real-estate/{accountId}/valuations", valuations)
+        .post("/api/accounts/{id}/valuation/refresh", refresh_valuation)
         .get("/api/geocode", geocode);
+}
+
+async fn refresh_valuation(
+    AxumState(state): AxumState<AppState>,
+    auth: Auth,
+    Path(id): Path<i64>,
+) -> AppResult<axum::Json<valuation::PropertyValuationResponse>> {
+    Ok(axum::Json(
+        valuation::estimate(&state, id, auth.member_id).await?,
+    ))
 }
 
 fn scale(value: Decimal) -> Decimal {
@@ -283,11 +294,7 @@ pub async fn summarize(
         let share = shares[&account.id];
         let value = ledger_valuation::valuation_from_batch(prices, account, &batch, today).await;
         let gross = access::weigh(value.live_eur, share);
-        let debts = details
-            .debts
-            .get(&account.id)
-            .map(Vec::as_slice)
-            .unwrap_or_default();
+        let debts = details.debts.get(&account.id).map_or_default(Vec::as_slice);
         let (debt, loans) = loans_for(prices, debts, &by_id, &shares, today).await;
         if account.account_type == AccountType::Scpi {
             let position = details.positions.remove(&account.id);
@@ -314,6 +321,10 @@ pub async fn summarize(
         let cost_basis = match metadata.as_ref().filter(|m| m.valuation_mode.is_some()) {
             Some(m) => {
                 let raw = m.cost_basis();
+                #[expect(
+                    clippy::disallowed_methods,
+                    reason = "without a rate the cost shows unconverted, and the log says so"
+                )]
                 let eur = prices
                     .to_eur(Some(raw), &account.currency, None, today)
                     .await;
@@ -323,6 +334,10 @@ pub async fn summarize(
         };
         let rent = match metadata.as_ref().and_then(|m| m.rental_income) {
             Some(r) => {
+                #[expect(
+                    clippy::disallowed_methods,
+                    reason = "without a rate the rent shows unconverted, and the log says so"
+                )]
                 let eur = prices.to_eur(Some(r), &account.currency, None, today).await;
                 access::weigh(eur, share)
             }
@@ -402,6 +417,10 @@ async fn loans_for(
         } else {
             loan.current_balance
         };
+        #[expect(
+            clippy::disallowed_methods,
+            reason = "without a rate the debt counts unconverted, and the log says so"
+        )]
         let remaining_eur = prices
             .to_eur(Some(remaining), &loan.currency, None, today)
             .await;
@@ -409,6 +428,10 @@ async fn loans_for(
         total += outstanding;
         let monthly_payment = match debt.monthly_payment {
             Some(m) => {
+                #[expect(
+                    clippy::disallowed_methods,
+                    reason = "without a rate the payment shows unconverted, and the log says so"
+                )]
                 let m_eur = prices.to_eur(Some(m), &loan.currency, None, today).await;
                 Some(scale(access::weigh(m_eur, share)))
             }

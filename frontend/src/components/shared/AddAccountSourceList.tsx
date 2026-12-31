@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Heading } from '@astryxdesign/core/Heading'
 import { List, ListItem } from '@astryxdesign/core/List'
 import { Text } from '@astryxdesign/core/Text'
-import { CaretRight, MagnifyingGlass } from '@phosphor-icons/react'
+import { CaretRightIcon, MagnifyingGlassIcon } from '@phosphor-icons/react'
 import {
   ADD_ACCOUNT_GROUPS,
   ADD_ACCOUNT_SOURCES,
@@ -92,11 +92,11 @@ export function AddAccountSourceList({ query, onPick, onSearchBanks }: AddAccoun
               label={<span>{t('addAccount.searchEuropeanBanks', { query: trimmed })}</span>}
               startContent={
                 <SourceDisc>
-                  <MagnifyingGlass className="size-5" />
+                  <MagnifyingGlassIcon className="size-5" />
                 </SourceDisc>
               }
               endContent={
-                <CaretRight
+                <CaretRightIcon
                   data-slot="source-arrow"
                   className="size-4 shrink-0 text-muted-foreground"
                   aria-hidden="true"
@@ -131,7 +131,7 @@ function SourceRow({
         </SourceDisc>
       }
       endContent={
-        <CaretRight
+        <CaretRightIcon
           data-slot="source-arrow"
           className="size-4 shrink-0 text-muted-foreground"
           aria-hidden="true"

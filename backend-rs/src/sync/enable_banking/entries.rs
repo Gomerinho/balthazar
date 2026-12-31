@@ -89,6 +89,8 @@ fn fallback_currency(account_currency: Option<&str>) -> String {
     account_currency
         .map(java_trim)
         .filter(|c| !java_is_blank(c))
+        // allowed(invented-currency): euro-area banks leave it out, and the entry then takes the
+        // currency its account is stored with
         .unwrap_or("EUR")
         .to_owned()
 }
@@ -97,7 +99,7 @@ fn fallback_currency(account_currency: Option<&str>) -> String {
 fn statements(items: &[Option<TransactionItem>], fallback: &str) -> Vec<Statement> {
     let mut result: Vec<Statement> = Vec::new();
     for item in items.iter().flatten() {
-        let Some(day) = parse_date(&item.booking_date) else {
+        let Some(day) = parse_date(item.booking_date.as_deref()) else {
             continue;
         };
         // An entry without a usable amount or a booking is not imported, and an entry in another
@@ -107,8 +109,10 @@ fn statements(items: &[Option<TransactionItem>], fallback: &str) -> Vec<Statemen
             Some(_) if is_booked(item) => Some(entry_currency(item, fallback)),
             _ => None,
         };
+        // allowed(invented-zero): without an amount `currency` is None, and the statement then keeps
+        // no total
         let amount = amount.unwrap_or_default();
-        let bought = parse_date(&item.transaction_date);
+        let bought = parse_date(item.transaction_date.as_deref());
         match result.iter_mut().find(|s| s.debit_date == day) {
             Some(statement) => {
                 let same_currency = statement
@@ -193,12 +197,11 @@ pub fn to_transactions(items: Option<Vec<Option<TransactionItem>>>) -> Vec<Trans
 fn transaction_date(item: &TransactionItem) -> Option<NaiveDate> {
     [&item.booking_date, &item.value_date, &item.transaction_date]
         .into_iter()
-        .find_map(parse_date)
+        .find_map(|date| parse_date(date.as_deref()))
 }
 
-fn parse_date(raw: &Option<String>) -> Option<NaiveDate> {
-    raw.as_deref()
-        .filter(|raw| !java_is_blank(raw))
+fn parse_date(raw: Option<&str>) -> Option<NaiveDate> {
+    raw.filter(|raw| !java_is_blank(raw))
         .and_then(|raw| NaiveDate::parse_from_str(java_trim(raw), "%Y-%m-%d").ok())
 }
 

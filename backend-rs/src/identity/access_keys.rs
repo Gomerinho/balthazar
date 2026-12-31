@@ -154,7 +154,7 @@ pub async fn create(
     .bind(auth.user.member_id)
     .bind(auth.user.id)
     .bind(request.name.unwrap_or_default())
-    .bind(&raw[..PREFIX_LENGTH])
+    .bind(raw.get(..PREFIX_LENGTH))
     .bind(sha256_hex(&raw))
     .bind(requested.into_iter().collect::<Vec<_>>().join(" "))
     .bind(request.expires_at)

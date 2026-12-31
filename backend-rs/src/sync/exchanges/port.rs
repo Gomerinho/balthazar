@@ -121,14 +121,13 @@ pub trait ExchangePort: Send + Sync {
     async fn test_connection(&self, credentials: &ExchangeCredentials) -> Result<bool, FetchError>;
 }
 
-/// The adapter of an exchange type. Every type has one; the Option keeps the service's
-/// "This exchange isn't supported yet." path for a type added before its adapter.
-pub fn adapter(state: &AppState, exchange: ExchangeType) -> Option<Box<dyn ExchangePort + '_>> {
+/// The adapter of an exchange type.
+pub fn adapter(state: &AppState, exchange: ExchangeType) -> Box<dyn ExchangePort + '_> {
     match exchange {
-        ExchangeType::Binance => Some(Box::new(Binance::new(state))),
-        ExchangeType::Meria => Some(Box::new(Meria::new(state))),
-        ExchangeType::Okx => Some(Box::new(Okx::new(state))),
-        ExchangeType::Kraken => Some(Box::new(Kraken::new(state))),
+        ExchangeType::Binance => Box::new(Binance::new(state)),
+        ExchangeType::Meria => Box::new(Meria::new(state)),
+        ExchangeType::Okx => Box::new(Okx::new(state)),
+        ExchangeType::Kraken => Box::new(Kraken::new(state)),
     }
 }
 
@@ -173,7 +172,7 @@ pub(super) fn is_json(response: &reqwest::Response) -> bool {
         .headers()
         .get(reqwest::header::CONTENT_TYPE)
         .and_then(|v| v.to_str().ok())
-        .map(|v| {
+        .is_some_and(|v| {
             let essence = v
                 .split(';')
                 .next()
@@ -183,7 +182,6 @@ pub(super) fn is_json(response: &reqwest::Response) -> bool {
             essence == "application/json"
                 || (essence.starts_with("application/") && essence.ends_with("+json"))
         })
-        .unwrap_or(false)
 }
 
 /// The body for a log line: at most 200 characters of its first 800 bytes.

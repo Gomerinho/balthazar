@@ -43,6 +43,7 @@ export function AppLayout() {
   // An `#anchor` address is left to the page that owns the anchor.
   useLayoutEffect(() => {
     if (!hash) document.getElementById('astryx-app-shell-main')?.scrollTo(0, 0)
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- the change of page is the trigger
   }, [pathname, hash])
 
   return (

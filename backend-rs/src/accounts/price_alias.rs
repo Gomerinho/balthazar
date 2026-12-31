@@ -203,6 +203,7 @@ async fn backfill_target(state: &AppState, member_id: i64, line: &str, target: &
     .bind(line)
     .fetch_one(&state.db)
     .await
+    // allowed(swallowed-db-error): logged; a year of history is then loaded instead of all of it
     .unwrap_or_else(|e| {
         tracing::warn!("Price alias: first ledger row of the line not read: {e}");
         None

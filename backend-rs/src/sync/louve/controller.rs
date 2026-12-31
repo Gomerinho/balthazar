@@ -162,11 +162,8 @@ fn normalize(origin: &str) -> Option<String> {
         "/" | "" => "",
         path => path,
     };
-    let query = parsed.query().map(|q| format!("?{q}")).unwrap_or_default();
-    let fragment = parsed
-        .fragment()
-        .map(|f| format!("#{f}"))
-        .unwrap_or_default();
+    let query = parsed.query().map_or_default(|q| format!("?{q}"));
+    let fragment = parsed.fragment().map_or_default(|f| format!("#{f}"));
     let user_info = if parsed.username().is_empty() && parsed.password().is_none() {
         String::new()
     } else {
@@ -175,7 +172,7 @@ fn normalize(origin: &str) -> Option<String> {
             None => format!("{}@", parsed.username()),
         }
     };
-    let port = port.map(|p| format!(":{p}")).unwrap_or_default();
+    let port = port.map_or_default(|p| format!(":{p}"));
     Some(format!(
         "{scheme}://{user_info}{host}{port}{path}{query}{fragment}"
     ))
@@ -195,6 +192,6 @@ fn redirect_uri(origin: &str) -> Option<String> {
     if !secure || host.is_empty() || !bare {
         return None;
     }
-    let port = parsed.port().map(|p| format!(":{p}")).unwrap_or_default();
+    let port = parsed.port().map_or_default(|p| format!(":{p}"));
     Some(format!("{scheme}://{host}{port}{CALLBACK_PATH}"))
 }

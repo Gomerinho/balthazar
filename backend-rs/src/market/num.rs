@@ -11,7 +11,7 @@ use serde_json::Value;
 /// Applied when a 429 carries no usable Retry-After.
 pub const DEFAULT_COOLDOWN: Duration = Duration::from_secs(60);
 /// Ceiling on a server-supplied Retry-After.
-pub const MAX_COOLDOWN: Duration = Duration::from_secs(15 * 60);
+pub const MAX_COOLDOWN: Duration = Duration::from_mins(15);
 
 /// The pause a 429 buys: the delta-seconds Retry-After when sane, a minute otherwise, never more
 /// than fifteen.

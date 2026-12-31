@@ -72,7 +72,10 @@ impl PreviewCache {
         &self,
         now: DateTime<Utc>,
     ) -> std::sync::MutexGuard<'_, HashMap<String, Arc<SyncSession>>> {
-        let mut entries = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        let mut entries = self
+            .0
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let cutoff = now - Duration::minutes(10);
         entries.retain(|_, s| s.created_at >= cutoff);
         entries
@@ -94,7 +97,7 @@ impl PreviewCache {
     fn remove(&self, token: &str) {
         self.0
             .lock()
-            .unwrap_or_else(|e| e.into_inner())
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .remove(token);
     }
 
@@ -104,10 +107,10 @@ impl PreviewCache {
 }
 
 fn mask_email(email: &str) -> String {
-    match email.find('@') {
-        Some(at) if email[..at].chars().count() > 1 => {
+    match email.split_once('@') {
+        Some((name, domain)) if name.chars().count() > 1 => {
             let first = email.chars().next().unwrap_or_default();
-            format!("{first}***{}", &email[at..])
+            format!("{first}***@{domain}")
         }
         _ => "***".to_owned(),
     }
@@ -139,7 +142,7 @@ pub async fn login(
     let now = state.clock.now();
     match session::find_by_member(&state.db, member_id).await? {
         Some(existing) => {
-            session::replace_credentials(&state.db, existing.id, &email, &password, now).await?
+            session::replace_credentials(&state.db, existing.id, &email, &password, now).await?;
         }
         None => session::insert(&state.db, member_id, &email, &password, now).await?,
     }
@@ -326,19 +329,21 @@ fn non_blank(value: Option<&str>) -> Option<&str> {
 }
 
 /// balanceOf: the EUR display balance once the display currency is proven EUR, the native
-/// balance in the account's own currency otherwise.
+/// balance in the account's own currency otherwise. None when Finary gives no balance.
 fn balance_of(
     acc: &FinaryAccount,
     display_is_eur: bool,
     fallback: Option<&str>,
-) -> (Decimal, String) {
-    if display_is_eur && let Some(display) = acc.display_balance {
-        return (display, "EUR".to_owned());
+) -> (Option<Decimal>, String) {
+    if display_is_eur && acc.display_balance.is_some() {
+        return (acc.display_balance, "EUR".to_owned());
     }
     let currency = non_blank(acc.currency_code())
         .or(non_blank(fallback))
+        // allowed(invented-currency): a new account whose form names no currency either is in euros, as
+        // one typed by hand is
         .unwrap_or("EUR");
-    (acc.balance.unwrap_or(Decimal::ZERO), currency.to_owned())
+    (acc.balance, currency.to_owned())
 }
 
 /// transactionCurrency: the transaction's own, else its Finary account's native currency.
@@ -391,7 +396,7 @@ async fn finish_preview(
                 },
                 finary_category: c.category.to_owned(),
                 suggested_type: matcher::suggest_type(c.category),
-                current_balance: JavaDouble(amount),
+                current_balance: amount.map(JavaDouble),
                 native_currency: currency,
                 transaction_count: tx_count.get(&acc.id.as_deref()).copied().unwrap_or(0),
             }
@@ -399,7 +404,7 @@ async fn finish_preview(
         .collect();
 
     let existing = accounts::find_all_by_member(&mut *conn, member_id).await?;
-    let rows: Vec<matcher::Row> = fetched
+    let rows: Vec<matcher::Row<'_>> = fetched
         .accounts
         .iter()
         .map(|c| matcher::Row {
@@ -455,7 +460,7 @@ async fn finish_preview(
     })
 }
 
-async fn credentials(state: &AppState, s: &session::FinarySession) -> AppResult<(String, String)> {
+fn credentials(state: &AppState, s: &session::FinarySession) -> AppResult<(String, String)> {
     Ok((
         state.crypto.decrypt(&s.email)?,
         state.crypto.decrypt(&s.password)?,
@@ -470,7 +475,7 @@ pub async fn preview(
     let s = session::find_by_member(&state.db, member_id)
         .await?
         .ok_or_else(|| sync_error("Finary not connected. Please log in first."))?;
-    let (email, password) = credentials(state, &s).await?;
+    let (email, password) = credentials(state, &s)?;
     let fetched = match fetch(state, &email, &password, totp).await {
         Ok(fetched) => fetched,
         Err(failure) => return Err(forget_if_rejected(state, member_id, &s, failure).await?),
@@ -653,46 +658,50 @@ async fn execute_in(
                 (accounts::update(&mut *conn, &account, now).await?, balance)
             }
             Some(MappingAction::CreateNew) => {
-                match accounts::find_by_external_id_and_member(&mut *conn, &external_id, member_id)
-                    .await?
+                if let Some(mut existing) =
+                    accounts::find_by_external_id_and_member(&mut *conn, &external_id, member_id)
+                        .await?
                 {
-                    Some(mut existing) => {
-                        let balance = apply_balance(&mut existing, finary, display_is_eur);
-                        existing.last_synced_at = Some(now);
-                        mapped += 1;
-                        (accounts::update(&mut *conn, &existing, now).await?, balance)
-                    }
-                    None => {
-                        let details = mapping.new_account.as_ref().ok_or_else(|| {
-                            AppError::internal("CREATE_NEW mapping without newAccount")
-                        })?;
-                        let account_type = details.account_type.ok_or_else(|| {
-                            AppError::internal("CREATE_NEW mapping without a type")
-                        })?;
-                        let name = details.name.clone().ok_or_else(|| {
-                            AppError::internal("CREATE_NEW mapping without a name")
-                        })?;
-                        let (amount, currency) =
-                            balance_of(finary, display_is_eur, details.currency.as_deref());
-                        let mut draft = NewAccount::new(member_id, name, account_type);
-                        draft.provider = Some(
-                            details
-                                .provider
-                                .clone()
-                                .unwrap_or_else(|| "Finary".to_owned()),
-                        );
-                        draft.currency = currency;
-                        draft.current_balance = amount;
-                        draft.is_manual = true;
-                        draft.color = details
-                            .color
+                    let balance = apply_balance(&mut existing, finary, display_is_eur);
+                    existing.last_synced_at = Some(now);
+                    mapped += 1;
+                    (accounts::update(&mut *conn, &existing, now).await?, balance)
+                } else {
+                    let details = mapping.new_account.as_ref().ok_or_else(|| {
+                        AppError::internal("CREATE_NEW mapping without newAccount")
+                    })?;
+                    let account_type = details
+                        .account_type
+                        .ok_or_else(|| AppError::internal("CREATE_NEW mapping without a type"))?;
+                    let name = details
+                        .name
+                        .clone()
+                        .ok_or_else(|| AppError::internal("CREATE_NEW mapping without a name"))?;
+                    let (amount, currency) =
+                        balance_of(finary, display_is_eur, details.currency.as_deref());
+                    let amount = amount.ok_or_else(|| {
+                        sync_error(format!(
+                            "Finary gives no balance for {name}: skip it, or map it to an account you have"
+                        ))
+                    })?;
+                    let mut draft = NewAccount::new(member_id, name, account_type);
+                    draft.provider = Some(
+                        details
+                            .provider
                             .clone()
-                            .unwrap_or_else(|| matcher::default_color(account_type).to_owned());
-                        draft.external_account_id = Some(external_id);
-                        draft.last_synced_at = Some(now);
-                        created += 1;
-                        (accounts::insert(&mut *conn, &draft, now).await?, amount)
-                    }
+                            .unwrap_or_else(|| "Finary".to_owned()),
+                    );
+                    draft.currency = currency;
+                    draft.current_balance = amount;
+                    draft.is_manual = true;
+                    draft.color = details
+                        .color
+                        .clone()
+                        .unwrap_or_else(|| matcher::default_color(account_type).to_owned());
+                    draft.external_account_id = Some(external_id);
+                    draft.last_synced_at = Some(now);
+                    created += 1;
+                    (accounts::insert(&mut *conn, &draft, now).await?, amount)
                 }
             }
         };
@@ -719,7 +728,11 @@ async fn execute_in(
             .flatten()
             .filter(|tx| tx.account_id().is_some() && tx.account_id() == finary.id.as_deref())
             .collect();
-        if !account_txs.is_empty() {
+        if account_txs.is_empty() {
+            // The rebuild does it too: the mapped balance may bring another currency (#1490).
+            purchase_history::refresh(&mut *conn, &*state.ledger.prices, &account, today, now)
+                .await?;
+        } else {
             let mut rows = Vec::with_capacity(account_txs.len());
             for tx in account_txs {
                 rows.push(transaction_row(&account, tx, finary)?);
@@ -736,10 +749,6 @@ async fn execute_in(
                 state.clock.zone(),
             )
             .await?;
-        } else {
-            // The rebuild does it too: the mapped balance may bring another currency (#1490).
-            purchase_history::refresh(&mut *conn, &*state.ledger.prices, &account, today, now)
-                .await?;
         }
 
         manual_ledger::open_from_source(&mut *conn, &account, &*state.ledger.prices, today, now)
@@ -769,9 +778,12 @@ async fn execute_in(
 
 fn apply_balance(account: &mut Account, finary: &FinaryAccount, display_is_eur: bool) -> Decimal {
     let (amount, currency) = balance_of(finary, display_is_eur, Some(&account.currency));
-    account.current_balance = amount;
-    account.currency = currency;
-    amount
+    // Without a balance from Finary, the stored one stays.
+    if let Some(amount) = amount {
+        account.current_balance = amount;
+        account.currency = currency;
+    }
+    account.current_balance
 }
 
 fn transaction_row(
@@ -791,12 +803,10 @@ fn transaction_row(
         .clone()
         .or_else(|| tx.name.clone())
         .ok_or_else(|| AppError::internal("Finary transaction without a name"))?;
-    let mut row = NewTransaction::new(
-        account.id,
-        date,
-        description,
-        tx.value.unwrap_or(Decimal::ZERO),
-    );
+    let amount = tx
+        .value
+        .ok_or_else(|| AppError::internal("Finary transaction without an amount"))?;
+    let mut row = NewTransaction::new(account.id, date, description, amount);
     row.kind = tx.transaction_type.clone();
     row.category = Some(
         tx.category
@@ -818,7 +828,7 @@ pub async fn auto_sync(state: &AppState, member_id: i64) -> AppResult<FinaryAuto
     if s.status != session::CONNECTED {
         return Ok(FinaryAutoSyncResponse::idle(AutoSyncStatus::NotConnected));
     }
-    let (email, password) = credentials(state, &s).await?;
+    let (email, password) = credentials(state, &s)?;
     let fetched = match fetch(state, &email, &password, None).await {
         Ok(fetched) => fetched,
         Err(Failure::Totp(_)) => {

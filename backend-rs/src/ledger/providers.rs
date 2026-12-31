@@ -150,18 +150,15 @@ pub fn is_insurer_contract(account: &Account) -> bool {
     {
         return false;
     }
-    match account
+    if let Some(id) = account
         .external_account_id
         .as_deref()
         .filter(|id| !id.trim().is_empty())
     {
-        Some(id) => {
-            id.starts_with(CAISSE_EPARGNE_ID_PREFIX) || id.starts_with(BANQUE_POPULAIRE_ID_PREFIX)
-        }
-        None => {
-            let provider = account.provider.as_deref();
-            provider == Some(CAISSE_EPARGNE)
-                || provider.is_some_and(|p| p.starts_with(BANQUE_POPULAIRE))
-        }
+        id.starts_with(CAISSE_EPARGNE_ID_PREFIX) || id.starts_with(BANQUE_POPULAIRE_ID_PREFIX)
+    } else {
+        let provider = account.provider.as_deref();
+        provider == Some(CAISSE_EPARGNE)
+            || provider.is_some_and(|p| p.starts_with(BANQUE_POPULAIRE))
     }
 }

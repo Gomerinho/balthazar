@@ -76,9 +76,9 @@ function FlowBarSection({
     <div className="space-y-3">
       <p className="text-xs font-medium text-muted-foreground">{t(titleKey)}</p>
       <div className="space-y-3">
-        {bars.map((bar, i) => (
+        {bars.map((bar) => (
           <FlowBarRow
-            key={`${bar.node.key}-${i}`}
+            key={bar.node.key}
             bar={bar}
             sideTotal={sideTotal}
             t={t}

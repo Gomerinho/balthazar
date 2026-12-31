@@ -21,6 +21,7 @@ use std::sync::LazyLock;
 use tokio::sync::watch;
 
 use super::boursorama::symbol_from_location;
+use crate::http::body::{MAX_RESPONSE_BYTES, read_capped_json, read_capped_text};
 
 use super::num::json_decimal;
 use super::openfigi::is_isin;
@@ -111,7 +112,12 @@ impl JustEtfIsinPriceSource {
     }
 
     async fn get(&self, isin: &str, endpoint: &str) -> Option<Value> {
-        if self.clock.now() < *self.paused_until.lock().unwrap_or_else(|e| e.into_inner()) {
+        if self.clock.now()
+            < *self
+                .paused_until
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+        {
             return None;
         }
         let url = format!(
@@ -140,7 +146,10 @@ impl JustEtfIsinPriceSource {
         };
         let status = response.status();
         if status.as_u16() == 429 {
-            *self.paused_until.lock().unwrap_or_else(|e| e.into_inner()) =
+            *self
+                .paused_until
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner) =
                 self.clock.now() + RATE_LIMIT_PAUSE;
             tracing::warn!("justETF rate-limited, pausing it for {RATE_LIMIT_PAUSE}");
             return None;
@@ -149,7 +158,7 @@ impl JustEtfIsinPriceSource {
             tracing::debug!("justETF answered {status} for {}", safe(isin));
             return None;
         }
-        response.json::<Value>().await.ok()
+        read_capped_json(response, MAX_RESPONSE_BYTES).await
     }
 }
 
@@ -167,7 +176,10 @@ fn date_of(node: Option<&Value>) -> Option<NaiveDate> {
 #[async_trait]
 impl IsinPriceSource for JustEtfIsinPriceSource {
     fn paused_until(&self, _isin: &str) -> Option<DateTime<Utc>> {
-        let until = *self.paused_until.lock().unwrap_or_else(|e| e.into_inner());
+        let until = *self
+            .paused_until
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         (self.clock.now() < until).then_some(until)
     }
 
@@ -276,7 +288,7 @@ impl YahooIsinPriceSource {
     fn known_symbol(&self, isin: &str) -> Option<String> {
         self.symbol_by_isin
             .lock()
-            .unwrap_or_else(|e| e.into_inner())
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .get(isin)
             .cloned()
     }
@@ -285,7 +297,7 @@ impl YahooIsinPriceSource {
         let mut symbols = self
             .symbol_by_isin
             .lock()
-            .unwrap_or_else(|e| e.into_inner());
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         match symbol {
             Some(symbol) => symbols.insert(isin.to_owned(), symbol),
             None => symbols.remove(isin),
@@ -418,11 +430,9 @@ pub struct BoursoramaIsinPriceSource {
 
 impl BoursoramaIsinPriceSource {
     pub fn new(base_url: &str, clock: AppClock) -> Self {
-        let http = reqwest::Client::builder()
-            .redirect(reqwest::redirect::Policy::none())
-            .timeout(BOURSORAMA_TIMEOUT)
+        let http = crate::http::http_client_builder(Some(BOURSORAMA_TIMEOUT))
             .build()
-            .unwrap_or_default();
+            .expect("the TLS backend the shared client already started");
         Self {
             http,
             base_url: base_url.trim_end_matches('/').to_owned(),
@@ -433,7 +443,12 @@ impl BoursoramaIsinPriceSource {
     }
 
     async fn get(&self, path_and_query: &str, xhr: bool) -> Option<reqwest::Response> {
-        if self.clock.now() < *self.paused_until.lock().unwrap_or_else(|e| e.into_inner()) {
+        if self.clock.now()
+            < *self
+                .paused_until
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+        {
             return None;
         }
         let mut request = self
@@ -452,7 +467,10 @@ impl BoursoramaIsinPriceSource {
             }
         };
         if matches!(response.status().as_u16(), 403 | 429) {
-            *self.paused_until.lock().unwrap_or_else(|e| e.into_inner()) =
+            *self
+                .paused_until
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner) =
                 self.clock.now() + RATE_LIMIT_PAUSE;
             tracing::warn!(
                 "Boursorama answered {}, pausing it for {RATE_LIMIT_PAUSE}",
@@ -468,7 +486,7 @@ impl BoursoramaIsinPriceSource {
         if let Some(known) = self
             .symbol_by_isin
             .lock()
-            .unwrap_or_else(|e| e.into_inner())
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .get(isin)
         {
             return Some(known.clone());
@@ -493,7 +511,7 @@ impl BoursoramaIsinPriceSource {
         if !rows.status().is_success() {
             return None;
         }
-        let html = rows.text().await.ok()?;
+        let html = read_capped_text(rows, MAX_RESPONSE_BYTES).await.ok()?;
         if !quoted_in_euros(&html, &symbol) {
             tracing::debug!(
                 "Boursorama does not quote {} in euros, no price taken",
@@ -503,7 +521,7 @@ impl BoursoramaIsinPriceSource {
         }
         self.symbol_by_isin
             .lock()
-            .unwrap_or_else(|e| e.into_inner())
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .insert(isin.to_owned(), symbol.clone());
         Some(symbol)
     }
@@ -520,10 +538,9 @@ impl BoursoramaIsinPriceSource {
         else {
             return BTreeMap::new();
         };
-        match response.json::<Value>().await {
-            Ok(body) => end_of_day_closes(&body),
-            Err(_) => BTreeMap::new(),
-        }
+        read_capped_json(response, MAX_RESPONSE_BYTES)
+            .await
+            .map_or_default(|body| end_of_day_closes(&body))
     }
 }
 
@@ -562,7 +579,10 @@ pub fn boursorama_window(days: u64) -> u64 {
 #[async_trait]
 impl IsinPriceSource for BoursoramaIsinPriceSource {
     fn paused_until(&self, _isin: &str) -> Option<DateTime<Utc>> {
-        let until = *self.paused_until.lock().unwrap_or_else(|e| e.into_inner());
+        let until = *self
+            .paused_until
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         (self.clock.now() < until).then_some(until)
     }
 
@@ -596,7 +616,9 @@ impl IsinPriceSource for BoursoramaIsinPriceSource {
             return BTreeMap::new();
         };
         // The window ends today, so it has to reach back to `from`.
-        let back = (self.clock.today() - from).num_days().max(1) as u64;
+        let back = u64::try_from((self.clock.today() - from).num_days())
+            .unwrap_or_default()
+            .max(1);
         let mut closes = self.closes(&symbol, boursorama_window(back)).await;
         closes.retain(|day, _| *day >= from && *day <= to);
         closes
@@ -630,7 +652,7 @@ impl IsinFlightGuard<'_> {
         if let Some(key) = self.key.take() {
             self.map
                 .lock()
-                .unwrap_or_else(|e| e.into_inner())
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
                 .remove(&key);
         }
         if let Some(tx) = self.tx.take() {
@@ -644,7 +666,7 @@ impl Drop for IsinFlightGuard<'_> {
         if let Some(key) = self.key.take() {
             self.map
                 .lock()
-                .unwrap_or_else(|e| e.into_inner())
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
                 .remove(&key);
         }
         if let Some(tx) = self.tx.take() {
@@ -707,13 +729,24 @@ impl IsinPriceService {
         )
     }
 
+    #[expect(
+        clippy::option_option,
+        reason = "the outer None is a key not cached, the inner one a security no source quotes"
+    )]
     fn cached_at(&self, key: &str, now: DateTime<Utc>) -> Option<Option<IsinQuote>> {
-        let cache = self.cache.lock().unwrap_or_else(|e| e.into_inner());
+        let cache = self
+            .cache
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let entry = cache.get(key)?;
         (now < entry.expires_at).then(|| entry.quote.clone())
     }
 
     /// What the cache answers for `isin` without asking anyone: a quote or a recent miss.
+    #[expect(
+        clippy::option_option,
+        reason = "the outer None is a key not cached, the inner one a security no source quotes"
+    )]
     pub fn fresh(&self, isin: &str) -> Option<Option<IsinQuote>> {
         self.cached_at(&normalize(isin)?, self.clock.now())
     }
@@ -721,7 +754,10 @@ impl IsinPriceService {
     /// The last quote a source gave this process, however old, and when.
     pub fn last_hit(&self, isin: &str) -> Option<(IsinQuote, DateTime<Utc>)> {
         let key = normalize(isin)?;
-        let cache = self.cache.lock().unwrap_or_else(|e| e.into_inner());
+        let cache = self
+            .cache
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         cache.get(&key)?.last_hit.clone()
     }
 
@@ -740,7 +776,10 @@ impl IsinPriceService {
                 Hit(Option<IsinQuote>),
             }
             let claim = {
-                let mut flights = self.in_flight.lock().unwrap_or_else(|e| e.into_inner());
+                let mut flights = self
+                    .in_flight
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner);
                 if let Some(tx) = flights.get(&key) {
                     Claim::Wait(tx.subscribe())
                 } else if let Some(hit) = self.cached_at(&key, self.clock.now()) {
@@ -758,8 +797,7 @@ impl IsinPriceService {
                     let state = rx
                         .wait_for(|s| !matches!(s, IsinFlightState::Pending))
                         .await
-                        .map(|s| s.clone())
-                        .unwrap_or(IsinFlightState::Cancelled);
+                        .map_or(IsinFlightState::Cancelled, |s| s.clone());
                     match state {
                         IsinFlightState::Done(result) => return result,
                         IsinFlightState::Cancelled | IsinFlightState::Pending => continue,
@@ -796,7 +834,10 @@ impl IsinPriceService {
             };
             // Write cache before releasing `in_flight` so subsequent callers immediately hit cache.
             {
-                let mut cache = self.cache.lock().unwrap_or_else(|e| e.into_inner());
+                let mut cache = self
+                    .cache
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner);
                 let last_hit = found
                     .clone()
                     .map(|quote| (quote, now))

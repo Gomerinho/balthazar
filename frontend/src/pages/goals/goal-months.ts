@@ -4,7 +4,7 @@ import type { GoalMonthEntry, GoalProgress } from '@/types/api'
 
 /** `YYYY-MM` shifted by `count` months, either way. */
 function addMonths(yearMonth: string, count: number): string {
-  const [year, month] = yearMonth.split('-').map(Number)
+  const [year = NaN, month = NaN] = yearMonth.split('-').map(Number)
   const index = year * 12 + (month - 1) + count
   return `${Math.floor(index / 12)}-${String((index % 12) + 1).padStart(2, '0')}`
 }

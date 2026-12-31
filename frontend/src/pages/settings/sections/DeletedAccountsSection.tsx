@@ -7,7 +7,7 @@ import { Icon } from '@astryxdesign/core/Icon'
 import { List, ListItem } from '@astryxdesign/core/List'
 import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { Text } from '@astryxdesign/core/Text'
-import { ArrowCounterClockwise } from '@phosphor-icons/react'
+import { ArrowCounterClockwiseIcon } from '@phosphor-icons/react'
 import { ErrorState } from '@/components/shared/ErrorState'
 import { useDeletedAccounts, useRestoreAccount } from '@/features/accounts/hooks'
 import { formatApiError, getErrorCode } from '@/lib/errors'
@@ -105,7 +105,7 @@ export function DeletedAccountsSection() {
             endContent={
               <Button
                 label={t('settings.deletedAccounts.restore')}
-                icon={<Icon icon={ArrowCounterClockwise} />}
+                icon={<Icon icon={ArrowCounterClockwiseIcon} />}
                 variant="secondary"
                 size="sm"
                 isLoading={restoreAccount.isPending && restoringId === account.id}

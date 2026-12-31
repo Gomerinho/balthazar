@@ -72,7 +72,7 @@ pub fn redirect(origin: &RequestOrigin, location: &str) -> axum::response::Respo
     } else {
         location.to_owned()
     };
-    if let Ok(value) = axum::http::HeaderValue::from_str(&absolute) {
+    if let Ok(value) = http::HeaderValue::from_str(&absolute) {
         response.headers_mut().insert(header::LOCATION, value);
     }
     response

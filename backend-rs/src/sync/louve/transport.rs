@@ -12,10 +12,8 @@ const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
 
 /// The client every Louve call goes through.
 pub fn client() -> reqwest::Client {
-    reqwest::Client::builder()
-        .redirect(reqwest::redirect::Policy::none())
+    crate::http::http_client_builder(Some(REQUEST_TIMEOUT))
         .connect_timeout(CONNECT_TIMEOUT)
-        .timeout(REQUEST_TIMEOUT)
         .build()
         .expect("a TLS backend for the Louve Invest client")
 }

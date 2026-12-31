@@ -213,7 +213,7 @@ export function ProjectionSection() {
     .map((goal) => ({ goal, status: planStatus(goal, today) }))
   const idlePlan = plans.some(({ status }) => status === 'active')
     ? undefined
-    : plans.sort((a, b) => (a.status === b.status ? 0 : a.status === 'ended' ? -1 : 1))[0]
+    : plans.toSorted((a, b) => (a.status === b.status ? 0 : a.status === 'ended' ? -1 : 1))[0]
   const idlePlanNote = idlePlan ? (
     <Text>
       {idlePlan.status === 'ended' && idlePlan.goal.endDate

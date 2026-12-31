@@ -58,8 +58,8 @@ function createRoutePrefetcher(
   return function prefetch(path: string): void {
     if (shouldSkip()) return
     const key = normalizeRoutePath(path)
-    if (!Object.hasOwn(loaders, key)) return
-    const entry = loaders[key]
+    const entry = Object.hasOwn(loaders, key) ? loaders[key] : undefined
+    if (!entry) return
 
     for (const loader of entry) {
       if (started.has(loader)) continue

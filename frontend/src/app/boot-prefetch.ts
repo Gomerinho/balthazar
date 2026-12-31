@@ -61,11 +61,12 @@ export function startBootPrefetch(
   prefetchRoutePath: (pathname: string) => void = prefetchRoute,
 ): void {
   void queryClient
-    .prefetchQuery({
+    .query({
       queryKey: SETUP_STATUS_KEY,
       queryFn: fetchSetupStatus,
       staleTime: SETUP_STATUS_STALE_TIME,
     })
+    .catch(() => undefined)
     .then(() => {
       const query = queryClient.getQueryCache().find({ queryKey: SETUP_STATUS_KEY, exact: true })
       if (query?.state.status === 'error' && query.getObserversCount() === 0) {
@@ -88,13 +89,14 @@ export function startBootPrefetch(
     // must not wait for that answer.
     prefetchRoutePath('/login')
     void queryClient
-      .prefetchQuery({
+      .query({
         queryKey: authKeys.sessionProbe,
         queryFn: probeSession,
         staleTime: Infinity,
         gcTime: SESSION_PROBE_GC_TIME,
         retry: false,
       })
+      .catch(() => undefined)
       .then(() => {
         // Evict any transient / non-auth error (network, 502/503 setup_required, 504) while no
         // guard is observing it so ConnectionGuard Retry and post-setup navigation probe fresh.

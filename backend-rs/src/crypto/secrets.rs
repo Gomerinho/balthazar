@@ -59,16 +59,13 @@ pub fn bootstrap(env: &Env) -> Result<Resolved, SecretError> {
         dir: dir.clone(),
         ..Resolved::default()
     };
-    match &dir {
-        Some(dir) => {
-            prepare_directory(dir)?;
-            resolved.jwt_secret = Some(resolve_generated(env, dir, &JWT)?);
-            resolved.crypto_key = Some(resolve_generated(env, dir, &CRYPTO)?);
-        }
-        None => {
-            resolved.jwt_secret = env.raw(JWT.variable).map(str::to_owned);
-            resolved.crypto_key = env.raw(CRYPTO.variable).map(str::to_owned);
-        }
+    if let Some(dir) = &dir {
+        prepare_directory(dir)?;
+        resolved.jwt_secret = Some(resolve_generated(env, dir, &JWT)?);
+        resolved.crypto_key = Some(resolve_generated(env, dir, &CRYPTO)?);
+    } else {
+        resolved.jwt_secret = env.raw(JWT.variable).map(str::to_owned);
+        resolved.crypto_key = env.raw(CRYPTO.variable).map(str::to_owned);
     }
     Ok(resolved)
 }
@@ -159,7 +156,7 @@ fn write_if_absent(file: &Path, value: &str) -> Result<bool, SecretError> {
             Err(_) => publish_under_lock(file, &temp),
         }
     })();
-    let _ = fs::remove_file(&temp);
+    drop(fs::remove_file(&temp));
     outcome
 }
 
@@ -203,7 +200,7 @@ fn publish_under_lock(file: &Path, temp: &Path) -> Result<bool, SecretError> {
             .map(|()| true)
             .map_err(|_| SecretError(format!("Cannot write secret file {}", file.display())))
     };
-    let _ = fs::remove_file(&lock);
+    drop(fs::remove_file(&lock));
     result
 }
 

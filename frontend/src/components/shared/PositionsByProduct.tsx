@@ -76,7 +76,7 @@ type Row = { key: string; p: ExchangePositionResponse }
 export function PositionsByProduct({ positions }: PositionsByProductProps) {
   const money = useMoney()
   const { t } = useTranslation()
-  const [measure, tier] = useWidthTier<HTMLDivElement>()
+  const [measure, tier] = useWidthTier()
   // `money.quantity` masks; the number itself is formatted first, or a French reader gets "0.5".
   const quantity = (value: number) => money.quantity(formatQuantity(value))
   const wide = tier === 'wide'
@@ -276,9 +276,11 @@ export function PositionsByProduct({ positions }: PositionsByProductProps) {
           // reader has no way to tell EUR 0 for "worth nothing" from EUR 0 for "we don't know",
           // and a product whose largest asset failed to price reads as a loss it never took.
           // Same rule as the value column below, which shows a dash rather than a zero.
-          const subtotal = rows.some((row) => row.currentValueEur == null)
-            ? null
-            : rows.reduce((sum, row) => sum + row.currentValueEur!, 0)
+          const subtotal = rows.reduce<number | null>(
+            (sum, row) =>
+              sum == null || row.currentValueEur == null ? null : sum + row.currentValueEur,
+            0,
+          )
           const showYield = wide && rows.some((row) => row.interest != null)
 
           return (

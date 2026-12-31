@@ -3,7 +3,8 @@
 import asyncio
 import logging
 import time
-from typing import Any, Awaitable, Callable
+from collections.abc import Awaitable, Callable
+from typing import Any
 
 from fastapi import HTTPException
 
@@ -130,7 +131,7 @@ class PendingStore:
             await asyncio.sleep(self.sweep_seconds)
             try:
                 await self.expire()
-            except Exception as exc:
+            except Exception as exc:  # noqa: BLE001 - one bad sweep must not end the task
                 # One bad sweep must not end the task: without it, expired states
                 # keep their resources until shutdown and `max_size` eventually
                 # rejects every new login.

@@ -124,7 +124,8 @@ pub struct AccountPreview {
     pub finary_institution: Option<String>,
     pub finary_category: String,
     pub suggested_type: AccountType,
-    pub current_balance: JavaDouble,
+    /// None when Finary gives none.
+    pub current_balance: Option<JavaDouble>,
     pub native_currency: String,
     pub transaction_count: usize,
 }

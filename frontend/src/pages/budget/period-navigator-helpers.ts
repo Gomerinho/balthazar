@@ -6,7 +6,7 @@ export function pad2(n: number): string {
 
 /** Add/subtract n days from a YYYY-MM-DD string. Uses UTC arithmetic to avoid DST drift. */
 export function addDays(iso: string, n: number): string {
-  const [y, m, d] = iso.split('-').map(Number)
+  const [y = NaN, m = NaN, d = NaN] = iso.split('-').map(Number)
   const date = new Date(Date.UTC(y, m - 1, d + n))
   return `${date.getUTCFullYear()}-${pad2(date.getUTCMonth() + 1)}-${pad2(date.getUTCDate())}`
 }
@@ -40,7 +40,7 @@ function isoOfUtc(date: Date): string {
  * next, the calendar month when the day is 1. The day is 1 to 28, so no month is short of it.
  */
 export function cycleRange(iso: string, cycleStartDay: number): { from: string; to: string } {
-  const [y, m, d] = iso.split('-').map(Number)
+  const [y = NaN, m = NaN, d = NaN] = iso.split('-').map(Number)
   // Date.UTC rolls a month index of -1 back into the previous year.
   const start = new Date(Date.UTC(y, d >= cycleStartDay ? m - 1 : m - 2, cycleStartDay))
   const end = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + 1, cycleStartDay - 1))
@@ -58,7 +58,7 @@ export function yearRange(iso: string): { from: string; to: string } {
  * the month it starts in, as the navigator's menu lists it.
  */
 export function monthLabel(iso: string, locale: string): string {
-  const [y, m] = iso.split('-').map(Number)
+  const [y = NaN, m = NaN] = iso.split('-').map(Number)
   return capitalizeFirst(
     new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(
       new Date(Date.UTC(y, m - 1, 1)),

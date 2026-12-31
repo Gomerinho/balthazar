@@ -1,4 +1,4 @@
-import { PiggyBank } from '@phosphor-icons/react'
+import { PiggyBankIcon } from '@phosphor-icons/react'
 import { SidecarSessionPanel } from './SidecarSessionPanel'
 
 export function FortuneoPanel({ onConnected }: { onConnected?: () => void } = {}) {
@@ -7,7 +7,7 @@ export function FortuneoPanel({ onConnected }: { onConnected?: () => void } = {}
       provider="fortuneo"
       translationPrefix="sync.fortuneo"
       fieldIdPrefix="fortuneo"
-      loginIcon={PiggyBank}
+      loginIcon={PiggyBankIcon}
       onConnected={onConnected}
     />
   )

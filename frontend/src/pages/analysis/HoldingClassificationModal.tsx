@@ -148,7 +148,7 @@ function ClassificationForm({
   onClose: () => void
 }) {
   const { t, i18n } = useTranslation()
-  const language = i18n?.resolvedLanguage ?? i18n?.language
+  const language = i18n.resolvedLanguage ?? i18n.language
 
   const [sector, setSector] = useState(() => current.sectorKey ?? INHERIT)
   const [country, setCountry] = useState(() => current.countryKey ?? INHERIT)
@@ -354,7 +354,7 @@ export function HoldingClassificationModal({
             </LayoutFooter>
           }
         />
-      ) : current.isPending || !current.data || accountId == null || !ticker ? (
+      ) : current.isPending || accountId == null || !ticker ? (
         <Layout
           header={header}
           content={

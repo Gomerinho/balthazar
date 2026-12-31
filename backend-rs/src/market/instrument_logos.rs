@@ -206,11 +206,11 @@ impl InstrumentLogos {
                 // answer its probe): its miss settles nothing, the ISIN is asked again later.
                 Err(Miss::Absent(_)) if symbol != *ticker => {
                     self.record(ticker, "FAILED", None, isin_answered_at)
-                        .await?
+                        .await?;
                 }
                 Err(Miss::Absent(_)) => {
                     self.record(ticker, "ABSENT", None, isin_answered_at)
-                        .await?
+                        .await?;
                 }
                 Err(Miss::Unavailable(reason)) => {
                     self.record(ticker, "FAILED", None, isin_answered_at)
@@ -241,8 +241,8 @@ impl InstrumentLogos {
 
     async fn due(&self) -> db::Result<Vec<Due>> {
         let in_crypto_accounts =
-            upper(holdings::distinct_tickers(&self.db, Some((AccountType::Crypto, false))).await?);
-        let mut candidates = upper(holdings::distinct_tickers(&self.db, None).await?);
+            upper(&holdings::distinct_tickers(&self.db, Some((AccountType::Crypto, false))).await?);
+        let mut candidates = upper(&holdings::distinct_tickers(&self.db, None).await?);
         let (followed_isins, followed_symbols): (BTreeSet<String>, BTreeSet<String>) =
             crate::ledger::price_alias::all_targets(&self.db)
                 .await?
@@ -609,6 +609,6 @@ fn sniff(bytes: &[u8]) -> Option<&'static str> {
     }
 }
 
-fn upper(tickers: Vec<String>) -> BTreeSet<String> {
+fn upper(tickers: &[String]) -> BTreeSet<String> {
     tickers.iter().map(|t| t.to_uppercase()).collect()
 }

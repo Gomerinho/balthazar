@@ -604,22 +604,21 @@ export const louveApi = {
 export const ibkrApi = {
   getStatus: () => api.get<IbkrConnectionStatus>('/ibkr/status').then((r) => r.data),
 
-  connect: (token: string, queryId: string) =>
-    api.post('/ibkr/connect', { token, queryId }).then((r) => r.data),
+  connect: (token: string, queryId: string) => api.post('/ibkr/connect', { token, queryId }),
 
   sync: () => api.post<Account[]>('/ibkr/sync').then((r) => r.data),
 
-  disconnect: () => api.delete('/ibkr/connection').then((r) => r.data),
+  disconnect: () => api.delete('/ibkr/connection'),
 }
 
 export const simplefinApi = {
   getStatus: () => api.get<SimplefinConnectionStatus>('/simplefin/status').then((r) => r.data),
 
-  connect: (token: string) => api.post('/simplefin/connect', { token }).then((r) => r.data),
+  connect: (token: string) => api.post('/simplefin/connect', { token }),
 
   sync: () => api.post<Account[]>('/simplefin/sync').then((r) => r.data),
 
-  disconnect: () => api.delete('/simplefin/connection').then((r) => r.data),
+  disconnect: () => api.delete('/simplefin/connection'),
 }
 
 export const yomoniApi = {
@@ -630,7 +629,7 @@ export const yomoniApi = {
 
   sync: () => api.post<YomoniSyncResponse>('/yomoni/sync').then((r) => r.data),
 
-  disconnect: () => api.delete('/yomoni/connection').then((r) => r.data),
+  disconnect: () => api.delete('/yomoni/connection'),
 }
 
 export const wiseApi = {
@@ -640,7 +639,7 @@ export const wiseApi = {
 
   sync: () => api.post<Account[]>('/wise/sync').then((r) => r.data),
 
-  disconnect: () => api.delete('/wise/connection').then((r) => r.data),
+  disconnect: () => api.delete('/wise/connection'),
 }
 
 // --- Finary ---
@@ -648,12 +647,11 @@ export const wiseApi = {
 export const finaryApi = {
   getStatus: () => api.get<FinaryConnectionStatus>('/finary/status').then((r) => r.data),
 
-  login: (email: string, password: string) =>
-    api.post('/finary/login', { email, password }).then((r) => r.data),
+  login: (email: string, password: string) => api.post('/finary/login', { email, password }),
 
   checkTotp: () => api.post<{ totpRequired: boolean }>('/finary/check-totp').then((r) => r.data),
 
-  deleteSession: () => api.delete('/finary/session').then((r) => r.data),
+  deleteSession: () => api.delete('/finary/session'),
 
   previewFile: (file: File) => {
     const form = new FormData()

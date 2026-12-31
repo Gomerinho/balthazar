@@ -37,7 +37,7 @@ export function LogoPicker({ value, onChange }: LogoPickerProps) {
             alt=""
             loading="lazy"
             decoding="async"
-            className={cn('size-full', logoFitClass(LOGO_KEYS[key]!))}
+            className={cn('size-full', logoFitClass(LOGO_KEYS[key] ?? ''))}
           />
         </button>
       ))}

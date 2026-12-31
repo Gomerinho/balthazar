@@ -2,6 +2,8 @@ import type * as Gen from '@/types/api.gen'
 import type { Refine, Needs } from '@/types/refine'
 export type PreciousMetalProduct = Gen.ProductResponse
 
+export type PriceRefreshStatus = Gen.PriceRefreshStatus
+
 export type AccountType = Gen.AccountType
 
 export type PropertyKind = 'HOUSE' | 'APARTMENT' | 'BUILDING' | 'LAND' | 'PARKING' | 'COMMERCIAL'

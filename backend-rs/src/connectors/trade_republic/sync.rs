@@ -276,15 +276,12 @@ async fn fetch_transactions_csv(state: &AppState, job: &SyncJob) -> JobResult<Op
         .now()
         .with_timezone(&chrono_tz::Europe::Paris)
         .date_naive();
-    let start = match transactions_window_start(state, job.member_id, today).await {
-        Ok(start) => start,
-        Err(_) => {
-            tracing::warn!(
-                "Trade Republic transactions export unavailable (member={}; type=DataAccessException)",
-                job.member_id
-            );
-            return Ok(None);
-        }
+    let Ok(start) = transactions_window_start(state, job.member_id, today).await else {
+        tracing::warn!(
+            "Trade Republic transactions export unavailable (member={}; type=DataAccessException)",
+            job.member_id
+        );
+        return Ok(None);
     };
     match adapter::fetch_transactions_csv(state, &job.plain_state, start, today).await {
         Ok(csv) => Ok(Some(csv)),
@@ -486,25 +483,20 @@ pub fn mask_phone(phone: Option<&str>) -> Option<String> {
     if !INTERNATIONAL_PHONE.is_match(&phone) {
         return None;
     }
-    let (prefix, national) = phone.split_at(3);
-    if national.len() <= 2 {
-        return None;
-    }
-    let masked = format!(
-        "{}{}",
-        "*".repeat(national.len() - 2),
-        &national[national.len() - 2..]
-    );
-    let head = masked.len() % 2;
-    let mut grouped = masked[..head].to_owned();
-    let mut i = head;
-    while i < masked.len() {
+    let (prefix, national) = phone.split_at_checked(3)?;
+    let shown = national.len().checked_sub(2).filter(|n| *n > 0)?;
+    let last = national.get(shown..)?;
+    let mut grouped = "*".repeat(shown % 2);
+    for _ in 0..shown / 2 {
         if !grouped.is_empty() {
             grouped.push(' ');
         }
-        grouped.push_str(&masked[i..i + 2]);
-        i += 2;
+        grouped.push_str("**");
     }
+    if !grouped.is_empty() {
+        grouped.push(' ');
+    }
+    grouped.push_str(last);
     Some(format!("{prefix} {grouped}"))
 }
 

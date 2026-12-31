@@ -77,7 +77,10 @@ fn normalize(name: &str) -> String {
 
 /// typesCompatible for the sheet names (lower-cased, spaces as underscores).
 fn types_compatible(category: &str, kind: AccountType) -> bool {
-    use AccountType::*;
+    use AccountType::{
+        Cel, Checking, CompteTitres, Crypto, EmployeeSavings, Ldds, Lep, LivretA, LivretJeune,
+        Loan, Other, Pea, Pel, Savings,
+    };
     match category.to_lowercase().replace(' ', "_").as_str() {
         "checkings" => kind == Checking,
         "savings" | "fonds_euro" => matches!(

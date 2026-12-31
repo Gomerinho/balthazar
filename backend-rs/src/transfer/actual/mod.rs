@@ -57,7 +57,7 @@ impl Stores {
     /// capacity only guards against an unbounded number of members.
     pub fn new(clock: &AppClock) -> Self {
         Self {
-            previews: PreviewStore::new(clock.clone(), Duration::from_secs(30 * 60), 10_000, 1),
+            previews: PreviewStore::new(clock.clone(), Duration::from_mins(30), 10_000, 1),
         }
     }
 

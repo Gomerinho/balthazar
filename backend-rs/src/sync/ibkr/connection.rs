@@ -227,13 +227,10 @@ pub async fn record_cash_days(
     let by_day: BTreeMap<NaiveDate, Decimal> = days.iter().copied().collect();
     let rows: Vec<(NaiveDate, Decimal)> = by_day.into_iter().collect();
     for chunk in rows.chunks(200) {
-        let values = (0..chunk.len())
-            .map(|i| format!("(?{}, ?{}, ?{})", 3 * i + 1, 3 * i + 2, 3 * i + 3))
-            .collect::<Vec<_>>()
-            .join(", ");
         let sql = format!(
-            "INSERT INTO ibkr_cash_history (account_id, date, cash_eur) VALUES {values} \
-             ON CONFLICT (account_id, date) DO UPDATE SET cash_eur = EXCLUDED.cash_eur"
+            "INSERT INTO ibkr_cash_history (account_id, date, cash_eur) VALUES {} \
+             ON CONFLICT (account_id, date) DO UPDATE SET cash_eur = EXCLUDED.cash_eur",
+            db::values_list(chunk.len(), 3)
         );
         let mut query = db::query(&sql);
         for (date, cash) in chunk {

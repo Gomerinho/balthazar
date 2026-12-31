@@ -11,4 +11,10 @@ publish = false
 # For the line of a token; `syn` already builds it.
 proc-macro2 = { version = "1", features = ["span-locations"] }
 quote = "1"
-syn = { version = "2", features = ["full"] }
+syn = { version = "2", features = ["full", "visit"] }
+# The checks of `sql!` (macros/src/sql.rs), run on the statements the macro cannot read.
+rusqlite = { version = "0.44.0", features = ["bundled", "limits", "functions"] }
+
+# It parses every source of the backend at each `make check`: three times faster than unoptimized.
+[profile.dev]
+opt-level = 1

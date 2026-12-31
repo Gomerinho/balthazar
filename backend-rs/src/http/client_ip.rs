@@ -81,7 +81,7 @@ fn header<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a str> {
 fn resolve_client(peer: IpAddr, headers: &HeaderMap, trusted: &TrustedProxies) -> IpAddr {
     let peer = match peer {
         IpAddr::V6(v6) => v6.to_ipv4_mapped().map_or(peer, IpAddr::V4),
-        v4 => v4,
+        v4 @ IpAddr::V4(_) => v4,
     };
     if !trusted.trusts(&peer) {
         return peer;
@@ -153,9 +153,7 @@ pub(crate) fn resolve_origin(headers: &HeaderMap) -> RequestOrigin {
     let forwarded_port = header(headers, "x-forwarded-port");
     let host_header = header(headers, "host");
     if proto.is_none() && forwarded_host.is_none() && forwarded_port.is_none() {
-        let (host, port) = host_header
-            .map(split_host)
-            .unwrap_or_else(|| ("localhost".into(), None));
+        let (host, port) = host_header.map_or_else(|| ("localhost".into(), None), split_host);
         return RequestOrigin {
             scheme: "http",
             host,
@@ -203,8 +201,7 @@ pub async fn resolve(
     let peer = request
         .extensions()
         .get::<ConnectInfo<SocketAddr>>()
-        .map(|c| c.0)
-        .unwrap_or_else(|| SocketAddr::from(([127, 0, 0, 1], 0)));
+        .map_or_else(|| SocketAddr::from(([127, 0, 0, 1], 0)), |c| c.0);
     let client = resolve_client(peer.ip(), request.headers(), &state.config.trusted_proxies);
     let origin = resolve_origin(request.headers());
     request.extensions_mut().insert(ClientIp(client));

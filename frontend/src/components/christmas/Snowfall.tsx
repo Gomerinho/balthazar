@@ -20,7 +20,7 @@ const SCATTERS = [
       'M203 198l1.4 0.3M171 12l0.3 1.2M254 244l1 0.6M42 94l0.8 -1M126 72l0.8 -1M279 117l0.3 1.2M236 76l1.6 -0.5',
     large: 'M20 258l1.6 -0.5M138 240l0.3 1.2M75 233l1.6 -0.5M165 129l1.4 0.3',
   },
-]
+] as const
 
 /**
  * The squares that fall. `left` is a share of the window, `size` in px sets the depth: a far
@@ -42,7 +42,7 @@ const DRIFTS = [
   { scatter: 2, left: 88, size: 300, fall: 22, phase: 0.93, sway: 15 },
   { scatter: 1, left: 50, size: 300, fall: 24, phase: 0.02, sway: -15 },
   { scatter: 0, left: 12, size: 230, fall: 32, phase: 0.31, sway: 11 },
-]
+] as const
 const PHONE_DRIFTS = 6
 
 /** Nobody is watching a page left alone this long, and drawing 60 frames a second for it is not free. */
@@ -93,7 +93,7 @@ export function Snowfall() {
     <div ref={ref} className="picsou-snowfall" aria-hidden data-testid="snowfall">
       {DRIFTS.map((drift, index) => (
         <div
-          key={index}
+          key={drift.left}
           className={index < PHONE_DRIFTS ? undefined : 'max-md:hidden'}
           style={
             {

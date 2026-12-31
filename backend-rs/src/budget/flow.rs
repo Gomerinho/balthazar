@@ -226,10 +226,7 @@ fn negative(value: Decimal) -> bool {
 /// The stem of a Trade Republic external id ending in the suffix (abc_cash -> abc).
 fn trade_republic_stem<'a>(tx: &'a Movement, suffix: &str) -> Option<&'a str> {
     let id = tx.external_id.as_deref()?;
-    if !id.ends_with(suffix) || id.len() == suffix.len() {
-        return None;
-    }
-    Some(&id[..id.len() - suffix.len()])
+    id.strip_suffix(suffix).filter(|stem| !stem.is_empty())
 }
 
 type PairKey = (String, NaiveDate, Decimal);

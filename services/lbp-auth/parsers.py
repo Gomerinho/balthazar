@@ -70,11 +70,7 @@ def _money(fragment: str, code: str = "UPSTREAM_FORMAT_CHANGED") -> tuple[Decima
     `FormatError` so it can never be silently stamped EUR.
     """
     raw = text(fragment)
-    norm = (
-        raw.replace("\u2212", "-")
-        .replace("\u00a0", " ")
-        .replace("\u202f", " ")
-    )
+    norm = raw.replace("\u2212", "-").replace("\u00a0", " ").replace("\u202f", " ")
     # A bare number never defaults to EUR: the cell must name the euro.
     if "€" not in norm and not _EUR_WORD.search(norm):
         raise FormatError(code)
@@ -98,12 +94,7 @@ def _money(fragment: str, code: str = "UPSTREAM_FORMAT_CHANGED") -> tuple[Decima
 def _decimal(fragment: str, code: str = "UPSTREAM_FORMAT_CHANGED") -> Decimal:
     """A machine-formatted decimal with no currency marker (the sr-only brut cell)."""
     raw = text(fragment)
-    raw = (
-        raw.replace("\u2212", "-")
-        .replace("\u00a0", " ")
-        .replace("\u202f", " ")
-        .replace(",", ".")
-    )
+    raw = raw.replace("\u2212", "-").replace("\u00a0", " ").replace("\u202f", " ").replace(",", ".")
     raw = re.sub(r"[^0-9.\-+]", "", raw).replace("+", "")
     try:
         return Decimal(raw)
@@ -121,28 +112,26 @@ def parse_login_form(source: str) -> dict:
     script writes the *DOM position* of the clicked button into `password`, so
     the UI only ever sends positions back.
     """
-    action = re.search(r'<form[^>]*action="([^"]+)"', source, re.I)
+    action = re.search(r'<form[^>]*action="([^"]+)"', source, re.IGNORECASE)
     if not action:
-        raise FormatError()
+        raise FormatError
 
     hidden: dict[str, str] = {}
-    for tag in re.finditer(r"<input[^>]*type=\"hidden\"[^>]*>", source, re.I):
-        name = re.search(r'name="([^"]*)"', tag.group(0), re.I)
-        value = re.search(r'value="([^"]*)"', tag.group(0), re.I)
+    for tag in re.finditer(r"<input[^>]*type=\"hidden\"[^>]*>", source, re.IGNORECASE):
+        name = re.search(r'name="([^"]*)"', tag.group(0), re.IGNORECASE)
+        value = re.search(r'value="([^"]*)"', tag.group(0), re.IGNORECASE)
         if name:
-            hidden[html_module.unescape(name.group(1))] = html_module.unescape(
-                value.group(1) if value else ""
-            )
+            hidden[html_module.unescape(name.group(1))] = html_module.unescape(value.group(1) if value else "")
 
-    keypad = re.search(r'data-tb-cvd-id="password"(.*?)(?:</div>\s*</div>|$)', source, re.S | re.I)
+    keypad = re.search(r'data-tb-cvd-id="password"(.*?)(?:</div>\s*</div>|$)', source, re.DOTALL | re.IGNORECASE)
     if not keypad:
-        raise FormatError()
+        raise FormatError
     keys = [
         html_module.unescape(label.strip())
-        for label in re.findall(r"<button[^>]*type=\"button\"[^>]*>([^<]+)</button>", keypad.group(1), re.I)
+        for label in re.findall(r"<button[^>]*type=\"button\"[^>]*>([^<]+)</button>", keypad.group(1), re.IGNORECASE)
     ][:10]
     if len(keys) != 10 or sorted(keys) != sorted("0123456789"):
-        raise FormatError()
+        raise FormatError
 
     return {"action": html_module.unescape(action.group(1)), "hidden": hidden, "keys": keys}
 
@@ -165,7 +154,7 @@ def parse_polling(source: str) -> tuple[str | None, str | None]:
 # The only observed account-list marker on a synthesis page: every card renders
 # as `<div class="account-resume2020 ...">`. A page with zero such markers
 # carries no account list at all (maintenance, error or partial page).
-_SYNTHESIS_CONTAINER = re.compile(r"account-resume2020", re.I)
+_SYNTHESIS_CONTAINER = re.compile(r"account-resume2020", re.IGNORECASE)
 
 # No explicit "no accounts" empty state was observed on the real synthesis
 # pages (unlike the statement pages, which say so — see `_EMPTY_OPERATIONS`).
@@ -175,7 +164,7 @@ _SYNTHESIS_CONTAINER = re.compile(r"account-resume2020", re.I)
 # marker is ever observed on the bank's pages.
 _EMPTY_SYNTHESIS = re.compile(
     r"aucun(?:e|es)?\s+compte|pas de\s+compte|no accounts?",
-    re.I,
+    re.IGNORECASE,
 )
 
 # Observed empty savings page for customers with no savings products. Require
@@ -183,22 +172,20 @@ _EMPTY_SYNTHESIS = re.compile(
 # response as an empty account list.
 _EMPTY_SAVINGS_TITLE = re.compile(
     r"<title\b[^>]*>\s*Vos\s+comptes\s+(?:[ée]|&eacute;)pargne\b.*?</title\s*>",
-    re.I | re.S,
+    re.IGNORECASE | re.DOTALL,
 )
 _EMPTY_SAVINGS_HEADING = re.compile(
     r"<h([1-3])\b[^>]*>\s*Mes\s+comptes\s+et\s+contrats"
     r"(?:\s|<[^>]*>)*:\s*(?:[ée]|&eacute;)pargne\b.*?</h\1\s*>",
-    re.I | re.S,
+    re.IGNORECASE | re.DOTALL,
 )
-_UNPARSED_ACCOUNT_MARKER = re.compile(
-    r"\baccount-resume2020\b|\bamount-euro\b|compte\.numero=", re.I
-)
+_UNPARSED_ACCOUNT_MARKER = re.compile(r"\baccount-resume2020\b|\bamount-euro\b|compte\.numero=", re.IGNORECASE)
 _UNAVAILABLE_PAGE = re.compile(
     r"(?:service|site)\s+(?:est\s+)?(?:(?:momentan[ée]ment|temporairement)\s+)?indisponible",
-    re.I,
+    re.IGNORECASE,
 )
-_INERT_OPENER = re.compile(r"<!--|<script\b|<style\b", re.I)
-_COMPLETE_DOCUMENT_END = re.compile(r"</(?:body|html)\s*>\s*\Z", re.I)
+_INERT_OPENER = re.compile(r"<!--|<script\b|<style\b", re.IGNORECASE)
+_COMPLETE_DOCUMENT_END = re.compile(r"</(?:body|html)\s*>\s*\Z", re.IGNORECASE)
 
 
 def _without_inert_markup(source: str) -> str:
@@ -215,7 +202,7 @@ def _without_inert_markup(source: str) -> str:
         if not opener:
             kept.append(source[position:])
             return "".join(kept)
-        kept.append(source[position:opener.start()])
+        kept.append(source[position : opener.start()])
         token = opener.group(0).lower()
         if token == "<!--":
             end = source.find("-->", opener.end())
@@ -227,7 +214,7 @@ def _without_inert_markup(source: str) -> str:
         open_end = source.find(">", opener.end())
         if open_end < 0:
             return "".join(kept)
-        closing = re.search(rf"</{tag}\s*>", source[open_end + 1:], re.I)
+        closing = re.search(rf"</{tag}\s*>", source[open_end + 1 :], re.IGNORECASE)
         if not closing:
             return "".join(kept)
         position = open_end + 1 + closing.end()
@@ -248,7 +235,7 @@ def parse_account_cards(source: str) -> list[dict]:
         for m in re.finditer(
             r"""<div\b[^>]*?\bclass=(["'])(?=[^"']*\baccount-resume2020\b)[^"']*\1""",
             source,
-            re.I,
+            re.IGNORECASE,
         )
     ]
     accounts: list[dict] = []
@@ -256,9 +243,9 @@ def parse_account_cards(source: str) -> list[dict]:
     saw_linkless_card = False
     for index, start in enumerate(starts):
         end = starts[index + 1] if index + 1 < len(starts) else source.find("</li>", start)
-        block = source[start:end if end >= 0 else len(source)]
+        block = source[start : end if end >= 0 else len(source)]
 
-        link = re.search(r'href="([^"]*compte\.numero=[^"]*)"', block, re.I)
+        link = re.search(r'href="([^"]*compte\.numero=[^"]*)"', block, re.IGNORECASE)
         if not link:
             # A recognised card block without its statement link must fail
             # closed: skipping it would read as a successful snapshot missing
@@ -278,14 +265,14 @@ def parse_account_cards(source: str) -> list[dict]:
         if external_id in seen:
             continue
 
-        product = re.search(r'class="pseudo-h3"[^>]*>(.*?)</span>', block, re.S | re.I)
+        product = re.search(r'class="pseudo-h3"[^>]*>(.*?)</span>', block, re.DOTALL | re.IGNORECASE)
         label = text(product.group(1)) if product else ""
         kind = _PRODUCTS.get(label.casefold().rstrip(" ."))
         if not kind:
             # Never skip a recognized account card: a supported account with an
             # unrecognized label must not be dropped from an otherwise "successful"
             # snapshot. Fail closed so the format change is diagnosed, not silent.
-            raise FormatError()
+            raise FormatError
 
         # `compte.numero` is a per-session UUID, not a stable account id: it
         # differs between two logins. The bank's displayed account number does
@@ -293,12 +280,12 @@ def parse_account_cards(source: str) -> list[dict]:
         # the statement URL of this session.
         number = re.search(r"N°\s*([0-9A-Za-z]+)", text(block))
         if not number:
-            raise FormatError()
-        stable_id = hashlib.sha1(number.group(1).encode("utf-8")).hexdigest()
+            raise FormatError
+        stable_id = hashlib.sha1(number.group(1).encode("utf-8"), usedforsecurity=False).hexdigest()
 
-        balance = re.search(r'class="amount-euro"[^>]*>(.*?)</p>', block, re.S | re.I)
+        balance = re.search(r'class="amount-euro"[^>]*>(.*?)</p>', block, re.DOTALL | re.IGNORECASE)
         if not balance:
-            raise FormatError()
+            raise FormatError
         if stable_id in seen:
             continue
         seen.add(stable_id)
@@ -306,10 +293,10 @@ def parse_account_cards(source: str) -> list[dict]:
         # (`<span class="lib sr-only">Solde </span>`); `_money` refuses any
         # leftover letters, so it only ever sees the amount itself.
         amount_html = re.sub(
-            r'<span[^>]*\bsr-only\b[^>]*>.*?</span>',
+            r"<span[^>]*\bsr-only\b[^>]*>.*?</span>",
             " ",
             balance.group(1),
-            flags=re.S | re.I,
+            flags=re.DOTALL | re.IGNORECASE,
         )
         balance, currency = _money(amount_html)
         accounts.append(
@@ -325,7 +312,7 @@ def parse_account_cards(source: str) -> list[dict]:
         )
     if accounts:
         if saw_linkless_card:
-            raise FormatError()
+            raise FormatError
         return accounts
     # Zero parsed cards: only an explicit empty state on a page that still
     # shows its account-list container reads as "no accounts". Anything else
@@ -336,16 +323,16 @@ def parse_account_cards(source: str) -> list[dict]:
     if _SYNTHESIS_CONTAINER.search(source) and _EMPTY_SYNTHESIS.search(visible_text):
         return []
     if saw_linkless_card:
-        raise FormatError()
+        raise FormatError
     if _EMPTY_SAVINGS_TITLE.search(source) and _EMPTY_SAVINGS_HEADING.search(source):
         if (
             not _COMPLETE_DOCUMENT_END.search(source)
             or _UNPARSED_ACCOUNT_MARKER.search(source)
             or _UNAVAILABLE_PAGE.search(visible_text)
         ):
-            raise FormatError()
+            raise FormatError
         return []
-    raise FormatError()
+    raise FormatError
 
 
 # ─── operations table ────────────────────────────────────────────────────────
@@ -355,35 +342,37 @@ def parse_account_cards(source: str) -> list[dict]:
 # makes that an empty history rather than a changed page.
 _EMPTY_OPERATIONS = re.compile(
     r"aucun(?:e|es)?\s+(?:op[ée]ration|mouvement)|pas d['’]op[ée]ration|no operations?",
-    re.I,
+    re.IGNORECASE,
 )
 
 
 def parse_transactions(source: str) -> list[dict]:
     """Rows of `#mouvementsTable`, or an empty list on an explicit no-operations page."""
-    table = re.search(r'<table[^>]*id="mouvementsTable".*?</table>', source, re.S | re.I)
+    table = re.search(r'<table[^>]*id="mouvementsTable".*?</table>', source, re.DOTALL | re.IGNORECASE)
     if not table:
         # Returning [] for any 200 would mark a changed statement page as a complete
         # empty history; fail closed unless the page explicitly says there is nothing.
         if _EMPTY_OPERATIONS.search(text(source)):
             return []
-        raise FormatError()
-    rows = re.findall(r'<tr class="row btn-full-lightbox".*?</tr>', table.group(0), re.S | re.I)
+        raise FormatError
+    rows = re.findall(r'<tr class="row btn-full-lightbox".*?</tr>', table.group(0), re.DOTALL | re.IGNORECASE)
     transactions: list[dict] = []
     occurrences: dict[tuple[str, str, str], int] = {}
     for row in rows:
-        date_part = re.search(r'class="sorted-value"[^>]*>([^<]+)<', row, re.I)
-        label_part = re.search(r'class="col label col-libelle"[^>]*>(.*?)</td>', row, re.S | re.I)
-        amount_part = re.search(r'class="col label col-montant-brut[^"]*"[^>]*>(.*?)</td>', row, re.S | re.I)
+        date_part = re.search(r'class="sorted-value"[^>]*>([^<]+)<', row, re.IGNORECASE)
+        label_part = re.search(r'class="col label col-libelle"[^>]*>(.*?)</td>', row, re.DOTALL | re.IGNORECASE)
+        amount_part = re.search(
+            r'class="col label col-montant-brut[^"]*"[^>]*>(.*?)</td>', row, re.DOTALL | re.IGNORECASE
+        )
         visible_part = re.search(
-            r'<td[^>]*class="[^"]*\bcol-montant\b(?!-)[^"]*"[^>]*>(.*?)</td>', row, re.S | re.I
+            r'<td[^>]*class="[^"]*\bcol-montant\b(?!-)[^"]*"[^>]*>(.*?)</td>', row, re.DOTALL | re.IGNORECASE
         )
         if not date_part or not label_part or not amount_part or not visible_part:
-            raise FormatError()
+            raise FormatError
         try:
-            when = datetime.strptime(date_part.group(1).strip(), "%d/%m/%Y").date()
+            when = datetime.strptime(date_part.group(1).strip(), "%d/%m/%Y").date()  # noqa: DTZ007 - only a day is read
         except ValueError as exc:
-            raise FormatError() from exc
+            raise FormatError from exc
         label = text(label_part.group(1)) or "La Banque Postale operation"
         # The value comes from the machine-formatted brut cell; the currency must
         # come from the visible cell, which is the only one that carries it.
@@ -398,7 +387,7 @@ def parse_transactions(source: str) -> list[dict]:
         occurrence = occurrences.get(key, 0)
         occurrences[key] = occurrence + 1
         external_id = hashlib.sha1(
-            f"{key[0]}|{key[1]}|{key[2]}|{occurrence}".encode("utf-8")
+            f"{key[0]}|{key[1]}|{key[2]}|{occurrence}".encode(), usedforsecurity=False
         ).hexdigest()
         transactions.append(
             {

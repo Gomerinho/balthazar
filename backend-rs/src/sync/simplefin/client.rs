@@ -95,8 +95,11 @@ pub async fn claim(hooks: &Hooks, setup_token: &str) -> Result<String, SyncError
     }
     require_success(&response, "claim")?;
     let mut access_url = java_trim(&response.body);
-    if access_url.len() >= 2 && access_url.starts_with('"') && access_url.ends_with('"') {
-        access_url = java_trim(&access_url[1..access_url.len() - 1]);
+    if let Some(quoted) = access_url
+        .strip_prefix('"')
+        .and_then(|rest| rest.strip_suffix('"'))
+    {
+        access_url = java_trim(quoted);
     }
     urls::require_access_url(access_url)
 }

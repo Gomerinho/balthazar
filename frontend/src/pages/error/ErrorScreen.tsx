@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router'
 import { Button } from '@astryxdesign/core/Button'
 import { EmptyState } from '@astryxdesign/core/EmptyState'
 import { Icon } from '@astryxdesign/core/Icon'
-import { ArrowLeft, type Icon as PhosphorIcon } from '@phosphor-icons/react'
+import { ArrowLeftIcon, type Icon as PhosphorIcon } from '@phosphor-icons/react'
 
 function hasInAppHistory(): boolean {
   if (typeof window === 'undefined') return false
@@ -43,7 +43,7 @@ export function ErrorScreen({
               <Button
                 label={t('common.back')}
                 variant="secondary"
-                icon={<Icon icon={ArrowLeft} />}
+                icon={<Icon icon={ArrowLeftIcon} />}
                 onClick={() => navigate(-1)}
               />
             )}

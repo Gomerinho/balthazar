@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
-import { Triangle, SlidersHorizontal } from '@phosphor-icons/react'
+import { TriangleIcon, SlidersHorizontalIcon } from '@phosphor-icons/react'
 import { Button } from '@astryxdesign/core/Button'
 import { Card } from '@astryxdesign/core/Card'
 import { EmptyState } from '@astryxdesign/core/EmptyState'
@@ -74,7 +74,7 @@ export function AnalysisPage() {
         actions={
           <Button
             variant="secondary"
-            icon={<Icon icon={SlidersHorizontal} />}
+            icon={<Icon icon={SlidersHorizontalIcon} />}
             label={t('analysis.editTargets')}
             isDisabled={!targets.data}
             onClick={() => openTargets()}
@@ -99,7 +99,7 @@ export function AnalysisPage() {
       {pyramid.data && !hasWealth && (
         <Card padding={5}>
           <EmptyState
-            icon={<Icon icon={Triangle} />}
+            icon={<Icon icon={TriangleIcon} />}
             title={t('analysis.empty.title')}
             description={t('analysis.empty.description')}
           />

@@ -9,5 +9,5 @@ export function AdminPage() {
   const [params] = useSearchParams()
   const location = useLocation()
   // The state carries where Back returns to, from a page that linked here.
-  return <Navigate to={adminRedirectTarget(params)} state={location.state} replace />
+  return <Navigate to={adminRedirectTarget(params)} state={location.state as unknown} replace />
 }

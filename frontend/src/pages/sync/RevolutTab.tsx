@@ -4,7 +4,7 @@ import { Button } from '@astryxdesign/core/Button'
 import { Icon } from '@astryxdesign/core/Icon'
 import { Text } from '@astryxdesign/core/Text'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
-import { Bank } from '@phosphor-icons/react'
+import { BankIcon } from '@phosphor-icons/react'
 import { useRevolutStatus, useForgetRevolut, useConfirmRevolutSync } from '@/features/sync/hooks'
 import { revolutPhaseLabel } from '@/features/sync/revolut-phase'
 import { useRevolutDiscovery, useRevolutWebview } from '@/features/sync/use-revolut-discovery'
@@ -27,7 +27,13 @@ export function RevolutTab() {
   const [justSynced, setJustSynced] = useState(false)
   const [confirmingForget, setConfirmingForget] = useState(false)
 
-  const { data: status, isLoading: statusLoading } = useRevolutStatus()
+  const {
+    data: status,
+    isLoading: statusLoading,
+    isLoadingError,
+    error: statusError,
+    refetch,
+  } = useRevolutStatus()
   const confirmSync = useConfirmRevolutSync()
   const forgetMutation = useForgetRevolut()
 
@@ -108,6 +114,11 @@ export function RevolutTab() {
       </Text>
     )
   }
+  if (isLoadingError) {
+    return (
+      <ConnectorErrorCard message={formatApiError(statusError, t)} onRetry={() => void refetch()} />
+    )
+  }
 
   return (
     <div className="flex flex-col gap-6">
@@ -173,7 +184,7 @@ export function RevolutTab() {
               label={
                 webviewStarting ? t('sync.revolut.syncing') : t('sync.revolut.webview.connect')
               }
-              icon={<Icon icon={Bank} />}
+              icon={<Icon icon={BankIcon} />}
               variant="primary"
               isLoading={webviewStarting}
               isDisabled={busy}

@@ -1,0 +1,108 @@
+#!/usr/bin/env python3
+"""What neither ruff nor ty sees in the sidecars. Prints each problem with what to do, fails if any."""
+
+import ast
+import re
+import sys
+from collections.abc import Callable
+from pathlib import Path
+
+LOGIN_FIELDS = {
+    "login", "password", "pin", "code", "otp", "tan", "phoneNumber", "customerId", "processId", "sessionState",
+}  # fmt: skip
+LOG_LEVELS = {"debug", "info", "warning", "error", "critical", "log"}
+# What may be logged of an error: the codes our own classes carry, and what these functions make of it.
+SAFE_ATTRIBUTES = {"code", "detail", "cause", "status", "status_code"}
+SAFE_FUNCTIONS = {"type", "error_site", "_reason"}
+AMOUNT = re.compile(r"amount|balance|price|value|valuation|quantity|total|fee|montant|solde", re.IGNORECASE)
+
+Report = Callable[[ast.stmt | ast.expr, str], None]
+errors: list[str] = []
+
+
+def name_of(node: ast.expr) -> str:
+    """`c` for `a.b.c`, the empty string for anything that has no name."""
+    return node.attr if isinstance(node, ast.Attribute) else node.id if isinstance(node, ast.Name) else ""
+
+
+def is_zero(node: ast.expr | None) -> bool:
+    if isinstance(node, ast.Call) and name_of(node.func) in {"Decimal", "float", "int"}:
+        return not node.args or is_zero(node.args[0])
+    return isinstance(node, ast.Constant) and node.value in (0, "0", "0.0") and node.value is not False
+
+
+def is_log_call(node: ast.AST) -> bool:
+    return (
+        isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Attribute)
+        and node.func.attr in LOG_LEVELS | {"exception"}
+        and name_of(node.func.value).endswith(("log", "logger", "logging"))
+    )
+
+
+def quotes(node: ast.AST, error: str) -> bool:
+    """Whether the text of the exception called `error` can come out of this expression."""
+    if isinstance(node, ast.Name):
+        return node.id == error
+    if isinstance(node, ast.Attribute) and node.attr in SAFE_ATTRIBUTES:
+        return False
+    if isinstance(node, ast.Call) and name_of(node.func) in SAFE_FUNCTIONS:
+        return False
+    return any(quotes(child, error) for child in ast.iter_child_nodes(node))
+
+
+def check(file: Path) -> None:
+    def report(node: ast.stmt | ast.expr, message: str) -> None:
+        errors.append(f"{file}:{node.lineno}: {message}")
+
+    for node in ast.walk(ast.parse(file.read_text())):
+        if isinstance(node, ast.ClassDef):
+            check_model(node, report)
+        elif isinstance(node, ast.ExceptHandler):
+            check_handler(node, report)
+        elif isinstance(node, ast.Call):
+            check_call(node, report)
+
+
+def check_model(model: ast.ClassDef, report: Report) -> None:
+    if not any(name_of(base) == "BaseModel" for base in model.bases):
+        return
+    # `positions` is the keypad in a request, and the holdings in an answer.
+    secret = LOGIN_FIELDS | ({"positions"} if model.name.endswith("Request") else set())
+    for field in model.body:
+        if not isinstance(field, ast.AnnAssign) or name_of(field.target) not in secret:
+            continue
+        options = field.value.keywords if isinstance(field.value, ast.Call) else []
+        if not any(o.arg == "repr" and isinstance(o.value, ast.Constant) and o.value.value is False for o in options):
+            report(field, f"{name_of(field.target)} shows in repr(), so in a log: use Field(..., repr=False)")
+
+
+def check_handler(handler: ast.ExceptHandler, report: Report) -> None:
+    for node in ast.walk(handler):
+        if handler.name and is_log_call(node) and quotes(node, handler.name):
+            report(node, "an error's text can quote a URL or a login: log error_site(exc), or its code")
+        if isinstance(node, ast.Assign) and is_zero(node.value) and AMOUNT.search(ast.unparse(node.targets[0])):
+            report(node, "a figure that could not be read is not 0: raise INVALID_DATA, or leave the row out")
+    if isinstance(handler.body[-1], ast.Return) and is_zero(handler.body[-1].value):
+        report(handler.body[-1], "a figure that could not be read is not 0: raise INVALID_DATA, or leave the row out")
+
+
+def check_call(call: ast.Call, report: Report) -> None:
+    called, options = name_of(call.func), {o.arg: o.value for o in call.keywords}
+    if is_log_call(call):
+        traceback = options.get("exc_info")
+        if called == "exception" or (traceback and not (isinstance(traceback, ast.Constant) and not traceback.value)):
+            report(call, "a traceback ends with the error's text, which can quote a URL: log error_site(exc) instead")
+    if called in {"format_exc", "print_exc", "format_exception", "print_exception"}:
+        report(call, "a traceback ends with the error's text, which can quote a URL: use error_site(exc) instead")
+    if called == "is_visible" and (call.args or call.keywords):
+        report(call, "Playwright ignores this timeout and answers at once: use picsou_sidecar.pages.first_visible")
+    keys = " ".join(a.value for a in call.args if isinstance(a, ast.Constant) and isinstance(a.value, str))
+    default = call.args[1] if called == "get" and len(call.args) == 2 else options.get("default")
+    if AMOUNT.search(keys) and is_zero(default):
+        report(call, "a figure the bank did not give is not 0: tell None apart, then raise or leave the row out")
+
+
+for path in sorted(p for folder in (Path("base"), *Path().glob("*-auth")) for p in folder.rglob("*.py")):
+    check(path)
+sys.exit("\n".join(errors) or 0)

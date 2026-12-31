@@ -4,6 +4,6 @@ import type { InstanceStatus } from '@/features/admin/api'
 export function instanceStatusFingerprint(status: Pick<InstanceStatus, 'issues'>): string {
   return status.issues
     .map((issue) => `${issue.code}:${issue.sidecar}`)
-    .sort()
+    .toSorted()
     .join(',')
 }

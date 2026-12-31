@@ -222,16 +222,20 @@ pub async fn save<'e>(
     now: DateTime<Utc>,
 ) -> crate::db::Result<i64> {
     let sql = if s.id == 0 {
-        "INSERT INTO recurring_series (member_id, label, counterparty, expected_amount, cadence, next_due_date, \
+        crate::db::sql!(
+            "INSERT INTO recurring_series (member_id, label, counterparty, expected_amount, cadence, next_due_date, \
          last_seen_date, category_id, status, confidence, amount_min, amount_max, is_variable, previous_amount, \
          price_changed_at, auto_confirmed, edited, amount_typed, created_at, updated_at) VALUES (?2, ?3, ?4, ?5, \
          ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?20) RETURNING id"
+        )
     } else {
-        "UPDATE recurring_series SET label = ?3, counterparty = ?4, expected_amount = ?5, \
+        crate::db::sql!(
+            "UPDATE recurring_series SET label = ?3, counterparty = ?4, expected_amount = ?5, \
          cadence = ?6, next_due_date = ?7, last_seen_date = ?8, category_id = ?9, status = ?10, \
          confidence = ?11, amount_min = ?12, amount_max = ?13, is_variable = ?14, previous_amount = ?15, \
          price_changed_at = ?16, auto_confirmed = ?17, edited = ?18, amount_typed = ?19, updated_at = ?20 \
          WHERE id = ?1 AND member_id = ?2 RETURNING id"
+        )
     };
     crate::db::query_scalar::<i64>(sql)
         .bind(s.id)

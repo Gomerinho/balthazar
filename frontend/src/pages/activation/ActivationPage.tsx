@@ -31,7 +31,7 @@ export function ActivationPage() {
   const tooShort = password.length < MIN_PASSWORD_LENGTH
   const mismatch = password !== confirmPassword
 
-  async function handleSubmit(e: React.FormEvent) {
+  async function handleSubmit(e: React.SubmitEvent) {
     e.preventDefault()
     setError(null)
     setSubmitted(true)

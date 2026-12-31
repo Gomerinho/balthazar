@@ -13,7 +13,8 @@ import { Selector } from '@astryxdesign/core/Selector'
 import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { Text } from '@astryxdesign/core/Text'
 import { TextInput } from '@astryxdesign/core/TextInput'
-import { Key, Plus, Prohibit } from '@phosphor-icons/react'
+import { KeyIcon, PlusIcon, ProhibitIcon } from '@phosphor-icons/react'
+import { ErrorState } from '@/components/shared/ErrorState'
 import { CardHeader } from '@/components/shared/CardHeader'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { CopyValue } from '@/components/shared/CopyValue'
@@ -52,7 +53,7 @@ function resolveExpiryIso(preset: ExpiryPreset, nowMs = Date.now()): string | nu
  */
 export function AccessKeysSection() {
   const { t } = useTranslation()
-  const { data: keys, isLoading } = useAccessKeys()
+  const { data: keys, isLoading, isLoadingError, error, refetch } = useAccessKeys()
   const revokeKey = useRevokeAccessKey()
 
   const [createOpen, setCreateOpen] = useState(false)
@@ -75,7 +76,7 @@ export function AccessKeysSection() {
           actions={
             <Button
               label={t('accessKeys.newKey')}
-              icon={<Icon icon={Plus} />}
+              icon={<Icon icon={PlusIcon} />}
               variant="primary"
               size="sm"
               onClick={() => setCreateOpen(true)}
@@ -85,6 +86,12 @@ export function AccessKeysSection() {
         />
         {isLoading ? (
           <Skeleton height={64} />
+        ) : isLoadingError ? (
+          <ErrorState
+            messageOnly
+            message={formatApiError(error, t)}
+            onRetry={() => void refetch()}
+          />
         ) : !Array.isArray(keys) || keys.length === 0 ? (
           <Text type="supporting" color="secondary">
             {t('accessKeys.empty')}
@@ -92,7 +99,7 @@ export function AccessKeysSection() {
         ) : (
           <div className="@container divide-y divide-border">
             {keys.map((k) => (
-              <KeyRow key={k.id} accessKey={k} onRevoke={() => setRevokingId(k.id)} />
+              <KeyRow key={k.id} entry={k} onRevoke={() => setRevokingId(k.id)} />
             ))}
           </div>
         )}
@@ -174,7 +181,7 @@ export function AccessKeysSection() {
   )
 }
 
-function KeyRow({ accessKey, onRevoke }: { accessKey: AccessKey; onRevoke: () => void }) {
+function KeyRow({ entry: accessKey, onRevoke }: { entry: AccessKey; onRevoke: () => void }) {
   const { t } = useTranslation()
   const status = keyStatus(accessKey)
   const badge = STATUS_BADGE[status]
@@ -194,7 +201,7 @@ function KeyRow({ accessKey, onRevoke }: { accessKey: AccessKey; onRevoke: () =>
 
   return (
     <ActionRow
-      icon={Key}
+      icon={KeyIcon}
       label={
         <span className="flex flex-wrap items-center gap-2">
           <span className="break-words">{accessKey.name}</span>
@@ -219,7 +226,7 @@ function KeyRow({ accessKey, onRevoke }: { accessKey: AccessKey; onRevoke: () =>
       {status !== 'revoked' && (
         <Button
           label={t('accessKeys.revoke')}
-          icon={<Icon icon={Prohibit} />}
+          icon={<Icon icon={ProhibitIcon} />}
           variant="secondary"
           size="sm"
           // Several rows carry the same button: its name says which key it revokes.

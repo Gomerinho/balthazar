@@ -1,6 +1,6 @@
 import { useEffect, useId } from 'react'
 import { useTranslation } from 'react-i18next'
-import { X } from '@phosphor-icons/react'
+import { XIcon } from '@phosphor-icons/react'
 import { Button } from '@astryxdesign/core/Button'
 import { Dialog } from '@astryxdesign/core/Dialog'
 import { Icon } from '@astryxdesign/core/Icon'
@@ -82,7 +82,7 @@ export function RemoteLoginDialog({
           <span className="fixed top-[calc(env(safe-area-inset-top,0px)+0.5rem)] right-[max(0.5rem,env(safe-area-inset-right,0px))] z-20 rounded-lg bg-background/90">
             <Button
               label={t('common.cancel')}
-              icon={<Icon icon={X} />}
+              icon={<Icon icon={XIcon} />}
               isIconOnly
               variant="secondary"
               size="lg"

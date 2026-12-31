@@ -10,16 +10,18 @@ snapshot in memory. `POST /sync` hands it over once, then answers 401
 SESSION_EXPIRED. Credentials, cookies and raw financial responses are never logged.
 """
 
-import os
+import asyncio
 import re
+from pathlib import Path
+from typing import Any
 
 from fastapi import HTTPException
 from fastapi.responses import JSONResponse
-from picsou_sidecar import configure_logging, create_app
-from picsou_sidecar.remote_browser import hardening
 from pydantic import BaseModel
 
 import remote
+from picsou_sidecar import configure_logging, create_app
+from picsou_sidecar.remote_browser import hardening
 
 log = configure_logging("revolut-auth")
 
@@ -46,7 +48,7 @@ class SyncRequest(BaseModel):
 
 
 @app.post("/sync")
-async def sync(req: SyncRequest):
+async def sync(req: SyncRequest) -> Any:
     """The snapshot the member's remote login harvested, once. Nothing cached: the session is over."""
     snapshot = remote.attempts.take_snapshot(_profile_key(req.memberId))
     if snapshot is None:
@@ -56,18 +58,18 @@ async def sync(req: SyncRequest):
 
 
 @app.get("/progress/{member_id}")
-async def progress(member_id: str):
+async def progress(member_id: str) -> dict[str, Any]:
     return remote.attempts.progress(_profile_key(member_id))
 
 
 @app.delete("/session/{member_id}")
-async def forget_profile(member_id: str):
+async def forget_profile(member_id: str) -> dict[str, bool]:
     """Explicit Forget: ends the member's attempt, drops the snapshot and deletes the profile."""
     # Never normalise an untrusted path component into another member's key.
     if not re.fullmatch(r"[1-9][0-9]*", member_id):
         raise HTTPException(400, "INVALID_DATA")
     key = _profile_key(member_id)
-    existed = os.path.isdir(remote.attempts.profile_dir(key))
+    existed = await asyncio.to_thread(Path(remote.attempts.profile_dir(key)).is_dir)
     try:
         await remote.attempts.forget(key)
     except OSError:

@@ -23,10 +23,9 @@ const MAX_RETRY_AFTER_SECS: u64 = 10;
 /// Builds a dedicated HTTP client for AI provider calls that never follows redirects so
 /// `x-api-key` and `Authorization` headers cannot be forwarded to another host.
 pub(crate) fn build_http_client() -> reqwest::Client {
-    reqwest::Client::builder()
-        .user_agent(concat!("picsou/", env!("CARGO_PKG_VERSION")))
-        .connect_timeout(Duration::from_secs(10))
-        .redirect(reqwest::redirect::Policy::none())
+    crate::http::http_client_builder(None)
+        .user_agent(crate::http::APP_USER_AGENT)
+        .connect_timeout(crate::http::CONNECT_TIMEOUT)
         .build()
         .expect("AI provider HTTP client builds")
 }

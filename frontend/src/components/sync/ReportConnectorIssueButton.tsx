@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Bug } from '@phosphor-icons/react'
+import { BugIcon } from '@phosphor-icons/react'
 import { Button } from '@astryxdesign/core/Button'
 import { Dialog } from '@astryxdesign/core/Dialog'
 import { Icon } from '@astryxdesign/core/Icon'
@@ -46,7 +46,7 @@ export function ReportConnectorIssueButton({
         label={t('sync.reportProblem.action')}
         variant={iconOnly ? 'ghost' : 'secondary'}
         size="sm"
-        icon={<Icon icon={Bug} />}
+        icon={<Icon icon={BugIcon} />}
         isIconOnly={iconOnly}
         tooltip={iconOnly ? t('sync.reportProblem.action') : undefined}
         onClick={() => setOpen(true)}

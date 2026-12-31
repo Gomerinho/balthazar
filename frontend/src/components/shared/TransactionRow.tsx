@@ -9,7 +9,7 @@ import { isCorumLifeOperation, transactionDescription } from '@/lib/transactions
 interface TransactionRowProps {
   transaction: Transaction
   logoUrlFor?: (brandId: number | null | undefined) => string | null
-  onClick?: (tx: Transaction) => void
+  onClick: (tx: Transaction) => void
   /** Alternating background index — pass the row index from the parent list. */
   index?: number
   /** The provider of the account every row belongs to, when the list shows one account only. */
@@ -39,18 +39,17 @@ export const TransactionRow = memo(function TransactionRow({
   const badge = corum ? 'inContract' : 'notInBudget'
   return (
     <div
-      role={onClick ? 'button' : undefined}
-      tabIndex={onClick ? 0 : undefined}
-      onClick={() => onClick?.(tx)}
+      role="button"
+      tabIndex={0}
+      onClick={() => onClick(tx)}
       onKeyDown={(e) => {
-        if (onClick && (e.key === 'Enter' || e.key === ' ')) {
+        if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault()
           onClick(tx)
         }
       }}
       className={cn(
-        'flex items-center justify-between rounded-xl px-4 py-3 transition-colors',
-        onClick ? 'cursor-pointer hover:bg-muted/60' : 'hover:bg-muted/60',
+        'flex cursor-pointer items-center justify-between rounded-xl px-4 py-3 transition-colors hover:bg-muted/60',
         index % 2 === 0 ? 'bg-muted/20' : 'bg-transparent',
       )}
     >

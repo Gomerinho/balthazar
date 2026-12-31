@@ -491,8 +491,8 @@ fn account_name(contract: &Snapshot, contract_count: usize) -> String {
     if contract_count == 1 {
         ACCOUNT_NAME.to_owned()
     } else {
-        let short = &contract.id.simple().to_string()[..8];
-        clip(&format!("{ACCOUNT_NAME} {short}"), ACCOUNT_NAME_MAX)
+        let id = contract.id.simple().to_string();
+        clip(&format!("{ACCOUNT_NAME} {id:.8}"), ACCOUNT_NAME_MAX)
     }
 }
 

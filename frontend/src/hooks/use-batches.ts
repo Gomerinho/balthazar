@@ -29,6 +29,7 @@ export function useBatches<T extends HTMLElement>(size: number, view: string, ro
       target.focus({ preventScroll: true })
       return
     }
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- the rows drawn by the new limit are the trigger
   }, [limit, rowSelector])
 
   const showMore = () => {

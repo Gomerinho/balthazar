@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { Icon } from '@astryxdesign/core/Icon'
 import { IconButton } from '@astryxdesign/core/IconButton'
-import { Eye, EyeSlash } from '@phosphor-icons/react'
+import { EyeIcon, EyeSlashIcon } from '@phosphor-icons/react'
 import { useAppStore } from '@/stores/app-store'
 
 const isApple = () => /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent)
@@ -23,7 +23,7 @@ export function PrivacyToggle() {
     <IconButton
       label={label}
       tooltip={`${label} (${shortcut})`}
-      icon={<Icon icon={hidden ? EyeSlash : Eye} />}
+      icon={<Icon icon={hidden ? EyeSlashIcon : EyeIcon} />}
       variant="ghost"
       onClick={toggle}
       aria-keyshortcuts="Alt+Shift+H"

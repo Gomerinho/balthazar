@@ -12,8 +12,8 @@ use super::xml::{self, Element};
 use super::{session_expired, sync_error};
 use crate::AppState;
 use crate::error::{AppError, AppResult};
+use crate::http::body::{ReadBodyError, read_capped_text};
 use crate::ledger::sync_values::{java_is_blank, java_trim};
-use crate::native_sidecars::common::{ReadBodyError, read_capped_text};
 
 const VERSION: &str = "3";
 const TIMEOUT: Duration = Duration::from_secs(30);
@@ -283,7 +283,7 @@ fn fail_from_error(root: &Element, context: &str) -> AppError {
     );
     let token_refused = code.as_deref().is_some_and(|c| TOKEN_REFUSED.contains(&c));
     let detail = message.as_deref().unwrap_or(context);
-    let suffix = code.map(|c| format!(" (code {c})")).unwrap_or_default();
+    let suffix = code.map_or_default(|c| format!(" (code {c})"));
     let detail = format!("Interactive Brokers: {detail}{suffix}");
     if token_refused {
         return session_expired(detail);
@@ -372,8 +372,8 @@ fn decimal(element: &Element, name: &str) -> Option<Decimal> {
 
 /// new BigDecimal(String): an optional sign, digits with an optional point, an optional exponent.
 fn parse_big_decimal(raw: &str) -> Option<Decimal> {
-    let (mantissa, exponent) = match raw.find(['e', 'E']) {
-        Some(at) => (&raw[..at], Some(&raw[at + 1..])),
+    let (mantissa, exponent) = match raw.split_once(['e', 'E']) {
+        Some((mantissa, exponent)) => (mantissa, Some(exponent)),
         None => (raw, None),
     };
     let unsigned = mantissa.strip_prefix(['+', '-']).unwrap_or(mantissa);
@@ -616,12 +616,13 @@ pub fn parse_trades(statement: &str) -> AppResult<IbkrTrades> {
         }
         let side = non_blank(row, "buySell").unwrap_or_default();
         if side.to_uppercase().contains("(CA.)") {
-            match non_blank(row, "origTradeID") {
-                Some(original) => cancelled.push(original),
-                None => tracing::warn!(
+            if let Some(original) = non_blank(row, "origTradeID") {
+                cancelled.push(original);
+            } else {
+                tracing::warn!(
                     "IBKR: a cancelled trade has no origTradeID; enable the 'Orig Trade ID' \
-                     column on the Flex Query so the cancelled execution is not imported"
-                ),
+                 column on the Flex Query so the cancelled execution is not imported"
+                );
             }
             continue;
         }

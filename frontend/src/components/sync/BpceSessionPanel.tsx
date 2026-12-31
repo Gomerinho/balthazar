@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Bank, DeviceMobile } from '@phosphor-icons/react'
+import { BankIcon, DeviceMobileIcon } from '@phosphor-icons/react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@astryxdesign/core/Button'
 import { Icon } from '@astryxdesign/core/Icon'
@@ -209,7 +209,7 @@ export function BpceSessionPanel({
         .then((data) => {
           if (cancelled || attempt !== authAttempt.current) return
           if (Date.now() - readStartedAt >= LOST_COMPLETION_READ_TIMEOUT_MS) return
-          if (!data?.isActive) return
+          if (!data.isActive) return
           cancelled = true
           clearInterval(timer)
           setError(null)
@@ -309,13 +309,13 @@ export function BpceSessionPanel({
     setAuthState('SUBMITTING')
     try {
       const result = await api.initiateAuth(useRememberedIdentifier ? '' : customerId, region)
-      const images = result.keypad?.images
+      const images = result.keypad.images
       if (!result.processId || !Array.isArray(images) || images.length !== 10) {
         setError(t(key('errors.formatChanged')), 'UPSTREAM_FORMAT_CHANGED')
         setAuthState('ERROR')
         return
       }
-      const columns = Number(result.keypad.columns)
+      const columns = result.keypad.columns
       setPad({
         processId: result.processId,
         images,
@@ -323,7 +323,7 @@ export function BpceSessionPanel({
           Number.isInteger(columns) && columns >= 1 && columns <= 10 ? columns : DEFAULT_COLUMNS,
       })
       setPositions([])
-      setKeypadSecondsLeft(Math.max(0, Math.floor(result.expiresInSeconds ?? 0)))
+      setKeypadSecondsLeft(Math.max(0, Math.floor(result.expiresInSeconds)))
       setAuthState('KEYPAD')
     } catch (value) {
       setError(formatError(value), extractTypedErrorCode(value))
@@ -444,6 +444,7 @@ export function BpceSessionPanel({
                     : (contract.familyCode ?? '?')
                   const nameKey = KNOWN_UNSUPPORTED_CONTRACTS.get(code)
                   return (
+                    // oxlint-disable-next-line react/no-array-index-key -- the bank may list one family twice, and a row holds no state
                     <li key={`${contract.familyCode}-${index}`}>
                       <Token label={nameKey ? `${t(nameKey)} (${code})` : code} />
                     </li>
@@ -486,7 +487,7 @@ export function BpceSessionPanel({
           {useRememberedIdentifier ? (
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="flex items-center gap-1.5">
-                <Icon icon={Bank} size="sm" color="secondary" />
+                <Icon icon={BankIcon} size="sm" color="secondary" />
                 <Text>{t(key('rememberedIdentifier'))}</Text>
               </span>
               <Button
@@ -502,7 +503,7 @@ export function BpceSessionPanel({
               <ConnectorField
                 id={`${fieldIdPrefix}-customer-id`}
                 kind="text"
-                icon={Bank}
+                icon={BankIcon}
                 label={t(key('customerId'))}
                 format={alphanumericIdentifier ? 'alphanumeric' : 'digits'}
                 value={customerId}
@@ -530,7 +531,7 @@ export function BpceSessionPanel({
         </form>
       )}
 
-      {keypadUp && pad && (
+      {keypadUp && (
         <ConnectorKeypad
           testIdPrefix={fieldIdPrefix}
           title={t(key('keypad.title'))}
@@ -540,6 +541,7 @@ export function BpceSessionPanel({
           // Names are ranks ("Key 1"), never digits, so assistive tech cannot leak them.
           keys={pad.images.map((src, rank) => (
             <img
+              // oxlint-disable-next-line react/no-array-index-key -- a key of the pad is its place, and its picture must not be written elsewhere
               key={rank}
               src={src}
               alt=""
@@ -567,7 +569,7 @@ export function BpceSessionPanel({
 
       {!connected && authState === 'AWAITING_APP' && (
         <ConnectorWaiting
-          icon={DeviceMobile}
+          icon={DeviceMobileIcon}
           title={t(key('securPassPrompt'))}
           hint={t(key('securPassHint'))}
         >

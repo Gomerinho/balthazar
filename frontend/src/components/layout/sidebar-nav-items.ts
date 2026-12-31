@@ -1,4 +1,11 @@
-import { Bank, ChartPieSlice, GearSix, House, Target, Wallet } from '@phosphor-icons/react'
+import {
+  BankIcon,
+  ChartPieSliceIcon,
+  GearSixIcon,
+  HouseIcon,
+  TargetIcon,
+  WalletIcon,
+} from '@phosphor-icons/react'
 import type { Icon } from '@phosphor-icons/react'
 
 export interface NavEntry {
@@ -15,17 +22,17 @@ export interface NavEntry {
  * reachable from one and missing from another.
  */
 export const NAV_ITEMS = [
-  { path: '/', icon: House, labelKey: 'nav.dashboard' },
+  { path: '/', icon: HouseIcon, labelKey: 'nav.dashboard' },
   // The connections page keeps its /sync address: the providers' OAuth callbacks are registered there.
-  { path: '/accounts', icon: Bank, labelKey: 'nav.accounts', nested: ['/sync'] },
-  { path: '/budget', icon: Wallet, labelKey: 'nav.budget' },
-  { path: '/goals', icon: Target, labelKey: 'nav.goals' },
-  { path: '/analysis', icon: ChartPieSlice, labelKey: 'nav.analysis' },
+  { path: '/accounts', icon: BankIcon, labelKey: 'nav.accounts', nested: ['/sync'] },
+  { path: '/budget', icon: WalletIcon, labelKey: 'nav.budget' },
+  { path: '/goals', icon: TargetIcon, labelKey: 'nav.goals' },
+  { path: '/analysis', icon: ChartPieSliceIcon, labelKey: 'nav.analysis' },
 ] as const satisfies readonly NavEntry[]
 
 /** Below the destinations. */
 export const SECONDARY_NAV_ITEMS = [
-  { path: '/settings', icon: GearSix, labelKey: 'nav.settings' },
+  { path: '/settings', icon: GearSixIcon, labelKey: 'nav.settings' },
 ] as const satisfies readonly NavEntry[]
 
 /** The phone's tab bar: the four daily destinations. The rest is one tap away in its menu. */

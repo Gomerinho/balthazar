@@ -30,6 +30,10 @@ pub(super) fn parse_pkcs8_pem(pem: &str) -> Result<PrivateKey, String> {
     decode_key(&der).ok_or_else(|| "Unable to decode key".to_owned())
 }
 
+#[expect(
+    clippy::many_single_char_names,
+    reason = "n, e, d, p and q are the names RFC 8017 gives the parts of the key"
+)]
 fn decode_key(der: &[u8]) -> Option<PrivateKey> {
     let info = PrivateKeyInfoRef::from_der(der).ok()?;
     // Preserve the original PKCS#8 contract (rsaEncryption with NULL parameters).

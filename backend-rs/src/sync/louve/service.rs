@@ -73,12 +73,11 @@ fn expired_attempt() -> Failure {
 
 fn decrypt_or_none(state: &AppState, encrypted: Option<&str>) -> Option<String> {
     let encrypted = encrypted?;
-    match state.crypto.decrypt(encrypted) {
-        Ok(plain) => Some(plain),
-        Err(_) => {
-            tracing::warn!("Stored Louve Invest secret is unreadable (type=CryptoError)");
-            None
-        }
+    if let Ok(plain) = state.crypto.decrypt(encrypted) {
+        Some(plain)
+    } else {
+        tracing::warn!("Stored Louve Invest secret is unreadable (type=CryptoError)");
+        None
     }
 }
 

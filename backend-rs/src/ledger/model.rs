@@ -36,7 +36,9 @@ string_enum!(AccountType {
 impl AccountType {
     /// Holds positions rather than a balance: its value is recomputed from account_holding.
     pub fn is_investment(self) -> bool {
-        use AccountType::*;
+        use AccountType::{
+            AssuranceVie, Brokerage, CompteTitres, Crypto, Pea, Per, PreciousMetals,
+        };
         matches!(
             self,
             Pea | CompteTitres | Crypto | AssuranceVie | Per | PreciousMetals | Brokerage
@@ -45,7 +47,7 @@ impl AccountType {
 
     /// The balance is the sum of the account's own transactions.
     pub fn is_ledger(self) -> bool {
-        use AccountType::*;
+        use AccountType::{Crowdfunding, EmployeeSavings, PeerLoan, RealEstate, Scpi};
         !self.is_investment()
             && !matches!(
                 self,
@@ -60,7 +62,7 @@ impl AccountType {
 
     /// A dividend paid into it stays inside a wrapper the member cannot freely withdraw from.
     pub fn is_locked_wrapper(self) -> bool {
-        use AccountType::*;
+        use AccountType::{AssuranceVie, EmployeeSavings, Pea, Per};
         matches!(self, Pea | AssuranceVie | Per | EmployeeSavings)
     }
 }
@@ -77,7 +79,11 @@ string_enum!(
 
 impl AssetClass {
     pub fn of(account_type: AccountType) -> Self {
-        use AccountType::*;
+        use AccountType::{
+            AssuranceVie, Brokerage, Cel, Checking, CompteTitres, CreditCard, Crowdfunding, Crypto,
+            EmployeeSavings, Ldds, Lep, LivretA, LivretJeune, Loan, Other, Pea, PeerLoan, Pel, Per,
+            PreciousMetals, RealEstate, Savings, Scpi,
+        };
         match account_type {
             Checking => Self::Current,
             Lep | Savings | LivretA | Ldds | LivretJeune | Pel | Cel => Self::Savings,
@@ -102,7 +108,11 @@ string_enum!(WealthTier {
 
 impl WealthTier {
     pub fn of(account_type: AccountType) -> Self {
-        use AccountType::*;
+        use AccountType::{
+            AssuranceVie, Brokerage, Cel, Checking, CompteTitres, CreditCard, Crowdfunding, Crypto,
+            EmployeeSavings, Ldds, Lep, LivretA, LivretJeune, Loan, Other, Pea, PeerLoan, Pel, Per,
+            PreciousMetals, RealEstate, Savings, Scpi,
+        };
         match account_type {
             Checking | Savings | Lep | LivretA | Ldds | LivretJeune | Pel | Cel => Self::SafetyNet,
             RealEstate | Scpi | Loan => Self::RealEstate,

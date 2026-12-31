@@ -1,5 +1,6 @@
-import { keepPreviousData, useQuery, useMutation } from '@tanstack/react-query'
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useInvalidatingMutation } from '@/hooks/use-invalidating-mutation'
+import { useReadOnlyMutation } from '@/hooks/use-read-only-mutation'
 import { adminApi } from './api'
 import type {
   AdminSecuritySettings,
@@ -91,13 +92,13 @@ export function useUpdateAi() {
 }
 
 export function useTestAi() {
-  return useMutation({
+  return useReadOnlyMutation({
     mutationFn: (body: AdminAiRequest) => scrubApiKey(body, (p) => adminApi.testAi(p)),
   })
 }
 
 export function useListAiModels() {
-  return useMutation({
+  return useReadOnlyMutation({
     mutationFn: (body: AdminAiModelsRequest) => scrubApiKey(body, (p) => adminApi.listAiModels(p)),
   })
 }

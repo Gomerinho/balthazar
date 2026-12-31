@@ -165,7 +165,7 @@ def _parse_plan(raw: Any) -> dict[str, Any] | None:
     if not positions:
         raise PositionsFormatError(INCOMPLETE, "Plan has a balance but reported no fund lines")
 
-    total = sum((position["valueEur"] for position in positions), Decimal("0"))
+    total = sum((position["valueEur"] for position in positions), Decimal(0))
     if not money_close(total, balance):
         raise PositionsFormatError(INCOMPLETE, "Plan valuation does not reconcile with its lines")
 

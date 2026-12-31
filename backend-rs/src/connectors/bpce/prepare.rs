@@ -300,12 +300,11 @@ fn prepare_transactions(
             ),
             type_code: clean(tx.type_code.as_deref()),
         };
-        match index.get(&external_id) {
-            Some(&at) => prepared[at] = row,
-            None => {
-                index.insert(external_id, prepared.len());
-                prepared.push(row);
-            }
+        if let Some(&at) = index.get(&external_id) {
+            prepared[at] = row;
+        } else {
+            index.insert(external_id, prepared.len());
+            prepared.push(row);
         }
     }
     Ok(prepared)

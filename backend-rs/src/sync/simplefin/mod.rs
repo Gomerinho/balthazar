@@ -86,10 +86,8 @@ impl Default for Hooks {
 
 impl Hooks {
     pub fn new() -> Self {
-        let http = reqwest::Client::builder()
-            .redirect(reqwest::redirect::Policy::none())
+        let http = crate::http::http_client_builder(Some(Duration::from_secs(30)))
             .connect_timeout(Duration::from_secs(10))
-            .timeout(Duration::from_secs(30))
             .build()
             .expect("the HTTP client's TLS backend initializes");
         Self { http }

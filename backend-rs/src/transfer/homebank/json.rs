@@ -293,32 +293,29 @@ impl<'a> Parser<'a> {
                         b'u' => None,
                         _ => return Err(Syntax),
                     };
-                    match simple {
-                        Some(b) => out.push(b),
-                        None => {
-                            let unit = self.hex4()?;
-                            let ch = if (0xD800..0xDC00).contains(&unit)
-                                && self.src.get(self.pos..self.pos + 2) == Some(b"\\u")
-                            {
-                                let saved = self.pos;
-                                self.pos += 2;
-                                let low = self.hex4()?;
-                                if (0xDC00..0xE000).contains(&low) {
-                                    char::from_u32(
-                                        0x10000 + ((unit - 0xD800) << 10) + (low - 0xDC00),
-                                    )
-                                } else {
-                                    self.pos = saved;
-                                    None
-                                }
+                    if let Some(b) = simple {
+                        out.push(b);
+                    } else {
+                        let unit = self.hex4()?;
+                        let ch = if (0xD800..0xDC00).contains(&unit)
+                            && self.src.get(self.pos..self.pos + 2) == Some(b"\\u")
+                        {
+                            let saved = self.pos;
+                            self.pos += 2;
+                            let low = self.hex4()?;
+                            if (0xDC00..0xE000).contains(&low) {
+                                char::from_u32(0x10000 + ((unit - 0xD800) << 10) + (low - 0xDC00))
                             } else {
-                                char::from_u32(unit)
-                            };
-                            let mut buf = [0u8; 4];
-                            out.extend_from_slice(
-                                ch.unwrap_or('\u{FFFD}').encode_utf8(&mut buf).as_bytes(),
-                            );
-                        }
+                                self.pos = saved;
+                                None
+                            }
+                        } else {
+                            char::from_u32(unit)
+                        };
+                        let mut buf = [0u8; 4];
+                        out.extend_from_slice(
+                            ch.unwrap_or('\u{FFFD}').encode_utf8(&mut buf).as_bytes(),
+                        );
                     }
                 }
                 0x00..=0x1f => return Err(Syntax),

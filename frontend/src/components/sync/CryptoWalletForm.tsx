@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useState, type SubmitEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@astryxdesign/core/Button'
 import { Field } from '@astryxdesign/core/Field'
@@ -38,7 +38,7 @@ export function CryptoWalletForm({ onSuccess, onCancel, variant }: CryptoWalletF
 
   const addMutation = useAddCryptoWallet()
 
-  function handleSubmit(e: FormEvent) {
+  function handleSubmit(e: SubmitEvent) {
     e.preventDefault()
     setError(null)
     addMutation.mutate(

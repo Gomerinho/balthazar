@@ -60,11 +60,9 @@ impl DuckDuckGo {
     pub fn new(base_url: &str) -> Self {
         Self {
             base_url: base_url.trim_end_matches('/').to_owned(),
-            client: reqwest::Client::builder()
-                .redirect(reqwest::redirect::Policy::none())
-                .timeout(Duration::from_secs(5))
+            client: crate::http::http_client_builder(Some(Duration::from_secs(5)))
                 .build()
-                .unwrap_or_default(),
+                .expect("the logo HTTP client builds with the TLS backend already started"),
         }
     }
 }
@@ -144,8 +142,15 @@ struct CachedLogo {
 pub struct LogoCache(Mutex<HashMap<i64, CachedLogo>>);
 
 impl LogoCache {
+    #[expect(
+        clippy::option_option,
+        reason = "the outer None is a brand not cached, the inner one a brand without a logo"
+    )]
     fn get(&self, brand_id: i64, now: DateTime<Utc>) -> Option<Option<LogoImage>> {
-        let cache = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        let cache = self
+            .0
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         cache
             .get(&brand_id)
             .filter(|c| now <= c.expires_at)
@@ -158,13 +163,16 @@ impl LogoCache {
         } else {
             MISS_TTL_SECONDS
         };
-        self.0.lock().unwrap_or_else(|e| e.into_inner()).insert(
-            brand_id,
-            CachedLogo {
-                logo,
-                expires_at: now + chrono::Duration::seconds(ttl),
-            },
-        );
+        self.0
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .insert(
+                brand_id,
+                CachedLogo {
+                    logo,
+                    expires_at: now + chrono::Duration::seconds(ttl),
+                },
+            );
     }
 }
 

@@ -47,7 +47,7 @@ impl Drop for Pending {
             .service
             .refreshes
             .lock()
-            .unwrap_or_else(|e| e.into_inner());
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         for key in std::mem::take(&mut self.keys) {
             refreshes.pending.remove(&(self.kind, key));
         }
@@ -59,7 +59,10 @@ impl PriceService {
     /// recent miss is not). Fetches the due ones nobody is fetching, and marks the request if any
     /// of them is being fetched.
     fn refresh_behind(self: &Arc<Self>, kind: Kind, behind: BTreeMap<String, bool>) {
-        let mut refreshes = self.refreshes.lock().unwrap_or_else(|e| e.into_inner());
+        let mut refreshes = self
+            .refreshes
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         if refreshes.stopped {
             return;
         }
@@ -104,7 +107,10 @@ impl PriceService {
             };
             // Counted while the keys are still pending: nobody sees them over but not counted.
             if landed {
-                let mut refreshes = service.refreshes.lock().unwrap_or_else(|e| e.into_inner());
+                let mut refreshes = service
+                    .refreshes
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner);
                 refreshes.landed += 1;
             }
         });
@@ -112,7 +118,10 @@ impl PriceService {
 
     /// Whether a background fetch is running, and how many have brought a value so far.
     pub fn refresh_progress(&self) -> (bool, u64) {
-        let refreshes = self.refreshes.lock().unwrap_or_else(|e| e.into_inner());
+        let refreshes = self
+            .refreshes
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         (!refreshes.pending.is_empty(), refreshes.landed)
     }
 
@@ -120,7 +129,10 @@ impl PriceService {
     /// closes.
     pub async fn stop_refreshes(&self) {
         let mut tasks = {
-            let mut refreshes = self.refreshes.lock().unwrap_or_else(|e| e.into_inner());
+            let mut refreshes = self
+                .refreshes
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
             refreshes.stopped = true;
             std::mem::take(&mut refreshes.tasks)
         };
@@ -204,6 +216,7 @@ impl PriceRead for ScreenPrices {
         let keys: BTreeSet<String> = behind.keys().cloned().collect();
         let mut recorded = prices::last_known_prices(&service.db, &keys, today)
             .await
+            // allowed(swallowed-db-error): logged, and the tickers are then asked for live instead
             .unwrap_or_else(|e| {
                 tracing::warn!("Could not read the recorded prices: {e}");
                 HashMap::new()

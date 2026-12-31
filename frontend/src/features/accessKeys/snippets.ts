@@ -9,7 +9,7 @@ export interface McpClientDefinition {
 
 export const DEFAULT_MCP_TOKEN_PLACEHOLDER = 'psk_YOUR_KEY'
 
-export const MCP_CLIENTS: readonly McpClientDefinition[] = [
+export const MCP_CLIENTS: readonly [McpClientDefinition, ...McpClientDefinition[]] = [
   { id: 'claude-code', label: 'Claude Code', embedsToken: true },
   { id: 'codex', label: 'Codex', embedsToken: false },
   { id: 'antigravity', label: 'Antigravity', embedsToken: true },

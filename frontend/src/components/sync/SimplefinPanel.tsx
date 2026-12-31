@@ -18,7 +18,7 @@ import {
   useSyncSimplefin,
   useDisconnectSimplefin,
 } from '@/features/sync/hooks'
-import { extractErrorMessage } from '@/lib/errors'
+import { extractErrorMessage, formatApiError } from '@/lib/errors'
 import { formatDateTime } from '@/lib/utils'
 
 const CREATE_TOKEN_URL = 'https://bridge.simplefin.org/simplefin/create'
@@ -34,7 +34,13 @@ export function SimplefinPanel({ onConnected }: SimplefinPanelProps = {}) {
   const [error, setError] = useState<string | null>(null)
   const [showDisconnectConfirm, setShowDisconnectConfirm] = useState(false)
 
-  const { data: status, isLoading: statusLoading } = useSimplefinStatus()
+  const {
+    data: status,
+    isLoading: statusLoading,
+    isLoadingError,
+    error: statusError,
+    refetch,
+  } = useSimplefinStatus()
 
   const isConnected = status?.connected ?? false
   const isError = status?.status === 'ERROR'
@@ -43,7 +49,7 @@ export function SimplefinPanel({ onConnected }: SimplefinPanelProps = {}) {
   const syncMutation = useSyncSimplefin()
   const disconnectMutation = useDisconnectSimplefin()
 
-  async function handleConnect(e: React.FormEvent) {
+  async function handleConnect(e: React.SubmitEvent) {
     e.preventDefault()
     if (!token.trim()) return
     setError(null)
@@ -69,6 +75,11 @@ export function SimplefinPanel({ onConnected }: SimplefinPanelProps = {}) {
       <Text type="supporting" color="secondary">
         {t('common.loading')}
       </Text>
+    )
+  }
+  if (isLoadingError) {
+    return (
+      <ConnectorErrorCard message={formatApiError(statusError, t)} onRetry={() => void refetch()} />
     )
   }
 

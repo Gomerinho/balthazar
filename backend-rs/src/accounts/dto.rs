@@ -781,14 +781,24 @@ pub async fn to_response(
 
 /// The AccountResponse a sync or a savings route answers with: no viewer, and the account's figures at
 /// the scale their columns store.
+pub async fn as_stored(
+    conn: &mut DbHandle<'_>,
+    prices: &dyn PriceRead,
+    account: &Account,
+    today: NaiveDate,
+) -> AppResult<AccountResponse> {
+    let fixed = super::scale::fixed(account.clone());
+    to_response(conn, prices, &fixed, None, None, today).await
+}
+
+/// [`as_stored`] in JSON, for an answer that lists it beside others.
 pub async fn to_json(
     conn: &mut DbHandle<'_>,
     prices: &dyn PriceRead,
     account: &Account,
     today: NaiveDate,
 ) -> AppResult<serde_json::Value> {
-    let fixed = super::scale::fixed(account.clone());
-    let response = to_response(conn, prices, &fixed, None, None, today).await?;
+    let response = as_stored(conn, prices, account, today).await?;
     serde_json::to_value(response).map_err(AppError::internal)
 }
 
@@ -823,13 +833,12 @@ pub async fn to_responses_batch(
         .collect();
 
     let owned_batch;
-    let batch = match preloaded_batch {
-        Some(b) => b,
-        None => {
-            owned_batch = valuation::ValuationBatch::load(&mut *conn, &unique).await?;
-            valuation::prefetch_batch(prices, &unique, &owned_batch, today).await;
-            &owned_batch
-        }
+    let batch = if let Some(b) = preloaded_batch {
+        b
+    } else {
+        owned_batch = valuation::ValuationBatch::load(&mut *conn, &unique).await?;
+        valuation::prefetch_batch(prices, &unique, &owned_batch, today).await;
+        &owned_batch
     };
     let real_estate = real_estate_of_accounts(&mut *conn, &real_estate_ids).await?;
     let valued_ids: Vec<i64> = real_estate.keys().copied().collect();

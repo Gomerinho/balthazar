@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router'
-import { WarningCircle } from '@phosphor-icons/react'
+import { WarningCircleIcon } from '@phosphor-icons/react'
 import { ErrorScreen } from './ErrorScreen'
 
 export function ServerErrorPage() {
@@ -13,7 +13,7 @@ export function ServerErrorPage() {
   const code = /^\d{3}$/.test(raw) ? raw : '500'
   return (
     <ErrorScreen
-      icon={WarningCircle}
+      icon={WarningCircleIcon}
       title={t('error.serverErrorTitle')}
       message={t('error.serverError')}
       detail={t('error.serverErrorCode', { code })}

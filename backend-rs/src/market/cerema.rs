@@ -7,6 +7,7 @@ use serde_json::Value;
 
 use super::num::{json_decimal, json_i64};
 use super::yahoo::{QUERY_VALUE, transport_message};
+use crate::http::body::{MAX_RESPONSE_BYTES, read_capped_json};
 use crate::ledger::decimal::{HALF_UP, set_scale};
 use crate::ledger::model::ValuationConfidence;
 
@@ -97,12 +98,8 @@ impl CeremaDv3f {
         }
     }
 
-    pub fn provider_name(&self) -> &'static str {
-        PROVIDER_NAME
-    }
-
     /// True when DVF covers the area and the property has an estimable kind and positive area.
-    pub fn supports(&self, input: &ValuationInput) -> bool {
+    pub fn supports(input: &ValuationInput) -> bool {
         if input.kind.is_none_or(|k| !k.is_estimable()) {
             return false;
         }
@@ -134,7 +131,7 @@ impl CeremaDv3f {
         &self,
         input: &ValuationInput,
     ) -> Result<Option<ValuationResult>, ProviderError> {
-        if !self.supports(input) {
+        if !Self::supports(input) {
             return Ok(None);
         }
         let insee = input.insee_code.as_deref().unwrap_or_default();
@@ -203,10 +200,12 @@ impl CeremaDv3f {
                 "Cerema DV3F {scale}={code} failed: HTTP {status}"
             )));
         }
-        response.json::<Value>().await.map_err(|e| {
-            tracing::warn!("Cerema DV3F {scale}={code} returned unreadable JSON");
-            ProviderError(format!("Cerema DV3F {scale}={code} unreadable JSON: {e}"))
-        })
+        read_capped_json(response, MAX_RESPONSE_BYTES)
+            .await
+            .ok_or_else(|| {
+                tracing::warn!("Cerema DV3F {scale}={code} returned unreadable JSON");
+                ProviderError(format!("Cerema DV3F {scale}={code} unreadable JSON"))
+            })
     }
 }
 

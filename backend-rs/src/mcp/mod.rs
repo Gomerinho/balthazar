@@ -105,7 +105,7 @@ impl Runtime {
         let mut syncs = self
             .triggered_syncs
             .lock()
-            .unwrap_or_else(|e| e.into_inner());
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let run = syncs.get(&member_id).map_or(0, |last| last.run + 1);
         syncs.insert(
             member_id,
@@ -123,7 +123,7 @@ impl Runtime {
         let mut syncs = self
             .triggered_syncs
             .lock()
-            .unwrap_or_else(|e| e.into_inner());
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         if let Some(last) = syncs.get_mut(&member_id).filter(|last| last.run == run) {
             last.outcome = Some(outcome.to_owned());
         }
@@ -133,7 +133,7 @@ impl Runtime {
         let syncs = self
             .triggered_syncs
             .lock()
-            .unwrap_or_else(|e| e.into_inner());
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         syncs.get(&member_id).map(|last| last.started_at)
     }
 
@@ -142,7 +142,7 @@ impl Runtime {
         let syncs = self
             .triggered_syncs
             .lock()
-            .unwrap_or_else(|e| e.into_inner());
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let last = syncs.get(&member_id)?;
         let started_at = last.started_at.to_rfc3339_opts(SecondsFormat::Secs, true);
         Some(match &last.outcome {
@@ -162,7 +162,10 @@ impl Runtime {
     }
 
     pub(crate) fn insert_sse(&self, session_id: String, user_id: i64, tx: mpsc::Sender<String>) {
-        let mut guard = self.sse.lock().unwrap_or_else(|e| e.into_inner());
+        let mut guard = self
+            .sse
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         guard.retain(|_, s| !s.tx.is_closed());
         let user_count = guard.values().filter(|s| s.user_id == user_id).count();
         if user_count >= MAX_SSE_PER_USER {
@@ -184,7 +187,7 @@ impl Runtime {
     pub(crate) fn remove_sse(&self, session_id: &str) {
         self.sse
             .lock()
-            .unwrap_or_else(|e| e.into_inner())
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .remove(session_id);
     }
 
@@ -193,7 +196,10 @@ impl Runtime {
         session_id: &str,
         user_id: i64,
     ) -> Option<mpsc::Sender<String>> {
-        let guard = self.sse.lock().unwrap_or_else(|e| e.into_inner());
+        let guard = self
+            .sse
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         guard
             .get(session_id)
             .filter(|s| s.user_id == user_id)
@@ -201,7 +207,10 @@ impl Runtime {
     }
 
     pub(crate) fn insert_streamable(&self, session_id: String, user_id: i64, now: DateTime<Utc>) {
-        let mut guard = self.streamable.lock().unwrap_or_else(|e| e.into_inner());
+        let mut guard = self
+            .streamable
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         guard.retain(|_, s| !s.is_idle_expired(now));
         let user_count = guard.values().filter(|s| s.user_id == user_id).count();
         if user_count >= MAX_STREAMABLE_PER_USER {
@@ -233,7 +242,10 @@ impl Runtime {
         user_id: i64,
         now: DateTime<Utc>,
     ) -> bool {
-        let mut guard = self.streamable.lock().unwrap_or_else(|e| e.into_inner());
+        let mut guard = self
+            .streamable
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let Some(session) = guard.get_mut(session_id) else {
             return false;
         };
@@ -254,7 +266,10 @@ impl Runtime {
         user_id: i64,
         now: DateTime<Utc>,
     ) -> bool {
-        let mut guard = self.streamable.lock().unwrap_or_else(|e| e.into_inner());
+        let mut guard = self
+            .streamable
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let Some(session) = guard.get_mut(session_id) else {
             return false;
         };
@@ -277,7 +292,10 @@ impl Runtime {
         tx: mpsc::Sender<String>,
         now: DateTime<Utc>,
     ) -> Option<u64> {
-        let mut guard = self.streamable.lock().unwrap_or_else(|e| e.into_inner());
+        let mut guard = self
+            .streamable
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let session = guard.get_mut(session_id)?;
         if session.user_id != user_id {
             return None;
@@ -296,7 +314,7 @@ impl Runtime {
         if let Some(session) = self
             .streamable
             .lock()
-            .unwrap_or_else(|e| e.into_inner())
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .get_mut(session_id)
             && session.sse_tx.as_ref().is_some_and(|(id, _)| *id == sse_id)
         {
@@ -305,7 +323,10 @@ impl Runtime {
     }
 
     pub(crate) fn remove_streamable(&self, session_id: &str, user_id: i64) -> bool {
-        let mut guard = self.streamable.lock().unwrap_or_else(|e| e.into_inner());
+        let mut guard = self
+            .streamable
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         if guard.get(session_id).is_none_or(|s| s.user_id != user_id) {
             return false;
         }
@@ -315,7 +336,10 @@ impl Runtime {
 
     /// Evicts idle Streamable HTTP sessions whose `last_seen` is past `STREAMABLE_IDLE_TTL`.
     pub fn evict_idle_streamable(&self, now: DateTime<Utc>) -> usize {
-        let mut guard = self.streamable.lock().unwrap_or_else(|e| e.into_inner());
+        let mut guard = self
+            .streamable
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let before = guard.len();
         guard.retain(|_, s| !s.is_idle_expired(now));
         before - guard.len()

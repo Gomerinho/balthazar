@@ -44,7 +44,7 @@ class PositionsFormatError(Exception):
         self.code = code
 
 
-def _decimal(value: Any, field: str) -> Decimal:
+def _decimal(value: Any) -> Decimal:
     if value is None or isinstance(value, bool):
         raise PositionsFormatError("UPSTREAM_FORMAT_CHANGED")
     try:
@@ -69,7 +69,7 @@ def _envelope_total(contract: dict[str, Any]) -> Decimal:
     total = contract.get("valuationAmount")
     if total is None:
         raise PositionsFormatError("UPSTREAM_FORMAT_CHANGED")
-    parsed = _decimal(total, "valuationAmount")
+    parsed = _decimal(total)
     # A missing or negative envelope is not "nothing to check". Skipping it
     # used to let a partial read through as a complete portfolio.
     if not parsed.is_finite() or parsed < 0:
@@ -145,7 +145,7 @@ def parse_snapshot(contract: dict[str, Any], products: list[dict[str, Any]]) -> 
     for code in codes:
         product = by_code[code]
         share = _share(product)
-        quantity = _decimal(share.get("quantity"), "quantity")
+        quantity = _decimal(share.get("quantity"))
         if quantity < 0:
             raise PositionsFormatError("UPSTREAM_FORMAT_CHANGED")
 
@@ -153,17 +153,9 @@ def parse_snapshot(contract: dict[str, Any], products: list[dict[str, Any]]) -> 
         # CORUM is not quoting that fund today, and the domain has to keep the
         # previous balance rather than write a zero.
         raw_withdrawal = share.get("withdrawalPrice")
-        withdrawal = (
-            _decimal(raw_withdrawal, "withdrawalPrice")
-            if raw_withdrawal is not None
-            else None
-        )
+        withdrawal = _decimal(raw_withdrawal) if raw_withdrawal is not None else None
         subscription_raw = share.get("unitPrice")
-        subscription = (
-            _decimal(subscription_raw, "unitPrice")
-            if subscription_raw is not None
-            else None
-        )
+        subscription = _decimal(subscription_raw) if subscription_raw is not None else None
 
         saving = product["saving"]
         value_raw = saving.get("value")
@@ -172,7 +164,7 @@ def parse_snapshot(contract: dict[str, Any], products: list[dict[str, Any]]) -> 
         # total and a missing line used to pass as a full portfolio.
         if value_raw is None:
             raise PositionsFormatError("PORTFOLIO_INCOMPLETE")
-        displayed = _decimal(value_raw, "saving.value")
+        displayed = _decimal(value_raw)
         displayed_values.append(displayed)
 
         positions.append(

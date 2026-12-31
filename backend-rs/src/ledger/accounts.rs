@@ -156,6 +156,8 @@ pub async fn find_all_by_member_and_provider<'e>(
     member_id: i64,
     provider: &str,
 ) -> crate::db::Result<Vec<Account>> {
+    // allowed(provider-label): CIC and Crédit Mutuel share the prefix `cic_`: only the label tells
+    // them apart
     crate::db::query_as(&format!(
         "{} ORDER BY a.id",
         select("a.member_id = ?1 AND a.provider = ?2")
@@ -183,8 +185,8 @@ pub async fn find_all_by_member_and_external_id_prefix<'e>(
     .await
 }
 
-/// Only the rows that still need cleanup. SQLite stores balances as decimal text, so
-/// compare numerically even when an empty balance is written as `0.00`.
+/// Only the rows that still need cleanup. SQLite stores balances as decimal text, and an empty one
+/// can be written `0.00`.
 pub(crate) async fn find_nonempty_synced_accounts<'e>(
     db: impl DbExec<'e>,
     member_id: i64,
@@ -196,7 +198,7 @@ pub(crate) async fn find_nonempty_synced_accounts<'e>(
         select(
             "a.member_id = ?1 AND substr(a.external_account_id, 1, length(?2)) = ?2 \
              AND a.type = ?3 AND a.is_manual = false \
-             AND (CAST(a.current_balance AS NUMERIC) <> 0 OR CAST(a.cash_balance AS NUMERIC) <> 0 \
+             AND (dec_cmp(a.current_balance, '0') <> 0 OR dec_cmp(a.cash_balance, '0') <> 0 \
              OR EXISTS (SELECT 1 FROM account_holding h WHERE h.account_id = a.id))"
         )
     ))
@@ -257,6 +259,8 @@ pub async fn find_first_by_iban_member_and_providers<'e>(
     member_id: i64,
     providers: &[&str],
 ) -> crate::db::Result<Option<Account>> {
+    // allowed(provider-label): the IBAN chooses the account; the label only says it is not another
+    // bank's
     crate::db::query_as(&format!(
         "{} {KEPT_BY_HAND_LAST} LIMIT 1",
         select(
@@ -329,6 +333,8 @@ pub async fn exists_soft_deleted_by_iban<'e>(
     currency: Option<&str>,
     providers: Option<&[&str]>,
 ) -> crate::db::Result<bool> {
+    // allowed(provider-label): the IBAN chooses the account; the label only says it is not another
+    // bank's
     crate::db::query_scalar(crate::db::sql!(
         "SELECT EXISTS(SELECT 1 FROM account WHERE iban = ?1 AND member_id = ?2 \
          AND (?3 IS NULL OR currency = ?3) AND (?4 IS NULL OR provider IN (SELECT value FROM json_each(?4))) \
@@ -347,11 +353,17 @@ pub async fn find_revolut_wallets<'e>(
     db: impl DbExec<'e>,
     member_id: i64,
 ) -> crate::db::Result<Vec<Account>> {
+    // allowed(provider-label): rows older than the prefix carry only the label; the prefix finds the
+    // renamed ones
     crate::db::query_as(&format!(
         "{} ORDER BY a.id",
-        select("a.member_id = ?1 AND a.provider = 'Revolut' AND a.parent_account_id IS NULL")
+        select(
+            "a.member_id = ?1 AND a.parent_account_id IS NULL \
+             AND (a.provider = 'Revolut' OR substr(a.external_account_id, 1, length(?2)) = ?2)"
+        )
     ))
     .bind(member_id)
+    .bind(crate::ledger::providers::REVOLUT_ID_PREFIX)
     .fetch_all(db)
     .await
 }
@@ -455,6 +467,8 @@ pub async fn restore_soft_deleted_by_provider_excluding<F>(
 where
     F: FnMut(&str) -> bool,
 {
+    // allowed(provider-label): an account imported from a CSV file has the same prefix; at worst a
+    // renamed one stays deleted
     let candidates: Vec<(i64, Option<String>)> = crate::db::query_as(crate::db::sql!(
         "SELECT id, external_account_id FROM account \
          WHERE member_id = ?1 AND provider = ?2 AND deleted_at IS NOT NULL"
@@ -491,6 +505,8 @@ pub async fn restore_soft_deleted_revolut_account<'e>(
 ) -> crate::db::Result<u64> {
     // Source identity is the revolut_ id prefix, never the user-editable provider label (#1447):
     // a relabeled account must still restore. Accounts the member keeps by hand stay deleted.
+    // allowed(provider-label): rows older than the prefix carry only the label; the prefix finds the
+    // renamed ones
     crate::db::query(crate::db::sql!(
         "UPDATE account SET deleted_at = NULL WHERE member_id = ?1 AND deleted_at IS NOT NULL \
          AND (provider = 'Revolut' OR substr(external_account_id, 1, length(?5)) = ?5) \
@@ -514,6 +530,7 @@ pub async fn distinct_tickers_by_type<'e>(
     exclude: bool,
 ) -> crate::db::Result<Vec<String>> {
     let op = if exclude { "<>" } else { "=" };
+    // allowed(any-member): the price jobs quote the lines of every member
     crate::db::query_scalar(&format!(
         "SELECT DISTINCT ticker FROM account WHERE ticker IS NOT NULL AND length(trim(ticker)) > 0 \
          AND deleted_at IS NULL AND type {op} ?1 ORDER BY ticker"

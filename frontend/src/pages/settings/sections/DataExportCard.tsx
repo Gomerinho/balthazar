@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Card } from '@astryxdesign/core/Card'
 import { Icon } from '@astryxdesign/core/Icon'
 import { List, ListItem } from '@astryxdesign/core/List'
-import { Archive, DownloadSimple, FileZip } from '@phosphor-icons/react'
+import { ArchiveIcon, DownloadSimpleIcon, FileZipIcon } from '@phosphor-icons/react'
 import { CardHeader } from '@/components/shared/CardHeader'
 import { useAuthStore } from '@/stores/auth-store'
 import { ExportArchiveDialog } from '../security/ExportArchiveDialog'
@@ -29,18 +29,18 @@ export function DataExportCard() {
         <CardHeader title={t('settings.dataExport.title')} />
         <List edge="outset" hasDividers className="picsou-list-ends-card">
           <ListItem
-            startContent={<Icon icon={FileZip} />}
+            startContent={<Icon icon={FileZipIcon} />}
             label={<span>{t('settings.exportButton')}</span>}
             description={<span>{t('settings.exportShortDesc')}</span>}
-            endContent={<Icon icon={DownloadSimple} color="secondary" />}
+            endContent={<Icon icon={DownloadSimpleIcon} color="secondary" />}
             onClick={() => setDialog('export')}
           />
           {isAdmin && (
             <ListItem
-              startContent={<Icon icon={Archive} />}
+              startContent={<Icon icon={ArchiveIcon} />}
               label={<span>{t('settings.archive.button')}</span>}
               description={<span>{t('settings.archive.cardDescription')}</span>}
-              endContent={<Icon icon={DownloadSimple} color="secondary" />}
+              endContent={<Icon icon={DownloadSimpleIcon} color="secondary" />}
               onClick={() => setDialog('archive')}
             />
           )}
