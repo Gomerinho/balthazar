@@ -90,6 +90,17 @@ def _balance(value: Any, currency: str) -> float:
     return major
 
 
+def _format_changed(what: str) -> HTTPException:
+    log.error("Revolut answer cannot be read: %s", what)
+    return HTTPException(status_code=502, detail="UPSTREAM_FORMAT_CHANGED")
+
+
+def _check_balances(balances: list[Any], what: str) -> None:
+    """One balance left out is accepted, see `_balance`. All of them is a field with another name."""
+    if balances and all(balance is None for balance in balances):
+        raise _format_changed(f"no {what} has a balance")
+
+
 # ponytail: crypto scale taken from a community client (tducret/revolut-python), not from a
 # captured payload; per-currency precision from /api/retail/currencies if Revolut ever differs.
 # Every fiat leg is read as cents, which is wrong for 0-decimal (JPY) and 3-decimal (KWD, BHD)
@@ -130,6 +141,17 @@ async def api_call(
 # ─── Harvest ────────────────────────────────────────────────────────────────
 
 
+def _wallet_pockets(wallet: Any) -> tuple[str | None, list[dict[str, Any]]]:
+    """A wallet and its pockets. Without the list the wallet would be shown empty."""
+    pockets = wallet.get("pockets") if isinstance(wallet, dict) else None
+    if not isinstance(pockets, list):
+        raise _format_changed("a wallet without its list of pockets")
+    shared_pockets = wallet.get("sharedPockets") or []
+    if not isinstance(shared_pockets, list):
+        raise _format_changed("`sharedPockets` is not a list")
+    return _pick(wallet, "id", "walletId"), pockets + shared_pockets
+
+
 async def _fetch_wallets(page: Caller, device_id: str) -> list[tuple[str | None, list[dict[str, Any]]]]:
     """/api/retail/wallets is a dict keyed by account type -- {"PERSONAL": [wallet,...],
     "PERSONAL_JOINT": [...], ...} -- each wallet has a `pockets` list. Prefer it (covers
@@ -139,14 +161,11 @@ async def _fetch_wallets(page: Caller, device_id: str) -> list[tuple[str | None,
     if resp.get("status") == 200 and isinstance(resp.get("data"), dict):
         for group in resp["data"].values():
             if isinstance(group, list):
-                out.extend(
-                    (_pick(w, "id", "walletId"), (w.get("pockets") or []) + (w.get("sharedPockets") or []))
-                    for w in group
-                )
+                out.extend(_wallet_pockets(w) for w in group)
     if not out:
         resp = await api_call(page, "/api/retail/user/current/wallet", device_id)
-        if resp.get("status") == 200 and isinstance(resp.get("data"), dict) and resp["data"].get("pockets"):
-            out.append((_pick(resp["data"], "id", "walletId"), resp["data"].get("pockets") or []))
+        if resp.get("status") == 200 and isinstance(resp.get("data"), dict) and resp["data"]:
+            out.append(_wallet_pockets(resp["data"]))
     if not out:
         log.warning("no wallet found")
     return out
@@ -310,6 +329,7 @@ async def _fetch_transactions(
                     "currency": currency,
                     "counterparty": _pick(merchant, "name"),
                     "_sourceType": _pick(t, "type"),
+                    "_hasAmount": _pick(t, "amount") is not None,
                 }
             )
         if oldest <= cutoff:
@@ -435,7 +455,10 @@ async def harvest_accounts(
     # Money-boxes (vaults) first -- record their pocket ids so those pockets are not
     # also surfaced as current accounts (a vault would otherwise appear twice).
     mb_pocket_ids: set = set()
-    for mb in await _fetch_money_boxes(page, device_id):
+    boxes = await _fetch_money_boxes(page, device_id)
+    box_balances = [_pick(mb, "balance") for mb in boxes]
+    _check_balances([_pick(b, "amount") if isinstance(b, dict) else b for b in box_balances], "vault")
+    for mb in boxes:
         mb_id = _pick(mb, "id")
         if not mb_id:
             continue
@@ -470,6 +493,8 @@ async def harvest_accounts(
     # `current_ccy` records each wallet's CURRENT-typed pocket currency -- its "home"
     # currency, and the one its IBAN is issued in (see _with_wallet_parents).
     wallets = await _fetch_wallets(page, device_id)
+    # The closed and crypto pockets too: they say whether the field still has this name.
+    _check_balances([_pick(p, "balance", "amount") for _, pockets in wallets for p in pockets], "pocket")
     current_ccys: dict[str, set] = {}
     for wallet_id, pockets in wallets:
         for pocket in pockets:
@@ -543,6 +568,12 @@ async def harvest_accounts(
             acc["transactions"] = await _fetch_transactions(page, device_id, pocket_id, fiat)
             if on_progress:
                 on_progress(len(accounts))
+
+    amounts_given = [t.pop("_hasAmount") for acc in accounts for t in acc["transactions"]]
+    if amounts_given and not any(amounts_given):
+        raise _format_changed("no transaction has an amount")
+    if not all(amounts_given):
+        log.warning("Revolut transactions without an amount: %d read as 0", amounts_given.count(False))
 
     _classify_internal_transfers(accounts)
     return {"accounts": accounts}
