@@ -270,8 +270,8 @@ pub async fn list_wallets(state: &AppState, member_id: i64) -> AppResult<Vec<Wal
 
 /// [`remove_wallet`] for a connection that may already be gone: false when the member has no such wallet.
 pub async fn remove_wallet_if_owned(
+    state: &AppState,
     conn: &mut DbHandle<'_>,
-    now: DateTime<Utc>,
     wallet_id: i64,
     member_id: i64,
 ) -> AppResult<bool> {
@@ -281,7 +281,7 @@ pub async fn remove_wallet_if_owned(
     {
         return Ok(false);
     }
-    remove_wallet(conn, now, wallet_id, member_id).await?;
+    remove_wallet(state, conn, wallet_id, member_id).await?;
     Ok(true)
 }
 
@@ -289,8 +289,8 @@ pub async fn remove_wallet_if_owned(
 /// the account's balance history, and the soft-deleted row keeps the resurrection guard armed.
 /// Also what deleting the wallet's last account calls (AccountConnectionService).
 pub async fn remove_wallet(
+    state: &AppState,
     conn: &mut DbHandle<'_>,
-    now: DateTime<Utc>,
     wallet_id: i64,
     member_id: i64,
 ) -> AppResult<()> {
@@ -307,11 +307,12 @@ pub async fn remove_wallet(
             "UPDATE account SET deleted_at = (?2), updated_at = ?2 WHERE id = ?1"
         ))
         .bind(account.id)
-        .bind(now)
+        .bind(state.clock.now())
         .execute(&mut *conn)
         .await?;
     }
     repo::delete(&mut *conn, wallet.id).await?;
+    state.sync.wallets.bitcoin.forget(wallet.id);
     tracing::info!("Removed wallet {wallet_id} and soft-deleted its account");
     Ok(())
 }
