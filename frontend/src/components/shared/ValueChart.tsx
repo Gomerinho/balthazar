@@ -273,11 +273,7 @@ export function ValueChart({
               />
             }
           />
-          {/* A new period draws its curve afresh: Recharts would otherwise morph the old points
-              into the new ones by index, and two monthly points stretched over a year read as
-              a fall that never happened. A new mode on the same dates keeps the morph. */}
           <Area
-            key={`${points[0]?.t ?? 0}-${points.length}`}
             type={stepped ? 'stepAfter' : 'monotone'}
             dataKey="total"
             stroke="var(--chart-1)"
@@ -285,6 +281,7 @@ export function ValueChart({
             fill={`url(#${fillId})`}
             dot={false}
             activeDot={{ r: 4 }}
+            isAnimationActive={false}
           />
           {planLabel && (
             // Stepped with the amount: a plan's capital drops on each instalment too, and a smooth
@@ -297,6 +294,7 @@ export function ValueChart({
               strokeDasharray="5 5"
               dot={false}
               activeDot={{ r: 4 }}
+              isAnimationActive={false}
             />
           )}
           {forecastLabel && (
@@ -310,6 +308,7 @@ export function ValueChart({
               connectNulls
               dot={false}
               activeDot={{ r: 4 }}
+              isAnimationActive={false}
             />
           )}
           {level && (

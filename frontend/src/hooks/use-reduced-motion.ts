@@ -7,8 +7,8 @@ const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)'
  * re-rendering whenever the preference changes.
  *
  * Use this for JS-driven motion that CSS `@media (prefers-reduced-motion: reduce)` cannot
- * intercept (such as explicit `scrollBy({ behavior: 'smooth' })`). Recharts 3.11+ honours
- * `prefers-reduced-motion` natively when `isAnimationActive` stays at its `'auto'` default.
+ * intercept (such as explicit `scrollBy({ behavior: 'smooth' })`). Recharts' tooltip honours
+ * the preference by itself, and the app's chart series are not animated at all.
  */
 export function useReducedMotion(): boolean {
   return useSyncExternalStore(subscribe, getSnapshot, () => false)
