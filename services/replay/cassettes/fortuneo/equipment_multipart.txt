@@ -1,0 +1,9 @@
+---
+Content-Type: application/json; charset=utf-8
+
+{"data":{"equipment":{"banking":{"current":{"accounts":[{"id":"acct-chk-001","label":"Example Holder","accountNumber":"000100000101","type":{"value":"current-account","label":"Compte courant"}}]},"savings":{"accounts":[{"id":"acct-sav-001","label":"Example Holder","accountNumber":"000100000102","type":{"value":"livret-a","label":"Livret A"}}]}},"financialPortfolio":{"shareSavingsPlan":{"accounts":[{"id":"acct-pea-001","label":"Example Holder","accountNumber":"000100000201","type":{"value":"share-savings-plan","label":"PEA"}}]},"ordinarySecurities":{"accounts":[{"id":"acct-cto-001","label":"Example Holder","accountNumber":"000100000202","type":{"value":"ordinary-securities-account","label":"Compte-Titres Ordinaire"}}]},"cash":{"accounts":[{"id":"acct-cash-001","label":"Example Holder","accountNumber":"000100000203","type":{"value":"cash-account","label":"Compte especes CTO"}}]},"lifeInsurance":{"accounts":[{"id":"acct-av-001","label":"Example Holder","accountNumber":"000100000301","type":{"value":"life-insurance","label":"Assurance-vie"}}]}}}},"hasNext":true}
+---
+Content-Type: application/json; charset=utf-8
+
+{"incremental":[{"path":["equipment","banking","current","accounts",0],"data":{"balance":{"amount":"1 250,40"}}},{"path":["equipment","banking","savings","accounts",0],"data":{"balance":{"amount":"3 500,00"}}},{"path":["equipment","financialPortfolio","shareSavingsPlan","accounts",0],"data":{"balance":{"amount":"2 650,00"}}},{"path":["equipment","financialPortfolio","ordinarySecurities","accounts",0],"data":{"balance":{"amount":"1 800,50"}}},{"path":["equipment","financialPortfolio","cash","accounts",0],"data":{"balance":{"amount":"420,10"}}},{"path":["equipment","financialPortfolio","lifeInsurance","accounts",0],"data":{"balance":{"amount":"5 000,00"}}}],"hasNext":false}
+-----
