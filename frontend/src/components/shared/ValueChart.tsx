@@ -202,8 +202,13 @@ export function ValueChart({
 
   const axis = useMemo(() => {
     const yWidth = ticksWidth(yTicks, yFormat)
-    const t0 = points[0]?.t ?? 0
-    const t1 = points.at(-1)?.t ?? 0
+    const t0 = points[0]?.t
+    const t1 = points.at(-1)?.t
+    // No point, no time axis.
+    if (t0 === undefined || t1 === undefined) {
+      const unit = 'day' as const
+      return { yWidth, unit, xTicks: [], xFormat: String, markerAnchor: 'middle' as const }
+    }
     const plotWidth = width > 0 ? width - yWidth - 2 * SIDE_MARGIN : 0
     const { unit, ticks } = calendarAxis(t0, t1, plotWidth)
     return {
@@ -326,17 +331,21 @@ export function ValueChart({
               strokeDasharray="4 4"
               // Drawn by hand: Recharts' "top" label is centred on the line and was cut in half by
               // the card when the line stood near an end of the plot.
-              label={({ viewBox }: { viewBox?: { x?: number; y?: number } }) => (
-                <text
-                  x={viewBox?.x ?? 0}
-                  y={(viewBox?.y ?? 0) - 8}
-                  textAnchor={axis.markerAnchor}
-                  fill="var(--muted-foreground)"
-                  fontSize={12}
-                >
-                  {marker.label}
-                </text>
-              )}
+              label={({ viewBox }: { viewBox?: { x?: number; y?: number } }) =>
+                viewBox?.x === undefined || viewBox.y === undefined ? (
+                  <g />
+                ) : (
+                  <text
+                    x={viewBox.x}
+                    y={viewBox.y - 8}
+                    textAnchor={axis.markerAnchor}
+                    fill="var(--muted-foreground)"
+                    fontSize={12}
+                  >
+                    {marker.label}
+                  </text>
+                )
+              }
             />
           )}
         </ComposedChart>
