@@ -145,6 +145,7 @@ pub async fn find_by_oauth_state<'e>(
     db: impl DbExec<'e>,
     oauth_state: &str,
 ) -> db::Result<Option<Requisition>> {
+    // allowed(any-member): `resolve_callback` refuses the row of another member
     db::query_as(&format!(
         "SELECT {COLUMNS} FROM requisition WHERE oauth_state = ?1"
     ))

@@ -30,8 +30,9 @@ const UNNAMED_ANSWER: &str = "unnamed-answer";
 const UNCHECKED_SQL: &str = "unchecked-sql";
 const ANY_MEMBER: &str = "any-member";
 const PROVIDER_LABEL: &str = "provider-label";
+const ROUTE_WITHOUT_AUTH: &str = "route-without-auth";
 
-const RULES: [(&str, &str); 11] = [
+const RULES: [(&str, &str); 12] = [
     (
         INVENTED_ZERO,
         "an amount the bank did not give, or that cannot be read, becomes a plausible number: \
@@ -74,12 +75,17 @@ const RULES: [(&str, &str); 11] = [
     ),
     (
         ANY_MEMBER,
-        "it can reach the rows of every member: filter on `member_id`, taken from `Auth`, or say who \
-         checked whose row it is",
+        "it can reach the rows of every member: compare `member_id`, taken from `Auth`, in the WHERE \
+         or ON of this very query, or say who checked whose row it is",
     ),
     (
         PROVIDER_LABEL,
         "`provider` is a label the user can edit: choose accounts by the prefix of `external_account_id`",
+    ),
+    (
+        ROUTE_WITHOUT_AUTH,
+        "nothing in it says who may call it: take `auth: Auth` and use its member, or `permit_all` the route \
+         when anyone may",
     ),
 ];
 
@@ -142,6 +148,7 @@ pub fn check(root: &Path) -> Result<(), String> {
         reader.visit_file(file);
     }
     statements(&mut reader);
+    routes(&mut reader, &paths);
 
     let mut findings = reader.findings;
     findings.sort_by_key(|f| (f.file, f.line));
@@ -233,6 +240,8 @@ struct Reader<'a> {
     queries: Vec<(usize, &'a Expr, Scope<'a>, Option<String>)>,
     /// The literal of each `sql!` and `sql_any_member!`.
     checked: Vec<(usize, usize, String)>,
+    /// Each call that registers a route or lets anonymous requests through.
+    registered: Vec<(&'a syn::ExprMethodCall, Scope<'a>)>,
     findings: Vec<Finding>,
 }
 
@@ -285,6 +294,143 @@ fn statements(reader: &mut Reader<'_>) {
             detail,
         });
     }
+}
+
+/// Every route `auth/layer.rs` keeps for a signed-in user takes `Auth`. That layer turns away an
+/// anonymous request unless a `permit_all` matches, and whoever is not an admin under `/api/admin/`,
+/// where the path says who may call; a GET outside its `is_backend_path` reaches the handler.
+fn routes(reader: &mut Reader<'_>, paths: &[std::path::PathBuf]) {
+    let mut permits = Vec::new();
+    let mut handlers = Vec::new();
+    let mut findings = Vec::new();
+    for (call, scope) in &reader.registered {
+        let name = call.method.to_string();
+        let arguments: Vec<&Expr> = call.args.iter().collect();
+        let (method, path, handler) = match (name.as_str(), &arguments[..]) {
+            ("permit_all", [method, path]) => (source(method), path, None),
+            ("route", [method, path, handler]) => (source(method), path, Some(handler)),
+            (_, [path, handler]) => (name.to_uppercase(), path, Some(handler)),
+            _ => continue,
+        };
+        let method = method
+            .rsplit(|c: char| !c.is_alphanumeric())
+            .find(|word| !word.is_empty())
+            .unwrap_or_default()
+            .to_owned();
+        let line = call.method.span().start().line;
+        let mut report = |detail| {
+            findings.push(Finding {
+                file: scope.file,
+                line,
+                rule: ROUTE_WITHOUT_AUTH,
+                detail,
+            });
+        };
+        // `hook::PATH` is the constant of that module.
+        let of_module = module_of(paths, scope.file, path).map(|file| Scope::new(file, None));
+        let path = reader
+            .index
+            .texts(path, of_module.as_ref().unwrap_or(scope));
+        match (path, handler) {
+            (Err(hidden), _) => report(format!(
+                "the path `{hidden}` is only known when it runs, and "
+            )),
+            (Ok(texts), None) => {
+                permits.extend(texts.into_iter().map(|text| (method.clone(), text.sql)));
+            }
+            (Ok(texts), Some(handler)) => {
+                handlers.extend(
+                    texts
+                        .into_iter()
+                        .map(|text| (method.clone(), text.sql, *handler, scope.file, line)),
+                );
+            }
+        }
+    }
+    for (method, path, handler, file, line) in handlers {
+        let open = permits.iter().any(|(permitted, pattern)| {
+            (permitted == "None" || *permitted == method) && permits_path(pattern, &path)
+        });
+        if open || permits_path("/api/admin/**", &path) {
+            continue;
+        }
+        let detail = match handler_of(&reader.index, paths, file, handler) {
+            Some(function) if takes_auth(function.signature) => continue,
+            Some(_) => format!("{method} {path}: "),
+            None => format!(
+                "{method} {path}: `{}` is not a function found here, and ",
+                source(handler)
+            ),
+        };
+        findings.push(Finding {
+            file,
+            line,
+            rule: ROUTE_WITHOUT_AUTH,
+            detail,
+        });
+    }
+    reader.findings.extend(findings);
+}
+
+/// `pattern_matches` of `http/routes.rs`, for the path of a route: its `{id}` is any one segment.
+fn permits_path(pattern: &str, path: &str) -> bool {
+    let mut path = path.split('/');
+    for expected in pattern.split('/') {
+        match (expected, path.next()) {
+            ("**", _) => return true,
+            ("*", Some(_)) => {}
+            (expected, Some(segment)) if expected == segment => {}
+            _ => return false,
+        }
+    }
+    path.next().is_none()
+}
+
+/// The function a route names: `add`, `hook::add`, or either with layers.
+fn handler_of<'a>(
+    index: &Index<'a>,
+    paths: &[std::path::PathBuf],
+    file: usize,
+    handler: &Expr,
+) -> Option<Function<'a>> {
+    let handler = *chain(handler).last()?;
+    let name = last_name(handler)?;
+    match module_of(paths, file, handler) {
+        Some(module) => index.free_function(&name, Some(module)),
+        None if matches!(handler, Expr::Path(p) if p.path.segments.len() == 1) => index
+            .free_function(&name, Some(file))
+            .or_else(|| index.free_function(&name, None)),
+        None => None,
+    }
+}
+
+/// The file of `module::name`, next to `file`.
+fn module_of(paths: &[std::path::PathBuf], file: usize, name: &Expr) -> Option<usize> {
+    let Expr::Path(name) = name else {
+        return None;
+    };
+    let mut names: Vec<String> = name
+        .path
+        .segments
+        .iter()
+        .map(|s| s.ident.to_string())
+        .collect();
+    names.pop();
+    if names.is_empty() {
+        return None;
+    }
+    let mut module = paths[file].parent()?.to_path_buf();
+    module.extend(names);
+    let files = [module.with_extension("rs"), module.join("mod.rs")];
+    paths.iter().position(|path| files.contains(path))
+}
+
+/// `Option<Auth>` does not count: it lets an anonymous request in.
+fn takes_auth(signature: &syn::Signature) -> bool {
+    signature.inputs.iter().any(|input| {
+        matches!(input, syn::FnArg::Typed(typed) if matches!(&*typed.ty, Type::Path(path)
+            if path.path.segments.last().is_some_and(|s| s.ident == "Auth")))
+    })
 }
 
 /// Whether a condition of `sql` on the table `account` compares `provider`.
@@ -429,6 +575,26 @@ impl<'a> Visit<'a> for Reader<'a> {
 
     fn visit_expr_method_call(&mut self, call: &'a syn::ExprMethodCall) {
         let method = call.method.to_string();
+        let registers = [
+            "permit_all",
+            "route",
+            "get",
+            "post",
+            "put",
+            "patch",
+            "delete",
+        ];
+        if registers.contains(&method.as_str())
+            && let Some(function) = self.function
+            && function
+                .signature
+                .inputs
+                .iter()
+                .any(|input| mentions(input, "Routes"))
+        {
+            let scope = Scope::new(self.file, self.function);
+            self.registered.push((call, scope));
+        }
         let argument = call.args.first();
         let default = match method.as_str() {
             "unwrap_or" | "map_or" => argument.is_some_and(is_zero_or_one),

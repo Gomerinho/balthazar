@@ -19,8 +19,9 @@ pub async fn ownerships_of_account<'e>(
     db: impl DbExec<'e>,
     account_id: i64,
 ) -> crate::db::Result<Vec<AccountOwnership>> {
+    // Every holder of the account: the shares are what says whether a member may read it.
     crate::db::query_as(
-        crate::db::sql!("SELECT id, account_id, member_id, share_percent FROM account_ownership WHERE account_id = ?1 ORDER BY id"),
+        crate::db::sql_any_member!("SELECT id, account_id, member_id, share_percent FROM account_ownership WHERE account_id = ?1 ORDER BY id"),
     )
     .bind(account_id)
     .fetch_all(db)
@@ -32,7 +33,7 @@ pub async fn ownerships_of_accounts<'e>(
     account_ids: &[i64],
 ) -> crate::db::Result<Vec<AccountOwnership>> {
     crate::db::query_as(
-        crate::db::sql!("SELECT id, account_id, member_id, share_percent FROM account_ownership WHERE account_id IN (SELECT value FROM json_each(?1)) \
+        crate::db::sql_any_member!("SELECT id, account_id, member_id, share_percent FROM account_ownership WHERE account_id IN (SELECT value FROM json_each(?1)) \
          ORDER BY id"),
     )
     .bind(account_ids)

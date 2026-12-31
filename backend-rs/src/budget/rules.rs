@@ -71,7 +71,7 @@ pub async fn find_all(
 ) -> AppResult<axum::Json<Vec<CategorizationRuleResponse>>> {
     let rules = categorize::rules_of_member(&state.db, auth.member_id).await?;
     let ids: Vec<i64> = rules.iter().map(|r| r.category_id).collect();
-    let categories = repo::categories_by_ids(&state.db, &ids).await?;
+    let categories = repo::categories_by_ids(&state.db, auth.member_id, &ids).await?;
     Ok(axum::Json(
         rules
             .iter()
@@ -358,7 +358,7 @@ pub async fn preview(
         .filter(|tx| rule_matches(&synthetic, tx))
         .collect();
     let ids: Vec<i64> = matching.iter().filter_map(|tx| tx.category_id).collect();
-    let categories = repo::categories_by_ids(&state.db, &ids).await?;
+    let categories = repo::categories_by_ids(&state.db, auth.member_id, &ids).await?;
     let transactions = matching
         .iter()
         .take(PREVIEW_CAP)

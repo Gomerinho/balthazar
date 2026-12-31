@@ -395,7 +395,7 @@ fn additive_sqm(
 
 async fn load_metadata<'e>(
     db: impl DbExec<'e>,
-    account_id: i64,
+    account: &Account,
 ) -> crate::db::Result<Option<FullMetadata>> {
     crate::db::query_as::<FullMetadata>(crate::db::sql!(
         "SELECT id, member_id, purchase_price, agency_fees, notary_fees, works_cost, \
@@ -403,9 +403,10 @@ async fn load_metadata<'e>(
          surface_area, land_area, construction_year, rooms, bathrooms, floor_number, floors_total, \
          has_elevator, garage_count, parking_count, has_garden, has_terrace, has_balcony, \
          energy_class, valuation_mode \
-         FROM real_estate_metadata WHERE account_id = ?1"
+         FROM real_estate_metadata WHERE account_id = ?1 AND member_id = ?2"
     ))
-    .bind(account_id)
+    .bind(account.id)
+    .bind(account.member_id)
     .fetch_optional(db)
     .await
 }
@@ -423,7 +424,7 @@ pub async fn estimate(
             "Account is not a real estate account".to_owned(),
         ));
     }
-    let metadata = load_metadata(&state.db, account_id).await?.ok_or_else(|| {
+    let metadata = load_metadata(&state.db, &account).await?.ok_or_else(|| {
         AppError::status(http::StatusCode::CONFLICT, "Property has no metadata yet")
     })?;
     estimate_for(state, &account, metadata).await
@@ -450,7 +451,7 @@ pub async fn refresh_all_for_member(state: &AppState, member_id: i64) -> usize {
             continue;
         }
         let outcome: AppResult<bool> = async {
-            let Some(metadata) = load_metadata(&state.db, account.id).await? else {
+            let Some(metadata) = load_metadata(&state.db, &account).await? else {
                 return Ok(false);
             };
             let resp = estimate_for(state, &account, metadata).await?;
@@ -625,7 +626,8 @@ async fn estimate_for(
            sample_size = EXCLUDED.sample_size, \
            source_year = EXCLUDED.source_year, \
            method_detail = EXCLUDED.method_detail, \
-           updated_at = EXCLUDED.updated_at"
+           updated_at = EXCLUDED.updated_at \
+         WHERE property_valuation.member_id = EXCLUDED.member_id"
     ))
     .bind(account.id)
     .bind(metadata.member_id)
@@ -645,7 +647,7 @@ async fn estimate_for(
 
     // Read again: the member may have locked the value, or edited the account, while the sources
     // were answering.
-    let mode = load_metadata(&mut tx, account.id)
+    let mode = load_metadata(&mut tx, account)
         .await?
         .map_or(mode, |m| m.valuation_mode);
     let mut applied_to_balance = false;

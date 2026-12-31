@@ -23,20 +23,30 @@ pub fn check(sql: &str) -> Result<(), String> {
     })
 }
 
-/// The words, strings and signs of a statement, words in lower case.
+/// The words, strings and signs of a statement, words in lower case, comments left out. A quoted name
+/// is the name.
 pub fn tokens(sql: &str) -> Vec<String> {
     let is_word = |c: char| c.is_alphanumeric() || c == '_';
     let mut tokens = Vec::new();
     let mut rest = sql.trim_start();
     while let Some(first) = rest.chars().next() {
-        let end = if is_word(first) {
-            rest.find(|c| !is_word(c)).unwrap_or(rest.len())
-        } else if first == '\'' {
-            rest[1..].find('\'').map_or(rest.len(), |at| at + 2)
-        } else {
-            first.len_utf8()
+        let comment = [("--", "\n"), ("/*", "*/")]
+            .into_iter()
+            .find(|(start, _)| rest.starts_with(start));
+        if let Some((_, end)) = comment {
+            rest = rest[2..].split_once(end).map_or("", |(_, after)| after);
+            rest = rest.trim_start();
+            continue;
+        }
+        let to_closing = |close| rest[1..].find(close).map_or(rest.len(), |at| at + 2);
+        let end = match first {
+            '\'' | '"' | '`' => to_closing(first),
+            '[' => to_closing(']'),
+            _ if is_word(first) => rest.find(|c| !is_word(c)).unwrap_or(rest.len()),
+            _ => first.len_utf8(),
         };
         let (token, after) = rest.split_at(end);
+        let token = token.trim_matches(['"', '`', '[', ']']);
         tokens.push(token.to_ascii_lowercase());
         rest = after.trim_start();
     }
@@ -81,29 +91,256 @@ fn is_integer(column: &str) -> bool {
     })
 }
 
-/// The table `sql` reads or writes that holds rows of a member, when the statement never names
-/// `member_id`: it may then reach another member's rows.
+/// The table holding rows of a member that `sql` may reach for another member. To be safe:
+/// - each SELECT, UPDATE and DELETE, a sub-query or a CTE as well as the whole, compares `member_id`
+///   in its own `WHERE` or `ON`, on every side of an `OR`;
+/// - an INSERT names `member_id` in its columns, and its `DO UPDATE` in the conflict target or in a
+///   `WHERE`: a key that several members can share would overwrite the row of another.
 pub fn unscoped(sql: &str) -> Option<String> {
-    let words: Vec<&str> = sql
-        .split(|c: char| !c.is_alphanumeric() && c != '_')
-        .filter(|word| !word.is_empty())
-        .collect();
-    if words.contains(&"member_id") {
-        return None;
+    let nodes = nodes(&mut tokens(sql).into_iter());
+    let mut ctes = Vec::new();
+    named_queries(&nodes, &mut ctes);
+    in_queries(&nodes, &ctes)
+}
+
+enum Node {
+    Word(String),
+    Group(Vec<Node>),
+}
+
+impl Node {
+    fn word(&self) -> &str {
+        match self {
+            Self::Word(word) => word,
+            Self::Group(_) => "",
+        }
     }
-    let tables = words.windows(2).filter(|pair| {
-        ["from", "join", "update", "into"].contains(&pair[0].to_ascii_lowercase().as_str())
-    });
-    SCHEMA.with(|schema| {
-        let conn = schema.as_ref().ok()?;
-        tables
-            .map(|pair| pair[1])
-            .find(|table| {
-                conn.prepare("SELECT 1 FROM pragma_table_info(?1) WHERE name = 'member_id'")
-                    .and_then(|mut found| found.exists([table]))
-                    .unwrap_or_default()
+
+    fn is_query(&self) -> bool {
+        matches!(self, Self::Group(inside)
+            if ["select", "with", "values"].contains(&word(inside, 0)))
+    }
+}
+
+/// The word at `at`, empty when there is none or a group.
+fn word(nodes: &[Node], at: usize) -> &str {
+    nodes.get(at).map_or("", Node::word)
+}
+
+fn nodes(tokens: &mut impl Iterator<Item = String>) -> Vec<Node> {
+    let mut found = Vec::new();
+    while let Some(token) = tokens.next() {
+        match token.as_str() {
+            "(" => found.push(Node::Group(nodes(tokens))),
+            ")" => break,
+            _ => found.push(Node::Word(token)),
+        }
+    }
+    found
+}
+
+/// The names of `WITH name AS (SELECT ...)`: not tables.
+fn named_queries(nodes: &[Node], names: &mut Vec<String>) {
+    for (at, node) in nodes.iter().enumerate() {
+        let Node::Group(inside) = node else {
+            continue;
+        };
+        named_queries(inside, names);
+        let mut before = at;
+        while before > 0 && ["not", "materialized"].contains(&word(nodes, before - 1)) {
+            before -= 1;
+        }
+        if node.is_query() && before > 1 && word(nodes, before - 1) == "as" {
+            let columns = matches!(nodes[before - 2], Node::Group(_));
+            if let Some(name) = (before - 2).checked_sub(usize::from(columns)) {
+                names.push(word(nodes, name).to_owned());
+            }
+        }
+    }
+}
+
+/// [`unscoped`] for what is between two parentheses, each side of a UNION on its own.
+fn in_queries(nodes: &[Node], ctes: &[String]) -> Option<String> {
+    nodes
+        .split(|node| ["union", "intersect", "except"].contains(&node.word()))
+        .find_map(|query| in_query(query, ctes))
+        .or_else(|| {
+            nodes.iter().find_map(|node| match node {
+                Node::Group(inside) => in_queries(inside, ctes),
+                Node::Word(_) => None,
             })
-            .map(str::to_owned)
+        })
+}
+
+fn in_query(nodes: &[Node], ctes: &[String]) -> Option<String> {
+    let of_members = |name: &str| !ctes.iter().any(|cte| cte == name) && has_member_id(name);
+    let conflict = (0..nodes.len())
+        .find(|&at| word(nodes, at) == "on" && word(nodes, at + 1) == "conflict")
+        .unwrap_or(nodes.len());
+    let (nodes, conflict) = nodes.split_at(conflict);
+
+    // What the query reads or changes, the name each has in it, and the `ON` of its LEFT JOIN: that one
+    // says nothing of the other tables.
+    let mut sources: Vec<(&str, &str, Option<&[Node]>)> = Vec::new();
+    let mut conditions: Vec<&[Node]> = Vec::new();
+    let mut inserted = None;
+    let mut in_from = false;
+    let mut join = "";
+    for at in 0..nodes.len() {
+        let here = word(nodes, at);
+        let named = match here {
+            "from" | "join" => word(nodes, at.wrapping_sub(1)) != "distinct",
+            "update" => true,
+            "," => in_from,
+            _ => false,
+        };
+        if named {
+            let (table, alias) = source_at(nodes, at + 1);
+            sources.push((table, alias, None));
+        }
+        match here {
+            "from" | "join" | "," => in_from |= here != ",",
+            "left" | "right" | "full" | "inner" | "cross" => join = here,
+            "into" => {
+                let (table, _) = source_at(nodes, at + 1);
+                let columns = nodes[at + 1..].iter().find(|n| matches!(n, Node::Group(_)));
+                inserted = Some((table, columns.is_some_and(names_member_id)));
+            }
+            "on" | "where" => {
+                let condition = &nodes[at + 1..];
+                let end = condition.iter().position(|n| ENDS.contains(&n.word()));
+                let condition = &condition[..end.unwrap_or(condition.len())];
+                match (here, join, sources.last_mut()) {
+                    ("on", "left", Some(joined)) => joined.2 = Some(condition),
+                    // It keeps the rows that do not match.
+                    ("on", "right" | "full", _) => {}
+                    _ => conditions.push(condition),
+                }
+                in_from = here == "on";
+                join = "";
+            }
+            word if ENDS.contains(&word) => in_from = false,
+            _ => {}
+        }
+    }
+
+    let names: Vec<&str> = sources.iter().map(|(_, alias, _)| *alias).collect();
+    let filtered = conditions.iter().any(|c| filters(c, &names));
+    let reached = sources.iter().find(|(table, _, joined)| {
+        !filtered && !joined.is_some_and(|on| filters(on, &names)) && of_members(table)
+    });
+    if let Some((table, _, _)) = reached {
+        return Some((*table).to_owned());
+    }
+
+    let (table, named) = inserted?;
+    let updates = conflict.iter().position(|node| node.word() == "update");
+    let safe = updates.is_none_or(|at| {
+        let condition = conflict[at..].split(|n| n.word() == "where").nth(1);
+        let condition = condition.and_then(|c| c.split(|n| n.word() == "returning").next());
+        conflict[..at].iter().any(names_member_id)
+            || condition.is_some_and(|c| filters(c, &[table]))
+    });
+    (!(named && safe) && of_members(table)).then(|| table.to_owned())
+}
+
+/// The words that end a condition.
+const ENDS: [&str; 17] = [
+    ",",
+    "where",
+    "join",
+    "left",
+    "right",
+    "full",
+    "inner",
+    "cross",
+    "natural",
+    "group",
+    "order",
+    "having",
+    "limit",
+    "window",
+    "returning",
+    "set",
+    "values",
+];
+
+/// The table at `at`, and what the query calls it. A sub-query has only its alias.
+fn source_at(nodes: &[Node], mut at: usize) -> (&str, &str) {
+    // UPDATE OR IGNORE
+    if word(nodes, at) == "or" {
+        at += 2;
+    }
+    if word(nodes, at + 1) == "." {
+        at += 2;
+    }
+    let table = word(nodes, at);
+    at += 1;
+    if word(nodes, at) == "as" {
+        at += 1;
+    }
+    let alias = word(nodes, at);
+    let none = alias.is_empty()
+        || ENDS.contains(&alias)
+        || ["on", "using", "indexed", "not", "default", "select"].contains(&alias);
+    (table, if none { table } else { alias })
+}
+
+fn names_member_id(node: &Node) -> bool {
+    matches!(node, Node::Group(inside) if inside.iter().any(|n| n.word() == "member_id"))
+}
+
+/// Whether `condition` keeps the rows of one member, or of none, in a query whose tables are `names`.
+fn filters(condition: &[Node], names: &[&str]) -> bool {
+    condition.split(|n| n.word() == "or").all(|side| {
+        side.split(|n| n.word() == "and").any(|part| match part {
+            [Node::Group(inside)] => !part[0].is_query() && filters(inside, names),
+            _ => word(part, 0) != "not" && compares_member_id(part, names),
+        })
+    })
+}
+
+/// `member_id = ?1`, `member_id IN (...)`, `member_id IS NULL`, or `member_id` equal to a column of the
+/// query around this one. Equal to a column of the same query, it only joins two tables.
+fn compares_member_id(part: &[Node], names: &[&str]) -> bool {
+    let column = |at: usize| {
+        let qualified = word(part, at + 1) == ".";
+        (qualified, if qualified { at + 2 } else { at })
+    };
+    let (_, left) = column(0);
+    let is_member_id = |at: usize| word(part, at) == "member_id";
+    // The value a `member_id` is compared to, from `at` to the end of the part.
+    let given = |at: usize| match part.get(at) {
+        Some(Node::Group(_)) => true,
+        Some(Node::Word(value)) => {
+            value.starts_with(['?', ':', '@', '$'])
+                || value.parse::<i64>().is_ok()
+                || column(at).0 && !names.contains(&value.as_str())
+        }
+        None => false,
+    };
+    if is_member_id(left) {
+        return match (word(part, left + 1), word(part, left + 2)) {
+            ("in", _) => true,
+            ("is", "null") => part.len() == left + 3,
+            ("=", _) => given(left + 2),
+            _ => false,
+        };
+    }
+    let Some(equal) = part.iter().position(|n| n.word() == "=") else {
+        return false;
+    };
+    let before = word(part, equal.wrapping_sub(1));
+    !["<", ">", "!"].contains(&before) && is_member_id(column(equal + 1).1) && given(0)
+}
+
+fn has_member_id(table: &str) -> bool {
+    SCHEMA.with(|schema| {
+        schema.as_ref().is_ok_and(|conn| {
+            conn.prepare("SELECT 1 FROM pragma_table_info(?1) WHERE name = 'member_id'")
+                .and_then(|mut found| found.exists([table]))
+                .unwrap_or_default()
+        })
     })
 }
 

@@ -1128,7 +1128,7 @@ async fn owned_transaction(
     let transaction = transactions::find_by_id_and_member(&mut *conn, transaction_id, member_id)
         .await?
         .ok_or_else(not_found)?;
-    let account = accounts::find_by_id(&mut *conn, transaction.account_id)
+    let account = accounts::find_by_id_and_member(&mut *conn, transaction.account_id, member_id)
         .await?
         .ok_or_else(not_found)?;
     Ok((transaction, account))
