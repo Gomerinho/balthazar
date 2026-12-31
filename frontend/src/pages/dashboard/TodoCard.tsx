@@ -14,7 +14,7 @@ import {
 import { useMoney } from '@/hooks/use-money'
 import { formatDate } from '@/lib/utils'
 import { TO_REVIEW_PATH, budgetPath } from '@/pages/budget/budget-nav'
-import { CardTitleRow } from '@/components/shared/CardTitleRow'
+import { CardHeader } from '@/components/shared/CardHeader'
 import type { TodoItem } from './home-todo'
 
 interface TodoCardProps {
@@ -39,7 +39,7 @@ export function TodoCard({ items, onFixBanks }: TodoCardProps) {
 
   return (
     <Card padding={5}>
-      <CardTitleRow title={t('dashboard.todo.title')} />
+      <CardHeader title={t('dashboard.todo.title')} />
       {items.length === 0 ? (
         <div className="flex items-center gap-2">
           <CheckCircleIcon aria-hidden className="size-5 shrink-0 text-primary" />

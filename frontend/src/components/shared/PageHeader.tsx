@@ -1,3 +1,5 @@
+import { Heading } from '@astryxdesign/core/Heading'
+import { Text } from '@astryxdesign/core/Text'
 import { BackLink, type BackLinkProps } from '@/components/shared/BackLink'
 
 type PageHeaderBack = Pick<BackLinkProps, 'to' | 'label' | 'ignoreState'>
@@ -25,10 +27,25 @@ interface PageHeaderProps {
 export function PageHeader({ surtitle, title, actions, back, actionsBeside }: PageHeaderProps) {
   const titleBlock = (
     <div className="min-w-0">
-      {surtitle && <p className="mb-1 text-[13px] font-medium text-muted-foreground">{surtitle}</p>}
-      <h1 className="line-clamp-2 text-[28px] leading-[1.2] font-bold text-balance break-words text-foreground">
+      {/* The classes keep two sizes Astryx has no step for: 13 px, and a 28 px bold title. */}
+      {surtitle && (
+        <Text
+          as="p"
+          display="block"
+          color="secondary"
+          className="mb-1 text-[13px]/normal font-medium"
+        >
+          {surtitle}
+        </Text>
+      )}
+      <Heading
+        level={1}
+        maxLines={2}
+        textWrap="balance"
+        className="text-[28px] leading-[1.2] font-bold"
+      >
         {title}
-      </h1>
+      </Heading>
     </div>
   )
 

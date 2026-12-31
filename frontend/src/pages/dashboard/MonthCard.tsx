@@ -7,7 +7,7 @@ import { Text } from '@astryxdesign/core/Text'
 import { useMoney } from '@/hooks/use-money'
 import { formatLocalDate, formatPercent } from '@/lib/utils'
 import { useMonthOutlook } from '@/pages/budget/month-outlook'
-import { CardTitleRow, CardLink } from '@/components/shared/CardTitleRow'
+import { CardHeader, CardLink } from '@/components/shared/CardHeader'
 
 /**
  * Money in and out of the current budget cycle, and what is left: the question an ordinary
@@ -67,10 +67,10 @@ export function MonthCard() {
 
   return (
     <Card padding={5} height="100%">
-      <CardTitleRow
+      <CardHeader
         title={t('dashboard.month.title')}
-        info={{ label: t('dashboard.month.helpLabel'), content: t('dashboard.month.help') }}
-        action={<CardLink label={t('nav.budget')} href="/budget" />}
+        help={t('dashboard.month.help')}
+        actions={<CardLink label={t('nav.budget')} href="/budget" />}
       />
       {body}
     </Card>

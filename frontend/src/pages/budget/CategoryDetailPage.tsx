@@ -5,7 +5,7 @@ import { Card } from '@astryxdesign/core/Card'
 import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { Text } from '@astryxdesign/core/Text'
 import { BackLink } from '@/components/shared/BackLink'
-import { CardTitleRow } from '@/components/shared/CardTitleRow'
+import { CardHeader } from '@/components/shared/CardHeader'
 import { CurrencyDisplay } from '@/components/shared/CurrencyDisplay'
 import { ErrorState } from '@/components/shared/ErrorState'
 import { TransactionsList } from '@/components/shared/TransactionsList'
@@ -55,7 +55,7 @@ function CategorySummary({
     <Card padding={5}>
       {/* The cycle or year choice sits on the title row, as on the month's spending card: beside
           the month navigator it took a line of its own on a phone. */}
-      <CardTitleRow title={data.name} action={periodToggle} isActionGhost={false} />
+      <CardHeader title={data.name} actions={periodToggle} />
       <div className="flex min-w-0 flex-col gap-1.5">
         <Text type="display-2" weight="semibold" hasTabularNumbers>
           {spent < 0 ? (
@@ -105,7 +105,7 @@ function SubcategoryCard({ data }: { data: SpendingDetailResponse }) {
 
   return (
     <Card padding={5}>
-      <CardTitleRow title={t('budget.detail.subcategories')} />
+      <CardHeader title={t('budget.detail.subcategories')} />
       <div className="-mx-3 flex flex-col gap-0.5">
         {rows.map((row) => (
           <ShareRow

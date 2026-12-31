@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Card } from '@astryxdesign/core/Card'
 import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { Text } from '@astryxdesign/core/Text'
-import { CardTitleRow } from '@/components/shared/CardTitleRow'
+import { CardHeader } from '@/components/shared/CardHeader'
 import { ErrorState } from '@/components/shared/ErrorState'
 import { useAllocation } from '@/features/budget/hooks'
 import { useMoney } from '@/hooks/use-money'
@@ -30,7 +30,13 @@ export function SavingsCard() {
 
   let body
   if (isError && !data) {
-    body = <ErrorState message={t('budget.savings.error')} onRetry={() => void refetch()} />
+    body = (
+      <ErrorState
+        headingLevel={3}
+        message={t('budget.savings.error')}
+        onRetry={() => void refetch()}
+      />
+    )
   } else if (isLoading || !data) {
     body = <Skeleton height={120} />
   } else if (data.contributions.length === 0) {
@@ -67,10 +73,9 @@ export function SavingsCard() {
 
   return (
     <Card padding={5}>
-      <CardTitleRow
+      <CardHeader
         title={t('budget.savings.title')}
-        action={<PeriodToggle value={period} onChange={setPeriod} />}
-        isActionGhost={false}
+        actions={<PeriodToggle value={period} onChange={setPeriod} />}
       />
       {body}
     </Card>

@@ -7,7 +7,7 @@ import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { Switch } from '@astryxdesign/core/Switch'
 import { Text } from '@astryxdesign/core/Text'
 import { CaretDownIcon, CaretUpIcon } from '@phosphor-icons/react'
-import { CardTitleRow } from '@/components/shared/CardTitleRow'
+import { CardHeader } from '@/components/shared/CardHeader'
 import { CashflowSankey } from '@/components/shared/CashflowSankey'
 import { CurrencyDisplay } from '@/components/shared/CurrencyDisplay'
 import { ErrorState } from '@/components/shared/ErrorState'
@@ -214,10 +214,9 @@ export function SpendingSection() {
 
       {!isLoading && !isError && breakdown.data && (
         <Card padding={5}>
-          <CardTitleRow
+          <CardHeader
             title={t('budget.flow.breakdown')}
-            action={<PeriodToggle value={period} onChange={setPeriod} />}
-            isActionGhost={false}
+            actions={<PeriodToggle value={period} onChange={setPeriod} />}
           />
           <div className="-mx-3 flex flex-col gap-0.5">
             {breakdown.data.categories.length === 0 ? (
@@ -250,9 +249,9 @@ export function SpendingSection() {
 
       {!isLoading && !isError && flow.data && (
         <Card padding={5}>
-          <CardTitleRow
+          <CardHeader
             title={t(period === 'YTD' ? 'budget.flow.diagramYtd' : 'budget.flow.diagram')}
-            action={
+            actions={
               <Button
                 label={t(flowOpen ? 'budget.flow.hideDiagram' : 'budget.flow.showDiagram')}
                 variant="ghost"
@@ -261,7 +260,7 @@ export function SpendingSection() {
                 onClick={toggleFlow}
                 aria-expanded={flowOpen}
                 aria-controls="budget-flow-diagram"
-                className="picsou-touch-hit"
+                className="picsou-touch-hit -me-3 max-w-none"
               />
             }
           />

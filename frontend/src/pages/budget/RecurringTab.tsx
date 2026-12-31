@@ -132,10 +132,15 @@ export function RecurringTab() {
         />
         {isLoading && <Skeleton height={160} />}
         {!isLoading && isError && (
-          <ErrorState message={t('budget.recurring.error')} onRetry={() => void refetch()} />
+          <ErrorState
+            headingLevel={3}
+            message={t('budget.recurring.error')}
+            onRetry={() => void refetch()}
+          />
         )}
         {ready && followed === 0 && (
           <EmptyState
+            headingLevel={3}
             className="py-8"
             icon={<RepeatIcon className="size-8" />}
             title={t('budget.recurring.noSeries')}
@@ -269,10 +274,11 @@ function UpcomingCard({
       <CardHeader title={t('budget.recurring.upcoming')} />
       {isLoading && <Skeleton height={120} />}
       {!isLoading && isError && (
-        <ErrorState message={t('budget.recurring.error')} onRetry={onRetry} />
+        <ErrorState headingLevel={3} message={t('budget.recurring.error')} onRetry={onRetry} />
       )}
       {!isLoading && !isError && occurrences.length === 0 && (
         <EmptyState
+          headingLevel={3}
           className="py-8"
           icon={<CalendarCheckIcon className="size-8" />}
           title={t('budget.recurring.noUpcoming', { date: until })}

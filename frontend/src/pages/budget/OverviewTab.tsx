@@ -8,7 +8,7 @@ import { ProgressBar } from '@astryxdesign/core/ProgressBar'
 import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { Text } from '@astryxdesign/core/Text'
 import { TagIcon } from '@phosphor-icons/react'
-import { CardLink, CardTitleRow } from '@/components/shared/CardTitleRow'
+import { CardHeader, CardLink } from '@/components/shared/CardHeader'
 import { CurrencyDisplay } from '@/components/shared/CurrencyDisplay'
 import { FactRow, FactTable } from '@/components/shared/FactTable'
 import { ErrorState } from '@/components/shared/ErrorState'
@@ -146,6 +146,7 @@ function EnvelopesCard() {
   if (budgetsQ.isError && !budgets) {
     body = (
       <ErrorState
+        headingLevel={3}
         message={t('budget.overview.envelopesError')}
         onRetry={() => void budgetsQ.refetch()}
       />
@@ -183,9 +184,9 @@ function EnvelopesCard() {
 
   return (
     <Card padding={5}>
-      <CardTitleRow
+      <CardHeader
         title={t('budget.overview.envelopes')}
-        action={
+        actions={
           <CardLink label={t('budget.overview.allEnvelopes')} href={budgetPath('envelopes')} />
         }
       />
@@ -217,9 +218,9 @@ function UpcomingCard({ outlook }: { outlook: MonthOutlook }) {
 
   return (
     <Card padding={5}>
-      <CardTitleRow
+      <CardHeader
         title={t('budget.overview.dues')}
-        action={<CardLink label={t('budget.tab.recurring')} href={budgetPath('subscriptions')} />}
+        actions={<CardLink label={t('budget.tab.recurring')} href={budgetPath('subscriptions')} />}
       />
       {outlook.upcoming.length === 0 ? (
         <Text color="secondary">{t('budget.overview.noDues', { date })}</Text>

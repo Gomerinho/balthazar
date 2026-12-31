@@ -100,6 +100,7 @@ export function PositionsCard({ accountIds }: PositionsCardProps) {
       <Card padding={5}>
         <Heading level={2}>{t('accounts.positions.title')}</Heading>
         <ErrorState
+          headingLevel={3}
           title={t('error.crashTitle')}
           message={formatApiError(error, t)}
           onRetry={() => void refetch()}

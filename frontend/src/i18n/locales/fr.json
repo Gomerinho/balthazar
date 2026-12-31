@@ -120,7 +120,6 @@
     "noHistoryForRange": "Aucun historique sur cette période",
     "allocation": {
       "title": "Répartition",
-      "helpLabel": "Ce que compte la répartition",
       "help": "Vos avoirs par famille de comptes, comme dans Comptes, sans les dettes ni l'argent que vous avez prêté. En mode Financier, elle compte les mêmes comptes que le chiffre.",
       "empty": "Aucun avoir dans ce périmètre."
     },
@@ -188,7 +187,6 @@
     },
     "month": {
       "title": "Ce mois-ci",
-      "helpLabel": "À propos de ce mois-ci",
       "help": "Revenus et dépenses de votre cycle budgétaire en cours. Ce qui reste déduit aussi l'argent mis de côté et les échéances à venir, comme dans le Budget. Les virements entre vos comptes courants n'y comptent pas.",
       "in": "Rentré",
       "out": "Dépensé",

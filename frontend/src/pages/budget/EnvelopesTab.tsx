@@ -228,10 +228,15 @@ export function EnvelopesTab() {
 
         {isLoading && <Skeleton height={200} />}
         {!isLoading && isError && (
-          <ErrorState message={t('budget.envelope.error')} onRetry={() => void refetch()} />
+          <ErrorState
+            headingLevel={3}
+            message={t('budget.envelope.error')}
+            onRetry={() => void refetch()}
+          />
         )}
         {budgets && budgets.length === 0 && (
           <EmptyState
+            headingLevel={3}
             className="py-8"
             icon={<WalletIcon className="size-8" />}
             title={t('budget.envelope.empty')}

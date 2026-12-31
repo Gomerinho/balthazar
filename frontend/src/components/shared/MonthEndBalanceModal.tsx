@@ -118,7 +118,7 @@ function MonthEndContent({
       canSubmit={false}
     >
       {isError ? (
-        <ErrorState message={t('common.error')} onRetry={() => void refetch()} />
+        <ErrorState headingLevel={3} message={t('common.error')} onRetry={() => void refetch()} />
       ) : (
         <Skeleton height={320} />
       )}

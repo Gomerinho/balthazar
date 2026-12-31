@@ -241,6 +241,7 @@ export function TransactionsList({
           )}
           {filtered.length === 0 && (
             <EmptyState
+              headingLevel={hidesTitle ? 2 : 3}
               className="py-8"
               icon={<ReceiptIcon className="size-10" />}
               title={
