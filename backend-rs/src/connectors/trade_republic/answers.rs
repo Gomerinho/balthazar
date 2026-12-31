@@ -187,9 +187,10 @@ pub fn positions(json: &str) -> Result<Vec<Position>, &'static str> {
     }
     for category in categories {
         let category_type = category.category_type.unwrap_or_default();
-        match category.positions {
-            Some(list) => add_positions(&mut found, &category_type, list)?,
-            None => tracing::warn!("TR compactPortfolioByType: a category without `positions`"),
+        if let Some(list) = category.positions {
+            add_positions(&mut found, &category_type, list)?;
+        } else {
+            tracing::warn!("TR compactPortfolioByType: a category without `positions`");
         }
     }
     Ok(found)
