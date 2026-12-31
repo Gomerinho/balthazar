@@ -311,18 +311,33 @@ async fn import_trades(
         .collect();
     let mut to_save = Vec::new();
     let mut errors = Vec::new();
-    for (row_number, row) in (first_row..).zip(data_rows) {
-        match map_row(
-            state,
-            row,
-            &mapping,
-            dialect,
-            &side_map,
-            req.fees_included_in_amount,
-            account,
-        )
-        .await
-        {
+    let parsed: Vec<Result<TradeRow, String>> = data_rows
+        .iter()
+        .map(|row| {
+            parse_trade_row(
+                row,
+                &mapping,
+                dialect,
+                &side_map,
+                req.fees_included_in_amount,
+                account,
+            )
+        })
+        .collect();
+    // The providers are asked about the file's ISINs together, not one row at a time.
+    let isins = parsed
+        .iter()
+        .flatten()
+        .filter_map(|row| row.ticker.clone())
+        .filter(|ticker| instrument::is_isin(ticker))
+        .collect();
+    state.market.openfigi().resolve_ahead(&isins).await;
+    for (row_number, row) in (first_row..).zip(parsed) {
+        let mapped = match row {
+            Ok(row) => map_row(state, row, account).await,
+            Err(message) => Err(message),
+        };
+        match mapped {
             Ok(tx) => to_save.push(tx),
             Err(message) => errors.push(RowError {
                 row_number,
@@ -595,16 +610,27 @@ fn decimal_cell(
         .map_err(|_| format!("Invalid {field} '{}'", raw.unwrap_or("null")))
 }
 
-/// TransactionRowMapper.map: one row to an unsaved manual trade, or the user-safe reason.
-async fn map_row(
-    state: &AppState,
+/// One row's cells, checked: everything a trade needs but the instrument's identity.
+struct TradeRow {
+    side: TransactionType,
+    date: NaiveDate,
+    quantity: Decimal,
+    raw_price: Decimal,
+    price: Decimal,
+    fees: Decimal,
+    currency: String,
+    ticker: Option<String>,
+    name: Option<String>,
+}
+
+fn parse_trade_row(
     row: &[String],
     mapping: &ColumnMapping,
     dialect: &CsvDialect,
     side_map: &[(String, Option<String>)],
     fees_included_in_amount: bool,
     account: &Account,
-) -> Result<(NewTransaction, Option<String>), String> {
+) -> Result<TradeRow, String> {
     let side = resolve_side(
         cell(row, mapping.side).as_deref(),
         cell(row, mapping.amount).as_deref(),
@@ -649,7 +675,36 @@ async fn map_row(
         AppError::BadRequest(message) => message,
         other => other.to_string(),
     })?;
-    let name = cell(row, mapping.name);
+    Ok(TradeRow {
+        side,
+        date,
+        quantity,
+        raw_price,
+        price,
+        fees,
+        currency,
+        ticker,
+        name: cell(row, mapping.name),
+    })
+}
+
+/// TransactionRowMapper.map: a checked row to an unsaved manual trade, or the user-safe reason.
+async fn map_row(
+    state: &AppState,
+    row: TradeRow,
+    account: &Account,
+) -> Result<(NewTransaction, Option<String>), String> {
+    let TradeRow {
+        side,
+        date,
+        quantity,
+        raw_price,
+        price,
+        fees,
+        currency,
+        ticker,
+        name,
+    } = row;
     let openfigi = state.market.openfigi();
     let resolved = instrument::resolve(ticker.as_deref(), name.as_deref(), async |isin| {
         openfigi.resolve(isin).await

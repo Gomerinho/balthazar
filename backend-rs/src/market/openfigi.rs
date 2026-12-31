@@ -3,18 +3,22 @@
 //! A failed OpenFIGI call caches its fallback too; `resolve_fresh` asks again regardless.
 //! Trade Republic's crypto pseudo-ISINs (XF000BTC0017) map to the registry's coin.
 
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::sync::{Arc, LazyLock, Mutex};
 use std::time::{Duration, Instant};
 
+use futures::stream::{self, StreamExt};
 use regex::Regex;
 use serde_json::{Value, json};
 
 use super::coingecko::CoinGecko;
+use super::prices::ISIN_LOOKUPS_IN_FLIGHT;
 use super::yahoo::{YahooFinance, safe, transport_message};
 use crate::ledger::instrument::TickerResult;
 
 const TIMEOUT: Duration = Duration::from_secs(5);
+/// What OpenFIGI takes in one request without an API key (and it takes 25 requests a minute).
+const JOBS_PER_REQUEST: usize = 10;
 const MAX_VERIFIED_CANDIDATES: usize = 3;
 const VERIFY_BUDGET: Duration = Duration::from_secs(10);
 
@@ -138,6 +142,42 @@ impl OpenFigi {
         result
     }
 
+    /// resolve, ahead of time, for the ISINs of a whole file: one OpenFIGI request per
+    /// `JOBS_PER_REQUEST`, then the Yahoo checks a few at a time. It caches only what OpenFIGI
+    /// answered and stops asking at its first failed request: an ISIN left uncached is for
+    /// `resolve` to ask alone.
+    pub async fn resolve_ahead(&self, isins: &BTreeSet<String>) {
+        let wanted: BTreeSet<String> = isins
+            .iter()
+            .filter_map(|isin| normalize(isin))
+            .filter(|isin| !TR_CRYPTO.is_match(isin) && self.cached(isin).is_none())
+            .collect();
+        let wanted: Vec<String> = wanted.into_iter().collect();
+        // One ISIN is one request either way, and a silent OpenFIGI must not be waited on twice.
+        if wanted.len() < 2 {
+            return;
+        }
+        // Built by plain iteration: closures that borrow `self` make the handler's future !Send.
+        let batches: Vec<_> = wanted
+            .chunks(JOBS_PER_REQUEST)
+            .map(|batch| self.fetch_batch(batch))
+            .collect();
+        stream::iter(batches)
+            .buffered(1)
+            .take_while(|answer| std::future::ready(answer.is_ok()))
+            .flat_map(|answer| stream::iter(answer.unwrap_or_default()))
+            .map(|(isin, figi)| self.settle_and_remember(isin, figi))
+            .buffer_unordered(ISIN_LOOKUPS_IN_FLIGHT)
+            .collect::<()>()
+            .await;
+    }
+
+    async fn settle_and_remember(&self, isin: String, figi: Option<TickerResult>) {
+        let (Lookup::Answered(result) | Lookup::Failed(result)) =
+            self.settle(&isin, figi, false).await;
+        self.remember(&isin, &result);
+    }
+
     /// resolve, asking OpenFIGI again even when the ISIN is cached: for retries of a lookup
     /// that failed (tracked funds). An answer replaces the cached one; a failed call caches its
     /// fallback only when nothing was cached, and then returns what the cache holds.
@@ -188,7 +228,12 @@ impl OpenFigi {
         }
         let fetched = self.fetch(normalized).await;
         let failed = fetched.is_err();
-        let figi = fetched.unwrap_or(None);
+        self.settle(normalized, fetched.unwrap_or(None), failed)
+            .await
+    }
+
+    /// OpenFIGI's listing checked against Yahoo, else the ISIN as its own ticker.
+    async fn settle(&self, normalized: &str, figi: Option<TickerResult>, failed: bool) -> Lookup {
         if let Some(result) = self.priceable(normalized, figi.clone()).await {
             return Lookup::Answered(result);
         }
@@ -257,38 +302,7 @@ impl OpenFigi {
     /// OpenFIGI's listing for `isin`: `Ok(None)` when it answered without one, `Err` when the
     /// call failed (transport error, timeout, non-2xx status, unreadable body).
     async fn fetch(&self, isin: &str) -> Result<Option<TickerResult>, LookupFailed> {
-        let response = self
-            .http
-            .post(format!("{}/v3/mapping", self.base_url))
-            .header("Accept", "application/json")
-            .json(&json!([{"idType": "ID_ISIN", "idValue": isin}]))
-            .timeout(TIMEOUT)
-            .send()
-            .await;
-        let response = match response {
-            Ok(r) if r.status().is_success() => r,
-            Ok(r) => {
-                tracing::warn!(
-                    "OpenFIGI API request failed for ISIN {isin}: HTTP {}",
-                    r.status().as_u16()
-                );
-                return Err(LookupFailed);
-            }
-            Err(e) => {
-                tracing::warn!(
-                    "OpenFIGI API request failed for ISIN {isin}: {}",
-                    transport_message(&e)
-                );
-                return Err(LookupFailed);
-            }
-        };
-        let body: Value = response.json().await.map_err(|e| {
-            tracing::warn!(
-                "OpenFIGI API answer unreadable for ISIN {isin}: {}",
-                transport_message(&e)
-            );
-            LookupFailed
-        })?;
+        let body = self.post_mapping(&[isin], &format!("ISIN {isin}")).await?;
         let Some(first) = body.as_array().and_then(|a| a.first()) else {
             return Ok(None);
         };
@@ -299,11 +313,76 @@ impl OpenFigi {
             );
             return Ok(None);
         }
-        Ok(first
-            .get("data")
-            .and_then(Value::as_array)
-            .and_then(|data| pick_best(isin, data)))
+        Ok(listing(isin, first))
     }
+
+    /// The listing of each of `isins` (OpenFIGI answers job by job, in order), without the
+    /// jobs it reports an error on. `Err` when the call failed or does not answer every job.
+    async fn fetch_batch(
+        &self,
+        isins: &[String],
+    ) -> Result<Vec<(String, Option<TickerResult>)>, LookupFailed> {
+        let jobs: Vec<&str> = isins.iter().map(String::as_str).collect();
+        let what = format!("{} ISINs", isins.len());
+        let body = self.post_mapping(&jobs, &what).await?;
+        let Some(answers) = body.as_array().filter(|a| a.len() == isins.len()) else {
+            tracing::warn!("OpenFIGI API answer incomplete for {what}");
+            return Err(LookupFailed);
+        };
+        Ok(isins
+            .iter()
+            .zip(answers)
+            .filter(|(_, answer)| answer.get("error").is_none())
+            .map(|(isin, answer)| (isin.clone(), listing(isin, answer)))
+            .collect())
+    }
+
+    async fn post_mapping(&self, isins: &[&str], what: &str) -> Result<Value, LookupFailed> {
+        let jobs: Vec<Value> = isins
+            .iter()
+            .map(|isin| json!({"idType": "ID_ISIN", "idValue": isin}))
+            .collect();
+        let response = self
+            .http
+            .post(format!("{}/v3/mapping", self.base_url))
+            .header("Accept", "application/json")
+            .json(&jobs)
+            .timeout(TIMEOUT)
+            .send()
+            .await;
+        let response = match response {
+            Ok(r) if r.status().is_success() => r,
+            Ok(r) => {
+                tracing::warn!(
+                    "OpenFIGI API request failed for {what}: HTTP {}",
+                    r.status().as_u16()
+                );
+                return Err(LookupFailed);
+            }
+            Err(e) => {
+                tracing::warn!(
+                    "OpenFIGI API request failed for {what}: {}",
+                    transport_message(&e)
+                );
+                return Err(LookupFailed);
+            }
+        };
+        response.json().await.map_err(|e| {
+            tracing::warn!(
+                "OpenFIGI API answer unreadable for {what}: {}",
+                transport_message(&e)
+            );
+            LookupFailed
+        })
+    }
+}
+
+/// The listing to quote among one job's answer.
+fn listing(isin: &str, answer: &Value) -> Option<TickerResult> {
+    answer
+        .get("data")
+        .and_then(Value::as_array)
+        .and_then(|data| pick_best(isin, data))
 }
 
 /// An OpenFIGI call that did not get an answer.
