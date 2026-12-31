@@ -224,8 +224,9 @@ impl PropertyDetails {
         };
         let paper = ids_for(AccountType::Scpi);
         if !paper.is_empty() {
+            // The caller gives accounts the member may read: a co-owner sees the owner's position.
             for row in crate::db::query_as::<ScpiPosition>(
-                crate::db::sql!("SELECT s.account_id, s.management_company, s.share_count, s.withdrawal_price_eur, \
+                crate::db::sql_any_member!("SELECT s.account_id, s.management_company, s.share_count, s.withdrawal_price_eur, \
                  s.subscription_price_eur, s.valuation_status FROM scpi_position s \
                  JOIN account a ON a.id = s.account_id AND a.member_id = s.member_id WHERE s.account_id IN (SELECT value FROM json_each(?1))"),
             ).bind(&paper).fetch_all(&mut *conn).await? {

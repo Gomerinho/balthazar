@@ -161,7 +161,7 @@ pub async fn find_all(
         return Ok(axum::Json(Vec::new()));
     }
     let category_ids: Vec<i64> = rows.iter().map(|r| r.category_id).collect();
-    let categories = repo::categories_by_ids(&state.db, &category_ids).await?;
+    let categories = repo::categories_by_ids(&state.db, auth.member_id, &category_ids).await?;
     let child_rows: Vec<(i64, i64)> = crate::db::query_as(crate::db::sql!(
         "SELECT parent_id, id FROM category WHERE member_id = ?1 AND parent_id IN (SELECT value FROM json_each(?2))"
     ))
@@ -346,7 +346,7 @@ pub async fn update(
     let budget = get_or_throw(&state, id, member_id).await?;
     let requested = req.category_id.unwrap_or_default();
     let category = if budget.category_id == requested {
-        repo::categories_by_ids(&state.db, &[budget.category_id])
+        repo::categories_by_ids(&state.db, member_id, &[budget.category_id])
             .await?
             .remove(&budget.category_id)
             .ok_or_else(category_not_found)?

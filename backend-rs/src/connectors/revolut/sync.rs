@@ -1217,19 +1217,20 @@ pub async fn reconcile_remote_profiles(state: &AppState) -> Option<u64> {
     if !remote_browser_available(state) {
         return None;
     }
-    let members: Vec<i64> =
-        match crate::db::query_scalar(crate::db::sql!("SELECT member_id FROM revolut_session"))
-            .fetch_all(&state.db)
-            .await
-        {
-            Ok(members) => members,
-            Err(error) => {
-                tracing::warn!(
-                    "Revolut remote profile reconcile skipped, sessions not listed: {error}"
-                );
-                return None;
-            }
-        };
+    let members: Vec<i64> = match crate::db::query_scalar(crate::db::sql_any_member!(
+        "SELECT member_id FROM revolut_session"
+    ))
+    .fetch_all(&state.db)
+    .await
+    {
+        Ok(members) => members,
+        Err(error) => {
+            tracing::warn!(
+                "Revolut remote profile reconcile skipped, sessions not listed: {error}"
+            );
+            return None;
+        }
+    };
     let keep: Vec<String> = members.into_iter().map(profile_key).collect();
     let http = SidecarHttp::new(state, SERVICE, PROVIDER);
     let body = json!({ "keep": keep });

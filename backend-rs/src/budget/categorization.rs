@@ -95,7 +95,7 @@ async fn search(
     let account_id = params.optional::<i64>("accountId")?;
     let category_id = params.optional::<i64>("categoryId")?;
     let rows = repo::search(&state.db, auth.member_id, from, to, account_id, category_id).await?;
-    let refs = Refs::load(&state.db, &rows).await?;
+    let refs = Refs::load(&state.db, auth.member_id, &rows).await?;
     let ids: Vec<i64> = rows.iter().map(|t| t.id).collect();
     let mut links = peer_loan_links(&state, &ids).await?;
     Ok(axum::Json(
@@ -114,7 +114,7 @@ pub async fn uncategorized(
     auth: Auth,
 ) -> AppResult<axum::Json<Vec<TransactionResponse>>> {
     let rows = repo::uncategorized(&state.db, auth.member_id).await?;
-    let refs = Refs::load(&state.db, &rows).await?;
+    let refs = Refs::load(&state.db, auth.member_id, &rows).await?;
     Ok(axum::Json(
         rows.iter().filter_map(|tx| refs.response(tx)).collect(),
     ))

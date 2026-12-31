@@ -307,7 +307,8 @@ async fn save_real_estate(
          garage_count = EXCLUDED.garage_count, parking_count = EXCLUDED.parking_count, \
          has_garden = EXCLUDED.has_garden, has_terrace = EXCLUDED.has_terrace, \
          has_balcony = EXCLUDED.has_balcony, energy_class = EXCLUDED.energy_class, \
-         valuation_mode = EXCLUDED.valuation_mode, rental_income = EXCLUDED.rental_income, updated_at = EXCLUDED.updated_at"),
+         valuation_mode = EXCLUDED.valuation_mode, rental_income = EXCLUDED.rental_income, updated_at = EXCLUDED.updated_at \
+         WHERE real_estate_metadata.member_id = EXCLUDED.member_id"),
     )
     .bind(m.account_id)
     .bind(m.member_id)
@@ -429,7 +430,8 @@ pub async fn update_debt(
          linked_account_id = EXCLUDED.linked_account_id, borrowed_amount = EXCLUDED.borrowed_amount, \
          interest_rate = EXCLUDED.interest_rate, monthly_payment = EXCLUDED.monthly_payment, \
          lender_name = EXCLUDED.lender_name, start_date = EXCLUDED.start_date, end_date = EXCLUDED.end_date, \
-         insurance_monthly = EXCLUDED.insurance_monthly, file_fees = EXCLUDED.file_fees, updated_at = EXCLUDED.updated_at"),
+         insurance_monthly = EXCLUDED.insurance_monthly, file_fees = EXCLUDED.file_fees, updated_at = EXCLUDED.updated_at \
+         WHERE debt.member_id = EXCLUDED.member_id"),
     )
     .bind(debt.account_id)
     .bind(debt.member_id)
@@ -826,7 +828,8 @@ async fn save_scpi(db: impl DbExec<'_>, p: &ScpiPosition, at: DateTime<Utc>) -> 
          corum_fund_code = EXCLUDED.corum_fund_code, sofidy_fund_code = EXCLUDED.sofidy_fund_code, \
          louve_fund_code = EXCLUDED.louve_fund_code, \
          annual_distribution_per_share_eur = EXCLUDED.annual_distribution_per_share_eur, \
-         distribution_frequency = EXCLUDED.distribution_frequency, updated_at = EXCLUDED.updated_at"),
+         distribution_frequency = EXCLUDED.distribution_frequency, updated_at = EXCLUDED.updated_at \
+         WHERE scpi_position.member_id = EXCLUDED.member_id"),
     )
     .bind(p.account_id)
     .bind(p.member_id)

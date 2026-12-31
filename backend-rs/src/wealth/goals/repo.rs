@@ -64,7 +64,7 @@ pub fn goal_not_found() -> AppError {
 }
 
 async fn hydrate(conn: &mut DbHandle<'_>, row: GoalRow) -> crate::db::Result<Goal> {
-    let accounts = accounts_of(&mut *conn, row.id).await?;
+    let accounts = accounts_of(&mut *conn, row.id, row.member_id).await?;
     let allocations = crate::db::query_as::<Allocation>(crate::db::sql!(
         "SELECT ticker, monthly_amount FROM goal_allocation WHERE goal_id = ?1 ORDER BY id"
     ))
@@ -89,12 +89,17 @@ async fn hydrate(conn: &mut DbHandle<'_>, row: GoalRow) -> crate::db::Result<Goa
     })
 }
 
-async fn accounts_of(conn: &mut DbHandle<'_>, goal_id: i64) -> crate::db::Result<Vec<Account>> {
+async fn accounts_of(
+    conn: &mut DbHandle<'_>,
+    goal_id: i64,
+    member_id: i64,
+) -> crate::db::Result<Vec<Account>> {
     crate::db::query_as::<Account>(&format!(
         "SELECT {ACCOUNT_COLUMNS} FROM account a JOIN goal_account ga ON ga.account_id = a.id \
-         WHERE ga.goal_id = ?1 AND a.deleted_at IS NULL ORDER BY a.created_at, a.id"
+         WHERE ga.goal_id = ?1 AND a.member_id = ?2 AND a.deleted_at IS NULL ORDER BY a.created_at, a.id"
     ))
     .bind(goal_id)
+    .bind(member_id)
     .fetch_all(conn)
     .await
 }
@@ -120,6 +125,7 @@ pub async fn find(
 
 async fn hydrate_all(
     conn: &mut DbHandle<'_>,
+    member_id: i64,
     rows: Vec<GoalRow>,
     load_allocations: bool,
 ) -> crate::db::Result<Vec<Goal>> {
@@ -149,7 +155,7 @@ async fn hydrate_all(
     let accounts_by_id: HashMap<i64, Account> = if unique_account_ids.is_empty() {
         HashMap::new()
     } else {
-        accounts::find_by_ids(&mut *conn, &unique_account_ids)
+        accounts::find_by_ids_and_member(&mut *conn, &unique_account_ids, member_id)
             .await?
             .into_iter()
             .map(|a| (a.id, a))
@@ -214,7 +220,7 @@ pub async fn find_all(conn: &mut DbHandle<'_>, member_id: i64) -> crate::db::Res
     .bind(member_id)
     .fetch_all(&mut *conn)
     .await?;
-    hydrate_all(conn, rows, true).await
+    hydrate_all(conn, member_id, rows, true).await
 }
 
 /// Savings-target goals for a member (excludes `RECURRING_INVESTMENT`), oldest first, batched.
@@ -230,7 +236,7 @@ pub async fn find_all_savings(
     .bind(member_id)
     .fetch_all(&mut *conn)
     .await?;
-    hydrate_all(conn, rows, false).await
+    hydrate_all(conn, member_id, rows, false).await
 }
 
 /// Inserts the goal row and returns its id and creation instant.
@@ -448,7 +454,8 @@ pub async fn set_month_amount(
         .bind(goal_id)
         .bind(year_month)
         .bind(amount),
-        MonthTable::Manual => crate::db::query(crate::db::sql!(
+        // `change_month` loaded the goal of its member. The row keeps the member who first entered it.
+        MonthTable::Manual => crate::db::query(crate::db::sql_any_member!(
             "INSERT INTO goal_manual_contribution (goal_id, year_month, amount, member_id) \
              VALUES (?1, ?2, ?3, ?4) \
              ON CONFLICT (goal_id, year_month) DO UPDATE SET amount = EXCLUDED.amount"

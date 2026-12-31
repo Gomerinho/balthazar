@@ -80,6 +80,7 @@ pub async fn find_by_id<'e>(
     id: i64,
 ) -> Result<Option<AppUser>, crate::db::Error> {
     let sql = format!("{SELECT} WHERE u.id = ?1");
+    // allowed(any-member): the id comes from a token this server signed, or a session, key or user it stored
     Ok(crate::db::query_as::<Row>(&sql)
         .bind(id)
         .fetch_optional(db)
@@ -92,6 +93,7 @@ pub async fn find_by_username<'e>(
     username: &str,
 ) -> Result<Option<AppUser>, crate::db::Error> {
     let sql = format!("{SELECT} WHERE u.username = ?1");
+    // allowed(any-member): this is the sign-in: nobody is known yet
     Ok(crate::db::query_as::<Row>(&sql)
         .bind(username)
         .fetch_optional(db)
@@ -104,6 +106,7 @@ pub async fn find_by_activation_token<'e>(
     token: &str,
 ) -> Result<Option<AppUser>, crate::db::Error> {
     let sql = format!("{SELECT} WHERE u.activation_token = ?1");
+    // allowed(any-member): the secret token of the invitation says which user it is
     Ok(crate::db::query_as::<Row>(&sql)
         .bind(token)
         .fetch_optional(db)
