@@ -139,25 +139,34 @@ pub async fn security_headers(
     response
 }
 
+/// What a screen's answer holds, each case saying more than the one before.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Answer {
+    Live,
+    /// A price from before: the screen says so.
+    Earlier,
+    /// A price a background fetch is about to replace: the screen is worth reading again.
+    Refreshing,
+}
+
 tokio::task_local! {
-    /// Set while a screen's request is answered, and raised once the answer holds a value that a
-    /// background fetch is about to replace.
-    static OUTDATED: Cell<bool>;
+    /// Set while a screen's request is answered.
+    static ANSWER: Cell<Answer>;
 }
 
 /// Whether a screen waits for this answer: it can then be given an earlier price, and be told so.
 pub fn in_screen_request() -> bool {
-    OUTDATED.try_with(|_| ()).is_ok()
+    ANSWER.try_with(|_| ()).is_ok()
 }
 
-/// Says the screen's answer being built is worth reading again once the background fetches end.
-pub fn mark_outdated() {
-    let _ = OUTDATED.try_with(|outdated| outdated.set(true));
+pub fn mark_answer(holds: Answer) {
+    let _ = ANSWER.try_with(|answer| answer.set(answer.get().max(holds)));
 }
 
 /// Answers a GET under /api as a screen's: known prices at once, the live ones fetched behind. An
-/// answer holding a value being fetched is marked with the count of fetches that had brought one
-/// when the request came in, so the SPA reads it again once that count has moved.
+/// answer holding an earlier price says so. One being fetched also carries the count of fetches
+/// that had brought a value when the request came in, so the SPA reads it again once that count
+/// has moved.
 pub async fn mark_price_refresh(
     State(state): State<AppState>,
     request: Request,
@@ -167,16 +176,18 @@ pub async fn mark_price_refresh(
         return next.run(request).await;
     }
     let (_, landed) = state.market.prices().refresh_progress();
-    let (mut response, outdated) = OUTDATED
-        .scope(Cell::new(false), async {
+    let (mut response, holds) = ANSWER
+        .scope(Cell::new(Answer::Live), async {
             let response = next.run(request).await;
-            (response, OUTDATED.with(Cell::get))
+            (response, ANSWER.with(Cell::get))
         })
         .await;
-    if outdated {
-        response
-            .headers_mut()
-            .insert("x-prices-refreshing", HeaderValue::from(landed));
+    let headers = response.headers_mut();
+    if holds >= Answer::Earlier {
+        headers.insert("x-prices-earlier", HeaderValue::from_static("1"));
+    }
+    if holds == Answer::Refreshing {
+        headers.insert("x-prices-refreshing", HeaderValue::from(landed));
     }
     response
 }

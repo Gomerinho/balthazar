@@ -7,24 +7,20 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use chrono::{DateTime, Days, NaiveDate, TimeDelta, Utc};
+use chrono::{DateTime, Days, NaiveDate, Utc};
 use futures::stream::{self, StreamExt};
 use rust_decimal::Decimal;
 use tokio::task::JoinSet;
 
 use super::{ISIN_LOOKUPS_IN_FLIGHT, PriceService};
-use crate::http::{in_screen_request, mark_outdated};
+use crate::http::{Answer, in_screen_request, mark_answer};
 use crate::ledger::prices::{self, MAX_FALLBACK_AGE_DAYS, PriceRead, Quote};
 use crate::ledger::sync_values::java_is_blank;
-
-/// An exchange rate carries no mark on screen, so an earlier one stands in for a day at most.
-const MAX_EARLIER_RATE_AGE: TimeDelta = TimeDelta::hours(24);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 enum Kind {
     Ticker,
     Isin,
-    Currency,
 }
 
 /// The background fetches in progress. A key is in `pending` while a task fetches it, so a
@@ -81,7 +77,7 @@ impl PriceService {
             }
         }
         if awaited {
-            mark_outdated();
+            mark_answer(Answer::Refreshing);
         }
         if keys.is_empty() {
             return;
@@ -105,13 +101,6 @@ impl PriceService {
                     .await
                     .iter()
                     .any(Option::is_some),
-                Kind::Currency => {
-                    let mut landed = false;
-                    for currency in &pending.keys {
-                        landed |= service.yahoo.fx_rate_to_eur(Some(currency)).await.is_some();
-                    }
-                    landed
-                }
             };
             // Counted while the keys are still pending: nobody sees them over but not counted.
             if landed {
@@ -150,6 +139,13 @@ impl ScreenPrices {
     fn within_window(&self, at: DateTime<Utc>, today: NaiveDate) -> Option<NaiveDate> {
         let day = at.with_timezone(&self.0.clock.zone()).date_naive();
         (day + Days::new(MAX_FALLBACK_AGE_DAYS) >= today).then_some(day)
+    }
+
+    /// The screen says so under its total, whether or not a fetch is about to replace the price.
+    fn note_earlier(quotes: &HashMap<String, Quote>) {
+        if quotes.values().any(|quote| !quote.live) {
+            mark_answer(Answer::Earlier);
+        }
     }
 
     /// The newer of what memory and price_snapshot hold, memory on the same day.
@@ -241,6 +237,7 @@ impl PriceRead for ScreenPrices {
         if !unknown.is_empty() {
             resolved.extend(service.quotes(&unknown, crypto_only, today).await);
         }
+        Self::note_earlier(&resolved);
         resolved
     }
 
@@ -303,28 +300,13 @@ impl PriceRead for ScreenPrices {
         if !unknown.is_empty() {
             resolved.extend(service.isin_quotes(&unknown, today).await);
         }
+        Self::note_earlier(&resolved);
         resolved
     }
 
-    /// No rate is recorded anywhere, so the only earlier one is the one this process was given;
-    /// without it the rate is waited for, as an amount would otherwise stand unconverted.
+    /// Waited for as everywhere else: an amount converted at an earlier rate would say nothing
+    /// of it.
     async fn fx_rate_eur(&self, currency: &str) -> Option<Decimal> {
-        let service = &self.0;
-        if !in_screen_request() {
-            return service.fx_rate_eur(currency).await;
-        }
-        let known = service.yahoo.known_fx_rate_to_eur(currency);
-        if let Some(Some(rate)) = known.fresh {
-            return Some(rate);
-        }
-        match known.last_hit {
-            Some((rate, at)) if service.clock.now() - at <= MAX_EARLIER_RATE_AGE => {
-                let due = known.fresh.is_none();
-                service
-                    .refresh_behind(Kind::Currency, BTreeMap::from([(currency.to_owned(), due)]));
-                Some(rate)
-            }
-            _ => service.fx_rate_eur(currency).await,
-        }
+        self.0.fx_rate_eur(currency).await
     }
 }

@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Tooltip } from '@astryxdesign/core/Tooltip'
+import { useEarlierPrices } from '@/lib/query-client'
 import { formatDate, formatSince } from '@/lib/utils'
 
 interface PriceFreshnessDotProps {
@@ -100,4 +101,16 @@ export function PriceFreshnessDot({ priceUpdatedAt, staleAsOf = null }: PriceFre
   if (!priceUpdatedAt) return null
 
   return <LiveFreshnessDot priceUpdatedAt={priceUpdatedAt} />
+}
+
+/** Beside a total's name: the figure holds a price from before, and nothing when it does not. */
+export function EarlierPrices({ path }: { path: string }) {
+  const { t } = useTranslation()
+  if (!useEarlierPrices(path)) return null
+  return (
+    <span className="flex items-center gap-1 text-xs whitespace-nowrap text-muted-foreground">
+      <span aria-hidden className="size-1.5 rounded-full bg-[var(--color-icon-secondary)]" />
+      {t('accounts.earlierPrices')}
+    </span>
+  )
 }

@@ -188,7 +188,7 @@ pub async fn find_by_id(
     let mut conn = state.db.pool_handle();
     let goal = get_or_throw(&mut conn, id, auth.member_id).await?;
     Ok(axum::Json(
-        progress::to_response(Ctx::screen(&state), &mut conn, &goal).await?,
+        progress::to_response(&state, &mut conn, &goal).await?,
     ))
 }
 
@@ -219,7 +219,7 @@ pub async fn create(
     goal.id = repo::insert(&mut tx.as_handle(), &goal, now).await?;
     tx.commit().await?;
     let mut conn = state.db.pool_handle();
-    let response = progress::to_response(Ctx::of(&state), &mut conn, &goal).await?;
+    let response = progress::to_response(&state, &mut conn, &goal).await?;
     Ok((StatusCode::CREATED, axum::Json(response)))
 }
 
@@ -236,7 +236,7 @@ pub async fn update(
     tx.commit().await?;
     let mut conn = state.db.pool_handle();
     Ok(axum::Json(
-        progress::to_response(Ctx::of(&state), &mut conn, &goal).await?,
+        progress::to_response(&state, &mut conn, &goal).await?,
     ))
 }
 
@@ -321,7 +321,7 @@ async fn extend_by(
     let start = effective_start_month(&Ctx::of(state), &goal).plus_months(-months);
     repo::set_history_start(&mut conn, id, &start.to_string(), state.clock.now()).await?;
     goal.history_start_month = Some(start.to_string());
-    progress::to_response(Ctx::of(state), &mut conn, &goal).await
+    progress::to_response(state, &mut conn, &goal).await
 }
 
 async fn extend_history(

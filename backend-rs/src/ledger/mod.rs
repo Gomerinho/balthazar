@@ -56,7 +56,8 @@ pub struct Ledger {
     /// providers and waited for. What gets stored is read through this one.
     pub prices: Arc<dyn PriceRead>,
     /// The screens' reader: the last known price at once, the live one fetched behind the
-    /// answer. For figures that are only shown, never stored.
+    /// answer. Only inside a screen's GET: elsewhere it reads as `prices` does. For figures that
+    /// are only shown, never stored.
     pub screen_prices: Arc<dyn PriceRead>,
     /// `wealth`'s DividendReceiptService.classifyRecent.
     pub dividends: Arc<dyn DividendClassifier>,

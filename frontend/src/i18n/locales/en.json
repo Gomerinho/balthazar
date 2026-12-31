@@ -299,6 +299,7 @@
     "assetNamePlaceholder": "Example: iShares Core MSCI World",
     "priceLive": "Live price",
     "priceStale": "Price updated {{time}}",
+    "earlierPrices": "not up to date",
     "priceAsOf": "Price from {{date}}: last recorded price",
     "manual": "Manual",
     "takeOverHint": "Tick to keep this account by hand when the bank no longer updates it. The last imported balance becomes the starting point, and the transactions entered afterwards add to it. Syncs will no longer touch this account.",

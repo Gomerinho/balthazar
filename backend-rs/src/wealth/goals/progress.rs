@@ -628,10 +628,11 @@ pub async fn to_responses_batch(
 
 /// GoalService.toProgressResponse: branches on the type, since a recurring plan has no target.
 pub async fn to_response(
-    ctx: Ctx<'_>,
+    state: &AppState,
     conn: &mut DbHandle<'_>,
     goal: &Goal,
 ) -> AppResult<GoalProgressResponse> {
+    let ctx = Ctx::screen(state);
     let mut accounts = Vec::with_capacity(goal.accounts.len());
     for account in &goal.accounts {
         accounts.push(dto::to_json(&mut *conn, ctx.prices, account, ctx.today).await?);

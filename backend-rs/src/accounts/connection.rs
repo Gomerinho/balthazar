@@ -535,7 +535,6 @@ pub async fn restore_account(
     tx.commit().await?;
     let response = super::service::viewer_response(
         &state,
-        &*state.ledger.prices,
         &mut state.db.pool_handle(),
         &account,
         auth.member_id,

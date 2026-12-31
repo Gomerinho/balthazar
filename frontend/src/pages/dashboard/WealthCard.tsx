@@ -8,6 +8,7 @@ import { Text } from '@astryxdesign/core/Text'
 import { FactRow, FactTable } from '@/components/shared/FactTable'
 import { PeriodChange } from '@/components/shared/PeriodChange'
 import { PeriodGain, PeriodGainRow } from '@/components/shared/PeriodGain'
+import { EarlierPrices } from '@/components/shared/PriceFreshnessDot'
 import { ValueChart } from '@/components/shared/ValueChart'
 import { usePeriodGain } from '@/features/dashboard/use-period-gain'
 import { useHistory } from '@/features/history/hooks'
@@ -89,6 +90,7 @@ export function WealthCard({
                 {label}
               </Text>
               <InfoTip label={t('dashboard.modeHelpLabel')} content={t('dashboard.modeHelp')} />
+              <EarlierPrices path="/dashboard" />
             </div>
             <Text type="display-1" weight="semibold" hasTabularNumbers>
               {money.amount(value)}
