@@ -16,7 +16,7 @@ use serde_json::{Value, json};
 use super::answers::{self, Position, big_decimal};
 use super::ws;
 use crate::AppState;
-use crate::connectors::sidecar::error::{JobError, JobResult};
+use crate::connectors::sidecar::{JobError, JobResult};
 use crate::connectors::sidecar::{SidecarClient, SidecarSessionState, SyncError};
 use crate::error::AppError;
 use crate::ledger::decimal::{HALF_UP, set_scale};

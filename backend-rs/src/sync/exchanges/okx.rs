@@ -15,11 +15,13 @@ use serde_json::{Map, Value};
 use sha2::Sha256;
 
 use super::model::{ExchangeCredentials, ExchangePosition, ExchangeType, Product};
-use super::port::{self, ExchangePort, FetchError};
+use super::port::{self, ExchangePort};
 use crate::AppState;
 use crate::clock::AppClock;
 use crate::config::Config;
+use crate::error::AppError;
 use crate::http::body::{ReadBodyError, read_capped_bytes};
+use crate::ledger::sync_error::{JobError, JobResult, SyncError, SyncErrorKind};
 use crate::ledger::sync_values::{java_is_blank, java_strip};
 
 const TIMEOUT: Duration = Duration::from_secs(10);
@@ -80,7 +82,7 @@ impl<'a> Okx<'a> {
         base_url: &Url,
         path: &str,
         credentials: &ExchangeCredentials,
-    ) -> Result<Vec<Value>, FetchError> {
+    ) -> JobResult<Vec<Value>> {
         let url = format!("{}{path}", base_url.as_str().trim_end_matches('/'));
         let response = self
             .http
@@ -100,14 +102,12 @@ impl<'a> Okx<'a> {
     }
 }
 
-fn host_for_region<'a>(config: &'a Config, region: Option<&str>) -> Result<&'a str, FetchError> {
+fn host_for_region<'a>(config: &'a Config, region: Option<&str>) -> JobResult<&'a str> {
     match region {
         Some("GLOBAL") => Ok(&config.okx_global_base_url),
         Some("EEA") => Ok(&config.okx_eea_base_url),
         Some("US") => Ok(&config.okx_us_base_url),
-        _ => Err(FetchError::Sync(
-            "Missing or unsupported OKX region.".into(),
-        )),
+        _ => Err(SyncError::uncoded("Missing or unsupported OKX region.").into()),
     }
 }
 
@@ -121,7 +121,7 @@ impl ExchangePort for Okx<'_> {
         REGIONS
     }
 
-    async fn test_connection(&self, credentials: &ExchangeCredentials) -> Result<bool, FetchError> {
+    async fn test_connection(&self, credentials: &ExchangeCredentials) -> JobResult<bool> {
         // Refuse unreadable or out-of-range balances before the service touches the session.
         let positions = self.fetch_positions(credentials).await?;
         port::quantities_in_range(ExchangeType::Okx, &positions)?;
@@ -131,7 +131,7 @@ impl ExchangePort for Okx<'_> {
     async fn fetch_positions(
         &self,
         credentials: &ExchangeCredentials,
-    ) -> Result<Vec<ExchangePosition>, FetchError> {
+    ) -> JobResult<Vec<ExchangePosition>> {
         let host = host_for_region(self.config, credentials.region.as_deref())?;
         let base_url = Url::parse(host)
             .map_err(|_| unexpected_client_failure(TRADING, "invalid request URL"))?;
@@ -164,7 +164,7 @@ fn signed_headers(
     clock: &AppClock,
     credentials: &ExchangeCredentials,
     path: &str,
-) -> Result<HeaderMap, FetchError> {
+) -> JobResult<HeaderMap> {
     let secret = credentials
         .api_secret
         .as_deref()
@@ -195,12 +195,16 @@ fn signed_headers(
     Ok(headers)
 }
 
-fn transport_failure(path: &str, error: &reqwest::Error) -> FetchError {
+fn transport_failure(path: &str, error: &reqwest::Error) -> JobError {
     if error.is_timeout() {
-        return FetchError::Sync(format!("OKX request for {path} timed out."));
+        return SyncError::uncoded(format!("OKX request for {path} timed out."))
+            .kind(SyncErrorKind::NETWORK)
+            .into();
     }
     if error.is_connect() || error.is_request() {
-        return FetchError::Sync(format!("Could not reach OKX for {path}."));
+        return SyncError::uncoded(format!("Could not reach OKX for {path}."))
+            .kind(SyncErrorKind::NETWORK)
+            .into();
     }
     let kind = if error.is_builder() {
         "request builder"
@@ -212,17 +216,18 @@ fn transport_failure(path: &str, error: &reqwest::Error) -> FetchError {
     unexpected_client_failure(path, kind)
 }
 
-fn unexpected_client_failure(path: &str, kind: &str) -> FetchError {
+fn unexpected_client_failure(path: &str, kind: &str) -> JobError {
     // Client error sources can contain credentials. Pass only a local category to the service.
-    FetchError::Unexpected(format!("OKX request for {path} failed with {kind}"))
+    AppError::internal(format!("OKX request for {path} failed with {kind}")).into()
 }
 
-fn parse_envelope(path: &str, status: u16, body: &[u8]) -> Result<Vec<Value>, FetchError> {
+fn parse_envelope(path: &str, status: u16, body: &[u8]) -> JobResult<Vec<Value>> {
     let body = body.strip_prefix(&[0xEF, 0xBB, 0xBF]).unwrap_or(body);
     let StrictJson(mut envelope) = serde_json::from_slice(body).map_err(|_| {
-        FetchError::Sync(format!(
+        SyncError::uncoded(format!(
             "OKX returned unreadable JSON for {path} (HTTP {status})."
         ))
+        .kind(SyncErrorKind::FormatChanged)
     })?;
     let code = envelope.get("code").and_then(Value::as_str);
     if let Some(code) = code.filter(|code| *code != "0") {
@@ -240,13 +245,10 @@ fn parse_envelope(path: &str, status: u16, body: &[u8]) -> Result<Vec<Value>, Fe
     }
 }
 
-fn api_failure(path: &str, status: u16, code: &str) -> FetchError {
+fn api_failure(path: &str, status: u16, code: &str) -> JobError {
     // The upstream message and unrecognised codes can echo credentials.
     if code == "50119" {
-        return FetchError::Coded {
-            code: "OKX_REGION_MISMATCH",
-            detail: "The OKX API key does not exist in the selected region (50119). Choose the region where the key was created.".into(),
-        };
+        return SyncError::with_code("OKX_REGION_MISMATCH", "The OKX API key does not exist in the selected region (50119). Choose the region where the key was created.").into();
     }
     let message = match code {
         "50100" => "The OKX API key is frozen (50100).",
@@ -260,16 +262,20 @@ fn api_failure(path: &str, status: u16, code: &str) -> FetchError {
             "OKX refused the request for this account (51024): check the account's status and region on OKX."
         }
         _ if status == 429 => {
-            return FetchError::Sync(format!(
-                "OKX rate-limited {path} (HTTP 429). Please try again later."
-            ));
+            &format!("OKX rate-limited {path} (HTTP 429). Please try again later.")
         }
-        _ => return FetchError::Sync(format!("OKX rejected {path} (HTTP {status}).")),
+        _ => &format!("OKX rejected {path} (HTTP {status})."),
     };
-    FetchError::Sync(message.into())
+    let kind = match code {
+        "50011" => SyncErrorKind::RateLimited,
+        // OKX names most refusals in a 200.
+        _ if status == 200 => SyncErrorKind::Refused,
+        _ => SyncErrorKind::of_status(status),
+    };
+    SyncError::uncoded(message).kind(kind).into()
 }
 
-fn trading_balances(rows: &[Value]) -> Result<Balances, FetchError> {
+fn trading_balances(rows: &[Value]) -> JobResult<Balances> {
     let [account] = rows else {
         return Err(invalid_shape(TRADING, "data"));
     };
@@ -277,14 +283,15 @@ fn trading_balances(rows: &[Value]) -> Result<Balances, FetchError> {
     let total = amount(account, "totalEq", TRADING)?;
     let balances = currency_balances(details, "eq", TRADING)?;
     if balances.is_empty() && !matches!(total, Amount::Zero) {
-        return Err(FetchError::Sync(format!(
+        return Err(SyncError::uncoded(format!(
             "OKX returned no non-zero details with non-zero totalEq for {TRADING}."
-        )));
+        ))
+        .into());
     }
     Ok(balances)
 }
 
-fn currency_balances(rows: &[Value], field: &str, path: &str) -> Result<Balances, FetchError> {
+fn currency_balances(rows: &[Value], field: &str, path: &str) -> JobResult<Balances> {
     let mut balances = Balances::new();
     for row in rows {
         let symbol = currency(row, path)?;
@@ -297,7 +304,7 @@ fn currency_balances(rows: &[Value], field: &str, path: &str) -> Result<Balances
     Ok(balances)
 }
 
-fn order_balances(rows: &[Value]) -> Result<Balances, FetchError> {
+fn order_balances(rows: &[Value]) -> JobResult<Balances> {
     let mut balances = Balances::new();
     let mut order_ids = HashSet::new();
     for row in rows {
@@ -321,15 +328,12 @@ fn order_balances(rows: &[Value]) -> Result<Balances, FetchError> {
 }
 
 impl Receipt {
-    fn check_earn(&self, lending: &Balances, staking: &Balances) -> Result<(), FetchError> {
+    fn check_earn(&self, lending: &Balances, staking: &Balances) -> JobResult<()> {
         let receipt = self.symbol;
         if lending.contains_key(receipt) || staking.contains_key(receipt) {
-            return Err(FetchError::Coded {
-                code: "OKX_STAKING_RECEIPT_IN_EARN",
-                detail: format!(
+            return Err(SyncError::with_code("OKX_STAKING_RECEIPT_IN_EARN", format!(
                     "OKX reported {receipt} in Simple Earn or On-chain Earn. Picsou cannot tell whether the dedicated staking balance already includes it. Redeem {receipt} from Earn to your funding account, then reconnect or sync again."
-                ),
-            });
+                )).into());
         }
         Ok(())
     }
@@ -339,7 +343,7 @@ impl Receipt {
         rows: &[Value],
         spot: &mut Balances,
         staking: &mut Balances,
-    ) -> Result<(), FetchError> {
+    ) -> JobResult<()> {
         let quantity = match rows {
             [] => Decimal::ZERO,
             [row] => {
@@ -352,10 +356,10 @@ impl Receipt {
         };
         // The dedicated balance already includes receipts held in trading and funding.
         if spot.remove(self.symbol).is_some_and(|spot| spot > quantity) {
-            return Err(FetchError::Sync(format!(
+            return Err(SyncError::uncoded(format!(
                 "Picsou cannot reconcile OKX {} balances. The combined trading and funding balance exceeds the dedicated staking balance.",
                 self.symbol
-            )));
+            )).into());
         }
         add_balance(staking, self.underlying.into(), quantity, self.path)
     }
@@ -387,7 +391,7 @@ fn add_balance(
     currency: String,
     quantity: Decimal,
     path: &str,
-) -> Result<(), FetchError> {
+) -> JobResult<()> {
     if !quantity.is_zero() {
         let total = balances.entry(currency).or_default();
         *total = exact_sum(*total, quantity).ok_or_else(|| invalid_shape(path, "balance total"))?;
@@ -472,28 +476,25 @@ fn text<'a>(row: &'a Value, field: &str) -> Option<&'a str> {
     row.get(field).and_then(Value::as_str)
 }
 
-fn amount(row: &Value, field: &str, path: &str) -> Result<Amount, FetchError> {
+fn amount(row: &Value, field: &str, path: &str) -> JobResult<Amount> {
     text(row, field)
         .and_then(parse_amount)
         .ok_or_else(|| invalid_shape(path, field))
 }
 
-fn balance(row: &Value, field: &str, path: &str) -> Result<Decimal, FetchError> {
+fn balance(row: &Value, field: &str, path: &str) -> JobResult<Decimal> {
     match amount(row, field, path)? {
         Amount::Zero => Ok(Decimal::ZERO),
         Amount::Positive(Some(quantity)) => Ok(quantity),
         Amount::Positive(None) => Err(invalid_shape(path, field)),
-        Amount::Negative if path == TRADING => Err(FetchError::Coded {
-            code: "OKX_NEGATIVE_BALANCE",
-            detail: format!(
+        Amount::Negative if path == TRADING => Err(SyncError::with_code("OKX_NEGATIVE_BALANCE", format!(
                 "OKX returned a negative {field} for {path}. Picsou does not support exchange liabilities. Repay the borrowed balance on OKX, then reconnect or sync again."
-            ),
-        }),
+            )).into()),
         Amount::Negative => Err(invalid_shape(path, &format!("negative {field}"))),
     }
 }
 
-fn currency(row: &Value, path: &str) -> Result<String, FetchError> {
+fn currency(row: &Value, path: &str) -> JobResult<String> {
     text(row, "ccy")
         .map(java_strip)
         .filter(|currency| !currency.is_empty())
@@ -501,15 +502,17 @@ fn currency(row: &Value, path: &str) -> Result<String, FetchError> {
         .ok_or_else(|| invalid_shape(path, "ccy"))
 }
 
-fn array<'a>(row: &'a Value, field: &str, path: &str) -> Result<&'a [Value], FetchError> {
+fn array<'a>(row: &'a Value, field: &str, path: &str) -> JobResult<&'a [Value]> {
     row.get(field)
         .and_then(Value::as_array)
         .map(Vec::as_slice)
         .ok_or_else(|| invalid_shape(path, field))
 }
 
-fn invalid_shape(path: &str, field: &str) -> FetchError {
-    FetchError::Sync(format!("OKX returned unexpected {field} for {path}."))
+fn invalid_shape(path: &str, field: &str) -> JobError {
+    SyncError::uncoded(format!("OKX returned unexpected {field} for {path}."))
+        .kind(SyncErrorKind::FormatChanged)
+        .into()
 }
 
 /// Read the full JSON tree to reject duplicate names, including in unused upstream fields.

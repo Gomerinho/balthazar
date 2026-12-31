@@ -7,7 +7,7 @@ use rust_decimal::prelude::ToPrimitive;
 use serde_json::{Map, Number, Value};
 
 use super::WiseJar;
-use super::error::WiseError;
+use crate::ledger::sync_error::{SyncError, SyncErrorKind};
 use crate::ledger::sync_values::{java_is_blank, java_trim};
 
 const UNREADABLE: &str = "Wise returned a response Picsou could not read.";
@@ -18,7 +18,7 @@ pub(super) struct Profile {
     pub business: bool,
 }
 
-pub(super) fn profiles(json: &str) -> Result<Vec<Profile>, WiseError> {
+pub(super) fn profiles(json: &str) -> Result<Vec<Profile>, SyncError> {
     Ok(array(json)?
         .iter()
         .filter_map(Value::as_object)
@@ -31,7 +31,7 @@ pub(super) fn profiles(json: &str) -> Result<Vec<Profile>, WiseError> {
 }
 
 /// Jars only. A row without an id, a currency or a readable amount is skipped.
-pub(super) fn jars(json: &str, profile: Profile) -> Result<Vec<WiseJar>, WiseError> {
+pub(super) fn jars(json: &str, profile: Profile) -> Result<Vec<WiseJar>, SyncError> {
     Ok(array(json)?
         .iter()
         .filter_map(Value::as_object)
@@ -54,13 +54,13 @@ pub(super) fn jars(json: &str, profile: Profile) -> Result<Vec<WiseJar>, WiseErr
 
 /// The first JSON value of the body, as Jackson's readTree reads it (trailing content ignored).
 /// The parser's message is never kept: it quotes the body, which is account data.
-fn array(json: &str) -> Result<Vec<Value>, WiseError> {
+fn array(json: &str) -> Result<Vec<Value>, SyncError> {
     match serde_json::Deserializer::from_str(json)
         .into_iter::<Value>()
         .next()
     {
         Some(Ok(Value::Array(items))) => Ok(items),
-        _ => Err(WiseError::sync(UNREADABLE)),
+        _ => Err(SyncError::uncoded(UNREADABLE).kind(SyncErrorKind::FormatChanged)),
     }
 }
 

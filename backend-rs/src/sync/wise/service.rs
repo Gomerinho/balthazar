@@ -4,7 +4,6 @@ use crate::db::DbHandle;
 use chrono::{DateTime, NaiveDate, Utc};
 use serde::Serialize;
 
-use super::error::{SyncFailure, WiseError};
 use super::store::{self, WiseConnection};
 use super::{
     COLOR, EXTERNAL_ID_PREFIX, MAX_NAME_LEN, PROVIDER, SOURCE, STATUS_ERROR,
@@ -19,10 +18,10 @@ use crate::ledger::members;
 use crate::ledger::model::AccountType;
 use crate::ledger::prices::PriceNeeds;
 use crate::ledger::sidecar::{SourceSyncResult, SyncStatus};
+use crate::ledger::sync_error::{JobError, JobResult, SyncError, SyncErrorKind};
 use crate::ledger::sync_values::{java_is_blank, java_trim};
 use crate::ledger::valuation::{self, SnapshotContext};
 
-const TOKEN_REFUSED_CODE: &str = "SESSION_EXPIRED";
 const MASK: &str = "\u{2022}\u{2022}\u{2022}\u{2022}";
 
 /// WiseConnectionStatusResponse. The token itself is never returned.
@@ -61,7 +60,7 @@ pub(super) async fn connect(
         .commit_unless_removed(tx, sign_in, SOURCE, member.id)
         .await?
     {
-        return Err(WiseError::sync(
+        return Err(SyncError::uncoded(
             "The Wise connection was removed during the sign-in. Connect again with a token.",
         )
         .into());
@@ -118,10 +117,7 @@ pub(super) async fn sync(state: &AppState, member_id: i64) -> AppResult<Vec<Acco
     let connection = store::find_by_member(&state.db, member_id)
         .await?
         .ok_or_else(|| {
-            AppError::from(SyncFailure {
-                message: "No Wise connection. Connect with an API token first.".into(),
-                code: None,
-            })
+            SyncError::uncoded("No Wise connection. Connect with an API token first.")
         })?;
     Ok(sync_with_connection(state, &connection, member_id).await?)
 }
@@ -143,9 +139,9 @@ pub(super) async fn resync_reporting(state: &AppState, member_id: i64) -> Source
         Err(failure) => {
             tracing::warn!(
                 "Wise scheduled sync failed for member {member_id} (code={})",
-                failure.code.unwrap_or("null")
+                failure.code().unwrap_or("null")
             );
-            SourceSyncResult::from_sync_exception(SOURCE, failure.code, Some(&failure.message))
+            SourceSyncResult::from_sync_exception(SOURCE, failure.code(), Some(&failure.message))
         }
     }
 }
@@ -164,14 +160,12 @@ async fn sync_with_connection(
     state: &AppState,
     connection: &WiseConnection,
     member_id: i64,
-) -> Result<Vec<AccountResponse>, SyncFailure> {
+) -> Result<Vec<AccountResponse>, SyncError> {
     match try_sync(state, connection, member_id).await {
         Ok(responses) => Ok(responses),
         Err(error) => {
-            let refused = matches!(
-                &error,
-                WiseError::Sync(SyncFailure { code: Some(code), .. }) if *code == TOKEN_REFUSED_CODE
-            );
+            let refused =
+                matches!(&error, JobError::Sync(e) if e.kind == SyncErrorKind::SessionExpired);
             tracing::error!(
                 "Wise sync failed for connection {} (token refused: {refused}): {error}",
                 connection.id
@@ -183,11 +177,10 @@ async fn sync_with_connection(
             };
             store::mark(&state.db, connection.id, status, state.clock.now()).await;
             Err(match error {
-                WiseError::Sync(failure) => failure,
-                WiseError::App(_) => SyncFailure {
-                    message: "Wise sync failed. Try again in a moment.".into(),
-                    code: None,
-                },
+                JobError::Sync(failure) => failure,
+                JobError::Db(_) | JobError::App(_) => {
+                    SyncError::uncoded("Wise sync failed. Try again in a moment.")
+                }
             })
         }
     }
@@ -197,9 +190,9 @@ async fn try_sync(
     state: &AppState,
     connection: &WiseConnection,
     member_id: i64,
-) -> Result<Vec<AccountResponse>, WiseError> {
+) -> JobResult<Vec<AccountResponse>> {
     let token = state.crypto.decrypt(&connection.api_token).map_err(|_| {
-        WiseError::sync(
+        SyncError::uncoded(
             "Could not decrypt the stored Wise token. The encryption key may have changed. Connect again with a new token.",
         )
     })?;
@@ -208,9 +201,7 @@ async fn try_sync(
     let mut tx = state.db.begin().await?;
     // The connection first, then its accounts: the order an account deletion takes them in.
     if !store::exists(&mut tx, connection.id).await? {
-        return Err(WiseError::sync(
-            "The Wise connection was removed during the sync.",
-        ));
+        return Err(SyncError::uncoded("The Wise connection was removed during the sync.").into());
     }
     let member = members::find_by_id(&mut tx, member_id)
         .await?
@@ -245,7 +236,7 @@ async fn prefetch_rates(
     Ok(())
 }
 
-async fn fetch_jars(state: &AppState, token: &str) -> Result<Vec<WiseJar>, WiseError> {
+async fn fetch_jars(state: &AppState, token: &str) -> Result<Vec<WiseJar>, SyncError> {
     client::fetch_jars(&state.sync.wise.http, state.config.sync_url("wise"), token).await
 }
 

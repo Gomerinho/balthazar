@@ -5,10 +5,10 @@ use crate::db::DbHandle;
 use chrono::{DateTime, Utc};
 use rust_decimal::Decimal;
 
-use super::error::JobResult;
 use crate::AppState;
 use crate::ledger::accounts::{self, NewAccount};
 use crate::ledger::model::{Account, AccountType, HoldingDraft};
+use crate::ledger::sync_error::JobResult;
 use crate::ledger::{holdings, snapshots};
 
 /// One provider account as the sync writes it.

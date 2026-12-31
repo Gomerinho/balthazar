@@ -10,11 +10,11 @@ use rust_decimal::Decimal;
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
 
-use super::error::SyncError;
 use super::template::error;
 use crate::ledger::decimal::{HALF_UP, divide};
 use crate::ledger::model::{HoldingDraft, normalize_isin};
 use crate::ledger::sidecar::SidecarErrorCode;
+use crate::ledger::sync_error::SyncError;
 use crate::ledger::sync_values::{clean, limit, money_close, sum_complete, weighted_average};
 
 const MAX_TICKER_LENGTH: usize = 30;

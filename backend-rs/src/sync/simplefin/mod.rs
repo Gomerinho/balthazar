@@ -39,39 +39,6 @@ pub fn register(routes: &mut Routes) {
         .delete("/api/simplefin/connection", clear_connection);
 }
 
-/// SyncException: a 422 whose message is meant for the member, with an optional stable code.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct SyncError {
-    pub message: String,
-    pub code: Option<&'static str>,
-}
-
-impl SyncError {
-    fn new(message: impl Into<String>) -> Self {
-        Self {
-            message: message.into(),
-            code: None,
-        }
-    }
-
-    fn coded(message: impl Into<String>, code: &'static str) -> Self {
-        Self {
-            message: message.into(),
-            code: Some(code),
-        }
-    }
-}
-
-impl From<SyncError> for AppError {
-    fn from(error: SyncError) -> Self {
-        tracing::warn!("Sync error: {}", error.message);
-        match error.code {
-            Some(code) => AppError::coded(StatusCode::UNPROCESSABLE_ENTITY, code, error.message),
-            None => AppError::status(StatusCode::UNPROCESSABLE_ENTITY, error.message),
-        }
-    }
-}
-
 /// The SimpleFIN plug-in state, held as state.sync.simplefin.
 pub struct Hooks {
     /// Redirects refused: the next URL would be the remote server's choice.

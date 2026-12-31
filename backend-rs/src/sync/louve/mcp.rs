@@ -5,7 +5,7 @@
 //! An answer comes as plain JSON or as a Server-Sent Events stream, split on \n only: the payload
 //! may carry characters (U+2028, U+0085...) a universal-newline split would cut through. A
 //! 502/503/504 or an unreachable host is retried once after a short pause; a 401 is
-//! Unauthorized, so the caller can refresh the access token once.
+//! the one `Refused` failure here, so the caller can refresh the access token once.
 
 use std::sync::LazyLock;
 use std::time::Duration;
@@ -13,10 +13,10 @@ use std::time::Duration;
 use regex::Regex;
 use serde_json::{Map, Value, json};
 
-use super::error::{Failure, Kind, LouveResult};
-use super::transport;
+use super::{format_changed, rate_limited, transport, unavailable};
 use crate::AppState;
 use crate::ledger::sidecar::SidecarErrorCode;
+use crate::ledger::sync_error::{SyncError, SyncErrorKind};
 
 pub const PROTOCOL_VERSION: &str = "2025-06-18";
 const RETRY_PAUSE: Duration = Duration::from_secs(2);
@@ -32,7 +32,7 @@ pub struct Session<'a> {
 }
 
 /// Opens an MCP session: initialize, then the initialized notification.
-pub async fn open<'a>(state: &'a AppState, access_token: &str) -> LouveResult<Session<'a>> {
+pub async fn open<'a>(state: &'a AppState, access_token: &str) -> Result<Session<'a>, SyncError> {
     let mut session = Session {
         state,
         access_token: access_token.to_owned(),
@@ -66,26 +66,23 @@ pub async fn open<'a>(state: &'a AppState, access_token: &str) -> LouveResult<Se
 
 impl Session<'_> {
     /// Calls a tool and returns its JSON result: structuredContent when the server sends it,
-    /// else the JSON object held by the first text content item.
+    /// else the JSON object held by the first text content item. None when the tool ran and reported
+    /// isError.
     pub async fn call_tool(
         &mut self,
         tool: &str,
         arguments: Value,
-    ) -> LouveResult<Map<String, Value>> {
+    ) -> Result<Option<Map<String, Value>>, SyncError> {
         let (id, request) =
             self.request("tools/call", &json!({"name": tool, "arguments": arguments}));
         let response = self.post(&request, true).await?;
         let result = result(&response, id)?;
         if result.get("isError").is_some_and(as_boolean) {
             tracing::warn!("Louve Invest tool reported an error (tool={tool})");
-            return Err(Failure::Sync {
-                code: SidecarErrorCode::UpstreamUnavailable,
-                message: format!("Louve Invest could not answer {tool}"),
-                kind: Kind::ToolFailed,
-            });
+            return Ok(None);
         }
         if let Some(Value::Object(structured)) = result.get("structuredContent") {
-            return Ok(structured.clone());
+            return Ok(Some(structured.clone()));
         }
         let first = result
             .get("content")
@@ -95,18 +92,18 @@ impl Session<'_> {
         let text = match (first.get("type").and_then(Value::as_str), first.get("text")) {
             (Some("text"), Some(Value::String(text))) => text.clone(),
             _ => {
-                return Err(Failure::format_changed(format!(
+                return Err(format_changed(format!(
                     "Louve Invest answered {tool} without a text result"
                 )));
             }
         };
         match serde_json::from_str::<Value>(&text) {
-            Ok(Value::Object(parsed)) => Ok(parsed),
+            Ok(Value::Object(parsed)) => Ok(Some(parsed)),
             // "[]" or a bare value would otherwise read as an empty, valid answer.
-            Ok(_) => Err(Failure::format_changed(format!(
+            Ok(_) => Err(format_changed(format!(
                 "Louve Invest answered {tool} with something else than an object"
             ))),
-            Err(_) => Err(Failure::format_changed(format!(
+            Err(_) => Err(format_changed(format!(
                 "Louve Invest answered {tool} with unreadable data"
             ))),
         }
@@ -125,7 +122,7 @@ impl Session<'_> {
         &self,
         message: &Value,
         expects_answer: bool,
-    ) -> LouveResult<transport::Response> {
+    ) -> Result<transport::Response, SyncError> {
         let authorization = format!("Bearer {}", self.access_token);
         let mut headers = vec![
             ("Authorization", authorization.as_str()),
@@ -138,7 +135,11 @@ impl Session<'_> {
         }
         let response = send_with_one_retry(self.state, &headers, message.to_string()).await?;
         if response.status == 401 {
-            return Err(Failure::unauthorized());
+            return Err(SyncError::new(
+                SidecarErrorCode::SessionExpired,
+                "The Louve Invest access was refused",
+            )
+            .kind(SyncErrorKind::Refused));
         }
         if expects_answer && response.status != 200 {
             return Err(status_error(response.status));
@@ -159,7 +160,7 @@ async fn send_with_one_retry(
     state: &AppState,
     headers: &[(&str, &str)],
     body: String,
-) -> LouveResult<transport::Response> {
+) -> Result<transport::Response, SyncError> {
     let url = endpoint(state);
     let mut attempt = 1;
     loop {
@@ -173,7 +174,7 @@ async fn send_with_one_retry(
                     response.status
                 );
             }
-            Err(_) if attempt == 2 => return Err(Failure::unavailable()),
+            Err(_) if attempt == 2 => return Err(unavailable()),
             Err(_) => {
                 tracing::info!(
                     "Louve Invest could not be reached, retrying once (type=Unreachable)"
@@ -185,18 +186,16 @@ async fn send_with_one_retry(
     }
 }
 
-fn result(response: &transport::Response, id: i64) -> LouveResult<Map<String, Value>> {
+fn result(response: &transport::Response, id: i64) -> Result<Map<String, Value>, SyncError> {
     let message = answer_to(response, id)?;
     if let Some(error) = message.get("error") {
         let code = error.get("code").map_or_default(json_text);
         tracing::warn!("Louve Invest answered a JSON-RPC error (code={code})");
-        return Err(Failure::format_changed("Louve Invest refused the request"));
+        return Err(format_changed("Louve Invest refused the request"));
     }
     match message.get("result") {
         Some(Value::Object(result)) => Ok(result.clone()),
-        _ => Err(Failure::format_changed(
-            "Louve Invest answered without a result",
-        )),
+        _ => Err(format_changed("Louve Invest answered without a result")),
     }
 }
 
@@ -221,7 +220,7 @@ fn as_boolean(value: &Value) -> bool {
 }
 
 /// The JSON-RPC message answering id, from a JSON body or an SSE stream.
-fn answer_to(response: &transport::Response, id: i64) -> LouveResult<Value> {
+fn answer_to(response: &transport::Response, id: i64) -> Result<Value, SyncError> {
     let payloads = if response
         .content_type
         .to_ascii_lowercase()
@@ -236,7 +235,7 @@ fn answer_to(response: &transport::Response, id: i64) -> LouveResult<Value> {
             continue;
         }
         let node: Value = serde_json::from_str(&payload)
-            .map_err(|_| Failure::format_changed("Louve Invest sent an unreadable message"))?;
+            .map_err(|_| format_changed("Louve Invest sent an unreadable message"))?;
         let messages = match node {
             Value::Array(items) => items,
             other => vec![other],
@@ -248,9 +247,7 @@ fn answer_to(response: &transport::Response, id: i64) -> LouveResult<Value> {
             return Ok(message);
         }
     }
-    Err(Failure::format_changed(
-        "Louve Invest did not answer the request",
-    ))
+    Err(format_changed("Louve Invest did not answer the request"))
 }
 
 /// The data of each event of an SSE body, multi-line data joined with \n. Lines are split on \n
@@ -285,17 +282,17 @@ fn sse_data(body: &str) -> Vec<String> {
     events
 }
 
-fn status_error(status: u16) -> Failure {
+fn status_error(status: u16) -> SyncError {
     tracing::warn!("Louve Invest MCP request failed (status={status})");
     match status {
         // insufficient_scope: the grant no longer covers the portfolio, only a new consent helps.
-        403 => Failure::sync(
+        403 => SyncError::new(
             SidecarErrorCode::SessionExpired,
             "Louve Invest no longer grants access to the portfolio",
         ),
-        429 => Failure::rate_limited(),
+        429 => rate_limited(),
         // 404 on a session id means Louve dropped the MCP session; the next run opens a new one.
-        404 | 500.. => Failure::unavailable(),
-        _ => Failure::format_changed("Louve Invest refused the request"),
+        404 | 500.. => unavailable(),
+        _ => format_changed("Louve Invest refused the request"),
     }
 }

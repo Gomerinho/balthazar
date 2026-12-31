@@ -11,10 +11,10 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
 use super::codes;
-use super::error::{Failure, Kind, LouveResult};
-use super::{mcp, oauth};
+use super::{format_changed, mcp, oauth};
 use crate::AppState;
 use crate::ledger::sidecar::SidecarErrorCode;
+use crate::ledger::sync_error::SyncError;
 
 /// An access token this close to its expiry is refreshed before the run, not halfway through.
 const EXPIRY_MARGIN_SECONDS: i64 = 60;
@@ -70,15 +70,15 @@ fn serialize(state: &TokenState) -> String {
     serde_json::to_string(state).expect("a token state serializes")
 }
 
-fn unusable() -> Failure {
-    Failure::sync(
+fn unusable() -> SyncError {
+    SyncError::new(
         SidecarErrorCode::InvalidSessionState,
         "The stored Louve Invest access is unusable. Please reconnect.",
     )
 }
 
 /// The stored state, or INVALID_SESSION_STATE: every field is required, the redirect URI included.
-fn parse(plain: &str) -> LouveResult<TokenState> {
+fn parse(plain: &str) -> Result<TokenState, SyncError> {
     let node: Value = serde_json::from_str(plain).map_err(|_| unusable())?;
     let Value::Object(node) = node else {
         return Err(unusable());
@@ -112,13 +112,11 @@ pub async fn exchange_code(
     redirect_uri: &str,
     code: &str,
     verifier: &str,
-) -> LouveResult<String> {
+) -> Result<String, SyncError> {
     let tokens = oauth::exchange_code(state, client_id, redirect_uri, code, verifier).await?;
     let Some(refresh_token) = tokens.refresh_token.clone() else {
         // Without one, the connection would silently die after an hour.
-        return Err(Failure::format_changed(
-            "Louve Invest granted no lasting access",
-        ));
+        return Err(format_changed("Louve Invest granted no lasting access"));
     };
     Ok(serialize(&TokenState {
         v: STATE_VERSION,
@@ -154,7 +152,7 @@ pub async fn revoke(state: &AppState, plain: &str) {
 }
 
 /// Whether the access token expires within the margin, so the run refreshes first.
-pub fn needs_refresh(state: &AppState, plain: &str) -> LouveResult<bool> {
+pub fn needs_refresh(state: &AppState, plain: &str) -> Result<bool, SyncError> {
     let expires_at =
         DateTime::<Utc>::from_timestamp(parse(plain)?.expires_at, 0).ok_or_else(unusable)?;
     Ok(expires_at <= state.clock.now() + chrono::Duration::seconds(EXPIRY_MARGIN_SECONDS))
@@ -162,27 +160,15 @@ pub fn needs_refresh(state: &AppState, plain: &str) -> LouveResult<bool> {
 
 /// Refreshes the access token and returns the new state, which the caller must persist before
 /// using it: Louve has already invalidated the old refresh token.
-pub async fn refresh(state: &AppState, plain: &str) -> LouveResult<String> {
+pub async fn refresh(state: &AppState, plain: &str) -> Result<String, SyncError> {
     let current = parse(plain)?;
-    let tokens = match oauth::refresh(state, &current.client_id, &current.refresh_token).await {
-        // The refresh request carries no redirect URI; the stored state knows which registration
-        // the refused client belongs to.
-        Err(Failure::Sync {
-            code,
-            message,
-            kind: Kind::InvalidClient { client_id, .. },
-        }) => {
-            return Err(Failure::Sync {
-                code,
-                message,
-                kind: Kind::InvalidClient {
-                    client_id,
-                    redirect_uri: Some(current.redirect_uri),
-                },
-            });
-        }
-        other => other?,
-    };
+    let tokens = oauth::refresh(
+        state,
+        &current.client_id,
+        &current.redirect_uri,
+        &current.refresh_token,
+    )
+    .await?;
     // Louve rotates: keep the old refresh token only if none came back.
     let refresh_token = tokens
         .refresh_token
@@ -198,20 +184,26 @@ pub async fn refresh(state: &AppState, plain: &str) -> LouveResult<String> {
     }))
 }
 
-/// Reads the SCPI portfolio with the state's access token. A refused token is Unauthorized: the
+/// Reads the SCPI portfolio with the state's access token. A refused token is `Refused`: the
 /// caller refreshes once and reads again.
-pub async fn read(state: &AppState, plain: &str) -> LouveResult<Snapshot> {
+pub async fn read(state: &AppState, plain: &str) -> Result<Snapshot, SyncError> {
     let access_token = parse(plain)?.access_token;
     let mut session = mcp::open(state, &access_token).await?;
     // includeExternal=false: external lines are SCPIs the member declared on Louve as held
     // elsewhere. Louve does not hold them, and the member may already sync them from that place.
     let portfolio = session
         .call_tool("get_portfolio", json!({"includeExternal": false}))
-        .await?;
+        .await?
+        .ok_or_else(|| {
+            SyncError::new(
+                SidecarErrorCode::UpstreamUnavailable,
+                "Louve Invest could not answer get_portfolio",
+            )
+        })?;
     // No "scpi" key at all is another shape, not "no SCPI": reading it as empty would report
     // every known fund as missing.
     let Some(scpi) = portfolio.get("scpi") else {
-        return Err(Failure::format_changed(
+        return Err(format_changed(
             "Louve Invest returned a portfolio without its SCPI side",
         ));
     };
@@ -231,7 +223,7 @@ pub async fn read(state: &AppState, plain: &str) -> LouveResult<Snapshot> {
         return Err(no_positions());
     };
     if lines.len() > MAX_POSITIONS {
-        return Err(Failure::sync(
+        return Err(SyncError::new(
             SidecarErrorCode::InvalidData,
             "Louve Invest returned too many positions",
         ));
@@ -239,7 +231,7 @@ pub async fn read(state: &AppState, plain: &str) -> LouveResult<Snapshot> {
     let mut positions = Vec::with_capacity(lines.len());
     for line in lines {
         let Value::Object(line) = line else {
-            return Err(Failure::format_changed(
+            return Err(format_changed(
                 "Louve Invest returned an unreadable SCPI position",
             ));
         };
@@ -256,7 +248,7 @@ pub async fn read(state: &AppState, plain: &str) -> LouveResult<Snapshot> {
                     .map(str::to_owned)
                     .ok_or_else(unreadable_ownership)
             })
-            .collect::<LouveResult<Vec<_>>>()?;
+            .collect::<Result<Vec<_>, SyncError>>()?;
         positions.push(Position {
             fund_code: text(line, "scpiUrlId"),
             label: text(line, "scpiName"),
@@ -273,15 +265,12 @@ pub async fn read(state: &AppState, plain: &str) -> LouveResult<Snapshot> {
         if funds.contains_key(code) || !codes::is_fund_code(code) {
             continue;
         }
-        match session.call_tool("get_scpi", json!({"scpi": code})).await {
-            Ok(sheet) => {
-                funds.insert(code.to_owned(), fund(code, &sheet)?);
-            }
-            Err(failure) if failure.kind() == Some(&Kind::ToolFailed) => {
-                // The portfolio line still carries its own value; the mapper decides without it.
-                tracing::warn!("Louve Invest could not serve a fund sheet (fund={code})");
-            }
-            Err(failure) => return Err(failure),
+        let sheet = session.call_tool("get_scpi", json!({"scpi": code})).await?;
+        if let Some(sheet) = sheet {
+            funds.insert(code.to_owned(), fund(code, &sheet)?);
+        } else {
+            // The portfolio line still carries its own value; the mapper decides without it.
+            tracing::warn!("Louve Invest could not serve a fund sheet (fund={code})");
         }
     }
     Ok(Snapshot {
@@ -291,22 +280,22 @@ pub async fn read(state: &AppState, plain: &str) -> LouveResult<Snapshot> {
     })
 }
 
-fn no_positions() -> Failure {
-    Failure::format_changed("Louve Invest returned a portfolio without its SCPI positions")
+fn no_positions() -> SyncError {
+    format_changed("Louve Invest returned a portfolio without its SCPI positions")
 }
 
-fn unreadable_ownership() -> Failure {
-    Failure::format_changed("Louve Invest returned an unreadable ownership")
+fn unreadable_ownership() -> SyncError {
+    format_changed("Louve Invest returned an unreadable ownership")
 }
 
-fn fund(code: &str, sheet: &Map<String, Value>) -> LouveResult<Fund> {
+fn fund(code: &str, sheet: &Map<String, Value>) -> Result<Fund, SyncError> {
     let Some(url_id) = text(sheet, "urlId") else {
-        return Err(Failure::format_changed(
+        return Err(format_changed(
             "Louve Invest returned a fund sheet without its identifier",
         ));
     };
     if url_id != code {
-        return Err(Failure::sync(
+        return Err(SyncError::new(
             SidecarErrorCode::InvalidData,
             "Louve Invest answered another fund than the one asked for",
         ));

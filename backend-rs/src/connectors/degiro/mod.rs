@@ -1,6 +1,6 @@
 //! DegiroController and DegiroSyncService: login with an optional TOTP code, then a
-//! synchronous portfolio import. The DEGIRO sidecar does not speak the detail-code contract, so
-//! every failure is a SyncException with a fixed message and no code.
+//! synchronous portfolio import. The DEGIRO sidecar answers mostly free text, so the status says which
+//! code a failure carries; the message is fixed per call.
 
 use std::collections::hash_map::Entry;
 use std::collections::{BTreeSet, HashMap};
@@ -21,7 +21,7 @@ use serde_json::{Value, json};
 use super::sidecar::client::{CallError, decode_failure};
 use super::sidecar::removals::SignIn;
 use super::sidecar::web::consume;
-use super::sidecar::{SidecarHttp, SyncError};
+use super::sidecar::{JobError, JobResult, SidecarHttp, SyncError, SyncErrorKind};
 use crate::AppState;
 use crate::accounts::dto;
 use crate::auth::Auth;
@@ -36,7 +36,7 @@ use crate::ledger::decimal::HALF_UP;
 use crate::ledger::holding_dedup::{HoldingAgg, vwap_merge};
 use crate::ledger::model::{Account, AccountType, HoldingDraft, normalize_isin};
 use crate::ledger::prices::PriceNeeds;
-use crate::ledger::sidecar::{SidecarBank, SourceSyncResult, SyncStatus};
+use crate::ledger::sidecar::{SidecarBank, SidecarErrorCode, SourceSyncResult, SyncStatus};
 use crate::ledger::sync_values::clean;
 use crate::ledger::valuation::{self, SnapshotContext};
 use crate::ledger::{holdings, members};
@@ -50,6 +50,8 @@ const NO_RESPONSE: &str = "No response from the DEGIRO service. Please try again
 const UNREADABLE: &str =
     "DEGIRO answered in a format that could not be read. Please try again later.";
 const EXPIRED: &str = "Your DEGIRO session has expired. Please reconnect from the DEGIRO page.";
+/// DEGIRO itself answered 429. The screen says it in the member's language, from the code.
+const UPSTREAM_LIMITED: &str = "DEGIRO is limiting requests right now. Try again in a few minutes.";
 const RATE_LIMITED: &str = "Too many DEGIRO authentication attempts. Please wait before retrying.";
 
 static SIX_DIGITS: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^\d{6}$").expect("regex"));
@@ -173,49 +175,66 @@ fn sidecar(state: &AppState) -> SidecarHttp {
     SidecarHttp::new(state, "degiro-auth", "DEGIRO")
 }
 
-/// The failure a DEGIRO call ends with: `rejected` for an error status, unless `on_401` says
-/// what a 401 means.
-enum Failure {
-    Sync(SyncError),
-    SessionExpired,
+/// The one session failure of a portfolio read: the caller asks for a new login.
+fn expired() -> SyncError {
+    SyncError::new(SidecarErrorCode::SessionExpired, EXPIRED)
 }
 
-impl From<Failure> for AppError {
-    fn from(failure: Failure) -> Self {
-        match failure {
-            Failure::Sync(e) => e.into(),
-            Failure::SessionExpired => SyncError::uncoded(EXPIRED).into(),
-        }
-    }
-}
-
+/// `rejected` is what the member reads for a refusal, `on_401` what a 401 means here. An outage or a
+/// changed format at sign-in says so, and never blames the credentials or the code.
 async fn call(
     state: &AppState,
     path: &str,
     body: &Value,
     rejected: &str,
-    expires_on_401: bool,
-) -> Result<Value, Failure> {
-    let response = match sidecar(state)
+    on_401: SidecarErrorCode,
+) -> Result<Value, SyncError> {
+    let no_response = || {
+        SyncError::new(SidecarErrorCode::UpstreamUnavailable, NO_RESPONSE)
+            .kind(SyncErrorKind::NETWORK)
+    };
+    let (unavailable, unreadable) = match on_401 {
+        SidecarErrorCode::SessionExpired => (rejected, rejected),
+        _ => (NO_RESPONSE, UNREADABLE),
+    };
+    let response = sidecar(state)
         .send(Method::POST, path, Some(body), SIDECAR_TIMEOUT)
         .await
-    {
-        Ok(response) => response,
-        Err(CallError::Unauthorized(e)) => return Err(Failure::Sync(e)),
-        Err(_) => return Err(Failure::Sync(SyncError::uncoded(NO_RESPONSE))),
-    };
+        .map_err(|e| match e {
+            CallError::Unauthorized(e) => e,
+            _ => no_response(),
+        })?;
     if !response.is_success() {
-        if expires_on_401 && response.status == StatusCode::UNAUTHORIZED {
-            return Err(Failure::SessionExpired);
+        let status = response.status;
+        if status == StatusCode::UNAUTHORIZED && on_401 == SidecarErrorCode::SessionExpired {
+            return Err(expired());
         }
-        tracing::error!("degiro-auth {path} failed ({})", response.status.as_u16());
-        return Err(Failure::Sync(SyncError::uncoded(rejected)));
+        tracing::error!("degiro-auth {path} failed ({})", status.as_u16());
+        let detail = response.json::<Value>().unwrap_or_default();
+        return Err(match status {
+            StatusCode::TOO_MANY_REQUESTS => {
+                SyncError::new(SidecarErrorCode::RateLimited, UPSTREAM_LIMITED)
+            }
+            StatusCode::UNAUTHORIZED => SyncError::new(on_401, rejected),
+            StatusCode::NOT_FOUND if on_401 == SidecarErrorCode::InvalidOtp => {
+                SyncError::new(SidecarErrorCode::AuthAttemptExpired, rejected)
+            }
+            _ if detail["detail"] == SidecarErrorCode::UpstreamFormatChanged.as_str() => {
+                incomplete(unreadable)
+            }
+            _ => SyncError::new(SidecarErrorCode::UpstreamUnavailable, unavailable)
+                .kind(SyncErrorKind::of_status(status.as_u16())),
+        });
     }
     match response.json::<Value>() {
         Ok(value) if !value.is_null() => Ok(value),
-        Ok(_) => Err(Failure::Sync(SyncError::uncoded(NO_RESPONSE))),
-        Err(_) => Err(Failure::Sync(SyncError::uncoded(rejected))),
+        Ok(_) => Err(no_response()),
+        Err(_) => Err(incomplete(unreadable)),
     }
+}
+
+fn incomplete(message: &str) -> SyncError {
+    SyncError::new(SidecarErrorCode::UpstreamFormatChanged, message)
 }
 
 fn text(value: &Value, key: &str) -> Option<String> {
@@ -239,19 +258,18 @@ async fn initiate(
         "/initiate",
         &json!({ "username": req.username, "password": req.password }),
         "DEGIRO authentication failed. Please check your credentials and try again.",
-        false,
+        SidecarErrorCode::InvalidCredentials,
     )
     .await?;
-    let process_id = text(&response, "processId").ok_or_else(|| {
-        SyncError::uncoded("DEGIRO did not return a valid session. Please try again.")
-    })?;
+    let process_id = text(&response, "processId")
+        .ok_or_else(|| incomplete("DEGIRO did not return a valid session. Please try again."))?;
     if !response
         .get("totpRequired")
         .and_then(Value::as_bool)
         .unwrap_or(false)
     {
         let blob = text(&response, "sessionBlob").ok_or_else(|| {
-            SyncError::uncoded("DEGIRO authentication did not complete. Please try again.")
+            incomplete("DEGIRO authentication did not complete. Please try again.")
         })?;
         store_session_and_sync(&state, &blob, auth.member_id, sign_in).await?;
         return Ok(AxumJson(AuthInitResponse {
@@ -282,12 +300,11 @@ async fn complete(
         "/complete",
         &json!({ "processId": req.process_id, "code": req.code }),
         "The verification code is invalid or has expired. Please request a new one.",
-        false,
+        SidecarErrorCode::InvalidOtp,
     )
     .await?;
-    let blob = text(&response, "sessionBlob").ok_or_else(|| {
-        SyncError::uncoded("DEGIRO verification did not complete. Please try again.")
-    })?;
+    let blob = text(&response, "sessionBlob")
+        .ok_or_else(|| incomplete("DEGIRO verification did not complete. Please try again."))?;
     Ok(AxumJson(
         store_session_and_sync(&state, &blob, auth.member_id, sign_in).await?,
     ))
@@ -389,9 +406,9 @@ async fn store_session_and_sync(
                     // Keep the session (the login worked), record why no account appeared (a
                     // missing FX rate, an unidentified position currency) and answer with that
                     // error, so the panel shows it instead of a silent "connected".
-                    if let AppError::Status { detail, .. } = &error {
+                    if let JobError::Sync(failure) = &error {
                         tracing::warn!(
-                            "DEGIRO initial sync after auth failed for member {member_id}: {detail}"
+                            "DEGIRO initial sync after auth failed for member {member_id}: {failure}"
                         );
                         // last_error holds a code (VARCHAR(40)), not the message: the answer
                         // carries the detail.
@@ -404,12 +421,12 @@ async fn store_session_and_sync(
                         )
                         .await?;
                     }
-                    return Err(error);
+                    return Err(error.into());
                 }
             };
             commit_portfolio(state, member_id, &encrypted, &resolved).await?;
         }
-        Err(Failure::SessionExpired) => {
+        Err(e) if e.kind == SyncErrorKind::SessionExpired => {
             record_outcome(
                 &state.db,
                 member_id,
@@ -419,11 +436,8 @@ async fn store_session_and_sync(
             )
             .await?;
         }
-        Err(Failure::Sync(e)) => {
-            tracing::warn!(
-                "DEGIRO initial sync after auth failed for member {member_id}: {}",
-                e.message
-            );
+        Err(e) => {
+            tracing::warn!("DEGIRO initial sync after auth failed for member {member_id}: {e}");
         }
     }
     get_status(state, member_id).await
@@ -470,7 +484,7 @@ async fn refresh(state: &AppState, member_id: i64, stored: DegiroSession) -> App
                 None => Ok(Refresh::Superseded),
             }
         }
-        Err(Failure::SessionExpired) => {
+        Err(e) if e.kind == SyncErrorKind::SessionExpired => {
             if record_outcome(
                 &state.db,
                 member_id,
@@ -494,7 +508,7 @@ pub async fn sync(state: &AppState, member_id: i64) -> AppResult<dto::AccountRes
         SyncError::uncoded("No DEGIRO session. Please connect from the DEGIRO page.")
     })?;
     if stored.status == "REAUTH_REQUIRED" {
-        return Err(SyncError::uncoded(EXPIRED).into());
+        return Err(expired().into());
     }
     match refresh(state, member_id, stored).await? {
         Refresh::Imported(account) => {
@@ -506,7 +520,7 @@ pub async fn sync(state: &AppState, member_id: i64) -> AppResult<dto::AccountRes
             )
             .await
         }
-        Refresh::Expired => Err(Failure::SessionExpired.into()),
+        Refresh::Expired => Err(expired().into()),
         Refresh::Superseded => {
             Err(SyncError::uncoded("The DEGIRO session changed during sync.").into())
         }
@@ -610,22 +624,21 @@ fn fx_currency(currency: &str) -> (&str, bool) {
     }
 }
 
-fn missing_fx_error(currency: &str) -> AppError {
+fn missing_fx_error(currency: &str) -> SyncError {
     SyncError::uncoded(format!(
         "Could not fetch the EUR exchange rate for {currency}. Please try again later."
     ))
-    .into()
 }
 
-fn overflow_error() -> AppError {
-    SyncError::uncoded("DEGIRO portfolio amount overflows a decimal.").into()
+fn overflow_error() -> SyncError {
+    SyncError::uncoded("DEGIRO portfolio amount overflows a decimal.")
 }
 
 fn convert_to_eur(
     amount: Decimal,
     currency: &str,
     rates: &HashMap<String, Decimal>,
-) -> AppResult<Decimal> {
+) -> Result<Decimal, SyncError> {
     if amount.is_zero() {
         return Ok(Decimal::ZERO);
     }
@@ -651,13 +664,13 @@ fn convert_to_eur(
         .ok_or_else(overflow_error)
 }
 
-async fn fetch_portfolio(state: &AppState, blob: &str) -> Result<Portfolio, Failure> {
+async fn fetch_portfolio(state: &AppState, blob: &str) -> Result<Portfolio, SyncError> {
     let response = call(
         state,
         "/portfolio",
         &json!({ "sessionBlob": blob }),
         "Could not fetch your DEGIRO portfolio. Please try again later.",
-        true,
+        SidecarErrorCode::SessionExpired,
     )
     .await?;
     serde_json::from_value(response).map_err(|e| {
@@ -665,13 +678,13 @@ async fn fetch_portfolio(state: &AppState, blob: &str) -> Result<Portfolio, Fail
             "degiro-auth /portfolio cannot be read: {}",
             decode_failure(&e)
         );
-        Failure::Sync(SyncError::uncoded(UNREADABLE))
+        incomplete(UNREADABLE)
     })
 }
 
 /// DEGIRO left out the list of the cash or of the positions. That is accepted when the account has
 /// none; otherwise the import would delete them, on an answer that says nothing about them.
-async fn check_left_out(state: &AppState, data: &Portfolio, member_id: i64) -> AppResult<()> {
+async fn check_left_out(state: &AppState, data: &Portfolio, member_id: i64) -> JobResult<()> {
     if data.cash_balances.is_some() && data.positions.is_some() {
         return Ok(());
     }
@@ -694,7 +707,7 @@ async fn check_left_out(state: &AppState, data: &Portfolio, member_id: i64) -> A
         tracing::error!(
             "DEGIRO left out its cash or its positions for member {member_id}, who has some: nothing imported"
         );
-        return Err(SyncError::uncoded(UNREADABLE).into());
+        return Err(incomplete(UNREADABLE).into());
     }
     Ok(())
 }
@@ -711,7 +724,7 @@ async fn resolve_portfolio(
     state: &AppState,
     data: &Portfolio,
     member_id: i64,
-) -> AppResult<ResolvedPortfolio> {
+) -> JobResult<ResolvedPortfolio> {
     check_left_out(state, data, member_id).await?;
     let today = state.clock.today();
     let cash_balances = data.cash_balances.as_deref().unwrap_or_default();
@@ -758,7 +771,7 @@ async fn resolve_portfolio(
                 tracing::warn!(
                     "DEGIRO: missing EUR FX rate for {currency}; aborting sync for member {member_id}"
                 );
-                return Err(missing_fx_error(&currency));
+                return Err(missing_fx_error(&currency).into());
             };
             rates.insert(currency, rate);
         }

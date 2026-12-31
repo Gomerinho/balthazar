@@ -32,6 +32,7 @@ pub mod reconstruct;
 pub mod sidecar;
 pub mod sidecar_import;
 pub mod snapshots;
+pub mod sync_error;
 pub mod sync_values;
 pub mod transactions;
 pub mod transfers;

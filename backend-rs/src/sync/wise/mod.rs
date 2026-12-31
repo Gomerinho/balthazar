@@ -4,7 +4,6 @@
 
 mod client;
 mod currency;
-mod error;
 mod json;
 mod service;
 mod store;

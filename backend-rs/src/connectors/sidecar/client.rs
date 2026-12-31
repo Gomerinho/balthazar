@@ -9,10 +9,10 @@ use http::{HeaderMap, Method, StatusCode};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
-use super::error::SyncError;
 use crate::AppState;
 use crate::config::is_native_url;
 use crate::ledger::sidecar::{SidecarBank, SidecarErrorCode};
+use crate::ledger::sync_error::{SyncError, SyncErrorKind};
 use crate::native_sidecars::{NativeSidecar, transient_gateway};
 
 /// Positive evidence from the adapter. Older adapters omit this header.
@@ -291,6 +291,7 @@ impl SidecarClient {
                 self.bank.label()
             );
             SyncError::new(SidecarErrorCode::UpstreamUnavailable, message)
+                .kind(SyncErrorKind::FormatChanged)
         })
     }
 
@@ -309,6 +310,7 @@ impl SidecarClient {
                 self.bank.label()
             );
             SyncError::new(SidecarErrorCode::UpstreamUnavailable, message)
+                .kind(SyncErrorKind::FormatChanged)
         })?;
         if value.is_null() {
             return Ok(None);
@@ -329,17 +331,21 @@ impl SidecarClient {
                         self.bank.label()
                     ),
                 )
+                .kind(SyncErrorKind::NETWORK)
             }
             CallError::Unreachable => {
                 tracing::warn!("{message}: sidecar is unreachable");
-                let mut error = SyncError::new(SidecarErrorCode::UpstreamUnavailable, message);
-                // A missing in-process handler is a configuration error.
-                error.transient = !self.http.native_configured;
-                error
+                SyncError::new(SidecarErrorCode::UpstreamUnavailable, message).kind(
+                    SyncErrorKind::Network {
+                        // A missing in-process handler is a configuration error.
+                        transient: !self.http.native_configured,
+                    },
+                )
             }
             CallError::Transport(detail) => {
                 tracing::error!("{message}: {detail}");
                 SyncError::new(SidecarErrorCode::UpstreamUnavailable, message)
+                    .kind(SyncErrorKind::NETWORK)
             }
         }
     }
@@ -355,16 +361,19 @@ impl SidecarClient {
         // An unknown detail must never become retryable through the generic fallback.
         let gateway_outage = transient_gateway(response.status, &response.headers);
         if let Some(code) = self.response_code(response) {
-            let mut error = self.declared(code, message);
+            let error = self.declared(code, message);
+            if code != SidecarErrorCode::UpstreamUnavailable {
+                return error;
+            }
             // Some sidecars translate a bank's 429 or refusal to a 502 with
             // this very detail. Only the adapter saw the original response.
-            error.transient = gateway_outage
-                && code == SidecarErrorCode::UpstreamUnavailable
-                && response
-                    .headers
-                    .get(TRANSIENT_HEADER)
-                    .is_some_and(|v| v == "1");
-            return error;
+            let proven = response
+                .headers
+                .get(TRANSIENT_HEADER)
+                .is_some_and(|v| v == "1");
+            return error.kind(SyncErrorKind::Network {
+                transient: gateway_outage && proven,
+            });
         }
         if response.status == StatusCode::UNAUTHORIZED
             && let Some(code) = auth_failure
@@ -380,12 +389,15 @@ impl SidecarClient {
                 self.bank.label(),
                 response.status.as_u16()
             );
-            let mut error = self.declared(SidecarErrorCode::UpstreamUnavailable, message);
-            error.transient = gateway_outage && response.body.iter().all(u8::is_ascii_whitespace);
-            return error;
+            return self
+                .declared(SidecarErrorCode::UpstreamUnavailable, message)
+                .kind(SyncErrorKind::Network {
+                    transient: gateway_outage && response.body.iter().all(u8::is_ascii_whitespace),
+                });
         }
         tracing::error!("{message} (status {})", response.status.as_u16());
         SyncError::new(SidecarErrorCode::UpstreamUnavailable, message)
+            .kind(SyncErrorKind::of_status(response.status.as_u16()))
     }
 
     /// The code this bank declared in the body's `detail`; None when the body has none, is not

@@ -15,6 +15,7 @@ use super::upstream::{
 use crate::AppState;
 use crate::error::AppError;
 use crate::http::body::{ReadBodyError, read_capped_text};
+use crate::ledger::sync_error::{SyncError, SyncErrorKind};
 use crate::ledger::sync_values::java_is_blank;
 
 const CLERK_QUERY_PARAMS: &str = "?__clerk_api_version=2025-11-10&_clerk_js_version=5.125.4";
@@ -35,8 +36,7 @@ const REJECTED_CODES: [&str; 2] = ["form_identifier_not_found", "form_password_i
 /// How a Finary call fails, as the Java exceptions sort it.
 #[derive(Debug)]
 pub enum Failure {
-    /// SyncException: 422 with the message.
-    Sync(String),
+    Sync(SyncError),
     /// TotpRequiredException: 403 with the message.
     Totp(String),
     /// Clerk refused the email or password: 422, like any SyncException. Kept apart so the
@@ -62,10 +62,10 @@ impl From<crate::db::Error> for Failure {
 impl From<Failure> for AppError {
     fn from(failure: Failure) -> Self {
         match failure {
-            Failure::Sync(message) => AppError::status(StatusCode::UNPROCESSABLE_ENTITY, message),
-            Failure::InvalidCredentials => {
-                AppError::status(StatusCode::UNPROCESSABLE_ENTITY, INVALID_CREDENTIALS)
-            }
+            Failure::Sync(error) => error.into(),
+            Failure::InvalidCredentials => SyncError::uncoded(INVALID_CREDENTIALS)
+                .kind(SyncErrorKind::Refused)
+                .into(),
             Failure::Totp(message) => {
                 tracing::info!("TOTP required: {message}");
                 AppError::Forbidden(message)
@@ -85,20 +85,22 @@ impl From<Failure> for AppError {
 /// One step's failure before the caller names the operation: a SyncException passes through, an
 /// IOException becomes either an outage or a SyncException prefixed with the operation.
 enum Step {
-    Sync(String),
+    Sync(SyncError),
     Rejected,
-    Io(String),
+    Io(SyncErrorKind, String),
 }
 
 impl Step {
     fn into_failure(self, prefix: &str) -> Failure {
         match self {
-            Step::Sync(message) => Failure::Sync(message),
+            Step::Sync(error) => Failure::Sync(error),
             Step::Rejected => Failure::InvalidCredentials,
-            Step::Io(message) if is_network_error(&message) => {
+            Step::Io(_, message) if is_network_error(&message) => {
                 Failure::Unavailable(UNREACHABLE.to_owned())
             }
-            Step::Io(message) => Failure::Sync(format!("{prefix}{message}")),
+            Step::Io(kind, message) => {
+                Failure::Sync(SyncError::uncoded(format!("{prefix}{message}")).kind(kind))
+            }
         }
     }
 }
@@ -120,7 +122,12 @@ fn is_network_error(message: &str) -> bool {
 }
 
 fn parse<T: DeserializeOwned>(body: &str) -> Result<T, Step> {
-    serde_json::from_str(body).map_err(|_| Step::Io("unreadable response body".to_owned()))
+    serde_json::from_str(body).map_err(|_| {
+        Step::Io(
+            SyncErrorKind::FormatChanged,
+            "unreadable response body".to_owned(),
+        )
+    })
 }
 
 /// The organization and membership every portfolio path is scoped to.
@@ -199,7 +206,10 @@ impl FinaryClient {
         let Some(status) = sign_in.status else {
             tracing::warn!("Finary sign-in returned no status field in the Clerk response");
             return Err(Step::Sync(
-                "Finary sign-in failed. Please check your credentials and try again.".to_owned(),
+                SyncError::uncoded(
+                    "Finary sign-in failed. Please check your credentials and try again.",
+                )
+                .kind(SyncErrorKind::FormatChanged),
             ));
         };
         Ok((sign_in.id, status, sign_in.created_session_id))
@@ -250,9 +260,9 @@ impl FinaryClient {
                 "unreadable"
             };
             tracing::warn!("The Finary sign-in ended without a session (status: {status})");
-            return Err(Failure::Sync(
-                "Could not obtain Clerk session ID".to_owned(),
-            ));
+            return Err(Failure::Sync(SyncError::uncoded(
+                "Could not obtain Clerk session ID",
+            )));
         };
         self.clerk_post(
             &format!("/v1/client/sessions/{session_id}/touch"),
@@ -273,7 +283,10 @@ impl FinaryClient {
                 tracing::info!("Clerk authentication successful");
                 Ok(jwt)
             }
-            None => Err(Failure::Sync("Clerk did not return a JWT token".to_owned())),
+            None => Err(Failure::Sync(
+                SyncError::uncoded("Clerk did not return a JWT token")
+                    .kind(SyncErrorKind::FormatChanged),
+            )),
         }
     }
 
@@ -284,10 +297,15 @@ impl FinaryClient {
             .await
             .map_err(|s| s.into_failure("Failed to fetch organization context: "))?;
         let Some(org) = envelope.result.unwrap_or_default().into_iter().next() else {
-            return Err(Failure::Sync("No organizations found for user".to_owned()));
+            return Err(Failure::Sync(SyncError::uncoded(
+                "No organizations found for user",
+            )));
         };
-        let org = org
-            .ok_or_else(|| Failure::Sync("User membership not found in organization".to_owned()))?;
+        let org = org.ok_or_else(|| {
+            Failure::Sync(SyncError::uncoded(
+                "User membership not found in organization",
+            ))
+        })?;
         for member in org.members.into_iter().flatten().flatten() {
             if member.user.as_ref().is_some_and(|u| u.fullname.is_some()) {
                 tracing::info!(
@@ -300,9 +318,9 @@ impl FinaryClient {
                 });
             }
         }
-        Err(Failure::Sync(
-            "User membership not found in organization".to_owned(),
-        ))
+        Err(Failure::Sync(SyncError::uncoded(
+            "User membership not found in organization",
+        )))
     }
 
     pub async fn category_accounts(
@@ -389,7 +407,10 @@ impl FinaryClient {
         .await?;
         if status >= 400 {
             tracing::error!("Finary API error {status}");
-            return Err(Step::Io(format!("HTTP {status}")));
+            return Err(Step::Io(
+                SyncErrorKind::of_status(status),
+                format!("HTTP {status}"),
+            ));
         }
         parse(&body)
     }
@@ -424,10 +445,15 @@ fn clerk_outcome((status, body): (u16, String)) -> Result<String, Step> {
         log_refusal(status, &body);
     }
     if status == 401 {
-        return Err(Step::Sync(INVALID_CREDENTIALS.to_owned()));
+        return Err(Step::Sync(
+            SyncError::uncoded(INVALID_CREDENTIALS).kind(SyncErrorKind::Refused),
+        ));
     }
     if status >= 400 {
-        return Err(Step::Io(format!("HTTP {status}")));
+        return Err(Step::Io(
+            SyncErrorKind::of_status(status),
+            format!("HTTP {status}"),
+        ));
     }
     Ok(body)
 }
@@ -487,7 +513,10 @@ async fn send_with_retry(request: impl Fn() -> RequestBuilder) -> Result<(u16, S
                     match read_capped_text(response, MAX_RESPONSE_BYTES).await {
                         Ok(body) => return Ok((status, body)),
                         Err(ReadBodyError::TooLarge { .. }) => {
-                            return Err(Step::Io("unreadable response body".to_owned()));
+                            return Err(Step::Io(
+                                SyncErrorKind::FormatChanged,
+                                "unreadable response body".to_owned(),
+                            ));
                         }
                         Err(ReadBodyError::Transport(error)) => Err(describe(&error)),
                     }
@@ -509,7 +538,7 @@ async fn send_with_retry(request: impl Fn() -> RequestBuilder) -> Result<(u16, S
             tokio::time::sleep(Duration::from_secs(1 << attempt)).await;
         }
     }
-    Err(Step::Io(last))
+    Err(Step::Io(SyncErrorKind::NETWORK, last))
 }
 
 /// The IOException message Java would carry for a transport failure. A refused CONNECT through

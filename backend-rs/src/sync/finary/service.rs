@@ -19,6 +19,7 @@ use crate::AppState;
 use crate::error::{AppError, AppResult};
 use crate::ledger::accounts::{self, NewAccount};
 use crate::ledger::model::{Account, NewTransaction};
+use crate::ledger::sync_error::SyncError;
 use crate::ledger::sync_values::java_is_blank;
 use crate::ledger::valuation;
 use crate::ledger::{manual_ledger, members, purchase_history, snapshots, transactions};
@@ -44,7 +45,7 @@ const MIN_EUR_WITNESS: Decimal = Decimal::from_parts(1000, 0, 0, false, 0);
 const CENT: Decimal = Decimal::from_parts(1, 0, 0, false, 2);
 
 fn sync_error(message: impl Into<String>) -> Failure {
-    Failure::Sync(message.into())
+    Failure::Sync(SyncError::uncoded(message))
 }
 
 /// One account the preview fetched, with the category it came from.

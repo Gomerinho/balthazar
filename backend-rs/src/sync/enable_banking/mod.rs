@@ -3,7 +3,6 @@
 mod balances;
 pub mod connector;
 mod entries;
-pub mod error;
 mod handlers;
 pub mod hooks;
 pub mod requisitions;

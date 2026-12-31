@@ -226,8 +226,8 @@ pub(crate) fn format_app_error(err: AppError) -> String {
             .detail
             .or(p.title)
             .unwrap_or_else(|| "Request failed".to_owned()),
-        AppError::Internal(msg) => {
-            tracing::error!("MCP tool internal error: {msg}");
+        error @ (AppError::Db(_) | AppError::Internal(_)) => {
+            tracing::error!("MCP tool: {error}");
             "An unexpected error occurred".to_owned()
         }
     }

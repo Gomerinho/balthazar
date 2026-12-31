@@ -116,7 +116,7 @@ pub async fn find_retryable_failed_by_member<'e>(
          ORDER BY created_at DESC, id DESC"
     ))
     .bind(member_id)
-    .bind(super::error::NO_ACCOUNTS)
+    .bind(super::service::NO_ACCOUNTS)
     .bind(failed_before)
     .fetch_all(db)
     .await

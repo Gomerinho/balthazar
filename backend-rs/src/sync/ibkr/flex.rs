@@ -9,10 +9,10 @@ use chrono::{Datelike, Days, NaiveDate, Weekday};
 use rust_decimal::Decimal;
 
 use super::xml::{self, Element};
-use super::{session_expired, sync_error};
 use crate::AppState;
-use crate::error::{AppError, AppResult};
 use crate::http::body::{ReadBodyError, read_capped_text};
+use crate::ledger::sidecar::SidecarErrorCode;
+use crate::ledger::sync_error::{SyncError, SyncErrorKind};
 use crate::ledger::sync_values::{java_is_blank, java_trim};
 
 const VERSION: &str = "3";
@@ -101,7 +101,7 @@ pub async fn fetch_open_positions(
     state: &AppState,
     token: &str,
     query_id: &str,
-) -> AppResult<Vec<IbkrAccountData>> {
+) -> Result<Vec<IbkrAccountData>, SyncError> {
     let base = state.config.sync_url("ibkr-flex");
     let reference_code = send_request(state, base, token, query_id, None).await?;
     let statement = poll_statement(state, base, token, &reference_code).await?;
@@ -116,7 +116,7 @@ pub async fn fetch_trades(
     query_id: &str,
     from: NaiveDate,
     to: NaiveDate,
-) -> AppResult<IbkrTrades> {
+) -> Result<IbkrTrades, SyncError> {
     let base = state.config.sync_url("ibkr-flex");
     let mut trades = IbkrTrades::default();
     for (index, (start, end)) in windows(from, to).into_iter().enumerate() {
@@ -164,7 +164,7 @@ async fn send_request(
     token: &str,
     query_id: &str,
     range: Option<(NaiveDate, NaiveDate)>,
-) -> AppResult<String> {
+) -> Result<String, SyncError> {
     let mut url = format!(
         "{base}/SendRequest?t={}&q={}&v={VERSION}",
         url_encode(token),
@@ -205,7 +205,10 @@ async fn send_request(
         let reference_code = child_text(&root, "ReferenceCode")
             .filter(|code| !java_is_blank(code))
             .ok_or_else(|| {
-                sync_error("IBKR did not return a reference code. Check your token and query id.")
+                SyncError::uncoded(
+                    "IBKR did not return a reference code. Check your token and query id.",
+                )
+                .kind(SyncErrorKind::FormatChanged)
             })?;
         tracing::info!("IBKR Flex SendRequest OK");
         return Ok(reference_code);
@@ -225,7 +228,7 @@ async fn poll_statement(
     base: &str,
     token: &str,
     reference_code: &str,
-) -> AppResult<String> {
+) -> Result<String, SyncError> {
     let url = format!(
         "{base}/GetStatement?t={}&q={}&v={VERSION}",
         url_encode(token),
@@ -256,9 +259,10 @@ async fn poll_statement(
             ),
         ));
     }
-    Err(sync_error(format!(
+    Err(SyncError::uncoded(format!(
         "IBKR statement was still generating after {MAX_POLLS} attempts. Please try again in a minute."
-    )))
+    ))
+    .kind(SyncErrorKind::NETWORK))
 }
 
 /// IBKR signals a statement still being generated with error code 1019; the message is matched
@@ -273,7 +277,7 @@ fn is_generation_in_progress(root: &Element) -> bool {
     })
 }
 
-fn fail_from_error(root: &Element, context: &str) -> AppError {
+fn fail_from_error(root: &Element, context: &str) -> SyncError {
     let code = child_text(root, "ErrorCode");
     let message = child_text(root, "ErrorMessage");
     tracing::error!(
@@ -282,16 +286,20 @@ fn fail_from_error(root: &Element, context: &str) -> AppError {
         message.as_deref().unwrap_or("null")
     );
     let token_refused = code.as_deref().is_some_and(|c| TOKEN_REFUSED.contains(&c));
+    let kind = match code.as_deref() {
+        Some(RATE_LIMITED) => SyncErrorKind::RateLimited,
+        _ => SyncErrorKind::Refused,
+    };
     let detail = message.as_deref().unwrap_or(context);
     let suffix = code.map_or_default(|c| format!(" (code {c})"));
     let detail = format!("Interactive Brokers: {detail}{suffix}");
     if token_refused {
-        return session_expired(detail);
+        return SyncError::new(SidecarErrorCode::SessionExpired, detail);
     }
-    sync_error(detail)
+    SyncError::uncoded(detail).kind(kind)
 }
 
-async fn get(state: &AppState, url: &str) -> AppResult<String> {
+async fn get(state: &AppState, url: &str) -> Result<String, SyncError> {
     let unreachable = |error: reqwest::Error| {
         let reason = if error.is_timeout() {
             "request timed out".to_owned()
@@ -299,7 +307,8 @@ async fn get(state: &AppState, url: &str) -> AppResult<String> {
             // without_url: the URL carries the Flex token.
             error.without_url().to_string()
         };
-        sync_error(format!("Unable to reach Interactive Brokers: {reason}"))
+        SyncError::uncoded(format!("Unable to reach Interactive Brokers: {reason}"))
+            .kind(SyncErrorKind::NETWORK)
     };
     let response = state
         .http
@@ -311,10 +320,11 @@ async fn get(state: &AppState, url: &str) -> AppResult<String> {
         .map_err(unreachable)?;
     let status = response.status();
     if status.as_u16() >= 400 {
-        return Err(sync_error(format!(
+        return Err(SyncError::uncoded(format!(
             "Interactive Brokers returned HTTP {}. Please check your token and try again.",
             status.as_u16()
-        )));
+        ))
+        .kind(SyncErrorKind::of_status(status.as_u16())));
     }
     let body = read_capped_text(response, MAX_RESPONSE_BYTES)
         .await
@@ -322,25 +332,28 @@ async fn get(state: &AppState, url: &str) -> AppResult<String> {
             ReadBodyError::Transport(err) => unreachable(err),
             ReadBodyError::TooLarge { limit } => {
                 tracing::error!("IBKR Flex response exceeded {limit} bytes");
-                sync_error("Interactive Brokers returned an unexpected (non-XML) response.")
+                SyncError::uncoded("Interactive Brokers returned an unexpected (non-XML) response.")
+                    .kind(SyncErrorKind::FormatChanged)
             }
         })?;
     if java_is_blank(&body) {
-        return Err(sync_error(
+        return Err(SyncError::uncoded(
             "Interactive Brokers returned an empty response. Please try again.",
-        ));
+        )
+        .kind(SyncErrorKind::FormatChanged));
     }
     Ok(body)
 }
 
-fn parse(body: &str) -> AppResult<Element> {
+fn parse(body: &str) -> Result<Element, SyncError> {
     xml::parse(body).map_err(|_| {
         // The length only: a statement carries the member's positions and account ids.
         tracing::error!(
             "Failed to parse IBKR Flex response as XML ({} chars)",
             body.encode_utf16().count()
         );
-        sync_error("Interactive Brokers returned an unexpected (non-XML) response.")
+        SyncError::uncoded("Interactive Brokers returned an unexpected (non-XML) response.")
+            .kind(SyncErrorKind::FormatChanged)
     })
 }
 
@@ -437,7 +450,7 @@ fn url_encode(value: &str) -> String {
 /// The OpenPosition rows of a FlexQueryResponse grouped by account, in document order. Accounts
 /// come from the FlexStatement elements too, so a fully liquidated account is still returned
 /// (with no position) and its stale holdings get purged.
-pub fn parse_open_positions(statement: &str) -> AppResult<Vec<IbkrAccountData>> {
+pub fn parse_open_positions(statement: &str) -> Result<Vec<IbkrAccountData>, SyncError> {
     let root = parse(statement)?;
     let base_currencies: Vec<(String, String)> = root
         .self_and_descendants("AccountInformation")
@@ -501,7 +514,7 @@ pub fn parse_open_positions(statement: &str) -> AppResult<Vec<IbkrAccountData>> 
         if accounts.iter().any(|(id, _)| *id == account_id) {
             // One section per day of a multi-day query: merging them would multiply every
             // quantity by the number of days.
-            return Err(sync_error(format!(
+            return Err(SyncError::uncoded(format!(
                 "The Flex statement contains several sections for account {account_id} — set the \
                  Flex Query period to 'Last Business Day' (and disable any day-by-day breakout) so \
                  positions are a single snapshot."
@@ -604,7 +617,7 @@ pub struct IbkrCashDay {
 /// (another levelOfDetail than EXECUTION) and rows missing an id, a date or a quantity are left
 /// out; a cancellation ("BUY (Ca.)", "SELL (Ca.)") names the execution it reverses, which the
 /// caller drops. A correction is a cancellation followed by a new execution.
-pub fn parse_trades(statement: &str) -> AppResult<IbkrTrades> {
+pub fn parse_trades(statement: &str) -> Result<IbkrTrades, SyncError> {
     let root = parse(statement)?;
     let mut trades = Vec::new();
     let mut cancelled = Vec::new();

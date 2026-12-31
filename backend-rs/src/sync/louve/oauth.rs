@@ -14,10 +14,10 @@ use regex::Regex;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
-use super::error::{Failure, Kind, LouveResult};
-use super::transport;
+use super::{format_changed, rate_limited, registry, transport, unavailable};
 use crate::AppState;
 use crate::ledger::sidecar::SidecarErrorCode;
+use crate::ledger::sync_error::SyncError;
 
 /// The issuer Louve names on its callback (RFC 9207); fixed whatever base URL the calls use.
 pub const ISSUER: &str = "https://app.louveinvest.com";
@@ -72,7 +72,7 @@ async fn send(
     url: &str,
     content_type: &str,
     body: String,
-) -> LouveResult<transport::Response> {
+) -> Result<transport::Response, SyncError> {
     transport::post(
         &state.sync.louve.http,
         url,
@@ -83,11 +83,11 @@ async fn send(
         body,
     )
     .await
-    .map_err(|_| Failure::unavailable())
+    .map_err(|_| unavailable())
 }
 
 /// Registers Picsou as a public client for redirect_uri and returns the client id.
-pub async fn register(state: &AppState, redirect_uri: &str) -> LouveResult<String> {
+pub async fn register(state: &AppState, redirect_uri: &str) -> Result<String, SyncError> {
     let body = json!({
         "client_name": CLIENT_NAME,
         "redirect_uris": [redirect_uri],
@@ -104,10 +104,10 @@ pub async fn register(state: &AppState, redirect_uri: &str) -> LouveResult<Strin
     )
     .await?;
     if response.status == 429 {
-        return Err(Failure::rate_limited());
+        return Err(rate_limited());
     }
     if response.status >= 500 {
-        return Err(Failure::unavailable());
+        return Err(unavailable());
     }
     if response.status != 200 && response.status != 201 {
         tracing::warn!(
@@ -115,16 +115,14 @@ pub async fn register(state: &AppState, redirect_uri: &str) -> LouveResult<Strin
             response.status,
             oauth_error(&response.body)
         );
-        return Err(Failure::format_changed(
+        return Err(format_changed(
             "Louve Invest refused to register this Picsou address. Check the address Picsou is reached at.",
         ));
     }
     let client_id = text(&parse(&response.body)?, "client_id");
     match client_id {
         Some(id) if CLIENT_ID.is_match(&id) => Ok(id),
-        _ => Err(Failure::format_changed(
-            "Louve Invest returned no usable client id",
-        )),
+        _ => Err(format_changed("Louve Invest returned no usable client id")),
     }
 }
 
@@ -157,7 +155,7 @@ pub async fn exchange_code(
     redirect_uri: &str,
     code: &str,
     verifier: &str,
-) -> LouveResult<Tokens> {
+) -> Result<Tokens, SyncError> {
     let body = form(&[
         ("grant_type", "authorization_code"),
         ("code", code),
@@ -172,17 +170,19 @@ pub async fn exchange_code(
         SidecarErrorCode::AuthAttemptExpired,
         "code exchange",
         client_id,
-        Some(redirect_uri),
+        redirect_uri,
     )
     .await
 }
 
-/// A refused refresh token is SESSION_EXPIRED: only a new consent helps.
+/// A refused refresh token is SESSION_EXPIRED: only a new consent helps. The request carries no
+/// redirect URI: it names the registration to forget when Louve no longer knows the client.
 pub async fn refresh(
     state: &AppState,
     client_id: &str,
+    redirect_uri: &str,
     refresh_token: &str,
-) -> LouveResult<Tokens> {
+) -> Result<Tokens, SyncError> {
     let body = form(&[
         ("grant_type", "refresh_token"),
         ("refresh_token", refresh_token),
@@ -195,7 +195,7 @@ pub async fn refresh(
         SidecarErrorCode::SessionExpired,
         "refresh",
         client_id,
-        None,
+        redirect_uri,
     )
     .await
 }
@@ -224,29 +224,26 @@ async fn token(
     refused: SidecarErrorCode,
     call: &str,
     client_id: &str,
-    redirect_uri: Option<&str>,
-) -> LouveResult<Tokens> {
+    redirect_uri: &str,
+) -> Result<Tokens, SyncError> {
     let url = endpoint(state, "/mcp/oauth/token");
     let response = send(state, &url, "application/x-www-form-urlencoded", body).await?;
     let status = response.status;
     if status == 429 {
-        return Err(Failure::rate_limited());
+        return Err(rate_limited());
     }
     if status >= 500 {
-        return Err(Failure::unavailable());
+        return Err(unavailable());
     }
     if status != 200 {
         let error = oauth_error(&response.body);
         tracing::warn!("Louve Invest refused the token {call} (status={status}; error={error})");
         if error == "invalid_client" || error == "unauthorized_client" {
-            return Err(Failure::Sync {
-                code: refused,
-                message: "Louve Invest no longer recognises Picsou. Connect again.".to_owned(),
-                kind: Kind::InvalidClient {
-                    client_id: Some(client_id.to_owned()),
-                    redirect_uri: redirect_uri.map(str::to_owned),
-                },
-            });
+            registry::forget(state, redirect_uri, client_id).await;
+            return Err(SyncError::new(
+                refused,
+                "Louve Invest no longer recognises Picsou. Connect again.",
+            ));
         }
         if error == "invalid_grant" || status == 401 {
             let message = if refused == SidecarErrorCode::SessionExpired {
@@ -254,11 +251,9 @@ async fn token(
             } else {
                 "Louve Invest refused this connection attempt. Start again."
             };
-            return Err(Failure::sync(refused, message));
+            return Err(SyncError::new(refused, message));
         }
-        return Err(Failure::format_changed(
-            "Louve Invest refused the token request",
-        ));
+        return Err(format_changed("Louve Invest refused the token request"));
     }
     let body = parse(&response.body)?;
     let access_token = text(&body, "access_token");
@@ -287,8 +282,8 @@ async fn token(
     })
 }
 
-fn no_access_token() -> Failure {
-    Failure::format_changed("Louve Invest returned no usable access token")
+fn no_access_token() -> SyncError {
+    format_changed("Louve Invest returned no usable access token")
 }
 
 /// JsonNode.canConvertToLong + asLong: a JSON number within the long range, fraction dropped.
@@ -304,12 +299,10 @@ fn whole_number(value: &Value) -> Option<i64> {
     })
 }
 
-fn parse(body: &str) -> LouveResult<serde_json::Map<String, Value>> {
+fn parse(body: &str) -> Result<serde_json::Map<String, Value>, SyncError> {
     match serde_json::from_str::<Value>(body) {
         Ok(Value::Object(map)) => Ok(map),
-        _ => Err(Failure::format_changed(
-            "Louve Invest returned an unreadable answer",
-        )),
+        _ => Err(format_changed("Louve Invest returned an unreadable answer")),
     }
 }
 

@@ -666,14 +666,6 @@ async fn submit(state: &AppState, job: SyncJob) -> AppResult<()> {
     Ok(())
 }
 
-fn kind(error: &JobError) -> &'static str {
-    match error {
-        JobError::Sync(_) => "SyncException",
-        JobError::Db(_) => "DataAccessException",
-        JobError::App(_) => "RuntimeException",
-    }
-}
-
 async fn execute(state: &AppState, job: SyncJob) {
     let member_id = job.member_id;
     match mark_running(state, &job).await {
@@ -683,7 +675,7 @@ async fn execute(state: &AppState, job: SyncJob) {
             // A failed status update must not leave the session stuck QUEUED.
             tracing::error!(
                 "La Banque Postale sync could not start (member={member_id}; type={})",
-                kind(&e)
+                e.type_name()
             );
             mark_failed(state, &job, SidecarErrorCode::InternalError).await;
             return;
@@ -720,7 +712,7 @@ async fn execute(state: &AppState, job: SyncJob) {
             // The type only: the message could carry a value from the payload.
             tracing::error!(
                 "La Banque Postale sync failed unexpectedly (member={member_id}; type={})",
-                kind(&other)
+                other.type_name()
             );
         }
     }
@@ -1264,7 +1256,7 @@ pub async fn resync_reporting(state: &AppState, member_id: i64) -> SourceSyncRes
     .await;
     match outcome {
         Ok(outcome) => outcome,
-        Err(AppError::Internal(detail)) if detail.starts_with("database") => {
+        Err(AppError::Db(_)) => {
             tracing::error!(
                 "Database error during scheduled La Banque Postale sync (member={member_id})"
             );

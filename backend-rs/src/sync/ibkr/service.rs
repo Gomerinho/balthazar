@@ -13,7 +13,7 @@ use std::collections::HashMap;
 use super::connection::{self, IbkrConnection};
 use super::flex::{self, IbkrAccountData, IbkrPosition, IbkrTrade};
 use super::response::IbkrConnectionStatusResponse;
-use super::{SESSION_EXPIRED, SOURCE, masked_account, sync_error, sync_error_message};
+use super::{SOURCE, masked_account};
 use crate::AppState;
 use crate::accounts::dto::{self, AccountResponse};
 use crate::error::{AppError, AppResult};
@@ -26,6 +26,7 @@ use crate::ledger::model::{
 };
 use crate::ledger::prices::PriceNeeds;
 use crate::ledger::sidecar::{SourceSyncResult, SyncStatus};
+use crate::ledger::sync_error::{JobError, JobResult, SyncError, SyncErrorKind};
 use crate::ledger::sync_values::{java_is_blank, java_trim};
 use crate::ledger::valuation::{self, SnapshotContext};
 use crate::ledger::{holdings, members, reconstruct, transactions};
@@ -126,8 +127,8 @@ pub async fn delete_connection(state: &AppState, member_id: i64) -> AppResult<bo
 pub async fn sync(state: &AppState, member_id: i64) -> AppResult<Vec<AccountResponse>> {
     let connection = connection::find_by_member(&state.db, member_id)
         .await?
-        .ok_or_else(|| sync_error(NOT_CONNECTED))?;
-    sync_with_connection(state, &connection, member_id).await
+        .ok_or_else(|| SyncError::uncoded(NOT_CONNECTED))?;
+    Ok(sync_with_connection(state, &connection, member_id).await?)
 }
 
 /// The daily and member-wide sync: SKIPPED_NOT_CONNECTED without a connection, and every
@@ -145,15 +146,14 @@ pub async fn resync_reporting(state: &AppState, member_id: i64) -> SourceSyncRes
     match outcome {
         Ok(false) => result(SyncStatus::SkippedNotConnected, "No connection"),
         Ok(true) => result(SyncStatus::Synced, ""),
+        Err(JobError::Sync(error)) => {
+            SourceSyncResult::from_sync_exception(SOURCE, error.code(), Some(&error.message))
+        }
         Err(error) => {
-            if let Some((code, message)) = sync_error_message(&error) {
-                SourceSyncResult::from_sync_exception(SOURCE, code, Some(message))
-            } else {
-                tracing::error!(
-                    "IBKR scheduled sync failed unexpectedly for member {member_id}: {error}"
-                );
-                result(SyncStatus::Failed, "Unexpected sync error")
-            }
+            tracing::error!(
+                "IBKR scheduled sync failed unexpectedly for member {member_id}: {error}"
+            );
+            result(SyncStatus::Failed, "Unexpected sync error")
         }
     }
 }
@@ -172,12 +172,14 @@ async fn sync_with_connection(
     state: &AppState,
     connection: &IbkrConnection,
     member_id: i64,
-) -> AppResult<Vec<AccountResponse>> {
+) -> JobResult<Vec<AccountResponse>> {
     match do_sync(state, connection, member_id).await {
         Ok(responses) => Ok(responses),
         Err(error) => {
-            let status = match sync_error_message(&error) {
-                Some((Some(SESSION_EXPIRED), _)) => connection::STATUS_REAUTH_REQUIRED,
+            let status = match &error {
+                JobError::Sync(e) if e.kind == SyncErrorKind::SessionExpired => {
+                    connection::STATUS_REAUTH_REQUIRED
+                }
                 _ => connection::STATUS_ERROR,
             };
             tracing::error!(
@@ -206,16 +208,17 @@ async fn do_sync(
     state: &AppState,
     connection: &IbkrConnection,
     member_id: i64,
-) -> AppResult<Vec<AccountResponse>> {
+) -> JobResult<Vec<AccountResponse>> {
     let credentials = state
         .crypto
         .decrypt(&connection.token)
         .and_then(|token| Ok((token, state.crypto.decrypt(&connection.query_id)?)));
     let Ok((token, query_id)) = credentials else {
-        return Err(sync_error(
+        return Err(SyncError::uncoded(
             "Could not decrypt the stored IBKR credentials — the encryption key may have changed. \
              Please reconnect with a fresh token.",
-        ));
+        )
+        .into());
     };
 
     let statement = flex::fetch_open_positions(state, &token, &query_id).await?;
@@ -261,9 +264,10 @@ async fn do_sync(
     // generation before either write, just as the background trade import does.
     if !connection::still_owned(&mut tx, connection.id, connection.credentials_generation).await? {
         tx.rollback().await?;
-        return Err(sync_error(
+        return Err(SyncError::uncoded(
             "The Interactive Brokers connection changed during sync. The statement was discarded.",
-        ));
+        )
+        .into());
     }
     let mut responses = Vec::with_capacity(statement.len());
     // The holdings each written account received from this statement, which the background
@@ -1408,7 +1412,7 @@ fn trade_row(account_id: i64, line: &TradeLine, external_id: String) -> Option<N
 
 /// The cost basis is converted with fxRateToBase into the account's IBKR base currency, so it
 /// is right only for a EUR-based account; a statement without AccountInformation assumes EUR.
-fn require_eur_base_currency(data: &IbkrAccountData) -> AppResult<()> {
+fn require_eur_base_currency(data: &IbkrAccountData) -> Result<(), SyncError> {
     match data.base_currency.as_deref() {
         None => {
             tracing::warn!(
@@ -1418,7 +1422,7 @@ fn require_eur_base_currency(data: &IbkrAccountData) -> AppResult<()> {
             Ok(())
         }
         Some(currency) if currency.eq_ignore_ascii_case("EUR") => Ok(()),
-        Some(currency) => Err(sync_error(format!(
+        Some(currency) => Err(SyncError::uncoded(format!(
             "IBKR account base currency is {currency}; Picsou currently supports EUR-based \
              accounts — change the base currency in IBKR Account Settings, or reconnect after \
              conversion support lands."

@@ -15,13 +15,14 @@ use async_trait::async_trait;
 use http::{Method, StatusCode};
 use regex::Regex;
 use rust_decimal::Decimal;
+use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 use url::Url;
 
 use super::common::{MemoryCookieJar, PendingStore, build_http_client, normalize_base_url};
 use super::{NativeSidecar, NativeSidecarError};
-use crate::http::body::{MAX_RESPONSE_BYTES, read_capped_bytes};
+use crate::http::body::{MAX_RESPONSE_BYTES, ReadBodyError, read_capped_bytes};
 
 pub const DEFAULT_BASE_URL: &str = "https://trader.degiro.nl";
 
@@ -104,8 +105,9 @@ impl NativeDegiro {
         })?;
         let status = resp.status();
         let session_id = jar.get_case_insensitive("JSESSIONID");
-        let payload: Value = read_capped_bytes(resp, MAX_RESPONSE_BYTES)
-            .await
+        let body = read_capped_bytes(resp, MAX_RESPONSE_BYTES).await;
+        let cut_off = matches!(body, Err(ReadBodyError::Transport(_)));
+        let payload: Value = body
             .ok()
             .and_then(|b| serde_json::from_slice(&b).ok())
             .unwrap_or_else(|| json!({}));
@@ -129,11 +131,15 @@ impl NativeDegiro {
             return Ok(LoginOutcome::Session(sid));
         }
 
+        refuse_rate_limit(status)?;
         if matches!(status, StatusCode::BAD_REQUEST | StatusCode::UNAUTHORIZED) {
             return Err(NativeSidecarError::new(
                 StatusCode::UNAUTHORIZED,
                 "Invalid DEGIRO credentials or TOTP code",
             ));
+        }
+        if status.is_success() && !cut_off {
+            return Err(format_changed("a sign-in without a session"));
         }
 
         Err(NativeSidecarError::new(
@@ -165,38 +171,22 @@ impl NativeDegiro {
                 )
             })?;
         let status = resp.status();
-        let payload: Value = read_capped_bytes(resp, MAX_RESPONSE_BYTES)
-            .await
-            .ok()
-            .and_then(|b| serde_json::from_slice(&b).ok())
-            .unwrap_or_else(|| json!({}));
         tracing::info!(
             "DEGIRO /pa/secure/client response: HTTP {}",
             status.as_u16()
         );
 
+        refuse_rate_limit(status)?;
         if status != StatusCode::OK {
             return Err(NativeSidecarError::new(
                 StatusCode::BAD_GATEWAY,
                 "Could not resolve DEGIRO account after login",
             ));
         }
-        let raw_account = payload
-            .get("data")
-            .and_then(|d| d.get("intAccount"))
-            .filter(|v| !v.is_null())
-            .ok_or_else(|| {
-                NativeSidecarError::new(
-                    StatusCode::BAD_GATEWAY,
-                    "DEGIRO login succeeded but no account was returned",
-                )
-            })?;
-        parse_int_account(raw_account).ok_or_else(|| {
-            NativeSidecarError::new(
-                StatusCode::BAD_GATEWAY,
-                "DEGIRO returned an invalid account number",
-            )
-        })
+        let payload: Value =
+            read_json(resp, "Could not resolve DEGIRO account after login").await?;
+        parse_int_account(&payload["data"]["intAccount"])
+            .ok_or_else(|| format_changed("no usable `intAccount`"))
     }
 
     async fn fetch_portfolio(
@@ -227,19 +217,14 @@ impl NativeDegiro {
                 "DEGIRO session expired",
             ));
         }
+        refuse_rate_limit(resp.status())?;
         if resp.status() != StatusCode::OK {
             return Err(NativeSidecarError::new(
                 StatusCode::BAD_GATEWAY,
                 "Could not fetch DEGIRO portfolio",
             ));
         }
-        let bytes = read_capped_bytes(resp, MAX_RESPONSE_BYTES)
-            .await
-            .map_err(|_| {
-                NativeSidecarError::new(StatusCode::BAD_GATEWAY, "Could not fetch DEGIRO portfolio")
-            })?;
-        let update: Update =
-            serde_json::from_slice(&bytes).map_err(|_| format_changed("not the JSON expected"))?;
+        let update: Update = read_json(resp, "Could not fetch DEGIRO portfolio").await?;
         if update.cash_funds.is_none() && update.portfolio.is_none() {
             return Err(format_changed("neither `cashFunds` nor `portfolio`"));
         }
@@ -275,15 +260,12 @@ impl NativeDegiro {
         };
         let positions = build_positions(&raw_positions, &products);
         // Without the product currency a USD or GBp price would be counted as euros: refuse the
-        // portfolio (a failed product lookup or a product without currency) rather than guess.
+        // portfolio rather than guess.
         if positions
             .iter()
             .any(|p| !p.quantity.is_zero() && p.currency.is_none())
         {
-            return Err(NativeSidecarError::new(
-                StatusCode::BAD_GATEWAY,
-                "Could not identify the currency of a DEGIRO position",
-            ));
+            return Err(format_changed("a position without a known currency"));
         }
         Ok(PortfolioOutput {
             cash_balances,
@@ -298,14 +280,15 @@ impl NativeDegiro {
         int_account: i64,
         product_ids: &[String],
     ) -> Result<HashMap<String, ProductInfo>, NativeSidecarError> {
-        let Ok(url) = self
+        const FAILED: &str = "Could not look up the DEGIRO products";
+        let url = self
             .base_url
             .join("/product_search/secure/v5/products/info")
-        else {
-            return Ok(HashMap::new());
-        };
+            .map_err(|_| {
+                NativeSidecarError::new(StatusCode::INTERNAL_SERVER_ERROR, "INTERNAL_ERROR")
+            })?;
         let account_str = int_account.to_string();
-        let resp = match client
+        let resp = client
             .post(url)
             .query(&[
                 ("intAccount", account_str.as_str()),
@@ -314,24 +297,16 @@ impl NativeDegiro {
             .json(product_ids)
             .send()
             .await
-        {
-            Ok(resp) if resp.status() == StatusCode::OK => resp,
-            _ => {
-                tracing::warn!(
-                    "DEGIRO product info lookup failed, falling back to raw productId labels"
-                );
-                return Ok(HashMap::new());
-            }
-        };
-        let Ok(bytes) = read_capped_bytes(resp, MAX_RESPONSE_BYTES).await else {
-            return Ok(HashMap::new());
-        };
-        let Ok(payload) = serde_json::from_slice::<Value>(&bytes) else {
-            return Ok(HashMap::new());
-        };
-        let Some(data) = payload.get("data").and_then(Value::as_object) else {
-            return Ok(HashMap::new());
-        };
+            .map_err(|_| NativeSidecarError::new(StatusCode::BAD_GATEWAY, FAILED))?;
+        refuse_rate_limit(resp.status())?;
+        if resp.status() != StatusCode::OK {
+            return Err(NativeSidecarError::new(StatusCode::BAD_GATEWAY, FAILED));
+        }
+        let payload: Value = read_json(resp, FAILED).await?;
+        let data = payload
+            .get("data")
+            .and_then(Value::as_object)
+            .ok_or_else(|| format_changed("no product `data`"))?;
         build_product_info_map(data)
     }
 
@@ -583,7 +558,7 @@ fn parse_decimal(value: Option<&Value>, what: &str) -> Result<Option<Decimal>, N
         None | Some(Value::Null) => return Ok(None),
         Some(Value::Number(n)) => n.to_string(),
         Some(Value::String(s)) => s.trim().to_owned(),
-        Some(_) => return Err(unreadable(what)),
+        Some(_) => return Err(not_a_number(what)),
     };
     if text.is_empty() || text.eq_ignore_ascii_case("NULL") {
         return Ok(None);
@@ -591,23 +566,40 @@ fn parse_decimal(value: Option<&Value>, what: &str) -> Result<Option<Decimal>, N
     text.parse::<Decimal>()
         .or_else(|_| Decimal::from_scientific(&text))
         .map(Some)
-        .map_err(|_| unreadable(what))
+        .map_err(|_| not_a_number(what))
 }
 
-fn unreadable(what: &str) -> NativeSidecarError {
-    NativeSidecarError::new(
-        StatusCode::BAD_GATEWAY,
-        format!("DEGIRO returned an unreadable {what}"),
-    )
+fn not_a_number(what: &str) -> NativeSidecarError {
+    format_changed(&format!("a {what} that is not a number"))
+}
+
+fn refuse_rate_limit(status: StatusCode) -> Result<(), NativeSidecarError> {
+    if status == StatusCode::TOO_MANY_REQUESTS {
+        return Err(NativeSidecarError::new(status, "RATE_LIMITED"));
+    }
+    Ok(())
+}
+
+/// `cut_off` is the failure when the connection drops before the end of the answer.
+async fn read_json<T: DeserializeOwned>(
+    resp: reqwest::Response,
+    cut_off: &str,
+) -> Result<T, NativeSidecarError> {
+    let bytes = read_capped_bytes(resp, MAX_RESPONSE_BYTES)
+        .await
+        .map_err(|e| match e {
+            ReadBodyError::Transport(_) => {
+                NativeSidecarError::new(StatusCode::BAD_GATEWAY, cut_off)
+            }
+            ReadBodyError::TooLarge { .. } => format_changed("too large"),
+        })?;
+    serde_json::from_slice(&bytes).map_err(|_| format_changed("not the JSON expected"))
 }
 
 /// DEGIRO answered, and not with what the code needs.
 fn format_changed(what: &str) -> NativeSidecarError {
-    tracing::error!("DEGIRO portfolio answer cannot be read: {what}");
-    NativeSidecarError::new(
-        StatusCode::BAD_GATEWAY,
-        "DEGIRO changed the format of its portfolio",
-    )
+    tracing::error!("DEGIRO answer cannot be read: {what}");
+    NativeSidecarError::new(StatusCode::BAD_GATEWAY, "UPSTREAM_FORMAT_CHANGED")
 }
 
 /// DEGIRO names the fields it leaves empty. One that no row names has another name now; one that a

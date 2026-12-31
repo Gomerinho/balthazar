@@ -8,7 +8,6 @@ use chrono::{DateTime, Utc};
 use serde::Serialize;
 use subtle::ConstantTimeEq;
 
-use super::error::{Failure, Kind, LouveResult};
 use super::repo::{self, Connection};
 use super::{adapter, mapper, oauth, registry};
 use crate::AppState;
@@ -16,6 +15,7 @@ use crate::db::DbHandle;
 use crate::error::AppResult;
 use crate::ledger::members;
 use crate::ledger::sidecar::{SidecarErrorCode, SourceSyncResult, SyncStatus};
+use crate::ledger::sync_error::{JobError, JobResult, SyncError, SyncErrorKind};
 use crate::wealth::scpi::Provider;
 use crate::wealth::scpi::reconciler;
 
@@ -64,8 +64,8 @@ struct Attempt {
     verifier: String,
 }
 
-fn expired_attempt() -> Failure {
-    Failure::sync(
+fn expired_attempt() -> SyncError {
+    SyncError::new(
         SidecarErrorCode::AuthAttemptExpired,
         "This Louve Invest connection attempt is no longer valid. Start again.",
     )
@@ -90,12 +90,10 @@ fn constant_time_equals(expected: Option<&str>, actual: &str) -> bool {
     }
 }
 
-async fn require_member(conn: &mut DbHandle<'_>, member_id: i64) -> LouveResult<()> {
+async fn require_member(conn: &mut DbHandle<'_>, member_id: i64) -> JobResult<()> {
     match members::find(&mut *conn, member_id).await? {
         Some(_) => Ok(()),
-        None => Err(Failure::App(crate::error::AppError::NotFound(
-            "Family member not found".to_owned(),
-        ))),
+        None => Err(crate::error::AppError::NotFound("Family member not found".to_owned()).into()),
     }
 }
 
@@ -105,7 +103,7 @@ pub async fn start_connection(
     state: &AppState,
     member_id: i64,
     redirect_uri: &str,
-) -> LouveResult<StartResponse> {
+) -> JobResult<StartResponse> {
     let client_id = registry::client_id_for(state, redirect_uri).await?;
     let verifier = oauth::random_token();
     let oauth_state = oauth::random_token();
@@ -143,29 +141,23 @@ pub async fn complete_connection(
     code: &str,
     oauth_state: &str,
     issuer: &str,
-) -> LouveResult<ConnectionStatusResponse> {
+) -> JobResult<ConnectionStatusResponse> {
     if issuer != oauth::ISSUER {
-        return Err(Failure::sync(
+        return Err(SyncError::new(
             SidecarErrorCode::AuthAttemptExpired,
             "This answer did not come from Louve Invest. Start the connection again.",
-        ));
+        )
+        .into());
     }
     let attempt = spend_attempt(state, member_id, oauth_state).await?;
-    let plain = match adapter::exchange_code(
+    let plain = adapter::exchange_code(
         state,
         &attempt.client_id,
         &attempt.redirect_uri,
         code,
         &attempt.verifier,
     )
-    .await
-    {
-        Ok(plain) => plain,
-        Err(failure) => {
-            forget_quietly(state, &failure).await;
-            return Err(failure);
-        }
-    };
+    .await?;
     let replaced = match store_grant(state, member_id, &attempt, &plain).await {
         Ok(replaced) => replaced,
         Err(failure) => {
@@ -180,19 +172,16 @@ pub async fn complete_connection(
     match sync(state, member_id).await {
         Ok(_) => {}
         // Connected all the same: the status says the first sync failed, and the panel shows it.
-        Err(Failure::Sync { code, .. }) => {
-            tracing::warn!("First Louve Invest sync failed (member={member_id}; code={code})");
-        }
+        Err(JobError::Sync(e)) => tracing::warn!(
+            "First Louve Invest sync failed (member={member_id}; code={})",
+            e.code().unwrap_or("null")
+        ),
         Err(other) => return Err(other),
     }
     Ok(get_status(state, member_id).await?)
 }
 
-async fn spend_attempt(
-    state: &AppState,
-    member_id: i64,
-    oauth_state: &str,
-) -> LouveResult<Attempt> {
+async fn spend_attempt(state: &AppState, member_id: i64, oauth_state: &str) -> JobResult<Attempt> {
     let mut tx = state.db.begin().await?;
     let row = repo::find_by_member(&mut tx.as_handle(), member_id)
         .await?
@@ -203,7 +192,7 @@ async fn spend_attempt(
             .oauth_started_at
             .is_some_and(|started| started + ttl > state.clock.now());
     if !live || !constant_time_equals(row.oauth_state.as_deref(), oauth_state) {
-        return Err(expired_attempt());
+        return Err(expired_attempt().into());
     }
     // An unreadable verifier rolls the spend back with the refusal, as Java's transaction does.
     let verifier =
@@ -226,7 +215,7 @@ async fn store_grant(
     member_id: i64,
     attempt: &Attempt,
     plain: &str,
-) -> LouveResult<Option<String>> {
+) -> JobResult<Option<String>> {
     let mut tx = state.db.begin().await?;
     let row = repo::find_by_member(&mut tx.as_handle(), member_id)
         .await?
@@ -242,12 +231,12 @@ async fn store_grant(
 /// Reads the portfolio and writes it onto the member's SCPI accounts. A refused grant turns the
 /// connection REAUTH_REQUIRED; any other failure ERROR. The tokens stay stored either way, so a
 /// disconnect can still revoke them.
-pub async fn sync(state: &AppState, member_id: i64) -> LouveResult<ConnectionStatusResponse> {
+pub async fn sync(state: &AppState, member_id: i64) -> JobResult<ConnectionStatusResponse> {
     let row = repo::find_by_member(&state.db, member_id)
         .await?
         .filter(|row| row.token_state.is_some())
         .ok_or_else(|| {
-            Failure::sync(
+            SyncError::new(
                 SidecarErrorCode::SessionExpired,
                 "No Louve Invest connection. Connect first.",
             )
@@ -259,48 +248,45 @@ pub async fn sync(state: &AppState, member_id: i64) -> LouveResult<ConnectionSta
     };
     match run_sync(state, run).await {
         Ok(()) => {}
-        Err(
-            failure @ Failure::Sync {
-                kind: Kind::Transient(reason),
-                ..
-            },
-        ) => {
-            // Superseded or busy: nothing was written, and the status is not this run's.
-            tracing::info!("Louve Invest sync not applied (member={member_id}; reason={reason})");
-            return Err(failure);
-        }
-        Err(failure @ Failure::Sync { code, .. }) => {
-            let status = if matches!(
-                code,
-                SidecarErrorCode::SessionExpired | SidecarErrorCode::InvalidSessionState
-            ) {
+        Err(JobError::Sync(e)) => {
+            // A run overtaken by a reconnect or a disconnect marks nothing: the row is no longer its.
+            let refused = matches!(
+                e.kind,
+                SyncErrorKind::SessionExpired | SyncErrorKind::Refused
+            );
+            let status = if refused {
                 repo::STATUS_REAUTH_REQUIRED
             } else {
                 repo::STATUS_ERROR
             };
             mark_status(state, run, status).await;
-            tracing::warn!("Louve Invest sync failed (member={member_id}; code={code})");
-            return Err(failure);
+            tracing::warn!(
+                "Louve Invest sync failed (member={member_id}; code={}; kind={:?})",
+                e.code().unwrap_or("null"),
+                e.kind
+            );
+            return Err(e.into());
         }
-        Err(Failure::App(_)) => {
+        Err(JobError::Db(_) | JobError::App(_)) => {
             mark_status(state, run, repo::STATUS_ERROR).await;
             // By type only: an unexpected error may carry a payload fragment.
             tracing::error!(
                 "Louve Invest sync failed unexpectedly (member={member_id}; type=AppError)"
             );
-            return Err(Failure::sync(
+            return Err(SyncError::new(
                 SidecarErrorCode::InternalError,
                 "Louve Invest sync failed. Try again in a moment.",
-            ));
+            )
+            .into());
         }
     }
     Ok(get_status(state, member_id).await?)
 }
 
-async fn run_sync(state: &AppState, run: Run) -> LouveResult<()> {
+async fn run_sync(state: &AppState, run: Run) -> JobResult<()> {
     let used = fresh_state(state, run, None).await?;
     let snapshot = match adapter::read(state, &used).await {
-        Err(failure) if failure.kind() == Some(&Kind::Unauthorized) => {
+        Err(e) if e.kind == SyncErrorKind::Refused => {
             tracing::info!(
                 "Louve Invest refused the access token before its expiry, refreshing once"
             );
@@ -312,63 +298,52 @@ async fn run_sync(state: &AppState, run: Run) -> LouveResult<()> {
     commit(state, run, &snapshot).await
 }
 
+fn superseded() -> SyncError {
+    SyncError::new(
+        SidecarErrorCode::UpstreamUnavailable,
+        "The Louve Invest connection changed during the sync. Nothing was written.",
+    )
+}
+
 /// The run's connection: the same row, the same grant, still holding tokens.
-async fn current(conn: &mut DbHandle<'_>, run: Run) -> LouveResult<Connection> {
-    repo::find_by_member(conn, run.member_id)
-        .await?
-        .filter(|row| run.matches(row) && row.token_state.is_some())
-        .ok_or_else(|| {
-            Failure::transient(
-                "superseded",
-                "The Louve Invest connection changed during the sync. Nothing was written.",
-            )
-        })
+async fn current(conn: &mut DbHandle<'_>, run: Run) -> JobResult<Connection> {
+    let row = repo::find_by_member(conn, run.member_id).await?;
+    row.filter(|row| run.matches(row) && row.token_state.is_some())
+        .ok_or_else(|| superseded().into())
 }
 
 /// The state to read with, refreshed and committed first when needed, serialized per member by an
 /// async mutex so no database transaction (or SQLite `writer_gate`) is held across the HTTP call.
 /// `refused` is the state Louve just refused, or None for the run's first read; when another run
 /// rotated the tokens in between (same grant), its state is returned as it is.
-async fn fresh_state(state: &AppState, run: Run, refused: Option<&str>) -> LouveResult<String> {
+async fn fresh_state(state: &AppState, run: Run, refused: Option<&str>) -> JobResult<String> {
     let member_lock = state.sync.louve.refresh_lock(run.member_id);
     let _refresh_guard = member_lock.lock().await;
-    let result = async {
-        let row = repo::find_by_member(&state.db, run.member_id)
-            .await?
-            .filter(|row| run.matches(row) && row.token_state.is_some())
-            .ok_or_else(|| {
-                Failure::transient(
-                    "superseded",
-                    "The Louve Invest connection changed during the sync. Nothing was written.",
-                )
-            })?;
-        let plain = decrypt_or_none(state, row.token_state.as_deref()).ok_or_else(|| {
-            Failure::sync(
-                SidecarErrorCode::InvalidSessionState,
-                "The stored Louve Invest access is unusable. Please reconnect.",
-            )
-        })?;
-        let rotated_meanwhile = refused.is_some_and(|r| r != plain);
-        if rotated_meanwhile || (refused.is_none() && !adapter::needs_refresh(state, &plain)?) {
-            return Ok(plain);
-        }
-        let next = adapter::refresh(state, &plain).await?;
-        let encrypted = state.crypto.encrypt(&next)?;
-        let mut tx = state.db.begin().await?;
-        let locked = current(&mut tx.as_handle(), run).await?;
-        repo::store_tokens(&mut tx, locked.id, &encrypted, state.clock.now()).await?;
-        tx.commit().await?;
-        Ok(next)
+    let row = repo::find_by_member(&state.db, run.member_id)
+        .await?
+        .filter(|row| run.matches(row) && row.token_state.is_some())
+        .ok_or_else(superseded)?;
+    let plain = decrypt_or_none(state, row.token_state.as_deref()).ok_or_else(|| {
+        SyncError::new(
+            SidecarErrorCode::InvalidSessionState,
+            "The stored Louve Invest access is unusable. Please reconnect.",
+        )
+    })?;
+    let rotated_meanwhile = refused.is_some_and(|r| r != plain);
+    if rotated_meanwhile || (refused.is_none() && !adapter::needs_refresh(state, &plain)?) {
+        return Ok(plain);
     }
-    .await;
-    if let Err(failure) = &result {
-        forget_quietly(state, failure).await;
-    }
-    result
+    let next = adapter::refresh(state, &plain).await?;
+    let encrypted = state.crypto.encrypt(&next)?;
+    let mut tx = state.db.begin().await?;
+    let locked = current(&mut tx.as_handle(), run).await?;
+    repo::store_tokens(&mut tx, locked.id, &encrypted, state.clock.now()).await?;
+    tx.commit().await?;
+    Ok(next)
 }
 
 /// Writes the snapshot in one transaction, so two writers cannot create the same account.
-async fn commit(state: &AppState, run: Run, snapshot: &adapter::Snapshot) -> LouveResult<()> {
+async fn commit(state: &AppState, run: Run, snapshot: &adapter::Snapshot) -> JobResult<()> {
     let mapped = mapper::map(snapshot)?;
     let mut tx = state.db.begin().await?;
     require_member(&mut tx.as_handle(), run.member_id).await?;
@@ -401,7 +376,7 @@ async fn commit(state: &AppState, run: Run, snapshot: &adapter::Snapshot) -> Lou
 
 /// Records a failure on the run's own connection only, never on one that replaced it.
 async fn mark_status(state: &AppState, run: Run, status: &str) {
-    let result: LouveResult<()> = async {
+    let result: JobResult<()> = async {
         let mut tx = state.db.begin().await?;
         if let Some(row) = repo::find_by_member(&mut tx.as_handle(), run.member_id).await?
             && run.matches(&row)
@@ -414,22 +389,6 @@ async fn mark_status(state: &AppState, run: Run, status: &str) {
     .await;
     if result.is_err() {
         tracing::error!("Could not record the Louve Invest sync status (type=SyncError)");
-    }
-}
-
-/// Drops a refused registration without ever replacing the refusal.
-async fn forget_quietly(state: &AppState, failure: &Failure) {
-    if let Some(Kind::InvalidClient {
-        client_id,
-        redirect_uri,
-    }) = failure.kind()
-        && registry::forget(state, redirect_uri.as_deref(), client_id.as_deref())
-            .await
-            .is_err()
-    {
-        tracing::warn!(
-            "Could not drop the refused Louve Invest client registration (type=AppError)"
-        );
     }
 }
 
@@ -456,10 +415,10 @@ pub async fn resync_reporting(state: &AppState, member_id: i64) -> SourceSyncRes
     }
     match sync(state, member_id).await {
         Ok(_) => result(SyncStatus::Synced, ""),
-        Err(Failure::Sync { code, message, .. }) => {
-            SourceSyncResult::from_sync_exception(SOURCE, Some(code.as_str()), Some(&message))
+        Err(JobError::Sync(e)) => {
+            SourceSyncResult::from_sync_exception(SOURCE, e.code(), Some(&e.message))
         }
-        Err(Failure::App(_)) => unexpected(member_id),
+        Err(JobError::Db(_) | JobError::App(_)) => unexpected(member_id),
     }
 }
 
@@ -513,7 +472,7 @@ pub async fn delete_connection_in(
     conn: &mut DbHandle<'_>,
     member_id: i64,
 ) -> AppResult<Removal> {
-    let removal: LouveResult<Removal> = async {
+    let removal: JobResult<Removal> = async {
         require_member(&mut *conn, member_id).await?;
         let Some(row) = repo::find_by_member(&mut *conn, member_id).await? else {
             return Ok(Removal {

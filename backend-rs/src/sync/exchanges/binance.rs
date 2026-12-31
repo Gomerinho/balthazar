@@ -11,12 +11,13 @@ use sha2::Sha256;
 
 use super::model::{ExchangeCredentials, ExchangePosition, ExchangeType};
 use super::port::{
-    ExchangePort, FetchError, checked_quantity_sum, describe, is_blank, is_json, parse_big_decimal,
-    scalar_text,
+    ExchangePort, checked_quantity_sum, describe, is_blank, is_json, parse_big_decimal, scalar_text,
 };
 use crate::AppState;
 use crate::clock::AppClock;
+use crate::error::AppError;
 use crate::http::body::{ReadBodyError, read_capped_bytes};
+use crate::ledger::sync_error::{JobError, JobResult, SyncError, SyncErrorKind};
 
 const TIMEOUT: Duration = Duration::from_secs(10);
 const ACCOUNT_PATH: &str = "/api/v3/account";
@@ -38,13 +39,11 @@ impl<'a> Binance<'a> {
     }
 
     /// The signed account read: Ok(None) for an empty body.
-    async fn account(
-        &self,
-        credentials: &ExchangeCredentials,
-    ) -> Result<Option<Value>, FetchError> {
-        let secret = credentials.api_secret.as_deref().ok_or_else(|| {
-            FetchError::Unexpected("HMAC-SHA256 signing failed: no API secret".into())
-        })?;
+    async fn account(&self, credentials: &ExchangeCredentials) -> JobResult<Option<Value>> {
+        let secret = credentials
+            .api_secret
+            .as_deref()
+            .ok_or_else(|| AppError::internal("HMAC-SHA256 signing failed: no API secret"))?;
         let query = format!("timestamp={}", self.clock.now().timestamp_millis());
         let signature = sign(secret, &query);
         let url = format!(
@@ -58,33 +57,33 @@ impl<'a> Binance<'a> {
             .timeout(TIMEOUT)
             .send()
             .await
-            .map_err(|e| FetchError::Unexpected(describe(&e)))?;
+            .map_err(|e| AppError::internal(describe(&e)))?;
         let status = response.status();
         if !status.is_success() {
-            return Err(FetchError::Unexpected(format!(
-                "{status} from GET {ACCOUNT_PATH}"
-            )));
+            return Err(AppError::internal(format!("{status} from GET {ACCOUNT_PATH}")).into());
         }
         let json = is_json(&response);
         let body = read_capped_bytes(response, MAX_RESPONSE_BYTES)
             .await
             .map_err(|e| match e {
-                ReadBodyError::Transport(err) => FetchError::Unexpected(describe(&err)),
+                ReadBodyError::Transport(err) => AppError::internal(describe(&err)),
                 ReadBodyError::TooLarge { .. } => {
-                    FetchError::Unexpected(format!("unreadable body from GET {ACCOUNT_PATH}"))
+                    AppError::internal(format!("unreadable body from GET {ACCOUNT_PATH}"))
                 }
             })?;
         if is_blank(&body) {
             return Ok(None);
         }
         if !json {
-            return Err(FetchError::Unexpected(format!(
+            return Err(AppError::internal(format!(
                 "unsupported content type from GET {ACCOUNT_PATH}"
-            )));
+            ))
+            .into());
         }
         serde_json::from_slice(&body)
             .map(Some)
-            .map_err(|_| FetchError::Unexpected(format!("unreadable body from GET {ACCOUNT_PATH}")))
+            .map_err(|_| AppError::internal(format!("unreadable body from GET {ACCOUNT_PATH}")))
+            .map_err(JobError::App)
     }
 }
 
@@ -104,11 +103,10 @@ fn as_text(node: Option<&Value>, default: &str) -> String {
     }
 }
 
-fn amount(node: Option<&Value>) -> Result<Decimal, FetchError> {
+fn amount(node: Option<&Value>) -> JobResult<Decimal> {
     let text = as_text(node, "0");
-    parse_big_decimal(&text).ok_or_else(|| {
-        FetchError::Unexpected("Binance returned a balance that is not a number".into())
-    })
+    parse_big_decimal(&text)
+        .ok_or_else(|| AppError::internal("Binance returned a balance that is not a number").into())
 }
 
 #[async_trait]
@@ -116,13 +114,15 @@ impl ExchangePort for Binance<'_> {
     async fn fetch_positions(
         &self,
         credentials: &ExchangeCredentials,
-    ) -> Result<Vec<ExchangePosition>, FetchError> {
+    ) -> JobResult<Vec<ExchangePosition>> {
         // Never an empty list for an unreadable response: "no body" read as "no coins" would
         // write a EUR 0 cliff into the net-worth history.
         let Some(response) = self.account(credentials).await? else {
-            return Err(FetchError::Sync(format!(
+            return Err(SyncError::uncoded(format!(
                 "Binance returned an empty response for {ACCOUNT_PATH}."
-            )));
+            ))
+            .kind(SyncErrorKind::FormatChanged)
+            .into());
         };
         let mut holdings = Vec::new();
         if let Some(Value::Array(balances)) = response.get("balances") {
@@ -142,14 +142,13 @@ impl ExchangePort for Binance<'_> {
         Ok(holdings)
     }
 
-    async fn test_connection(&self, credentials: &ExchangeCredentials) -> Result<bool, FetchError> {
+    async fn test_connection(&self, credentials: &ExchangeCredentials) -> JobResult<bool> {
         match self.account(credentials).await {
             Ok(_) => Ok(true),
-            Err(FetchError::Sync(message) | FetchError::Unexpected(message)) => {
-                tracing::warn!("Binance connection test failed: {message}");
+            Err(error) => {
+                tracing::warn!("Binance connection test failed: {error}");
                 Ok(false)
             }
-            Err(error @ FetchError::Coded { .. }) => Err(error),
         }
     }
 }

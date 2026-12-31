@@ -4,9 +4,11 @@
 use reqwest::Method;
 use url::Url;
 
+use super::Hooks;
 use super::json::{self, AccountSet};
 use super::urls;
-use super::{Hooks, SyncError};
+use crate::ledger::sidecar::SidecarErrorCode;
+use crate::ledger::sync_error::{SyncError, SyncErrorKind};
 use crate::ledger::sync_values::java_trim;
 use chrono::NaiveDate;
 
@@ -15,6 +17,10 @@ const MAX_ACCOUNTS_BODY: usize = 2_000_000;
 
 const UNREACHABLE: &str = "Could not reach the SimpleFIN server. Try again in a moment.";
 const TOO_LARGE: &str = "SimpleFIN returned a response that is too large.";
+
+fn unreachable() -> SyncError {
+    SyncError::uncoded(UNREACHABLE).kind(SyncErrorKind::NETWORK)
+}
 
 struct Response {
     status: u16,
@@ -40,25 +46,18 @@ async fn send(
         request = request.header(reqwest::header::AUTHORIZATION, authorization);
     }
     // The error is never logged or wrapped: reqwest's message quotes the URL.
-    let mut response = request
-        .send()
-        .await
-        .map_err(|_| SyncError::new(UNREACHABLE))?;
+    let mut response = request.send().await.map_err(|_| unreachable())?;
     let status = response.status().as_u16();
     if response
         .content_length()
         .is_some_and(|length| length > max_body as u64)
     {
-        return Err(SyncError::new(TOO_LARGE));
+        return Err(SyncError::uncoded(TOO_LARGE));
     }
     let mut body = Vec::new();
-    while let Some(chunk) = response
-        .chunk()
-        .await
-        .map_err(|_| SyncError::new(UNREACHABLE))?
-    {
+    while let Some(chunk) = response.chunk().await.map_err(|_| unreachable())? {
         if body.len() + chunk.len() > max_body {
-            return Err(SyncError::new(TOO_LARGE));
+            return Err(SyncError::uncoded(TOO_LARGE));
         }
         body.extend_from_slice(&chunk);
     }
@@ -71,15 +70,16 @@ async fn send(
 fn require_success(response: &Response, call: &str) -> Result<(), SyncError> {
     let status = response.status;
     if (300..400).contains(&status) {
-        return Err(SyncError::new(
+        return Err(SyncError::uncoded(
             "The SimpleFIN server redirected the request, which Picsou refuses.",
         ));
     }
     if !(200..300).contains(&status) {
         tracing::warn!("SimpleFIN {call} failed with HTTP {status}");
-        return Err(SyncError::new(format!(
+        return Err(SyncError::uncoded(format!(
             "SimpleFIN could not complete the request (HTTP {status})."
-        )));
+        ))
+        .kind(SyncErrorKind::of_status(status)));
     }
     Ok(())
 }
@@ -89,9 +89,7 @@ pub async fn claim(hooks: &Hooks, setup_token: &str) -> Result<String, SyncError
     let url = urls::claim_url(setup_token)?;
     let response = send(hooks, Method::POST, url, None, MAX_CLAIM_BODY).await?;
     if response.status == 403 {
-        return Err(SyncError::new(
-            "This SimpleFIN setup token is invalid or has already been used. Create a new one and paste it again.",
-        ));
+        return Err(SyncError::uncoded("This SimpleFIN setup token is invalid or has already been used. Create a new one and paste it again.").kind(SyncErrorKind::Refused));
     }
     require_success(&response, "claim")?;
     let mut access_url = java_trim(&response.body);
@@ -120,20 +118,21 @@ pub async fn fetch_accounts(
     )
     .await?;
     if response.status == 403 {
-        return Err(SyncError::coded(
+        return Err(SyncError::new(
+            SidecarErrorCode::SessionExpired,
             "SimpleFIN refused the stored access. It may have been revoked. Disconnect and connect with a new setup token.",
-            "SESSION_EXPIRED",
         ));
     }
     if response.status == 402 {
-        return Err(SyncError::new(
+        return Err(SyncError::uncoded(
             "SimpleFIN requires payment before it will return accounts.",
-        ));
+        )
+        .kind(SyncErrorKind::Refused));
     }
     require_success(&response, "accounts")?;
     let set = json::parse(&response.body)?;
     if set.accounts.is_empty() && !set.errors.is_empty() {
-        return Err(SyncError::new(set.errors.join(" ")));
+        return Err(SyncError::uncoded(set.errors.join(" ")));
     }
     Ok(set)
 }

@@ -7,11 +7,11 @@ use crate::db::Db;
 use async_trait::async_trait;
 use sha2::{Digest, Sha256};
 
-use super::error::LouveResult;
 use super::oauth;
 use crate::AppState;
 use crate::db;
 use crate::error::AppResult;
+use crate::ledger::sync_error::JobResult;
 
 const KEY_PREFIX: &str = "louve.client-id:";
 
@@ -80,7 +80,7 @@ pub fn key(redirect_uri: &str) -> String {
 
 /// The stored client id for redirect_uri, registering one when there is none. Of two
 /// registrations racing for the same URI (another instance), the first one stored wins.
-pub async fn client_id_for(state: &AppState, redirect_uri: &str) -> LouveResult<String> {
+pub async fn client_id_for(state: &AppState, redirect_uri: &str) -> JobResult<String> {
     let hooks = &state.sync.louve;
     let _serialized = hooks.registry_lock.lock().await;
     let key = key(redirect_uri);
@@ -101,27 +101,22 @@ pub async fn client_id_for(state: &AppState, redirect_uri: &str) -> LouveResult<
 }
 
 /// Drops the registration of redirect_uri if it still holds the refused client id: a newer
-/// registration is kept, and a second forget finds 0 rows instead of failing.
-pub async fn forget(
-    state: &AppState,
-    redirect_uri: Option<&str>,
-    client_id: Option<&str>,
-) -> AppResult<()> {
-    let (Some(redirect_uri), Some(client_id)) = (redirect_uri, client_id) else {
-        return Ok(());
-    };
-    if client_id.trim().is_empty() {
-        return Ok(());
-    }
+/// registration is kept, and a second forget finds 0 rows. A failure is only logged: the caller
+/// reports the refusal itself.
+pub async fn forget(state: &AppState, redirect_uri: &str, client_id: &str) {
     let hooks = &state.sync.louve;
     let _serialized = hooks.registry_lock.lock().await;
-    if hooks
+    match hooks
         .settings
         .delete_if_value(&key(redirect_uri), client_id)
-        .await?
-        > 0
+        .await
     {
-        tracing::info!("Dropped the Louve Invest client registration Louve no longer recognises");
+        Ok(0) => {}
+        Ok(_) => tracing::info!(
+            "Dropped the Louve Invest client registration Louve no longer recognises"
+        ),
+        Err(_) => tracing::warn!(
+            "Could not drop the refused Louve Invest client registration (type=AppError)"
+        ),
     }
-    Ok(())
 }

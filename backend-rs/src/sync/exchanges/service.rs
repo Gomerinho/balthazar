@@ -4,14 +4,13 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use crate::db::DbHandle;
 use chrono::{DateTime, NaiveDate, Utc};
-use http::StatusCode;
 use rust_decimal::Decimal;
 use serde_json::Value;
 
 use super::model::{
     ExchangeCredentials, ExchangePosition, ExchangeStatusResponse, ExchangeType, SessionRow,
 };
-use super::port::{self, ExchangePort, FetchError};
+use super::port::{self, ExchangePort};
 use super::store::{self, SessionDraft};
 use crate::AppState;
 use crate::accounts::dto;
@@ -22,6 +21,7 @@ use crate::ledger::accounts::{self, NewAccount};
 use crate::ledger::decimal::{HALF_UP, set_scale};
 use crate::ledger::model::{Account, AccountType, HoldingDraft};
 use crate::ledger::sidecar::{SourceSyncResult, SyncStatus};
+use crate::ledger::sync_error::{JobError, JobResult, SyncError};
 use crate::ledger::sync_values::{java_is_blank, java_strip, java_trim};
 use crate::ledger::valuation::{self, SnapshotContext};
 use crate::ledger::{holdings, members};
@@ -41,10 +41,6 @@ pub struct SuppliedCredentials {
 
 fn session_not_found() -> AppError {
     AppError::NotFound("Exchange session not found".to_owned())
-}
-
-fn sync_error(detail: impl Into<String>) -> AppError {
-    AppError::status(StatusCode::UNPROCESSABLE_ENTITY, detail)
 }
 
 fn trim_to_null(value: Option<&str>) -> Option<String> {
@@ -144,18 +140,11 @@ pub async fn add_exchange(
     let sign_in = removals.sign_in(exchange.as_str(), member_id);
     match adapter.test_connection(&credentials).await {
         Ok(true) => {}
-        Ok(false) => return Err(connection_error(exchange)),
-        Err(FetchError::Sync(detail)) => {
-            tracing::warn!("Crypto exchange connection test failed for {exchange}: {detail}");
-            return Err(sync_error(detail));
-        }
-        Err(FetchError::Coded { code, detail }) => {
-            tracing::warn!("Crypto exchange connection test failed for {exchange}: {detail}");
-            return Err(coded_sync_error(code, detail));
-        }
-        Err(FetchError::Unexpected(cause)) => {
+        Ok(false) => return Err(connection_error(exchange).into()),
+        Err(JobError::Sync(e)) => return Err(e.into()),
+        Err(cause) => {
             tracing::error!("Crypto exchange connection test failed for {exchange}: {cause}");
-            return Err(connection_error(exchange));
+            return Err(connection_error(exchange).into());
         }
     }
     members::find_by_id(&state.db, member_id)
@@ -191,14 +180,10 @@ pub async fn add_exchange(
     respond(state, &account).await
 }
 
-fn connection_error(exchange: ExchangeType) -> AppError {
-    sync_error(format!(
+fn connection_error(exchange: ExchangeType) -> SyncError {
+    SyncError::uncoded(format!(
         "Could not connect to {exchange}. Please check your API keys."
     ))
-}
-
-fn coded_sync_error(code: &'static str, detail: String) -> AppError {
-    AppError::coded(StatusCode::UNPROCESSABLE_ENTITY, code, detail)
 }
 
 /// Syncs one of the member's sessions.
@@ -207,7 +192,7 @@ pub async fn sync(state: &AppState, session_id: i64, member_id: i64) -> AppResul
         .await?
         .ok_or_else(session_not_found)?;
     let exchange = ExchangeType::parse(&session.exchange_type)
-        .ok_or_else(|| sync_error("This exchange isn't supported yet."))?;
+        .ok_or_else(|| SyncError::uncoded("This exchange isn't supported yet."))?;
     let adapter = port::adapter(state, exchange);
     let credentials = credentials_of(state, &session)?;
     let account = run_sync(
@@ -257,43 +242,8 @@ enum Target<'a> {
     },
 }
 
-/// What failed inside a sync. Specific messages name what to do and reach the user as-is;
-/// anything else is logged and replaced by the generic "try again later".
-enum Failure {
-    Specific(String),
-    Coded {
-        code: &'static str,
-        detail: String,
-    },
-    /// The member deleted the exchange's account, which no sync brings back.
-    AccountDeleted,
-    Generic(String),
-}
-
-impl From<FetchError> for Failure {
-    fn from(error: FetchError) -> Self {
-        match error {
-            FetchError::Sync(message) => Self::Specific(message),
-            FetchError::Coded { code, detail } => Self::Coded { code, detail },
-            FetchError::Unexpected(message) => Self::Generic(message),
-        }
-    }
-}
-
-impl From<crate::db::Error> for Failure {
-    fn from(error: crate::db::Error) -> Self {
-        Self::Generic(format!("database: {error}"))
-    }
-}
-
-impl From<AppError> for Failure {
-    fn from(error: AppError) -> Self {
-        Self::Generic(error.to_string())
-    }
-}
-
-fn removed(exchange: ExchangeType, during: &str) -> Failure {
-    Failure::Specific(format!(
+fn removed(exchange: ExchangeType, during: &str) -> SyncError {
+    SyncError::uncoded(format!(
         "The {exchange} connection was removed during the {during}."
     ))
 }
@@ -304,7 +254,7 @@ async fn fail(
     state: &AppState,
     exchange: ExchangeType,
     session_id: Option<i64>,
-    failure: Failure,
+    failure: JobError,
 ) -> AppError {
     if let Some(id) = session_id
         && let Err(e) = store::mark_error(&state.db, id, state.clock.now()).await
@@ -312,32 +262,28 @@ async fn fail(
         tracing::error!("Could not mark exchange session {id} as ERROR: {e}");
     }
     match failure {
-        Failure::Specific(message) => {
-            tracing::warn!("Crypto exchange sync failed for {exchange}: {message}");
-            sync_error(message)
-        }
-        Failure::Coded { code, detail } => {
-            tracing::warn!("Crypto exchange sync failed for {exchange}: {detail}");
-            coded_sync_error(code, detail)
-        }
-        Failure::AccountDeleted => {
-            let mut message = format!(
-                "Your {exchange} account was deleted. Restore it in Settings, Workspace & System, \
-                 Deleted accounts, then try again."
-            );
-            // Removing an exchange deletes its account too: connecting it again has no session yet.
-            if session_id.is_some() {
-                message += &format!(" To stop syncing it, remove the {exchange} connection.");
-            }
-            sync_error(message)
-        }
-        Failure::Generic(cause) => {
+        JobError::Sync(e) => e.into(),
+        cause => {
             tracing::error!("Crypto exchange sync failed for {exchange}: {cause}");
-            sync_error(format!(
+            SyncError::uncoded(format!(
                 "Could not sync your {exchange} account. Please try again later."
             ))
+            .into()
         }
     }
+}
+
+/// The member deleted the exchange's account, which no sync brings back.
+fn account_deleted(exchange: ExchangeType, connected: bool) -> SyncError {
+    let mut message = format!(
+        "Your {exchange} account was deleted. Restore it in Settings, Workspace & System, \
+         Deleted accounts, then try again."
+    );
+    // Removing an exchange deletes its account too: connecting it again has no session yet.
+    if connected {
+        message += &format!(" To stop syncing it, remove the {exchange} connection.");
+    }
+    SyncError::uncoded(message)
 }
 
 async fn run_sync(
@@ -354,7 +300,7 @@ async fn run_sync(
     };
     let positions = match adapter.fetch_positions(credentials).await {
         Ok(positions) => positions,
-        Err(e) => return Err(fail(state, exchange, committed_id, e.into()).await),
+        Err(e) => return Err(fail(state, exchange, committed_id, e).await),
     };
     let now = state.clock.now();
     let today = state.clock.today();
@@ -363,7 +309,7 @@ async fn run_sync(
     let renamed = adapter.renamed_tickers();
     let valued = match value(state, exchange, &positions, renamed, today).await {
         Ok(valued) => valued,
-        Err(e) => return Err(fail(state, exchange, committed_id, e.into()).await),
+        Err(e) => return Err(fail(state, exchange, committed_id, e).await),
     };
     // The account is valued as stored too, with a ticker or a currency the member may have set.
     let stored = valuation::needs_of_external(
@@ -402,9 +348,10 @@ async fn run_sync(
             now,
             today,
         )
-        .await?;
+        .await?
+        .ok_or_else(|| account_deleted(exchange, committed_id.is_some()))?;
         store::mark_connected(&mut tx, session_id, now).await?;
-        Ok::<_, Failure>(account)
+        Ok::<_, JobError>(account)
     }
     .await;
     let removals = &state.connectors.removals;
@@ -421,7 +368,7 @@ async fn run_sync(
             };
             match committed {
                 Ok(true) => return Ok(account),
-                Ok(false) => removed(exchange, "sign-in"),
+                Ok(false) => removed(exchange, "sign-in").into(),
                 Err(e) => e.into(),
             }
         }
@@ -434,7 +381,7 @@ async fn run_sync(
                 Target::Save { sign_in, .. }
                     if removals.removed_since(*sign_in, bank, member_id) =>
                 {
-                    removed(exchange, "sign-in")
+                    removed(exchange, "sign-in").into()
                 }
                 _ => failure,
             }
@@ -459,7 +406,7 @@ async fn value<'a>(
     positions: &'a [ExchangePosition],
     renamed: &'static [(&'static str, &'static str)],
     today: NaiveDate,
-) -> Result<Valued<'a>, FetchError> {
+) -> JobResult<Valued<'a>> {
     let quantities = port::quantities_in_range(exchange, positions)?;
     // Crypto-only: an unmapped coin must never be valued as the equity under the same symbol.
     let tickers: BTreeSet<String> = quantities.keys().cloned().collect();
@@ -501,7 +448,7 @@ async fn value<'a>(
 }
 
 /// Writes the account, its holdings (summed per asset), the per-product breakdown and today's
-/// snapshot.
+/// snapshot. None when the member deleted that account.
 async fn apply(
     conn: &mut DbHandle<'_>,
     state: &AppState,
@@ -510,7 +457,7 @@ async fn apply(
     valued: &Valued<'_>,
     now: DateTime<Utc>,
     today: NaiveDate,
-) -> Result<Account, Failure> {
+) -> JobResult<Option<Account>> {
     let Valued {
         positions,
         renamed,
@@ -527,15 +474,15 @@ async fn apply(
     if let Some(account) = &existing
         && accounts::kept_by_hand(account, exchange.as_str())
     {
-        return Ok(account.clone());
+        return Ok(Some(account.clone()));
     }
     // Nothing valued: refuse when there is a balance to overwrite (a zero snapshot is never
     // revisited); on the first sync create the account unvalued and write no snapshot.
     if nothing_priced && existing.is_some() {
-        return Err(Failure::Specific(format!(
+        return Err(SyncError::uncoded(format!(
             "No EUR price available for any asset held on this exchange -- refusing to record a zero \
              balance for {exchange}"
-        )));
+        )).into());
     }
     if nothing_priced {
         tracing::warn!(
@@ -554,11 +501,11 @@ async fn apply(
             tracing::info!(
                 "Crypto exchange: account externalId={external_id} was soft-deleted, skipping sync"
             );
-            return Err(Failure::AccountDeleted);
+            return Ok(None);
         }
         members::find_by_id(&mut *conn, member_id)
             .await?
-            .ok_or_else(|| Failure::Generic("Family member not found".into()))?;
+            .ok_or_else(|| AppError::NotFound("Family member not found".into()))?;
         let mut draft =
             NewAccount::new(member_id, format!("{exchange} Crypto"), AccountType::Crypto);
         draft.provider = Some(exchange.as_str().to_owned());
@@ -622,7 +569,7 @@ async fn apply(
         };
         valuation::upsert_snapshot(&mut *conn, &ctx, &account, total, today).await?;
     }
-    Ok(account)
+    Ok(Some(account))
 }
 
 /// Removes the session and soft-deletes its account: balance_snapshot cascades on account, so

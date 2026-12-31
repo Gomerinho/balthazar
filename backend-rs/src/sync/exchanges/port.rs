@@ -14,18 +14,12 @@ use super::model::{ExchangeCredentials, ExchangePosition, ExchangeType};
 use super::okx::Okx;
 use crate::AppState;
 use crate::ledger::decimal::HALF_UP;
+use crate::ledger::sync_error::{JobError, JobResult, SyncError, SyncErrorKind};
 
-/// Sync and Coded carry safe user-facing diagnostics. Unexpected is logged and replaced
-/// by a generic message.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum FetchError {
-    Sync(String),
-    Coded { code: &'static str, detail: String },
-    Unexpected(String),
-}
-
-pub(super) fn invalid_response(exchange: ExchangeType, reason: &str) -> FetchError {
-    FetchError::Sync(format!("{exchange} returned an invalid response. {reason}"))
+pub(super) fn invalid_response(exchange: ExchangeType, reason: &str) -> JobError {
+    SyncError::uncoded(format!("{exchange} returned an invalid response. {reason}"))
+        .kind(SyncErrorKind::FormatChanged)
+        .into()
 }
 
 pub(super) fn fits_numeric_20_8(amount: Decimal) -> bool {
@@ -36,7 +30,7 @@ pub(super) fn fits_numeric_20_8(amount: Decimal) -> bool {
 pub(super) fn quantities_in_range(
     exchange: ExchangeType,
     positions: &[ExchangePosition],
-) -> Result<BTreeMap<String, Decimal>, FetchError> {
+) -> JobResult<BTreeMap<String, Decimal>> {
     let total_out_of_range = || {
         invalid_response(
             exchange,
@@ -78,7 +72,7 @@ pub(super) fn checked_quantity_sum(
     exchange: ExchangeType,
     a: Decimal,
     b: Decimal,
-) -> Result<Decimal, FetchError> {
+) -> JobResult<Decimal> {
     a.checked_add(b).ok_or_else(|| {
         invalid_response(
             exchange,
@@ -111,14 +105,15 @@ pub trait ExchangePort: Send + Sync {
     }
 
     /// Every non-zero position, one per (product, asset). Fails rather than return a partial
-    /// list: the caller writes the sum into a daily snapshot.
+    /// list: the caller writes the sum into a daily snapshot. A Sync failure reaches the member as
+    /// it is; any other is logged and replaced by a generic message.
     async fn fetch_positions(
         &self,
         credentials: &ExchangeCredentials,
-    ) -> Result<Vec<ExchangePosition>, FetchError>;
+    ) -> JobResult<Vec<ExchangePosition>>;
 
     /// Whether these credentials can read the account. A refusal may carry a diagnostic.
-    async fn test_connection(&self, credentials: &ExchangeCredentials) -> Result<bool, FetchError>;
+    async fn test_connection(&self, credentials: &ExchangeCredentials) -> JobResult<bool>;
 }
 
 /// The adapter of an exchange type.
