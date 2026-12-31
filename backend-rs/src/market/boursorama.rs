@@ -79,6 +79,7 @@ impl Boursorama {
 
     /// Resolves an ISIN or ticker (exchange suffix stripped) to Boursorama's internal symbol
     /// (`LU1681043599` / `CW8.PA` → `1rTCW8`).
+    #[tracing::instrument(name = "market", skip_all, fields(provider = "boursorama"))]
     pub async fn resolve_symbol(&self, identifier: &str) -> Option<String> {
         let query = bare_ticker(identifier.trim());
         if query.is_empty() {
@@ -116,6 +117,7 @@ impl Boursorama {
     }
 
     /// Fetches and parses ETF composition by ISIN or ticker; returns `None` if unavailable or empty.
+    #[tracing::instrument(name = "market", skip_all, fields(provider = "boursorama"))]
     pub async fn fetch_composition(&self, identifier: &str) -> Option<EtfComposition> {
         let symbol = self.resolve_symbol(identifier).await?;
         let html = self.fetch_composition_html(&symbol).await?;
@@ -132,6 +134,7 @@ impl Boursorama {
 
     /// Fetches the ISIN of an equity from its Boursorama quote page (`/cours/{symbol}/`),
     /// verifying that the page actually matches the requested symbol before trusting `fv_code_isin`.
+    #[tracing::instrument(name = "market", skip_all, fields(provider = "boursorama"))]
     pub async fn fetch_equity_isin(&self, identifier: &str) -> Option<String> {
         let symbol = self.resolve_symbol(identifier).await?;
         let encoded = percent_encoding::utf8_percent_encode(&symbol, QUERY_VALUE);

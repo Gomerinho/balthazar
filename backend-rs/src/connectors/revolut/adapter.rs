@@ -6,6 +6,7 @@
 use std::str::FromStr;
 use std::sync::LazyLock;
 use std::time::Duration;
+use tracing::Instrument;
 
 use chrono::NaiveDate;
 use http::{Method, StatusCode};
@@ -111,11 +112,9 @@ fn unexpected(message: impl Into<String>) -> JobError {
 pub async fn sync(state: &AppState, member_id: i64) -> Result<Vec<RevolutAccountData>, JobError> {
     tracing::info!("Requesting Revolut sync via revolut-auth sidecar for member {member_id}");
     let http = SidecarHttp::new(state, SERVICE, "Revolut");
-    let _poller = Poller(tokio::spawn(poll_progress(
-        state.clone(),
-        http.clone(),
-        member_id,
-    )));
+    let _poller = Poller(tokio::spawn(
+        poll_progress(state.clone(), http.clone(), member_id).in_current_span(),
+    ));
     let body = json!({ "memberId": member_id.to_string() });
     let response = match http
         .send(Method::POST, "/sync", Some(&body), SYNC_TIMEOUT)

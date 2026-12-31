@@ -5,6 +5,7 @@
 use std::collections::HashMap;
 use std::convert::Infallible;
 use std::sync::atomic::{AtomicU64, Ordering};
+use tracing::Instrument;
 
 use axum::body::Bytes;
 use axum::extract::{Query, State};
@@ -157,14 +158,17 @@ where
     Fut: Future<Output = ()> + Send + 'static,
 {
     let (tx, rx) = mpsc::channel(64);
-    tokio::spawn(async move {
-        if let Some(event) = initial
-            && tx.send(Ok(event)).await.is_err()
-        {
-            return;
+    tokio::spawn(
+        async move {
+            if let Some(event) = initial
+                && tx.send(Ok(event)).await.is_err()
+            {
+                return;
+            }
+            producer(tx).await;
         }
-        producer(tx).await;
-    });
+        .in_current_span(),
+    );
     futures::stream::unfold(rx, |mut rx| async move {
         rx.recv().await.map(|item| (item, rx))
     })

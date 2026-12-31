@@ -172,6 +172,7 @@ impl CoinGecko {
     }
 
     /// getPricesEur over the registry's coins; a failure is no prices, a 429 arms the cooldown.
+    #[tracing::instrument(name = "market", skip_all, fields(provider = "coingecko"))]
     pub async fn prices_eur(&self, tickers: &BTreeSet<String>) -> HashMap<String, Decimal> {
         let ids = self.coin_ids(tickers).await;
         if ids.is_empty() || self.cooldown.active() {
@@ -210,6 +211,7 @@ impl CoinGecko {
 
     /// getLogoUrls over the registry's coins (LogoProviderPort), with an in-memory TTL cache
     /// keyed by CoinGecko coin id so repeated holdings/positions reads skip `/coins/markets`.
+    #[tracing::instrument(name = "market", skip_all, fields(provider = "coingecko"))]
     pub async fn logo_urls(&self, tickers: &BTreeSet<String>) -> HashMap<String, String> {
         let upper: BTreeSet<String> = tickers.iter().map(|t| t.to_uppercase()).collect();
         let ids = self.coin_ids(&upper).await;
@@ -298,6 +300,7 @@ impl CoinGecko {
     }
 
     /// getHistoricalPricesEur: daily closes from /coins/{id}/market_chart/range.
+    #[tracing::instrument(name = "market", skip_all, fields(provider = "coingecko"))]
     pub async fn historical_prices_eur(
         &self,
         ticker: &str,
@@ -319,6 +322,7 @@ impl CoinGecko {
     }
 
     /// getIntradayPricesEur: hourly prices from /coins/{id}/market_chart/range.
+    #[tracing::instrument(name = "market", skip_all, fields(provider = "coingecko"))]
     pub async fn intraday_prices_eur(
         &self,
         ticker: &str,
@@ -420,6 +424,7 @@ impl CoinGecko {
 
     /// resolveBySymbol: looks up candidate tickers by symbol on /coins/markets and returns coins
     /// that pass the market-cap-rank dominance rule.
+    #[tracing::instrument(name = "market", skip_all, fields(provider = "coingecko"))]
     pub async fn resolve_by_symbol(&self, tickers: &BTreeSet<String>) -> Resolution {
         let wanted: Vec<String> = tickers
             .iter()

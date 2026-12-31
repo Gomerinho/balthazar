@@ -544,6 +544,15 @@ impl Config {
             })
     }
 
+    /// LOGGING_FORMAT: `text`, the default, or `json`.
+    pub fn log_json_of(env: &Env) -> Result<bool, ConfigError> {
+        match env.non_blank("LOGGING_FORMAT").as_deref() {
+            None | Some("text") => Ok(false),
+            Some("json") => Ok(true),
+            Some(_) => Err(invalid("LOGGING_FORMAT must be text or json")),
+        }
+    }
+
     /// Enable Banking private key path: `ENABLEBANKING_PRIVATE_KEY_PATH` when set (including an
     /// explicit empty value, which disables the file lookup so inline `ENABLEBANKING_PRIVATE_KEY`
     /// is used), otherwise `.local/keys/enablebanking-private.pem` under the `dev` profile or
@@ -561,6 +570,8 @@ impl Config {
     }
 
     pub fn load(env: &Env) -> Result<Self, ConfigError> {
+        // Used before this runs, by `main`; refused here with the other settings.
+        Self::log_json_of(env)?;
         let secrets = secrets::bootstrap(env).map_err(|e| invalid(e.to_string()))?;
         Self::from_resolved(env, &secrets)
     }

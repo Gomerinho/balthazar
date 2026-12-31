@@ -2,6 +2,7 @@
 //! other side directly, or because there is more than one implementation. No SQL, no business rule.
 
 use std::sync::{Arc, OnceLock, Weak};
+use tracing::Instrument;
 
 use crate::db::DbHandle;
 use async_trait::async_trait;
@@ -194,9 +195,12 @@ impl ConnectionRemoval for SyncConnectionRemoval {
                 let after_commit = removed.then(|| -> Box<dyn FnOnce() + Send> {
                     let revoke_state = state.clone();
                     Box::new(move || {
-                        tokio::spawn(async move {
-                            removal.revoke_after_commit(&revoke_state).await;
-                        });
+                        tokio::spawn(
+                            async move {
+                                removal.revoke_after_commit(&revoke_state).await;
+                            }
+                            .in_current_span(),
+                        );
                     })
                 });
                 return Ok(RemovedConnection {

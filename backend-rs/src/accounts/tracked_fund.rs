@@ -4,6 +4,7 @@
 //! truth: no `account_holding` row is ever written for it.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
+use tracing::Instrument;
 
 use chrono::{DateTime, Utc};
 
@@ -129,24 +130,27 @@ pub async fn resolve_and_link(
 /// Off the request: links the saved ISIN to its ticker, then refreshes the profile of the
 /// fund's key (the ticker, else the ISIN). Failures are logged, never surfaced.
 pub fn spawn_resolution(state: AppState, isin: String) {
-    tokio::spawn(async move {
-        let linked = resolve_and_link(
-            &mut state.db.pool_handle(),
-            state.market.openfigi(),
-            &isin,
-            state.clock.now(),
-        )
-        .await;
-        let key = match linked {
-            Ok(Some(ticker)) => ticker,
-            Ok(None) => isin,
-            Err(e) => {
-                tracing::warn!("Could not link tracked fund {isin} to a ticker: {e}");
-                isin
-            }
-        };
-        refresh::refresh_stale(&state, &BTreeSet::from([key]), 1).await;
-    });
+    tokio::spawn(
+        async move {
+            let linked = resolve_and_link(
+                &mut state.db.pool_handle(),
+                state.market.openfigi(),
+                &isin,
+                state.clock.now(),
+            )
+            .await;
+            let key = match linked {
+                Ok(Some(ticker)) => ticker,
+                Ok(None) => isin,
+                Err(e) => {
+                    tracing::warn!("Could not link tracked fund {isin} to a ticker: {e}");
+                    isin
+                }
+            };
+            refresh::refresh_stale(&state, &BTreeSet::from([key]), 1).await;
+        }
+        .in_current_span(),
+    );
 }
 
 /// The weekly retry: links every tracked ISIN of a live account that has no ticker yet.

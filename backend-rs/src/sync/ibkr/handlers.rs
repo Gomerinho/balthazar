@@ -28,6 +28,7 @@ impl Validate for IbkrConnectRequest {
     }
 }
 
+#[tracing::instrument(name = "sync", skip_all, fields(connector = "ibkr", member_id = auth.member_id))]
 pub async fn connect(
     State(state): State<AppState>,
     auth: Auth,
@@ -48,6 +49,7 @@ pub async fn status(State(state): State<AppState>, auth: Auth) -> AppResult<Resp
     Ok(axum::Json(status).into_response())
 }
 
+#[tracing::instrument(name = "sync", skip_all, fields(connector = "ibkr", member_id = auth.member_id))]
 pub async fn sync(State(state): State<AppState>, auth: Auth, ip: ClientIp) -> AppResult<Response> {
     if !state
         .limits

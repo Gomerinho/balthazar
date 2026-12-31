@@ -10,6 +10,7 @@ use std::time::Duration;
 use crate::db::Db;
 use tokio::sync::watch;
 use tokio::task::JoinSet;
+use tracing::Instrument;
 
 use crate::AppState;
 use crate::clock::AppClock;
@@ -71,6 +72,7 @@ pub fn spawn_schedulers(state: AppState, stop: watch::Receiver<bool>) -> Schedul
         let s = state.clone();
         let rx = stop.clone();
         tasks.spawn(fixed_delay_loop(
+            "catch-up",
             Duration::from_secs(60),
             Duration::from_secs(60),
             rx,
@@ -97,6 +99,7 @@ pub fn spawn_schedulers(state: AppState, stop: watch::Receiver<bool>) -> Schedul
                 () = wait_for_stop(&mut rx) => return,
             }
             fixed_delay_loop(
+                "price-refresh",
                 Duration::from_secs(5),
                 Duration::from_secs(3600),
                 rx,
@@ -118,6 +121,7 @@ pub fn spawn_schedulers(state: AppState, stop: watch::Receiver<bool>) -> Schedul
         let s = state.clone();
         let rx = stop.clone();
         tasks.spawn(fixed_delay_loop(
+            "cleanup",
             Duration::from_secs(60),
             Duration::from_secs(60),
             rx,
@@ -136,6 +140,7 @@ pub fn spawn_schedulers(state: AppState, stop: watch::Receiver<bool>) -> Schedul
         let s = state.clone();
         let rx = stop.clone();
         tasks.spawn(fixed_delay_loop(
+            "profile-reconciliation",
             Duration::from_secs(30),
             Duration::from_hours(24),
             rx,
@@ -157,6 +162,7 @@ pub fn spawn_schedulers(state: AppState, stop: watch::Receiver<bool>) -> Schedul
         let s = state;
         let rx = stop;
         tasks.spawn(fixed_delay_loop(
+            "stale-sync-recovery",
             Duration::from_secs(300),
             Duration::from_secs(300),
             rx,
@@ -199,6 +205,7 @@ async fn sleep_or_stop(duration: Duration, rx: &mut watch::Receiver<bool>) -> bo
 }
 
 async fn fixed_delay_loop<F, Fut>(
+    job: &'static str,
     initial_delay: Duration,
     delay: Duration,
     mut rx: watch::Receiver<bool>,
@@ -212,7 +219,7 @@ async fn fixed_delay_loop<F, Fut>(
     }
     loop {
         tokio::select! {
-            () = action() => {}
+            () = action().instrument(tracing::info_span!("job", job)) => {}
             () = wait_for_stop(&mut rx) => return,
         }
         if !sleep_or_stop(delay, &mut rx).await {

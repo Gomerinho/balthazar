@@ -250,6 +250,7 @@ impl PreciousMetals {
     }
 
     /// getPricesEur, keyed by the strings in `tickers` as received (matching Java).
+    #[tracing::instrument(name = "market", skip_all, fields(provider = "metals"))]
     pub async fn prices_eur(&self, tickers: &BTreeSet<String>) -> HashMap<String, Decimal> {
         let products: Vec<_> = tickers.iter().filter_map(|t| product(t)).collect();
         let mut by_canonical = HashMap::new();
@@ -287,6 +288,7 @@ impl PreciousMetals {
     }
 
     /// The gram's daily series from the gold future; the coins have none.
+    #[tracing::instrument(name = "market", skip_all, fields(provider = "metals"))]
     pub async fn historical_prices_eur(
         &self,
         ticker: &str,
@@ -306,6 +308,7 @@ impl PreciousMetals {
     }
 
     /// The gram hour by hour from the future; a coin's single quote repeated on every hour.
+    #[tracing::instrument(name = "market", skip_all, fields(provider = "metals"))]
     pub async fn intraday_prices_eur(
         &self,
         ticker: &str,

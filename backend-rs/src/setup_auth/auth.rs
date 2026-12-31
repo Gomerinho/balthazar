@@ -144,6 +144,8 @@ pub async fn issue_session(
             jar.clear_persistent();
         }
     }
+    tracing::Span::current().record("member_id", user.member_id);
+    tracing::info!("signed in");
     Ok(())
 }
 
@@ -172,6 +174,7 @@ struct MfaRequired {
     username: String,
 }
 
+#[tracing::instrument(name = "auth", skip_all, fields(step = "login", member_id = tracing::field::Empty))]
 pub async fn login(
     State(state): State<AppState>,
     ip: ClientIp,
@@ -281,6 +284,7 @@ fn mfa_verify_rate_limited(mut jar: Cookies) -> Response {
     (jar, problem).into_response()
 }
 
+#[tracing::instrument(name = "auth", skip_all, fields(step = "mfa_verify", member_id = tracing::field::Empty))]
 pub async fn mfa_verify(
     State(state): State<AppState>,
     ip: ClientIp,
@@ -366,6 +370,7 @@ fn session_revoked(mut jar: Cookies) -> Response {
         .into_response()
 }
 
+#[tracing::instrument(name = "auth", skip_all, fields(step = "refresh"))]
 pub async fn refresh(
     State(state): State<AppState>,
     principal: Option<Auth>,
@@ -414,6 +419,7 @@ pub async fn refresh(
         .into_response())
 }
 
+#[tracing::instrument(name = "auth", skip_all, fields(step = "logout"))]
 pub async fn logout(State(state): State<AppState>, headers: HeaderMap) -> AppResult<Response> {
     if let Some(cookie) = persistent_cookie(&headers) {
         persistent::revoke_by_cookie(&state, &cookie).await?;
@@ -448,6 +454,7 @@ struct UsernameResponse {
     username: String,
 }
 
+#[tracing::instrument(name = "auth", skip_all, fields(step = "change_username"))]
 pub async fn change_username(
     State(state): State<AppState>,
     auth: Auth,
@@ -545,6 +552,7 @@ struct MessageResponse {
     message: &'static str,
 }
 
+#[tracing::instrument(name = "auth", skip_all, fields(step = "change_password"))]
 pub async fn change_password(
     State(state): State<AppState>,
     auth: Auth,
@@ -625,6 +633,7 @@ fn plain_error(message: &'static str) -> Response {
         .into_response()
 }
 
+#[tracing::instrument(name = "auth", skip_all, fields(step = "activate"))]
 pub async fn activate(
     State(state): State<AppState>,
     ip: ClientIp,

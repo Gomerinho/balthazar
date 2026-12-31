@@ -27,6 +27,11 @@ app starts, and there is no way back to an older version except a backup.
 Stop the app, copy the whole volume, start it again. Never copy `picsou.db` from a running app: SQLite
 keeps recent writes in `picsou.db-wal`. A database without its `.secrets/` cannot be read.
 
+## Logs
+
+Each request gets an id, sent back in the `x-request-id` header and written on every line logged under it, the
+background work it starts included. `LOGGING_FORMAT=json` writes one JSON object per line, for a log collector.
+
 ## HTTPS
 
 Enable Banking refuses a plain HTTP callback, and installing the app on a phone needs HTTPS too. Set

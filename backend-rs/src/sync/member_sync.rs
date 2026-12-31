@@ -119,6 +119,7 @@ async fn after_import(
     }
 }
 
+#[tracing::instrument(name = "sync", skip_all, fields(connector = source, member_id = member_id))]
 async fn execute_source(
     state: &AppState,
     source: &'static str,

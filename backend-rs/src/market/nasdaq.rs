@@ -28,6 +28,7 @@ pub struct NasdaqDividend {
 
 /// fetchDividends: the symbol's dividend rows; an error for a failed call or an unusable body
 /// (the caller keeps what it already knows), an empty list for a symbol with none.
+#[tracing::instrument(name = "market", skip_all, fields(provider = "nasdaq"))]
 pub async fn fetch_dividends(
     http: &reqwest::Client,
     base_url: &str,

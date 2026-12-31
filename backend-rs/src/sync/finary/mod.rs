@@ -129,6 +129,7 @@ async fn status(
     Ok(axum::Json(service::status(&state, auth.member_id).await?))
 }
 
+#[tracing::instrument(name = "sync", skip_all, fields(connector = "finary", member_id = auth.member_id))]
 async fn login(
     State(state): State<AppState>,
     auth: Auth,
@@ -144,6 +145,7 @@ async fn login(
     Ok(StatusCode::OK.into_response())
 }
 
+#[tracing::instrument(name = "sync", skip_all, fields(connector = "finary", member_id = auth.member_id))]
 async fn check_totp(
     State(state): State<AppState>,
     auth: Auth,
@@ -167,6 +169,7 @@ fn totp_param(query: Option<&str>) -> Option<String> {
     (!values.is_empty()).then(|| values.join(","))
 }
 
+#[tracing::instrument(name = "sync", skip_all, fields(connector = "finary", member_id = auth.member_id))]
 async fn preview(
     State(state): State<AppState>,
     auth: Auth,
@@ -178,6 +181,7 @@ async fn preview(
     ))
 }
 
+#[tracing::instrument(name = "sync", skip_all, fields(connector = "finary", member_id = auth.member_id))]
 async fn execute(
     State(state): State<AppState>,
     auth: Auth,
@@ -210,6 +214,7 @@ async fn after_import(state: &AppState, member_id: i64, started: chrono::DateTim
     .await;
 }
 
+#[tracing::instrument(name = "sync", skip_all, fields(connector = "finary", member_id = auth.member_id))]
 async fn auto(
     State(state): State<AppState>,
     auth: Auth,
