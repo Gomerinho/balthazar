@@ -365,7 +365,7 @@ impl YahooFinance {
             Ok(Some(price * rate))
         } else {
             tracing::warn!(
-                "Skipping price {price} in {}: FX rate unavailable",
+                "Skipping a price in {}: FX rate unavailable",
                 currency.unwrap_or("null")
             );
             Ok(None)

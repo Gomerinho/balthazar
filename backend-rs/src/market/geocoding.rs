@@ -7,7 +7,7 @@ use rust_decimal::Decimal;
 use serde_json::Value;
 
 use super::num::json_decimal;
-use super::yahoo::{QUERY_VALUE, safe, transport_message};
+use super::yahoo::{QUERY_VALUE, transport_message};
 use crate::http::body::{MAX_RESPONSE_BYTES, read_capped_json};
 
 const TIMEOUT: Duration = Duration::from_secs(10);
@@ -80,24 +80,16 @@ async fn search(
     {
         Ok(r) => r,
         Err(e) => {
-            tracing::warn!(
-                "Geocoding unreachable for '{}' ({})",
-                safe(query),
-                transport_message(&e)
-            );
+            tracing::warn!("Geocoding unreachable ({})", transport_message(&e));
             return Vec::new();
         }
     };
     if !response.status().is_success() {
-        tracing::warn!(
-            "Geocoding failed for '{}': HTTP {}",
-            safe(query),
-            response.status().as_u16()
-        );
+        tracing::warn!("Geocoding failed: HTTP {}", response.status().as_u16());
         return Vec::new();
     }
     let Some(body) = read_capped_json::<Value>(response, MAX_RESPONSE_BYTES).await else {
-        tracing::warn!("Geocoding failed for '{}': unreadable body", safe(query));
+        tracing::warn!("Geocoding failed: unreadable body");
         return Vec::new();
     };
     body.get("features")

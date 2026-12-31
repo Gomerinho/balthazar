@@ -7,6 +7,7 @@
 //! (`rules.rs`), which read the same sources.
 
 mod layers;
+mod logs;
 mod rules;
 #[path = "../../macros/src/sql.rs"]
 mod sql;

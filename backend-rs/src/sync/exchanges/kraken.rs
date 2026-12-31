@@ -17,7 +17,6 @@ use sha2::{Digest, Sha256, Sha512};
 use super::model::{ExchangeCredentials, ExchangePosition, ExchangeType, Product};
 use super::port::{
     ExchangePort, FetchError, checked_quantity_sum, describe, is_blank, is_json, json_decimal,
-    truncate,
 };
 use crate::AppState;
 use crate::clock::AppClock;
@@ -132,8 +131,7 @@ impl<'a> Kraken<'a> {
         drop(last_nonce);
         if !status.is_success() {
             return Err(FetchError::Unexpected(format!(
-                "{status} from POST {BALANCE_PATH}: {}",
-                truncate(&bytes)
+                "{status} from POST {BALANCE_PATH}"
             )));
         }
         if is_blank(&bytes) {
@@ -246,15 +244,15 @@ impl ExchangePort for Kraken<'_> {
         let result = self.balance(credentials).await?;
         // DOT.S and DOT.P are both staked DOT: one position per (product, asset).
         let mut totals: BTreeMap<(Product, String), Decimal> = BTreeMap::new();
-        for (key, amount) in &result {
+        for (asset, amount) in &result {
             let amount = json_decimal(Some(amount)).ok().flatten().ok_or_else(|| {
                 FetchError::Sync("Kraken returned a balance that is not a number.".into())
             })?;
-            if amount <= Decimal::ZERO || key.trim().eq_ignore_ascii_case(FEE_CREDITS) {
+            if amount <= Decimal::ZERO || asset.trim().eq_ignore_ascii_case(FEE_CREDITS) {
                 continue;
             }
-            let Some(position) = position_of(key) else {
-                tracing::warn!("Kraken: skipped balance {key}, not a spot or earn balance");
+            let Some(position) = position_of(asset) else {
+                tracing::warn!("Kraken: skipped balance {asset}, not a spot or earn balance");
                 continue;
             };
             let total = totals.entry(position).or_insert(Decimal::ZERO);

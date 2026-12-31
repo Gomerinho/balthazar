@@ -219,6 +219,7 @@ impl SyncStrategy for Strategy {
                     job.member_id,
                     result.inserted,
                     result.skipped,
+                    // allowed(private-log): a number of rows.
                     result.non_eur
                 );
                 // Only a ledger as recent as the holdings can be replayed.
@@ -712,9 +713,8 @@ async fn zero_legacy_duplicate_pea_accounts(
             continue;
         }
         tracing::info!(
-            "TR: zeroing legacy duplicate PEA account id={} externalId={} member={member_id}",
-            account.id,
-            external_id
+            "TR: zeroing legacy duplicate PEA account id={} member={member_id}",
+            account.id
         );
         holdings::delete_by_account(&mut *conn, account.id).await?;
         let mut zeroed = account;
