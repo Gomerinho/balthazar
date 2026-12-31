@@ -3,6 +3,7 @@
 
 pub mod body;
 pub mod client_ip;
+pub mod dev_fault;
 pub mod json;
 pub mod params;
 pub mod rate_limit;

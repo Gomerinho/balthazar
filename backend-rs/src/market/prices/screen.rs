@@ -13,7 +13,7 @@ use futures::stream::{self, StreamExt};
 use rust_decimal::Decimal;
 use tokio::task::JoinSet;
 
-use super::{ISIN_LOOKUPS_IN_FLIGHT, PriceService};
+use super::{ISIN_LOOKUPS_IN_FLIGHT, PriceService, eur_only_quotes};
 use crate::http::{Answer, in_screen_request, mark_answer};
 use crate::ledger::prices::{self, MAX_FALLBACK_AGE_DAYS, PriceRead, Quote};
 use crate::ledger::sync_values::java_is_blank;
@@ -181,6 +181,9 @@ impl PriceRead for ScreenPrices {
         crypto_only: bool,
         today: NaiveDate,
     ) -> HashMap<String, Quote> {
+        if crate::http::dev_fault::price_unavailable() {
+            return eur_only_quotes(tickers, today);
+        }
         let service = &self.0;
         if !in_screen_request() {
             return service.quotes(tickers, crypto_only, today).await;
@@ -263,6 +266,9 @@ impl PriceRead for ScreenPrices {
         isins: &BTreeSet<String>,
         today: NaiveDate,
     ) -> HashMap<String, Quote> {
+        if crate::http::dev_fault::price_unavailable() {
+            return HashMap::new();
+        }
         let service = &self.0;
         if !in_screen_request() {
             return service.isin_quotes(isins, today).await;
