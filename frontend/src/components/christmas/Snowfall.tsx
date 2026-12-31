@@ -1,4 +1,4 @@
-import type { CSSProperties } from 'react'
+import { type CSSProperties, useEffect, useRef } from 'react'
 
 /**
  * Three scatters of flakes on a 300 px square, in two sizes: each flake is a stroke about 1 px
@@ -45,17 +45,52 @@ const DRIFTS = [
 ]
 const PHONE_DRIFTS = 6
 
+/** Nobody is watching a page left alone this long, and drawing 60 frames a second for it is not free. */
+const REST_AFTER_MS = 30_000
+const INPUTS = ['pointermove', 'pointerdown', 'keydown', 'wheel', 'scroll', 'touchstart', 'focus']
+
 /**
  * Snow falling behind the page. Only `transform` and `translate` move, on fourteen small layers,
- * so the compositor draws every frame alone: no script runs, nothing is laid out or painted
- * again, and a busy page and its snow do not slow each other.
+ * so the compositor draws every frame alone: nothing is laid out or painted again, and a busy
+ * page and its snow do not slow each other. The main thread still wakes for a few frames at each
+ * end of an animation's iteration, so the iterations are long ones.
  * A `div` moves, never the `svg` in it: Chromium animates `translate` on an SVG element on the
  * main thread, with a style recalculation for every frame.
  * It stays behind the cards: a pale dot crossing an amount could read as a separator.
+ * Without input the flakes stop where they are (`data-resting`), and go on at the next one.
  */
 export function Snowfall() {
+  const ref = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    const snow = ref.current
+    if (!snow) return
+    let lastInput = performance.now()
+    let timer = 0
+    // One timer, re-armed for what is left when it fires: an input only notes the time.
+    const check = () => {
+      const left = lastInput + REST_AFTER_MS - performance.now()
+      if (left > 0) timer = window.setTimeout(check, left)
+      else snow.dataset.resting = ''
+    }
+    const wake = () => {
+      lastInput = performance.now()
+      if (snow.dataset.resting === undefined) return
+      delete snow.dataset.resting
+      check()
+    }
+    // Capture: the page scrolls in a panel, and `scroll` does not bubble.
+    const options = { capture: true, passive: true }
+    for (const input of INPUTS) window.addEventListener(input, wake, options)
+    check()
+    return () => {
+      window.clearTimeout(timer)
+      for (const input of INPUTS) window.removeEventListener(input, wake, options)
+    }
+  }, [])
+
   return (
-    <div className="picsou-snowfall" aria-hidden data-testid="snowfall">
+    <div ref={ref} className="picsou-snowfall" aria-hidden data-testid="snowfall">
       {DRIFTS.map((drift, index) => (
         <div
           key={index}
