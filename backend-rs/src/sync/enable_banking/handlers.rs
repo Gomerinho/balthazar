@@ -77,6 +77,7 @@ impl Validate for InitiateRequest {
     }
 }
 
+#[tracing::instrument(name = "sync", skip_all, fields(connector = "enable-banking", member_id = auth.member_id))]
 pub async fn initiate(
     State(state): State<AppState>,
     auth: Auth,
@@ -110,6 +111,7 @@ impl Validate for CompleteRequest {
 
 /// The bank redirects the browser to the SPA, which posts the code here: a POST keeps this
 /// state-changing call under the cross-site request check.
+#[tracing::instrument(name = "sync", skip_all, fields(connector = "enable-banking", member_id = auth.member_id))]
 pub async fn complete(
     State(state): State<AppState>,
     auth: Auth,
@@ -134,6 +136,7 @@ pub async fn status(State(state): State<AppState>, auth: Auth) -> AppResult<Resp
     Ok(axum::Json(all).into_response())
 }
 
+#[tracing::instrument(name = "sync", skip_all, fields(connector = "enable-banking", member_id = auth.member_id))]
 pub async fn retry(
     State(state): State<AppState>,
     auth: Auth,
@@ -143,6 +146,7 @@ pub async fn retry(
     Ok(axum::Json(accounts).into_response())
 }
 
+#[tracing::instrument(name = "sync", skip_all, fields(connector = "enable-banking", member_id = auth.member_id))]
 pub async fn reconnect(
     State(state): State<AppState>,
     auth: Auth,

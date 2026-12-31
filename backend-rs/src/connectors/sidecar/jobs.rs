@@ -6,6 +6,7 @@ use std::collections::HashMap;
 use std::future::Future;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
+use tracing::Instrument;
 
 use tokio::sync::{Notify, Semaphore};
 
@@ -90,13 +91,17 @@ impl Jobs {
             running: self.running.clone(),
             idle: self.idle.clone(),
         };
-        tokio::spawn(async move {
-            let _guard = guard;
-            let Ok(_permit) = executor.permits.clone().acquire_owned().await else {
-                return;
-            };
-            job.await;
-        });
+        tokio::spawn(
+            async move {
+                let _guard = guard;
+                let Ok(_permit) = executor.permits.clone().acquire_owned().await else {
+                    return;
+                };
+                job.await;
+            }
+            // Detached: at the level of an error, for RUST_LOG=warn to keep it, as in `http::trace`.
+            .instrument(tracing::error_span!("sync_job", connector = name)),
+        );
         Ok(())
     }
 

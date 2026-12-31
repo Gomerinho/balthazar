@@ -15,6 +15,7 @@ pub mod savings_parser;
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, LazyLock};
 use std::time::Duration;
+use tracing::Instrument;
 
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
@@ -1500,16 +1501,19 @@ impl NativeNatixis {
             let client = client.clone();
             let token = access_token.to_owned();
             let gate = gate.clone();
-            set.spawn(async move {
-                let Ok(_permit) = gate.acquire_owned().await else {
-                    return (fund_id, None);
-                };
-                let path = format!("/fund/v1/funds/{fund_id}");
-                match this.api_get(&client, &token, &path, &[]).await {
-                    Ok(detail) => (fund_id, fund_code(&detail)),
-                    Err(_) => (fund_id, None),
+            set.spawn(
+                async move {
+                    let Ok(_permit) = gate.acquire_owned().await else {
+                        return (fund_id, None);
+                    };
+                    let path = format!("/fund/v1/funds/{fund_id}");
+                    match this.api_get(&client, &token, &path, &[]).await {
+                        Ok(detail) => (fund_id, fund_code(&detail)),
+                        Err(_) => (fund_id, None),
+                    }
                 }
-            });
+                .in_current_span(),
+            );
         }
 
         let deadline = tokio::time::Instant::now() + self.inner.config.fund_detail_budget;

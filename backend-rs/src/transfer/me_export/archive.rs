@@ -4,6 +4,7 @@
 
 use std::io::{self, Write};
 use std::sync::{Arc, Mutex};
+use tracing::Instrument;
 
 use crate::db::Db;
 use bytes::Bytes;
@@ -110,13 +111,7 @@ pub(super) fn spawn(
         options,
         sender,
     };
-    tokio::spawn(run(
-        db,
-        who,
-        include_balance_snapshots,
-        exported_at,
-        archive,
-    ));
+    tokio::spawn(run(db, who, include_balance_snapshots, exported_at, archive).in_current_span());
     futures::stream::unfold(receiver, |mut receiver| async move {
         receiver.recv().await.map(|chunk| (Ok(chunk), receiver))
     })

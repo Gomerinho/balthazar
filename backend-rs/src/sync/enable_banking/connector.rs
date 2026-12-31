@@ -611,8 +611,7 @@ pub async fn search_institutions(
         InstitutionQuery::Catalog(name) => (name, str::to_lowercase),
     };
     tracing::info!(
-        "Searching institutions: query='{}' country='{}'",
-        safe(query.unwrap_or("null")),
+        "Searching institutions: country='{}'",
         safe(country.unwrap_or("null"))
     );
     let params: Vec<(&str, String)> = country

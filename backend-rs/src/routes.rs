@@ -62,5 +62,6 @@ pub fn build(routes: Routes, state: AppState) -> Router {
                 .quality(CompressionLevel::Precise(4))
                 .compress_when(SizeAbove::new(20).and(http::CompressibleType)),
         )
+        .layer(from_fn(http::trace::trace))
         .with_state(state)
 }

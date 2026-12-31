@@ -132,6 +132,7 @@ impl OpenFigi {
     /// resolve: the quotable ticker and its name, or the ISIN itself when nothing quotes it.
     /// Every answer is cached for the process, the fallback of a failed lookup included, so an
     /// ISIN costs at most one OpenFIGI call: imports and syncs never wait on it twice.
+    #[tracing::instrument(name = "market", skip_all, fields(provider = "openfigi"))]
     pub async fn resolve(&self, isin: &str) -> TickerResult {
         let Some(normalized) = normalize(isin) else {
             return blank(isin);
@@ -150,6 +151,7 @@ impl OpenFigi {
     /// `JOBS_PER_REQUEST`, then the Yahoo checks a few at a time. It caches only what OpenFIGI
     /// answered and stops asking at its first failed request: an ISIN left uncached is for
     /// `resolve` to ask alone.
+    #[tracing::instrument(name = "market", skip_all, fields(provider = "openfigi"))]
     pub async fn resolve_ahead(&self, isins: &BTreeSet<String>) {
         let wanted: BTreeSet<String> = isins
             .iter()
@@ -185,6 +187,7 @@ impl OpenFigi {
     /// resolve, asking OpenFIGI again even when the ISIN is cached: for retries of a lookup
     /// that failed (tracked funds). An answer replaces the cached one; a failed call caches its
     /// fallback only when nothing was cached, and then returns what the cache holds.
+    #[tracing::instrument(name = "market", skip_all, fields(provider = "openfigi"))]
     pub async fn resolve_fresh(&self, isin: &str) -> TickerResult {
         let Some(normalized) = normalize(isin) else {
             return blank(isin);
@@ -207,6 +210,7 @@ impl OpenFigi {
     /// resolve, read and written nowhere: the background passes (logos, dividend history) ask
     /// it while Yahoo may pause halfway, and a half-verified answer must never replace the
     /// mapping the syncs and imports rely on. Asks OpenFIGI every time.
+    #[tracing::instrument(name = "market", skip_all, fields(provider = "openfigi"))]
     pub async fn resolve_uncached(&self, isin: &str) -> TickerResult {
         let Some(normalized) = normalize(isin) else {
             return blank(isin);

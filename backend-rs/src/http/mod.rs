@@ -9,10 +9,12 @@ pub mod rate_limit;
 pub mod replay;
 pub mod routes;
 pub mod spa;
+pub mod trace;
 
 use std::cell::Cell;
 use std::panic::AssertUnwindSafe;
 use std::time::Duration;
+use tracing::Instrument;
 
 use axum::extract::{Request, State};
 use axum::http::{HeaderMap, HeaderValue, Method, StatusCode, header};
@@ -245,16 +247,11 @@ pub async fn render_problems(request: Request, next: Next) -> Response {
 /// unwind, it closes the connection without a response and the SPA reports the server as
 /// unreachable.
 pub async fn catch_panics(request: Request, next: Next) -> Response {
-    let route = format!("{} {}", request.method(), request.uri().path());
     match AssertUnwindSafe(next.run(request)).catch_unwind().await {
         Ok(response) => response,
-        Err(panic) => {
-            let reason = panic
-                .downcast_ref::<&str>()
-                .map(|s| (*s).to_owned())
-                .or_else(|| panic.downcast_ref::<String>().cloned())
-                .unwrap_or_else(|| "no message".to_owned());
-            crate::error::AppError::Internal(format!("panic in {route}: {reason}")).into_response()
+        // The panic hook of `logging` said where and why.
+        Err(_) => {
+            crate::error::AppError::Internal("the handler panicked".to_owned()).into_response()
         }
     }
 }
@@ -271,7 +268,7 @@ pub async fn finish_login_completions(request: Request, next: Next) -> Response 
     if request.method() != Method::POST || !is_login_completion(request.uri().path()) {
         return next.run(request).await;
     }
-    tokio::spawn(next.run(request))
+    tokio::spawn(next.run(request).in_current_span())
         .await
         .unwrap_or_else(|e| std::panic::resume_unwind(e.into_panic()))
 }

@@ -132,6 +132,7 @@ impl CeremaDv3f {
     }
 
     /// Commune median first, falling back to department (marked LOW confidence) when empty.
+    #[tracing::instrument(name = "market", skip_all, fields(provider = "cerema"))]
     pub async fn estimate(
         &self,
         input: &ValuationInput,

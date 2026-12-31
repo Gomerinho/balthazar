@@ -67,6 +67,7 @@ impl InseeBdm {
 
     /// Ratio to multiply a `from`-era price by to express it in `to` money (scale 6, HALF_UP).
     /// Returns None if either period or the index is unavailable.
+    #[tracing::instrument(name = "market", skip_all, fields(provider = "insee"))]
     pub async fn reindex_ratio(
         &self,
         from: YearMonth,

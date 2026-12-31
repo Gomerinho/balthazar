@@ -390,6 +390,7 @@ impl YahooFinance {
     /// chart calls in flight at once. A failure is a missing price; a 429 arms the shared
     /// cooldown (which `prices_eur` never reads on entry so logo lookups cannot block prices)
     /// and stops dispatching the remaining tickers in this batch.
+    #[tracing::instrument(name = "market", skip_all, fields(provider = "yahoo"))]
     pub async fn prices_eur(&self, tickers: &BTreeSet<String>) -> HashMap<String, Decimal> {
         let supported: Vec<String> = tickers
             .iter()
@@ -466,6 +467,7 @@ impl YahooFinance {
     /// fetchDividendHistory: the dividends Yahoo published over the last two years, by ex-date.
     /// An unreadable event is an error: a partial list is no history. A failed call, 429 included, is an
     /// error, and a 429 arms the cooldown so a weekly pass stops instead of asking forty times.
+    #[tracing::instrument(name = "market", skip_all, fields(provider = "yahoo"))]
     pub async fn fetch_dividend_history(
         &self,
         ticker: &str,
@@ -532,6 +534,7 @@ impl YahooFinance {
 
     /// probeQuote: Quoted, UnknownSymbol (404 or an empty chart) or Unavailable (could not ask,
     /// or no positive price). Nothing is sent while the cooldown is active; no supports() gate.
+    #[tracing::instrument(name = "market", skip_all, fields(provider = "yahoo"))]
     pub async fn probe_quote(&self, ticker: &str) -> QuoteProbe {
         if self.cooldown.active() {
             return QuoteProbe::Unavailable;
@@ -576,6 +579,7 @@ impl YahooFinance {
     /// searchSymbols: Yahoo's own matches for a query (an ISIN), in its relevance order, limited
     /// to entries it indexes itself and symbols this client can request. Empty on failure, and
     /// while the cooldown is armed (nothing is sent); a 429 arms it, as for the quote probe.
+    #[tracing::instrument(name = "market", skip_all, fields(provider = "yahoo"))]
     pub async fn search_symbols(&self, query: &str) -> Vec<SymbolMatch> {
         if query.trim().is_empty() || self.cooldown.active() {
             return Vec::new();
@@ -607,6 +611,7 @@ impl YahooFinance {
     /// the currency is returned rather than converted away, so a caller can check that a listing
     /// trades in the currency it expects before trusting it. `Ok(None)` when Yahoo has no data
     /// or does not know the symbol, `Err` when it did not answer; a 429 arms the cooldown.
+    #[tracing::instrument(name = "market", skip_all, fields(provider = "yahoo"))]
     pub async fn listing_quote(&self, symbol: &str) -> Result<Option<ListingQuote>, AnswerError> {
         if !Self::supports(symbol) {
             return Ok(None);
@@ -648,6 +653,7 @@ impl YahooFinance {
     /// underscored) of the search quote whose symbol is the ticker itself, never quotes[0].
     /// For a line held under its ISIN, the sector of the listing Yahoo indexes under that ISIN.
     /// The caller builds EquityProfile(sector, null, "Yahoo Finance", false) from it.
+    #[tracing::instrument(name = "market", skip_all, fields(provider = "yahoo"))]
     pub async fn equity_sector(&self, ticker: &str) -> Option<String> {
         let quotes = if let Some(isin) = normalize_isin(ticker) {
             self.isin_listings(&isin).await?
@@ -673,6 +679,7 @@ impl YahooFinance {
     /// is a fund, and "EQUITY" is believed only when a listing carries the sector a share's has.
     /// None when `isin` is not one, on failure, without a match or when nothing says what the
     /// security is.
+    #[tracing::instrument(name = "market", skip_all, fields(provider = "yahoo"))]
     pub async fn isin_listing(&self, isin: &str) -> Option<(String, Option<String>)> {
         let listings = self.isin_listings(isin).await?;
         let kinds: Vec<&str> = listings
@@ -722,6 +729,7 @@ impl YahooFinance {
 
     /// getInstrumentType: "ETF", "EQUITY", "MUTUALFUND"... from the chart meta; None when
     /// unavailable.
+    #[tracing::instrument(name = "market", skip_all, fields(provider = "yahoo"))]
     pub async fn instrument_type(&self, ticker: &str) -> Option<String> {
         if !Self::supports(ticker) {
             return None;
@@ -755,6 +763,7 @@ impl YahooFinance {
 
     /// getFxRateToEur: EUR per unit of the currency. One for EUR, a blank or absent currency;
     /// GBp and GBX are GBP/100 at scale 10 half-up; None when the pair cannot be read.
+    #[tracing::instrument(name = "market", skip_all, fields(provider = "yahoo"))]
     pub async fn fx_rate_to_eur(&self, currency: Option<&str>) -> Option<Decimal> {
         self.fx_rate_to_eur_checked(currency).await.ok().flatten()
     }
@@ -942,6 +951,7 @@ impl YahooFinance {
     }
 
     /// getIntradayPricesEur: hourly closes of the last day within [from, to], in local time.
+    #[tracing::instrument(name = "market", skip_all, fields(provider = "yahoo"))]
     pub async fn intraday_prices_eur(
         &self,
         ticker: &str,
@@ -982,6 +992,7 @@ impl YahooFinance {
 
     /// getHistoricalPricesEur: daily closes within [from, to], from the smallest Yahoo range that
     /// covers them.
+    #[tracing::instrument(name = "market", skip_all, fields(provider = "yahoo"))]
     pub async fn historical_prices_eur(
         &self,
         ticker: &str,
@@ -995,6 +1006,7 @@ impl YahooFinance {
 
     /// `historical_prices_eur` of a listing that must trade in `reference`: None when the answer
     /// is in another currency, or names none.
+    #[tracing::instrument(name = "market", skip_all, fields(provider = "yahoo"))]
     pub async fn listing_history_eur(
         &self,
         symbol: &str,

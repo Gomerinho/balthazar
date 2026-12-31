@@ -4,6 +4,7 @@
 use std::collections::{BTreeSet, HashMap};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use tracing::Instrument;
 
 use crate::db::Db;
 use chrono::NaiveDate;
@@ -279,14 +280,17 @@ impl RefreshRunner {
         }
         let count = tickers.len();
         let state = state.clone();
-        tokio::spawn(async move {
-            let _guard = guard;
-            let refreshed = refresh::refresh_stale(&state, &tickers, BATCH).await;
-            tracing::info!(
-                "Security profiles: on-demand refresh updated {refreshed} of {} tickers",
-                tickers.len()
-            );
-        });
+        tokio::spawn(
+            async move {
+                let _guard = guard;
+                let refreshed = refresh::refresh_stale(&state, &tickers, BATCH).await;
+                tracing::info!(
+                    "Security profiles: on-demand refresh updated {refreshed} of {} tickers",
+                    tickers.len()
+                );
+            }
+            .in_current_span(),
+        );
         Ok(Trigger::Queued(count))
     }
 }

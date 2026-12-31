@@ -419,6 +419,7 @@ impl CatchUpScheduler {
         Ok(self.run_job(state, job.name).await)
     }
 
+    #[tracing::instrument(level = "error", name = "job", skip_all, fields(job = name))]
     async fn run_job(&self, state: Option<&AppState>, name: &'static str) -> bool {
         {
             let mut running = self

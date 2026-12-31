@@ -2,6 +2,7 @@
 //! connection sync status.
 
 use std::collections::HashSet;
+use tracing::Instrument;
 
 use serde_json::{Map, Value};
 
@@ -166,13 +167,13 @@ async fn trigger(state: &AppState, auth: &Auth, sources: Option<&[&str]>) -> App
             // Spawned again, so that a panic ends the run too for whoever asks about it.
             let sync = tokio::spawn({
                 let state = state.clone();
-                async move { member_sync::resync_for_user(&state, member_id, filter.as_ref()).await }
+                async move { member_sync::resync_for_user(&state, member_id, filter.as_ref()).await }.in_current_span()
             });
             let summary = sync.await.map(|results| format_summary(&results));
             let outcome = summary.as_deref().unwrap_or(STOPPED);
             state.mcp.sync_finished(member_id, run, outcome);
             summary
-        }
+        }.in_current_span()
     });
     // Answers before that timeout, which would report an error.
     match tokio::time::timeout(state.mcp.tool_call_timeout().mul_f64(0.8), task).await {

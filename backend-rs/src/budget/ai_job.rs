@@ -10,6 +10,7 @@ use std::collections::HashMap;
 use std::panic::AssertUnwindSafe;
 use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};
 use std::sync::{Arc, Mutex};
+use tracing::Instrument;
 
 use axum::extract::State;
 use axum::http::StatusCode;
@@ -269,23 +270,26 @@ pub async fn start(state: &AppState, member_id: i64) -> AppResult<AiJobStatus> {
     }
     let status = fresh.status();
     let job_state = state.clone();
-    tokio::spawn(async move {
-        // A panic must end the job like an error: left running, it blocks every later run.
-        let failure = AssertUnwindSafe(run_job(&job_state, member_id, &ids, &ctx, &fresh))
-            .catch_unwind()
-            .await
-            .map_err(|_| "the categorisation job panicked".to_owned())
-            .and_then(|run| run.map_err(|e| e.to_string()))
-            .err();
-        if let Some(message) = failure {
-            *fresh
-                .error
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(message);
-            fresh.done.store(true, Ordering::SeqCst);
+    tokio::spawn(
+        async move {
+            // A panic must end the job like an error: left running, it blocks every later run.
+            let failure = AssertUnwindSafe(run_job(&job_state, member_id, &ids, &ctx, &fresh))
+                .catch_unwind()
+                .await
+                .map_err(|_| "the categorisation job panicked".to_owned())
+                .and_then(|run| run.map_err(|e| e.to_string()))
+                .err();
+            if let Some(message) = failure {
+                *fresh
+                    .error
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(message);
+                fresh.done.store(true, Ordering::SeqCst);
+            }
+            fresh.running.store(false, Ordering::SeqCst);
         }
-        fresh.running.store(false, Ordering::SeqCst);
-    });
+        .in_current_span(),
+    );
     Ok(status)
 }
 

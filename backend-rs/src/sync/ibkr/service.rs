@@ -4,6 +4,7 @@
 use crate::db::DbHandle;
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::sync::{Arc, Mutex, PoisonError};
+use tracing::Instrument;
 
 use chrono::{DateTime, Datelike, Days, NaiveDate, Utc, Weekday};
 use rust_decimal::Decimal;
@@ -376,15 +377,18 @@ fn start_trade_history(
     let run = HistoryRun(running, key);
     let state = state.clone();
     let connection = connection.clone();
-    tokio::spawn(async move {
-        let _run = run;
-        let credentials = (token.as_str(), query_id.as_str());
-        if let Err(e) =
-            import_trade_history(&state, &connection, credentials, &written, member_id).await
-        {
-            tracing::warn!("IBKR: trade history import failed for member {member_id}: {e}");
+    tokio::spawn(
+        async move {
+            let _run = run;
+            let credentials = (token.as_str(), query_id.as_str());
+            if let Err(e) =
+                import_trade_history(&state, &connection, credentials, &written, member_id).await
+            {
+                tracing::warn!("IBKR: trade history import failed for member {member_id}: {e}");
+            }
         }
-    });
+        .in_current_span(),
+    );
 }
 
 /// Fetches the trades, stores the new ones, deletes the cancelled ones and redraws the past of
