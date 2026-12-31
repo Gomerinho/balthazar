@@ -6,7 +6,7 @@ use std::collections::HashMap;
 
 use axum::extract::State;
 use axum::http::StatusCode;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 use super::ai_job;
 use super::categories::require;
@@ -28,6 +28,7 @@ pub fn register(routes: &mut Routes) {
     routes
         .get("/api/transactions", search)
         .get("/api/transactions/uncategorized", uncategorized)
+        .get("/api/transactions/uncategorized/count", uncategorized_count)
         .put("/api/transactions/{id}/category", categorize)
         .post("/api/transactions/categorize-ai", ai_job::start_handler)
         .get(
@@ -117,6 +118,20 @@ pub async fn uncategorized(
     Ok(axum::Json(
         rows.iter().filter_map(|tx| refs.response(tx)).collect(),
     ))
+}
+
+#[derive(Serialize)]
+pub struct UncategorizedCountResponse {
+    count: i64,
+}
+
+/// How long the list above is, for the screens that show only that.
+async fn uncategorized_count(
+    State(state): State<AppState>,
+    auth: Auth,
+) -> AppResult<axum::Json<UncategorizedCountResponse>> {
+    let count = repo::count_uncategorized(&state.db, auth.member_id).await?;
+    Ok(axum::Json(UncategorizedCountResponse { count }))
 }
 
 /// Assign a category to a transaction, optionally learning a rule from it.

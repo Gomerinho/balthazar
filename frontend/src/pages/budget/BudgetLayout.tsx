@@ -6,7 +6,7 @@ import { Tab, TabList } from '@astryxdesign/core/TabList'
 import { VisuallyHidden } from '@astryxdesign/core/VisuallyHidden'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { SyncButton } from '@/components/sync/SyncButton'
-import { useUncategorized } from '@/features/budget/hooks'
+import { useUncategorizedCount } from '@/features/budget/hooks'
 import { BUDGET_NAV, budgetPath, budgetSectionFor } from './budget-nav'
 import { BudgetPeriodProvider } from './BudgetPeriodContext'
 
@@ -32,8 +32,7 @@ function revealInStrip(strip: HTMLElement, tab: HTMLElement) {
 export function BudgetLayout() {
   const { t } = useTranslation()
   const location = useLocation()
-  const { data: uncategorized } = useUncategorized()
-  const toReview = uncategorized?.length ?? 0
+  const toReview = useUncategorizedCount() ?? 0
 
   // On a phone the strip scrolls, and the TabList reveals the current tab once laid out. The
   // count arrives later and widens "Operations", which pushed a tab after it out of the strip

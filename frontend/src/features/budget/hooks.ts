@@ -1,6 +1,6 @@
 import { keepPreviousData, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { useInvalidatingMutation } from '@/hooks/use-invalidating-mutation'
-import { useCallback } from 'react'
+import { useCallback, useSyncExternalStore } from 'react'
 import { budgetApi } from './api'
 import type {
   BudgetRequest,
@@ -138,12 +138,46 @@ export function useRecategorize() {
 
 // ─── To-categorize inbox ─────────────────────────────────────────────────────
 
+const UNCATEGORIZED = ['budget', 'uncategorized'] as const
+const UNCATEGORIZED_COUNT = [...UNCATEGORIZED, 'count'] as const
+
 export function useUncategorized() {
+  const queryClient = useQueryClient()
   return useQuery({
-    queryKey: ['budget', 'uncategorized'],
-    queryFn: budgetApi.listUncategorized,
+    queryKey: UNCATEGORIZED,
+    queryFn: async () => {
+      const rows = await budgetApi.listUncategorized()
+      // The count follows each list, so it is right once the list leaves the screen.
+      queryClient.setQueryData(UNCATEGORIZED_COUNT, rows.length)
+      return rows
+    },
     staleTime: QUERY_STALE_TIMES.budget,
   })
+}
+
+/**
+ * How many operations are left to categorize, without downloading them. While a screen holds the
+ * list, this is the list's length, so the two never disagree.
+ */
+export function useUncategorizedCount(): number | undefined {
+  const cache = useQueryClient().getQueryCache()
+  const listShown = useSyncExternalStore(
+    useCallback((onChange) => cache.subscribe(onChange), [cache]),
+    () => cache.find({ queryKey: UNCATEGORIZED, exact: true })?.isActive() ?? false,
+  )
+  // Reads the list from the cache without ever asking for it.
+  const list = useQuery({
+    queryKey: UNCATEGORIZED,
+    queryFn: budgetApi.listUncategorized,
+    enabled: false,
+  })
+  const count = useQuery({
+    queryKey: UNCATEGORIZED_COUNT,
+    queryFn: budgetApi.countUncategorized,
+    enabled: !listShown,
+    staleTime: QUERY_STALE_TIMES.budget,
+  })
+  return listShown && list.data ? list.data.length : count.data
 }
 
 export function useCategorize() {
