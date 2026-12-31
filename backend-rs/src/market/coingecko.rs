@@ -11,6 +11,7 @@ use chrono::{DateTime, NaiveDate, NaiveDateTime, TimeZone, Utc};
 use rust_decimal::Decimal;
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
+use serde_json::Value;
 
 use super::answer::{self, AnswerError, Exact, Row, nullable};
 use super::cooldown::YahooCooldown;
@@ -50,14 +51,23 @@ pub struct Resolution {
     pub answered: bool,
 }
 
-/// A coin of /coins/markets. A coin nobody trades has a null rank and market cap.
+/// A coin of /coins/markets, for its logo.
+#[derive(Deserialize)]
+struct CoinImage {
+    id: String,
+    #[serde(deserialize_with = "nullable")]
+    image: Option<String>,
+}
+
+/// A coin of /coins/markets, for the symbol lookup. One nobody trades has a null rank and market
+/// cap.
 #[derive(Debug, Deserialize)]
 struct MarketEntry {
     id: String,
     symbol: String,
-    name: String,
-    #[serde(deserialize_with = "nullable")]
-    image: Option<String>,
+    /// Only shown, so whatever it is does not make the coin unreadable.
+    #[serde(default)]
+    name: Value,
     #[serde(rename = "market_cap_rank", deserialize_with = "nullable")]
     rank: Option<i64>,
     #[serde(deserialize_with = "nullable")]
@@ -292,7 +302,7 @@ impl CoinGecko {
             missing_ids.len().max(1)
         );
         let entries = match self.get(&url, TIMEOUT, "logos").await {
-            Ok(entries) => answer::rows::<MarketEntry>(PROVIDER, "coins", entries),
+            Ok(entries) => answer::rows::<CoinImage>(PROVIDER, "coins", entries),
             Err(e) => Err(e),
         };
         let Ok(entries) = entries else {
@@ -493,11 +503,13 @@ impl CoinGecko {
                 percent_encoding::utf8_percent_encode(&symbols, QUERY_VALUE)
             );
             let batch = self.get(&url, remaining, "symbol lookup").await.ok()?;
-            let batch: Vec<Option<MarketEntry>> =
-                answer::rows_in_place(PROVIDER, "coins", batch).ok()?;
+            let batch = answer::rows_in_place(PROVIDER, "coins", batch).ok()?;
+            // An unreadable coin may be the dominant one: ranked without it, a small coin of the
+            // same symbol would be learned in its place.
+            let batch: Vec<MarketEntry> = batch.into_iter().collect::<Option<_>>()?;
             let short = batch.len() < SYMBOL_LOOKUP_PAGE;
             let uncapped = ends_uncapped(&batch);
-            markets.extend(batch.into_iter().flatten());
+            markets.extend(batch);
             if short || uncapped {
                 break;
             }
@@ -573,12 +585,10 @@ fn failed(operation: &str, error: &AnswerError) {
 }
 
 /// Whether the page ends on a coin without a market cap: the ranked ones are all before it.
-fn ends_uncapped(page: &[Option<MarketEntry>]) -> bool {
-    match page.last() {
-        None => true,
-        Some(None) => false,
-        Some(Some(last)) => last.cap().is_none_or(|c| c <= Decimal::ZERO),
-    }
+fn ends_uncapped(page: &[MarketEntry]) -> bool {
+    page.last()
+        .and_then(MarketEntry::cap)
+        .is_none_or(|cap| cap <= Decimal::ZERO)
 }
 
 fn pick_dominant(ticker: &str, ranked: &[&MarketEntry]) -> Option<Coin> {
@@ -608,11 +618,12 @@ fn pick_dominant(ticker: &str, ranked: &[&MarketEntry]) -> Option<Coin> {
         }
     }
     let id = top.id.clone();
-    let name = if top.name.trim().is_empty() {
-        ticker.to_owned()
-    } else {
-        top.name.clone()
-    };
+    let name = top
+        .name
+        .as_str()
+        .filter(|name| !name.trim().is_empty())
+        .unwrap_or(ticker)
+        .to_owned();
     tracing::info!(
         "CoinGecko symbol {} resolves to {} ({}), market cap rank {:?}",
         safe(ticker),

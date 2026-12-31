@@ -464,7 +464,7 @@ impl YahooFinance {
     }
 
     /// fetchDividendHistory: the dividends Yahoo published over the last two years, by ex-date.
-    /// An event missing its amount or date is skipped. A failed call, 429 included, is an
+    /// An unreadable event is an error: a partial list is no history. A failed call, 429 included, is an
     /// error, and a 429 arms the cooldown so a weekly pass stops instead of asking forty times.
     pub async fn fetch_dividend_history(
         &self,
@@ -498,8 +498,13 @@ impl YahooFinance {
                     "chart.result[0].events: missing field `dividends`",
                 )?
                 .unwrap_or_default();
-            let dividends =
-                answer::keyed_rows(PROVIDER, "chart.result[0].events.dividends", dividends)?;
+            let place = "chart.result[0].events.dividends";
+            let published = dividends.len();
+            let dividends = answer::keyed_rows(PROVIDER, place, dividends)?;
+            // The caller drops the stored dividends this list does not have.
+            if dividends.len() < published {
+                return Err(AnswerError::Shape(place.to_owned()));
+            }
             for DividendEvent { amount, date } in dividends.into_values() {
                 let amount = amount.0;
                 if amount <= Decimal::ZERO || date <= 0 {

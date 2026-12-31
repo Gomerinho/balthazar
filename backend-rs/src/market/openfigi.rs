@@ -320,6 +320,7 @@ impl OpenFigi {
         let Some(answer) = self.post_mapping(&[isin], &what).await?.into_iter().next() else {
             return Ok(None);
         };
+        let answer = answer.ok_or(LookupFailed)?;
         if let Some(error) = &answer.error {
             tracing::warn!("OpenFIGI error for ISIN {isin}: {}", safe(error));
             return Ok(None);
@@ -328,7 +329,8 @@ impl OpenFigi {
     }
 
     /// The listing of each of `isins` (OpenFIGI answers job by job, in order), without the
-    /// jobs it reports an error on. `Err` when the call failed or does not answer every job.
+    /// jobs it reports an error on or answers in another shape. `Err` when the call failed, does
+    /// not answer every job or has no job this code can read.
     async fn fetch_batch(
         &self,
         isins: &[String],
@@ -340,15 +342,30 @@ impl OpenFigi {
             tracing::warn!("OpenFIGI API answer incomplete for {what}");
             return Err(LookupFailed);
         }
-        isins
-            .iter()
-            .zip(answers)
-            .filter(|(_, answer)| answer.error.is_none())
-            .map(|(isin, answer)| Ok((isin.clone(), listing(isin, answer)?)))
-            .collect()
+        let mut listings = Vec::with_capacity(isins.len());
+        let mut unreadable = 0_usize;
+        for (isin, answer) in isins.iter().zip(answers) {
+            match answer {
+                Some(answer) if answer.error.is_some() => {}
+                Some(answer) => match listing(isin, answer) {
+                    Ok(found) => listings.push((isin.clone(), found)),
+                    Err(LookupFailed) => unreadable += 1,
+                },
+                None => unreadable += 1,
+            }
+        }
+        if unreadable == isins.len() {
+            return Err(LookupFailed);
+        }
+        Ok(listings)
     }
 
-    async fn post_mapping(&self, isins: &[&str], what: &str) -> Result<Vec<Job>, LookupFailed> {
+    /// OpenFIGI's answer to each job, None in the place of an unreadable one.
+    async fn post_mapping(
+        &self,
+        isins: &[&str],
+        what: &str,
+    ) -> Result<Vec<Option<Job>>, LookupFailed> {
         let jobs: Vec<Value> = isins
             .iter()
             .map(|isin| json!({"idType": "ID_ISIN", "idValue": isin}))
@@ -365,7 +382,8 @@ impl OpenFigi {
             Ok(response) => answer::read(PROVIDER, response, MAX_RESPONSE_BYTES).await,
             Err(e) => Err(AnswerError::Network(transport_message(&e))),
         };
-        read.map_err(|e| {
+        let jobs = read.and_then(|jobs| answer::rows_in_place(PROVIDER, "jobs", jobs));
+        jobs.map_err(|e| {
             tracing::warn!("OpenFIGI API request failed for {what}: {e}");
             LookupFailed
         })

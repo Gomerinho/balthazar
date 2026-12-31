@@ -164,13 +164,13 @@ impl CeremaDv3f {
             tracing::warn!("Cerema DV3F {scale} failed: {e}");
         })?;
         for row in results.iter().rev() {
-            if let Some(built) = build(row, input, scale, degraded) {
+            if let Some(built) = build(row, input, scale, degraded)? {
                 return Ok(Some(built));
             }
         }
         // Too few sales is a null median. No row naming the column is another shape.
         if let Some(last) = results.last()
-            && let Some(series) = series_for(input, last)
+            && let Some(series) = series_for(input, last)?
         {
             let column = format!("pxm2_median_{series}");
             if !results.iter().any(|row| row.contains_key(&column)) {
@@ -202,21 +202,26 @@ impl CeremaDv3f {
     }
 }
 
+/// The valuation one year's row gives, None when too few homes were sold.
 fn build(
     row: &Map<String, Value>,
     input: &ValuationInput,
     scale: &str,
     degraded: bool,
-) -> Option<ValuationResult> {
-    let series = series_for(input, row)?;
-    let median = decimal(row, &format!("pxm2_median_{series}")).filter(|v| *v > Decimal::ZERO)?;
-    let sample = integer(row, &format!("nbtrans_{series}"));
-    let area = input.living_area?;
-    let q25 = decimal(row, &format!("pxm2_q25_{series}"));
-    let q75 = decimal(row, &format!("pxm2_q75_{series}"));
+) -> Result<Option<ValuationResult>, AnswerError> {
+    let (Some(series), Some(area)) = (series_for(input, row)?, input.living_area) else {
+        return Ok(None);
+    };
+    let median = decimal(row, &format!("pxm2_median_{series}"))?;
+    let Some(median) = median.filter(|v| *v > Decimal::ZERO) else {
+        return Ok(None);
+    };
+    let sample = integer(row, &format!("nbtrans_{series}"))?;
+    let q25 = decimal(row, &format!("pxm2_q25_{series}"))?;
+    let q75 = decimal(row, &format!("pxm2_q75_{series}"))?;
     let confidence = confidence_for(sample, degraded);
 
-    Some(ValuationResult {
+    Ok(Some(ValuationResult {
         estimated_value: scale2(median * area),
         low_value: q25.map(|q| scale2(q * area)),
         high_value: q75.map(|q| scale2(q * area)),
@@ -225,28 +230,31 @@ fn build(
         confidence,
         source_year: short_value(row, "annee"),
         scale: scale.to_owned(),
-    })
+    }))
 }
 
-fn series_for(input: &ValuationInput, row: &Map<String, Value>) -> Option<String> {
-    match input.kind? {
-        PropertyKind::House => Some("cod111".to_owned()),
-        PropertyKind::Apartment => {
+fn series_for(
+    input: &ValuationInput,
+    row: &Map<String, Value>,
+) -> Result<Option<String>, AnswerError> {
+    Ok(match input.kind {
+        Some(PropertyKind::House) => Some("cod111".to_owned()),
+        Some(PropertyKind::Apartment) => {
             if let Some(rooms) = input.rooms.filter(|r| *r > 0) {
                 let bucket = rooms.min(MAX_ROOM_SERIES);
                 let room_series = format!("cod121x{bucket}");
-                let room_sample = integer(row, &format!("nbtrans_{room_series}"));
-                let room_median = decimal(row, &format!("pxm2_median_{room_series}"));
+                let room_sample = integer(row, &format!("nbtrans_{room_series}"))?;
+                let room_median = decimal(row, &format!("pxm2_median_{room_series}"))?;
                 if room_median.is_some_and(|m| m > Decimal::ZERO)
                     && room_sample.is_some_and(|s| s >= MIN_ROOM_SERIES_SAMPLE)
                 {
-                    return Some(room_series);
+                    return Ok(Some(room_series));
                 }
             }
             Some("cod121".to_owned())
         }
         _ => None,
-    }
+    })
 }
 
 fn confidence_for(sample: Option<i32>, degraded: bool) -> ValuationConfidence {
@@ -265,14 +273,26 @@ fn scale2(value: Decimal) -> Decimal {
     set_scale(value, 2, HALF_UP)
 }
 
-fn decimal(row: &Map<String, Value>, field: &str) -> Option<Decimal> {
-    row.get(field).and_then(json_decimal)
+/// A column's number, None when it is null or absent. Anything else is another shape.
+fn number<'a>(row: &'a Map<String, Value>, field: &str) -> Result<Option<&'a Value>, AnswerError> {
+    match row.get(field) {
+        None | Some(Value::Null) => Ok(None),
+        Some(value @ Value::Number(_)) => Ok(Some(value)),
+        Some(_) => Err(answer::unexpected(
+            PROVIDER_NAME,
+            &format!("results[].{field}: unexpected value"),
+        )),
+    }
 }
 
-fn integer(row: &Map<String, Value>, field: &str) -> Option<i32> {
-    row.get(field)
+fn decimal(row: &Map<String, Value>, field: &str) -> Result<Option<Decimal>, AnswerError> {
+    Ok(number(row, field)?.and_then(json_decimal))
+}
+
+fn integer(row: &Map<String, Value>, field: &str) -> Result<Option<i32>, AnswerError> {
+    Ok(number(row, field)?
         .and_then(json_i64)
-        .and_then(|v| i32::try_from(v).ok())
+        .and_then(|v| i32::try_from(v).ok()))
 }
 
 fn short_value(row: &Map<String, Value>, field: &str) -> Option<i16> {
