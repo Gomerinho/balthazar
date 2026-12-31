@@ -5,7 +5,8 @@
 //! right; an escape without one, or that no longer lets anything through, is an error too.
 //!
 //! It reads the syntax tree, with no types: a rule matches names. Code inside a macro is read when the
-//! macro takes expressions, as `format!` and `join!` do, and not in `tokio::select!`.
+//! macro takes expressions, as `format!` and `join!` do, and not in `tokio::select!`, where only
+//! `private-log` (`logs.rs`) looks.
 
 use std::collections::BTreeMap;
 use std::path::Path;
