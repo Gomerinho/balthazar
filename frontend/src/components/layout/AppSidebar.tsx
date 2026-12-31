@@ -47,6 +47,7 @@ function NavRows({ items, className }: { items: readonly NavEntry[]; className?:
   return items.map((item) => (
     <SideNavItem
       key={item.path}
+      data-testid={item.testId}
       label={t(item.labelKey)}
       href={item.path}
       icon={<Icon icon={item.icon} />}
@@ -96,6 +97,7 @@ function AccountMenu() {
       />
       {showAdmin && (
         <DropdownMenuItem
+          data-testid="nav-admin"
           label={t('nav.admin')}
           className="max-lg:min-h-11"
           icon={<Icon icon={ShieldIcon} />}
@@ -139,6 +141,7 @@ export function AppSidebar() {
   const { t } = useTranslation()
   return (
     <SideNav
+      data-testid="app-sidebar"
       header={
         // The menu stands beside the page: 16 px more above the wordmark sets it on the page
         // title's line (the page starts 24 px down, the menu 8), and 2 px less under it brings
@@ -175,7 +178,7 @@ export function AppSidebar() {
 export function MobileMenu() {
   const { t } = useTranslation()
   return (
-    <MobileNav header={t('nav.more')}>
+    <MobileNav data-testid="mobile-nav-drawer" header={t('nav.more')}>
       <div className="flex min-h-full flex-col justify-between gap-4 pb-[env(safe-area-inset-bottom)]">
         <SideNavSection title={t('nav.main')} isHeaderHidden>
           <NavRows items={DRAWER_NAV_ITEMS} className="min-h-11" />

@@ -114,7 +114,7 @@ export function SettingsPage() {
       : undefined
 
   return (
-    <div>
+    <div data-testid="page-settings">
       <PageHeader
         title={t(sectionPage?.labelKey ?? 'settings.title')}
         actions={sectionPage ? undefined : install}
@@ -149,7 +149,11 @@ function SectionContent({ section, label }: { section: SettingsSectionId; label:
 
   return (
     // Named by its section, which the title or the list beside it shows.
-    <section aria-label={label} className="flex min-w-0 flex-col gap-6">
+    <section
+      data-testid={`settings-section-content-${section}`}
+      aria-label={label}
+      className="flex min-w-0 flex-col gap-6"
+    >
       {/* Keyed: another section shows its own placeholder, not the last one while it loads. */}
       <LazyBoundary key={section} fallback={<Skeleton height={240} />}>
         {section === 'appearance' && <AppearanceSection />}

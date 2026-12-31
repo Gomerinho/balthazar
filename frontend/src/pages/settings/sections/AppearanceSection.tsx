@@ -75,14 +75,27 @@ export function AppearanceSection() {
         <div className="@container divide-y divide-border">
           <Choice label={t('settings.theme')}>
             <SegmentedControl
+              data-testid="theme-toggle"
               label={t('settings.theme')}
               value={theme}
               onChange={(v) => setTheme(v as Theme)}
               layout="fill"
             >
-              <SegmentedControlItem value="light" label={t('settings.themeLight')} />
-              <SegmentedControlItem value="dark" label={t('settings.themeDark')} />
-              <SegmentedControlItem value="system" label={t('settings.themeSystem')} />
+              <SegmentedControlItem
+                value="light"
+                data-testid="theme-option-light"
+                label={t('settings.themeLight')}
+              />
+              <SegmentedControlItem
+                value="dark"
+                data-testid="theme-option-dark"
+                label={t('settings.themeDark')}
+              />
+              <SegmentedControlItem
+                value="system"
+                data-testid="theme-option-system"
+                label={t('settings.themeSystem')}
+              />
             </SegmentedControl>
           </Choice>
           <Choice label={t('settings.language')}>

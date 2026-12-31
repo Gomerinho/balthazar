@@ -383,7 +383,7 @@ export function AccountDetailPage() {
     // bring it back, so it is said as missing, without the retry a failed load gets.
     const failed = isError && getErrorStatus(error) !== 404
     return (
-      <div className="space-y-4">
+      <div data-testid="page-account-detail" className="space-y-4">
         <PageHeader title={t('accounts.title')} back={{ to: '/accounts' }} />
         <ErrorState
           message={failed ? t('common.error') : t('common.notFound')}
@@ -626,7 +626,7 @@ export function AccountDetailPage() {
     : []
 
   return (
-    <div className="space-y-4">
+    <div data-testid="page-account-detail" className="space-y-4">
       <PageHeader
         surtitle={
           account

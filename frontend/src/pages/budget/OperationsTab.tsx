@@ -458,7 +458,7 @@ export function OperationsTab({ leading }: { leading?: ReactNode }) {
         // On a phone the search keeps its line and the account and the category wait in a sheet:
         // side by side they left 167px each at 375px, where « Toutes les catégories » needs about
         // 200, and on lines of their own they pushed the first operation below the fold.
-        <div className="flex items-center gap-2">
+        <div data-testid="budget-filters" className="flex items-center gap-2">
           <div className="min-w-0 flex-1">{searchField}</div>
           <Button
             label={
@@ -472,7 +472,7 @@ export function OperationsTab({ leading }: { leading?: ReactNode }) {
           />
         </div>
       ) : (
-        <div className="flex flex-wrap items-end gap-2">
+        <div data-testid="budget-filters" className="flex flex-wrap items-end gap-2">
           <div className="min-w-[min(100%,14rem)] flex-1 basis-56">{searchField}</div>
           <div className="w-48">{accountField(true)}</div>
           <div className="w-52">{categoryField(true)}</div>
@@ -518,7 +518,7 @@ export function OperationsTab({ leading }: { leading?: ReactNode }) {
       {!query.isError && !ready && <Skeleton height={320} />}
 
       {ready && (
-        <Card padding={tier === 'narrow' ? 4 : 5}>
+        <Card padding={tier === 'narrow' ? 4 : 5} data-testid="budget-operations-list">
           <div ref={measure} className="relative flex flex-col gap-4">
             {/* Where the line above the rows rests: once this leaves the scroll area, the line sticks. */}
             <div

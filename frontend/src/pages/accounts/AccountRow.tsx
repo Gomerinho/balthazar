@@ -201,6 +201,7 @@ export function AccountRow({
 
   return (
     <ListItem
+      data-testid={`account-row-${account.id}`}
       className={cn(faded && 'opacity-60')}
       href={controls ? undefined : `/accounts/${account.id}`}
       startContent={<AccountMark account={account} />}
@@ -254,6 +255,7 @@ export function PocketRow({ pocket }: { pocket: Account }) {
   const money = useMoney()
   return (
     <ListItem
+      data-testid={`account-row-${pocket.id}`}
       // Shorter than an account, still a comfortable finger target on a phone.
       className="min-h-10"
       href={`/accounts/${pocket.id}`}

@@ -405,7 +405,7 @@ export function AccountsPage() {
   ]
 
   return (
-    <div className="space-y-6">
+    <div data-testid="page-accounts" className="space-y-6">
       <PageHeader
         title={t('accounts.title')}
         actions={
@@ -420,6 +420,7 @@ export function AccountsPage() {
             <div className="flex items-center gap-2">
               {hasAnyAccounts && <SyncButton />}
               <Button
+                data-testid="accounts-add-button"
                 label={addLabel}
                 variant="primary"
                 icon={<Icon icon={PlusIcon} />}

@@ -50,7 +50,7 @@ export function AccountGroupList({
     // never stretches a name and its amount a screen apart. Each card stays whole in its column.
     // A single group (a type's tab) takes the whole width: alone in the first column, it left
     // the second one empty beside it.
-    <div className="@container">
+    <div className="@container" data-testid="accounts-list">
       <div
         className={cn(
           '-mb-4 [&>*]:mb-4 [&>*]:break-inside-avoid',

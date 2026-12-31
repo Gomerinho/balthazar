@@ -503,7 +503,7 @@ export function CategorizeTab({ leading }: { leading?: ReactNode }) {
       )}
 
       {!isLoading && !isError && (
-        <Card padding={0}>
+        <Card padding={0} data-testid="budget-uncategorized-list">
           {remaining === 0 || filteredTxs.length === 0 ? (
             <EmptyState
               className="py-10"

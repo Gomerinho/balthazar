@@ -45,7 +45,7 @@ export function HistoryGapsNotice({ accountId, canFollow }: HistoryGapsNoticePro
   const open = gaps ?? []
   if (open.length === 0 && (!canFollow || lines.length === 0)) return null
   return (
-    <Card padding={5}>
+    <Card padding={5} data-testid="price-gap-indicator">
       <div className="flex flex-col gap-4">
         {open.length > 0 ? (
           <Banner

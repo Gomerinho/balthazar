@@ -293,7 +293,7 @@ export function HoldingsTable({
                     publicQuote={!privatePrices}
                   />
                 ) : (
-                  '—'
+                  <span data-testid="price-unavailable-indicator">—</span>
                 )}
               </span>
             ),

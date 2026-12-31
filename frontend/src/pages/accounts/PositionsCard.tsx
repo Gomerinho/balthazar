@@ -243,7 +243,10 @@ const PositionRow = memo(function PositionRow({
           <span data-position-what>{what}</span>
           {/* Only a price that is not today's is worth a line: a live one needs none. */}
           {line.priceStale && line.priceAsOf && line.priceAsOf !== toLocalIsoDate() && (
-            <span className={cn('flex items-center gap-1 text-xs', FRESHNESS_TEXT_CLASS.stale)}>
+            <span
+              data-testid="price-stale-indicator"
+              className={cn('flex items-center gap-1 text-xs', FRESHNESS_TEXT_CLASS.stale)}
+            >
               <WarningIcon className="size-3.5 shrink-0" aria-hidden />
               {t('accounts.positions.priceFrom', { date: formatDate(line.priceAsOf) })}
             </span>
@@ -253,7 +256,11 @@ const PositionRow = memo(function PositionRow({
       endContent={
         <span className="flex flex-col items-end gap-0.5">
           <Text weight="medium" hasTabularNumbers>
-            {line.valueEur != null ? money.amount(line.valueEur) : '—'}
+            {line.valueEur != null ? (
+              money.amount(line.valueEur)
+            ) : (
+              <span data-testid="price-unavailable-indicator">—</span>
+            )}
           </Text>
           {line.pnlPercent != null && (
             <Text type="supporting" hasTabularNumbers>
