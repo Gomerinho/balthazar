@@ -632,12 +632,17 @@ async fn write_holdings(
         }
         let agg = HoldingAgg {
             quantity: position.quantity,
-            average_buy_in: Some(position.average_buy_in),
+            average_buy_in: position.average_buy_in,
             current_price: position.current_price,
             name: resolved.name,
         };
         match deduped.iter_mut().find(|(t, _)| *t == ticker) {
-            Some(entry) => entry.1 = vwap_merge(&entry.1, &agg),
+            Some(entry) => {
+                // The merge would count an unknown buy-in as free.
+                let known = entry.1.average_buy_in.is_some() && agg.average_buy_in.is_some();
+                entry.1 = vwap_merge(&entry.1, &agg);
+                entry.1.average_buy_in = entry.1.average_buy_in.filter(|_| known);
+            }
             None => deduped.push((ticker, agg)),
         }
     }
@@ -733,7 +738,7 @@ async fn zero_legacy_duplicate_pea_accounts(
 fn provider_value_eur(position: &adapter::TrPosition) -> Option<Decimal> {
     let price = match position.current_price {
         Some(price) if price > Decimal::ZERO => price,
-        _ => position.average_buy_in,
+        _ => position.average_buy_in?,
     };
     (price > Decimal::ZERO).then(|| set_scale(price * position.quantity, 2, HALF_UP))
 }

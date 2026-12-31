@@ -4,7 +4,8 @@
 //! - `GET /health` -> `{"status": "ok"}`
 //! - `POST /initiate` `{username, password}` -> `{processId, totpRequired, sessionBlob?}`
 //! - `POST /complete` `{processId, code}` -> `{sessionBlob}`
-//! - `POST /portfolio` `{sessionBlob}` -> `{cashEur, cashBalances: [...], positions: [...]}`
+//! - `POST /portfolio` `{sessionBlob}` -> `{cashBalances: [...], positions: [...]}`, null
+//!   for the one DEGIRO did not send
 
 use std::collections::{BTreeMap, HashMap};
 use std::sync::LazyLock;
@@ -237,28 +238,30 @@ impl NativeDegiro {
             .map_err(|_| {
                 NativeSidecarError::new(StatusCode::BAD_GATEWAY, "Could not fetch DEGIRO portfolio")
             })?;
-        let data: Value = serde_json::from_slice(&bytes).map_err(|_| {
-            NativeSidecarError::new(StatusCode::BAD_GATEWAY, "Could not fetch DEGIRO portfolio")
-        })?;
-        let cash_rows = data
-            .get("cashFunds")
-            .and_then(|v| v.get("value"))
-            .and_then(Value::as_array)
-            .map_or_default(Vec::as_slice);
-        let portfolio_rows = data
-            .get("portfolio")
-            .and_then(|v| v.get("value"))
-            .and_then(Value::as_array)
-            .map_or_default(Vec::as_slice);
-
-        let cash_balances = parse_cash_balances(cash_rows)?;
-        let cash_eur = cash_balances
-            .iter()
-            .find(|b| b.currency == "EUR")
-            // allowed(invented-zero): DEGIRO lists the currencies that hold something, so no euro line is
-            // no euros
-            .map_or(Decimal::ZERO, |b| b.amount);
-        let raw_positions = parse_raw_positions(portfolio_rows)?;
+        let update: Update =
+            serde_json::from_slice(&bytes).map_err(|_| format_changed("not the JSON expected"))?;
+        if update.cash_funds.is_none() && update.portfolio.is_none() {
+            return Err(format_changed("neither `cashFunds` nor `portfolio`"));
+        }
+        for (name, section) in [
+            ("cashFunds", &update.cash_funds),
+            ("portfolio", &update.portfolio),
+        ] {
+            if section.is_none() {
+                tracing::warn!("DEGIRO portfolio answer without `{name}`");
+            }
+        }
+        let cash_balances = update
+            .cash_funds
+            .map(|section| parse_cash_balances(&section.value))
+            .transpose()?;
+        let Some(portfolio) = update.portfolio else {
+            return Ok(PortfolioOutput {
+                cash_balances,
+                positions: None,
+            });
+        };
+        let raw_positions = parse_raw_positions(&portfolio.value)?;
         let product_ids: Vec<String> = raw_positions
             .iter()
             .filter_map(|p| p.product_id.clone())
@@ -283,9 +286,8 @@ impl NativeDegiro {
             ));
         }
         Ok(PortfolioOutput {
-            cash_eur,
             cash_balances,
-            positions,
+            positions: Some(positions),
         })
     }
 
@@ -541,10 +543,22 @@ pub struct PositionOutput {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PortfolioOutput {
-    #[serde(with = "rust_decimal::serde::arbitrary_precision")]
-    pub cash_eur: Decimal,
-    pub cash_balances: Vec<CashBalanceOutput>,
-    pub positions: Vec<PositionOutput>,
+    pub cash_balances: Option<Vec<CashBalanceOutput>>,
+    pub positions: Option<Vec<PositionOutput>>,
+}
+
+/// What `/trading/secure/v5/update` answers to a request for the cash and the portfolio.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Update {
+    cash_funds: Option<Section>,
+    portfolio: Option<Section>,
+}
+
+/// Each row is a list of `{name, value}` pairs, see [`value_pairs_to_dict`].
+#[derive(Deserialize)]
+struct Section {
+    value: Vec<Value>,
 }
 
 fn sanitize_string(value: Option<&Value>) -> Option<String> {
@@ -585,6 +599,29 @@ fn unreadable(what: &str) -> NativeSidecarError {
         StatusCode::BAD_GATEWAY,
         format!("DEGIRO returned an unreadable {what}"),
     )
+}
+
+/// DEGIRO answered, and not with what the code needs.
+fn format_changed(what: &str) -> NativeSidecarError {
+    tracing::error!("DEGIRO portfolio answer cannot be read: {what}");
+    NativeSidecarError::new(
+        StatusCode::BAD_GATEWAY,
+        "DEGIRO changed the format of its portfolio",
+    )
+}
+
+/// DEGIRO names the fields it leaves empty. One that no row names has another name now; one that a
+/// single row does not name is accepted, and logged.
+fn check_named(rows: &[Map<String, Value>], field: &str) -> Result<(), NativeSidecarError> {
+    let unnamed = rows.iter().filter(|row| !row.contains_key(field)).count();
+    if unnamed == 0 {
+        return Ok(());
+    }
+    if unnamed == rows.len() {
+        return Err(format_changed(&format!("no row has `{field}`")));
+    }
+    tracing::warn!("DEGIRO portfolio answer: {unnamed} row(s) without `{field}`");
+    Ok(())
 }
 
 /// An ISO 4217 code (three letters) or GBp/GBX pence. Anything else (DEGIRO also reports
@@ -632,12 +669,15 @@ pub fn parse_cash_balances(
     cash_funds_rows: &[Value],
 ) -> Result<Vec<CashBalanceOutput>, NativeSidecarError> {
     let mut totals: BTreeMap<String, Decimal> = BTreeMap::new();
-    for row in cash_funds_rows {
-        let flat = value_pairs_to_dict(row);
+    let rows: Vec<_> = cash_funds_rows.iter().map(value_pairs_to_dict).collect();
+    check_named(&rows, "currencyCode")?;
+    check_named(&rows, "value")?;
+    for flat in &rows {
         let Some(currency) = sanitize_currency(flat.get("currencyCode")) else {
             continue;
         };
         let Some(amount) = parse_decimal(flat.get("value"), "cash balance")? else {
+            tracing::warn!("DEGIRO cash in {currency}: empty `value`, not counted");
             continue;
         };
         *totals.entry(currency).or_insert(Decimal::ZERO) += amount;
@@ -672,27 +712,34 @@ fn product_id_string(val: &Value) -> Option<String> {
 pub fn parse_raw_positions(
     portfolio_rows: &[Value],
 ) -> Result<Vec<RawPosition>, NativeSidecarError> {
-    let mut positions = Vec::new();
+    let mut rows = Vec::with_capacity(portfolio_rows.len());
     for row in portfolio_rows {
-        let flat = value_pairs_to_dict(row);
-        let pid_val = flat
-            .get("id")
-            .filter(|v| !v.is_null() && v.as_str() != Some(""))
-            .or_else(|| row.get("id"));
-        if !is_real_product_id(pid_val) {
-            continue;
+        let mut flat = value_pairs_to_dict(row);
+        if flat.get("id").is_none_or(|v| v.is_null() || v == "")
+            && let Some(id) = row.get("id")
+        {
+            flat.insert("id".to_owned(), id.clone());
         }
+        rows.push(flat);
+    }
+    check_named(&rows, "id")?;
+    rows.retain(|row| is_real_product_id(row.get("id")));
+    check_named(&rows, "size")?;
+    let mut positions = Vec::new();
+    for flat in &rows {
         // DEGIRO keeps a sold line, with no size left.
         let Some(size) = parse_decimal(flat.get("size"), "position size")?.filter(|d| !d.is_zero())
         else {
             continue;
         };
         let price = parse_decimal(flat.get("price"), "price")?;
-        let break_even = parse_decimal(flat.get("breakEvenPrice"), "break-even price")?
-            .filter(|d| !d.is_zero())
-            .or(price);
+        let break_even =
+            parse_decimal(flat.get("breakEvenPrice"), "break-even price")?.filter(|d| !d.is_zero());
+        if break_even.is_none() {
+            tracing::warn!("DEGIRO position without `breakEvenPrice`: its buy-in is left empty");
+        }
         positions.push(RawPosition {
-            product_id: pid_val.and_then(product_id_string),
+            product_id: flat.get("id").and_then(product_id_string),
             size,
             price,
             break_even_price: break_even,
