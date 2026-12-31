@@ -40,7 +40,7 @@ pub struct DynamicCategorizer {
 }
 
 impl DynamicCategorizer {
-    pub fn new(db: Db, crypto: CryptoEncryption, _http: reqwest::Client) -> Self {
+    pub fn new(db: Db, crypto: CryptoEncryption) -> Self {
         Self {
             db,
             crypto,
