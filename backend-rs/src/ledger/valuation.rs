@@ -865,7 +865,8 @@ pub async fn currency_needs_of_account(
     conn: &mut DbHandle<'_>,
     account: &Account,
 ) -> crate::db::Result<PriceNeeds> {
-    let currencies: Vec<String> = crate::db::query_scalar(crate::db::sql!(
+    // The callers pass an account they checked, or serve everyone.
+    let currencies: Vec<String> = crate::db::query_scalar(crate::db::sql_any_member!(
         "SELECT DISTINCT native_currency FROM \"transaction\" \
          WHERE account_id = ?1 AND native_currency IS NOT NULL"
     ))

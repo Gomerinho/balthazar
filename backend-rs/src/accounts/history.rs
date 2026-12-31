@@ -49,6 +49,9 @@ pub struct NetWorthPoint {
     #[serde(with = "jdecimal::option")]
     pub pnl: Option<Decimal>,
     pub accounts: Option<BTreeMap<i64, AccountPoint>>,
+    /// Insurer contracts not yet read on that date: the figures of this point do not count them.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub left_out_account_ids: Vec<i64>,
 }
 
 #[serde_with::skip_serializing_none]
@@ -293,6 +296,7 @@ pub(crate) async fn build_history_preloaded(
         let mut agg_invested = Decimal::ZERO;
         let mut agg_pnl = Decimal::ZERO;
         let mut unknown = false;
+        let mut left_out = Vec::new();
         let mut points = split.then(BTreeMap::new);
         for account in list {
             let id = account.id;
@@ -302,6 +306,7 @@ pub(crate) async fn build_history_preloaded(
             let amounts = latest.get(&id);
             if amounts.is_none() && per_ids.contains(&id) {
                 unknown = true;
+                left_out.push(id);
                 continue;
             }
             let (raw, basis) = amounts.copied().unwrap_or_default();
@@ -343,6 +348,7 @@ pub(crate) async fn build_history_preloaded(
             invested: (!unknown).then_some(agg_invested),
             pnl: (!unknown).then_some(agg_pnl),
             accounts: points,
+            left_out_account_ids: left_out,
         });
     }
 
@@ -394,6 +400,7 @@ pub(crate) async fn build_history_preloaded(
         invested: (!unknown_live).then_some(live_invested),
         pnl: (!unknown_live).then_some(live_pnl),
         accounts: live_points,
+        left_out_account_ids: Vec::new(),
     };
     match result.iter().rposition(|p| p.date == today) {
         Some(i) => result[i] = live_point,

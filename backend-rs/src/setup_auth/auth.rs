@@ -587,7 +587,8 @@ pub async fn change_password(
     .bind(state.clock.now())
     .fetch_one(&mut tx)
     .await?;
-    crate::db::query(crate::db::sql!(
+    // The user id is that of the user signing in or changing their own password.
+    crate::db::query(crate::db::sql_any_member!(
         "UPDATE persistent_session SET revoked_at = ?1 WHERE user_id = ?2 AND revoked_at IS NULL"
     ))
     .bind(state.clock.now())
@@ -705,7 +706,8 @@ pub async fn complete_invitation(
     .bind(state.clock.now())
     .execute(&mut tx)
     .await?;
-    crate::db::query(crate::db::sql!(
+    // The user id is that of the user signing in or changing their own password.
+    crate::db::query(crate::db::sql_any_member!(
         "UPDATE persistent_session SET revoked_at = ?1 WHERE user_id = ?2 AND revoked_at IS NULL"
     ))
     .bind(state.clock.now())

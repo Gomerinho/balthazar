@@ -6,6 +6,7 @@ use std::net::IpAddr;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
+use chrono::{DateTime, NaiveDate, TimeZone, Utc};
 use chrono_tz::Tz;
 use regex::Regex;
 
@@ -261,10 +262,14 @@ pub const DEFAULT_ARCHIVE_MAX_UPLOAD_BYTES: u64 = 192 << 20;
 
 #[derive(Debug, Clone)]
 pub struct Config {
+    pub is_dev: bool,
+    pub replay_dir: Option<PathBuf>,
     pub server_address: IpAddr,
     pub server_port: u16,
     pub database: DatabaseConfig,
     pub timezone: Tz,
+    /// Fixed clock instant from `PICSOU_DEV_NOW`, accepted only under `PICSOU_PROFILE=dev`.
+    pub dev_now: Option<DateTime<Utc>>,
     pub app_version: String,
     pub jwt: JwtConfig,
     pub crypto_key: String,
@@ -321,6 +326,8 @@ pub struct Config {
     pub sync_urls: HashMap<&'static str, String>,
     /// Upstream bank base URLs for native in-process sidecars, overridable for wiremock tests.
     pub native_sidecar_urls: HashMap<&'static str, String>,
+    /// Trade Republic WebSocket endpoint (`TRADE_REPUBLIC_WS_URL`).
+    pub trade_republic_ws_url: String,
     pub startup_sync_enabled: bool,
     pub instrument_logos_enabled: bool,
     /// What the archive commands read from the environment, for the archive routes.
@@ -453,6 +460,41 @@ pub const NATIVE_SIDECAR_URLS: &[(&str, &str, &str)] = &[
         "CREDIT_MUTUEL_BASE_URL",
         "https://www.creditmutuel.fr",
     ),
+    (
+        "bourso",
+        "BOURSO_BASE_URL",
+        "https://clients.boursobank.com",
+    ),
+    (
+        "natixis-oauth",
+        "NATIXIS_OAUTH_BASE_URL",
+        "https://nie-auth.api.natixis.com/api/oauth",
+    ),
+    (
+        "natixis-idp",
+        "NATIXIS_IDP_BASE_URL",
+        "https://auth-nie.natixis.com",
+    ),
+    (
+        "natixis-api",
+        "NATIXIS_API_BASE_URL",
+        "https://nie.api.natixis.com",
+    ),
+    (
+        "linxea-idp",
+        "LINXEA_IDP_BASE_URL",
+        "https://identity-api.linxea.com/api/v1",
+    ),
+    (
+        "linxea-api",
+        "LINXEA_API_BASE_URL",
+        "https://contracts-api.linxea.com/api/v2",
+    ),
+    (
+        "linxea-spa",
+        "LINXEA_SPA_ORIGIN",
+        "https://espaceclient.linxea.com",
+    ),
 ];
 
 /// Sidecars that exist only in-process (no container, no row in sidecars.tsv), with the URL
@@ -529,6 +571,37 @@ pub fn parse_timezone(value: Option<&str>) -> Result<Tz, ConfigError> {
             "Invalid app.timezone: '{configured}'. Expected an IANA zone ID such as Europe/Paris or UTC."
         ))
     })
+}
+
+/// `PICSOU_DEV_NOW`: an RFC 3339 timestamp or `YYYY-MM-DD` date pinning `AppClock` in dev.
+/// Rejected outside `PICSOU_PROFILE=dev` so production can never run on a frozen clock.
+fn parse_dev_now(
+    value: Option<&str>,
+    dev: bool,
+    timezone: Tz,
+) -> Result<Option<DateTime<Utc>>, ConfigError> {
+    let Some(raw) = value.map(str::trim).filter(|v| !v.is_empty()) else {
+        return Ok(None);
+    };
+    if !dev {
+        return Err(invalid(
+            "PICSOU_DEV_NOW is only allowed when PICSOU_PROFILE=dev",
+        ));
+    }
+    if let Ok(dt) = DateTime::parse_from_rfc3339(raw) {
+        return Ok(Some(dt.with_timezone(&Utc)));
+    }
+    if let Ok(date) = NaiveDate::parse_from_str(raw, "%Y-%m-%d") {
+        let noon = date.and_hms_opt(12, 0, 0).expect("12:00:00 is valid");
+        let dt = timezone
+            .from_local_datetime(&noon)
+            .earliest()
+            .map_or_else(|| noon.and_utc(), |local| local.with_timezone(&Utc));
+        return Ok(Some(dt));
+    }
+    Err(invalid(
+        "PICSOU_DEV_NOW must be an RFC 3339 timestamp (e.g. 2026-06-15T12:00:00Z) or a YYYY-MM-DD date",
+    ))
 }
 
 impl Config {
@@ -649,6 +722,16 @@ impl Config {
             }))
             .collect();
 
+        let replay_dir = match env.non_blank("PICSOU_REPLAY_DIR") {
+            Some(dir) if dev => Some(PathBuf::from(dir)),
+            Some(_) => {
+                tracing::warn!("PICSOU_REPLAY_DIR is ignored outside PICSOU_PROFILE=dev");
+                None
+            }
+            None => None,
+        };
+        let timezone = parse_timezone(env.get("APP_TIMEZONE"))?;
+        let dev_now = parse_dev_now(env.get("PICSOU_DEV_NOW"), dev, timezone)?;
         let server_address = env
             .non_blank("SERVER_ADDRESS")
             .map(|a| {
@@ -662,6 +745,8 @@ impl Config {
             .transpose()?
             .unwrap_or(IpAddr::from([0, 0, 0, 0]));
         Ok(Self {
+            is_dev: dev,
+            replay_dir,
             server_address,
             server_port: env
                 .non_blank("SERVER_PORT")
@@ -672,7 +757,8 @@ impl Config {
                 .transpose()?
                 .unwrap_or(8080),
             database,
-            timezone: parse_timezone(env.get("APP_TIMEZONE"))?,
+            timezone,
+            dev_now,
             app_version: env.or("APP_VERSION", "dev").to_owned(),
             jwt,
             crypto_key: secrets.crypto_key.clone().unwrap_or_default(),
@@ -794,6 +880,9 @@ impl Config {
                 .iter()
                 .map(|(name, var, default)| (*name, env.or(var, default).to_owned()))
                 .collect(),
+            trade_republic_ws_url: env
+                .or("TRADE_REPUBLIC_WS_URL", "wss://api.traderepublic.com/")
+                .to_owned(),
             startup_sync_enabled: bool_or(env, "APP_STARTUP_SYNC_ENABLED", true)?,
             archive_env: ArchiveEnv::capture(env, &private_key_path),
             archive_max_upload_bytes: env
@@ -831,4 +920,71 @@ impl Config {
             .map(String::as_str)
             .expect("a bank listed in NATIVE_SIDECAR_URLS")
     }
+
+    /// Rewrites configured outbound HTTP(S) base URLs to go through the dev-only local replay
+    /// server at `replay_origin` (e.g. `http://127.0.0.1:43210`). No-op outside `dev`.
+    pub fn apply_replay_base_url(&mut self, replay_origin: &str) {
+        if !self.is_dev {
+            return;
+        }
+        let origin = replay_origin.trim_end_matches('/');
+        for field in [
+            &mut self.enablebanking.base_url,
+            &mut self.cerema_api_url,
+            &mut self.insee_api_url,
+            &mut self.geocoding_api_url,
+            &mut self.yahoo_finance_base_url,
+            &mut self.yahoo_quote_page_base_url,
+            &mut self.yahoo_logo_image_base_url,
+            &mut self.parqet_logo_base_url,
+            &mut self.coingecko_base_url,
+            &mut self.precious_metals_base_url,
+            &mut self.openfigi_base_url,
+            &mut self.justetf_base_url,
+            &mut self.nasdaq_base_url,
+            &mut self.meria_base_url,
+            &mut self.okx_global_base_url,
+            &mut self.okx_eea_base_url,
+            &mut self.okx_us_base_url,
+            &mut self.duckduckgo_icons_url,
+        ] {
+            *field = rewrite_for_replay(field, origin);
+        }
+        if let Some(url) = self.boursorama_base_url.as_mut() {
+            *url = rewrite_for_replay(url, origin);
+        }
+        for url in self.sync_urls.values_mut() {
+            *url = rewrite_for_replay(url, origin);
+        }
+        for url in self.native_sidecar_urls.values_mut() {
+            *url = rewrite_for_replay(url, origin);
+        }
+        for (&service, url) in &mut self.sidecars {
+            if !is_native_url(url) {
+                *url = format!("{origin}/__replay/{service}");
+            }
+        }
+    }
+}
+
+fn rewrite_for_replay(raw: &str, replay_origin: &str) -> String {
+    let trimmed = raw.trim();
+    if is_native_url(trimmed) || trimmed.starts_with(replay_origin) {
+        return trimmed.to_owned();
+    }
+    let Ok(parsed) = url::Url::parse(trimmed) else {
+        return trimmed.to_owned();
+    };
+    if !matches!(parsed.scheme(), "http" | "https") {
+        return trimmed.to_owned();
+    }
+    let Some(host) = parsed.host_str() else {
+        return trimmed.to_owned();
+    };
+    let authority = match parsed.port() {
+        Some(port) => format!("{host}:{port}"),
+        None => host.to_owned(),
+    };
+    let path = parsed.path().trim_end_matches('/');
+    format!("{replay_origin}/__replay/{authority}{path}")
 }

@@ -4,12 +4,13 @@
 use std::time::Duration;
 
 use rust_decimal::Decimal;
-use serde_json::Value;
+use serde::Deserialize;
 
-use super::num::json_decimal;
+use super::answer::{self, AnswerError, Exact, Row};
 use super::yahoo::{QUERY_VALUE, transport_message};
-use crate::http::body::{MAX_RESPONSE_BYTES, read_capped_json};
+use crate::http::body::MAX_RESPONSE_BYTES;
 
+const PROVIDER: &str = "The geocoder";
 const TIMEOUT: Duration = Duration::from_secs(10);
 const MAX_LIMIT: i64 = 10;
 
@@ -73,62 +74,69 @@ async fn search(
         base_url.trim_end_matches('/'),
         percent_encoding::utf8_percent_encode(query, QUERY_VALUE)
     );
-    let response = match http
+    let response = http
         .get(url)
         .header("Accept", "application/json")
         .timeout(TIMEOUT)
         .send()
-        .await
-    {
-        Ok(r) => r,
+        .await;
+    let read = match response {
+        Ok(response) => answer::read(PROVIDER, response, MAX_RESPONSE_BYTES).await,
+        Err(e) => Err(AnswerError::Network(transport_message(&e))),
+    };
+    match read.and_then(|Answer { features }| answer::rows(PROVIDER, "features", features)) {
+        Ok(features) => features.into_iter().map(to_result).collect(),
         Err(e) => {
-            tracing::warn!("Geocoding unreachable ({})", transport_message(&e));
-            return Vec::new();
+            tracing::warn!("Geocoding failed: {e}");
+            Vec::new()
         }
-    };
-    if !response.status().is_success() {
-        tracing::warn!("Geocoding failed: HTTP {}", response.status().as_u16());
-        return Vec::new();
     }
-    let Some(body) = read_capped_json::<Value>(response, MAX_RESPONSE_BYTES).await else {
-        tracing::warn!("Geocoding failed: unreadable body");
-        return Vec::new();
-    };
-    body.get("features")
-        .and_then(Value::as_array)
-        .map_or_default(|features| features.iter().filter_map(to_result).collect())
 }
 
-fn text(properties: &Value, key: &str) -> Option<String> {
-    properties
-        .get(key)
-        .and_then(Value::as_str)
-        .map(str::to_owned)
+#[derive(Deserialize)]
+struct Answer {
+    features: Vec<Row<Feature>>,
 }
 
-fn to_result(feature: &Value) -> Option<GeocodeResult> {
-    let properties = feature.get("properties").filter(|p| p.is_object())?;
-    let coordinates = feature
-        .get("geometry")
-        .and_then(|g| g.get("coordinates"))
-        .and_then(Value::as_array)
-        .filter(|c| c.len() >= 2);
-    let (longitude, latitude) = match coordinates {
-        Some(c) => (json_decimal(&c[0]), json_decimal(&c[1])),
-        None => (None, None),
-    };
-    let insee_code = text(properties, "citycode");
-    if insee_code.is_none() && latitude.is_none() {
-        return None;
+#[derive(Deserialize)]
+struct Feature {
+    geometry: Point,
+    properties: Address,
+}
+
+/// Longitude, then latitude.
+#[derive(Deserialize)]
+struct Point {
+    coordinates: (Exact, Exact),
+}
+
+/// Without its score, a poor match would be valued like a good one.
+#[derive(Deserialize)]
+struct Address {
+    label: String,
+    score: Exact,
+    citycode: String,
+    postcode: Option<String>,
+    city: Option<String>,
+    #[serde(rename = "banId")]
+    ban_id: Option<String>,
+}
+
+fn to_result(
+    Feature {
+        geometry,
+        properties,
+    }: Feature,
+) -> GeocodeResult {
+    let (longitude, latitude) = geometry.coordinates;
+    GeocodeResult {
+        label: Some(properties.label),
+        score: Some(properties.score.0),
+        latitude: Some(latitude.0),
+        longitude: Some(longitude.0),
+        insee_code: Some(properties.citycode),
+        postcode: properties.postcode,
+        city: properties.city,
+        ban_id: properties.ban_id,
     }
-    Some(GeocodeResult {
-        label: text(properties, "label"),
-        score: properties.get("score").and_then(json_decimal),
-        latitude,
-        longitude,
-        insee_code,
-        postcode: text(properties, "postcode"),
-        city: text(properties, "city"),
-        ban_id: text(properties, "banId"),
-    })
 }

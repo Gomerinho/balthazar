@@ -87,11 +87,11 @@ function endsInZero(node) {
   )
 }
 
-// What a zero cannot be mistaken for a figure on: a count (not the shares held), an id, a place on
-// a chart or the screen.
-const NO_FIGURE = /^(?:length|size|id|x|y|t|top)$|(?<!share)Count$|^count$|Id$/
+// What a zero cannot be mistaken for a figure on, whatever it is named: how many items a list or a
+// set holds. Any other name may be a figure.
+const NO_FIGURE = /^(?:length|size)$/
 
-/** Whether a missing `node` is truly none: a count, an id, a coordinate, a `Map` not yet filled. */
+/** Whether a missing `node` is truly none: a length, a tick of an axis, a `Map` not yet filled. */
 function isNoFigure(expression) {
   const node = unchained(expression)
   if (node.type === 'LogicalExpression') return isNoFigure(node.left) && isNoFigure(node.right)

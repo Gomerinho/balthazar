@@ -1,0 +1,27 @@
+{
+  "name": "enable-banking-sample",
+  "description": "Anonymized Enable Banking ASPSP institution list.",
+  "entries": [
+    {
+      "request": {
+        "method": "GET",
+        "host": "api.enablebanking.com",
+        "path": "/aspsps"
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "aspsps": [
+            {
+              "name": "Example Demo Bank",
+              "country": "FR",
+              "bic": "EXMPFRPP",
+              "psu_types": ["personal"],
+              "maximum_consent_validity": 7776000
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

@@ -123,7 +123,8 @@ pub async fn leave_paypal_copies_out_of_budget(
     // A row typed or categorised by hand since the read keeps counting; the second write is the
     // one that brings such a row back, so it re-checks nothing.
     if !out.is_empty() {
-        crate::db::query(crate::db::sql!(
+        // The ids were read among the rows of the member being synchronised.
+        crate::db::query(crate::db::sql_any_member!(
             "UPDATE \"transaction\" SET budget_neutral = true \
              WHERE id IN (SELECT value FROM json_each(?1)) AND is_manual = false AND category_manual = false"
         ))
@@ -132,7 +133,7 @@ pub async fn leave_paypal_copies_out_of_budget(
         .await?;
     }
     if !back.is_empty() {
-        crate::db::query(crate::db::sql!(
+        crate::db::query(crate::db::sql_any_member!(
             "UPDATE \"transaction\" SET budget_neutral = false WHERE id IN (SELECT value FROM json_each(?1))"
         ))
         .bind(&back)

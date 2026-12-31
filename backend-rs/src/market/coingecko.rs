@@ -6,17 +6,21 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use crate::db::Db;
-use crate::http::body::{MAX_RESPONSE_BYTES, read_capped_json};
+use crate::http::body::MAX_RESPONSE_BYTES;
 use chrono::{DateTime, NaiveDate, NaiveDateTime, TimeZone, Utc};
 use rust_decimal::Decimal;
+use serde::Deserialize;
+use serde::de::DeserializeOwned;
 use serde_json::Value;
 
+use super::answer::{self, AnswerError, Exact, Row, nullable};
 use super::cooldown::YahooCooldown;
-use super::num::{json_decimal, json_i64, put};
+use super::num::put;
 use super::yahoo::{QUERY_VALUE, safe, transport_message};
 use crate::clock::AppClock;
 use crate::ledger::decimal::{HALF_UP, divide, set_scale};
 
+const PROVIDER: &str = "CoinGecko";
 const TIMEOUT: Duration = Duration::from_secs(10);
 const HISTORY_TIMEOUT: Duration = Duration::from_secs(15);
 const SYMBOL_LOOKUP_PAGE: usize = 250;
@@ -47,14 +51,39 @@ pub struct Resolution {
     pub answered: bool,
 }
 
-#[derive(Debug)]
-struct MarketEntry {
-    id: Option<String>,
+/// A coin of /coins/markets, for its logo.
+#[derive(Deserialize)]
+struct CoinImage {
+    id: String,
+    #[serde(deserialize_with = "nullable")]
     image: Option<String>,
-    symbol: Option<String>,
-    name: Option<String>,
+}
+
+/// A coin of /coins/markets, for the symbol lookup. One nobody trades has a null rank and market
+/// cap.
+#[derive(Debug, Deserialize)]
+struct MarketEntry {
+    id: String,
+    symbol: String,
+    /// Only shown, so whatever it is does not make the coin unreadable.
+    #[serde(default)]
+    name: Value,
+    #[serde(rename = "market_cap_rank", deserialize_with = "nullable")]
     rank: Option<i64>,
-    market_cap: Option<Decimal>,
+    #[serde(deserialize_with = "nullable")]
+    market_cap: Option<Exact>,
+}
+
+impl MarketEntry {
+    fn cap(&self) -> Option<Decimal> {
+        self.market_cap.map(|cap| cap.0)
+    }
+}
+
+/// /coins/{id}/market_chart/range: each point is a time in milliseconds and a price.
+#[derive(Deserialize)]
+struct MarketChart {
+    prices: Vec<Row<(i64, Option<Exact>)>>,
 }
 
 type CachedLogo = (Option<String>, DateTime<Utc>);
@@ -185,19 +214,13 @@ impl CoinGecko {
             self.base_url,
             percent_encoding::utf8_percent_encode(&joined, QUERY_VALUE)
         );
-        let Some(body) = self.get_json(&url, TIMEOUT, "spot prices").await else {
+        let Ok(prices) = self.spot_prices(&url).await else {
             return HashMap::new();
         };
-        let mut result = HashMap::new();
-        for (ticker, id) in &ids {
-            if let Some(price) = body
-                .get(id)
-                .and_then(|p| p.get("eur"))
-                .and_then(json_decimal)
-            {
-                result.insert(ticker.clone(), price);
-            }
-        }
+        let result: HashMap<String, Decimal> = ids
+            .iter()
+            .filter_map(|(ticker, id)| Some((ticker.clone(), *prices.get(id)?)))
+            .collect();
         let missing: Vec<String> = ids
             .keys()
             .filter(|t| !result.contains_key(*t))
@@ -207,6 +230,26 @@ impl CoinGecko {
             tracing::warn!("CoinGecko had no EUR price for {missing:?}");
         }
         result
+    }
+
+    /// /simple/price: the EUR price of each coin id, without the coins CoinGecko has no price for
+    /// (an empty object).
+    async fn spot_prices(&self, url: &str) -> Result<BTreeMap<String, Decimal>, AnswerError> {
+        // Any object reads as coins by id: the error CoinGecko may put there is looked for first.
+        let body = self.get(url, TIMEOUT, "spot prices").await?;
+        let coins: BTreeMap<String, Row<BTreeMap<String, Option<Exact>>>> =
+            answer::decode_value(PROVIDER, body).inspect_err(|e| failed("spot prices", e))?;
+        let coins = answer::keyed_rows(PROVIDER, "coins", coins)?;
+        if coins
+            .values()
+            .any(|prices| !prices.is_empty() && !prices.contains_key("eur"))
+        {
+            return Err(answer::unexpected(PROVIDER, "coins[]: missing field `eur`"));
+        }
+        Ok(coins
+            .into_iter()
+            .filter_map(|(id, prices)| Some((id, prices.get("eur").copied()??.0)))
+            .collect())
     }
 
     /// getLogoUrls over the registry's coins (LogoProviderPort), with an in-memory TTL cache
@@ -260,20 +303,16 @@ impl CoinGecko {
             percent_encoding::utf8_percent_encode(&joined, QUERY_VALUE),
             missing_ids.len().max(1)
         );
-        let Some(body) = self.get_json(&url, TIMEOUT, "logos").await else {
+        let entries = match self.get(&url, TIMEOUT, "logos").await {
+            Ok(entries) => answer::rows::<CoinImage>(PROVIDER, "coins", entries),
+            Err(e) => Err(e),
+        };
+        let Ok(entries) = entries else {
             return result;
         };
-        if !body.is_array() {
-            tracing::warn!("CoinGecko logos returned unexpected non-array JSON");
-            return result;
-        }
-        let by_id: HashMap<String, String> = parse_market_entries(&body)
+        let by_id: HashMap<String, String> = entries
             .into_iter()
-            .filter_map(|e| {
-                let id = e.id?;
-                let image = e.image.filter(|s| !s.trim().is_empty())?;
-                Some((id, image))
-            })
+            .filter_map(|e| Some((e.id, e.image.filter(|s| !s.trim().is_empty())?)))
             .collect();
         let fetched_at = self.clock.now();
         {
@@ -382,42 +421,26 @@ impl CoinGecko {
             self.base_url,
             percent_encoding::utf8_percent_encode(&coin_id, QUERY_VALUE)
         );
-        let Some(body) = self.get_json(&url, HISTORY_TIMEOUT, operation).await else {
-            return Vec::new();
+        let points = match self
+            .get::<MarketChart>(&url, HISTORY_TIMEOUT, operation)
+            .await
+        {
+            Ok(MarketChart { prices }) => answer::rows(PROVIDER, "prices", prices),
+            Err(e) => Err(e),
         };
-        let Some(raw_prices) = body.get("prices").and_then(Value::as_array) else {
-            tracing::warn!(
-                "CoinGecko returned a non-list 'prices' field for {operation} of {}",
-                safe(ticker)
-            );
+        let Ok(points) = points else {
             return Vec::new();
         };
         let mut series = Vec::new();
-        let mut skipped = 0usize;
-        for entry in raw_prices {
-            let Some(pair) = entry.as_array().filter(|p| p.len() >= 2) else {
-                skipped += 1;
+        for (ts, price) in points {
+            let Some(Exact(price)) = price.filter(|p| p.0 > Decimal::ZERO) else {
                 continue;
             };
-            let (Some(ts), Some(price)) = (json_i64(&pair[0]), json_decimal(&pair[1])) else {
-                skipped += 1;
-                continue;
-            };
-            if price <= Decimal::ZERO {
-                continue;
-            }
             if let Some(key) = key_of(ts)
                 && in_range(&key)
             {
                 put(&mut series, key, set_scale(price, 8, HALF_UP));
             }
-        }
-        if skipped > 0 {
-            tracing::warn!(
-                "CoinGecko returned {skipped} malformed price points (of {}) for {} -- skipped",
-                raw_prices.len(),
-                safe(ticker)
-            );
         }
         series
     }
@@ -484,8 +507,11 @@ impl CoinGecko {
                 self.base_url,
                 percent_encoding::utf8_percent_encode(&symbols, QUERY_VALUE)
             );
-            let body = self.get_json(&url, remaining, "symbol lookup").await?;
-            let batch = parse_market_entries(&body);
+            let batch = self.get(&url, remaining, "symbol lookup").await.ok()?;
+            let batch = answer::rows_in_place(PROVIDER, "coins", batch).ok()?;
+            // An unreadable coin may be the dominant one: ranked without it, a small coin of the
+            // same symbol would be learned in its place.
+            let batch: Vec<MarketEntry> = batch.into_iter().collect::<Option<_>>()?;
             let short = batch.len() < SYMBOL_LOOKUP_PAGE;
             let uncapped = ends_uncapped(&batch);
             markets.extend(batch);
@@ -503,13 +529,7 @@ impl CoinGecko {
         for ticker in group {
             let mut ranked: Vec<&MarketEntry> = markets
                 .iter()
-                .filter(|e| {
-                    e.id.is_some()
-                        && e.rank.is_some()
-                        && e.symbol
-                            .as_deref()
-                            .is_some_and(|s| s.eq_ignore_ascii_case(ticker))
-                })
+                .filter(|e| e.rank.is_some() && e.symbol.eq_ignore_ascii_case(ticker))
                 .collect();
             ranked.sort_by_key(|e| e.rank.unwrap_or(i64::MAX));
             if let Some(coin) = pick_dominant(ticker, &ranked) {
@@ -533,7 +553,12 @@ impl CoinGecko {
         self.api_key.is_some() && self.is_pro_host()
     }
 
-    async fn get_json(&self, url: &str, timeout: Duration, operation: &str) -> Option<Value> {
+    async fn get<T: DeserializeOwned>(
+        &self,
+        url: &str,
+        timeout: Duration,
+        operation: &str,
+    ) -> Result<T, AnswerError> {
         let mut req = self
             .http
             .get(url)
@@ -547,67 +572,35 @@ impl CoinGecko {
             };
             req = req.header(header, key);
         }
-        let response = match req.send().await {
-            Ok(r) => r,
-            Err(e) => {
-                tracing::warn!("CoinGecko {operation} failed: {}", transport_message(&e));
-                return None;
-            }
+        let read = match req.send().await {
+            Ok(response) => answer::read(PROVIDER, response, MAX_RESPONSE_BYTES).await,
+            Err(e) => Err(AnswerError::Network(transport_message(&e))),
         };
-        if response.status().as_u16() == 429 {
-            let retry_after = response
-                .headers()
-                .get(reqwest::header::RETRY_AFTER)
-                .and_then(|v| v.to_str().ok());
-            self.cooldown.arm(retry_after);
-            tracing::warn!("CoinGecko rate limit hit on {operation} -- cooling down");
-            return None;
-        }
-        if !response.status().is_success() {
-            tracing::warn!("CoinGecko {operation} answered {}", response.status());
-            return None;
-        }
-        let body = read_capped_json(response, MAX_RESPONSE_BYTES).await;
-        if body.is_none() {
-            tracing::warn!("CoinGecko returned an unreadable body for {operation}");
-        }
-        body
+        read.inspect_err(|e| {
+            if let AnswerError::RateLimited { retry_after, .. } = e {
+                self.cooldown.arm(retry_after.as_deref());
+            }
+            failed(operation, e);
+        })
     }
 }
 
-fn parse_market_entries(body: &Value) -> Vec<MarketEntry> {
-    body.as_array().map_or_default(|arr| {
-        arr.iter()
-            .map(|entry| MarketEntry {
-                id: entry.get("id").and_then(Value::as_str).map(str::to_owned),
-                image: entry
-                    .get("image")
-                    .and_then(Value::as_str)
-                    .map(str::to_owned),
-                symbol: entry
-                    .get("symbol")
-                    .and_then(Value::as_str)
-                    .map(str::to_owned),
-                name: entry.get("name").and_then(Value::as_str).map(str::to_owned),
-                rank: entry.get("market_cap_rank").and_then(json_i64),
-                market_cap: entry.get("market_cap").and_then(json_decimal),
-            })
-            .collect()
-    })
+fn failed(operation: &str, error: &AnswerError) {
+    tracing::warn!("CoinGecko {operation} failed: {error}");
 }
 
+/// Whether the page ends on a coin without a market cap: the ranked ones are all before it.
 fn ends_uncapped(page: &[MarketEntry]) -> bool {
-    match page.last() {
-        None => true,
-        Some(last) => last.market_cap.is_none_or(|c| c <= Decimal::ZERO),
-    }
+    page.last()
+        .and_then(MarketEntry::cap)
+        .is_none_or(|cap| cap <= Decimal::ZERO)
 }
 
 fn pick_dominant(ticker: &str, ranked: &[&MarketEntry]) -> Option<Coin> {
     let top = *ranked.first()?;
     if ranked.len() > 1 {
-        let top_cap = top.market_cap;
-        let next_cap = ranked[1].market_cap;
+        let top_cap = top.cap();
+        let next_cap = ranked[1].cap();
         match (top_cap, next_cap) {
             (Some(t), Some(n)) if n > Decimal::ZERO && t >= n * DOMINANCE_RATIO => {}
             (Some(t), Some(n)) if n > Decimal::ZERO => {
@@ -629,11 +622,11 @@ fn pick_dominant(ticker: &str, ranked: &[&MarketEntry]) -> Option<Coin> {
             }
         }
     }
-    let id = top.id.clone()?;
+    let id = top.id.clone();
     let name = top
         .name
-        .as_deref()
-        .filter(|n| !n.trim().is_empty())
+        .as_str()
+        .filter(|name| !name.trim().is_empty())
         .unwrap_or(ticker)
         .to_owned();
     tracing::info!(

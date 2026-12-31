@@ -2,9 +2,13 @@
 
 use std::time::Duration;
 
+use serde::{Deserialize, Deserializer};
 use serde_json::{Value, json};
 
+use crate::ai::error::AiError;
 use crate::ai::settings::{AiConfig, AiProtocol, AiProvider};
+use crate::market::answer::{self, AnswerError, Field, Row, nullable, rows};
+use crate::market::yahoo::transport_message;
 
 /// Caps thinking + answer for Anthropic Messages API (which requires max_tokens).
 /// Matches Java's AiChatModelFactory.ANTHROPIC_MAX_TOKENS.
@@ -30,8 +34,8 @@ pub(crate) fn build_http_client() -> reqwest::Client {
         .expect("AI provider HTTP client builds")
 }
 
-fn is_retryable_status(status: reqwest::StatusCode) -> bool {
-    status == reqwest::StatusCode::TOO_MANY_REQUESTS || status.as_u16() == 529
+pub(crate) fn unreachable(error: &reqwest::Error) -> AiError {
+    AnswerError::Network(transport_message(error)).into()
 }
 
 fn retry_delay(attempt: usize, retry_after_header: Option<&str>) -> Duration {
@@ -42,32 +46,6 @@ fn retry_delay(attempt: usize, retry_after_header: Option<&str>) -> Duration {
         0 => Duration::from_millis(1500),
         _ => Duration::from_millis(3500),
     }
-}
-
-async fn read_json_with_cap(
-    mut response: reqwest::Response,
-    max_bytes: usize,
-) -> Result<Value, String> {
-    let unreadable = || "The provider returned an unreadable answer".to_owned();
-    if response
-        .content_length()
-        .is_some_and(|len| len > max_bytes as u64)
-    {
-        return Err(unreadable());
-    }
-    let mut buf = Vec::new();
-    while let Some(chunk) = response.chunk().await.map_err(|_| unreadable())? {
-        if buf.len().saturating_add(chunk.len()) > max_bytes {
-            return Err(unreadable());
-        }
-        buf.extend_from_slice(&chunk);
-    }
-    serde_json::from_slice(&buf).map_err(|_| unreadable())
-}
-
-/// Reads an upstream AI HTTP response body up to `MAX_RESPONSE_BYTES` and parses it as JSON.
-pub(crate) async fn read_json_capped(response: reqwest::Response) -> Result<Value, String> {
-    read_json_with_cap(response, MAX_RESPONSE_BYTES).await
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -86,7 +64,7 @@ pub(crate) async fn call_provider(
     system: &str,
     user_prompt: &str,
     timeout: Duration,
-) -> Result<ProviderResponse, String> {
+) -> Result<ProviderResponse, AiError> {
     let root = cfg.api_root();
     let model = cfg.effective_model();
     let key = cfg
@@ -137,27 +115,24 @@ pub(crate) async fn call_provider(
             .timeout(timeout)
             .send()
             .await
-            .map_err(|e| format!("Connection failed: {}", e.without_url()))?;
+            .map_err(|e| unreachable(&e))?;
 
-        let status = response.status();
-        if !status.is_success() {
-            if is_retryable_status(status) && attempt < MAX_RATE_LIMIT_RETRIES {
-                let retry_after = response
-                    .headers()
-                    .get(reqwest::header::RETRY_AFTER)
-                    .and_then(|v| v.to_str().ok());
-                let delay = retry_delay(attempt, retry_after);
-                tokio::time::sleep(delay).await;
-                continue;
+        match answer::check(response) {
+            Ok(response) => return read_answer(cfg.provider, response).await,
+            Err(AnswerError::RateLimited { retry_after, .. })
+                if attempt < MAX_RATE_LIMIT_RETRIES =>
+            {
+                tokio::time::sleep(retry_delay(attempt, retry_after.as_deref())).await;
             }
-            return Err(format!("The provider answered HTTP {}", status.as_u16()));
+            Err(e) => return Err(e.into()),
         }
-
-        let body = read_json_capped(response).await?;
-        return Ok(extract_response(cfg.provider, &body));
     }
 
-    Err("The provider answered HTTP 429".to_owned())
+    Err(AnswerError::RateLimited {
+        status: 429,
+        retry_after: None,
+    }
+    .into())
 }
 
 /// Fetches and normalizes the list of model identifiers offered by the configured provider.
@@ -166,7 +141,7 @@ pub(crate) async fn list_models(
     http: &reqwest::Client,
     cfg: &AiConfig,
     timeout: Duration,
-) -> Result<Vec<String>, String> {
+) -> Result<Vec<String>, AiError> {
     let root = cfg.api_root();
     let key = cfg
         .api_key
@@ -193,36 +168,31 @@ pub(crate) async fn list_models(
         .timeout(timeout)
         .send()
         .await
-        .map_err(|e| format!("Connection failed: {}", e.without_url()))?;
+        .map_err(|e| unreachable(&e))?;
 
-    let status = response.status();
-    if !status.is_success() {
-        return Err(format!("The provider answered HTTP {}", status.as_u16()));
-    }
-
-    let body = read_json_with_cap(response, MAX_MODELS_RESPONSE_BYTES).await?;
-    extract_models(cfg.provider.protocol(), &body)
-}
-
-pub(crate) fn extract_models(protocol: AiProtocol, body: &Value) -> Result<Vec<String>, String> {
-    let unreadable = || "The provider returned an unreadable answer".to_owned();
-    let (list_key, id_key) = match protocol {
-        AiProtocol::OpenAiChat | AiProtocol::AnthropicMessages => ("data", "id"),
-        AiProtocol::Ollama => ("models", "name"),
+    let provider = cfg.provider.name();
+    let max = MAX_MODELS_RESPONSE_BYTES;
+    let names: Vec<String> = match cfg.provider.protocol() {
+        AiProtocol::OpenAiChat | AiProtocol::AnthropicMessages => {
+            let list: ModelList = answer::read(provider, response, max).await?;
+            rows(provider, "data", list.data)?
+                .into_iter()
+                .map(|model| model.id)
+                .collect()
+        }
+        AiProtocol::Ollama => {
+            let list: OllamaModelList = answer::read(provider, response, max).await?;
+            rows(provider, "models", list.models)?
+                .into_iter()
+                .map(|model| model.name)
+                .collect()
+        }
     };
-    let items = body
-        .get(list_key)
-        .and_then(Value::as_array)
-        .ok_or_else(unreadable)?;
-    let mut models: Vec<String> = items
+    let mut models: Vec<String> = names
         .iter()
-        .filter_map(|item| {
-            item.get(id_key)
-                .and_then(Value::as_str)
-                .map(str::trim)
-                .filter(|s| !s.is_empty())
-                .map(str::to_owned)
-        })
+        .map(|name| name.trim())
+        .filter(|name| !name.is_empty())
+        .map(str::to_owned)
         .collect();
     // Exact sort + dedup first, then stable case-insensitive sort preserves exact tie-breaking
     // without allocating per comparison.
@@ -232,89 +202,176 @@ pub(crate) fn extract_models(protocol: AiProtocol, body: &Value) -> Result<Vec<S
     Ok(models)
 }
 
-pub(crate) fn extract_response(provider: AiProvider, body: &Value) -> ProviderResponse {
-    match provider.protocol() {
-        AiProtocol::OpenAiChat => {
-            let text = body
-                .get("choices")
-                .and_then(Value::as_array)
-                .and_then(|choices| {
-                    choices.iter().find_map(|c| {
-                        c.pointer("/message/content")
-                            .and_then(Value::as_str)
-                            .filter(|s| !s.trim().is_empty())
-                    })
-                })
-                .map(str::to_owned);
-            let pt = body.pointer("/usage/prompt_tokens").and_then(json_as_i32);
-            let ct = body
-                .pointer("/usage/completion_tokens")
-                .and_then(json_as_i32);
-            let tt = resolve_total(
-                body.pointer("/usage/total_tokens").and_then(json_as_i32),
-                pt,
-                ct,
-            );
-            ProviderResponse {
-                text,
-                prompt_tokens: pt,
-                completion_tokens: ct,
-                total_tokens: tt,
-            }
-        }
-        AiProtocol::AnthropicMessages => {
-            // Skip thinking / redacted_thinking blocks: take the first text block with non-blank text.
-            let text = body
-                .get("content")
-                .and_then(Value::as_array)
-                .and_then(|blocks| {
-                    blocks.iter().find_map(|b| {
-                        if b.get("type").and_then(Value::as_str) != Some("text") {
-                            return None;
-                        }
-                        b.get("text")
-                            .and_then(Value::as_str)
-                            .filter(|s| !s.trim().is_empty())
-                    })
-                })
-                .map(str::to_owned);
-            let pt = body.pointer("/usage/input_tokens").and_then(json_as_i32);
-            let ct = body.pointer("/usage/output_tokens").and_then(json_as_i32);
-            let tt = resolve_total(
-                body.pointer("/usage/total_tokens").and_then(json_as_i32),
-                pt,
-                ct,
-            );
-            ProviderResponse {
-                text,
-                prompt_tokens: pt,
-                completion_tokens: ct,
-                total_tokens: tt,
-            }
-        }
-        AiProtocol::Ollama => {
-            let text = body
-                .pointer("/message/content")
-                .and_then(Value::as_str)
-                .filter(|s| !s.trim().is_empty())
-                .map(str::to_owned);
-            let pt = body.get("prompt_eval_count").and_then(json_as_i32);
-            let ct = body.get("eval_count").and_then(json_as_i32);
-            let tt = resolve_total(None, pt, ct);
-            ProviderResponse {
-                text,
-                prompt_tokens: pt,
-                completion_tokens: ct,
-                total_tokens: tt,
-            }
-        }
-    }
+#[derive(Deserialize)]
+struct ModelList {
+    data: Vec<Row<Model>>,
 }
 
-fn json_as_i32(v: &Value) -> Option<i32> {
-    v.as_i64()
-        .and_then(|n| i32::try_from(n).ok())
-        .or_else(|| v.as_u64().and_then(|n| i32::try_from(n).ok()))
+#[derive(Deserialize)]
+struct Model {
+    id: String,
+}
+
+#[derive(Deserialize)]
+struct OllamaModelList {
+    models: Vec<Row<OllamaModel>>,
+}
+
+#[derive(Deserialize)]
+struct OllamaModel {
+    name: String,
+}
+
+#[derive(Deserialize)]
+struct ChatAnswer {
+    choices: Vec<Row<Choice>>,
+    usage: Option<Usage>,
+}
+
+#[derive(Deserialize)]
+struct Choice {
+    message: Option<ChoiceMessage>,
+    finish_reason: Option<String>,
+    /// OpenRouter: the model behind it failed.
+    error: Option<Value>,
+}
+
+#[derive(Deserialize)]
+struct ChoiceMessage {
+    #[serde(default)]
+    content: Field<String>,
+}
+
+#[derive(Deserialize)]
+struct MessagesAnswer {
+    content: Vec<Row<Block>>,
+    usage: Option<Usage>,
+}
+
+/// A block of the answer: `text`, or `thinking` and others without a `text` field.
+#[derive(Deserialize)]
+struct Block {
+    #[serde(rename = "type")]
+    kind: String,
+    text: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct OllamaAnswer {
+    message: OllamaMessage,
+    #[serde(default, deserialize_with = "tokens")]
+    prompt_eval_count: Option<i32>,
+    #[serde(default, deserialize_with = "tokens")]
+    eval_count: Option<i32>,
+}
+
+#[derive(Deserialize)]
+struct OllamaMessage {
+    #[serde(deserialize_with = "nullable")]
+    content: Option<String>,
+}
+
+/// The first two names are OpenAI's, the next two Anthropic's: some gateways send both.
+#[derive(Default, Deserialize)]
+#[serde(default)]
+struct Usage {
+    #[serde(deserialize_with = "tokens")]
+    prompt_tokens: Option<i32>,
+    #[serde(deserialize_with = "tokens")]
+    completion_tokens: Option<i32>,
+    #[serde(deserialize_with = "tokens")]
+    input_tokens: Option<i32>,
+    #[serde(deserialize_with = "tokens")]
+    output_tokens: Option<i32>,
+    #[serde(deserialize_with = "tokens")]
+    total_tokens: Option<i32>,
+}
+
+/// A token count, None when it is not one: the answer is worth more than what it cost.
+fn tokens<'de, D: Deserializer<'de>>(from: D) -> Result<Option<i32>, D::Error> {
+    let count = Value::deserialize(from)?;
+    Ok(count.as_i64().and_then(|n| i32::try_from(n).ok()))
+}
+
+/// The text and the token usage of a chat answer; no text when the model gave none.
+pub(crate) async fn read_answer(
+    provider: AiProvider,
+    response: reqwest::Response,
+) -> Result<ProviderResponse, AiError> {
+    let name = provider.name();
+    let (text, usage) = match provider.protocol() {
+        AiProtocol::OpenAiChat => {
+            let ChatAnswer { choices, usage } =
+                answer::read(name, response, MAX_RESPONSE_BYTES).await?;
+            (chat_text(name, rows(name, "choices", choices)?)?, usage)
+        }
+        AiProtocol::AnthropicMessages => {
+            let MessagesAnswer { content, usage } =
+                answer::read(name, response, MAX_RESPONSE_BYTES).await?;
+            (blocks_text(name, rows(name, "content", content)?)?, usage)
+        }
+        AiProtocol::Ollama => {
+            let answer: OllamaAnswer = answer::read(name, response, MAX_RESPONSE_BYTES).await?;
+            let usage = Usage {
+                prompt_tokens: answer.prompt_eval_count,
+                completion_tokens: answer.eval_count,
+                ..Usage::default()
+            };
+            (written(answer.message.content), Some(usage))
+        }
+    };
+    let usage = usage.unwrap_or_default();
+    let prompt_tokens = usage.prompt_tokens.or(usage.input_tokens);
+    let completion_tokens = usage.completion_tokens.or(usage.output_tokens);
+    Ok(ProviderResponse {
+        text,
+        prompt_tokens,
+        completion_tokens,
+        total_tokens: resolve_total(usage.total_tokens, prompt_tokens, completion_tokens),
+    })
+}
+
+fn written(text: Option<String>) -> Option<String> {
+    text.filter(|text| !text.trim().is_empty())
+}
+
+/// The first choice with a text. A model that stopped by itself has a `content`; one that was cut
+/// short, refused or failed may have none.
+fn chat_text(provider: &'static str, choices: Vec<Choice>) -> Result<Option<String>, AnswerError> {
+    for choice in choices {
+        if let Some(Field::Given(content)) = choice.message.map(|m| m.content) {
+            if let Some(text) = written(content) {
+                return Ok(Some(text));
+            }
+        } else if choice.error.is_none()
+            && choice.finish_reason.is_none_or(|reason| reason == "stop")
+        {
+            return Err(answer::unexpected(
+                provider,
+                "choices[]: missing field `message.content`",
+            ));
+        }
+        if let Some(error) = choice.error {
+            return Err(answer::refused(&error));
+        }
+    }
+    Ok(None)
+}
+
+/// The first text block, thinking blocks skipped.
+fn blocks_text(provider: &'static str, blocks: Vec<Block>) -> Result<Option<String>, AnswerError> {
+    for block in blocks.into_iter().filter(|block| block.kind == "text") {
+        let Some(text) = block.text else {
+            return Err(answer::unexpected(
+                provider,
+                "content[]: missing field `text`",
+            ));
+        };
+        if let Some(text) = written(Some(text)) {
+            return Ok(Some(text));
+        }
+    }
+    Ok(None)
 }
 
 fn resolve_total(explicit: Option<i32>, pt: Option<i32>, ct: Option<i32>) -> Option<i32> {

@@ -1,0 +1,126 @@
+{
+  "name": "yahoo-sample",
+  "description": "Anonymized Yahoo Finance chart responses: 200 quote + FX, 429 rate limit, and missing-price gap.",
+  "entries": [
+    {
+      "request": {
+        "method": "GET",
+        "host": "query1.finance.yahoo.com",
+        "path": "/v8/finance/chart/AAPL"
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "chart": {
+            "result": [
+              {
+                "meta": {
+                  "symbol": "AAPL",
+                  "currency": "USD",
+                  "regularMarketPrice": 190.50,
+                  "regularMarketTime": 1735603200
+                }
+              }
+            ],
+            "error": null
+          }
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "host": "query1.finance.yahoo.com",
+        "path": "/v8/finance/chart/USDEUR=X"
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "chart": {
+            "result": [
+              {
+                "meta": {
+                  "symbol": "USDEUR=X",
+                  "currency": "EUR",
+                  "regularMarketPrice": 0.92,
+                  "regularMarketTime": 1735603200
+                }
+              }
+            ],
+            "error": null
+          }
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "host": "query1.finance.yahoo.com",
+        "path": "/v8/finance/chart/CW8.PA"
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "chart": {
+            "result": [
+              {
+                "meta": {
+                  "symbol": "CW8.PA",
+                  "currency": "EUR",
+                  "regularMarketPrice": 512.40,
+                  "regularMarketTime": 1735603200
+                }
+              }
+            ],
+            "error": null
+          }
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "host": "query1.finance.yahoo.com",
+        "path": "/v8/finance/chart/RATELIM"
+      },
+      "response": {
+        "status": 429,
+        "headers": {
+          "retry-after": "60"
+        },
+        "body": {
+          "chart": {
+            "result": null,
+            "error": {
+              "code": "Too Many Requests",
+              "description": "Rate limited"
+            }
+          }
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "host": "query1.finance.yahoo.com",
+        "path": "/v8/finance/chart/NOPRICE"
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "chart": {
+            "result": [
+              {
+                "meta": {
+                  "symbol": "NOPRICE",
+                  "currency": "EUR"
+                }
+              }
+            ],
+            "error": null
+          }
+        }
+      }
+    }
+  ]
+}

@@ -4,18 +4,30 @@
 It starts the real backend on an empty folder and fills it through the API, so migrations, checks and
 computed figures are the app's own. The folder becomes backend-rs/.local only once complete, and
 never replaces an existing database. DATABASE_URL is ignored: no other database can be written to.
+
+Scenarios:
+  basic (default): happy path for alice (3 manual EUR accounts, 12 months of history).
+  edge:            fixed dev clock (PICSOU_DEV_NOW=2026-06-15) with 2nd member bob, missing and
+                   stale security prices, an expired BoursoBank connection (SESSION_EXPIRED),
+                   USD/CHF accounts and holdings, loan + real estate + SCPI, dividend + realized
+                   capital gain, budget overruns, and long French labels for mobile screens.
 """
 
+import argparse
 import contextlib
 import http.cookiejar
+import http.server
 import json
 import os
 import socket
+import sqlite3
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from datetime import date, timedelta
 from pathlib import Path
@@ -24,17 +36,20 @@ BACKEND = Path(__file__).resolve().parent.parent
 LOCAL = BACKEND / ".local"
 PASSWORD = "balthazar-dev"
 MONTHS = 12
-
-TODAY = date.today()
-# The budget month starts two weeks ago, so that it is half spent whatever the day this runs.
-CYCLE = TODAY - timedelta(days=14)
-CYCLE_DAY = min(CYCLE.day, 28)
+EDGE_DATE = date(2026, 6, 15)
 
 
-def month_start(ago):
+def cycle_of(today):
+    """The budget month starts two weeks before `today`, so it is half spent."""
+    cycle = today - timedelta(days=14)
+    return cycle, min(cycle.day, 28)
+
+
+def month_start(today, ago):
     """The first day of the budget month, `ago` months back."""
-    months = CYCLE.year * 12 + CYCLE.month - 1 - ago
-    return date(months // 12, months % 12 + 1, CYCLE_DAY)
+    cycle, cycle_day = cycle_of(today)
+    months = cycle.year * 12 + cycle.month - 1 - ago
+    return date(months // 12, months % 12 + 1, cycle_day)
 
 
 class Refused(Exception):
@@ -68,14 +83,16 @@ class Api:
         self("POST", "/auth/login", {"username": username, "password": PASSWORD})
 
 
-def fill(api, who):
+def fill(api, who, today):
     """Everything the user owns. Amounts are round, and names say they are invented."""
+    _, cycle_day = cycle_of(today)
     category = {c["name"]: c["id"] for c in api("GET", "/categories")}
 
-    def account(name, kind, balance, color, ago=MONTHS):
+    def account(name, kind, balance, color, ago=MONTHS, currency="EUR"):
         return api("POST", "/accounts", {
-            "name": f"{name} {who['name']}", "type": kind, "currency": "EUR",
-            "currentBalance": balance, "isManual": True, "color": color, "openedAt": month_start(ago),
+            "name": f"{name} {who['name']}", "type": kind, "currency": currency,
+            "currentBalance": balance, "isManual": True, "color": color,
+            "openedAt": month_start(today, ago),
         })["id"]
 
     # The balances are today's: rows of the days before draw the history without moving them.
@@ -85,7 +102,7 @@ def fill(api, who):
 
     def row(account_id, day, description, amount, label=None, **more):
         # Never today: the app counts such a row on top of the balance.
-        if day < TODAY:
+        if day < today:
             api("POST", f"/accounts/{account_id}/transactions", {
                 "date": day, "description": description, "amount": amount,
                 "categoryId": category[label] if label else None, **more,
@@ -93,7 +110,7 @@ def fill(api, who):
 
     invested = 0
     for ago in reversed(range(MONTHS)):
-        start = month_start(ago)
+        start = month_start(today, ago)
 
         def day(n):
             return start + timedelta(days=n)
@@ -118,17 +135,211 @@ def fill(api, who):
             quantity=quantity, pricePerUnit=price, currency="EUR")
         # A statement at cost, so that the past of the curve needs no market price.
         invested += cost
-        if day(5) < TODAY:
+        if day(5) < today:
             api("POST", f"/accounts/{shares}/history", {"date": day(5), "balance": invested})
 
-    api("PUT", "/budget/settings", {**api("GET", "/budget/settings"), "cycleStartDay": CYCLE_DAY})
+    api("PUT", "/budget/settings", {**api("GET", "/budget/settings"), "cycleStartDay": cycle_day})
     for name, limit in who["budget"].items():
         api("POST", "/budgets", {"categoryId": category[name], "monthlyLimit": limit})
     api("POST", "/recurring/detect")
     api("POST", "/goals", {
         "name": f"Épargne de précaution {who['name']}", "type": "SAVINGS_TARGET", "targetAmount": who["savings"] * 2,
-        "deadline": TODAY + timedelta(days=730), "accountIds": [savings],
+        "deadline": today + timedelta(days=730), "accountIds": [savings],
     })
+    return {"checking": checking, "savings": savings, "shares": shares, "category": category}
+
+
+def fill_edge_alice(api, ids, today):
+    """Edge and failure scenarios for alice on top of the basic portfolio."""
+    checking = ids["checking"]
+    shares = ids["shares"]
+    category = ids["category"]
+
+    def post_tx(account_id, day, description, amount, label=None, **more):
+        api("POST", f"/accounts/{account_id}/transactions", {
+            "date": day, "description": description, "amount": amount,
+            "categoryId": category[label] if label else None, **more,
+        })
+
+    # 1. Securities for stale price (AIR.PA) and missing price (NOPX.PA -> gap, not 0 €).
+    post_tx(
+        shares, today - timedelta(days=45), "Airbus Exemple", -560, "Investissement",
+        txType="BUY", ticker="AIR.PA", name="Airbus Exemple",
+        quantity=4, pricePerUnit=140, currency="EUR",
+    )
+    post_tx(
+        shares, today - timedelta(days=40), "Fonds Sans Cotation Exemple", -500, "Investissement",
+        txType="BUY", ticker="NOPX.PA", name="Fonds Sans Cotation Exemple",
+        quantity=5, pricePerUnit=100, currency="EUR",
+    )
+
+    # 2. Sell transaction (realized capital gain: 10 * 185 - 5 - 10 * 150 = +345 EUR) + dividend.
+    post_tx(
+        shares, today - timedelta(days=20), "Vente partielle Air Liquide Exemple", 1845,
+        txType="SELL", ticker="AI.PA", name="Air Liquide",
+        quantity=10, pricePerUnit=185, fees=5, currency="EUR",
+    )
+    post_tx(
+        shares, today - timedelta(days=10), "Dividende Air Liquide Exemple", 84,
+        txType="DIVIDEND", ticker="AI.PA", name="Air Liquide", currency="EUR",
+    )
+
+    # 3. Multi-currency accounts and holdings (USD and CHF).
+    chf_checking = api("POST", "/accounts", {
+        "name": "Compte courant Suisse Exemple (CHF)", "type": "CHECKING", "currency": "CHF",
+        "currentBalance": 4500, "isManual": True, "color": "#0ea5e9",
+        "openedAt": month_start(today, 6),
+    })["id"]
+    post_tx(chf_checking, today - timedelta(days=12), "Mission conseil Genève Exemple", 2200, "Salaire",
+            currency="CHF")
+    post_tx(chf_checking, today - timedelta(days=5), "Supermarché Lausanne Exemple", -180, "Courses",
+            currency="CHF")
+
+    chf_broker = api("POST", "/accounts", {
+        "name": "Compte-titres Helvétique Exemple (CHF)", "type": "COMPTE_TITRES", "currency": "CHF",
+        "currentBalance": 350, "isManual": True, "color": "#06b6d4",
+        "openedAt": month_start(today, 6),
+    })["id"]
+    post_tx(
+        chf_broker, today - timedelta(days=50), "Nestlé Exemple", -736, "Investissement",
+        txType="BUY", ticker="NESN.SW", name="Nestlé Exemple",
+        quantity=8, pricePerUnit=92, currency="CHF",
+    )
+
+    usd_broker = api("POST", "/accounts", {
+        "name": "Compte-titres International Exemple (USD)", "type": "COMPTE_TITRES", "currency": "USD",
+        "currentBalance": 1200, "isManual": True, "color": "#6366f1",
+        "openedAt": month_start(today, 8),
+    })["id"]
+    post_tx(
+        usd_broker, today - timedelta(days=60), "Microsoft Exemple", -2050, "Investissement",
+        txType="BUY", ticker="MSFT", name="Microsoft Exemple",
+        quantity=5, pricePerUnit=410, currency="USD",
+    )
+
+    # 4. Real estate (immo), linked loan, and SCPI.
+    immo = api("POST", "/accounts", {
+        "name": "Appartement Résidence Principale Lyon Exemple", "type": "REAL_ESTATE", "currency": "EUR",
+        "currentBalance": 320000, "isManual": True, "color": "#f59e0b",
+        "openedAt": date(2022, 3, 15),
+    })["id"]
+    api("PUT", f"/accounts/{immo}/real-estate", {
+        "purchasePrice": 280000, "purchaseDate": "2022-03-15",
+        "notaryFees": 21000, "agencyFees": 9000,
+        "propertyType": "APARTMENT", "category": "PRIMARY_RESIDENCE",
+        "address": "12 rue de l'Exemple", "postalCode": "69001", "city": "Lyon", "country": "FR",
+        "surfaceArea": 68, "rooms": 3, "bedrooms": 2, "energyClass": "C",
+        "valuationMode": "MANUAL",
+    })
+
+    loan = api("POST", "/accounts", {
+        "name": "Prêt Immobilier Résidence Principale Exemple", "type": "LOAN", "currency": "EUR",
+        "currentBalance": 210000, "isManual": True, "color": "#ef4444",
+        "openedAt": date(2022, 3, 15),
+    })["id"]
+    api("PUT", f"/accounts/{loan}/debt", {
+        "linkedAccountId": immo, "borrowedAmount": 250000, "interestRate": 0.0185,
+        "monthlyPayment": 1250, "lenderName": "Banque Exemple",
+        "startDate": "2022-03-15", "endDate": "2042-03-15",
+        "insuranceMonthly": 45, "fileFees": 1200,
+    })
+
+    scpi = api("POST", "/accounts", {
+        "name": "SCPI Pierre Rendement Exemple", "type": "SCPI", "currency": "EUR",
+        "currentBalance": 18500, "isManual": True, "color": "#14b8a6",
+        "openedAt": date(2024, 1, 1),
+    })["id"]
+    api("PUT", f"/accounts/{scpi}/scpi", {
+        "managementCompany": "Société de Gestion Exemple",
+        "shareCount": 100, "subscriptionPriceEur": 200, "withdrawalPriceEur": 185,
+        "dividendPolicy": "CASH", "jouissanceDate": "2024-01-01",
+        "annualDistributionPerShareEur": 11.40, "distributionFrequency": "QUARTERLY",
+    })
+
+    # 5. Budget overruns in the active cycle (Restaurants limit 100 €, Shopping limit 100 €).
+    current_start = month_start(today, 0)
+    post_tx(checking, current_start + timedelta(days=3), "Dîner anniversaire Restaurant Exemple", -95, "Restaurants")
+    post_tx(checking, current_start + timedelta(days=11), "Bistrot quartier Exemple", -85, "Restaurants")
+    post_tx(checking, current_start + timedelta(days=6), "Équipement randonnée Boutique Exemple", -125, "Shopping")
+
+    # 6. Very long French labels for mobile layout stress testing (account <= 100 chars).
+    long_savings = api("POST", "/accounts", {
+        "name": "Compte Épargne Logement Provisionnement Travaux Copropriété Résidence Les Cerisiers Exemple",
+        "type": "SAVINGS", "currency": "EUR", "currentBalance": 6400, "isManual": True,
+        "color": "#ec4899", "openedAt": month_start(today, 6),
+    })["id"]
+    post_tx(
+        long_savings, current_start + timedelta(days=4),
+        "Versement exceptionnel provisionnement travaux de rénovation énergétique et ravalement façade copropriété exemple",
+        400, "Épargne",
+    )
+    post_tx(
+        checking, current_start + timedelta(days=8),
+        "Prélèvement automatique exceptionnel régularisation charges de copropriété et fonds de travaux loi ALUR exercice précédent exemple",
+        -135, "Logement",
+    )
+    api("POST", "/goals", {
+        "name": "Constitution d'un apport personnel complémentaire pour projet d'acquisition résidence secondaire montagne exemple",
+        "type": "SAVINGS_TARGET", "targetAmount": 45000,
+        "deadline": today + timedelta(days=1095), "accountIds": [long_savings],
+    })
+
+
+def seed_edge_db_rows(db_path, today):
+    """Rows that have no offline HTTP creation path: 2nd member bob, price snapshots, expired session."""
+    conn = sqlite3.connect(db_path)
+    try:
+        cur = conn.cursor()
+        alice_row = cur.execute(
+            "SELECT member_id, password_hash FROM app_user WHERE username = 'alice'"
+        ).fetchone()
+        if alice_row is None:
+            raise Refused("alice was not found in app_user")
+        alice_member_id, password_hash = alice_row
+        now_ts = f"{today.isoformat()}T10:00:00Z"
+
+        # 2nd member bob (for cross-member 404 isolation checks).
+        cur.execute(
+            "INSERT INTO family_member (display_name, avatar_color, is_managed, created_at, updated_at) "
+            "VALUES (?, ?, 0, ?, ?)",
+            ("Bob", "#f97316", now_ts, now_ts),
+        )
+        bob_member_id = cur.lastrowid
+        cur.execute(
+            "INSERT INTO app_user (username, password_hash, member_id, role, is_activated, "
+            "acknowledged_warning, created_at, updated_at) VALUES (?, ?, ?, 'MEMBER', 1, 1, ?, ?)",
+            ("bob", password_hash, bob_member_id, now_ts, now_ts),
+        )
+
+        # Price snapshots: AIR.PA has a 4-day-old stale price; NOPX.PA has no price at all.
+        snapshots = [
+            ("CW8.PA", (today - timedelta(days=1)).isoformat(), "540.00"),
+            ("AI.PA", (today - timedelta(days=1)).isoformat(), "178.00"),
+            ("AIR.PA", (today - timedelta(days=4)).isoformat(), "152.50"),
+            ("MSFT", (today - timedelta(days=2)).isoformat(), "395.00"),
+            ("NESN.SW", (today - timedelta(days=3)).isoformat(), "96.50"),
+        ]
+        cur.executemany(
+            "INSERT INTO price_snapshot (ticker, date, price_eur, created_at) VALUES (?, ?, ?, ?)",
+            [(ticker, day, price, now_ts) for ticker, day, price in snapshots],
+        )
+
+        # Expired BoursoBank connection visible via GET /api/bourso/status and the UI.
+        started_ts = f"{(today - timedelta(days=1)).isoformat()}T08:00:00Z"
+        completed_ts = f"{(today - timedelta(days=1)).isoformat()}T08:00:12Z"
+        validated_ts = f"{(today - timedelta(days=14)).isoformat()}T08:00:00Z"
+        last_ok_ts = f"{(today - timedelta(days=5)).isoformat()}T08:00:00Z"
+        cur.execute(
+            "INSERT INTO sidecar_session (bank, member_id, session_state, last_validated_at, "
+            "is_active, sync_status, last_sync_started_at, last_sync_completed_at, "
+            "last_sync_error, last_sync_life_ambiguous, last_successful_sync_at, "
+            "created_at, updated_at) "
+            "VALUES ('BOURSO', ?, 'dev-expired-session', ?, 0, 'FAILED', ?, ?, 'SESSION_EXPIRED', 0, ?, ?, ?)",
+            (alice_member_id, validated_ts, started_ts, completed_ts, last_ok_ts, now_ts, now_ts),
+        )
+        conn.commit()
+    finally:
+        conn.close()
 
 
 ALICE = {
@@ -136,6 +347,13 @@ ALICE = {
     "groceries": 100,
     "shares": [("CW8.PA", "Amundi MSCI World", 2, 500), ("AI.PA", "Air Liquide", 6, 150)],
     "budget": {"Courses": 500, "Restaurants": 100, "Logement": 1000, "Transport": 100, "Shopping": 100},
+}
+
+BOB = {
+    "name": "Bob", "checking": 1800, "savings": 4500, "salary": 2400, "rent": 750, "saved": 200,
+    "groceries": 80,
+    "shares": [("CW8.PA", "Amundi MSCI World", 1, 500)],
+    "budget": {"Courses": 350, "Restaurants": 80, "Logement": 800},
 }
 
 
@@ -150,33 +368,107 @@ def wait_ready(backend, api):
     raise Refused("the backend did not answer within 30 s")
 
 
-def build(folder, log):
+FX_RATES_EUR = {"USDEUR=X": 0.92, "CHFEUR=X": 1.05}
+
+
+@contextlib.contextmanager
+def run_fx_stub():
+    """Minimal loopback Yahoo Finance FX stub so USD/CHF accounts seed offline while securities stay unpriced."""
+
+    class Handler(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            symbol = urllib.parse.unquote(urllib.parse.urlsplit(self.path).path.rsplit("/", 1)[-1])
+            rate = FX_RATES_EUR.get(symbol)
+            if rate is None:
+                self.send_response(404)
+                self.end_headers()
+                return
+            payload = json.dumps({"chart": {"result": [{"meta": {"regularMarketPrice": rate}}]}}).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(payload)))
+            self.end_headers()
+            self.wfile.write(payload)
+
+        def log_message(self, format, *args):
+            pass
+
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        yield f"http://127.0.0.1:{server.server_address[1]}"
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+@contextlib.contextmanager
+def run_backend(folder, log, dev_now=None, yahoo_url=None):
     with socket.socket() as probe:
         probe.bind(("127.0.0.1", 0))
         port = probe.getsockname()[1]
     # Nothing is inherited from the shell: a DATABASE_URL or a bank key exported there stays out.
     # The dead proxy keeps the backend off the network.
+    env = {
+        "PICSOU_PROFILE": "dev", "SERVER_ADDRESS": "127.0.0.1", "SERVER_PORT": str(port),
+        "DATABASE_URL": f"sqlite://{folder}/picsou.db", "PICSOU_SECRETS_DIR": f"{folder}/secrets",
+        "APP_STARTUP_SYNC_ENABLED": "false", "ALL_PROXY": "http://127.0.0.1:9",
+    }
+    if dev_now is not None:
+        env["PICSOU_DEV_NOW"] = dev_now
+    if yahoo_url is not None:
+        env["YAHOO_FINANCE_BASE_URL"] = yahoo_url
+        env["NO_PROXY"] = "127.0.0.1"
     backend = subprocess.Popen(
-        [BACKEND / "target/debug/picsou"], cwd=folder, stdout=log, stderr=log,
-        env={
-            "PICSOU_PROFILE": "dev", "SERVER_ADDRESS": "127.0.0.1", "SERVER_PORT": str(port),
-            "DATABASE_URL": f"sqlite://{folder}/picsou.db", "PICSOU_SECRETS_DIR": f"{folder}/secrets",
-            "APP_STARTUP_SYNC_ENABLED": "false", "ALL_PROXY": "http://127.0.0.1:9",
-        },
+        [BACKEND / "target/debug/picsou"], cwd=folder, stdout=log, stderr=log, env=env,
     )
     try:
-        admin = Api(f"http://127.0.0.1:{port}")
-        wait_ready(backend, admin)
-        admin("POST", "/setup/admin", {"username": "alice", "password": PASSWORD, "displayName": "Alice"})
-        admin("POST", "/setup/complete")
-        admin.login("alice")
-        fill(admin, ALICE)
+        api = Api(f"http://127.0.0.1:{port}")
+        wait_ready(backend, api)
+        yield f"http://127.0.0.1:{port}"
     finally:
         backend.terminate()
         backend.wait(timeout=60)
 
 
+def build(folder, log, scenario, today, dev_now):
+    with contextlib.ExitStack() as stack:
+        yahoo_url = stack.enter_context(run_fx_stub()) if scenario == "edge" else None
+        base = stack.enter_context(run_backend(folder, log, dev_now=dev_now, yahoo_url=yahoo_url))
+        alice = Api(base)
+        alice("POST", "/setup/admin", {"username": "alice", "password": PASSWORD, "displayName": "Alice"})
+        alice("POST", "/setup/complete")
+        alice.login("alice")
+        ids = fill(alice, ALICE, today)
+        if scenario == "edge":
+            fill_edge_alice(alice, ids, today)
+
+    if scenario == "edge":
+        seed_edge_db_rows(folder / "picsou.db", today)
+        with run_backend(folder, log, dev_now=dev_now) as base:
+            bob = Api(base)
+            bob.login("bob")
+            fill(bob, BOB, today)
+
+
+def parse_args():
+    parser = argparse.ArgumentParser(description="Seed the local development SQLite database.")
+    parser.add_argument(
+        "--scenario",
+        choices=("basic", "edge"),
+        default=os.environ.get("SCENARIO", "basic"),
+        help="Seed scenario: basic (default) or edge.",
+    )
+    return parser.parse_args()
+
+
 def main():
+    args = parse_args()
+    scenario = args.scenario
+    today = EDGE_DATE if scenario == "edge" else date.today()
+    dev_now = today.isoformat() if scenario == "edge" else None
+
     if LOCAL.exists() and any(not path.is_dir() for path in LOCAL.rglob("*")):
         sys.exit(f"✗ {LOCAL} already holds data: nothing was changed.\n"
                  "  To start over, stop `make dev` and delete that folder yourself.")
@@ -186,7 +478,7 @@ def main():
         (folder / "secrets").mkdir(parents=True)
         with open(Path(temporary) / "backend.log", "w+") as log:
             try:
-                build(folder, log)
+                build(folder, log, scenario, today, dev_now)
             except Refused as error:
                 log.seek(0)
                 sys.exit("".join(log.readlines()[-30:]) + f"✗ {error}")
@@ -198,7 +490,14 @@ def main():
             os.rename(folder, LOCAL)
         except OSError as error:
             sys.exit(f"✗ {LOCAL} was left as it is: {error.strerror}")
-    print(f"✓ {LOCAL}\n  Run `make dev`, then sign in as alice, password {PASSWORD}")
+
+    if scenario == "edge":
+        print(
+            f"✓ {LOCAL} (scenario=edge, clock={dev_now})\n"
+            f"  Run `PICSOU_DEV_NOW={dev_now} make dev`, then sign in as alice or bob, password {PASSWORD}"
+        )
+    else:
+        print(f"✓ {LOCAL} (scenario=basic)\n  Run `make dev`, then sign in as alice, password {PASSWORD}")
 
 
 if __name__ == "__main__":

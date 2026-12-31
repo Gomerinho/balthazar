@@ -50,7 +50,8 @@ async fn find<'e>(
     db: impl crate::db::DbExec<'e>,
     user_id: i64,
 ) -> Result<Option<UserMfa>, crate::db::Error> {
-    crate::db::query_as(crate::db::sql!("SELECT id, enabled, totp_secret_enc, last_used_step, enrolled_at FROM user_mfa WHERE user_id = ?1"))
+    // Keyed by the signed-in or signing-in user, or by a row just read for them.
+    crate::db::query_as(crate::db::sql_any_member!("SELECT id, enabled, totp_secret_enc, last_used_step, enrolled_at FROM user_mfa WHERE user_id = ?1"))
         .bind(user_id)
         .fetch_optional(db)
         .await
@@ -114,7 +115,8 @@ pub async fn verify_totp(state: &AppState, user: &AppUser, code: &str) -> AppRes
         return Ok(false);
     };
     // Two requests carrying the same code both read the old step: only one may take it.
-    let taken = crate::db::query(crate::db::sql!(
+    // Keyed by the signed-in or signing-in user, or by a row just read for them.
+    let taken = crate::db::query(crate::db::sql_any_member!(
         "UPDATE user_mfa SET last_used_step = ?1, updated_at = ?3 \
          WHERE id = ?2 AND (last_used_step IS NULL OR last_used_step < ?1)"
     ))
@@ -131,13 +133,14 @@ pub async fn verify_recovery_code(state: &AppState, user: &AppUser, code: &str) 
         return Ok(false);
     };
     let codes: Vec<(i64, String)> =
-        crate::db::query_as(crate::db::sql!("SELECT id, code_hash FROM user_mfa_recovery_code WHERE user_mfa_id = ?1 AND used_at IS NULL"))
+        // Keyed by the signed-in or signing-in user, or by a row just read for them.
+        crate::db::query_as(crate::db::sql_any_member!("SELECT id, code_hash FROM user_mfa_recovery_code WHERE user_mfa_id = ?1 AND used_at IS NULL"))
             .bind(mfa.id)
             .fetch_all(&state.db)
             .await?;
     for (id, hash) in codes {
         if password::matches(code, &hash).await {
-            let taken = crate::db::query(crate::db::sql!(
+            let taken = crate::db::query(crate::db::sql_any_member!(
                 "UPDATE user_mfa_recovery_code SET used_at = ?1 WHERE id = ?2 AND used_at IS NULL"
             ))
             .bind(state.clock.now())
@@ -184,7 +187,8 @@ async fn insert_recovery_codes(
     hashes: &[String],
 ) -> Result<(), crate::db::Error> {
     for hash in hashes {
-        crate::db::query(crate::db::sql!(
+        // Keyed by the signed-in or signing-in user, or by a row just read for them.
+        crate::db::query(crate::db::sql_any_member!(
             "INSERT INTO user_mfa_recovery_code (user_mfa_id, code_hash) VALUES (?1, ?2)"
         ))
         .bind(mfa_id)
@@ -239,7 +243,8 @@ pub async fn status(State(state): State<AppState>, auth: Auth) -> AppResult<Resp
             enabled: true,
             enrolled_at: mfa.enrolled_at,
             remaining_recovery_codes: crate::db::query_scalar(
-                crate::db::sql!("SELECT count(*) FROM user_mfa_recovery_code WHERE user_mfa_id = ?1 AND used_at IS NULL"),
+                // Keyed by the signed-in or signing-in user, or by a row just read for them.
+                crate::db::sql_any_member!("SELECT count(*) FROM user_mfa_recovery_code WHERE user_mfa_id = ?1 AND used_at IS NULL"),
             )
             .bind(mfa.id)
             .fetch_one(&state.db)
@@ -294,7 +299,8 @@ pub async fn enroll_init(
     let secret = Secret::from(raw).to_base32();
     let encrypted = state.crypto.encrypt(&secret)?;
     crate::db::query(
-        crate::db::sql!("INSERT INTO user_mfa (user_id, enabled, totp_secret_enc, last_used_step, enrolled_at, created_at, updated_at) \
+        // Keyed by the signed-in or signing-in user, or by a row just read for them.
+        crate::db::sql_any_member!("INSERT INTO user_mfa (user_id, enabled, totp_secret_enc, last_used_step, enrolled_at, created_at, updated_at) \
          VALUES (?1, false, ?2, NULL, NULL, ?3, ?3) \
          ON CONFLICT (user_id) DO UPDATE SET enabled = false, totp_secret_enc = EXCLUDED.totp_secret_enc, \
          last_used_step = NULL, enrolled_at = NULL, updated_at = EXCLUDED.updated_at"),
@@ -361,7 +367,8 @@ pub async fn enroll_verify(
     let now = state.clock.now();
     let mut tx = state.db.begin().await?;
     let updated = crate::db::query(
-        crate::db::sql!("UPDATE user_mfa SET enabled = true, enrolled_at = ?1, last_used_step = ?2, updated_at = ?1 \
+        // Keyed by the signed-in or signing-in user, or by a row just read for them.
+        crate::db::sql_any_member!("UPDATE user_mfa SET enabled = true, enrolled_at = ?1, last_used_step = ?2, updated_at = ?1 \
          WHERE id = ?3 AND enabled = false"),
     )
     .bind(now)
@@ -374,7 +381,7 @@ pub async fn enroll_verify(
     }
     insert_recovery_codes(&mut tx.as_handle(), mfa.id, &hashes).await?;
     // Remembered devices predate the second factor and no longer satisfy the policy.
-    crate::db::query(crate::db::sql!(
+    crate::db::query(crate::db::sql_any_member!(
         "UPDATE persistent_session SET revoked_at = ?1 WHERE user_id = ?2 AND revoked_at IS NULL"
     ))
     .bind(now)
@@ -427,18 +434,21 @@ pub async fn disable(
     }
     let mut tx = state.db.begin().await?;
     if let Some(mfa) = find(&mut tx, auth.user.id).await? {
-        crate::db::query(crate::db::sql!(
+        // Keyed by the signed-in or signing-in user, or by a row just read for them.
+        crate::db::query(crate::db::sql_any_member!(
             "DELETE FROM user_mfa_recovery_code WHERE user_mfa_id = ?1"
         ))
         .bind(mfa.id)
         .execute(&mut tx)
         .await?;
-        crate::db::query(crate::db::sql!("DELETE FROM user_mfa WHERE id = ?1"))
-            .bind(mfa.id)
-            .execute(&mut tx)
-            .await?;
+        crate::db::query(crate::db::sql_any_member!(
+            "DELETE FROM user_mfa WHERE id = ?1"
+        ))
+        .bind(mfa.id)
+        .execute(&mut tx)
+        .await?;
     }
-    crate::db::query(crate::db::sql!(
+    crate::db::query(crate::db::sql_any_member!(
         "UPDATE persistent_session SET revoked_at = ?1 WHERE user_id = ?2 AND revoked_at IS NULL"
     ))
     .bind(state.clock.now())
@@ -497,7 +507,8 @@ pub async fn regenerate(
         .await?
         .filter(|m| m.enabled)
         .ok_or_else(|| mfa_error("MFA is not enabled"))?;
-    crate::db::query(crate::db::sql!(
+    // Keyed by the signed-in or signing-in user, or by a row just read for them.
+    crate::db::query(crate::db::sql_any_member!(
         "DELETE FROM user_mfa_recovery_code WHERE user_mfa_id = ?1"
     ))
     .bind(mfa.id)

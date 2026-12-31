@@ -28,13 +28,15 @@ export type LoginOutcome =
       displayName: string
     }
 
-interface LoginResponseBody {
-  mfaRequired?: boolean
-  username: string
-  role?: string
-  memberId?: number
-  displayName?: string
-}
+type LoginResponseBody =
+  | { mfaRequired: true; username: string }
+  | {
+      mfaRequired?: false
+      username: string
+      role: 'ADMIN' | 'MEMBER'
+      memberId: number
+      displayName?: string
+    }
 
 export const mfaApi = {
   // ─── login + verify (public) ────────────────────────────────────────
@@ -93,11 +95,8 @@ function normaliseLogin(body: LoginResponseBody): LoginOutcome {
   return {
     mfaRequired: false,
     username: body.username,
-    // The non-MFA branch ALWAYS comes back with these populated; the optional
-    // typing on the body is purely to share the response shape with the
-    // mfa-required branch above.
-    role: (body.role as 'ADMIN' | 'MEMBER' | undefined) ?? 'MEMBER',
-    memberId: body.memberId ?? 0,
+    role: body.role,
+    memberId: body.memberId,
     displayName: body.displayName ?? body.username,
   }
 }

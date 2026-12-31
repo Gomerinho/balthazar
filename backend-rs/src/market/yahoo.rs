@@ -5,7 +5,7 @@
 //! Prices are converted to EUR with Yahoo's own {CURRENCY}EUR=X pair, cached 15 minutes (a miss
 //! 60 seconds). London pence (GBp, GBX) is GBP/100.
 
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, LazyLock, Mutex};
 use std::time::Duration;
@@ -15,18 +15,21 @@ use futures::stream::{self, StreamExt};
 use percent_encoding::{AsciiSet, CONTROLS, NON_ALPHANUMERIC, utf8_percent_encode};
 use regex::Regex;
 use rust_decimal::Decimal;
-use serde_json::Value;
+use serde::Deserialize;
+use serde::de::DeserializeOwned;
 use tokio::sync::watch;
 
 use crate::clock::AppClock;
-use crate::http::body::{MAX_RESPONSE_BYTES, read_capped_json};
+use crate::http::body::MAX_RESPONSE_BYTES;
 use crate::ledger::decimal::{HALF_UP, divide, set_scale};
 use crate::ledger::instrument::normalize_isin;
 use crate::ledger::providers;
 
+use super::answer::{self, AnswerError, Double, Field, Row, nullable};
 use super::cooldown::YahooCooldown;
-use super::num::{self, json_double, json_i64};
+use super::num;
 
+const PROVIDER: &str = "Yahoo";
 const TIMEOUT: Duration = Duration::from_secs(10);
 /// The symbol-catalog calls run on write paths, where a verification is worth less than a price.
 const VERIFY_TIMEOUT: Duration = Duration::from_secs(3);
@@ -56,12 +59,134 @@ fn sector_key(sector: &str) -> String {
 }
 
 /// The first sector the search quotes carry, as Yahoo spells it.
-fn listing_sector(quotes: &[Value]) -> Option<&str> {
+fn listing_sector(quotes: &[SearchQuote]) -> Option<&str> {
     quotes
         .iter()
-        .filter_map(|q| q.get("sector").and_then(Value::as_str))
+        .filter_map(|q| q.sector.as_deref())
         .map(str::trim)
         .find(|sector| !sector.is_empty())
+}
+
+#[derive(Deserialize)]
+struct ChartAnswer {
+    chart: Chart,
+}
+
+#[derive(Deserialize)]
+struct Chart {
+    #[serde(deserialize_with = "nullable")]
+    result: Option<Vec<Option<ChartResult>>>,
+    error: Option<serde_json::Value>,
+}
+
+#[derive(Deserialize)]
+struct ChartResult {
+    meta: ChartMeta,
+    /// Left out, with the closes, when nothing was traded in the range. Read with `series`.
+    timestamp: Option<Vec<Row<Option<i64>>>>,
+    indicators: Option<Indicators>,
+    /// Left out when the range has no dividend.
+    events: Option<Events>,
+}
+
+#[derive(Deserialize)]
+struct ChartMeta {
+    /// Without it a price in dollars would pass for euros.
+    #[serde(deserialize_with = "nullable")]
+    currency: Option<String>,
+    #[serde(rename = "regularMarketPrice", default)]
+    price: Field<Double>,
+    #[serde(rename = "instrumentType", default)]
+    instrument_type: Field<String>,
+}
+
+impl ChartMeta {
+    /// The last price when it is positive.
+    fn market_price(&self) -> Result<Option<Decimal>, AnswerError> {
+        let price = self.price.clone().needed(
+            PROVIDER,
+            "chart.result[0].meta: missing field `regularMarketPrice`",
+        )?;
+        Ok(price.map(|p| p.0).filter(|p| *p > Decimal::ZERO))
+    }
+}
+
+/// The time of a bar and its close, None where Yahoo has a null.
+type Bar = (Option<i64>, Option<Decimal>);
+
+impl ChartResult {
+    /// The times of the chart, each with its close. Times without closes, or closes without
+    /// times, are a renamed field.
+    fn series(
+        timestamp: Option<Vec<Row<Option<i64>>>>,
+        indicators: Option<Indicators>,
+    ) -> Result<Vec<Bar>, AnswerError> {
+        let timestamps = timestamp.unwrap_or_default();
+        let closes = indicators
+            .and_then(|i| i.quote)
+            .and_then(|quote| quote.into_iter().next().flatten())
+            .and_then(|q| q.close)
+            .unwrap_or_default();
+        let missing = match (timestamps.is_empty(), closes.is_empty()) {
+            (true, false) => Some("chart.result[0]: missing field `timestamp`"),
+            (false, true) => Some("chart.result[0].indicators.quote[0]: missing field `close`"),
+            _ => None,
+        };
+        if let Some(place) = missing {
+            return Err(answer::unexpected(PROVIDER, place));
+        }
+        let timestamps = answer::rows_in_place(PROVIDER, "chart.result[0].timestamp", timestamps)?;
+        let closes = answer::rows_in_place(
+            PROVIDER,
+            "chart.result[0].indicators.quote[0].close",
+            closes,
+        )?;
+        Ok(timestamps
+            .into_iter()
+            .zip(closes)
+            .map(|(at, close)| (at.flatten(), close.flatten().map(|c| c.0)))
+            .collect())
+    }
+}
+
+#[derive(Deserialize)]
+struct Indicators {
+    quote: Option<Vec<Option<SeriesQuote>>>,
+}
+
+#[derive(Deserialize)]
+struct SeriesQuote {
+    close: Option<Vec<Row<Option<Double>>>>,
+}
+
+#[derive(Deserialize)]
+struct Events {
+    #[serde(default)]
+    dividends: Field<BTreeMap<String, Row<DividendEvent>>>,
+}
+
+#[derive(Deserialize)]
+struct DividendEvent {
+    amount: Double,
+    date: i64,
+}
+
+#[derive(Deserialize)]
+struct SearchAnswer {
+    quotes: Vec<Row<SearchQuote>>,
+}
+
+/// A search match. One Yahoo does not index itself (a private company) has no symbol.
+#[derive(Deserialize)]
+struct SearchQuote {
+    #[serde(rename = "isYahooFinance")]
+    indexed: bool,
+    symbol: Option<String>,
+    #[serde(rename = "quoteType")]
+    quote_type: Option<String>,
+    sector: Option<String>,
+    longname: Option<String>,
+    shortname: Option<String>,
 }
 
 /// What Spring's URI template encoding escapes in a path variable.
@@ -91,24 +216,6 @@ pub(crate) const QUERY_VALUE: &AsciiSet = &NON_ALPHANUMERIC
 
 /// A rate or a miss, and when it was read.
 type CachedRate = (Option<Decimal>, DateTime<Utc>);
-
-/// A failed Yahoo call.
-#[derive(Debug, thiserror::Error)]
-pub enum YahooError {
-    #[error("HTTP {status}")]
-    Status {
-        status: u16,
-        retry_after: Option<String>,
-    },
-    #[error("{0}")]
-    Transport(String),
-}
-
-impl YahooError {
-    fn is_rate_limited(&self) -> bool {
-        matches!(self, Self::Status { status: 429, .. })
-    }
-}
 
 /// What Yahoo knows about a ticker's dividends: an empty list means the symbol pays nothing.
 /// Amounts are in currency, not euros.
@@ -240,7 +347,11 @@ impl YahooFinance {
         SYMBOL.is_match(&upper)
     }
 
-    async fn get_json(&self, path_and_query: &str, timeout: Duration) -> Result<Value, YahooError> {
+    async fn get<T: DeserializeOwned>(
+        &self,
+        path_and_query: &str,
+        timeout: Duration,
+    ) -> Result<T, AnswerError> {
         let response = self
             .http
             .get(format!("{}{path_and_query}", self.base_url))
@@ -249,43 +360,30 @@ impl YahooFinance {
             .timeout(timeout)
             .send()
             .await
-            .map_err(|e| YahooError::Transport(transport_message(&e)))?;
-        let status = response.status();
-        if !status.is_success() {
-            let retry_after = response
-                .headers()
-                .get(reqwest::header::RETRY_AFTER)
-                .and_then(|v| v.to_str().ok())
-                .map(str::to_owned);
-            return Err(YahooError::Status {
-                status: status.as_u16(),
-                retry_after,
-            });
-        }
-        read_capped_json(response, MAX_RESPONSE_BYTES)
-            .await
-            .ok_or_else(|| YahooError::Transport("unreadable response body".to_owned()))
+            .map_err(|e| AnswerError::Network(transport_message(&e)))?;
+        answer::read(PROVIDER, response, MAX_RESPONSE_BYTES).await
     }
 
-    /// The first chart result, None when the payload carries none.
+    /// The first chart result, None when Yahoo has nothing for the symbol.
     async fn fetch_chart(
         &self,
         symbol: &str,
         query: &str,
         timeout: Duration,
-    ) -> Result<Option<Value>, YahooError> {
+    ) -> Result<Option<ChartResult>, AnswerError> {
         let path = format!(
             "/v8/finance/chart/{}?{query}",
             utf8_percent_encode(symbol, PATH_SEGMENT)
         );
-        let body = self.get_json(&path, timeout).await?;
-        Ok(body
-            .get("chart")
-            .and_then(|c| c.get("result"))
-            .and_then(Value::as_array)
-            .and_then(|r| r.first())
-            .filter(|r| !r.is_null())
-            .cloned())
+        let ChartAnswer { chart } = self.get(&path, timeout).await?;
+        if let Some(error) = chart.error {
+            return match answer::refused(&error) {
+                // What Yahoo writes in its 404 for a symbol it does not know.
+                AnswerError::Refused(code) if code == "Not Found" => Ok(None),
+                refused => Err(refused),
+            };
+        }
+        Ok(chart.result.and_then(|r| r.into_iter().next()).flatten())
     }
 
     /// getPricesEur: EUR prices of the supported tickers, up to `PRICE_LOOKUPS_IN_FLIGHT`
@@ -316,11 +414,7 @@ impl YahooFinance {
                     match self.single_price(&ticker).await {
                         Ok(price) => (ticker, price, false),
                         Err(e) => {
-                            let is_429 = if let YahooError::Status {
-                                status: 429,
-                                retry_after,
-                            } = &e
-                            {
+                            let is_429 = if let AnswerError::RateLimited { retry_after, .. } = &e {
                                 self.cooldown.arm(retry_after.as_deref());
                                 rate_limited.store(true, Ordering::Release);
                                 true
@@ -348,20 +442,17 @@ impl YahooFinance {
         result
     }
 
-    async fn single_price(&self, ticker: &str) -> Result<Option<Decimal>, YahooError> {
+    async fn single_price(&self, ticker: &str) -> Result<Option<Decimal>, AnswerError> {
         let Some(chart) = self
             .fetch_chart(ticker, "range=1d&interval=1d", TIMEOUT)
             .await?
         else {
             return Ok(None);
         };
-        let Some(meta) = chart.get("meta").filter(|m| m.is_object()) else {
+        let Some(price) = chart.meta.market_price()? else {
             return Ok(None);
         };
-        let Some(price) = market_price(meta).filter(|p| *p > Decimal::ZERO) else {
-            return Ok(None);
-        };
-        let currency = meta.get("currency").and_then(Value::as_str);
+        let currency = chart.meta.currency.as_deref();
         if let Some(rate) = self.fx_rate_to_eur_checked(currency).await? {
             Ok(Some(price * rate))
         } else {
@@ -374,22 +465,20 @@ impl YahooFinance {
     }
 
     /// fetchDividendHistory: the dividends Yahoo published over the last two years, by ex-date.
-    /// An event missing its amount or date is skipped. A transport failure, 429 included, is an
+    /// An unreadable event is an error: a partial list is no history. A failed call, 429 included, is an
     /// error, and a 429 arms the cooldown so a weekly pass stops instead of asking forty times.
     #[tracing::instrument(name = "market", skip_all, fields(provider = "yahoo"))]
     pub async fn fetch_dividend_history(
         &self,
         ticker: &str,
-    ) -> Result<DividendHistory, YahooError> {
+    ) -> Result<DividendHistory, AnswerError> {
         let chart = match self
             .fetch_chart(ticker, "range=2y&interval=1mo&events=div", SERIES_TIMEOUT)
             .await
         {
             Ok(chart) => chart,
             Err(e) => {
-                if let YahooError::Status { retry_after, .. } = &e
-                    && e.is_rate_limited()
-                {
+                if let AnswerError::RateLimited { retry_after, .. } = &e {
                     self.cooldown.arm(retry_after.as_deref());
                 }
                 return Err(e);
@@ -401,23 +490,25 @@ impl YahooFinance {
                 events: Vec::new(),
             });
         };
-        let currency = chart
-            .get("meta")
-            .and_then(|m| m.get("currency"))
-            .and_then(Value::as_str)
-            .map(str::to_owned);
+        let currency = chart.meta.currency;
         let mut events = Vec::new();
-        if let Some(dividends) = chart
-            .get("events")
-            .and_then(|e| e.get("dividends"))
-            .and_then(Value::as_object)
-        {
-            for event in dividends.values() {
-                let amount = event.get("amount").and_then(json_double);
-                let date = event.get("date").and_then(json_i64);
-                let (Some(amount), Some(date)) = (amount, date) else {
-                    continue;
-                };
+        if let Some(Events { dividends }) = chart.events {
+            // Only dividends were asked for, so nothing else explains events without them.
+            let dividends = dividends
+                .needed(
+                    PROVIDER,
+                    "chart.result[0].events: missing field `dividends`",
+                )?
+                .unwrap_or_default();
+            let place = "chart.result[0].events.dividends";
+            let published = dividends.len();
+            let dividends = answer::keyed_rows(PROVIDER, place, dividends)?;
+            // The caller drops the stored dividends this list does not have.
+            if dividends.len() < published {
+                return Err(AnswerError::Shape(place.to_owned()));
+            }
+            for DividendEvent { amount, date } in dividends.into_values() {
+                let amount = amount.0;
                 if amount <= Decimal::ZERO || date <= 0 {
                     continue;
                 }
@@ -452,29 +543,14 @@ impl YahooFinance {
             .fetch_chart(ticker, "range=1d&interval=1d", VERIFY_TIMEOUT)
             .await
         {
-            Ok(None) => QuoteProbe::UnknownSymbol,
-            Ok(Some(chart)) => match chart.get("meta").filter(|m| m.is_object()) {
-                None => QuoteProbe::Unavailable,
-                Some(meta) => {
-                    if market_price(meta).is_some_and(|p| p > Decimal::ZERO) {
-                        QuoteProbe::Quoted
-                    } else {
-                        QuoteProbe::Unavailable
-                    }
-                }
+            Ok(None) | Err(AnswerError::Http(404)) => QuoteProbe::UnknownSymbol,
+            Ok(Some(chart)) => match chart.meta.market_price() {
+                Ok(Some(_)) => QuoteProbe::Quoted,
+                Ok(None) | Err(_) => QuoteProbe::Unavailable,
             },
             Err(e) => {
-                if let YahooError::Status {
-                    status,
-                    retry_after,
-                } = &e
-                {
-                    if *status == 404 {
-                        return QuoteProbe::UnknownSymbol;
-                    }
-                    if *status == 429 {
-                        self.cooldown.arm(retry_after.as_deref());
-                    }
+                if let AnswerError::RateLimited { retry_after, .. } = &e {
+                    self.cooldown.arm(retry_after.as_deref());
                 }
                 tracing::debug!("Yahoo quote probe failed for {}: {e}", safe(ticker));
                 QuoteProbe::Unavailable
@@ -482,17 +558,22 @@ impl YahooFinance {
         }
     }
 
-    async fn search(&self, query: &str) -> Result<Vec<Value>, YahooError> {
+    async fn search(&self, query: &str) -> Result<Vec<SearchQuote>, AnswerError> {
         let path = format!(
             "/v1/finance/search?q={}&quotesCount=6&newsCount=0&listsCount=0&enableFuzzyQuery=false",
             utf8_percent_encode(query, QUERY_VALUE)
         );
-        let body = self.get_json(&path, VERIFY_TIMEOUT).await?;
-        Ok(body
-            .get("quotes")
-            .and_then(Value::as_array)
-            .cloned()
-            .unwrap_or_default())
+        let SearchAnswer { quotes } = self.get(&path, VERIFY_TIMEOUT).await?;
+        let quotes = answer::rows(PROVIDER, "quotes", quotes)?;
+        let mut indexed = quotes.iter().filter(|q| q.indexed).peekable();
+        if indexed.peek().is_some() && indexed.all(|q| q.symbol.is_none() || q.quote_type.is_none())
+        {
+            return Err(answer::unexpected(
+                PROVIDER,
+                "quotes[]: missing field `symbol` or `quoteType`",
+            ));
+        }
+        Ok(quotes)
     }
 
     /// searchSymbols: Yahoo's own matches for a query (an ISIN), in its relevance order, limited
@@ -506,9 +587,7 @@ impl YahooFinance {
         let quotes = match self.search(query).await {
             Ok(quotes) => quotes,
             Err(e) => {
-                if let YahooError::Status { retry_after, .. } = &e
-                    && e.is_rate_limited()
-                {
+                if let AnswerError::RateLimited { retry_after, .. } = &e {
                     self.cooldown.arm(retry_after.as_deref());
                 }
                 tracing::debug!("Yahoo symbol search failed for {}: {e}", safe(query));
@@ -516,21 +595,13 @@ impl YahooFinance {
             }
         };
         quotes
-            .iter()
-            .filter(|q| q.get("isYahooFinance").and_then(Value::as_bool) == Some(true))
+            .into_iter()
+            .filter(|q| q.indexed)
             .filter_map(|q| {
-                let symbol = q.get("symbol").and_then(Value::as_str)?;
-                if !Self::supports(symbol) {
-                    return None;
-                }
-                let name = q
-                    .get("longname")
-                    .and_then(Value::as_str)
-                    .or_else(|| q.get("shortname").and_then(Value::as_str))
-                    .map(str::to_owned);
+                let symbol = q.symbol.filter(|symbol| Self::supports(symbol))?;
                 Some(SymbolMatch {
                     symbol: symbol.to_uppercase(),
-                    name,
+                    name: q.longname.or(q.shortname),
                 })
             })
             .collect()
@@ -541,7 +612,7 @@ impl YahooFinance {
     /// trades in the currency it expects before trusting it. `Ok(None)` when Yahoo has no data
     /// or does not know the symbol, `Err` when it did not answer; a 429 arms the cooldown.
     #[tracing::instrument(name = "market", skip_all, fields(provider = "yahoo"))]
-    pub async fn listing_quote(&self, symbol: &str) -> Result<Option<ListingQuote>, YahooError> {
+    pub async fn listing_quote(&self, symbol: &str) -> Result<Option<ListingQuote>, AnswerError> {
         if !Self::supports(symbol) {
             return Ok(None);
         }
@@ -552,40 +623,28 @@ impl YahooFinance {
             Ok(Some(chart)) => chart,
             Ok(None) => return Ok(None),
             Err(e) => {
-                if let YahooError::Status {
-                    status: 429,
-                    retry_after,
-                } = &e
-                {
+                if let AnswerError::RateLimited { retry_after, .. } = &e {
                     self.cooldown.arm(retry_after.as_deref());
                 }
-                if matches!(e, YahooError::Status { status: 404, .. }) {
+                if matches!(e, AnswerError::Http(404)) {
                     return Ok(None);
                 }
                 tracing::debug!("Yahoo listing quote failed for {}: {e}", safe(symbol));
                 return Err(e);
             }
         };
-        let Some(meta) = chart.get("meta").filter(|m| m.is_object()) else {
-            return Ok(None);
-        };
-        let Some(price) = market_price(meta).filter(|p| *p > Decimal::ZERO) else {
+        let Some(price) = chart.meta.market_price()? else {
             return Ok(None);
         };
         let zone = self.clock.zone();
-        let as_of = chart
-            .get("timestamp")
-            .and_then(Value::as_array)
-            .and_then(|stamps| stamps.last())
-            .and_then(json_i64)
+        let as_of = ChartResult::series(chart.timestamp, chart.indicators)?
+            .last()
+            .and_then(|(at, _)| *at)
             .and_then(|epoch| DateTime::from_timestamp(epoch, 0))
             .map(|at| at.with_timezone(&zone).date_naive());
         Ok(Some(ListingQuote {
             price,
-            currency: meta
-                .get("currency")
-                .and_then(Value::as_str)
-                .map(str::to_owned),
+            currency: chart.meta.currency,
             as_of,
         }))
     }
@@ -604,8 +663,8 @@ impl YahooFinance {
             }
             let mut quotes = self.profile_search(ticker).await?;
             quotes.retain(|q| {
-                q.get("symbol")
-                    .and_then(Value::as_str)
+                q.symbol
+                    .as_deref()
                     .is_some_and(|s| s.eq_ignore_ascii_case(ticker))
             });
             quotes
@@ -625,7 +684,7 @@ impl YahooFinance {
         let listings = self.isin_listings(isin).await?;
         let kinds: Vec<&str> = listings
             .iter()
-            .filter_map(|q| q.get("quoteType").and_then(Value::as_str))
+            .filter_map(|q| q.quote_type.as_deref())
             .map(str::trim)
             .filter(|kind| !kind.is_empty())
             .collect();
@@ -647,21 +706,19 @@ impl YahooFinance {
     /// The quotes Yahoo indexes itself under an ISIN, in its relevance order: an ISIN names one
     /// security, so each of them is a listing of it. None when `isin` is not one (its check digit
     /// included: a 12-character symbol is not searched as an ISIN) or the search failed.
-    async fn isin_listings(&self, isin: &str) -> Option<Vec<Value>> {
+    async fn isin_listings(&self, isin: &str) -> Option<Vec<SearchQuote>> {
         let isin = normalize_isin(isin)?;
         let mut quotes = self.profile_search(&isin).await?;
-        quotes.retain(|q| q.get("isYahooFinance").and_then(Value::as_bool) == Some(true));
+        quotes.retain(|q| q.indexed);
         Some(quotes)
     }
 
     /// `search` for a profile lookup: None on failure, a 429 arming the cooldown.
-    async fn profile_search(&self, query: &str) -> Option<Vec<Value>> {
+    async fn profile_search(&self, query: &str) -> Option<Vec<SearchQuote>> {
         match self.search(query).await {
             Ok(quotes) => Some(quotes),
             Err(e) => {
-                if let YahooError::Status { retry_after, .. } = &e
-                    && e.is_rate_limited()
-                {
+                if let AnswerError::RateLimited { retry_after, .. } = &e {
                     self.cooldown.arm(retry_after.as_deref());
                 }
                 tracing::debug!("Yahoo equity profile fetch failed for {}: {e}", safe(query));
@@ -682,15 +739,17 @@ impl YahooFinance {
             .await
         {
             Ok(chart) => chart?
-                .get("meta")?
-                .get("instrumentType")?
-                .as_str()
-                .filter(|s| !s.trim().is_empty())
-                .map(str::to_owned),
+                .meta
+                .instrument_type
+                .needed(
+                    PROVIDER,
+                    "chart.result[0].meta: missing field `instrumentType`",
+                )
+                .ok()
+                .flatten()
+                .filter(|s| !s.trim().is_empty()),
             Err(e) => {
-                if let YahooError::Status { retry_after, .. } = &e
-                    && e.is_rate_limited()
-                {
+                if let AnswerError::RateLimited { retry_after, .. } = &e {
                     self.cooldown.arm(retry_after.as_deref());
                 }
                 tracing::debug!(
@@ -712,7 +771,7 @@ impl YahooFinance {
     async fn fx_rate_to_eur_checked(
         &self,
         currency: Option<&str>,
-    ) -> Result<Option<Decimal>, YahooError> {
+    ) -> Result<Option<Decimal>, AnswerError> {
         let Some(currency) = currency.filter(|c| !c.trim().is_empty()) else {
             return Ok(Some(Decimal::ONE));
         };
@@ -745,7 +804,7 @@ impl YahooFinance {
         rate
     }
 
-    async fn cached_fx_checked(&self, upper: &str) -> Result<Option<Decimal>, YahooError> {
+    async fn cached_fx_checked(&self, upper: &str) -> Result<Option<Decimal>, AnswerError> {
         loop {
             let role = {
                 // Lock order is strictly `fx_in_flight` -> `fx_cache`.
@@ -790,7 +849,7 @@ impl YahooFinance {
                     match state {
                         FxFlight::Done(rate) => return Ok(rate),
                         FxFlight::RateLimited(retry_after) => {
-                            return Err(YahooError::Status {
+                            return Err(AnswerError::RateLimited {
                                 status: 429,
                                 retry_after,
                             });
@@ -811,16 +870,13 @@ impl YahooFinance {
                     guard.complete(FxFlight::Done(stored));
                     return Ok(stored);
                 }
-                Err(YahooError::Status {
-                    status: 429,
-                    retry_after,
-                }) => {
+                Err(AnswerError::RateLimited { retry_after, .. }) => {
                     // Cache the miss for `FX_MISS_CACHE_TTL` so follow-up calls (e.g.
                     // `close_series_eur`) do not keep hitting the rate-limited FX pair, while
                     // still propagating 429 so `prices_eur` bails out early.
                     let _ = self.store_fx_cache(upper, None);
                     guard.complete(FxFlight::RateLimited(retry_after.clone()));
-                    return Err(YahooError::Status {
+                    return Err(AnswerError::RateLimited {
                         status: 429,
                         retry_after,
                     });
@@ -833,24 +889,16 @@ impl YahooFinance {
         }
     }
 
-    async fn fetch_fx_rate(&self, currency: &str) -> Result<Option<Decimal>, YahooError> {
+    async fn fetch_fx_rate(&self, currency: &str) -> Result<Option<Decimal>, AnswerError> {
         let pair = format!("{currency}EUR=X");
         match self
             .fetch_chart(&pair, "range=1d&interval=1d", TIMEOUT)
             .await
         {
-            Ok(chart) => Ok(chart
-                .as_ref()
-                .and_then(|c| c.get("meta"))
-                .filter(|m| m.is_object())
-                .and_then(market_price)
-                .filter(|r| *r > Decimal::ZERO)),
+            Ok(Some(chart)) => Ok(chart.meta.market_price().ok().flatten()),
+            Ok(None) => Ok(None),
             Err(e) => {
-                if let YahooError::Status {
-                    status: 429,
-                    retry_after,
-                } = &e
-                {
+                if let AnswerError::RateLimited { retry_after, .. } = &e {
                     self.cooldown.arm(retry_after.as_deref());
                     tracing::warn!("FX fetch rate-limited for {pair}: {e}");
                     return Err(e);
@@ -865,57 +913,41 @@ impl YahooFinance {
     /// the FX rate is unavailable.
     async fn close_series_eur<K: PartialEq>(
         &self,
-        chart: Option<Value>,
+        chart: Option<ChartResult>,
         ticker: &str,
         series_name: &str,
         key_of: impl Fn(i64) -> Option<K>,
         in_range: impl Fn(&K) -> bool,
-    ) -> Vec<(K, Decimal)> {
+    ) -> Result<Vec<(K, Decimal)>, AnswerError> {
         let Some(chart) = chart else {
-            return Vec::new();
+            return Ok(Vec::new());
         };
-        let Some(timestamps) = chart.get("timestamp").and_then(Value::as_array) else {
-            return Vec::new();
-        };
-        let Some(closes) = chart
-            .get("indicators")
-            .and_then(|i| i.get("quote"))
-            .and_then(Value::as_array)
-            .and_then(|q| q.first())
-            .and_then(|q| q.get("close"))
-            .and_then(Value::as_array)
-        else {
-            return Vec::new();
-        };
-        let Some(meta) = chart.get("meta").filter(|m| m.is_object()) else {
-            tracing::warn!(
-                "Skipping {series_name} series for {}: Yahoo did not say its currency",
-                safe(ticker)
-            );
-            return Vec::new();
-        };
-        let currency = meta.get("currency").and_then(Value::as_str);
+        let series = ChartResult::series(chart.timestamp, chart.indicators)?;
+        if series.is_empty() {
+            return Ok(Vec::new());
+        }
+        let currency = chart.meta.currency.as_deref();
         let Some(fx) = self.fx_rate_to_eur(currency).await else {
             tracing::warn!(
                 "Skipping {series_name} series for {}: FX rate unavailable for {}",
                 safe(ticker),
                 safe(currency.unwrap_or("null"))
             );
-            return Vec::new();
+            return Ok(Vec::new());
         };
         let mut prices = Vec::new();
-        for (timestamp, close) in timestamps.iter().zip(closes.iter()) {
-            let Some(close) = json_double(close).filter(|c| *c > Decimal::ZERO) else {
+        for (timestamp, close) in series {
+            let Some(close) = close.filter(|c| *c > Decimal::ZERO) else {
                 continue;
             };
-            let Some(key) = json_i64(timestamp).and_then(&key_of) else {
+            let Some(key) = timestamp.and_then(&key_of) else {
                 continue;
             };
             if in_range(&key) {
                 num::put(&mut prices, key, set_scale(close * fx, 8, HALF_UP));
             }
         }
-        prices
+        Ok(prices)
     }
 
     /// getIntradayPricesEur: hourly closes of the last day within [from, to], in local time.
@@ -929,12 +961,12 @@ impl YahooFinance {
         if !Self::supports(ticker) {
             return Vec::new();
         }
-        match self
+        let zone = self.clock.zone();
+        let closes = match self
             .fetch_chart(ticker, "range=1d&interval=1h", SERIES_TIMEOUT)
             .await
         {
             Ok(chart) => {
-                let zone = self.clock.zone();
                 self.close_series_eur(
                     chart,
                     ticker,
@@ -947,14 +979,15 @@ impl YahooFinance {
                 )
                 .await
             }
-            Err(e) => {
-                tracing::warn!(
-                    "Yahoo intraday price fetch failed for {}: {e}",
-                    safe(ticker)
-                );
-                Vec::new()
-            }
-        }
+            Err(e) => Err(e),
+        };
+        closes.unwrap_or_else(|e| {
+            tracing::warn!(
+                "Yahoo intraday price fetch failed for {}: {e}",
+                safe(ticker)
+            );
+            Vec::new()
+        })
     }
 
     /// getHistoricalPricesEur: daily closes within [from, to], from the smallest Yahoo range that
@@ -1012,16 +1045,14 @@ impl YahooFinance {
                 )
             }
         };
-        match self
+        let zone = self.clock.zone();
+        let closes = match self
             .fetch_chart(ticker, &format!("{window}&interval=1d"), SERIES_TIMEOUT)
             .await
         {
             Ok(chart) => {
                 if let (Some(reference), Some(chart)) = (reference, &chart) {
-                    let currency = chart
-                        .get("meta")
-                        .and_then(|meta| meta.get("currency"))
-                        .and_then(Value::as_str);
+                    let currency = chart.meta.currency.as_deref();
                     if !super::isin_prices::trades_in(currency, reference) {
                         tracing::warn!(
                             "Refusing the Yahoo history of {}: quoted in {}, not in {reference}",
@@ -1031,34 +1062,28 @@ impl YahooFinance {
                         return None;
                     }
                 }
-                let zone = self.clock.zone();
-                let closes = self
-                    .close_series_eur(
-                        chart,
-                        ticker,
-                        "historical",
-                        |epoch| {
-                            DateTime::from_timestamp(epoch, 0)
-                                .map(|t| t.with_timezone(&zone).date_naive())
-                        },
-                        |date| *date >= from && *date <= to,
-                    )
-                    .await;
-                Some(closes)
+                self.close_series_eur(
+                    chart,
+                    ticker,
+                    "historical",
+                    |epoch| {
+                        DateTime::from_timestamp(epoch, 0)
+                            .map(|t| t.with_timezone(&zone).date_naive())
+                    },
+                    |date| *date >= from && *date <= to,
+                )
+                .await
             }
-            Err(e) => {
-                tracing::warn!(
-                    "Yahoo historical price fetch failed for {}: {e}",
-                    safe(ticker)
-                );
-                Some(Vec::new())
-            }
-        }
+            Err(e) => Err(e),
+        };
+        Some(closes.unwrap_or_else(|e| {
+            tracing::warn!(
+                "Yahoo historical price fetch failed for {}: {e}",
+                safe(ticker)
+            );
+            Vec::new()
+        }))
     }
-}
-
-fn market_price(meta: &Value) -> Option<Decimal> {
-    meta.get("regularMarketPrice").and_then(json_double)
 }
 
 /// An upstream failure as a log line, without the URL (it can carry a user's ticker list).

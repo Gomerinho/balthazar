@@ -12,11 +12,12 @@ use std::time::Duration;
 use chrono::{DateTime, NaiveDate};
 use futures::{StreamExt, TryStreamExt, stream};
 use rust_decimal::Decimal;
+use serde::Deserialize;
 use serde_json::{Value, json};
 
-use super::evm::{self, Erc20Token, EvmNetwork, NETWORKS};
+use super::evm::{self, Erc20Token, EvmNetwork, Held, NETWORKS, Quantity};
 use super::history::{self, Movement};
-use super::rpc;
+use super::rpc::{self, WalletError};
 use crate::AppState;
 use crate::ledger::model::Transaction;
 
@@ -59,22 +60,19 @@ pub async fn import(
     wallet_id: i64,
     member_id: i64,
     covered: bool,
-) -> Result<(), String> {
-    let Some((address, rows)) = history::stored(app, wallet_id, member_id)
-        .await
-        .map_err(|e| e.to_string())?
-    else {
+) -> Result<(), WalletError> {
+    let Some((address, rows)) = history::stored(app, wallet_id, member_id).await? else {
         return Ok(());
     };
     if !evm::is_evm_address(&address) {
-        return Err("malformed address".into());
+        return Err(WalletError::address("malformed address"));
     }
     let mut movements = Vec::new();
     for name in evm::HISTORY_NETWORKS {
         let net = NETWORKS
             .iter()
             .find(|n| n.display_name == name)
-            .ok_or("unknown network")?;
+            .expect("a history network is one of NETWORKS");
         let url_key = format!("evm-{}-history", name.to_lowercase());
         let node = Node {
             state: app,
@@ -82,16 +80,11 @@ pub async fn import(
             url: app.config.sync_url(&url_key),
             address: &address,
         };
-        movements.extend(
-            node.movements(&rows)
-                .await
-                .map_err(|e| format!("{name}: {e}"))?,
-        );
+        movements.extend(node.movements(&rows).await.map_err(|e| e.during(name))?);
     }
     if !covered {
         tracing::info!(
-            "Wallet {wallet_id}: past days not drawn, a network without history holds funds or a \
-             token could not be read"
+            "Wallet {wallet_id}: past days not drawn, a network without history holds funds"
         );
     }
     history::write(app, wallet_id, member_id, movements, covered).await
@@ -101,34 +94,62 @@ fn hex(value: u64) -> String {
     format!("0x{value:x}")
 }
 
-fn number(value: Option<&Value>) -> Result<i128, String> {
-    let text = value.and_then(Value::as_str).ok_or("missing quantity")?;
-    evm::parse_hex(text, "history")
-        .ok()
-        .filter(|n| *n >= 0)
-        .ok_or_else(|| "unreadable quantity".into())
+/// The part of `eth_getBlockByNumber` every read needs.
+#[derive(Deserialize)]
+struct BlockTime {
+    timestamp: Quantity,
 }
 
-/// The amount a token read answers. Before its contract exists it answers "0x": nothing held.
-fn held_in(value: &Value) -> Result<i128, String> {
-    match value.as_str().map(evm::first_word) {
-        Some("0x") => Ok(0),
-        Some(word) => number(Some(&Value::from(word))),
-        None => Err("missing quantity".into()),
+/// The same block, asked with its transactions in full.
+#[derive(Deserialize)]
+struct BlockTransactions {
+    transactions: Vec<SentTransaction>,
+}
+
+#[derive(Deserialize)]
+struct SentTransaction {
+    from: String,
+    hash: String,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Receipt {
+    gas_used: Quantity,
+    effective_gas_price: Quantity,
+    /// On Base only.
+    l1_fee: Option<Quantity>,
+    /// On a transaction that carries blobs only.
+    blob_gas_used: Option<Quantity>,
+    blob_gas_price: Option<Quantity>,
+}
+
+impl Receipt {
+    /// In wei, None past what an i128 holds.
+    fn fee(&self) -> Option<i128> {
+        let optional = |quantity: Option<Quantity>| quantity.map_or(0, |q| q.0);
+        let gas = self.gas_used.0.checked_mul(self.effective_gas_price.0)?;
+        let blob = optional(self.blob_gas_used).checked_mul(optional(self.blob_gas_price))?;
+        gas.checked_add(optional(self.l1_fee))?.checked_add(blob)
     }
 }
 
-fn unsigned(value: Option<&Value>) -> Result<u64, String> {
-    u64::try_from(number(value)?).map_err(|_| "quantity out of range".into())
+fn unsigned(value: Value, what: &str) -> Result<u64, WalletError> {
+    let Quantity(number) = rpc::decode(value, what)?;
+    u64::try_from(number).map_err(|_| WalletError::shape(format!("{what}: out of range")))
 }
 
-fn units(raw: i128, decimals: u32) -> Result<Decimal, String> {
-    Decimal::try_from_i128_with_scale(raw, decimals).map_err(|_| "amount out of range".into())
+fn out_of_range() -> WalletError {
+    WalletError::shape("amount out of range")
+}
+
+fn units(raw: i128, decimals: u32) -> Result<Decimal, WalletError> {
+    Decimal::try_from_i128_with_scale(raw, decimals).map_err(|_| out_of_range())
 }
 
 impl Node<'_> {
     /// The answers to the calls, in order. A failed call is retried, never read as zero.
-    async fn batch(&self, calls: &[(&str, Value)]) -> Result<Vec<Value>, String> {
+    async fn batch(&self, calls: &[(&str, Value)]) -> Result<Vec<Value>, WalletError> {
         let mut answers: Vec<Option<Value>> = vec![None; calls.len()];
         let mut attempt = 0;
         loop {
@@ -143,34 +164,45 @@ impl Node<'_> {
             let request = self.state.http.post(self.url).json(&request);
             let failure = match rpc::send_capped(request, MAX_BODY_BYTES).await {
                 Ok(Some(Value::Array(items))) => {
-                    for mut item in items {
+                    let mut failure = WalletError::shape("a call of the batch has no answer");
+                    for item in items {
                         let id = item
                             .get("id")
                             .and_then(Value::as_u64)
                             .and_then(|id| usize::try_from(id).ok());
-                        let failed = item.get("error").is_some_and(|e| !e.is_null());
-                        let result = item.get_mut("result").map(Value::take);
-                        if let (Some(id), Some(result), false) = (id, result, failed)
-                            && let Some(slot) = answers.get_mut(id)
-                            && !result.is_null()
-                        {
-                            *slot = Some(result);
+                        match rpc::result_of(Some(item)) {
+                            Ok(Value::Null) => {}
+                            Ok(result) => {
+                                if let Some(slot) = id.and_then(|id| answers.get_mut(id)) {
+                                    *slot = Some(result);
+                                }
+                            }
+                            Err(e) => failure = e,
                         }
                     }
-                    "a call of the batch failed".to_owned()
+                    failure
                 }
-                Ok(_) => "the answer is not a batch".to_owned(),
-                Err(e) => e.0,
+                // A node that refuses the whole batch answers one error.
+                Ok(body) => rpc::result_of(body)
+                    .err()
+                    .unwrap_or_else(|| WalletError::shape("the answer is not a batch")),
+                Err(e) => e,
             };
             if answers.iter().all(Option::is_some) {
                 return Ok(answers.into_iter().flatten().collect());
             }
             if attempt >= MAX_RETRIES {
-                return Err(format!("RPC failed - {failure}"));
+                return Err(failure.during("RPC failed"));
             }
             tokio::time::sleep(RETRY_BACKOFF * 2u32.pow(attempt)).await;
             attempt += 1;
         }
+    }
+
+    async fn one(&self, method: &str, params: Value) -> Result<Value, WalletError> {
+        let answers = self.batch(&[(method, params)]).await?;
+        let first = answers.into_iter().next();
+        first.ok_or_else(|| WalletError::shape("an answer is missing"))
     }
 
     fn state_calls(&self, block: u64) -> Vec<(&'static str, Value)> {
@@ -186,7 +218,7 @@ impl Node<'_> {
         calls
     }
 
-    async fn states(&self, blocks: &[u64]) -> Result<Vec<State>, String> {
+    async fn states(&self, blocks: &[u64]) -> Result<Vec<State>, WalletError> {
         let width = 2 + self.net.tokens.iter().flat_map(Erc20Token::reads).count();
         let batches: Vec<Vec<(&str, Value)>> = blocks
             .chunks(BATCH / width)
@@ -201,32 +233,36 @@ impl Node<'_> {
             .buffered(IN_FLIGHT)
             .try_collect()
             .await?;
-        answers
-            .concat()
-            .chunks(width)
-            .map(|answer| {
-                let mut reads = answer[2..].iter();
-                let mut tokens = Vec::with_capacity(self.net.tokens.len());
-                for token in self.net.tokens {
-                    let mut held = 0i128;
-                    for value in reads.by_ref().take(token.reads().count()) {
-                        held = held
-                            .checked_add(held_in(value)?)
-                            .ok_or("amount out of range")?;
-                    }
-                    tokens.push(held);
+        let mut answers = answers.into_iter().flatten();
+        let mut next = || {
+            answers
+                .next()
+                .ok_or_else(|| WalletError::shape("an answer is missing"))
+        };
+        let mut states = Vec::with_capacity(blocks.len());
+        for _ in blocks {
+            let Quantity(wei) = rpc::decode(next()?, "eth_getBalance")?;
+            let nonce = unsigned(next()?, "eth_getTransactionCount")?;
+            let mut tokens = Vec::with_capacity(self.net.tokens.len());
+            for token in self.net.tokens {
+                let mut held = 0i128;
+                for _ in token.reads() {
+                    let Held(read) = rpc::decode(next()?, "eth_call")?;
+                    held = held.checked_add(read).ok_or_else(out_of_range)?;
                 }
-                Ok(State {
-                    wei: number(answer.first())?,
-                    nonce: unsigned(answer.get(1))?,
-                    tokens,
-                })
-            })
-            .collect()
+                tokens.push(held);
+            }
+            states.push(State { wei, nonce, tokens });
+        }
+        Ok(states)
     }
 
     /// Every block in (low, high] where the state changes, breadth first.
-    async fn changes(&self, low: (u64, State), high: (u64, State)) -> Result<Vec<Change>, String> {
+    async fn changes(
+        &self,
+        low: (u64, State),
+        high: (u64, State),
+    ) -> Result<Vec<Change>, WalletError> {
         let mut found = Vec::new();
         let mut ranges = vec![(low, high)];
         while !ranges.is_empty() {
@@ -246,7 +282,7 @@ impl Node<'_> {
                 }
             }
             if found.len() + open.len() > MAX_CHANGES {
-                return Err("too many movements".into());
+                return Err(WalletError::incomplete("too many movements"));
             }
             let middles: Vec<u64> = open.iter().map(|(l, h)| l.0 + (h.0 - l.0) / 2).collect();
             let states = self.states(&middles).await?;
@@ -268,7 +304,7 @@ impl Node<'_> {
     }
 
     /// The state's holdings by asset, the native one first.
-    fn holdings(&self, state: &State) -> Result<Vec<(&'static str, Decimal)>, String> {
+    fn holdings(&self, state: &State) -> Result<Vec<(&'static str, Decimal)>, WalletError> {
         let mut all = vec![("ETH", units(state.wei, NATIVE_DECIMALS)?)];
         for (token, raw) in self.net.tokens.iter().zip(&state.tokens) {
             all.push((token.symbol, units(*raw, token.decimals)?));
@@ -278,9 +314,9 @@ impl Node<'_> {
 
     /// The network's movements since its genesis. The stored ones are reused when they still add
     /// up to the state at their last block, so only the blocks after it are searched.
-    async fn movements(&self, rows: &[Transaction]) -> Result<Vec<Movement>, String> {
-        let head = self.batch(&[("eth_blockNumber", json!([]))]).await?;
-        let upper = unsigned(head.first())?.saturating_sub(CONFIRMATIONS);
+    async fn movements(&self, rows: &[Transaction]) -> Result<Vec<Movement>, WalletError> {
+        let head = self.one("eth_blockNumber", json!([])).await?;
+        let upper = unsigned(head, "eth_blockNumber")?.saturating_sub(CONFIRMATIONS);
         let prefix = format!("evm_{}_", self.net.display_name.to_lowercase());
         let stored: Vec<(u64, &Transaction)> = rows
             .iter()
@@ -322,7 +358,7 @@ impl Node<'_> {
         &self,
         stored: &[(u64, &Transaction)],
         state: &State,
-    ) -> Result<Option<Vec<Movement>>, String> {
+    ) -> Result<Option<Vec<Movement>>, WalletError> {
         let mut sums: BTreeMap<&str, (Decimal, i64)> = BTreeMap::new();
         let mut movements = Vec::new();
         let holdings = self.holdings(state)?;
@@ -359,18 +395,23 @@ impl Node<'_> {
     }
 
     /// One movement per asset that changed in the block.
-    async fn moved(&self, change: &Change) -> Result<Vec<Movement>, String> {
+    async fn moved(&self, change: &Change) -> Result<Vec<Movement>, WalletError> {
         let signed = change.after.nonce > change.before.nonce;
-        let answer = self
-            .batch(&[("eth_getBlockByNumber", json!([hex(change.block), signed]))])
+        let block = self
+            .one("eth_getBlockByNumber", json!([hex(change.block), signed]))
             .await?;
-        let block = answer.first().ok_or("missing block")?;
-        let time = i64::try_from(number(block.get("timestamp"))?)
+        let fee = if signed {
+            self.fees(rpc::decode(block.clone(), "block transactions")?)
+                .await?
+        } else {
+            0
+        };
+        let BlockTime { timestamp } = rpc::decode(block, "block")?;
+        let time = i64::try_from(timestamp.0)
             .ok()
             .and_then(|t| DateTime::from_timestamp(t, 0))
-            .ok_or("unreadable block time")?;
+            .ok_or_else(|| WalletError::shape("unreadable block time"))?;
         let date: NaiveDate = time.with_timezone(&self.state.clock.zone()).date_naive();
-        let fee = if signed { self.fees(block).await? } else { 0 };
 
         let mut movements = Vec::new();
         let assets: HashMap<&str, Decimal> = self.holdings(&change.before)?.into_iter().collect();
@@ -401,35 +442,20 @@ impl Node<'_> {
     }
 
     /// The fees, in wei, of the block's transactions the wallet sent, L1 data fee included.
-    async fn fees(&self, block: &Value) -> Result<i128, String> {
-        let calls: Vec<(&str, Value)> = block
-            .get("transactions")
-            .and_then(Value::as_array)
-            .ok_or("block without transactions")?
-            .iter()
-            .filter(|tx| {
-                tx.get("from")
-                    .and_then(Value::as_str)
-                    .is_some_and(|from| from.eq_ignore_ascii_case(self.address))
-            })
-            .map(|tx| ("eth_getTransactionReceipt", json!([tx.get("hash")])))
+    async fn fees(&self, block: BlockTransactions) -> Result<i128, WalletError> {
+        let sent = block.transactions.iter();
+        let calls: Vec<(&str, Value)> = sent
+            .filter(|tx| tx.from.eq_ignore_ascii_case(self.address))
+            .map(|tx| ("eth_getTransactionReceipt", json!([tx.hash])))
             .collect();
         let mut total = 0i128;
         for chunk in calls.chunks(BATCH) {
             for receipt in self.batch(chunk).await? {
-                let optional = |name: &str| match receipt.get(name) {
-                    None | Some(Value::Null) => Ok(0),
-                    value => number(value),
-                };
-                let fee = number(receipt.get("gasUsed"))?
-                    .checked_mul(number(receipt.get("effectiveGasPrice"))?)
-                    .and_then(|gas| gas.checked_add(optional("l1Fee").ok()?))
-                    .and_then(|fee| {
-                        let blob = optional("blobGasUsed").ok()?;
-                        fee.checked_add(blob.checked_mul(optional("blobGasPrice").ok()?)?)
-                    })
-                    .ok_or("unreadable fee")?;
-                total = total.checked_add(fee).ok_or("unreadable fee")?;
+                let receipt: Receipt = rpc::decode(receipt, "receipt")?;
+                total = receipt
+                    .fee()
+                    .and_then(|fee| total.checked_add(fee))
+                    .ok_or_else(out_of_range)?;
             }
         }
         Ok(total)

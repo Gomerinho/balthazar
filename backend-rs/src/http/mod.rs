@@ -6,6 +6,7 @@ pub mod client_ip;
 pub mod json;
 pub mod params;
 pub mod rate_limit;
+pub mod replay;
 pub mod routes;
 pub mod spa;
 pub mod trace;
@@ -59,7 +60,10 @@ pub const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
     reason = "the one place that starts a client, for the timeout and the redirects to be chosen"
 )]
 pub fn http_client_builder(total: Option<Duration>) -> reqwest::ClientBuilder {
-    let builder = reqwest::Client::builder().redirect(Policy::none());
+    let mut builder = reqwest::Client::builder().redirect(Policy::none());
+    if let Some(proxy) = replay::client_proxy() {
+        builder = builder.proxy(proxy);
+    }
     match total {
         Some(total) => builder.timeout(total),
         None => builder,

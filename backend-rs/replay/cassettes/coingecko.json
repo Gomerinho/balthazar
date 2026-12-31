@@ -1,0 +1,27 @@
+{
+  "name": "coingecko-sample",
+  "description": "Anonymized CoinGecko spot EUR prices.",
+  "entries": [
+    {
+      "request": {
+        "method": "GET",
+        "host": "api.coingecko.com",
+        "path": "/api/v3/simple/price",
+        "query": {
+          "vs_currencies": "eur"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "bitcoin": {
+            "eur": 64250.0
+          },
+          "ethereum": {
+            "eur": 3150.0
+          }
+        }
+      }
+    }
+  ]
+}

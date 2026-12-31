@@ -117,6 +117,7 @@
     "sincePurchase": "since purchase",
     "favouriteAccounts": "Favourite accounts",
     "marketsClosed": "Markets are closed: no price over the last 24 hours",
+    "leftOutOfCurve": "Before {{date}}, the curve leaves out: {{names}}",
     "noHistoryForRange": "No history for this period",
     "allocation": {
       "title": "Allocation",

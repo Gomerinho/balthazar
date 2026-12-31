@@ -16,14 +16,16 @@ use chrono::{DateTime, NaiveDate, Utc};
 use percent_encoding::utf8_percent_encode;
 use regex::Regex;
 use rust_decimal::Decimal;
+use serde::Deserialize;
+use serde::de::DeserializeOwned;
 use serde_json::Value;
 use std::sync::LazyLock;
 use tokio::sync::watch;
 
+use super::answer::{self, AnswerError, Exact, Row, nullable};
 use super::boursorama::symbol_from_location;
-use crate::http::body::{MAX_RESPONSE_BYTES, read_capped_json, read_capped_text};
+use crate::http::body::{MAX_RESPONSE_BYTES, read_capped_text};
 
-use super::num::json_decimal;
 use super::openfigi::is_isin;
 use super::yahoo::{PATH_SEGMENT, YahooFinance, safe, transport_message};
 use crate::clock::AppClock;
@@ -111,7 +113,8 @@ impl JustEtfIsinPriceSource {
         }
     }
 
-    async fn get(&self, isin: &str, endpoint: &str) -> Option<Value> {
+    /// None when the call failed, which is logged, or while the source is paused.
+    async fn get<T: DeserializeOwned>(&self, isin: &str, endpoint: &str) -> Option<T> {
         if self.clock.now()
             < *self
                 .paused_until
@@ -125,52 +128,66 @@ impl JustEtfIsinPriceSource {
             self.base_url,
             utf8_percent_encode(isin, PATH_SEGMENT)
         );
-        let response = match self
+        let response = self
             .http
             .get(url)
             .header("User-Agent", "Mozilla/5.0")
             .header("Accept", "application/json")
             .timeout(JUSTETF_TIMEOUT)
             .send()
-            .await
-        {
-            Ok(response) => response,
-            Err(e) => {
-                tracing::debug!(
-                    "justETF request failed for {}: {}",
-                    safe(isin),
-                    transport_message(&e)
-                );
-                return None;
-            }
+            .await;
+        let read = match response {
+            Ok(response) => answer::read(JUSTETF, response, MAX_RESPONSE_BYTES).await,
+            Err(e) => Err(AnswerError::Network(transport_message(&e))),
         };
-        let status = response.status();
-        if status.as_u16() == 429 {
-            *self
-                .paused_until
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner) =
-                self.clock.now() + RATE_LIMIT_PAUSE;
-            tracing::warn!("justETF rate-limited, pausing it for {RATE_LIMIT_PAUSE}");
-            return None;
+        match read {
+            Ok(body) => Some(body),
+            Err(AnswerError::RateLimited { .. }) => {
+                *self
+                    .paused_until
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner) =
+                    self.clock.now() + RATE_LIMIT_PAUSE;
+                tracing::warn!("justETF rate-limited, pausing it for {RATE_LIMIT_PAUSE}");
+                None
+            }
+            Err(e) => {
+                tracing::debug!("justETF gave nothing for {}: {e}", safe(isin));
+                None
+            }
         }
-        if !status.is_success() {
-            tracing::debug!("justETF answered {status} for {}", safe(isin));
-            return None;
-        }
-        read_capped_json(response, MAX_RESPONSE_BYTES).await
     }
 }
 
-fn raw_price(node: Option<&Value>) -> Option<Decimal> {
-    node?
-        .get("raw")
-        .and_then(json_decimal)
-        .filter(|p| *p > Decimal::ZERO)
+/// An unlisted fund has a null quote and a null date.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct JustEtfQuote {
+    #[serde(deserialize_with = "nullable")]
+    latest_quote: Option<JustEtfAmount>,
+    #[serde(deserialize_with = "nullable")]
+    latest_quote_date: Option<NaiveDate>,
 }
 
-fn date_of(node: Option<&Value>) -> Option<NaiveDate> {
-    NaiveDate::parse_from_str(node?.as_str()?, "%Y-%m-%d").ok()
+#[derive(Deserialize)]
+struct JustEtfAmount {
+    raw: Exact,
+}
+
+#[derive(Deserialize)]
+struct JustEtfChart {
+    series: Vec<Row<JustEtfPoint>>,
+}
+
+#[derive(Deserialize)]
+struct JustEtfPoint {
+    date: NaiveDate,
+    #[serde(deserialize_with = "nullable")]
+    value: Option<JustEtfAmount>,
+}
+
+fn raw_price(amount: Option<JustEtfAmount>) -> Option<Decimal> {
+    amount.map(|a| a.raw.0).filter(|p| *p > Decimal::ZERO)
 }
 
 #[async_trait]
@@ -186,15 +203,15 @@ impl IsinPriceSource for JustEtfIsinPriceSource {
     #[tracing::instrument(name = "market", skip_all, fields(provider = "justetf"))]
     async fn quote(&self, isin: &str) -> Option<IsinQuote> {
         let isin = normalize(isin)?;
-        let body = self
+        let body: JustEtfQuote = self
             .get(
                 &isin,
                 &format!("quote?locale=en&currency=EUR&isin={}", query_value(&isin)),
             )
             .await?;
         Some(IsinQuote {
-            price_eur: raw_price(body.get("latestQuote"))?,
-            as_of: date_of(body.get("latestQuoteDate")),
+            price_eur: raw_price(body.latest_quote)?,
+            as_of: body.latest_quote_date,
             source: JUSTETF,
         })
     }
@@ -214,16 +231,14 @@ impl IsinPriceSource for JustEtfIsinPriceSource {
             "performance-chart?locale=en&currency=EUR&valuesType=MARKET_VALUE\
              &reduceData=false&includeDividends=false&dateFrom={start}&dateTo={to}"
         );
-        let Some(body) = self.get(&isin, &endpoint).await else {
+        let Some(JustEtfChart { series }) = self.get(&isin, &endpoint).await else {
             return BTreeMap::new();
         };
-        body.get("series")
-            .and_then(Value::as_array)
+        answer::rows(JUSTETF, "series", series)
+            .unwrap_or_default()
             .into_iter()
-            .flatten()
-            .filter_map(|point| {
-                let date = date_of(point.get("date"))?;
-                let price = raw_price(point.get("value"))?;
+            .filter_map(|JustEtfPoint { date, value }| {
+                let price = raw_price(value)?;
                 (date >= from && date <= to).then_some((date, price))
             })
             .collect()
@@ -542,9 +557,13 @@ impl BoursoramaIsinPriceSource {
         else {
             return BTreeMap::new();
         };
-        read_capped_json(response, MAX_RESPONSE_BYTES)
+        answer::read(BOURSORAMA, response, MAX_RESPONSE_BYTES)
             .await
-            .map_or_default(|body| end_of_day_closes(&body))
+            .and_then(end_of_day_closes)
+            .unwrap_or_else(|e| {
+                tracing::debug!("Boursorama gave no closes for {}: {e}", safe(symbol));
+                BTreeMap::new()
+            })
     }
 }
 
@@ -557,19 +576,40 @@ pub fn quoted_in_euros(search_html: &str, symbol: &str) -> bool {
     })
 }
 
-/// The closes of a `GetTicksEOD` body, by day. Anything but the expected shape is no series.
-pub fn end_of_day_closes(body: &Value) -> BTreeMap<NaiveDate, Decimal> {
+#[derive(Deserialize)]
+struct Ticks {
+    d: TicksOfSymbol,
+}
+
+#[derive(Deserialize)]
+struct TicksOfSymbol {
+    #[serde(rename = "QuoteTab")]
+    quotes: Vec<Row<Tick>>,
+}
+
+/// A day, counted from 1970-01-01, and its close.
+#[derive(Deserialize)]
+struct Tick {
+    d: u64,
+    #[serde(deserialize_with = "nullable")]
+    c: Option<Exact>,
+}
+
+/// The closes of a `GetTicksEOD` body, by day. An empty list is a symbol Boursorama does not know.
+fn end_of_day_closes(body: Value) -> Result<BTreeMap<NaiveDate, Decimal>, AnswerError> {
+    if body.as_array().is_some_and(Vec::is_empty) {
+        return Ok(BTreeMap::new());
+    }
     let epoch = NaiveDate::from_ymd_opt(1970, 1, 1).expect("valid date");
-    body.pointer("/d/QuoteTab")
-        .and_then(Value::as_array)
+    let Ticks { d } = answer::decode_value(BOURSORAMA, body)?;
+    Ok(answer::rows(BOURSORAMA, "d.QuoteTab", d.quotes)?
         .into_iter()
-        .flatten()
-        .filter_map(|point| {
-            let day = epoch.checked_add_days(Days::new(point.get("d")?.as_u64()?))?;
-            let close = point.get("c").and_then(json_decimal)?;
+        .filter_map(|Tick { d, c }| {
+            let day = epoch.checked_add_days(Days::new(d))?;
+            let close = c?.0;
             (close > Decimal::ZERO).then_some((day, close))
         })
-        .collect()
+        .collect())
 }
 
 /// The shortest window Boursorama accepts that reaches back `days`, the longest one otherwise.

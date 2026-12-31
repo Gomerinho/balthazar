@@ -96,11 +96,18 @@ fn is_integer(column: &str) -> bool {
     })
 }
 
-/// The table holding rows of a member that `sql` may reach for another member. To be safe:
+/// The table holding rows of a member that `sql` may reach for another member. A table holds them when
+/// it has `member_id`, or goes with a row of such a table (`ON DELETE CASCADE`, transitively). To be
+/// safe:
 /// - each SELECT, UPDATE and DELETE, a sub-query or a CTE as well as the whole, compares `member_id`
 ///   in its own `WHERE` or `ON`, on every side of an `OR`;
 /// - an INSERT names `member_id` in its columns, and its `DO UPDATE` in the conflict target or in a
 ///   `WHERE`: a key that several members can share would overwrite the row of another.
+///
+/// A table without `member_id` is also safe when that `WHERE` or `ON` has, on every side of an `OR`,
+/// an `EXISTS (SELECT ...)` or a `column IN (SELECT ...)` whose sub-query is itself filtered; never
+/// with `NOT`. An INSERT into it cannot name `member_id`: it is safe as an INSERT ... SELECT from a
+/// filtered query.
 pub fn unscoped(sql: &str) -> Option<String> {
     let nodes = nodes(&mut tokens(sql).into_iter());
     let mut ctes = Vec::new();
@@ -178,7 +185,11 @@ fn in_queries(nodes: &[Node], ctes: &[String]) -> Option<String> {
 }
 
 fn in_query(nodes: &[Node], ctes: &[String]) -> Option<String> {
-    let of_members = |name: &str| !ctes.iter().any(|cte| cte == name) && has_member_id(name);
+    let ownership = |name: &str| {
+        (!ctes.iter().any(|cte| cte == name))
+            .then(|| ownership(name))
+            .flatten()
+    };
     let conflict = (0..nodes.len())
         .find(|&at| word(nodes, at) == "on" && word(nodes, at + 1) == "conflict")
         .unwrap_or(nodes.len());
@@ -230,23 +241,34 @@ fn in_query(nodes: &[Node], ctes: &[String]) -> Option<String> {
     }
 
     let names: Vec<&str> = sources.iter().map(|(_, alias, _)| *alias).collect();
-    let filtered = conditions.iter().any(|c| filters(c, &names));
+    let filtered = |by: Ownership| conditions.iter().any(|c| filters(c, &names, by));
     let reached = sources.iter().find(|(table, _, joined)| {
-        !filtered && !joined.is_some_and(|on| filters(on, &names)) && of_members(table)
+        ownership(table)
+            .is_some_and(|by| !filtered(by) && !joined.is_some_and(|on| filters(on, &names, by)))
     });
     if let Some((table, _, _)) = reached {
         return Some((*table).to_owned());
     }
 
     let (table, named) = inserted?;
+    let by = ownership(table)?;
     let updates = conflict.iter().position(|node| node.word() == "update");
-    let safe = updates.is_none_or(|at| {
+    let update_filtered = |at: usize| {
         let condition = conflict[at..].split(|n| n.word() == "where").nth(1);
         let condition = condition.and_then(|c| c.split(|n| n.word() == "returning").next());
-        conflict[..at].iter().any(names_member_id)
-            || condition.is_some_and(|c| filters(c, &[table]))
-    });
-    (!(named && safe) && of_members(table)).then(|| table.to_owned())
+        condition.is_some_and(|c| filters(c, &[table], by))
+    };
+    let safe = match by {
+        Ownership::Column => {
+            named
+                && updates.is_none_or(|at| {
+                    conflict[..at].iter().any(names_member_id) || update_filtered(at)
+                })
+        }
+        // No column to name: the rows come from a query that keeps one member's.
+        Ownership::Parent => filtered(by) && updates.is_none_or(update_filtered),
+    };
+    (!safe).then(|| table.to_owned())
 }
 
 /// The words that end a condition.
@@ -296,12 +318,59 @@ fn names_member_id(node: &Node) -> bool {
 }
 
 /// Whether `condition` keeps the rows of one member, or of none, in a query whose tables are `names`.
-fn filters(condition: &[Node], names: &[&str]) -> bool {
+fn filters(condition: &[Node], names: &[&str], by: Ownership) -> bool {
     condition.split(|n| n.word() == "or").all(|side| {
         side.split(|n| n.word() == "and").any(|part| match part {
-            [Node::Group(inside)] => !part[0].is_query() && filters(inside, names),
-            _ => word(part, 0) != "not" && compares_member_id(part, names),
+            [Node::Group(inside)] => !part[0].is_query() && filters(inside, names, by),
+            _ => {
+                word(part, 0) != "not"
+                    && (compares_member_id(part, names)
+                        || by == Ownership::Parent && in_filtered_query(part))
+            }
         })
+    })
+}
+
+/// `EXISTS (SELECT ...)` or `column IN (SELECT ...)`, each side of its UNION filtered on `member_id`.
+fn in_filtered_query(part: &[Node]) -> bool {
+    let column = if word(part, 1) == "." { 3 } else { 1 };
+    let query = match part {
+        [exists, query] if exists.word() == "exists" => query,
+        _ if part.len() == column + 2 && word(part, column) == "in" => &part[column + 1],
+        _ => return false,
+    };
+    let Node::Group(inside) = query else {
+        return false;
+    };
+    query.is_query()
+        && inside
+            .split(|node| ["union", "intersect", "except"].contains(&node.word()))
+            .all(is_filtered)
+}
+
+/// Whether a `WHERE` or an inner `ON` of this sub-query keeps the rows of one member.
+fn is_filtered(query: &[Node]) -> bool {
+    let mut names = Vec::new();
+    for at in 0..query.len() {
+        if ["from", "join", ","].contains(&word(query, at)) {
+            names.push(source_at(query, at + 1).1);
+        }
+    }
+    let mut join = "";
+    (0..query.len()).any(|at| {
+        let here = word(query, at);
+        if ["left", "right", "full", "inner", "cross"].contains(&here) {
+            join = here;
+        }
+        if here != "where" && here != "on" {
+            return false;
+        }
+        let outer = here == "on" && ["left", "right", "full"].contains(&join);
+        join = "";
+        let condition = &query[at + 1..];
+        let end = condition.iter().position(|n| ENDS.contains(&n.word()));
+        let condition = &condition[..end.unwrap_or(condition.len())];
+        !outer && filters(condition, &names, Ownership::Parent)
     })
 }
 
@@ -339,13 +408,37 @@ fn compares_member_id(part: &[Node], names: &[&str]) -> bool {
     !["<", ">", "!"].contains(&before) && is_member_id(column(equal + 1).1) && given(0)
 }
 
-fn has_member_id(table: &str) -> bool {
+/// How a row of a table belongs to a member.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Ownership {
+    /// Its `member_id` says so.
+    Column,
+    /// It goes with a row that belongs to one (`ON DELETE CASCADE`): a transaction with its account.
+    Parent,
+}
+
+fn ownership(table: &str) -> Option<Ownership> {
     SCHEMA.with(|schema| {
-        schema.as_ref().is_ok_and(|conn| {
-            conn.prepare("SELECT 1 FROM pragma_table_info(?1) WHERE name = 'member_id'")
-                .and_then(|mut found| found.exists([table]))
-                .unwrap_or_default()
-        })
+        let conn = schema.as_ref().ok()?;
+        let has_column = conn
+            .prepare("SELECT 1 FROM pragma_table_info(?1) WHERE name = 'member_id'")
+            .and_then(|mut found| found.exists([table]))
+            .unwrap_or_default();
+        if has_column {
+            return Some(Ownership::Column);
+        }
+        conn.prepare(
+            "WITH RECURSIVE owned(name) AS (\
+               SELECT t.name FROM sqlite_schema t JOIN pragma_table_info(t.name) c \
+               WHERE t.type = 'table' AND c.name = 'member_id' \
+               UNION \
+               SELECT t.name FROM sqlite_schema t JOIN pragma_foreign_key_list(t.name) f \
+               JOIN owned o ON o.name = f.\"table\" WHERE t.type = 'table' AND f.on_delete = 'CASCADE') \
+             SELECT 1 FROM owned WHERE name = ?1",
+        )
+        .and_then(|mut found| found.exists([table]))
+        .unwrap_or_default()
+        .then_some(Ownership::Parent)
     })
 }
 

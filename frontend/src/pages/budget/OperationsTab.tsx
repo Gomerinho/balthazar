@@ -116,9 +116,8 @@ function useStuck(active: boolean) {
     const observer = new IntersectionObserver(
       ([entry]) => {
         if (!entry) return
-        setStuck(
-          !entry.isIntersecting && entry.boundingClientRect.top < (entry.rootBounds?.top ?? 0),
-        )
+        const root = entry.rootBounds
+        setStuck(!entry.isIntersecting && !!root && entry.boundingClientRect.top < root.top)
       },
       { root: scrollParent(el) },
     )
@@ -178,6 +177,7 @@ export function OperationsTab({ leading }: { leading?: ReactNode }) {
     manualAccounts.find((a) => a.id === accountId) ??
     manualAccounts[0]
   const [adding, setAdding] = useState(false)
+  // oxlint-disable-next-line app/no-zero-fallback -- an account id: nothing is added while there is no account, and no account is 0
   const addTx = useAddTransaction(addTarget?.id ?? 0)
 
   // Rows that arrive from the server are drawn in slices too, as a period switch is.

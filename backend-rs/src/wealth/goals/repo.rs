@@ -65,7 +65,8 @@ pub fn goal_not_found() -> AppError {
 
 async fn hydrate(conn: &mut DbHandle<'_>, row: GoalRow) -> crate::db::Result<Goal> {
     let accounts = accounts_of(&mut *conn, row.id, row.member_id).await?;
-    let allocations = crate::db::query_as::<Allocation>(crate::db::sql!(
+    // The goals were read or checked for the member.
+    let allocations = crate::db::query_as::<Allocation>(crate::db::sql_any_member!(
         "SELECT ticker, monthly_amount FROM goal_allocation WHERE goal_id = ?1 ORDER BY id"
     ))
     .bind(row.id)
@@ -133,7 +134,8 @@ async fn hydrate_all(
         return Ok(Vec::new());
     }
     let goal_ids: Vec<i64> = rows.iter().map(|r| r.id).collect();
-    let link_rows: Vec<(i64, i64)> = crate::db::query_as(crate::db::sql!(
+    // The goals were read or checked for the member.
+    let link_rows: Vec<(i64, i64)> = crate::db::query_as(crate::db::sql_any_member!(
         "SELECT goal_id, account_id FROM goal_account WHERE goal_id IN (SELECT value FROM json_each(?1))"
     ))
     .bind(&goal_ids)
@@ -164,13 +166,14 @@ async fn hydrate_all(
 
     let mut allocations_by_goal: HashMap<i64, Vec<Allocation>> = HashMap::new();
     if load_allocations {
-        let alloc_rows: Vec<(i64, String, Decimal)> = crate::db::query_as(crate::db::sql!(
-            "SELECT goal_id, ticker, monthly_amount FROM goal_allocation \
+        let alloc_rows: Vec<(i64, String, Decimal)> =
+            crate::db::query_as(crate::db::sql_any_member!(
+                "SELECT goal_id, ticker, monthly_amount FROM goal_allocation \
              WHERE goal_id IN (SELECT value FROM json_each(?1)) ORDER BY goal_id, id"
-        ))
-        .bind(&goal_ids)
-        .fetch_all(&mut *conn)
-        .await?;
+            ))
+            .bind(&goal_ids)
+            .fetch_all(&mut *conn)
+            .await?;
         for (goal_id, ticker, monthly_amount) in alloc_rows {
             allocations_by_goal
                 .entry(goal_id)
@@ -300,14 +303,15 @@ async fn replace_links(
     goal: &Goal,
     now: DateTime<Utc>,
 ) -> crate::db::Result<()> {
-    crate::db::query(crate::db::sql!(
+    // The goals were read or checked for the member.
+    crate::db::query(crate::db::sql_any_member!(
         "DELETE FROM goal_account WHERE goal_id = ?1"
     ))
     .bind(goal_id)
     .execute(&mut *conn)
     .await?;
     for account in &goal.accounts {
-        crate::db::query(crate::db::sql!(
+        crate::db::query(crate::db::sql_any_member!(
             "INSERT INTO goal_account (goal_id, account_id) VALUES (?1, ?2)"
         ))
         .bind(goal_id)
@@ -315,14 +319,14 @@ async fn replace_links(
         .execute(&mut *conn)
         .await?;
     }
-    crate::db::query(crate::db::sql!(
+    crate::db::query(crate::db::sql_any_member!(
         "DELETE FROM goal_allocation WHERE goal_id = ?1"
     ))
     .bind(goal_id)
     .execute(&mut *conn)
     .await?;
     for line in &goal.allocations {
-        crate::db::query(crate::db::sql!(
+        crate::db::query(crate::db::sql_any_member!(
             "INSERT INTO goal_allocation (goal_id, ticker, monthly_amount, created_at, updated_at) \
              VALUES (?1, ?2, ?3, ?4, ?4)"
         ))
@@ -447,7 +451,8 @@ pub async fn set_month_amount(
     member_id: i64,
 ) -> crate::db::Result<()> {
     let query = match table {
-        MonthTable::Override => crate::db::query(crate::db::sql!(
+        // The goals were read or checked for the member.
+        MonthTable::Override => crate::db::query(crate::db::sql_any_member!(
             "INSERT INTO goal_month_override (goal_id, year_month, amount) VALUES (?1, ?2, ?3) \
              ON CONFLICT (goal_id, year_month) DO UPDATE SET amount = EXCLUDED.amount"
         ))
