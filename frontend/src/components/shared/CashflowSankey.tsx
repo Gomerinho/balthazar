@@ -163,9 +163,16 @@ function FlowSankeyLink(props: {
 const TOOLTIP_FRAME =
   'max-w-64 rounded-xl bg-popover px-3 py-2.5 text-xs text-popover-foreground shadow-lg ring-1 ring-foreground/5 dark:ring-foreground/10'
 
+/** The ribbon or the node under the pointer, with its amount. */
+type FlowDatum = { value?: number } & (
+  | FlowNode
+  | { source: number | FlowNode; target: number | FlowNode }
+)
+
 function FlowTooltip(props: {
   active?: boolean
-  payload?: Array<{ payload?: Record<string, unknown> }>
+  /** Recharts wraps the element it names: the ribbon or the node is one level further in. */
+  payload?: Array<{ payload?: { payload?: FlowDatum } }>
   t?: TFunction
   nodes?: FlowNode[]
   labelContext?: FlowLabelContext
@@ -175,16 +182,15 @@ function FlowTooltip(props: {
   const money = useMoney()
   const { active, payload, t, nodes = [], labelContext } = props
   if (!active || !payload?.length || !t) return null
-  const datum = payload[0]?.payload
+  const datum = payload[0]?.payload?.payload
   if (!datum) return null
 
-  const value = typeof datum.value === 'number' ? money.amount(datum.value) : '–'
-  // A link datum carries source/target; a node datum carries a `type`.
-  const isLink = 'source' in datum && 'target' in datum
+  const value = datum.value == null ? '–' : money.amount(datum.value)
 
-  if (isLink) {
-    const source = resolveEndpoint(datum.source as number | FlowNode, nodes)
-    const target = resolveEndpoint(datum.target as number | FlowNode, nodes)
+  // A link datum carries source/target; a node datum carries a `type`.
+  if ('source' in datum) {
+    const source = resolveEndpoint(datum.source, nodes)
+    const target = resolveEndpoint(datum.target, nodes)
     if (!source || !target) return null
     const showBalanceHint =
       labelContext?.unspentFromTransfers && (source.type === 'UNSPENT' || target.type === 'UNSPENT')
@@ -202,14 +208,13 @@ function FlowTooltip(props: {
     )
   }
 
-  const node = datum as unknown as FlowNode
   return (
     <div className={TOOLTIP_FRAME}>
       <p className="flex items-baseline justify-between gap-3">
-        <span className="font-medium">{flowNodeLabel(node, t, labelContext)}</span>
+        <span className="font-medium">{flowNodeLabel(datum, t, labelContext)}</span>
         <span className="font-medium tabular-nums">{value}</span>
       </p>
-      {node.type === 'UNSPENT' && labelContext?.unspentFromTransfers && (
+      {datum.type === 'UNSPENT' && labelContext?.unspentFromTransfers && (
         <p className="mt-1 text-muted-foreground">{t('budget.flow.node.addedToBalanceHint')}</p>
       )}
     </div>

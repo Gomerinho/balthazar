@@ -1080,7 +1080,8 @@ export function SyncAllModal({
             <DialogActions>
               <Button
                 label={t('sync.all.syncAll')}
-                variant="primary"
+                // While Trade Republic signs in below, its form holds the main action.
+                variant={trAuthStep === 'idle' ? 'primary' : 'secondary'}
                 icon={<Icon icon={ArrowsClockwiseIcon} />}
                 isLoading={isSyncAll}
                 isDisabled={isLoading || !hasBatchSyncable}

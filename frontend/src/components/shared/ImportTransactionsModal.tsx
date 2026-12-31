@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Banner } from '@astryxdesign/core/Banner'
+import { DoneBanner } from '@/components/shared/DoneBanner'
 import { Button } from '@astryxdesign/core/Button'
 import { CheckboxInput } from '@astryxdesign/core/CheckboxInput'
 import { Dialog } from '@astryxdesign/core/Dialog'
@@ -182,8 +183,7 @@ function ImportWizard({
           </DialogActions>
         }
       >
-        <Banner
-          status="success"
+        <DoneBanner
           title={t('import.rowsImported', { count: result.imported })}
           description={
             result.duplicates > 0

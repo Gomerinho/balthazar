@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
 import { Banner } from '@astryxdesign/core/Banner'
+import { DoneBanner } from '@/components/shared/DoneBanner'
 import { Button } from '@astryxdesign/core/Button'
 import { useTestEnableBanking } from '@/features/setup/hooks'
 import { useSetupFlowStore } from '@/stores/setup-flow-store'
@@ -81,8 +82,7 @@ export function EBStep5Test({ onBack }: { onBack: () => void }) {
         />
       )}
       {phase === 'ok' && (
-        <Banner
-          status="success"
+        <DoneBanner
           role="status"
           title={t('setup.enablebanking.test.success')}
           description={t('setup.enablebanking.test.successBody')}

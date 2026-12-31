@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { Badge } from '@astryxdesign/core/Badge'
 import { Banner } from '@astryxdesign/core/Banner'
+import { DoneBanner } from '@/components/shared/DoneBanner'
 import { Button } from '@astryxdesign/core/Button'
 import { Card } from '@astryxdesign/core/Card'
 import { Collapsible } from '@astryxdesign/core/Collapsible'
@@ -12,7 +13,7 @@ import { NumberInput } from '@astryxdesign/core/NumberInput'
 import { Selector } from '@astryxdesign/core/Selector'
 import { Text } from '@astryxdesign/core/Text'
 import { TextInput } from '@astryxdesign/core/TextInput'
-import { PencilSimpleIcon, PlusIcon, TrashIcon } from '@phosphor-icons/react'
+import { CheckIcon, PencilSimpleIcon, PlusIcon, TrashIcon } from '@phosphor-icons/react'
 import { CardHeader } from '@/components/shared/CardHeader'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { DialogForm } from '@/components/shared/DialogForm'
@@ -144,7 +145,7 @@ function TestOutcome({ data, error }: { data: AiTestResult | undefined; error: u
   const { t } = useTranslation()
   // The server words its outcome in English. A success needs no more than the title; a failure
   // keeps the server's words, which carry the provider's own reason (a refused key, a wrong model).
-  if (data?.ok) return <Banner status="success" title={t('admin.ai.testOk')} />
+  if (data?.ok) return <DoneBanner title={t('admin.ai.testOk')} />
   if (data?.ok === false || error) {
     return (
       <Banner
@@ -230,7 +231,10 @@ export function AiCategorizationSection({ settings }: { settings: AdminAiSetting
             <div className="flex min-w-0 flex-col gap-1">
               <div className="flex flex-wrap items-center gap-2">
                 <Text weight="medium">{providerLabel(settings.provider)}</Text>
-                <Badge variant="success" label={t('admin.ai.statusActive')} />
+                <Badge
+                  icon={<Icon icon={CheckIcon} size="xsm" />}
+                  label={t('admin.ai.statusActive')}
+                />
               </div>
               {displayedModel && (
                 <Text type="supporting" color="secondary" className="break-all">
