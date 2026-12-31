@@ -622,7 +622,7 @@ fn awaits_database(expr: &Expr) -> bool {
         let text = text.strip_prefix("mut").unwrap_or(text);
         let text = text.trim_start_matches('*');
         ["db", "conn", "tx"].contains(&text)
-            || text.ends_with(".db")
+            || text.rsplit('.').next() == Some("db")
             || text.contains(".db.pool_handle()")
     };
     links[awaited..].iter().any(|e| match e {
