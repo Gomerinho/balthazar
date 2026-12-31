@@ -113,13 +113,20 @@ impl EtfComposition {
     }
 }
 
+db::string_enum!(AssetType {
+    Etf = "ETF",
+    Stock = "STOCK",
+    Crypto = "CRYPTO",
+    Unknown = "UNKNOWN",
+});
+
 /// SecurityInsightResponse.
 #[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SecurityInsightResponse {
     pub ticker: Option<String>,
-    pub asset_type: String,
+    pub asset_type: AssetType,
     pub composition: Option<EtfComposition>,
     /// The instrument whose price the line follows (#1034), when this insight is that
     /// instrument's because the line's own says nothing. Never cached.
@@ -152,7 +159,7 @@ pub async fn get_insight<'e>(
     if java_is_blank(ticker) {
         return Ok(SecurityInsightResponse {
             ticker: Some(ticker.to_owned()),
-            asset_type: "UNKNOWN".to_owned(),
+            asset_type: AssetType::Unknown,
             composition: None,
             followed: None,
             listing_sector: None,
@@ -174,7 +181,9 @@ pub async fn get_insight<'e>(
     let listing_isin = raw_isin
         .as_deref()
         .and_then(crate::ledger::instrument::normalize_isin);
-    let composition = if asset_type == "ETF" || (asset_type == "UNKNOWN" && raw_isin.is_some()) {
+    let composition = if asset_type == AssetType::Etf
+        || (asset_type == AssetType::Unknown && raw_isin.is_some())
+    {
         let comp = resolve_composition(
             seams,
             &SecurityRef {
@@ -184,8 +193,8 @@ pub async fn get_insight<'e>(
             },
         )
         .await;
-        if comp.is_some() && asset_type == "UNKNOWN" {
-            asset_type = "ETF";
+        if comp.is_some() && asset_type == AssetType::Unknown {
+            asset_type = AssetType::Etf;
         }
         comp
     } else {
@@ -196,7 +205,7 @@ pub async fn get_insight<'e>(
     // either: what the quote source indexes under the ISIN says what it is, a share most of the
     // time. Only a valid ISIN is searched, so a 12-character symbol is never taken for one.
     let mut listing_sector = None;
-    if asset_type == "UNKNOWN"
+    if asset_type == AssetType::Unknown
         && let Some(listing_isin) = listing_isin.as_deref()
         && let Some((instrument_type, sector)) = yahoo.isin_listing(listing_isin).await
     {
@@ -205,14 +214,14 @@ pub async fn get_insight<'e>(
     }
     let response = SecurityInsightResponse {
         ticker: Some(upper),
-        asset_type: asset_type.to_owned(),
+        asset_type,
         composition,
         followed: None,
         listing_sector,
     };
     // Never cache an UNKNOWN result with no composition while the type provider is rate-limited;
     // otherwise a transient Yahoo 429 would pin the ticker to UNKNOWN for CACHE_TTL_DAYS.
-    let rate_limited_unknown = response.asset_type == "UNKNOWN"
+    let rate_limited_unknown = response.asset_type == AssetType::Unknown
         && response.composition.is_none()
         && yahoo.cooldown().active();
     if !rate_limited_unknown {
@@ -272,7 +281,7 @@ async fn classify<'e>(
     db: impl DbExec<'e>,
     yahoo: &YahooFinance,
     upper: &str,
-) -> db::Result<&'static str> {
+) -> db::Result<AssetType> {
     let coin: bool = db::query_scalar(db::sql!(
         "SELECT EXISTS(SELECT 1 FROM crypto_asset WHERE upper(ticker) = ?1)"
     ))
@@ -280,21 +289,21 @@ async fn classify<'e>(
     .fetch_one(db)
     .await?;
     if coin {
-        return Ok("CRYPTO");
+        return Ok(AssetType::Crypto);
     }
     let Some(kind) = yahoo.instrument_type(upper).await else {
-        return Ok("UNKNOWN");
+        return Ok(AssetType::Unknown);
     };
     Ok(asset_type_of(&kind))
 }
 
 /// The asset type for an instrument type as the quote source spells it.
-fn asset_type_of(kind: &str) -> &'static str {
+fn asset_type_of(kind: &str) -> AssetType {
     match kind.to_uppercase().as_str() {
-        "ETF" | "MUTUALFUND" => "ETF",
-        "EQUITY" => "STOCK",
-        "CRYPTOCURRENCY" => "CRYPTO",
-        _ => "UNKNOWN",
+        "ETF" | "MUTUALFUND" => AssetType::Etf,
+        "EQUITY" => AssetType::Stock,
+        "CRYPTOCURRENCY" => AssetType::Crypto,
+        _ => AssetType::Unknown,
     }
 }
 
@@ -574,7 +583,8 @@ async fn insight(
         state.clock.now(),
     )
     .await?;
-    let Some(alias) = followed.filter(|_| own.asset_type == "UNKNOWN" && own.composition.is_none())
+    let Some(alias) =
+        followed.filter(|_| own.asset_type == AssetType::Unknown && own.composition.is_none())
     else {
         return Ok(axum::Json(own));
     };
@@ -590,7 +600,7 @@ async fn insight(
         state.clock.now(),
     )
     .await?;
-    if borrowed.asset_type == "UNKNOWN" && borrowed.composition.is_none() {
+    if borrowed.asset_type == AssetType::Unknown && borrowed.composition.is_none() {
         return Ok(axum::Json(own));
     }
     borrowed.ticker = own.ticker;

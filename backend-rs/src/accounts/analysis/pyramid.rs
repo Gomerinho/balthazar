@@ -137,6 +137,14 @@ pub struct Score {
     pub loan_to_value: Option<Decimal>,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+pub enum AlertCode {
+    SingleAssetConcentration,
+    EmptyTier,
+    CushionOverfunded,
+}
+
 /// An observation about the portfolio's shape that holds whatever the member's targets say.
 ///
 /// The score measures conformity to self-chosen targets, so it cannot question the targets. These
@@ -145,7 +153,7 @@ pub struct Score {
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Alert {
-    pub code: &'static str,
+    pub code: AlertCode,
     pub label: Option<String>,
     #[serde(with = "crate::accounts::jdecimal")]
     pub value_eur: Decimal,
@@ -451,7 +459,7 @@ fn alerts(tally: &Tally, excess: Decimal, coverage: Option<Decimal>, known: bool
         let share = percent_of(b.value_eur, positive_assets);
         if share > d(40, 0) {
             alerts.push(Alert {
-                code: "SINGLE_ASSET_CONCENTRATION",
+                code: AlertCode::SingleAssetConcentration,
                 label: Some(b.name.clone()),
                 value_eur: scale2(b.value_eur),
                 percent: scale2(share),
@@ -461,7 +469,7 @@ fn alerts(tally: &Tally, excess: Decimal, coverage: Option<Decimal>, known: bool
     for tier in INVESTMENT_TIERS {
         if tally.by_tier[index(tier)].is_zero() {
             alerts.push(Alert {
-                code: "EMPTY_TIER",
+                code: AlertCode::EmptyTier,
                 label: Some(tier.as_str().to_owned()),
                 value_eur: Decimal::ZERO,
                 percent: Decimal::ZERO,
@@ -473,7 +481,7 @@ fn alerts(tally: &Tally, excess: Decimal, coverage: Option<Decimal>, known: bool
         && percent_of(excess, tally.total_assets) > Decimal::ONE
     {
         alerts.push(Alert {
-            code: "CUSHION_OVERFUNDED",
+            code: AlertCode::CushionOverfunded,
             label: None,
             value_eur: scale2(excess),
             percent: scale2(percent_of(excess, tally.total_assets)),

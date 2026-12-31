@@ -11,6 +11,7 @@ use super::requisitions::{self, NewRequisition, Requisition, RequisitionStatus};
 use super::statements;
 use super::wire::fingerprint;
 use crate::AppState;
+use crate::accounts::dto::{self, AccountResponse};
 use crate::error::{AppError, AppResult};
 use crate::ledger::accounts::{self, NewAccount};
 use crate::ledger::bank_import::{self, DEFAULT_INITIAL_HISTORY_DAYS, TransactionData};
@@ -119,7 +120,7 @@ pub async fn complete_connection(
     code: &str,
     oauth_state: Option<&str>,
     auth: &crate::auth::Auth,
-) -> Result<Vec<serde_json::Value>, EbError> {
+) -> Result<Vec<AccountResponse>, EbError> {
     let requisition = resolve_callback(state, oauth_state, auth).await?;
     let target = requisition.member_id;
     connector::with_member_scope(target, complete_connection_inner(state, code, requisition)).await
@@ -129,7 +130,7 @@ async fn complete_connection_inner(
     state: &AppState,
     code: &str,
     requisition: Requisition,
-) -> Result<Vec<serde_json::Value>, EbError> {
+) -> Result<Vec<AccountResponse>, EbError> {
     let target = requisition.member_id;
     let session_id = match connector::exchange_code(state, code).await {
         Ok(session_id) => session_id,
@@ -188,7 +189,7 @@ async fn link_session(
     state: &AppState,
     mut requisition: Requisition,
     session_id: &str,
-) -> Result<Vec<serde_json::Value>, EbError> {
+) -> Result<Vec<AccountResponse>, EbError> {
     let data = match connector::fetch_balances(state, session_id).await? {
         FetchedBalances::Accounts(data) if !data.is_empty() => data,
         FetchedBalances::AuthorizedEmpty => {
@@ -259,7 +260,7 @@ pub async fn retry_sync(
     state: &AppState,
     id: i64,
     member_id: i64,
-) -> Result<Vec<serde_json::Value>, EbError> {
+) -> Result<Vec<AccountResponse>, EbError> {
     connector::with_member_scope(member_id, retry_sync_inner(state, id, member_id)).await
 }
 
@@ -267,7 +268,7 @@ async fn retry_sync_inner(
     state: &AppState,
     id: i64,
     member_id: i64,
-) -> Result<Vec<serde_json::Value>, EbError> {
+) -> Result<Vec<AccountResponse>, EbError> {
     let mut req = requisitions::find_by_id_and_member(&state.db, id, member_id)
         .await?
         .ok_or_else(requisitions::not_found)?;
@@ -571,7 +572,7 @@ async fn resync_latest(
     state: &AppState,
     member_id: i64,
     institution_id: &str,
-) -> Result<Vec<serde_json::Value>, EbError> {
+) -> Result<Vec<AccountResponse>, EbError> {
     let mut req = requisitions::find_by_status_member_and_institution(
         &state.db,
         RequisitionStatus::Linked,
@@ -916,7 +917,7 @@ async fn upsert_all(
     data: &[AccountData],
     req: &Requisition,
     asked: Vec<Option<AskedTransactions>>,
-) -> Result<Vec<serde_json::Value>, EbError> {
+) -> Result<Vec<AccountResponse>, EbError> {
     let now = state.clock.now();
     let kb = state.ledger.knowledge_base_on(conn).await?;
     let categories = categorize::load_context_on(conn, kb, req.member_id, now).await?;
@@ -960,7 +961,8 @@ async fn upsert_all(
             }
         }
         let Some((mut response, mut account)) =
-            upsert_account(state, conn, d, req, transactions.as_ref(), &categories).await?
+            // Boxed: with the typed answer in it, this future is over clippy's size limit.
+            Box::pin(upsert_account(state, conn, d, req, transactions.as_ref(), &categories)).await?
         else {
             // Skipped (deleted or taken over by hand since `adopt` read it): nothing written.
             continue;
@@ -968,13 +970,9 @@ async fn upsert_all(
         if let Some(card) = cards.get(d.external_id.as_str()) {
             if let Some(finished) = statements::finish(conn, card, req.member_id, now).await? {
                 // The response shows the statement just written, not the one stored before.
-                response = crate::accounts::dto::to_json(
-                    conn,
-                    &*state.ledger.prices,
-                    &finished,
-                    state.clock.today(),
-                )
-                .await?;
+                response =
+                    dto::as_stored(conn, &*state.ledger.prices, &finished, state.clock.today())
+                        .await?;
                 account = finished;
             }
             written.push(d.external_id.as_str());
@@ -1027,13 +1025,8 @@ async fn upsert_all(
             let balance = account.current_balance;
             *account = accounts::update(&mut *conn, account, now).await?;
             account.current_balance = balance;
-            responses[index] = crate::accounts::dto::to_json(
-                conn,
-                &*state.ledger.prices,
-                account,
-                state.clock.today(),
-            )
-            .await?;
+            responses[index] =
+                dto::as_stored(conn, &*state.ledger.prices, account, state.clock.today()).await?;
         }
     }
     for account in &saved {
@@ -1117,7 +1110,7 @@ async fn upsert_account(
     req: &Requisition,
     transactions: Option<&AskedTransactions>,
     categories: &CategorizationContext,
-) -> Result<Option<(serde_json::Value, Account)>, EbError> {
+) -> Result<Option<(AccountResponse, Account)>, EbError> {
     let member_id = req.member_id;
     let is_card = data.account_type == AccountType::CreditCard;
     // A card may carry the IBAN of the account it is debited from: never store it on the card.
@@ -1244,8 +1237,7 @@ async fn upsert_account(
             .await?;
     }
     let response =
-        crate::accounts::dto::to_json(conn, &*state.ledger.prices, &account, state.clock.today())
-            .await?;
+        dto::as_stored(conn, &*state.ledger.prices, &account, state.clock.today()).await?;
     Ok(Some((response, account)))
 }
 

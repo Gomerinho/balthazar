@@ -8,6 +8,7 @@ use chrono::{Datelike, NaiveDate};
 use rust_decimal::{Decimal, RoundingStrategy};
 use serde::Serialize;
 
+use super::goals::GoalProgressResponse;
 use super::history::{NetWorthPoint, build_history_preloaded};
 use super::jdecimal;
 use super::query::Params;
@@ -37,7 +38,7 @@ pub struct DashboardResponse {
     /// Every asset, receivables included: the wealth modes and history build on it.
     assets: Vec<DistributionItem>,
     liabilities: Vec<LiabilityEntry>,
-    goal_summaries: Vec<serde_json::Value>,
+    goal_summaries: Vec<GoalProgressResponse>,
 }
 
 #[derive(Debug, Clone, Serialize)]

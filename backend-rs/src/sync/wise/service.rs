@@ -3,7 +3,6 @@
 use crate::db::DbHandle;
 use chrono::{DateTime, NaiveDate, Utc};
 use serde::Serialize;
-use serde_json::Value;
 
 use super::error::{SyncFailure, WiseError};
 use super::store::{self, WiseConnection};
@@ -12,7 +11,7 @@ use super::{
     STATUS_REAUTH_REQUIRED, WiseJar, client, currency,
 };
 use crate::AppState;
-use crate::accounts::dto;
+use crate::accounts::dto::{self, AccountResponse};
 use crate::error::{AppError, AppResult};
 use crate::ledger::accounts::{self, NewAccount};
 use crate::ledger::bank_import::{clip, fits_ledger_amount};
@@ -44,7 +43,7 @@ pub(super) async fn connect(
     state: &AppState,
     api_token: &str,
     member_id: i64,
-) -> AppResult<Vec<Value>> {
+) -> AppResult<Vec<AccountResponse>> {
     let member = members::find_by_id(&state.db, member_id)
         .await?
         .ok_or_else(|| AppError::NotFound("Family member not found".into()))?;
@@ -115,7 +114,7 @@ pub(super) async fn delete_connection<'e>(
     Ok(deleted)
 }
 
-pub(super) async fn sync(state: &AppState, member_id: i64) -> AppResult<Vec<Value>> {
+pub(super) async fn sync(state: &AppState, member_id: i64) -> AppResult<Vec<AccountResponse>> {
     let connection = store::find_by_member(&state.db, member_id)
         .await?
         .ok_or_else(|| {
@@ -165,7 +164,7 @@ async fn sync_with_connection(
     state: &AppState,
     connection: &WiseConnection,
     member_id: i64,
-) -> Result<Vec<Value>, SyncFailure> {
+) -> Result<Vec<AccountResponse>, SyncFailure> {
     match try_sync(state, connection, member_id).await {
         Ok(responses) => Ok(responses),
         Err(error) => {
@@ -198,7 +197,7 @@ async fn try_sync(
     state: &AppState,
     connection: &WiseConnection,
     member_id: i64,
-) -> Result<Vec<Value>, WiseError> {
+) -> Result<Vec<AccountResponse>, WiseError> {
     let token = state.crypto.decrypt(&connection.api_token).map_err(|_| {
         WiseError::sync(
             "Could not decrypt the stored Wise token. The encryption key may have changed. Connect again with a new token.",
@@ -256,7 +255,7 @@ async fn import_jars(
     jars: &[WiseJar],
     member_id: i64,
     now: DateTime<Utc>,
-) -> AppResult<Vec<Value>> {
+) -> AppResult<Vec<AccountResponse>> {
     let today = state.clock.today();
     let mut responses = Vec::new();
     for jar in jars {
@@ -286,7 +285,7 @@ async fn upsert_jar(
     member_id: i64,
     now: DateTime<Utc>,
     today: NaiveDate,
-) -> AppResult<Option<Value>> {
+) -> AppResult<Option<AccountResponse>> {
     let external_id = format!("{EXTERNAL_ID_PREFIX}{}", jar.balance_id);
     let existing =
         accounts::find_by_external_id_and_member(&mut *conn, &external_id, member_id).await?;
@@ -325,7 +324,7 @@ async fn upsert_jar(
         now,
     };
     valuation::upsert_synced_snapshot(&mut *conn, &ctx, &account, jar.total_worth, today).await?;
-    let response = dto::to_json(&mut *conn, &*state.ledger.prices, &account, today).await?;
+    let response = dto::as_stored(&mut *conn, &*state.ledger.prices, &account, today).await?;
     Ok(Some(response))
 }
 

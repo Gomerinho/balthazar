@@ -1,11 +1,13 @@
 //! The per-type metadata of an account: real estate, SCPI position, loan terms and schedule.
 
+use std::str::FromStr;
 use std::sync::LazyLock;
 
 use axum::extract::State;
 use chrono::{DateTime, NaiveDate, Utc};
 use rust_decimal::Decimal;
-use serde::Deserialize;
+use serde::de::Error as _;
+use serde::{Deserialize, Deserializer};
 
 use super::dto::{
     DebtResponse, RealEstateMetadata, RealEstateMetadataResponse, ScpiPosition,
@@ -17,7 +19,9 @@ use crate::auth::Auth;
 use crate::db::{self, DbExec, DbHandle};
 use crate::error::{AppError, AppResult};
 use crate::http::json::Path;
-use crate::ledger::model::{AccountType, Debt, ValuationMode};
+use crate::ledger::model::{
+    AccountType, Debt, DistributionFrequency, DividendPolicy, ScpiValuationStatus, ValuationMode,
+};
 use crate::ledger::prices::PriceNeeds;
 use crate::ledger::{access, accounts, liabilities, loans, purchase_history, valuation};
 
@@ -487,77 +491,94 @@ pub async fn loan_summary(
     Ok(axum::Json(schedule))
 }
 
-/// ScpiPositionRequest, read as its custom Jackson deserializer reads it: blank strings are null
-/// and whether the two distribution fields were sent at all is kept.
-#[derive(Debug, Clone, Default)]
+/// A blank text is no value, and a number may come as text. What was left out of the two
+/// distribution fields keeps the stored value, where a null clears it.
+#[expect(
+    clippy::option_option,
+    reason = "telling null from a field left out is what `present` is for"
+)]
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
 pub struct ScpiPositionRequest {
+    #[serde(deserialize_with = "text")]
     isin: Option<String>,
+    #[serde(deserialize_with = "text")]
     management_company: Option<String>,
+    /// Links this account to one fund of a CORUM contract, so a sync can fill it. Left out keeps
+    /// the stored link, blank removes it: the same for the two codes below.
+    #[serde(deserialize_with = "text")]
     corum_fund_code: Option<String>,
+    /// One fund of a Sofidy portfolio.
+    #[serde(deserialize_with = "text")]
     sofidy_fund_code: Option<String>,
+    /// One Louve Invest fund, by its `scpiUrlId`.
+    #[serde(deserialize_with = "text")]
     louve_fund_code: Option<String>,
+    #[serde(deserialize_with = "decimal")]
     share_count: Option<Decimal>,
+    #[serde(deserialize_with = "decimal")]
     subscription_price_eur: Option<Decimal>,
+    #[serde(deserialize_with = "decimal")]
     withdrawal_price_eur: Option<Decimal>,
-    dividend_policy: Option<String>,
+    #[serde(deserialize_with = "one_of")]
+    dividend_policy: Option<DividendPolicy>,
+    #[serde(deserialize_with = "date")]
     jouissance_date: Option<NaiveDate>,
-    annual_distribution_per_share_eur: Option<Decimal>,
-    distribution_frequency: Option<String>,
-    annual_distribution_specified: bool,
-    distribution_frequency_specified: bool,
+    /// Left out keeps the stored value, null clears it.
+    #[serde(deserialize_with = "present_decimal")]
+    annual_distribution_per_share_eur: Option<Option<Decimal>>,
+    /// Left out keeps the stored value, null clears it.
+    #[serde(deserialize_with = "present_one_of")]
+    distribution_frequency: Option<Option<DistributionFrequency>>,
 }
 
-impl<'de> Deserialize<'de> for ScpiPositionRequest {
-    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        use serde::de::Error;
-        let node = serde_json::Value::deserialize(deserializer)?;
-        let obj = node
-            .as_object()
-            .ok_or_else(|| D::Error::custom("an object"))?;
-        let text = |field: &str| -> Option<String> {
-            match obj.get(field) {
-                None | Some(serde_json::Value::Null) => None,
-                Some(serde_json::Value::String(s)) => Some(s.clone()),
-                Some(other) => Some(other.to_string()),
-            }
-        };
-        let filled = |field: &str| text(field).filter(|s| !s.trim().is_empty());
-        let decimal = |field: &str| -> Result<Option<Decimal>, D::Error> {
-            filled(field)
-                .map(|s| {
-                    s.parse::<Decimal>()
-                        .or_else(|_| Decimal::from_scientific(&s))
-                        .map_err(D::Error::custom)
-                })
-                .transpose()
-        };
-        let one_of = |field: &str, allowed: &[&str]| -> Result<Option<String>, D::Error> {
-            match filled(field) {
-                Some(v) if allowed.contains(&v.as_str()) => Ok(Some(v)),
-                Some(v) => Err(D::Error::custom(format!("unknown {field} {v}"))),
-                None => Ok(None),
-            }
-        };
-        let jouissance_date = filled("jouissanceDate")
-            .map(|s| NaiveDate::parse_from_str(&s, "%Y-%m-%d").map_err(D::Error::custom))
-            .transpose()?;
-        Ok(Self {
-            isin: text("isin"),
-            management_company: text("managementCompany"),
-            corum_fund_code: text("corumFundCode"),
-            sofidy_fund_code: text("sofidyFundCode"),
-            louve_fund_code: text("louveFundCode"),
-            share_count: decimal("shareCount")?,
-            subscription_price_eur: decimal("subscriptionPriceEur")?,
-            withdrawal_price_eur: decimal("withdrawalPriceEur")?,
-            dividend_policy: one_of("dividendPolicy", &["CASH", "REINVEST"])?,
-            jouissance_date,
-            annual_distribution_per_share_eur: decimal("annualDistributionPerShareEur")?,
-            distribution_frequency: one_of("distributionFrequency", &["MONTHLY", "QUARTERLY"])?,
-            annual_distribution_specified: obj.contains_key("annualDistributionPerShareEur"),
-            distribution_frequency_specified: obj.contains_key("distributionFrequency"),
-        })
-    }
+fn text<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<String>, D::Error> {
+    Ok(match serde_json::Value::deserialize(deserializer)? {
+        serde_json::Value::Null => None,
+        serde_json::Value::String(s) => Some(s),
+        other => Some(other.to_string()),
+    })
+}
+
+fn filled<'de, D: Deserializer<'de>, T, E: std::fmt::Display>(
+    deserializer: D,
+    parse: impl Fn(&str) -> Result<T, E>,
+) -> Result<Option<T>, D::Error> {
+    text(deserializer)?
+        .filter(|s| !s.trim().is_empty())
+        .map(|s| parse(&s).map_err(D::Error::custom))
+        .transpose()
+}
+
+fn decimal<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<Decimal>, D::Error> {
+    filled(deserializer, |s| {
+        s.parse::<Decimal>()
+            .or_else(|_| Decimal::from_scientific(s))
+    })
+}
+
+fn date<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<NaiveDate>, D::Error> {
+    filled(deserializer, |s| NaiveDate::parse_from_str(s, "%Y-%m-%d"))
+}
+
+fn one_of<'de, D: Deserializer<'de>, T: FromStr<Err = db::UnknownVariant>>(
+    deserializer: D,
+) -> Result<Option<T>, D::Error> {
+    filled(deserializer, str::parse)
+}
+
+#[expect(clippy::option_option, reason = "as `present`")]
+fn present_decimal<'de, D: Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Option<Option<Decimal>>, D::Error> {
+    decimal(deserializer).map(Some)
+}
+
+#[expect(clippy::option_option, reason = "as `present`")]
+fn present_one_of<'de, D: Deserializer<'de>, T: FromStr<Err = db::UnknownVariant>>(
+    deserializer: D,
+) -> Result<Option<Option<T>>, D::Error> {
+    one_of(deserializer).map(Some)
 }
 
 impl ValidateAt for ScpiPositionRequest {
@@ -586,13 +607,13 @@ impl ValidateAt for ScpiPositionRequest {
             .decimal_min("withdrawalPriceEur", self.withdrawal_price_eur, "0", true)
             .decimal_min(
                 "annualDistributionPerShareEur",
-                self.annual_distribution_per_share_eur,
+                self.annual_distribution_per_share_eur.flatten(),
                 "0",
                 true,
             )
             .digits(
                 "annualDistributionPerShareEur",
-                self.annual_distribution_per_share_eur,
+                self.annual_distribution_per_share_eur.flatten(),
                 12,
                 8,
             );
@@ -754,9 +775,9 @@ pub async fn update_scpi(
             share_count: Decimal::ZERO,
             subscription_price_eur: None,
             withdrawal_price_eur: None,
-            dividend_policy: "CASH".to_owned(),
+            dividend_policy: DividendPolicy::Cash,
             jouissance_date: None,
-            valuation_status: "PRICE_INCOMPLETE".to_owned(),
+            valuation_status: ScpiValuationStatus::PriceIncomplete,
             corum_fund_code: None,
             sofidy_fund_code: None,
             louve_fund_code: None,
@@ -787,23 +808,20 @@ pub async fn update_scpi(
     p.share_count = req.share_count.unwrap_or_default();
     p.subscription_price_eur = req.subscription_price_eur;
     p.withdrawal_price_eur = req.withdrawal_price_eur;
-    p.dividend_policy = req
-        .dividend_policy
-        .clone()
-        .unwrap_or_else(|| "CASH".to_owned());
+    p.dividend_policy = req.dividend_policy.unwrap_or(DividendPolicy::Cash);
     p.jouissance_date = req.jouissance_date;
-    if req.annual_distribution_specified || req.annual_distribution_per_share_eur.is_some() {
-        p.annual_distribution_per_share_eur = req.annual_distribution_per_share_eur;
+    if let Some(annual) = req.annual_distribution_per_share_eur {
+        p.annual_distribution_per_share_eur = annual;
     }
-    if req.distribution_frequency_specified || req.distribution_frequency.is_some() {
-        p.distribution_frequency = req.distribution_frequency.clone();
+    if let Some(frequency) = req.distribution_frequency {
+        p.distribution_frequency = frequency;
     }
     let value = withdrawal_value(req.share_count, req.withdrawal_price_eur);
     match value {
         // A missing withdrawal price leaves the balance alone; the subscription price is no substitute.
-        None => p.valuation_status = "PRICE_INCOMPLETE".to_owned(),
+        None => p.valuation_status = ScpiValuationStatus::PriceIncomplete,
         Some(v) => {
-            p.valuation_status = "OK".to_owned();
+            p.valuation_status = ScpiValuationStatus::Ok;
             account.current_balance = v;
             account.cash_balance = Some(Decimal::ZERO);
         }
@@ -838,14 +856,14 @@ async fn save_scpi(db: impl DbExec<'_>, p: &ScpiPosition, at: DateTime<Utc>) -> 
     .bind(p.share_count)
     .bind(p.subscription_price_eur)
     .bind(p.withdrawal_price_eur)
-    .bind(&p.dividend_policy)
+    .bind(p.dividend_policy)
     .bind(p.jouissance_date)
-    .bind(&p.valuation_status)
+    .bind(p.valuation_status)
     .bind(&p.corum_fund_code)
     .bind(&p.sofidy_fund_code)
     .bind(&p.louve_fund_code)
     .bind(p.annual_distribution_per_share_eur)
-    .bind(&p.distribution_frequency)
+    .bind(p.distribution_frequency)
     .bind(at)
     .execute(db)
     .await?;

@@ -6,10 +6,9 @@ import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/Segme
 import { Text } from '@astryxdesign/core/Text'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import type { ChainType } from '@/types/api'
-import { SUPPORTED_CHAINS } from '@/types/api'
 import { useAddCryptoWallet } from '@/features/sync/hooks'
 import { useNativeFieldError } from '@/hooks/use-native-field-error'
-import { CHAIN_NAMES } from '@/features/sync/crypto-names'
+import { CHAIN_NAMES, SUPPORTED_CHAINS } from '@/features/sync/crypto-names'
 import { formatApiError } from '@/lib/errors'
 import { ConnectorErrorCard } from './ConnectorDiagnostic'
 

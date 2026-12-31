@@ -7,21 +7,28 @@ use std::sync::LazyLock;
 use chrono::NaiveDate;
 use regex::Regex;
 use rust_decimal::Decimal;
+use serde::{Deserialize, Deserializer, Serialize};
 
 use crate::ledger::sync_values::java_trim;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 pub enum DecimalStyle {
     Dot,
     Comma,
 }
 
-impl DecimalStyle {
-    pub fn name(self) -> &'static str {
-        match self {
-            Self::Dot => "DOT",
-            Self::Comma => "COMMA",
-        }
+impl<'de> Deserialize<'de> for DecimalStyle {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let raw = String::deserialize(deserializer)?;
+        Ok(match java_trim(&raw).to_uppercase().as_str() {
+            "DOT" => Self::Dot,
+            "COMMA" => Self::Comma,
+            _ => {
+                tracing::warn!("Unknown CSV decimal style — falling back to DOT");
+                Self::Dot
+            }
+        })
     }
 }
 

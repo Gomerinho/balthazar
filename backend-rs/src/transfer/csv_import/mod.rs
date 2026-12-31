@@ -9,6 +9,7 @@ pub mod csv;
 mod finary_crypto;
 mod ledger_lines;
 
+use std::collections::BTreeMap;
 use std::time::Duration;
 
 use axum::extract::{DefaultBodyLimit, State};
@@ -117,7 +118,7 @@ impl ImportMode {
 #[serde(rename_all = "camelCase")]
 pub struct DialectDto {
     pub delimiter: Option<String>,
-    pub decimal: Option<String>,
+    pub decimal: Option<DecimalStyle>,
     pub date_format: Option<String>,
 }
 
@@ -144,7 +145,8 @@ pub struct ImportRequest {
     has_header_row: bool,
     #[serde(default, deserialize_with = "crate::http::json::null_as_false")]
     fees_included_in_amount: bool,
-    side_value_map: Option<serde_json::Map<String, serde_json::Value>>,
+    #[serde(default, deserialize_with = "crate::http::json::texts")]
+    side_value_map: Option<BTreeMap<String, Option<String>>>,
     #[serde(default, deserialize_with = "crate::http::json::null_as_false")]
     invert_sign: bool,
 }
@@ -166,6 +168,7 @@ pub struct RowError {
 }
 
 #[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ImportResult {
     imported: usize,
     skipped: usize,
@@ -226,7 +229,7 @@ async fn preview(
         has_header_row: has_header,
         dialect: DialectDto {
             delimiter: Some(delimiter.to_string()),
-            decimal: Some(decimal.name().to_owned()),
+            decimal: Some(decimal),
             date_format: Some(date_format.to_owned()),
         },
         suggested_mapping,
@@ -303,12 +306,7 @@ async fn import_trades(
     req: &ImportRequest,
 ) -> AppResult<ImportResult> {
     let mapping = req.mapping.clone().unwrap_or_default();
-    let side_map: Vec<(String, Option<String>)> = req
-        .side_value_map
-        .iter()
-        .flatten()
-        .map(|(k, v)| (k.clone(), v.as_str().map(str::to_owned)))
-        .collect();
+    let side_map = req.side_value_map.clone().unwrap_or_default();
     let mut to_save = Vec::new();
     let mut errors = Vec::new();
     let parsed: Vec<Result<TradeRow, String>> = data_rows
@@ -523,17 +521,7 @@ fn to_dialect(dto: Option<&DialectDto>) -> AppResult<CsvDialect> {
         .and_then(|d| d.delimiter.as_deref())
         .and_then(|d| d.chars().next())
         .unwrap_or(',');
-    let decimal = match dto.and_then(|d| d.decimal.as_deref()) {
-        Some(raw) => match java_trim(raw).to_uppercase().as_str() {
-            "DOT" => DecimalStyle::Dot,
-            "COMMA" => DecimalStyle::Comma,
-            _ => {
-                tracing::warn!("Unknown CSV decimal style — falling back to DOT");
-                DecimalStyle::Dot
-            }
-        },
-        None => DecimalStyle::Dot,
-    };
+    let decimal = dto.and_then(|d| d.decimal).unwrap_or(DecimalStyle::Dot);
     let pattern = match dto.and_then(|d| d.date_format.as_deref()) {
         Some(p) if !java_is_blank(p) => java_trim(p).to_owned(),
         _ => "yyyy-MM-dd".to_owned(),
@@ -629,7 +617,7 @@ fn parse_trade_row(
     row: &[String],
     mapping: &ColumnMapping,
     dialect: &CsvDialect,
-    side_map: &[(String, Option<String>)],
+    side_map: &BTreeMap<String, Option<String>>,
     fees_included_in_amount: bool,
     account: &Account,
 ) -> Result<TradeRow, String> {
@@ -734,7 +722,7 @@ fn resolve_side(
     side_cell: Option<&str>,
     amount_cell: Option<&str>,
     dialect: &CsvDialect,
-    side_map: &[(String, Option<String>)],
+    side_map: &BTreeMap<String, Option<String>>,
 ) -> Result<TransactionType, String> {
     if let Some(raw) = side_cell.filter(|s| !java_is_blank(s)) {
         let raw = java_trim(raw);
