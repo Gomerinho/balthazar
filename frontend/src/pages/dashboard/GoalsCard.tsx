@@ -28,8 +28,12 @@ export function GoalsCard({ goals }: { goals: readonly GoalProgress[] }) {
   // Savings targets only: the backend already leaves recurring plans out of the summaries, and
   // every line below is built on a completion percentage.
   const targets = goals
-    .filter((g) => g.percentComplete != null && g.targetAmount != null)
-    .toSorted((a, b) => (b.percentComplete ?? 0) - (a.percentComplete ?? 0))
+    .flatMap((goal) =>
+      goal.percentComplete != null && goal.targetAmount != null
+        ? [{ goal, percent: goal.percentComplete, target: goal.targetAmount }]
+        : [],
+    )
+    .toSorted((a, b) => b.percent - a.percent)
 
   return (
     <Card padding={5} height="100%">
@@ -64,8 +68,7 @@ export function GoalsCard({ goals }: { goals: readonly GoalProgress[] }) {
         </div>
       ) : (
         <List density="compact" edge="outset" hasDividers className="picsou-list-ends-card">
-          {targets.slice(0, SHOWN).map((goal) => {
-            const percent = goal.percentComplete ?? 0
+          {targets.slice(0, SHOWN).map(({ goal, percent, target }) => {
             const state = savingsGoalState(goal, today)
             return (
               <ListItem
@@ -95,7 +98,7 @@ export function GoalsCard({ goals }: { goals: readonly GoalProgress[] }) {
                       <Text color="secondary" hasTabularNumbers>
                         {t('dashboard.goalsCard.progress', {
                           current: whole(goal.currentTotal),
-                          target: whole(goal.targetAmount ?? 0),
+                          target: whole(target),
                         })}
                       </Text>
                       <Text color="secondary" hasTabularNumbers>

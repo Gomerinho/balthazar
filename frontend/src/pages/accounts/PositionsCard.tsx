@@ -31,6 +31,14 @@ import { GROUP_ICON } from './group-icon'
 /** Past a phone screen of rows, a search earns its place; below it, it is one more control. */
 const SEARCH_FROM = 9
 
+/** Largest first; a line without a value goes last, as in the tables. */
+function byValue(a: PortfolioLine, b: PortfolioLine): number {
+  if (a.valueEur == null || b.valueEur == null) {
+    return Number(a.valueEur == null) - Number(b.valueEur == null)
+  }
+  return b.valueEur - a.valueEur
+}
+
 /** The rows drawn at once: above what an ordinary portfolio holds, so only a long one is cut. */
 const PAGE = 50
 
@@ -56,10 +64,7 @@ export function PositionsCard({ accountIds }: PositionsCardProps) {
   const open = useCallback((line: PortfolioLine) => setSelected(line), [])
 
   const lines = useMemo(
-    () =>
-      (data ?? [])
-        .filter((line) => accountIds.has(line.accountId))
-        .toSorted((a, b) => b.valueEur - a.valueEur),
+    () => (data ?? []).filter((line) => accountIds.has(line.accountId)).toSorted(byValue),
     [data, accountIds],
   )
   const searchable = lines.length >= SEARCH_FROM
@@ -247,7 +252,7 @@ const PositionRow = memo(function PositionRow({
       endContent={
         <span className="flex flex-col items-end gap-0.5">
           <Text weight="medium" hasTabularNumbers>
-            {money.amount(line.valueEur)}
+            {line.valueEur != null ? money.amount(line.valueEur) : '—'}
           </Text>
           {line.pnlPercent != null && (
             <Text type="supporting" hasTabularNumbers>

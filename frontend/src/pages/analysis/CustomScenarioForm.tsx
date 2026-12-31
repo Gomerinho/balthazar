@@ -24,7 +24,8 @@ export function CustomScenarioForm({
   onChange,
 }: {
   draft: CustomDraft
-  defaults: Assumptions
+  /** Null until they are read: no field then says what leaving it empty keeps. */
+  defaults: Assumptions | null
   onChange: (draft: CustomDraft) => void
 }) {
   const { t } = useTranslation()
@@ -33,10 +34,12 @@ export function CustomScenarioForm({
     invalid ? { type: 'error' as const, message } : undefined
   // What an empty field stands for, in words. No placeholder: Astryx draws one nearly as dark as
   // a typed value, so "300" in an empty field read as an amount already entered.
-  const keepHint = (amount: number) =>
-    t('analysis.simulation.custom.keepHint', {
-      amount: money.amount(amount, undefined, { maximumFractionDigits: 0 }),
-    })
+  const keepHint = (amount: number | null | undefined) =>
+    amount == null
+      ? undefined
+      : t('analysis.simulation.custom.keepHint', {
+          amount: money.amount(amount, undefined, { maximumFractionDigits: 0 }),
+        })
 
   return (
     <div className="@container flex flex-col gap-5">
@@ -90,7 +93,7 @@ export function CustomScenarioForm({
         />
         <PrivateAmountField
           label={t('analysis.simulation.custom.monthlySavings')}
-          description={keepHint(defaults.monthlySavingsEur)}
+          description={keepHint(defaults?.monthlySavingsEur)}
           value={draft.monthlySavings}
           width="100%"
           status={error(
@@ -101,7 +104,7 @@ export function CustomScenarioForm({
         />
         <PrivateAmountField
           label={t('analysis.simulation.custom.monthlyExpenses')}
-          description={keepHint(defaults.monthlyExpensesEur)}
+          description={keepHint(defaults?.monthlyExpensesEur)}
           value={draft.monthlyExpenses}
           width="100%"
           status={error(

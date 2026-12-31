@@ -190,13 +190,12 @@ function CallLogPanel({ isOpen, onClose }: { isOpen: boolean; onClose: () => voi
   const [expandedId, setExpandedId] = useState<number | null>(null)
   const { data, isLoading, isError } = useAiCalls(LIMIT, offset, isOpen)
 
-  const total = data?.total ?? 0
   const summary =
-    total > 0
+    data && data.total > 0
       ? t('admin.aiActivity.summary', {
-          count: total,
-          calls: formatNumber(total, locale),
-          tokens: formatNumber(data?.totalTokens ?? 0, locale),
+          count: data.total,
+          calls: formatNumber(data.total, locale),
+          tokens: formatNumber(data.totalTokens, locale),
         })
       : undefined
 
@@ -210,13 +209,13 @@ function CallLogPanel({ isOpen, onClose }: { isOpen: boolean; onClose: () => voi
       // Full height for a list, so its header and pages stay pinned; an empty log hugs its text.
       phoneHeight={data && data.items.length > 0 ? 'tall' : 'hug'}
       footer={
-        total > LIMIT ? (
+        data && data.total > LIMIT ? (
           <Pagination
             variant="count"
             size="sm"
             page={Math.floor(offset / LIMIT) + 1}
             pageSize={LIMIT}
-            totalItems={total}
+            totalItems={data.total}
             onChange={(page) => {
               setOffset((page - 1) * LIMIT)
               setExpandedId(null)

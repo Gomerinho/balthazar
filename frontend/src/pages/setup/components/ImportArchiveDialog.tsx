@@ -196,17 +196,21 @@ export function ImportArchiveDialog({ open, onOpenChange, reported }: ImportArch
         <DialogLayout
           title={t('setup.archive.uploading.title')}
           subtitle={
-            phase.progress >= 1
-              ? t('setup.archive.uploading.verifying')
-              : t('setup.archive.uploading.progress', { percent: Math.round(phase.progress * 100) })
+            phase.progress == null
+              ? undefined
+              : phase.progress >= 1
+                ? t('setup.archive.uploading.verifying')
+                : t('setup.archive.uploading.progress', {
+                    percent: Math.round(phase.progress * 100),
+                  })
           }
           step={step}
         >
           <ProgressBar
             label={t('setup.archive.uploading.title')}
             isLabelHidden
-            value={Math.round(phase.progress * 100)}
-            isIndeterminate={phase.progress >= 1}
+            value={phase.progress == null ? undefined : Math.round(phase.progress * 100)}
+            isIndeterminate={phase.progress == null || phase.progress >= 1}
           />
         </DialogLayout>
       )}
@@ -232,7 +236,7 @@ export function ImportArchiveDialog({ open, onOpenChange, reported }: ImportArch
         <DialogLayout
           title={t('setup.archive.done.title')}
           subtitle={`${
-            outcome.tables > 0
+            outcome.tables != null && outcome.rows != null && outcome.tables > 0
               ? t('setup.archive.done.summary', {
                   tables: formatNumber(outcome.tables),
                   rows: formatNumber(outcome.rows),

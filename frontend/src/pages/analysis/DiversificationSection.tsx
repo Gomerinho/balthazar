@@ -560,7 +560,8 @@ function conclusionOf(
       null,
     )
   // A large slice the index source says nothing about must not hide behind a smaller known gap.
-  const threshold = data.reference == null ? 0 : Math.max(top?.points ?? 0, CLOSE_TO_INDEX_POINTS)
+  const gap = top === null ? CLOSE_TO_INDEX_POINTS : Math.max(top.points, CLOSE_TO_INDEX_POINTS)
+  const threshold = data.reference == null ? 0 : gap
   if (unmatched !== null && unmatched.percent > threshold) {
     return t('analysis.diversification.conclusion.largest', {
       label: sliceName(unmatched.axis, unmatched.label, t, language),

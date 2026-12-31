@@ -101,6 +101,7 @@ interface RemoteBrowserViewProps {
 }
 
 function keysym(char: string): number {
+  // oxlint-disable-next-line app/no-zero-fallback -- a character code, and `char` is never empty
   const code = char.codePointAt(0) ?? 0
   return code < 0x100 ? code : 0x01000000 + code
 }

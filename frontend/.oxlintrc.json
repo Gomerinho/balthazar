@@ -142,7 +142,8 @@
     "app/native-currency": "error",
     "app/local-date": "error",
     "app/link-ref": "error",
-    "app/disable-reason": "error"
+    "app/disable-reason": "error",
+    "app/no-zero-fallback": "error"
   },
   "ignorePatterns": ["dist", "public", "src/astryx/picsou.*"],
   "jsPlugins": ["./lint.js"],

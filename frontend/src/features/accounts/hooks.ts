@@ -39,7 +39,8 @@ export interface PortfolioLine {
   accountName: string
   accountType: Account['type']
   accountColor: string
-  valueEur: number
+  /** Null when no price and no bank value is known: a dash on screen, never zero. */
+  valueEur: number | null
   costBasisEur?: number | null
   averageBuyIn?: number | null
   quoteCurrency: string | null
@@ -62,7 +63,7 @@ export function holdingToPortfolioLine(
     holding.currentValueEur ??
     (holding.currentPrice != null && holding.quoteCurrency === 'EUR'
       ? holding.currentPrice * holding.quantity
-      : 0)
+      : null)
   return {
     id: `${account.id}-${holding.ticker}`,
     name: holding.name ?? holding.ticker,
@@ -274,7 +275,7 @@ export function usePortfolio() {
               accountName: account.name,
               accountType: account.type,
               accountColor: account.color,
-              valueEur: h.currentValueEur ?? 0,
+              valueEur: h.currentValueEur ?? null,
               costBasisEur: h.costBasisEur,
               averageBuyIn: h.averageBuyIn,
               quoteCurrency: h.quoteCurrency ?? null,

@@ -260,7 +260,7 @@ function SafetyNetCard({
               <FactRow
                 id="target"
                 label={t('analysis.balance.targetLabel')}
-                value={whole(safetyNet.targetEur ?? 0)}
+                value={safetyNet.targetEur != null ? whole(safetyNet.targetEur) : '–'}
               />
             )}
             {safetyNet.excessEur > 0 && (
