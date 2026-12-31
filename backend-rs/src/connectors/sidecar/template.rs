@@ -6,6 +6,7 @@
 use std::fmt;
 use std::sync::Arc;
 use std::time::Duration;
+use tracing::Instrument;
 
 use crate::db::DbHandle;
 use async_trait::async_trait;
@@ -603,16 +604,19 @@ impl<S: SyncStrategy> SyncTemplate<S> {
             );
             let template = self.clone();
             let state = state.clone();
-            tokio::spawn(async move {
-                template
-                    .mark_failed(
-                        &state,
-                        &job,
-                        SidecarSyncStatus::Queued,
-                        SidecarErrorCode::InternalError,
-                    )
-                    .await;
-            });
+            tokio::spawn(
+                async move {
+                    template
+                        .mark_failed(
+                            &state,
+                            &job,
+                            SidecarSyncStatus::Queued,
+                            SidecarErrorCode::InternalError,
+                        )
+                        .await;
+                }
+                .in_current_span(),
+            );
             return Err(error(
                 SidecarErrorCode::InternalError,
                 format!(

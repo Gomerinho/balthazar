@@ -60,7 +60,9 @@ async fn main() {
         std::process::exit(code);
     }
     let env = Env::from_process();
-    logging::init(Config::log_file_of(&env).as_deref());
+    // `Config::load` refuses the start on a format it does not know.
+    let json = Config::log_json_of(&env).unwrap_or_default();
+    logging::init(Config::log_file_of(&env).as_deref(), json);
     let result = serve_until_stopped(&env, |config, addr| async move {
         match bind(addr).await {
             Ok(listener) => app::serve(config, listener).await,

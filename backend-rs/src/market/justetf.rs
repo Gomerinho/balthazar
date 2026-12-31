@@ -136,6 +136,7 @@ impl JustEtf {
     }
 
     /// Fetches and parses the justETF profile page for `isin`; returns None on outage or mismatch.
+    #[tracing::instrument(name = "market", skip_all, fields(provider = "justetf"))]
     pub async fn fetch(&self, isin: &str) -> Option<EtfComposition> {
         if !is_isin(isin) {
             return None;

@@ -308,6 +308,7 @@ impl InstrumentLogos {
     }
 
     /// The mark Yahoo's quote page links for the ticker.
+    #[tracing::instrument(name = "market", skip_all, fields(provider = "instrument-logos"))]
     pub async fn lookup(&self, ticker: &str) -> Result<Mark, Miss> {
         if !YahooFinance::supports(ticker) {
             return Err(Miss::Absent("not a quoted symbol"));

@@ -103,6 +103,7 @@ fn check_rate_limit(state: &AppState, ip: &ClientIp) -> AppResult<()> {
     ))
 }
 
+#[tracing::instrument(name = "sync", skip_all, fields(connector = "simplefin", member_id = auth.member_id))]
 async fn connect(
     State(state): State<AppState>,
     auth: Auth,
@@ -124,6 +125,7 @@ async fn status(State(state): State<AppState>, auth: Auth) -> AppResult<Response
     Ok(axum::Json(status).into_response())
 }
 
+#[tracing::instrument(name = "sync", skip_all, fields(connector = "simplefin", member_id = auth.member_id))]
 async fn sync(State(state): State<AppState>, auth: Auth, ip: ClientIp) -> AppResult<Response> {
     check_rate_limit(&state, &ip)?;
     let accounts = service::sync(&state, auth.member_id).await?;

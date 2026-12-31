@@ -57,6 +57,7 @@ fn bad_request(code: &str, message: &str) -> Response {
         .into_response()
 }
 
+#[tracing::instrument(name = "sync", skip_all, fields(connector = "louve", member_id = auth.member_id))]
 pub async fn start(
     State(state): State<AppState>,
     auth: Auth,
@@ -83,6 +84,7 @@ pub async fn start(
     Ok(JsonResponse(started).into_response())
 }
 
+#[tracing::instrument(name = "sync", skip_all, fields(connector = "louve", member_id = auth.member_id))]
 pub async fn complete(
     State(state): State<AppState>,
     auth: Auth,
@@ -103,6 +105,7 @@ pub async fn complete(
     Ok(JsonResponse(status).into_response())
 }
 
+#[tracing::instrument(name = "sync", skip_all, fields(connector = "louve", member_id = auth.member_id))]
 pub async fn sync(State(state): State<AppState>, auth: Auth, ip: ClientIp) -> AppResult<Response> {
     if limited(&state, &policies::SYNC, &ip) {
         return Ok(too_many(

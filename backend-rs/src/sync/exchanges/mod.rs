@@ -110,6 +110,7 @@ impl Validate for AddExchangeRequest {
     }
 }
 
+#[tracing::instrument(name = "sync", skip_all, fields(connector = "crypto-exchanges", member_id = auth.member_id))]
 async fn add(
     State(state): State<AppState>,
     auth: Auth,
@@ -130,6 +131,7 @@ async fn add(
     Ok(axum::Json(account).into_response())
 }
 
+#[tracing::instrument(name = "sync", skip_all, fields(connector = "crypto-exchanges", member_id = auth.member_id))]
 async fn sync_one(
     State(state): State<AppState>,
     auth: Auth,

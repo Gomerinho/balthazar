@@ -44,11 +44,13 @@ pub fn department_code_from_insee(code: &str) -> Option<String> {
 impl GeocodeResult {}
 
 /// geocode(query): best single address match.
+#[tracing::instrument(name = "market", skip_all, fields(provider = "geocoding"))]
 pub async fn geocode(http: &reqwest::Client, base_url: &str, query: &str) -> Option<GeocodeResult> {
     search(http, base_url, query, 1).await.into_iter().next()
 }
 
 /// autocomplete(query, limit): up to limit (clamped to 1..10) addresses.
+#[tracing::instrument(name = "market", skip_all, fields(provider = "geocoding"))]
 pub async fn autocomplete(
     http: &reqwest::Client,
     base_url: &str,

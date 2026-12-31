@@ -13,6 +13,7 @@ use axum::extract::{Path, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use serde::Deserialize;
+use tracing::Instrument;
 
 pub use progress::RevolutProgress;
 pub use sync::{evict_expired_pending_logins, reconcile_remote_profiles, resync_reporting};
@@ -167,11 +168,12 @@ async fn webview_view(
     }
     let (url, key) = sync::remote_view_target(&state, &process_id);
     let upstream = remote_view::connect(&url, key.as_deref()).await?;
+    let span = tracing::Span::current();
     Ok(ws
         .protocols([remote_view::SUBPROTOCOL])
         .max_message_size(remote_view::MAX_CLIENT_MESSAGE_BYTES)
         .max_frame_size(remote_view::MAX_CLIENT_MESSAGE_BYTES)
-        .on_upgrade(move |socket| remote_view::relay(socket, upstream)))
+        .on_upgrade(move |socket| remote_view::relay(socket, upstream).instrument(span)))
 }
 
 async fn webview_status(

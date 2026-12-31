@@ -188,6 +188,7 @@ async fn status(
 /// Authenticates with Cognito, validates and reads the portfolio, then stores the encrypted
 /// refresh token and writes the accounts in one transaction. An explicit connect always
 /// supersedes any previous session revision for the member.
+#[tracing::instrument(name = "sync", skip_all, fields(connector = "yomoni", member_id = auth.member_id))]
 async fn connect(
     State(state): State<AppState>,
     auth: Auth,
@@ -248,6 +249,7 @@ async fn finish_connect(
     Ok(axum::Json(SyncResponse { contracts }))
 }
 
+#[tracing::instrument(name = "sync", skip_all, fields(connector = "yomoni", member_id = auth.member_id))]
 async fn sync(
     State(state): State<AppState>,
     auth: Auth,

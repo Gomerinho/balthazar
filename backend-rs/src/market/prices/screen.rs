@@ -5,6 +5,7 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::sync::Arc;
+use tracing::Instrument;
 
 use async_trait::async_trait;
 use chrono::{DateTime, Days, NaiveDate, Utc};
@@ -90,30 +91,33 @@ impl PriceService {
             kind,
             keys,
         };
-        refreshes.tasks.spawn(async move {
-            let service = &pending.service;
-            let landed = match pending.kind {
-                Kind::Ticker => !service
-                    .fetch_live_coalesced(&pending.keys, true)
-                    .await
-                    .is_empty(),
-                Kind::Isin => stream::iter(pending.keys.iter().cloned())
-                    .map(|isin| async move { service.isin.quote(&isin).await })
-                    .buffer_unordered(ISIN_LOOKUPS_IN_FLIGHT)
-                    .collect::<Vec<_>>()
-                    .await
-                    .iter()
-                    .any(Option::is_some),
-            };
-            // Counted while the keys are still pending: nobody sees them over but not counted.
-            if landed {
-                let mut refreshes = service
-                    .refreshes
-                    .lock()
-                    .unwrap_or_else(std::sync::PoisonError::into_inner);
-                refreshes.landed += 1;
+        refreshes.tasks.spawn(
+            async move {
+                let service = &pending.service;
+                let landed = match pending.kind {
+                    Kind::Ticker => !service
+                        .fetch_live_coalesced(&pending.keys, true)
+                        .await
+                        .is_empty(),
+                    Kind::Isin => stream::iter(pending.keys.iter().cloned())
+                        .map(|isin| async move { service.isin.quote(&isin).await })
+                        .buffer_unordered(ISIN_LOOKUPS_IN_FLIGHT)
+                        .collect::<Vec<_>>()
+                        .await
+                        .iter()
+                        .any(Option::is_some),
+                };
+                // Counted while the keys are still pending: nobody sees them over but not counted.
+                if landed {
+                    let mut refreshes = service
+                        .refreshes
+                        .lock()
+                        .unwrap_or_else(std::sync::PoisonError::into_inner);
+                    refreshes.landed += 1;
+                }
             }
-        });
+            .in_current_span(),
+        );
     }
 
     /// Whether a background fetch is running, and how many have brought a value so far.

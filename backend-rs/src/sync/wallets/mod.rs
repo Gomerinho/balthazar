@@ -16,6 +16,7 @@ mod solana_history;
 
 use std::collections::HashMap;
 use std::sync::Mutex;
+use tracing::Instrument;
 
 use axum::extract::{Request, State};
 use axum::http::StatusCode;
@@ -67,7 +68,7 @@ impl Hooks {
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         runs.retain(|_, run| !run.is_finished());
         runs.entry(wallet_id)
-            .or_insert_with(|| tokio::spawn(import));
+            .or_insert_with(|| tokio::spawn(import.in_current_span()));
     }
 }
 
@@ -185,6 +186,7 @@ fn bind_request(body: &Value) -> AppResult<service::NewWallet> {
     })
 }
 
+#[tracing::instrument(name = "sync", skip_all, fields(connector = "wallets", member_id = auth.member_id))]
 async fn add_wallet(
     State(state): State<AppState>,
     auth: Auth,
@@ -197,6 +199,7 @@ async fn add_wallet(
     ))
 }
 
+#[tracing::instrument(name = "sync", skip_all, fields(connector = "wallets", member_id = auth.member_id))]
 async fn sync(
     State(state): State<AppState>,
     auth: Auth,

@@ -6,9 +6,14 @@ use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock};
 
-use tracing_subscriber::EnvFilter;
+use tracing::Subscriber;
+use tracing_subscriber::field::RecordFields;
+use tracing_subscriber::fmt::format::{DefaultFields, Format, Writer};
+use tracing_subscriber::fmt::{FormatFields, MakeWriter};
 use tracing_subscriber::layer::SubscriberExt;
+use tracing_subscriber::registry::LookupSpan;
 use tracing_subscriber::util::SubscriberInitExt;
+use tracing_subscriber::{EnvFilter, Layer, fmt};
 
 const MAX_FILE_BYTES: u64 = 10 * 1024 * 1024;
 const KEPT_FILES: usize = 7;
@@ -119,25 +124,57 @@ impl<W: Write> Write for OneLine<W> {
 
 static FILE_GUARD: OnceLock<tracing_appender::non_blocking::WorkerGuard> = OnceLock::new();
 
+type BoxedLayer<S> = Box<dyn Layer<S> + Send + Sync>;
+
+/// `DefaultFields` under a second name. Two layers with the same one share the text of a span: the file
+/// got the colours of stdout, and a field recorded after the start was written twice.
+struct FileFields(DefaultFields);
+
+impl<'w> FormatFields<'w> for FileFields {
+    fn format_fields<R: RecordFields>(&self, writer: Writer<'w>, fields: R) -> std::fmt::Result {
+        self.0.format_fields(writer, fields)
+    }
+}
+
+/// `layer` as it is, or writing each event as a JSON object with the spans it happened in.
+fn formatted<S, N, W>(json: bool, layer: fmt::Layer<S, N, Format, W>) -> BoxedLayer<S>
+where
+    S: Subscriber + for<'a> LookupSpan<'a>,
+    N: for<'w> FormatFields<'w> + Send + Sync + 'static,
+    W: for<'w> MakeWriter<'w> + Send + Sync + 'static,
+{
+    if json {
+        // The current span is the last of the list.
+        layer.json().with_current_span(false).boxed()
+    } else {
+        layer.boxed()
+    }
+}
+
 /// Installs the global subscriber once; later calls are ignored (tests start many apps).
 #[expect(
     clippy::print_stderr,
     reason = "the log file did not open, and the log itself is not set up yet"
 )]
-pub fn init(log_file: Option<&Path>) {
+pub fn init(log_file: Option<&Path>, json: bool) {
     let filter = EnvFilter::try_from_env("RUST_LOG").unwrap_or_else(|_| EnvFilter::new("info"));
-    let stdout = tracing_subscriber::fmt::layer()
-        .with_target(false)
-        .with_writer(|| OneLine(io::stdout()));
+    let stdout = formatted(
+        json,
+        fmt::layer()
+            .with_target(false)
+            .with_writer(|| OneLine(io::stdout())),
+    );
     let file = log_file.and_then(|path| match RollingFile::open(path) {
         Ok(writer) => {
             let (writer, guard) = tracing_appender::non_blocking(writer);
             drop(FILE_GUARD.set(guard));
-            Some(
-                tracing_subscriber::fmt::layer()
+            Some(formatted(
+                json,
+                fmt::layer()
                     .with_ansi(false)
+                    .fmt_fields(FileFields(DefaultFields::new()))
                     .with_writer(move || OneLine(writer.clone())),
-            )
+            ))
         }
         Err(e) => {
             eprintln!("cannot open log file {}: {e}", path.display());
@@ -151,4 +188,16 @@ pub fn init(log_file: Option<&Path>) {
             .with(file)
             .try_init(),
     );
+    // In the log like the rest, on one line and in the span of what panicked, instead of on stderr.
+    // On stderr still when RUST_LOG, or a failed setup, keeps it out of the log.
+    let to_stderr = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |panic| {
+        if !tracing::enabled!(tracing::Level::ERROR) {
+            to_stderr(panic);
+            return;
+        }
+        let place = panic.location().map_or_default(ToString::to_string);
+        let reason = panic.payload_as_str().unwrap_or("no message");
+        tracing::error!(place, "panic: {reason}");
+    }));
 }

@@ -119,6 +119,7 @@ fn jackson_string<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<S
 }
 
 /// Checks the token against Wise, stores it and imports the jars.
+#[tracing::instrument(name = "sync", skip_all, fields(connector = "wise", member_id = auth.member_id))]
 async fn connect(
     State(state): State<AppState>,
     auth: Auth,
@@ -142,6 +143,7 @@ async fn status(
 }
 
 /// Manual sync with the stored token; shares the per-IP limit with connect.
+#[tracing::instrument(name = "sync", skip_all, fields(connector = "wise", member_id = auth.member_id))]
 async fn sync(
     State(state): State<AppState>,
     auth: Auth,

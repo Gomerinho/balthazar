@@ -169,6 +169,7 @@ enum Outcome {
     Respond(Response),
 }
 
+#[tracing::instrument(name = "auth", skip_all, fields(step = "session"))]
 async fn authenticate(
     state: &AppState,
     path: &str,
@@ -257,6 +258,9 @@ pub async fn secure(
         // Whether the session is good is unknown: a 401 would sign the member out.
         Err(e) => return AppError::from(e).into_response(),
     };
+    if let Some(p) = &principal {
+        tracing::Span::current().record("member_id", p.user.member_id);
+    }
     let method = request.method().clone();
     let spa_read = (method == Method::GET || method == Method::HEAD) && !is_backend_path(&path);
     let permitted = spa_read

@@ -200,6 +200,7 @@ impl IsinPriceSource for JustEtfIsinPriceSource {
         (self.clock.now() < until).then_some(until)
     }
 
+    #[tracing::instrument(name = "market", skip_all, fields(provider = "justetf"))]
     async fn quote(&self, isin: &str) -> Option<IsinQuote> {
         let isin = normalize(isin)?;
         let body: JustEtfQuote = self
@@ -215,6 +216,7 @@ impl IsinPriceSource for JustEtfIsinPriceSource {
         })
     }
 
+    #[tracing::instrument(name = "market", skip_all, fields(provider = "justetf"))]
     async fn daily_history(
         &self,
         isin: &str,
@@ -349,6 +351,7 @@ impl IsinPriceSource for YahooIsinPriceSource {
         cooldown.active().then(|| cooldown.until())
     }
 
+    #[tracing::instrument(name = "market", skip_all, fields(provider = "yahoo"))]
     async fn quote(&self, isin: &str) -> Option<IsinQuote> {
         let isin = normalize(isin)?;
         let reference = reference_currency(&isin)?;
@@ -380,6 +383,7 @@ impl IsinPriceSource for YahooIsinPriceSource {
         None
     }
 
+    #[tracing::instrument(name = "market", skip_all, fields(provider = "yahoo"))]
     async fn daily_history(
         &self,
         isin: &str,
@@ -626,6 +630,7 @@ impl IsinPriceSource for BoursoramaIsinPriceSource {
         (self.clock.now() < until).then_some(until)
     }
 
+    #[tracing::instrument(name = "market", skip_all, fields(provider = "boursorama"))]
     async fn quote(&self, isin: &str) -> Option<IsinQuote> {
         let isin = normalize(isin)?;
         let symbol = self.symbol(&isin).await?;
@@ -640,6 +645,7 @@ impl IsinPriceSource for BoursoramaIsinPriceSource {
         })
     }
 
+    #[tracing::instrument(name = "market", skip_all, fields(provider = "boursorama"))]
     async fn daily_history(
         &self,
         isin: &str,
