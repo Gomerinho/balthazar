@@ -18,6 +18,7 @@ use super::{format_changed, rate_limited, registry, transport, unavailable};
 use crate::AppState;
 use crate::ledger::sidecar::SidecarErrorCode;
 use crate::ledger::sync_error::SyncError;
+use crate::read_decimal;
 
 /// The issuer Louve names on its callback (RFC 9207); fixed whatever base URL the calls use.
 pub const ISSUER: &str = "https://app.louveinvest.com";
@@ -289,14 +290,9 @@ fn no_access_token() -> SyncError {
 /// JsonNode.canConvertToLong + asLong: a JSON number within the long range, fraction dropped.
 fn whole_number(value: &Value) -> Option<i64> {
     let number = value.as_number()?;
-    number.as_i64().or_else(|| {
-        let text = number.to_string();
-        let decimal = text
-            .parse::<rust_decimal::Decimal>()
-            .ok()
-            .or_else(|| rust_decimal::Decimal::from_scientific(&text).ok())?;
-        i64::try_from(decimal.trunc()).ok()
-    })
+    number
+        .as_i64()
+        .or_else(|| i64::try_from(read_decimal::from_json_number(value)?.trunc()).ok())
 }
 
 fn parse(body: &str) -> Result<serde_json::Map<String, Value>, SyncError> {

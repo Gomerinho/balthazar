@@ -23,6 +23,7 @@ use crate::accounts::validation::{Check, ValidateAt};
 use crate::auth::Auth;
 use crate::error::{AppError, AppResult};
 use crate::http::json::{Errors, Lang, Validate};
+use crate::read_decimal;
 
 #[derive(Debug, Clone)]
 pub struct ToolSpec {
@@ -373,28 +374,8 @@ pub(crate) fn req_decimal(args: &Map<String, Value>, key: &str) -> AppResult<Dec
 }
 
 pub(crate) fn opt_decimal(args: &Map<String, Value>, key: &str) -> AppResult<Option<Decimal>> {
-    match args.get(key) {
-        None | Some(Value::Null) => Ok(None),
-        Some(Value::Number(n)) => {
-            let s = n.to_string();
-            s.parse::<Decimal>()
-                .or_else(|_| Decimal::from_scientific(&s))
-                .map(Some)
-                .map_err(|_| invalid(key, "expected decimal number"))
-        }
-        Some(Value::String(s)) => {
-            let trimmed = s.trim();
-            if trimmed.is_empty() {
-                return Ok(None);
-            }
-            trimmed
-                .parse::<Decimal>()
-                .or_else(|_| Decimal::from_scientific(trimmed))
-                .map(Some)
-                .map_err(|_| invalid(key, "expected decimal number"))
-        }
-        Some(_) => Err(invalid(key, "expected decimal number")),
-    }
+    read_decimal::from_optional_json(args.get(key))
+        .map_err(|_| invalid(key, "expected decimal number"))
 }
 
 pub(crate) fn req_date(args: &Map<String, Value>, key: &str) -> AppResult<NaiveDate> {

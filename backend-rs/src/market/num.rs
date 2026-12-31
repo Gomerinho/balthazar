@@ -1,7 +1,8 @@
 //! Java number and time renderings the providers reproduce: BigDecimal.valueOf(double), the
 //! Retry-After clamp and LocalDateTime.toString.
 
-use std::str::FromStr;
+use crate::read_decimal;
+
 use std::time::Duration;
 
 use chrono::{NaiveDateTime, Timelike};
@@ -32,15 +33,9 @@ pub fn retry_after(header: Option<&str>) -> Duration {
 /// (below 10^-3, from 10^7), the scale the mantissa's digits give. A JSON writer prints the
 /// shortest round-trip form, so the source text already holds Double.toString's digits; reading
 /// it as text keeps floats out of the money path. A value Java would give a negative scale
-/// (1.0E7) keeps scale 0, which rust_decimal cannot go below.
-pub fn java_double(raw: &str) -> Option<Decimal> {
-    let raw = raw.trim();
-    let value = if raw.contains(['e', 'E']) {
-        Decimal::from_scientific(raw).ok()?
-    } else {
-        Decimal::from_str(raw).ok()?
-    };
-    let value = value.normalize();
+/// (1.0E7) keeps scale 0, which rust_decimal cannot go below. None for anything but a number.
+pub fn json_double(value: &Value) -> Option<Decimal> {
+    let value = read_decimal::from_json_number(value)?.normalize();
     if value.is_zero() {
         return Some(Decimal::new(0, 1));
     }
@@ -69,33 +64,10 @@ pub fn java_double(raw: &str) -> Option<Decimal> {
     Some(out)
 }
 
-/// java_double over a JSON value; None for anything but a number.
-pub fn json_double(value: &Value) -> Option<Decimal> {
-    match value {
-        Value::Number(n) => java_double(&n.to_string()),
-        _ => None,
-    }
-}
-
 /// A JSON integer (Jackson's Long), None for anything else.
 pub fn json_i64(value: &Value) -> Option<i64> {
     match value {
         Value::Number(n) => n.as_i64().or_else(|| n.to_string().parse::<i64>().ok()),
-        _ => None,
-    }
-}
-
-/// The exact decimal of a JSON number (Jackson's BigDecimal), None for anything else.
-pub fn json_decimal(value: &Value) -> Option<Decimal> {
-    match value {
-        Value::Number(n) => {
-            let text = n.to_string();
-            if text.contains(['e', 'E']) {
-                Decimal::from_scientific(&text).ok()
-            } else {
-                Decimal::from_str(&text).ok()
-            }
-        }
         _ => None,
     }
 }

@@ -20,6 +20,7 @@ use crate::error::AppResult;
 use crate::ledger::model::{AccountType, RecurringCadence, Transaction};
 use crate::ledger::sync_values::{java_is_blank, java_trim};
 use crate::ledger::{accounts, merchants, transfers};
+use crate::read_decimal;
 
 const MIN_OCCURRENCES: usize = 3;
 const LOOKBACK_DAYS: u64 = 400;
@@ -31,7 +32,7 @@ const COPY_DAYS: i64 = 3;
 const AUTO_CONFIRM_MIN_OCCURRENCES: usize = 3;
 
 fn dec(text: &str) -> Decimal {
-    text.parse().expect("a decimal literal")
+    read_decimal::from_text(text).expect("a decimal literal")
 }
 
 /// Each gap must sit within this fraction of the median gap.

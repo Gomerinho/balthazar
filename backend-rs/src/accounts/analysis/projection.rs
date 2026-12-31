@@ -2,9 +2,9 @@
 //! fed by the member's recurring investment plans, and where the mix is heading.
 
 use std::collections::HashMap;
-use std::str::FromStr;
 
 use crate::db::DbHandle;
+use crate::read_decimal;
 use chrono::{Datelike, Months, NaiveDate};
 use rust_decimal::Decimal;
 use rust_decimal::prelude::ToPrimitive;
@@ -601,7 +601,5 @@ fn adjust(rate: Decimal, tier: WealthTier, delta: Decimal) -> Decimal {
 fn monthly_rate(annual_percent: Decimal) -> Decimal {
     let annual: f64 = annual_percent.to_string().parse().unwrap_or_default();
     let rate = (1.0 + annual / 100.0).powf(1.0 / 12.0) - 1.0;
-    Decimal::from_str(&format!("{rate}"))
-        .or_else(|_| Decimal::from_scientific(&format!("{rate:e}")))
-        .unwrap_or_default()
+    read_decimal::from_text(&rate.to_string()).unwrap_or_default()
 }

@@ -1,7 +1,6 @@
 //! IbkrFlexClient: the two-step Flex Web Service flow (SendRequest, then GetStatement polled
 //! until the statement is generated) and the Open Positions parser.
 
-use std::str::FromStr;
 use std::time::Duration;
 
 use axum::http::header::USER_AGENT;
@@ -14,6 +13,7 @@ use crate::http::body::{ReadBodyError, read_capped_text};
 use crate::ledger::sidecar::SidecarErrorCode;
 use crate::ledger::sync_error::{SyncError, SyncErrorKind};
 use crate::ledger::sync_values::{java_is_blank, java_trim};
+use crate::read_decimal;
 
 const VERSION: &str = "3";
 const TIMEOUT: Duration = Duration::from_secs(30);
@@ -376,60 +376,11 @@ fn non_blank(element: &Element, name: &str) -> Option<String> {
 /// A numeric attribute; absent, blank or unparseable is None.
 fn decimal(element: &Element, name: &str) -> Option<Decimal> {
     let raw = attr(element, name).filter(|v| !java_is_blank(v))?;
-    let parsed = parse_big_decimal(&raw);
+    let parsed = read_decimal::from_text(&raw);
     if parsed.is_none() {
         tracing::warn!("IBKR position: non-numeric {name}, treating as null");
     }
     parsed
-}
-
-/// new BigDecimal(String): an optional sign, digits with an optional point, an optional exponent.
-fn parse_big_decimal(raw: &str) -> Option<Decimal> {
-    let (mantissa, exponent) = match raw.split_once(['e', 'E']) {
-        Some((mantissa, exponent)) => (mantissa, Some(exponent)),
-        None => (raw, None),
-    };
-    let unsigned = mantissa.strip_prefix(['+', '-']).unwrap_or(mantissa);
-    let (whole, fraction) = unsigned.split_once('.').unwrap_or((unsigned, ""));
-    let digits_only = |s: &str| s.bytes().all(|b| b.is_ascii_digit());
-    if (whole.is_empty() && fraction.is_empty()) || !digits_only(whole) || !digits_only(fraction) {
-        return None;
-    }
-    let mut normalized = String::with_capacity(mantissa.len() + 1);
-    if mantissa.starts_with('-') {
-        normalized.push('-');
-    }
-    normalized.push_str(if whole.is_empty() { "0" } else { whole });
-    if !fraction.is_empty() {
-        normalized.push('.');
-        normalized.push_str(fraction);
-    }
-    let value = Decimal::from_str_exact(&normalized).ok()?;
-    match exponent {
-        None => Some(value),
-        Some(exponent) => {
-            let unsigned = exponent.strip_prefix(['+', '-']).unwrap_or(exponent);
-            if unsigned.is_empty() || !digits_only(unsigned) {
-                return None;
-            }
-            let shift = i64::from_str(exponent.strip_prefix('+').unwrap_or(exponent)).ok()?;
-            let scale = i64::from(value.scale()).checked_sub(shift)?;
-            if scale >= 0 {
-                let mut shifted = value;
-                shifted.set_scale(u32::try_from(scale).ok()?).ok()?;
-                Some(shifted)
-            } else {
-                let factor = Decimal::try_from_i128_with_scale(
-                    10_i128.checked_pow(u32::try_from(scale.checked_neg()?).ok()?)?,
-                    0,
-                )
-                .ok()?;
-                let mut unscaled = value;
-                unscaled.set_scale(0).ok()?;
-                unscaled.checked_mul(factor)
-            }
-        }
-    }
 }
 
 /// URLEncoder.encode(s, UTF_8): form encoding, space as +.

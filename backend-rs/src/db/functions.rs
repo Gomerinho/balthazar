@@ -1,6 +1,8 @@
 //! The SQL functions SQLite lacks, registered on every connection: `now()`, `least`, `greatest`, and a
 //! `lower` and `upper` that know accents. The `dec_*` ones are in `decimal.rs`.
 
+use crate::read_decimal;
+
 use chrono::{SecondsFormat, Utc};
 use rusqlite::Connection;
 use rusqlite::functions::FunctionFlags;
@@ -64,21 +66,21 @@ fn compare_values(a: &SqliteValue, b: &SqliteValue) -> std::cmp::Ordering {
     match (a, b) {
         (SqliteValue::Integer(x), SqliteValue::Integer(y)) => x.cmp(y),
         (SqliteValue::Text(x), SqliteValue::Text(y)) => {
-            if let (Ok(dx), Ok(dy)) = (x.parse::<Decimal>(), y.parse::<Decimal>()) {
+            if let (Some(dx), Some(dy)) = (read_decimal::from_text(x), read_decimal::from_text(y)) {
                 dx.cmp(&dy)
             } else {
                 x.cmp(y)
             }
         }
         (SqliteValue::Integer(x), SqliteValue::Text(y)) => {
-            if let Ok(dy) = y.parse::<Decimal>() {
+            if let Some(dy) = read_decimal::from_text(y) {
                 Decimal::from(*x).cmp(&dy)
             } else {
                 x.to_string().cmp(y)
             }
         }
         (SqliteValue::Text(x), SqliteValue::Integer(y)) => {
-            if let Ok(dx) = x.parse::<Decimal>() {
+            if let Some(dx) = read_decimal::from_text(x) {
                 dx.cmp(&Decimal::from(*y))
             } else {
                 x.cmp(&y.to_string())

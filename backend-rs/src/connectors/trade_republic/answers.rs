@@ -1,7 +1,7 @@
 //! What the code reads of Trade Republic's cash and portfolio answers. A figure that is not there, or
 //! that is not a number, says so instead of becoming zero.
 
-use std::str::FromStr;
+use crate::read_decimal;
 
 use rust_decimal::Decimal;
 use serde::{Deserialize, Deserializer};
@@ -29,7 +29,7 @@ impl Figure {
         if text.trim().is_empty() {
             return Self::Absent;
         }
-        big_decimal(&text).map_or(Self::Unreadable, Self::Read)
+        read_decimal::from_text(&text).map_or(Self::Unreadable, Self::Read)
     }
 
     /// `Err` for a figure that is there and is not a number.
@@ -46,17 +46,6 @@ impl<'de> Deserialize<'de> for Figure {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         Value::deserialize(deserializer).map(|node| Self::of(&node))
     }
-}
-
-/// new BigDecimal(text): plain or scientific notation, no surrounding whitespace.
-pub fn big_decimal(text: &str) -> Option<Decimal> {
-    if text.is_empty() || text.trim() != text {
-        return None;
-    }
-    Decimal::from_str_exact(text)
-        .or_else(|_| Decimal::from_str(text))
-        .or_else(|_| Decimal::from_scientific(text))
-        .ok()
 }
 
 /// One pocket of an `availableCash` answer, under either name its figure has had.

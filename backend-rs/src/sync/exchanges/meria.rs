@@ -10,14 +10,13 @@ use rust_decimal::Decimal;
 use serde_json::{Map, Value};
 
 use super::model::{ExchangeCredentials, ExchangePosition, ExchangeType, Product};
-use super::port::{
-    ExchangePort, checked_quantity_sum, describe, is_blank, is_json, json_decimal, scalar_text,
-};
+use super::port::{ExchangePort, checked_quantity_sum, describe, is_blank, is_json, scalar_text};
 use crate::AppState;
 use crate::error::AppError;
 use crate::http::body::{ReadBodyError, read_capped_bytes};
 use crate::ledger::sync_error::{JobError, JobResult, SyncError, SyncErrorKind};
 use crate::ledger::sync_values::java_is_blank;
+use crate::read_decimal;
 
 const TIMEOUT: Duration = Duration::from_secs(10);
 const API_KEY_HEADER: &str = "API-KEY";
@@ -274,14 +273,14 @@ fn parse_entry(entry: &Map<String, Value>, shape: Shape) -> Option<Entry> {
     match shape {
         Shape::Wallet => Some(Entry {
             currency_code,
-            quantity: json_decimal(entry.get("balance")).ok()?,
+            quantity: read_decimal::from_optional_json(entry.get("balance")).ok()?,
             reward: None,
         }),
         Shape::Contract => {
-            let quantity = json_decimal(entry.get("amount")).ok()?;
-            let reward = json_decimal(entry.get("reward")).ok()?;
+            let quantity = read_decimal::from_optional_json(entry.get("amount")).ok()?;
+            let reward = read_decimal::from_optional_json(entry.get("reward")).ok()?;
             // Bound but unused: whether it sits inside amount could not be established.
-            json_decimal(entry.get("lockedReward")).ok()?;
+            read_decimal::from_optional_json(entry.get("lockedReward")).ok()?;
             Some(Entry {
                 currency_code,
                 quantity,

@@ -14,6 +14,7 @@ use super::openfigi::is_isin;
 use super::yahoo::{QUERY_VALUE, safe, transport_message};
 use crate::http::body::{MAX_RESPONSE_BYTES, read_capped_text};
 use crate::ledger::decimal::{HALF_UP, set_scale};
+use crate::read_decimal;
 
 const SOURCE: &str = "justETF";
 const TIMEOUT: Duration = Duration::from_secs(15);
@@ -333,7 +334,7 @@ fn value(html: &str, test_id: &str) -> Option<String> {
 
 fn parse_percent(raw: &str) -> Option<Decimal> {
     let cap = NUMBER.captures(raw)?;
-    let num: Decimal = cap[1].replace(',', ".").parse().ok()?;
+    let num = read_decimal::from_text(&cap[1].replace(',', "."))?;
     Some(set_scale(num, 2, HALF_UP))
 }
 

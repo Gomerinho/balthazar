@@ -1,14 +1,13 @@
 //! WiseJson: the profile list and balance list responses.
 
-use std::str::FromStr;
-
 use rust_decimal::Decimal;
 use rust_decimal::prelude::ToPrimitive;
-use serde_json::{Map, Number, Value};
+use serde_json::{Map, Value};
 
 use super::WiseJar;
 use crate::ledger::sync_error::{SyncError, SyncErrorKind};
 use crate::ledger::sync_values::{java_is_blank, java_trim};
+use crate::read_decimal;
 
 const UNREADABLE: &str = "Wise returned a response Picsou could not read.";
 
@@ -65,17 +64,7 @@ fn array(json: &str) -> Result<Vec<Value>, SyncError> {
 }
 
 fn amount(money: Option<&Value>) -> Option<Decimal> {
-    match money?.as_object()?.get("value")? {
-        Value::Number(n) => decimal(n),
-        _ => None,
-    }
-}
-
-fn decimal(n: &Number) -> Option<Decimal> {
-    let text = n.to_string();
-    Decimal::from_str(&text)
-        .or_else(|_| Decimal::from_scientific(&text))
-        .ok()
+    read_decimal::from_json_number(money?.as_object()?.get("value")?)
 }
 
 /// JsonNode.canConvertToLong then asLong: an integral number in range, or a fractional one in
@@ -84,7 +73,8 @@ fn as_long(value: &Value) -> Option<i64> {
     let Value::Number(n) = value else {
         return None;
     };
-    n.as_i64().or_else(|| decimal(n)?.trunc().to_i64())
+    n.as_i64()
+        .or_else(|| read_decimal::from_json_number(value)?.trunc().to_i64())
 }
 
 fn text(node: &Map<String, Value>, field: &str) -> Option<String> {

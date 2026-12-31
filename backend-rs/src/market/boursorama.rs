@@ -9,7 +9,6 @@
 //!    holdings table (skipping synthetic swap lines), and `Date du portefeuille : DD/MM/YYYY`.
 
 use std::collections::HashMap;
-use std::str::FromStr;
 use std::sync::LazyLock;
 use std::time::Duration;
 
@@ -25,6 +24,7 @@ use super::openfigi::is_isin;
 use super::yahoo::{QUERY_VALUE, safe, transport_message};
 use crate::http::body::{MAX_RESPONSE_BYTES, read_capped_text};
 use crate::ledger::decimal::{HALF_UP, set_scale};
+use crate::read_decimal;
 
 const HOST: &str = "https://www.boursorama.com";
 const SOURCE: &str = "Boursorama";
@@ -303,7 +303,7 @@ fn parse_slices(
         if trimmed.is_empty() {
             continue;
         }
-        let Some(val) = node.get("value").and_then(json_number_to_decimal) else {
+        let Some(val) = node.get("value").and_then(read_decimal::from_json_number) else {
             continue;
         };
         let pct = set_scale(val, 2, HALF_UP);
@@ -394,13 +394,6 @@ fn add_weighted_slice(out: &mut Vec<WeightedSlice>, label: String, pct: Decimal)
     }
 }
 
-fn json_number_to_decimal(v: &Value) -> Option<Decimal> {
-    let Value::Number(n) = v else {
-        return None;
-    };
-    Decimal::from_str(&n.to_string()).ok()
-}
-
 fn parse_holdings(html: &str) -> Vec<WeightedSlice> {
     let mut out = Vec::new();
     for cap in HOLDING_ROW_RE.captures_iter(html) {
@@ -411,7 +404,7 @@ fn parse_holdings(html: &str) -> Vec<WeightedSlice> {
         if name.is_empty() || is_swap_line(&name) {
             continue;
         }
-        if let Ok(weight) = Decimal::from_str(&cap[2].replace(',', ".")) {
+        if let Some(weight) = read_decimal::from_text(&cap[2].replace(',', ".")) {
             out.push(WeightedSlice {
                 label: name,
                 percent: set_scale(weight, 2, HALF_UP),

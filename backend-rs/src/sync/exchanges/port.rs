@@ -126,18 +126,6 @@ pub fn adapter(state: &AppState, exchange: ExchangeType) -> Box<dyn ExchangePort
     }
 }
 
-/// new BigDecimal(text): plain or scientific notation, None when it is not a number.
-pub(super) fn parse_big_decimal(text: &str) -> Option<Decimal> {
-    if text.is_empty() || text.chars().any(char::is_whitespace) {
-        return None;
-    }
-    if text.contains(['e', 'E']) {
-        Decimal::from_scientific(text).ok()
-    } else {
-        text.parse().ok()
-    }
-}
-
 /// Jackson's String coercion of a scalar: a string as is, a number or boolean as its text.
 /// Ok(None) for null; Err for an array or an object.
 pub(super) fn scalar_text(value: &Value) -> Result<Option<String>, ()> {
@@ -147,17 +135,6 @@ pub(super) fn scalar_text(value: &Value) -> Result<Option<String>, ()> {
         Value::Number(n) => Ok(Some(n.to_string())),
         Value::Bool(b) => Ok(Some(b.to_string())),
         Value::Array(_) | Value::Object(_) => Err(()),
-    }
-}
-
-/// Jackson's BigDecimal reading: a number, or a numeric string; null and "" are null.
-pub(super) fn json_decimal(value: Option<&Value>) -> Result<Option<Decimal>, ()> {
-    match value {
-        None | Some(Value::Null) => Ok(None),
-        Some(Value::Number(n)) => parse_big_decimal(&n.to_string()).map(Some).ok_or(()),
-        Some(Value::String(s)) if s.trim().is_empty() => Ok(None),
-        Some(Value::String(s)) => parse_big_decimal(s.trim()).map(Some).ok_or(()),
-        Some(_) => Err(()),
     }
 }
 

@@ -12,9 +12,10 @@ use serde::de::{DeserializeOwned, Error as _};
 use serde::{Deserialize, Deserializer};
 use serde_json::Value;
 
-use super::num::{json_decimal, json_double};
+use super::num::json_double;
 use super::yahoo::{safe, transport_message};
 use crate::http::body::{ReadBodyError, read_capped_bytes};
+use crate::read_decimal;
 
 /// Why a provider gave nothing usable.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -283,13 +284,13 @@ pub fn keyed_rows<T>(
         .collect())
 }
 
-/// A JSON number with the digits it was written with (`json_decimal`).
+/// A JSON number with the digits it was written with.
 #[derive(Debug, Clone, Copy)]
 pub struct Exact(pub Decimal);
 
 impl<'de> Deserialize<'de> for Exact {
     fn deserialize<D: Deserializer<'de>>(from: D) -> Result<Self, D::Error> {
-        json_decimal(&Value::deserialize(from)?)
+        read_decimal::from_json_number(&Value::deserialize(from)?)
             .map(Self)
             .ok_or_else(|| D::Error::custom("not a number"))
     }

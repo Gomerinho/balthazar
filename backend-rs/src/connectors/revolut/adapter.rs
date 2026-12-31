@@ -23,6 +23,7 @@ use crate::connectors::sidecar::{CallError, JobError, SidecarHttp, SyncError};
 use crate::error::AppError;
 use crate::ledger::model::{AccountType, CategoryKind};
 use crate::ledger::sidecar::SidecarTransaction;
+use crate::read_decimal;
 
 const SERVICE: &str = "revolut-auth";
 /// Comfortably above the sidecar's own five-minute approval wait.
@@ -344,9 +345,8 @@ fn text<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<String>, D:
 /// drops trailing zeros but keeps one fraction digit).
 fn figure<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Decimal, D::Error> {
     let text = Number::deserialize(deserializer)?.to_string();
-    let value = Decimal::from_str(&text)
-        .or_else(|_| Decimal::from_scientific(&text))
-        .map_err(|_| D::Error::custom("an amount is out of range"))?;
+    let value = read_decimal::from_text(&text)
+        .ok_or_else(|| D::Error::custom("an amount is out of range"))?;
     if !text.contains(['.', 'e', 'E']) {
         return Ok(value);
     }

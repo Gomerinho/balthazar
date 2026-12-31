@@ -5,7 +5,7 @@
 //! `rust_decimal::Decimal` functions (`dec_add`, `dec_sub`, `dec_mul`, `dec_div`, `dec_cmp`,
 //! `dec_abs`, `dec_neg`, and aggregate `dec_sum`).
 
-use std::str::FromStr;
+use crate::read_decimal;
 
 use rusqlite::Connection;
 use rusqlite::functions::{Aggregate, Context, FunctionFlags};
@@ -41,13 +41,7 @@ pub fn to_sqlite_text(value: Decimal) -> String {
 /// Decodes a canonical SQLite `TEXT` decimal string into a `Decimal`, preserving its exact scale.
 /// Also accepts scientific notation (e.g. `0E-8`) if written by an external tool.
 pub fn from_sqlite_text(raw: &str) -> Result<Decimal, DecimalCodecError> {
-    let trimmed = raw.trim();
-    if trimmed.is_empty() {
-        return Err(DecimalCodecError::InvalidDecimal);
-    }
-    Decimal::from_str(trimmed)
-        .or_else(|_| Decimal::from_scientific(trimmed))
-        .map_err(|_| DecimalCodecError::InvalidDecimal)
+    read_decimal::from_text(raw.trim()).ok_or(DecimalCodecError::InvalidDecimal)
 }
 
 /// Decodes a SQLite value reference into an optional `Decimal`.
@@ -423,13 +417,7 @@ pub fn decimal_column_scale(sql: &str, col_name: &str) -> Option<u32> {
 
 /// `raw` rounded HALF_UP to `scale` decimals, trailing zeros included.
 pub fn format_decimal_scale(raw: &str, scale: u32) -> Option<String> {
-    let trimmed = raw.trim();
-    if trimmed.is_empty() {
-        return None;
-    }
-    let parsed = Decimal::from_str(trimmed)
-        .or_else(|_| Decimal::from_scientific(trimmed))
-        .ok()?;
+    let parsed = read_decimal::from_text(raw.trim())?;
     let rounded = parsed.round_dp_with_strategy(scale, RoundingStrategy::MidpointAwayFromZero);
     Some(format!("{rounded:.prec$}", prec = scale as usize))
 }

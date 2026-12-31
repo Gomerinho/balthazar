@@ -1,7 +1,6 @@
 //! CSV reading for the import wizard: the RFC 4180 reader (CsvReader), dialect detection
 //! (CsvDialectDetector) and cell parsing (CsvValueParser), with java.time date patterns.
 
-use std::str::FromStr;
 use std::sync::LazyLock;
 
 use chrono::NaiveDate;
@@ -10,6 +9,7 @@ use rust_decimal::Decimal;
 use serde::{Deserialize, Deserializer, Serialize};
 
 use crate::ledger::sync_values::java_trim;
+use crate::read_decimal;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
@@ -194,55 +194,7 @@ pub fn parse_decimal(
         DecimalStyle::Dot => s.replace(',', ""),
     };
     let s = s.strip_prefix('+').unwrap_or(&s);
-    java_big_decimal(s).map(Some).ok_or(NotANumber)
-}
-
-/// new BigDecimal(s): optional sign, digits with an optional point, optional exponent.
-pub fn java_big_decimal(s: &str) -> Option<Decimal> {
-    let (mantissa, exponent) = match s.split_once(['e', 'E']) {
-        Some((mantissa, exponent)) => (mantissa, Some(exponent)),
-        None => (s, None),
-    };
-    let digits = mantissa.strip_prefix(['+', '-']).unwrap_or(mantissa);
-    let (int, frac) = digits.split_once('.').unwrap_or((digits, ""));
-    if (int.is_empty() && frac.is_empty())
-        || !int.bytes().all(|b| b.is_ascii_digit())
-        || !frac.bytes().all(|b| b.is_ascii_digit())
-    {
-        return None;
-    }
-    let normalized = mantissa.strip_suffix('.').unwrap_or(mantissa);
-    let mut value = if normalized.starts_with('.')
-        || normalized.starts_with("-.")
-        || normalized.starts_with("+.")
-    {
-        Decimal::from_str(&normalized.replacen('.', "0.", 1)).ok()?
-    } else {
-        Decimal::from_str(normalized).ok()?
-    };
-    if let Some(exp) = exponent {
-        let body = exp.strip_prefix(['+', '-']).unwrap_or(exp);
-        if body.is_empty() || !body.bytes().all(|b| b.is_ascii_digit()) {
-            return None;
-        }
-        // BigDecimal keeps its scale in an int and refuses an exponent beyond it.
-        let e = i64::from(exp.parse::<i32>().ok()?);
-        if e >= 0 {
-            // Zero times ten never overflows, so nothing else would end this loop.
-            if !value.is_zero() {
-                for _ in 0..e {
-                    value = value.checked_mul(Decimal::TEN)?;
-                }
-            }
-        } else {
-            let scale = i64::from(value.scale()) - e;
-            if scale > 28 {
-                return None;
-            }
-            value.set_scale(u32::try_from(scale).ok()?).ok()?;
-        }
-    }
-    Some(value)
+    read_decimal::from_text(s).map(Some).ok_or(NotANumber)
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

@@ -2,6 +2,8 @@
 //! a field says otherwise, unknown fields ignored, a number accepted where a string is declared
 //! and a numeric string where a double is.
 
+use crate::read_decimal;
+
 use rust_decimal::Decimal;
 use serde::{Deserialize, Deserializer};
 use serde_json::Value;
@@ -22,23 +24,12 @@ fn lenient_string<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<S
 fn lenient_decimal<'de, D: Deserializer<'de>>(
     deserializer: D,
 ) -> Result<Option<Decimal>, D::Error> {
-    let text = match Option::<Value>::deserialize(deserializer)? {
-        None | Some(Value::Null) => return Ok(None),
-        Some(Value::Number(n)) => n.to_string(),
-        Some(Value::String(s)) => s.trim().to_owned(),
-        Some(_) => return Err(serde::de::Error::custom("expected a number")),
-    };
-    parse_decimal(&text)
-        .map(Some)
-        .ok_or_else(|| serde::de::Error::custom("not a decimal number"))
-}
-
-fn parse_decimal(text: &str) -> Option<Decimal> {
-    if text.contains(['e', 'E']) {
-        Decimal::from_scientific(text).ok()
-    } else {
-        text.parse().ok()
-    }
+    Option::<Value>::deserialize(deserializer)?
+        .map(|value| {
+            read_decimal::from_json(&value)
+                .ok_or_else(|| serde::de::Error::custom("not a decimal number"))
+        })
+        .transpose()
 }
 
 #[derive(Debug, Deserialize)]

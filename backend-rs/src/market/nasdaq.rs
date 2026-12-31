@@ -10,6 +10,7 @@ use serde::{Deserialize, Deserializer};
 
 use super::answer::{self, AnswerError, Row, nullable};
 use super::yahoo::{PATH_SEGMENT, transport_message};
+use crate::read_decimal;
 
 const PROVIDER: &str = "Nasdaq";
 const TIMEOUT: Duration = Duration::from_secs(10);
@@ -125,15 +126,9 @@ fn dollars<'de, D: Deserializer<'de>>(from: D) -> Result<Option<Decimal>, D::Err
         return Ok(None);
     };
     let number = text.replace(['$', ','], "");
-    let number = number.trim();
-    let amount = if number.contains(['e', 'E']) {
-        Decimal::from_scientific(number)
-    } else {
-        number.parse()
-    };
-    amount
+    read_decimal::from_text(number.trim())
         .map(Some)
-        .map_err(|_| D::Error::custom("not an amount"))
+        .ok_or_else(|| D::Error::custom("not an amount"))
 }
 
 /// The rows of an answer. A row without an ex-date or an amount says nothing yet.

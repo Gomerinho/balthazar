@@ -15,12 +15,13 @@ use serde_json::Value;
 use sha2::{Digest, Sha256, Sha512};
 
 use super::model::{ExchangeCredentials, ExchangePosition, ExchangeType, Product};
-use super::port::{ExchangePort, checked_quantity_sum, describe, is_blank, is_json, json_decimal};
+use super::port::{ExchangePort, checked_quantity_sum, describe, is_blank, is_json};
 use crate::AppState;
 use crate::clock::AppClock;
 use crate::error::AppError;
 use crate::http::body::{ReadBodyError, read_capped_bytes};
 use crate::ledger::sync_error::{JobError, JobResult, SyncError, SyncErrorKind};
+use crate::read_decimal;
 
 const TIMEOUT: Duration = Duration::from_secs(10);
 const BALANCE_PATH: &str = "/0/private/Balance";
@@ -250,7 +251,7 @@ impl ExchangePort for Kraken<'_> {
         // DOT.S and DOT.P are both staked DOT: one position per (product, asset).
         let mut totals: BTreeMap<(Product, String), Decimal> = BTreeMap::new();
         for (asset, amount) in &result {
-            let amount = json_decimal(Some(amount)).ok().flatten().ok_or_else(|| {
+            let amount = read_decimal::from_json(amount).ok_or_else(|| {
                 SyncError::uncoded("Kraken returned a balance that is not a number.")
             })?;
             if amount <= Decimal::ZERO || asset.trim().eq_ignore_ascii_case(FEE_CREDITS) {

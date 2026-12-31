@@ -1,8 +1,6 @@
 //! The fifteen EntityExporters, in the order Spring injects them (class name order): each a
 //! JSON section of data.json and one CSV entry, read with the scope of the Java repository call.
 
-use rust_decimal::Decimal;
-
 use super::Exporting;
 use super::json::Cell;
 use crate::db::{DbHandle, DbRow};
@@ -369,7 +367,7 @@ fn decode(row: &DbRow, columns: &[(&str, Kind)]) -> Result<Vec<Cell>, crate::db:
                 // export writes the column's scale (0E-8, 0.00000000) as Java does.
                 Dec => match row.try_get::<Option<String>>(i)? {
                     Some(s) => Some(Cell::Dec(
-                        Decimal::from_str_exact(&s)
+                        crate::db::decimal::from_sqlite_text(&s)
                             .map_err(|e| crate::db::Error::Decode(Box::new(e)))?,
                     )),
                     None => None,

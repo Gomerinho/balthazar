@@ -25,6 +25,7 @@ use super::euro_info::{
     SKIP_PHRASES, Site, TRUST_COOKIE, UpstreamError, find_form_by_button,
 };
 use super::{NativeSidecar, NativeSidecarError};
+use crate::read_decimal;
 
 pub const DEFAULT_BASE_URL: &str = "https://www.creditmutuel-ere.fr";
 pub const LOGIN_PATH: &str = "/fr/identification/authentification.html";
@@ -487,9 +488,8 @@ fn parse_signed_decimal(digits: &str, sign: &str) -> Result<Decimal, SituationFo
         .filter(|c| !c.is_whitespace())
         .map(|c| if c == ',' { '.' } else { c })
         .collect();
-    let value: Decimal = cleaned
-        .parse()
-        .map_err(|_| SituationFormatError::new(FORMAT_CHANGED, "Unreadable number"))?;
+    let value = read_decimal::from_text(&cleaned)
+        .ok_or_else(|| SituationFormatError::new(FORMAT_CHANGED, "Unreadable number"))?;
     Ok(if sign == "-" { -value } else { value })
 }
 
@@ -693,9 +693,8 @@ pub fn parse_units(raw: &str) -> Result<Decimal, SituationFormatError> {
         .filter(|c| !c.is_whitespace())
         .map(|c| if c == ',' { '.' } else { c })
         .collect();
-    digits
-        .parse::<Decimal>()
-        .map_err(|_| SituationFormatError::new(FORMAT_CHANGED, "Unreadable number of units"))
+    read_decimal::from_text(&digits)
+        .ok_or_else(|| SituationFormatError::new(FORMAT_CHANGED, "Unreadable number of units"))
 }
 
 pub fn my_savings_tab(page: &str) -> Option<String> {
