@@ -13,9 +13,9 @@ use axum::extract::State;
 use axum::http::StatusCode;
 use rust_decimal::Decimal;
 use serde::{Deserialize, Deserializer};
-use serde_json::Value;
 
 use crate::AppState;
+use crate::accounts::dto::AccountResponse;
 use crate::auth::Auth;
 use crate::error::{AppError, AppResult, Problem};
 use crate::http::client_ip::ClientIp;
@@ -110,11 +110,11 @@ impl Validate for ConnectRequest {
 
 /// Jackson coerces a JSON number or boolean to a String field; an array or object is unreadable.
 fn jackson_string<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<String>, D::Error> {
-    match Value::deserialize(deserializer)? {
-        Value::Null => Ok(None),
-        Value::String(s) => Ok(Some(s)),
-        Value::Number(n) => Ok(Some(n.to_string())),
-        Value::Bool(b) => Ok(Some(b.to_string())),
+    match serde_json::Value::deserialize(deserializer)? {
+        serde_json::Value::Null => Ok(None),
+        serde_json::Value::String(s) => Ok(Some(s)),
+        serde_json::Value::Number(n) => Ok(Some(n.to_string())),
+        serde_json::Value::Bool(b) => Ok(Some(b.to_string())),
         _ => Err(serde::de::Error::custom("not a string")),
     }
 }
@@ -126,7 +126,7 @@ async fn connect(
     auth: Auth,
     ip: ClientIp,
     Json(request): Json<ConnectRequest>,
-) -> AppResult<axum::Json<Vec<Value>>> {
+) -> AppResult<axum::Json<Vec<AccountResponse>>> {
     check_rate_limit(&state, &ip)?;
     let token = request.token.unwrap_or_default();
     Ok(axum::Json(
@@ -149,7 +149,7 @@ async fn sync(
     State(state): State<AppState>,
     auth: Auth,
     ip: ClientIp,
-) -> AppResult<axum::Json<Vec<Value>>> {
+) -> AppResult<axum::Json<Vec<AccountResponse>>> {
     check_rate_limit(&state, &ip)?;
     Ok(axum::Json(service::sync(&state, auth.member_id).await?))
 }

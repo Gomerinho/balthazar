@@ -15,6 +15,7 @@ use super::adapter::{Fund, Position, Snapshot};
 use super::codes;
 use super::error::{Failure, LouveResult};
 use crate::ledger::decimal::{HALF_UP, divide, set_scale};
+use crate::ledger::model::DistributionFrequency;
 use crate::ledger::sidecar::SidecarErrorCode;
 use crate::wealth::scpi::reconciler::{SyncedFund, UnsupportedFund};
 
@@ -27,21 +28,6 @@ const FULL_OWNERSHIP: &str = "pleine propriete";
 
 static MARKS: LazyLock<Regex> = LazyLock::new(|| Regex::new("\\p{M}+").expect("valid regex"));
 static NON_LETTERS: LazyLock<Regex> = LazyLock::new(|| Regex::new("[^a-z]+").expect("valid regex"));
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum DistributionFrequency {
-    Monthly,
-    Quarterly,
-}
-
-impl DistributionFrequency {
-    fn as_str(self) -> &'static str {
-        match self {
-            Self::Monthly => "MONTHLY",
-            Self::Quarterly => "QUARTERLY",
-        }
-    }
-}
 
 #[derive(Debug)]
 pub struct Mapped {
@@ -192,7 +178,7 @@ fn synced_fund(position: &Position, fund: Option<&Fund>) -> SyncedFund {
         management_company: fund.and_then(|f| f.management_company.clone()),
         isin: fund.and_then(|f| codes::isin_or_none(f.isin_code.as_deref())),
         annual_distribution_per_share: annual,
-        distribution_frequency: annual.and(frequency).map(|f| f.as_str().to_owned()),
+        distribution_frequency: annual.and(frequency),
     }
 }
 

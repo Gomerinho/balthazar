@@ -132,7 +132,9 @@ export function PropertyDetailSection({ account }: PropertyDetailSectionProps) {
             <FactRow
               id="category"
               label={t('property.form.category')}
-              value={t(`property.category.${metadata.category}`)}
+              value={t(`property.category.${metadata.category}`, {
+                defaultValue: metadata.category,
+              })}
             />
           )}
           {metadata.surfaceArea != null && (

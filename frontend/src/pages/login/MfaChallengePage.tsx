@@ -52,8 +52,7 @@ export function MfaChallengePage() {
       else void navigate(redirect, { replace: true })
     } catch (err: unknown) {
       const status = getErrorStatus(err)
-      const ax = err as { response?: unknown; message?: string }
-      if (!ax.response) {
+      if (status === undefined) {
         setError(t('auth.networkError'))
       } else if (status === 401) {
         // Most likely the mfa_challenge cookie expired (default 5 minutes)

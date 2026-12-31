@@ -6,6 +6,8 @@ pub mod labels;
 mod sheet;
 mod workbook;
 
+use std::collections::BTreeMap;
+
 use axum::extract::State;
 use axum::response::{IntoResponse, Response};
 use http::{HeaderValue, StatusCode, header};
@@ -34,7 +36,8 @@ pub struct ExportRequest {
     ///
     /// The server carries no message bundle, so the localized wording travels with the request;
     /// anything omitted falls back to that key's English default.
-    labels: Option<serde_json::Map<String, serde_json::Value>>,
+    #[serde(default, deserialize_with = "crate::http::json::texts")]
+    labels: Option<BTreeMap<String, Option<String>>>,
 }
 
 impl Validate for ExportRequest {

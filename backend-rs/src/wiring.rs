@@ -7,9 +7,9 @@ use tracing::Instrument;
 use crate::db::DbHandle;
 use async_trait::async_trait;
 use rust_decimal::Decimal;
-use serde_json::Value;
 
 use crate::accounts::analysis::etf_sources;
+use crate::accounts::goals::GoalProgressResponse;
 use crate::accounts::seams::{
     BankLogos as AccountBankLogos, ConnectionKind, ConnectionRef, ConnectionRemoval,
     DashboardGoals, RemovalLock, RemovedConnection,
@@ -98,12 +98,12 @@ struct WealthDashboardGoals;
 
 #[async_trait]
 impl DashboardGoals for WealthDashboardGoals {
-    async fn summaries(&self, state: &AppState, member_id: i64) -> AppResult<Vec<Value>> {
-        let goals = crate::wealth::goals::dashboard_summaries(state, member_id).await?;
-        goals
-            .into_iter()
-            .map(|g| serde_json::to_value(g).map_err(AppError::internal))
-            .collect()
+    async fn summaries(
+        &self,
+        state: &AppState,
+        member_id: i64,
+    ) -> AppResult<Vec<GoalProgressResponse>> {
+        crate::wealth::goals::dashboard_summaries(state, member_id).await
     }
 
     async fn summaries_preloaded(
@@ -114,8 +114,8 @@ impl DashboardGoals for WealthDashboardGoals {
         visible_shares: &std::collections::HashMap<i64, Decimal>,
         visible_batch: &crate::ledger::valuation::ValuationBatch,
         visible_ids: &std::collections::HashSet<i64>,
-    ) -> AppResult<Vec<Value>> {
-        let goals = crate::wealth::goals::dashboard_summaries_preloaded(
+    ) -> AppResult<Vec<GoalProgressResponse>> {
+        crate::wealth::goals::dashboard_summaries_preloaded(
             state,
             conn,
             member_id,
@@ -123,11 +123,7 @@ impl DashboardGoals for WealthDashboardGoals {
             visible_batch,
             visible_ids,
         )
-        .await?;
-        goals
-            .into_iter()
-            .map(|g| serde_json::to_value(g).map_err(AppError::internal))
-            .collect()
+        .await
     }
 }
 

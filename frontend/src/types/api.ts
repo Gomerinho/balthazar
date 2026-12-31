@@ -6,7 +6,7 @@ export type PriceRefreshStatus = Gen.PriceRefreshStatus
 
 export type AccountType = Gen.AccountType
 
-export type PropertyKind = 'HOUSE' | 'APARTMENT' | 'BUILDING' | 'LAND' | 'PARKING' | 'COMMERCIAL'
+export type PropertyKind = Gen.PropertyKind
 
 export type PropertyCategory = Gen.PropertyCategory
 
@@ -14,10 +14,7 @@ export type ValuationMode = Gen.ValuationMode
 
 export type ValuationConfidence = Gen.ValuationConfidence
 
-export type RealEstateMetadata = Refine<
-  Gen.RealEstateMetadataResponse,
-  { propertyKind?: PropertyKind; category?: PropertyCategory }
->
+export type RealEstateMetadata = Gen.RealEstateMetadataResponse
 
 export type PropertyValuation = Gen.PropertyValuationResponse
 
@@ -25,77 +22,27 @@ export type Ownership = Gen.OwnershipResponse
 
 export type OwnershipRequest = Needs<Gen.OwnershipRequest, 'shares'>
 
-export type DividendPolicy = 'CASH' | 'REINVEST'
-type ScpiValuationStatus = 'OK' | 'PRICE_INCOMPLETE'
+export type DividendPolicy = Gen.DividendPolicy
 
 /** How often a declared annual SCPI distribution is paid. Null means no forecast. */
-export type DistributionFrequency = 'MONTHLY' | 'QUARTERLY'
+export type DistributionFrequency = Gen.DistributionFrequency
 
 export type UpcomingDividend = Gen.UpcomingDividendResponse
 
-export type ScpiPosition = Refine<
-  Gen.ScpiPositionResponse,
-  {
-    dividendPolicy: DividendPolicy
-    valuationStatus: ScpiValuationStatus
-    distributionFrequency?: DistributionFrequency
-  }
->
+export type ScpiPosition = Gen.ScpiPositionResponse
 
 /** What the latest CORUM, Sofidy or Louve Invest sync did with one fund (GH issue #232). */
-export type ScpiFundOutcome =
-  | 'CREATED'
-  | 'LINKED'
-  | 'UPDATED'
-  | 'PRICE_INCOMPLETE'
-  | 'AMBIGUOUS'
-  | 'IGNORED'
-  | 'MISSING_AT_PROVIDER'
-  /** Louve Invest: a nue-propriété or usufruct line, not valued as full ownership. */
-  | 'UNSUPPORTED_OWNERSHIP'
+export type ScpiFundOutcome = Gen.Outcome
 
-export type ScpiProvider = 'CORUM' | 'SOFIDY' | 'LOUVE'
+export type ScpiProvider = Gen.Provider
 
-export type ScpiFund = Refine<
-  Gen.ScpiFundResponse,
-  { provider: ScpiProvider; lastOutcome?: ScpiFundOutcome }
->
+export type ScpiFund = Gen.ScpiFundResponse
 
-export interface ScpiPositionRequest {
-  isin?: string | null
-  managementCompany?: string | null
-  /** Links this account to one fund of a CORUM contract, so a sync can fill it. */
-  corumFundCode?: string | null
-  /** Links this account to one fund of a Sofidy portfolio, so a sync can fill it. */
-  sofidyFundCode?: string | null
-  /** Links this account to one Louve Invest fund (its `scpiUrlId`), so a sync can fill it. */
-  louveFundCode?: string | null
-  shareCount: number
-  subscriptionPriceEur?: number | null
-  withdrawalPriceEur?: number | null
-  dividendPolicy?: DividendPolicy
-  jouissanceDate?: string | null
-  /**
-   * Omitted leaves the stored value, the same rule as a fund code.
-   * Null clears it: a number has no blank string, and the form sends null for none.
-   * Must be >= 0 when set.
-   */
-  annualDistributionPerShareEur?: number | null
-  /** Omitted leaves the stored frequency. Null clears it, same rule as the amount. */
-  distributionFrequency?: DistributionFrequency | null
-}
+export type ScpiPositionRequest = Needs<Gen.ScpiPositionRequest, 'shareCount'>
 
-type ScpiPaperLine = Refine<Gen.PaperLine, { valuationStatus?: ScpiValuationStatus }>
+export type RealEstatePropertyLine = Gen.PropertyLine
 
-export type RealEstatePropertyLine = Refine<
-  Gen.PropertyLine,
-  { valuationMode: ValuationMode; lastConfidence?: ValuationConfidence }
->
-
-export type RealEstateSummary = Refine<
-  Gen.RealEstateSummaryResponse,
-  { properties: RealEstatePropertyLine[]; paper: ScpiPaperLine[] }
->
+export type RealEstateSummary = Gen.RealEstateSummaryResponse
 
 export type GeocodeSuggestion = Gen.GeocodeSuggestion
 
@@ -103,10 +50,7 @@ export type DebtInfo = Gen.DebtResponse
 
 export type DeletedAccount = Gen.DeletedAccountResponse
 
-export type Account = Refine<
-  Gen.AccountsAccountResponse,
-  { realEstate?: RealEstateMetadata; savingsConfig?: SavingsConfig; scpi?: ScpiPosition }
->
+export type Account = Gen.AccountsAccountResponse
 
 export type AccountRequest = Needs<Gen.AccountRequest, 'name' | 'type' | 'currency' | 'isManual'>
 
@@ -119,10 +63,7 @@ export type DebtRequest = Needs<Gen.DebtRequest, 'borrowedAmount'>
 export type SavingsProduct = Gen.SavingsProduct
 export type RateBasis = Gen.RateBasis
 
-export type SavingsConfig = Refine<
-  Gen.SavingsConfigDto,
-  { product: SavingsProduct; rateBasis: RateBasis }
->
+export type SavingsConfig = Gen.SavingsConfigDto
 
 export type SavingsConfigRequest = Needs<
   Gen.SavingsConfigRequest,
@@ -179,7 +120,7 @@ export type BalanceSnapshot = Gen.SnapshotResponse
 
 export type GoalType = Gen.GoalType
 
-export type GoalProgress = Refine<Gen.GoalProgressResponse, { accounts: Account[] }>
+export type GoalProgress = Gen.GoalProgressResponse
 
 export type GoalRequest = Needs<
   Gen.GoalRequest,
@@ -191,14 +132,11 @@ export type GoalRequest = Needs<
 
 export type ProjectionPoint = Gen.Point
 
-export type ProjectionScenario = Refine<
-  Gen.Scenario,
-  { key: 'PESSIMISTIC' | 'CAUTIOUS' | 'REFERENCE' | 'OPTIMISTIC' }
->
+export type ProjectionScenario = Gen.Scenario
 
 export type AllocationPoint = Gen.AllocationPoint
 
-export type Projection = Refine<Gen.ProjectionResponse, { scenarios: ProjectionScenario[] }>
+export type Projection = Gen.ProjectionResponse
 
 export type GoalMonthEntry = Gen.GoalMonthEntryResponse
 
@@ -206,102 +144,37 @@ export type DashboardLiability = Gen.LiabilityEntry
 
 export type DashboardDistributionItem = Gen.DistributionItem
 
-export type DashboardData = Refine<Gen.DashboardResponse, { goalSummaries: GoalProgress[] }>
+export type DashboardData = Gen.DashboardResponse
 
 export type Institution = Gen.InstitutionData
 
 export type HoldingResponse = Gen.HoldingResponse
 
 // --- Security insight (asset type + ETF composition) ---
-type AssetType = 'ETF' | 'STOCK' | 'CRYPTO' | 'UNKNOWN'
-
 export type WeightedSlice = Gen.WeightedSlice
 
-export type SecurityInsight = Refine<Gen.SecurityInsightResponse, { assetType: AssetType }>
+export type SecurityInsight = Gen.SecurityInsightResponse
 
-/**
- * Crypto exchanges, in the order the pickers show them.
- *
- * Mirrors the backend `com.picsou.model.ExchangeType` enum *and* its `CryptoExchangePort` beans —
- * there is no codegen between them, so adding an exchange means editing both sides in the same
- * change. The credential flags and region codes mirror the adapter's requirements.
- * `CryptoExchangeSyncService` returns 400 for missing or unexpected credentials.
- */
-export const SUPPORTED_EXCHANGES = [
-  {
-    type: 'BINANCE',
-    requiresApiSecret: true,
-    requiresApiPassphrase: false,
-    regions: [] as readonly string[],
-  },
-  {
-    type: 'KRAKEN',
-    requiresApiSecret: true,
-    requiresApiPassphrase: false,
-    regions: [] as readonly string[],
-  },
-  {
-    type: 'MERIA',
-    requiresApiSecret: false,
-    requiresApiPassphrase: false,
-    regions: [] as readonly string[],
-  },
-  {
-    type: 'OKX',
-    requiresApiSecret: true,
-    requiresApiPassphrase: true,
-    regions: ['GLOBAL', 'EEA', 'US'] as readonly string[],
-  },
-] as const
-
-export type ExchangeType = (typeof SUPPORTED_EXCHANGES)[number]['type']
+export type ExchangeType = Gen.ExchangeType
 
 export type AddCryptoExchangeRequest = Needs<Gen.AddExchangeRequest, 'type' | 'apiKey'>
 
-/** Whether the exchange needs an API secret on top of its API key. */
-export function exchangeRequiresApiSecret(type: ExchangeType): boolean {
-  return SUPPORTED_EXCHANGES.find((exchange) => exchange.type === type)?.requiresApiSecret ?? true
-}
+export type ChainType = Gen.Chain
 
-/** Whether the exchange needs an API passphrase. */
-export function exchangeRequiresApiPassphrase(type: ExchangeType): boolean {
-  return (
-    SUPPORTED_EXCHANGES.find((exchange) => exchange.type === type)?.requiresApiPassphrase ?? false
-  )
-}
-/**
- * On-chain wallet chains, in the order the pickers show them.
- *
- * Mirrors the backend `com.picsou.model.Chain` enum — there is no codegen between the two, so
- * adding a chain means editing both in the same change. The backend side fails fast if you
- * forget the adapter (`WalletSyncService.verifyAdapterCoverage`); on this side a missing entry
- * shows up as a chain that never appears in the picker.
- */
-export const SUPPORTED_CHAINS = ['BITCOIN', 'EVM', 'SOLANA'] as const
-
-export type ChainType = (typeof SUPPORTED_CHAINS)[number]
 export type FinaryMappingAction = Gen.FinaryMappingAction
 
-export type ExchangePositionResponse = Refine<
-  Gen.ExchangePositionResponse,
-  { product: 'SPOT' | 'STAKING' | 'LENDING' }
->
+/** `product` is as stored: the column takes any text, so a screen must show one it does not know. */
+export type ExchangePositionResponse = Gen.ExchangePositionResponse
 
-export type ExchangeStatus = Refine<Gen.ExchangeStatusResponse, { exchangeType: ExchangeType }>
+/** `exchangeType` is as stored: `exchangeName` reads it, a later version's exchange included. */
+export type ExchangeStatus = Gen.ExchangeStatusResponse
 
 export type WalletStatus = Gen.WalletStatusResponse
 
 /** Same shape as every sidecar-backed session: a deactivated session reports `SESSION_EXPIRED`. */
 export type TrSessionStatus = Gen.TradeRepublicSessionStatusResponse
 
-/**
- * `confirmInApp`: the member confirms the login in the Trade Republic app and `auth/complete`
- * stays open until they do. `otp`: Trade Republic texted a 4-digit code the member types.
- * `authenticator`: the member types the 6-digit code of their authenticator (TOTP) app.
- */
-type TrAuthFlow = 'confirmInApp' | 'otp' | 'authenticator'
-
-export type TrAuthInitResponse = Refine<Gen.TradeRepublicAuthInitResponse, { flow?: TrAuthFlow }>
+export type TrAuthInitResponse = Gen.TradeRepublicAuthInitResponse
 
 export type AccountDeletionImpact = Gen.DeletionImpact
 
@@ -311,6 +184,7 @@ export type SimplefinConnectionStatus = Gen.SimplefinConnectionStatus
 
 export type WiseConnectionStatus = Gen.WiseConnectionStatus
 
+/** `status`: no Rust enum, a text column whose CHECK holds these. */
 export type YomoniConnectionStatus = Refine<
   Gen.YomoniConnectionStatusResponse,
   { status: 'CONNECTED' | 'ERROR' | 'REAUTH_REQUIRED' | null }
@@ -326,7 +200,10 @@ export type SidecarSessionStatus = Omit<Gen.WebSessionStatusResponse, 'expiresAt
   credentialsRemembered?: boolean
 }
 
-/** `auth/initiate` answer of a sidecar provider; `MfaType` narrows the second factors it can ask for. */
+/**
+ * `auth/initiate` answer of a sidecar provider; `MfaType` narrows the second factors it can ask for.
+ * No Rust enum: the name comes from the bank's sidecar, and Rust passes it on.
+ */
 export type SidecarAuthInitResponse<MfaType extends string = string> = Refine<
   Gen.WebAuthInitResponse,
   { mfaType?: MfaType }
@@ -334,6 +211,7 @@ export type SidecarAuthInitResponse<MfaType extends string = string> = Refine<
 
 export type RevolutSessionStatus = Gen.RevolutStatusResponse
 
+/** `status`, here and below: no Rust enum, the Revolut bridge names it. */
 export type RevolutWebviewStartResponse = Refine<
   Gen.WebviewStartResponse,
   { status: 'WAITING_LOGIN' }
@@ -358,6 +236,7 @@ export type CaisseEpargneSessionStatus = Gen.BpceStatusResponse
 
 export type CaisseEpargneAuthInitResponse = Gen.BpceInitiateResponse
 
+/** `status`: no Rust enum, the one text this route answers. */
 export type CaisseEpargneAuthKeypadResponse = Refine<
   Gen.WebKeypadResponse,
   { status: 'SECURPASS_PENDING' }
@@ -371,19 +250,6 @@ export type CaisseEpargneDeleteResponse = Gen.KeypadDeleteResponse
  * Banque Populaire runs on the same BPCE platform as Caisse d'Epargne: same login,
  * keypad, Sécur'Pass, payloads and error codes. Only the login adds the regional bank.
  */
-export type BanquePopulaireRegion =
-  | 'ALSACE_LORRAINE_CHAMPAGNE'
-  | 'AQUITAINE_CENTRE_ATLANTIQUE'
-  | 'AUVERGNE_RHONE_ALPES'
-  | 'BOURGOGNE_FRANCHE_COMTE'
-  | 'BRED'
-  | 'GRAND_OUEST'
-  | 'MEDITERRANEE'
-  | 'NORD'
-  | 'OCCITANE'
-  | 'RIVES_DE_PARIS'
-  | 'SUD'
-  | 'VAL_DE_FRANCE'
 export type BanquePopulaireSessionStatus = CaisseEpargneSessionStatus
 /** The BPCE platform's login and status payloads, shared by Caisse d'Epargne and Banque Populaire. */
 export type BpceAuthInitResponse = CaisseEpargneAuthInitResponse
@@ -399,12 +265,14 @@ export type LbpSessionStatus = Gen.LbpSessionStatusResponse
 
 export type LbpAuthInitResponse = Gen.LbpInitiateResponse
 
+/** `status`: no Rust enum, the one text this route answers. */
 export type LbpAuthKeypadResponse = Refine<Gen.LbpKeypadResponse, { status: 'APPROVAL_PENDING' }>
 
 export type LbpAuthCompleteResponse = LbpSessionStatus
 
 export type LbpDeleteResponse = Gen.WebDeleteResponse
 
+/** No Rust enum: a text column whose CHECK holds these. */
 type DegiroSessionStatusValue = 'ACTIVE' | 'REAUTH_REQUIRED' | 'FAILED'
 
 export type DegiroSessionStatus = Refine<
@@ -447,7 +315,10 @@ export type CicSessionStatus = Gen.CicStatusResponse
 /** `mfaType` is `APP_PUSH` for a mobile confirmation, `SMS` for a code to type. */
 export type CicAuthInitResponse = SidecarAuthInitResponse<'APP_PUSH' | 'SMS'>
 
-/** The site a login of the CIC connector is for: both banks run the same platform. */
+/**
+ * The site a login of the CIC connector is for: both banks run the same platform. By hand: Rust reads
+ * it as text, to refuse another name with its own message.
+ */
 export type CicBank = 'CIC' | 'CREDIT_MUTUEL'
 
 /** `mfaType` is `APP_PUSH` when the user must approve in the Mon Épargne app, `SMS` otherwise. */
@@ -462,6 +333,7 @@ export type SofidySessionStatus = Gen.WebSessionStatusResponse
  */
 export type SofidyAuthInitResponse = SidecarAuthInitResponse<'EMAIL'>
 
+/** `status`: no Rust enum, a text column whose CHECK holds these. */
 export type LouveConnectionStatus = Refine<
   Gen.LouveConnectionStatusResponse,
   { status?: 'PENDING' | 'CONNECTED' | 'ERROR' | 'REAUTH_REQUIRED' }
@@ -546,12 +418,9 @@ export type BudgetSettingsRequest = Needs<
 
 export type AiJobStatus = Gen.AiJobStatus
 
-export type DiscoveredRevolutAccount = Refine<
-  Gen.DiscoveredRevolutAccount,
-  { type: 'CHECKING' | 'SAVINGS' }
->
+export type DiscoveredRevolutAccount = Gen.DiscoveredRevolutAccount
 
-export type SyncProgress = Refine<Gen.SyncProgress, { discovered: DiscoveredRevolutAccount[] }>
+export type SyncProgress = Gen.SyncProgress
 
 export type CashflowResponse = Gen.CashflowResponse
 
@@ -584,7 +453,7 @@ export type AiCallLogPage = Gen.AiCallLogPage
 
 // --- CSV transaction import (two-phase wizard) ---
 
-export type CsvDialectDto = Refine<Gen.DialectDto, { decimal?: 'DOT' | 'COMMA' }>
+export type CsvDialectDto = Gen.DialectDto
 
 export type ColumnMappingDto = Gen.ColumnMapping
 
@@ -594,28 +463,14 @@ export type ColumnMappingDto = Gen.ColumnMapping
  */
 export type TransactionImportMode = Gen.ImportMode
 
-export type TransactionImportPreviewResponse = Refine<
-  Gen.TransferCsvImportPreviewResponse,
-  { dialect: CsvDialectDto }
+export type TransactionImportPreviewResponse = Gen.TransferCsvImportPreviewResponse
+
+export type TransactionImportRequest = Needs<
+  Gen.CsvImportImportRequest,
+  'fileToken' | 'mapping' | 'dialect' | 'hasHeaderRow' | 'feesIncludedInAmount' | 'invertSign'
 >
 
-export type TransactionImportRequest = Refine<
-  Needs<
-    Gen.CsvImportImportRequest,
-    'fileToken' | 'mapping' | 'hasHeaderRow' | 'feesIncludedInAmount' | 'invertSign'
-  >,
-  { dialect: CsvDialectDto; sideValueMap?: Record<string, string> | null }
->
-
-type ImportRowError = Gen.RowError
-
-export interface TransactionImportResultResponse {
-  imported: number
-  skipped: number
-  errors: ImportRowError[]
-  /** Lines the account already held, left out: not errors, not in `skipped`. */
-  duplicates: number
-}
+export type TransactionImportResultResponse = Gen.CsvImportImportResult
 
 // --- Crowdfunding loans (La Première Brique) ---
 
@@ -631,17 +486,12 @@ export type RealizedPnlResponse = Gen.RealizedPnlResponse
 
 export type WealthTier = Gen.WealthTier
 
+/** By hand: Rust measures the safety net apart, and never lists it among these. */
 export type WealthTierLine = Refine<Gen.TierLine, { tier: Exclude<Gen.WealthTier, 'SAFETY_NET'> }>
 
-export type WealthAlert = Refine<
-  Gen.Alert,
-  { code: 'SINGLE_ASSET_CONCENTRATION' | 'EMPTY_TIER' | 'CUSHION_OVERFUNDED' }
->
+export type WealthAlert = Gen.Alert
 
-export type WealthPyramid = Refine<
-  Gen.WealthPyramidResponse,
-  { alerts: WealthAlert[]; tiers: WealthTierLine[] }
->
+export type WealthPyramid = Refine<Gen.WealthPyramidResponse, { tiers: WealthTierLine[] }>
 
 export type AllocationTargets = Gen.AllocationTargetsResponse
 
@@ -651,16 +501,9 @@ export type EssentialExpenseEstimate = Gen.EssentialExpenseEstimateResponse
 
 // --- Analysis: sector and geographic diversification ---
 
-/**
- * What a country breakdown is measuring. An ETF's countries are look-through *exposure*; a
- * directly held share contributes its *domicile*. Once both are present the bar mixes two
- * different quantities, and says so.
- */
-type DiversificationBasis = 'EXPOSURE' | 'MIXED'
-
 export type AxisUnclassifiedItem = Gen.AxisUnclassifiedItem
 
-export type DiversificationBreakdown = Refine<Gen.Breakdown, { basis: DiversificationBasis }>
+export type DiversificationBreakdown = Gen.Breakdown
 
 export type DiversificationSlice = Gen.Slice
 
@@ -668,10 +511,7 @@ export type DiversificationSecurity = Gen.SecurityInfo
 
 export type UnclassifiedLine = Gen.UnclassifiedLine
 
-export type Diversification = Refine<
-  Gen.DiversificationResponse,
-  { sectors: DiversificationBreakdown; countries: DiversificationBreakdown }
->
+export type Diversification = Gen.DiversificationResponse
 
 export type HoldingClassificationRequest = Needs<
   Gen.HoldingClassificationRequest,
