@@ -38,7 +38,7 @@ const UNDECIDED_RETRY: chrono::Duration = chrono::Duration::minutes(15);
 /// Wall-clock budget for serial Yahoo probes in one learn_crypto_tickers call.
 const PROBE_BUDGET: std::time::Duration = std::time::Duration::from_secs(5);
 /// ISIN lookups run side by side when a portfolio is priced, at most this many at once.
-const ISIN_LOOKUPS_IN_FLIGHT: usize = 4;
+pub(super) const ISIN_LOOKUPS_IN_FLIGHT: usize = 4;
 /// Longest ticker crypto_asset.ticker and price_snapshot.ticker can hold (VARCHAR(30)).
 const MAX_LEARNABLE_TICKER_LENGTH: usize = 30;
 
