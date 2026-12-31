@@ -1089,8 +1089,6 @@ export interface DiversificationResponse {
   sectors: Breakdown
   countries: Breakdown
   securities: SecurityInfo[]
-  /** Absent until the reference fund's weights have been fetched. */
-  reference?: ReferenceIndex
 }
 
 export type DividendPolicy = 'CASH' | 'REINVEST'
@@ -2650,12 +2648,6 @@ export interface RecurringSeriesResponse {
 
 export type RecurringStatus = 'SUGGESTED' | 'CONFIRMED' | 'IGNORED'
 
-/** The world index the breakdowns are compared with. */
-export interface ReferenceIndex {
-  name: string
-  asOf?: string
-}
-
 export interface RegenerateRequest {
   currentPassword?: string | null
   code?: string | null
@@ -3075,11 +3067,6 @@ export interface SkippedView {
 export interface Slice {
   label: string
   percent: number
-  /**
-   * The slice's weight in the reference index. Absent when the source does not publish it,
-   * which is not a weight of zero: it lists ten countries and ten sectors.
-   */
-  referencePercent?: number
   valueEur: number
   contributors: Contributor[]
   /** The real number of holdings, which exceeds contributors.length once the tail is folded. */

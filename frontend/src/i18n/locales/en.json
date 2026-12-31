@@ -527,17 +527,11 @@
       },
       "incompleteCompositionHint": "Partial published composition: the remainder is unknown",
       "conclusion": {
-        "lean": "{{label}}: {{percent}} of your stocks and ETFs, against {{reference}} of the world market.",
-        "close": "No country or sector is more than {{points}} points above the world market.",
-        "largest": "Your largest weight: {{label}}, {{percent}} of your stocks and ETFs."
+        "heaviest_one": "Your largest weight: {{list}}.",
+        "heaviest_other": "Your largest weights: {{list}}.",
+        "slice": "{{label}} ({{percent}})",
+        "and": " and "
       },
-      "indexLabel": "Comparison index",
-      "indexHelp": "Compared with the {{index}}, which follows large companies in developed and emerging countries. It is a yardstick, not a target.",
-      "indexAsOf": "Weights as of {{date}}.",
-      "fetchIndex": "Look up the index weights",
-      "indexWeight": "Weight in the {{index}}",
-      "tickLegend": "Weight in the {{index}}",
-      "notPublished": "Weight in the {{index}} unknown: the source does not give it.",
       "unclassifiedAmount": "{{amount}} unclassified",
       "breakdownTitle": "Breakdown",
       "viewLabel": "Display",

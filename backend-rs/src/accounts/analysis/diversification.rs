@@ -54,17 +54,6 @@ pub struct DiversificationResponse {
     sectors: Breakdown,
     countries: Breakdown,
     securities: Vec<SecurityInfo>,
-    /// Absent until the reference fund's weights have been fetched.
-    reference: Option<ReferenceIndex>,
-}
-
-/// The world index the breakdowns are compared with.
-#[serde_with::skip_serializing_none]
-#[derive(Debug, Serialize)]
-#[serde(rename_all = "camelCase")]
-struct ReferenceIndex {
-    name: &'static str,
-    as_of: Option<NaiveDate>,
 }
 
 /// A holding a breakdown could not fully place, with what the editor needs to fix it.
@@ -160,10 +149,6 @@ struct Slice {
     label: String,
     #[serde(with = "crate::accounts::jdecimal")]
     percent: Decimal,
-    /// The slice's weight in the reference index. Absent when the source does not publish it,
-    /// which is not a weight of zero: it lists ten countries and ten sectors.
-    #[serde(with = "crate::accounts::jdecimal::option")]
-    reference_percent: Option<Decimal>,
     #[serde(with = "crate::accounts::jdecimal")]
     value_eur: Decimal,
     contributors: Vec<Contributor>,
@@ -501,13 +486,9 @@ pub async fn diversification(
         value_by_ticker
             .iter()
             .map(|(t, _)| t.as_str())
-            .chain(followed.values().map(String::as_str))
-            .chain([profiles::REFERENCE_FUND_ISIN]),
+            .chain(followed.values().map(String::as_str)),
     )
     .await?;
-    let reference = loaded
-        .get(profiles::REFERENCE_FUND_ISIN)
-        .filter(|p| !p.slices.is_empty());
     let mut sector_totals = AxisTotals::default();
     let mut country_totals = AxisTotals::default();
     let mut unclassified: Vec<UnclassifiedLine> = Vec::new();
@@ -713,7 +694,6 @@ pub async fn diversification(
         sector_totals,
         sector_classified,
         total,
-        &reference_weights(reference, "SECTOR"),
         sector_mixed,
         sector_unclassified,
     );
@@ -721,7 +701,6 @@ pub async fn diversification(
         country_totals,
         country_classified,
         total,
-        &reference_weights(reference, "COUNTRY"),
         country_mixed,
         country_unclassified,
     );
@@ -747,24 +726,7 @@ pub async fn diversification(
         sectors,
         countries,
         securities,
-        reference: reference.map(|p| ReferenceIndex {
-            name: profiles::REFERENCE_INDEX_NAME,
-            as_of: p.as_of,
-        }),
     })
-}
-
-/// The reference fund's published weight of each named slice of `kind`.
-fn reference_weights<'a>(
-    reference: Option<&'a profiles::SecurityProfile>,
-    kind: &str,
-) -> HashMap<&'a str, Decimal> {
-    reference
-        .into_iter()
-        .flat_map(|p| &p.slices)
-        .filter(|s| s.kind == kind && s.label != OTHER_SLICE_LABEL)
-        .map(|s| (s.label.as_str(), s.percent))
-        .collect()
 }
 
 /// Places a holding across its published slices:
@@ -879,7 +841,6 @@ fn breakdown(
     totals: AxisTotals,
     classified: Decimal,
     total: Decimal,
-    reference: &HashMap<&str, Decimal>,
     mixed: bool,
     unclassified: Vec<AxisUnclassifiedItem>,
 ) -> Breakdown {
@@ -942,7 +903,6 @@ fn breakdown(
     let mut slices: Vec<Slice> = entries
         .into_iter()
         .map(|(label, (value, tickers))| Slice {
-            reference_percent: reference.get(label.as_str()).copied(),
             label,
             percent: scale2(percent_of(value, classified)),
             value_eur: scale2(value),

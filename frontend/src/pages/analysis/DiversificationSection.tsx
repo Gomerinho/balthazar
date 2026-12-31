@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import {
   ArrowsClockwiseIcon,
   CaretRightIcon,
-  ChartDonutIcon,
+  ChartPieSliceIcon,
   ListIcon,
   SquaresFourIcon,
 } from '@phosphor-icons/react'
@@ -12,17 +12,17 @@ import { Button } from '@astryxdesign/core/Button'
 import { Card } from '@astryxdesign/core/Card'
 import { Icon } from '@astryxdesign/core/Icon'
 import { InfoTip } from '@astryxdesign/core/InfoTip'
-// Aliased: Phosphor's List icon names the list view.
+// Aliased: Phosphor's ListIcon names the list view.
 import { List as RowList, ListItem } from '@astryxdesign/core/List'
 import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
 import { Text } from '@astryxdesign/core/Text'
 import { CardHeader } from '@/components/shared/CardHeader'
 import { FactRow, FactTable } from '@/components/shared/FactTable'
 import { CountryFlag } from '@/components/shared/CountryFlag'
-import { ReferenceTick, SliceRow } from '@/components/shared/SliceRow'
+import { SliceRow } from '@/components/shared/SliceRow'
 import { useMoney } from '@/hooks/use-money'
 import { OTHERS_SLICE_COLOR, sliceColor } from '@/lib/chart-palette'
-import { cn, formatDate, formatDecimal, formatPercent, translateInsightLabel } from '@/lib/utils'
+import { cn, formatDecimal, formatPercent, translateInsightLabel } from '@/lib/utils'
 import { useRefreshSecurityProfiles } from '@/features/analysis/hooks'
 import { HoldingClassificationModal } from './HoldingClassificationModal'
 import { UnclassifiedBreakdownDialog } from './UnclassifiedBreakdownDialog'
@@ -53,12 +53,9 @@ const WHOLE = { maximumFractionDigits: 0 }
 /** Longest list shown before it is cut; the rest are in the unclassified panel. */
 const MAX_UNCLASSIFIED_SHOWN = 8
 
-/** Under this many points above the index, a slice is not worth naming as the tab's conclusion. */
-const CLOSE_TO_INDEX_POINTS = 5
-
-// The donut first: a few shapes say at a glance what leads. The list has every slice and the index.
+// The donut first: a few shapes say at a glance what leads. The list has every slice.
 const VIEWS: { value: BreakdownView; icon: typeof ListIcon; labelKey: string }[] = [
-  { value: 'donut', icon: ChartDonutIcon, labelKey: 'analysis.diversification.views.donut' },
+  { value: 'donut', icon: ChartPieSliceIcon, labelKey: 'analysis.diversification.views.donut' },
   { value: 'bar', icon: ListIcon, labelKey: 'analysis.diversification.views.bar' },
   { value: 'treemap', icon: SquaresFourIcon, labelKey: 'analysis.diversification.views.treemap' },
 ]
@@ -159,33 +156,12 @@ function SliceLine({ children, chevron }: { children: ReactNode; chevron?: React
   )
 }
 
-/** An opened slice against the index; a weight the source does not publish is said to be missing. */
-function ReferenceFact({ slice, indexName }: { slice: DiversificationSlice; indexName: string }) {
-  const { t } = useTranslation()
-  if (slice.referencePercent == null) {
-    return (
-      <Text color="secondary">
-        {t('analysis.diversification.notPublished', { index: indexName })}
-      </Text>
-    )
-  }
-  return (
-    <FactTable>
-      <FactRow
-        label={t('analysis.diversification.indexWeight', { index: indexName })}
-        value={formatPercent(slice.referencePercent)}
-      />
-    </FactTable>
-  )
-}
-
 function BreakdownAxis({
   breakdown,
   axis,
   title,
   securities,
   view,
-  indexName,
   unclassifiedValueEur,
   onOpenUnclassified,
 }: {
@@ -194,8 +170,6 @@ function BreakdownAxis({
   title: string
   securities: DiversificationSecurity[]
   view: BreakdownView
-  /** The index the slices are compared with; absent until its weights are known. */
-  indexName?: string
   unclassifiedValueEur: number
   onOpenUnclassified: () => void
 }) {
@@ -216,7 +190,6 @@ function BreakdownAxis({
     label: translateInsightLabel(t, labelNs, slice.label, language),
     percent: slice.percent,
     color: slice.label === 'other' ? OTHERS_SLICE_COLOR : sliceColor(i),
-    referencePercent: slice.referencePercent,
     index: i,
   }))
   let mergedOtherPercent: number | null = null
@@ -280,14 +253,6 @@ function BreakdownAxis({
         <Text color="secondary">{t('analysis.diversification.noData')}</Text>
       ) : view === 'bar' ? (
         <ul className="flex flex-col">
-          {indexName != null && items.some((i) => i.referencePercent != null) && (
-            <li className="flex items-center gap-2 pb-1">
-              <ReferenceTick className="h-3" />
-              <Text type="supporting" color="secondary">
-                {t('analysis.diversification.tickLegend', { index: indexName })}
-              </Text>
-            </li>
-          )}
           {items.map((item) => {
             const isOpen = item.key !== null && selected === item.key
             const row = (
@@ -296,7 +261,6 @@ function BreakdownAxis({
                 percent={item.percent}
                 isRemainder={item.key === null || item.key === 'other'}
                 mark={axis === 'countries' ? <CountryFlag code={item.key} /> : undefined}
-                referencePercent={item.referencePercent}
               />
             )
             return (
@@ -327,12 +291,7 @@ function BreakdownAxis({
                   </button>
                 )}
                 {isOpen && openSlice != null && (
-                  <div className="flex flex-col gap-3 pt-1 pb-2">
-                    {indexName != null && openSlice.label !== 'other' && (
-                      <ReferenceFact slice={openSlice} indexName={indexName} />
-                    )}
-                    {contributors(openSlice)}
-                  </div>
+                  <div className="pt-1 pb-2">{contributors(openSlice)}</div>
                 )}
               </li>
             )
@@ -374,9 +333,6 @@ function BreakdownAxis({
               </ul>
             </>
           )}
-          {openSlice != null && indexName != null && openSlice.label !== 'other' && (
-            <ReferenceFact slice={openSlice} indexName={indexName} />
-          )}
           {openSlice != null && contributors(openSlice, openItem?.color ?? OTHERS_SLICE_COLOR)}
         </>
       )}
@@ -384,8 +340,8 @@ function BreakdownAxis({
   )
 }
 
-/** Looks up what is missing: the profiles of the held securities and the index's weights. */
-function RefreshProfilesButton({ label }: { label: string }) {
+/** Looks up the profiles of the held securities now, instead of waiting for the weekly pass. */
+function RefreshProfilesButton() {
   const { t } = useTranslation()
   const refresh = useRefreshSecurityProfiles()
   return (
@@ -393,7 +349,7 @@ function RefreshProfilesButton({ label }: { label: string }) {
       variant="secondary"
       size="sm"
       icon={<Icon icon={ArrowsClockwiseIcon} />}
-      label={label}
+      label={t('analysis.classification.refresh')}
       isLoading={refresh.isPending}
       onClick={() =>
         refresh.mutate(undefined, {
@@ -430,7 +386,7 @@ function UnclassifiedList({
     <div className="@container flex flex-col gap-3 border-t border-border pt-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Text weight="semibold">{t('analysis.classification.listTitle')}</Text>
-        {anyPending && <RefreshProfilesButton label={t('analysis.classification.refresh')} />}
+        {anyPending && <RefreshProfilesButton />}
       </div>
 
       {/* The line itself opens the classification, as a to-do row does: a "Classify" button
@@ -503,78 +459,28 @@ interface ClassificationTarget {
   name?: string
 }
 
-interface Lean {
-  axis: DiversificationAxis
-  label: string
-  percent: number
-  referencePercent: number
-  points: number
-}
-
-/** The slice furthest above the index on `axis`, among those whose index weight is published. */
-function largestLean(data: Diversification, axis: DiversificationAxis): Lean | null {
-  let best: Lean | null = null
-  for (const { label, percent, referencePercent } of data[axis].slices) {
-    if (label === 'other' || referencePercent == null) continue
-    const points = percent - referencePercent
-    if (points > 0 && (best === null || points > best.points)) {
-      best = { axis, label, percent, referencePercent, points }
-    }
-  }
-  return best
-}
-
-function sliceName(
-  axis: DiversificationAxis,
-  label: string,
-  t: ReturnType<typeof useTranslation>['t'],
-  language: string | undefined,
-): string {
-  const labelNs =
-    axis === 'sectors' ? 'holdings.insight.sectorNames' : 'holdings.insight.countryNames'
-  return translateInsightLabel(t, labelNs, label, language)
-}
-
-/**
- * The tab's one sentence: the sector or country furthest above the world index. A share alone
- * does not say whether it is a lot: 38 % in France is, 60 % in the United States is not. Without
- * a published index weight to compare with, it names the largest slice and compares nothing.
- */
+/** The tab's one sentence: the heaviest country and the heaviest sector, stated and not judged. */
 function conclusionOf(
   data: Diversification,
-  leans: Lean[],
   t: ReturnType<typeof useTranslation>['t'],
   language: string | undefined,
 ): string {
-  const whole = { fractionDigits: 0 }
-  const top = leans.reduce<Lean | null>(
-    (best, lean) => (best === null || lean.points > best.points ? lean : best),
-    null,
-  )
-  const axes: DiversificationAxis[] = ['countries', 'sectors']
-  const unmatched = axes
-    .flatMap((axis) => data[axis].slices.map((slice) => ({ axis, ...slice })))
-    .filter((s) => s.label !== 'other' && s.referencePercent == null)
-    .reduce<{ axis: DiversificationAxis; label: string; percent: number } | null>(
-      (best, s) => (best === null || s.percent > best.percent ? s : best),
-      null,
-    )
-  // A large slice the index source says nothing about must not hide behind a smaller known gap.
-  const gap = top === null ? CLOSE_TO_INDEX_POINTS : Math.max(top.points, CLOSE_TO_INDEX_POINTS)
-  const threshold = data.reference == null ? 0 : gap
-  if (unmatched !== null && unmatched.percent > threshold) {
-    return t('analysis.diversification.conclusion.largest', {
-      label: sliceName(unmatched.axis, unmatched.label, t, language),
-      percent: formatPercent(unmatched.percent, whole),
+  const heaviest = [
+    { slices: data.countries.slices, labelNs: 'holdings.insight.countryNames' },
+    { slices: data.sectors.slices, labelNs: 'holdings.insight.sectorNames' },
+  ].flatMap(({ slices, labelNs }) => {
+    const top = slices.find((s) => s.label !== 'other')
+    if (top == null) return []
+    return t('analysis.diversification.conclusion.slice', {
+      label: translateInsightLabel(t, labelNs, top.label, language),
+      percent: formatPercent(top.percent, { fractionDigits: 0 }),
     })
-  }
-  if (top === null || top.points < CLOSE_TO_INDEX_POINTS) {
-    return t('analysis.diversification.conclusion.close', { points: CLOSE_TO_INDEX_POINTS })
-  }
-  return t('analysis.diversification.conclusion.lean', {
-    label: sliceName(top.axis, top.label, t, language),
-    percent: formatPercent(top.percent, whole),
-    reference: formatPercent(top.referencePercent, whole),
+  })
+  // Only the undisclosed remainder is known: there is nothing to name.
+  if (heaviest.length === 0) return t('analysis.diversification.breakdownTitle')
+  return t('analysis.diversification.conclusion.heaviest', {
+    count: heaviest.length,
+    list: heaviest.join(t('analysis.diversification.conclusion.and')),
   })
 }
 
@@ -600,10 +506,6 @@ export function DiversificationSection({ data }: { data: Diversification }) {
     data.sectors.slices.some((s) => s.percent >= MIN_VISIBLE_PERCENT) ||
     data.countries.slices.some((s) => s.percent >= MIN_VISIBLE_PERCENT)
   const headlineAxis = resolveHeadlineAxis(data)
-  const { reference } = data
-  const leans = [largestLean(data, 'countries'), largestLean(data, 'sectors')].filter(
-    (lean) => lean !== null,
-  )
 
   if (!hasHoldings) {
     return (
@@ -618,25 +520,11 @@ export function DiversificationSection({ data }: { data: Diversification }) {
       <Card padding={5}>
         <div className="flex flex-col gap-4">
           <div className="flex flex-col gap-2">
-            <div className="flex items-start justify-between gap-3">
-              <Text type="large" weight="semibold">
-                {hasBreakdowns
-                  ? conclusionOf(data, leans, t, language)
-                  : t('analysis.diversification.pendingProfiles')}
-              </Text>
-              {hasBreakdowns && reference != null && (
-                <InfoTip
-                  label={t('analysis.diversification.indexLabel')}
-                  content={[
-                    t('analysis.diversification.indexHelp', { index: reference.name }),
-                    reference.asOf != null &&
-                      t('analysis.diversification.indexAsOf', { date: formatDate(reference.asOf) }),
-                  ]
-                    .filter(Boolean)
-                    .join(' ')}
-                />
-              )}
-            </div>
+            <Text type="large" weight="semibold">
+              {hasBreakdowns
+                ? conclusionOf(data, t, language)
+                : t('analysis.diversification.pendingProfiles')}
+            </Text>
             {/* Said only when something is missing. The unplaced amount opens from each axis
                 below, not a third time here. */}
             {hasBreakdowns && data.coveragePercent < 100 && (
@@ -653,11 +541,6 @@ export function DiversificationSection({ data }: { data: Diversification }) {
                   value={formatPercent(data.coveragePercent)}
                 />
               </FactTable>
-            )}
-            {hasBreakdowns && reference == null && (
-              <div>
-                <RefreshProfilesButton label={t('analysis.diversification.fetchIndex')} />
-              </div>
             )}
           </div>
 
@@ -710,7 +593,6 @@ export function DiversificationSection({ data }: { data: Diversification }) {
                 title={t('analysis.diversification.sectors')}
                 securities={data.securities}
                 view={view}
-                indexName={reference?.name}
                 unclassifiedValueEur={axisUnclassifiedValue(data, 'sectors')}
                 onOpenUnclassified={() => setDialogAxis('sectors')}
               />
@@ -721,7 +603,6 @@ export function DiversificationSection({ data }: { data: Diversification }) {
                 title={t('analysis.diversification.countries')}
                 securities={data.securities}
                 view={view}
-                indexName={reference?.name}
                 unclassifiedValueEur={axisUnclassifiedValue(data, 'countries')}
                 onOpenUnclassified={() => setDialogAxis('countries')}
               />

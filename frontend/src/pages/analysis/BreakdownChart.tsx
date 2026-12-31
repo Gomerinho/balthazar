@@ -17,8 +17,6 @@ export interface ChartItem {
   label: string
   percent: number
   color: string
-  /** The slice's weight in the reference index, when published. */
-  referencePercent?: number
   /** Rank in the breakdown, largest first: picks the label ink a tile needs on its colour. */
   index: number
 }

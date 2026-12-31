@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { Text } from '@astryxdesign/core/Text'
 import { cn, formatPercent } from '@/lib/utils'
 
@@ -9,19 +9,6 @@ interface SliceRowProps {
   isRemainder?: boolean
   /** A small mark before the name, such as a country's flag. */
   mark?: ReactNode
-  /** The same slice's weight in a reference index, drawn as a tick across the bar. */
-  referencePercent?: number
-}
-
-/** The tick that marks the reference on a bar, also shown alone as its legend. */
-export function ReferenceTick({ className, style }: { className?: string; style?: CSSProperties }) {
-  return (
-    <span
-      aria-hidden
-      className={cn('block w-[3px] rounded-full bg-foreground ring-2 ring-card', className)}
-      style={style}
-    />
-  )
 }
 
 /**
@@ -30,13 +17,7 @@ export function ReferenceTick({ className, style }: { className?: string; style?
  * Its track and fill are Astryx's ProgressBar colours, so the Balance tab's bars and these read
  * as one.
  */
-export function SliceRow({
-  label,
-  percent,
-  isRemainder = false,
-  mark,
-  referencePercent,
-}: SliceRowProps) {
+export function SliceRow({ label, percent, isRemainder = false, mark }: SliceRowProps) {
   const width = Number.isFinite(percent) ? Math.min(100, Math.max(0, percent)) : 0
   return (
     <>
@@ -49,26 +30,18 @@ export function SliceRow({
           {formatPercent(percent)}
         </Text>
       </span>
-      <span className="relative block">
-        <span
-          aria-hidden
-          className="block h-2 overflow-hidden rounded-full bg-[var(--color-border-emphasized)]"
-        >
-          {width > 0 && (
-            <span
-              data-slot="slice-fill"
-              className={cn(
-                'block h-full min-w-1 rounded-full',
-                isRemainder ? 'bg-muted-foreground' : 'bg-[var(--color-accent)]',
-              )}
-              style={{ width: `${width}%` }}
-            />
-          )}
-        </span>
-        {referencePercent != null && (
-          <ReferenceTick
-            className="absolute -inset-y-1 -translate-x-1/2"
-            style={{ left: `${Math.min(100, Math.max(0, referencePercent))}%` }}
+      <span
+        aria-hidden
+        className="block h-2 overflow-hidden rounded-full bg-[var(--color-border-emphasized)]"
+      >
+        {width > 0 && (
+          <span
+            data-slot="slice-fill"
+            className={cn(
+              'block h-full min-w-1 rounded-full',
+              isRemainder ? 'bg-muted-foreground' : 'bg-[var(--color-accent)]',
+            )}
+            style={{ width: `${width}%` }}
           />
         )}
       </span>

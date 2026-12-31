@@ -7,7 +7,6 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use tracing::Instrument;
 
 use crate::db::Db;
-use chrono::NaiveDate;
 use rust_decimal::Decimal;
 
 use crate::AppState;
@@ -18,11 +17,6 @@ pub mod refresh;
 
 /// SecurityProfileStatus.NEVER_FETCHED: a row a sync seeded from an ISIN, never looked up.
 const NEVER_FETCHED: &str = "NEVER_FETCHED";
-
-/// The fund whose published weights stand for the world stock market: iShares MSCI ACWI UCITS ETF.
-/// ACWI rather than MSCI World, which leaves out emerging countries such as China and Taiwan.
-pub const REFERENCE_FUND_ISIN: &str = "IE00B6R52259";
-pub const REFERENCE_INDEX_NAME: &str = "MSCI ACWI";
 
 /// One weighted line of a look-through (SecurityCompositionSlice).
 #[derive(Debug, Clone, PartialEq)]
@@ -39,8 +33,6 @@ pub struct SecurityProfile {
     pub sector_key: Option<String>,
     pub country_key: Option<String>,
     pub isin: Option<String>,
-    /// The date the source gave its figures for, when it gave one.
-    pub as_of: Option<NaiveDate>,
     pub slices: Vec<ProfileSlice>,
 }
 
@@ -131,7 +123,6 @@ pub fn for_line(
             sector_key: None,
             country_key: None,
             isin: own.and_then(|p| p.isin.clone()),
-            as_of: own.and_then(|p| p.as_of),
             slices: Vec::new(),
         },
     };
@@ -157,10 +148,9 @@ pub fn for_line(
     }
 }
 
-/// Every ticker whose profile the instance keeps: the held lines, the tracked funds' keys, the
-/// instruments price aliases follow and, once there is one of those, the reference fund.
-/// A followed instrument nobody holds directly would otherwise never be looked up, and the lines
-/// following it would stay unclassified.
+/// Every ticker whose profile the instance keeps: the held lines, the tracked funds' keys and the
+/// instruments price aliases follow. A followed instrument nobody holds directly would otherwise
+/// never be looked up, and the lines following it would stay unclassified.
 pub async fn refresh_tickers(db: &Db) -> db::Result<BTreeSet<String>> {
     let mut tickers: BTreeSet<String> = holdings::distinct_tickers(db, None)
         .await?
@@ -174,9 +164,6 @@ pub async fn refresh_tickers(db: &Db) -> db::Result<BTreeSet<String>> {
             .into_iter()
             .filter(|t| !crate::market::openfigi::is_tr_crypto_isin(t)),
     );
-    if !tickers.is_empty() {
-        tickers.insert(REFERENCE_FUND_ISIN.to_owned());
-    }
     Ok(tickers)
 }
 
@@ -197,10 +184,9 @@ pub async fn load(
         Option<String>,
         Option<String>,
         Option<String>,
-        Option<NaiveDate>,
     );
     let rows: Vec<ProfileRow> = db::query_as(
-        db::sql!("SELECT id, ticker, status, sector_key, country_key, isin, as_of FROM security_profile WHERE ticker IN (SELECT value FROM json_each(?1))"),
+        db::sql!("SELECT id, ticker, status, sector_key, country_key, isin FROM security_profile WHERE ticker IN (SELECT value FROM json_each(?1))"),
     )
     .bind(keys.as_slice())
     .fetch_all(&mut *conn)
@@ -223,21 +209,18 @@ pub async fn load(
     }
     Ok(rows
         .into_iter()
-        .map(
-            |(id, ticker, status, sector_key, country_key, isin, as_of)| {
-                (
-                    ticker.to_uppercase(),
-                    SecurityProfile {
-                        status,
-                        sector_key,
-                        country_key,
-                        isin,
-                        as_of,
-                        slices: slices.remove(&id).unwrap_or_default(),
-                    },
-                )
-            },
-        )
+        .map(|(id, ticker, status, sector_key, country_key, isin)| {
+            (
+                ticker.to_uppercase(),
+                SecurityProfile {
+                    status,
+                    sector_key,
+                    country_key,
+                    isin,
+                    slices: slices.remove(&id).unwrap_or_default(),
+                },
+            )
+        })
         .collect())
 }
 

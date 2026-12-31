@@ -527,17 +527,11 @@
       },
       "incompleteCompositionHint": "Composition publiée partielle : le reste n'est pas connu",
       "conclusion": {
-        "lean": "{{label}} : {{percent}} de vos actions et ETF, contre {{reference}} dans le marché mondial.",
-        "close": "Aucun pays ni secteur ne dépasse le marché mondial de plus de {{points}} points.",
-        "largest": "Votre plus gros poids : {{label}}, {{percent}} de vos actions et ETF."
+        "heaviest_one": "Votre plus gros poids : {{list}}.",
+        "heaviest_other": "Vos plus gros poids : {{list}}.",
+        "slice": "{{label}} ({{percent}})",
+        "and": " et "
       },
-      "indexLabel": "Indice de comparaison",
-      "indexHelp": "Comparé au {{index}}, qui suit les grandes entreprises des pays développés et émergents. C'est un repère, pas un objectif.",
-      "indexAsOf": "Poids au {{date}}.",
-      "fetchIndex": "Chercher les poids de l'indice",
-      "indexWeight": "Poids dans le {{index}}",
-      "tickLegend": "Poids dans le {{index}}",
-      "notPublished": "Poids dans le {{index}} inconnu : la source ne le donne pas.",
       "unclassifiedAmount": "{{amount}} non classés",
       "breakdownTitle": "Répartition",
       "viewLabel": "Affichage",
