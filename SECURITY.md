@@ -1,113 +1,78 @@
 # Security Policy
 
-## Supported Versions
-
-| Version | Supported |
-|---------|-----------|
-| `1.3.x` | Yes       |
-| < `1.3` | No        |
-
-Security patches are applied to the latest release on the `main` branch.
+One person maintains Balthazar, on their free time, and nobody has audited it. Only the current `main` branch is
+fixed: there are no maintained older versions and no promised delay.
 
 ## Reporting a Vulnerability
 
-**Do not open a public GitHub issue for security vulnerabilities.**
-
-Report privately using one of:
-
-- [GitHub Security Advisory](https://github.com/Gomerinho/balthazar/security/advisories/new) (preferred)
-- Email the maintainer directly (see GitHub profile)
-
-Please include:
-
-- A clear description of the vulnerability
-- Steps to reproduce
-- Potential impact (e.g., data exposure, auth bypass, injection)
-- A suggested fix if you have one
-
-You will receive an initial response within **72 hours**. Critical
-vulnerabilities are targeted for a patch within **7 days**.
+**Never put the details in a public issue.** Open an
+[issue](https://github.com/Gomerinho/balthazar/issues/new) that only says you found a vulnerability, without
+what it is or where: the maintainer answers there with a private way to send the rest.
 
 ## Threat Model
 
-Picsou is designed for **self-hosted deployment** by one person. The trust
-boundary is the host. A database made by an older version may hold several
-members: they share the same database, encryption key, and process.
+Balthazar (named Picsou in the code) is **self-hosted** by one person. The trust boundary is the host. A database
+made by an older version may hold several members: they share the same database, encryption key, and process.
 
 **In scope:**
-- Protection of financial data at rest (database, API secrets, bank session
-  tokens)
-- Authenticated, member-scoped access — one member must not be able to read or
-  modify another member's accounts/holdings/transactions/goals/debts
-- Secure authentication (JWT in HttpOnly cookies, optional TOTP 2FA, persistent
-  "Remember Me" sessions with rotation and theft detection)
-- Input validation and injection prevention
-- Secret management — all credentials via environment variables or the setup
-  wizard's encrypted store, never hardcoded
-- Stateless JWT invalidation on password change (`token_version` claim)
-- CORS / cookie hardening (no wildcard origins with credentials, environment-
-  aware `Secure` flag)
-- GDPR-style data export gated behind step-up re-authentication and rate-
-  limited
+
+- Signing in, sessions, and access keys
+- One member reading or changing the data of another
+- Injection, cross-site requests, and script execution in the page
+- Bank and exchange credentials leaking through the API, the logs or the database
 
 **Out of scope:**
-- Hardening against a compromised host, hypervisor, or trusted local network
-  operator
-- DDoS / volumetric attacks (assumed to be handled by the operator's reverse
-  proxy or hosting provider)
-- Side-channel attacks against the Rust backend, SQLite, or the host OS
 
-## Security Measures
+- A compromised host, or whoever can read the `/data` volume: it holds the database and the key that decrypts it
+- Denial of service
+- Side-channel attacks
 
-| Measure                            | Implementation                                                                                                          |
-| ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| Authentication                     | JWT (`access_token` + `refresh_token`) in `HttpOnly; Secure; SameSite=Lax` cookies                                      |
-| Two-factor authentication          | TOTP (RFC 6238) with single-use recovery codes, anti-replay window, MFA-challenge JWT distinct from the access token    |
-| Persistent sessions ("Remember Me")| Opaque rotating tokens with theft detection                           |
-| Stateless JWT invalidation         | `token_version` claim incremented on password change; old access/refresh tokens reject immediately                      |
-| Refresh token rotation             | Refresh token rotated on every `/api/auth/refresh` call                                                                 |
-| Setup wizard hardening             | First-launch wizard rejects wildcard CORS origins, generates a strong `CRYPTO_ENCRYPTION_KEY`, and audits each step     |
-| CORS                               | `Access-Control-Allow-Origin` defaults to empty (no cross-origin); never combined with `*` when credentials are allowed |
-| Cookies                            | `SECURE_COOKIES` (overridden by the setup wizard's `app.secure-cookies` setting) controls the `Secure` flag based on environment; `SameSite=Lax` for Safari/iOS compatibility |
-| Member-scoped authorization        | Every handler scopes queries by `auth.member_id` from the `Auth` extractor |
-| Rate limiting                      | Per-IP limits on login (5/15 min), MFA challenge, sync endpoints, GDPR export, and password reset                       |
-| Encryption at rest                 | AES-256-GCM for crypto-exchange API secrets, bank session tokens, and Finary credentials; key required at startup       |
-| SQL injection                      | Every value is a bound parameter; no SQL text is built from request data                                                |
-| XSS                                | React escapes text. The Rust router sets CSP and other security headers even on early responses from the anonymous body limit and CORS. |
-| HTTP caches                        | API responses default to `no-store`. MCP event streams also forbid storage. Static assets and logos keep their own cache policies. |
-| CSRF                               | `SameSite=Lax` cookies + cross-site check on cookie-authenticated state-changing requests (`Sec-Fetch-Site`/`Origin`)   |
-| Secrets                            | All credentials via environment variables or the wizard's `app_setting` store (encrypted); never in source code        |
-| Bank credentials                   | Enable Banking tokens session-scoped and never persisted in clear; the wizard writes the PEM private key under `/data/keys` with mode `0600` (best effort); the Helm chart mounts `app.enableBanking.existingSecret` read-only, `0440` root:`fsGroup`; a key file supplied through `ENABLEBANKING_PRIVATE_KEY_PATH` keeps the permissions the operator gives it, so restrict them |
-| GDPR export                        | Step-up re-authentication required; download is read-only-transactional and rate-limited                                |
-| Audit log                          | `setup_audit` records every wizard action with actor, IP, and timestamp                                                 |
-| Logging                            | No PII, secrets, or financial balances in application logs; CORS rejection logs are redacted                            |
-| Dependencies                       | GitHub Dependabot enabled for automated vulnerability alerts                                                            |
+## What the App Does
 
-## Deployment Security Checklist
+| Subject | Implementation |
+| --- | --- |
+| Sign-in | Password (bcrypt), then a JWT in `HttpOnly; SameSite=Lax` cookies. They carry `Secure` as the setup wizard recorded it, else as `SECURE_COOKIES` says (on by default). |
+| Two-factor authentication | Optional TOTP (RFC 6238). A code is accepted once. Recovery codes are hashed and work once. |
+| "Remember me" | Opaque token, stored hashed and replaced at each use. An old one that comes back revokes the session. |
+| Password change | Raises `token_version`: every JWT already issued is refused, and remembered sessions are revoked. |
+| Session renewal | `/api/auth/refresh` issues new tokens. The previous refresh token stays valid until it expires (7 days by default) or the password changes. |
+| Members | Queries on a member's rows filter on the signed-in member, which the build checks. Another member's row answers 404. |
+| Rate limits | Login (5 per 15 min) and 2FA codes, the setup wizard, bank sign-ins, syncs, exports, password change, and access key creation. By IP address or by account. |
+| Cross-origin requests | None allowed until an origin is listed, by the wizard or `ALLOWED_ORIGINS`. Wildcards are refused in the wizard and ignored in the variable. |
+| Cross-site requests | A request that changes something with a session cookie is refused when `Sec-Fetch-Site`, or else `Origin` or `Referer`, says it comes from another site that is not a listed origin. |
+| SQL | Values are bound parameters. |
+| Page | React escapes text. Every response carries a Content-Security-Policy and refuses framing. |
+| HTTP caches | API responses say `no-store` unless a route sets its own policy, as logos do. |
+| Data export | The full export and the archive ask again for the password, or for the 2FA code when it is on. The spreadsheet of accounts does not. |
+| Setup | `setup_audit` records the account creation, the security settings, the integrations enabled, an archive import, and the end of the setup, with the date and IP address. |
 
-- [ ] Run the first-launch **setup wizard** to configure admin credentials,
-      CORS origins, and encryption key — *do not* skip and edit `.env`
-      manually unless you know what you're doing.
-- [ ] Set `ALLOWED_ORIGINS` to your **exact** front-end origin(s) — wildcards
-      (`*`) are rejected when credentials are enabled.
-- [ ] Generate a unique `JWT_SECRET` with `openssl rand -base64 48`.
-- [ ] Generate a `CRYPTO_ENCRYPTION_KEY` with `openssl rand -base64 32` *or*
-      let the wizard generate one (stored in `/data/.secrets/`).
-- [ ] Enable **2FA** on every member account from Settings → Security; print
-      and store the recovery codes offline.
-- [ ] Keep `SECURE_COOKIES=true` in production (default).
-- [ ] Keep the `.env` and `/data/.secrets/` directories out of version control
-      and out of backups that travel off-host.
-- [ ] Do not expose the app on the public internet without a reverse proxy
-      with TLS (Caddy, Traefik, or Nginx).
-- [ ] Regularly update Docker images and dependencies (`make deploy`, or `git pull`
-      then `docker compose -f docker/docker-compose.yml up -d --build`).
-- [ ] Review `setup_audit` periodically to spot unexpected configuration
-      changes.
+## What Is Encrypted, and What Is Not
 
-## Disabled / experimental integrations
+Encrypted in the database with AES-GCM, under `CRYPTO_ENCRYPTION_KEY` (256 bits when the app generates it, and
+the app does not start without it): bank, exchange and Finary credentials, the bank sessions of the connectors,
+TOTP secrets, and the API key of the AI provider.
 
-- **Powens / Budget Insight** — the experimental adapter of the Java backend,
-  never validated end-to-end against a real Powens tenant, is not part of the
-  Rust backend (1.3.0). Enable Banking is the bank connector, and the
-  `POWENS_*` variables are ignored.
+**Not encrypted:**
+
+- The rest of the database: accounts, balances, transactions, wallet addresses, the Enable Banking session
+  identifiers, and the tokens issued to connected apps
+- The Enable Banking private key: a file under `/data/keys`, which the wizard creates readable by its owner only.
+  A file given through `ENABLEBANKING_PRIVATE_KEY_PATH` keeps the permissions you gave it.
+- The Firefox profiles of the Revolut connector, in their own volume
+- The encryption key itself, in `/data/.secrets/`, next to the database
+
+## Logs
+
+Usernames and IP addresses appear in the logs. With `ADMIN_RECOVERY_ENABLED=true`, so does a link that resets the
+administrator's password: turn it off after use. Passwords, keys, tokens, and balances have no place there: report
+any you find.
+
+## Deployment Checklist
+
+- [ ] Go through the setup wizard on the address you will use: it records the allowed origin and the `Secure`
+      flag of the cookies.
+- [ ] Leave `JWT_SECRET` and `CRYPTO_ENCRYPTION_KEY` unset: the Docker image generates them on its first start.
+- [ ] Turn on 2FA in the settings, and keep the recovery codes offline.
+- [ ] Put a reverse proxy with TLS in front before you expose the app ([HTTPS](docs/deployment.md#https)).
+- [ ] Encrypt a backup that leaves the host: the volume holds the database and its key.
+- [ ] Update often: [Update](docs/deployment.md#update).

@@ -159,7 +159,7 @@ def build(folder, log):
     backend = subprocess.Popen(
         [BACKEND / "target/debug/picsou"], cwd=folder, stdout=log, stderr=log,
         env={
-            "SPRING_PROFILES_ACTIVE": "dev", "SERVER_ADDRESS": "127.0.0.1", "SERVER_PORT": str(port),
+            "PICSOU_PROFILE": "dev", "SERVER_ADDRESS": "127.0.0.1", "SERVER_PORT": str(port),
             "DATABASE_URL": f"sqlite://{folder}/picsou.db", "PICSOU_SECRETS_DIR": f"{folder}/secrets",
             "APP_STARTUP_SYNC_ENABLED": "false", "ALL_PROXY": "http://127.0.0.1:9",
         },

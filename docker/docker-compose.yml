@@ -22,7 +22,6 @@ services:
       - picsou_data:/data
     environment:
       DATABASE_URL: sqlite:///data/picsou.db
-      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-prod}
       # Must match the proxy's exact address on tls-proxy below. It is the backend's only
       # trusted forwarded-address peer.
       PICSOU_PROXY_IP: ${PICSOU_PROXY_IP:-172.30.253.2}

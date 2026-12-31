@@ -22,7 +22,7 @@ fn invalid(message: impl Into<String>) -> ConfigError {
     ConfigError::Invalid(message.into())
 }
 
-/// Where the database is (`DATABASE_URL` or `SPRING_DATASOURCE_URL`).
+/// Where the database is (`DATABASE_URL`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum DatabaseConfig {
     File(PathBuf),
@@ -30,6 +30,19 @@ pub enum DatabaseConfig {
 }
 
 impl DatabaseConfig {
+    pub fn from_env(env: &Env) -> Result<Self, ConfigError> {
+        if let Some(url) = env.non_blank("DATABASE_URL") {
+            return Self::parse(&url);
+        }
+        Err(invalid(
+            if env.non_blank("SPRING_DATASOURCE_URL").is_some() {
+                "SPRING_DATASOURCE_URL is no longer read: rename it to DATABASE_URL"
+            } else {
+                "DATABASE_URL is required, for example sqlite:///data/picsou.db"
+            },
+        ))
+    }
+
     /// Parses a SQLite URL (`sqlite:///path`, `sqlite::memory:`, `sqlite://:memory:`,
     /// `jdbc:sqlite:...`). Any other scheme is refused. The URL is never echoed: it can carry a
     /// password.
@@ -473,6 +486,11 @@ fn parse_bool(key: &str, value: &str) -> Result<bool, ConfigError> {
     }
 }
 
+/// The dev profile of `make dev`. Anything but `dev` is production, the stricter of the two.
+fn is_dev(env: &Env) -> bool {
+    env.get("PICSOU_PROFILE").is_some_and(|p| p.trim() == "dev")
+}
+
 fn bool_or(env: &Env, key: &str, default: bool) -> Result<bool, ConfigError> {
     match env.get(key) {
         Some(v) => parse_bool(key, v),
@@ -531,12 +549,9 @@ impl Config {
     /// is used), otherwise `.local/keys/enablebanking-private.pem` under the `dev` profile or
     /// `/data/keys/enablebanking-private.pem`. Shared by startup, export, and import.
     pub fn enablebanking_private_key_path_of(env: &Env) -> String {
-        let dev = env
-            .get("SPRING_PROFILES_ACTIVE")
-            .is_some_and(|p| p.split(',').any(|p| p.trim() == "dev"));
         env.or(
             "ENABLEBANKING_PRIVATE_KEY_PATH",
-            if dev {
+            if is_dev(env) {
                 ".local/keys/enablebanking-private.pem"
             } else {
                 "/data/keys/enablebanking-private.pem"
@@ -551,18 +566,9 @@ impl Config {
     }
 
     fn from_resolved(env: &Env, secrets: &secrets::Resolved) -> Result<Self, ConfigError> {
-        let dev = env
-            .get("SPRING_PROFILES_ACTIVE")
-            .is_some_and(|p| p.split(',').any(|p| p.trim() == "dev"));
-
+        let dev = is_dev(env);
         let private_key_path = Self::enablebanking_private_key_path_of(env);
-        let raw_db_url = env
-            .non_blank("DATABASE_URL")
-            .or_else(|| env.non_blank("SPRING_DATASOURCE_URL"))
-            .ok_or_else(|| {
-                invalid("DATABASE_URL is required, for example sqlite:///data/picsou.db")
-            })?;
-        let database = DatabaseConfig::parse(&raw_db_url)?;
+        let database = DatabaseConfig::from_env(env)?;
 
         let jwt_secret = secrets
             .jwt_secret
