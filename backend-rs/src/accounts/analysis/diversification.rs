@@ -340,11 +340,11 @@ pub async fn diversification(
     member_id: i64,
     today: NaiveDate,
 ) -> AppResult<DiversificationResponse> {
-    let accounts: Vec<_> = access::readable_accounts(&mut *conn, member_id)
-        .await?
-        .into_iter()
-        .filter(|a| !a.hidden && a.parent_account_id.is_none())
-        .collect();
+    let accounts: Vec<_> =
+        access::counted_accounts(access::readable_accounts(&mut *conn, member_id).await?)
+            .into_iter()
+            .filter(|a| a.parent_account_id.is_none())
+            .collect();
     let shares = access::shares_for(&mut *conn, &accounts, member_id).await?;
     let batch = ValuationBatch::load(&mut *conn, &accounts).await?;
     let overrides = overrides_of(&mut *conn, member_id).await?;

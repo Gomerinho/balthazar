@@ -89,6 +89,22 @@ pub async fn readable_accounts(
     Ok(result)
 }
 
+/// The accounts every screen shows and every total counts, out of all those a member may read.
+/// Hiding a wallet hides its pockets. A pocket whose wallet is not among them (deleted, or not
+/// shared with the member) comes back without a parent: nothing else carries its balance.
+/// What is left with a parent is already inside that parent's balance.
+pub fn counted_accounts(mut readable: Vec<Account>) -> Vec<Account> {
+    let hidden_by_id: HashMap<i64, bool> = readable.iter().map(|a| (a.id, a.hidden)).collect();
+    readable.retain_mut(|a| {
+        let wallet_hidden = a.parent_account_id.and_then(|id| hidden_by_id.get(&id));
+        if wallet_hidden.is_none() {
+            a.parent_account_id = None;
+        }
+        !a.hidden && wallet_hidden != Some(&true)
+    });
+    readable
+}
+
 /// The member's percentage of the account, in [0, 100]. No ownership rows means the owning
 /// member holds 100%; an explicit split that omits the member means none.
 pub async fn share_for<'e>(

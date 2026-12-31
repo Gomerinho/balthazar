@@ -124,11 +124,13 @@ pub async fn upcoming(
     }
     let end = today + Days::new(clamp_horizon(horizon_days).unsigned_abs().into());
     let readable = access::readable_accounts(&mut conn, member_id).await?;
-    let scoped: Vec<Account> = readable
-        .iter()
-        .filter(|a| account_id.map_or(!a.hidden && a.parent_account_id.is_none(), |id| a.id == id))
-        .cloned()
-        .collect();
+    let mut scoped = readable.clone();
+    if let Some(id) = account_id {
+        scoped.retain(|a| a.id == id);
+    } else {
+        scoped = access::counted_accounts(scoped);
+        scoped.retain(|a| a.parent_account_id.is_none());
+    }
     if scoped.is_empty() {
         return Ok(Vec::new());
     }

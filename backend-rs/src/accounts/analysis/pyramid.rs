@@ -171,11 +171,8 @@ pub async fn pyramid(
     today: NaiveDate,
 ) -> AppResult<WealthPyramidResponse> {
     // Hidden accounts are out, as on the dashboard.
-    let accounts: Vec<_> = access::readable_accounts(&mut *conn, member_id)
-        .await?
-        .into_iter()
-        .filter(|a| !a.hidden)
-        .collect();
+    let accounts =
+        access::counted_accounts(access::readable_accounts(&mut *conn, member_id).await?);
     let shares = access::shares_for(&mut *conn, &accounts, member_id).await?;
     let batch = ValuationBatch::load(&mut *conn, &accounts).await?;
     valuation::prefetch_batch(prices, &accounts, &batch, today).await;

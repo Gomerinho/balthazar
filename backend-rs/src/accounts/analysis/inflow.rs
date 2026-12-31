@@ -678,16 +678,15 @@ pub async fn detect(
     member_id: i64,
     today: NaiveDate,
 ) -> db::Result<Option<DetectedInflow>> {
-    let readable: Vec<Account> = access::readable_accounts(&mut *conn, member_id)
-        .await?
-        .into_iter()
-        .filter(|a| {
-            !a.hidden
-                && a.parent_account_id.is_none()
-                && !a.account_type.is_liability()
-                && a.account_type != AccountType::PeerLoan
-        })
-        .collect();
+    let readable: Vec<Account> =
+        access::counted_accounts(access::readable_accounts(&mut *conn, member_id).await?)
+            .into_iter()
+            .filter(|a| {
+                a.parent_account_id.is_none()
+                    && !a.account_type.is_liability()
+                    && a.account_type != AccountType::PeerLoan
+            })
+            .collect();
     if readable.is_empty() {
         return Ok(None);
     }

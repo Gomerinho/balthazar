@@ -335,7 +335,7 @@ pub async fn find_all(
     let mut list = access::readable_accounts(&mut conn, auth.member_id).await?;
     super::scale::fix_accounts(&mut list);
     if !include_hidden {
-        list.retain(|a| !a.hidden);
+        list = access::counted_accounts(list);
     }
     let shares = access::shares_for(&mut conn, &list, auth.member_id).await?;
     let prefs = prefs_by_account(&mut conn, auth.member_id).await?;

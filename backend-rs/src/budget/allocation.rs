@@ -17,10 +17,10 @@ use crate::AppState;
 use crate::auth::Auth;
 use crate::error::AppResult;
 use crate::http::routes::Routes;
-use crate::ledger::accounts;
 use crate::ledger::decimal::{HALF_UP, divide};
 use crate::ledger::model::{Account, AssetClass};
 use crate::ledger::valuation;
+use crate::ledger::{access, accounts};
 
 pub fn register(routes: &mut Routes) {
     routes.get("/api/allocation", allocation);
@@ -117,7 +117,8 @@ fn percent_of(amount: Decimal, total: Decimal) -> Decimal {
 }
 
 async fn stock(state: &AppState, member_id: i64) -> AppResult<Vec<AllocationStock>> {
-    let mut accounts = accounts::find_visible_by_member(&state.db, member_id).await?;
+    let mut accounts =
+        access::counted_accounts(accounts::find_all_by_member(&state.db, member_id).await?);
     accounts.retain(|a| AssetClass::of(a.account_type) != AssetClass::Other);
     let by_id: HashMap<i64, &Account> = accounts.iter().map(|a| (a.id, a)).collect();
     // Load the positions together, but price only the accounts the pocket rules include.

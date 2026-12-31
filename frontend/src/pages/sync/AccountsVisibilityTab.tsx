@@ -1,56 +1,27 @@
-import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { toast } from 'sonner'
 import { Card } from '@astryxdesign/core/Card'
 import { Heading } from '@astryxdesign/core/Heading'
 import { List, ListItem } from '@astryxdesign/core/List'
 import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { Switch } from '@astryxdesign/core/Switch'
 import { Text } from '@astryxdesign/core/Text'
-import {
-  useAllAccounts,
-  useToggleAccountVisibility,
-  useAccountTree,
-} from '@/features/accounts/hooks'
+import { useAllAccounts, useAccountTree } from '@/features/accounts/hooks'
+import { useShownAccounts } from '@/features/accounts/use-shown-accounts'
 import { ErrorState } from '@/components/shared/ErrorState'
 import { useMoney } from '@/hooks/use-money'
-import { extractErrorMessage, formatApiError } from '@/lib/errors'
+import { formatApiError } from '@/lib/errors'
 import type { Account } from '@/types/api'
 
 /**
  * The "Shown accounts" page: every account, grouped by the provider it comes from, each with the
  * switch that shows it in the app or not. A hidden account still syncs.
- *
- * A switch moves the moment it is pressed, as in the last step of adding a bank: waiting for the
- * save and the refetch behind it leaves it in place for a second, which reads as a press that did
- * not take. It moves back, with a notice, if the save fails.
  */
 export function AccountsVisibilityTab() {
   const { t } = useTranslation()
   const money = useMoney()
   const { data: accounts, isLoading, isLoadingError, error, refetch } = useAllAccounts()
   const { walletGroups, standaloneAccounts } = useAccountTree(accounts)
-  const toggle = useToggleAccountVisibility()
-  // What the member asked for, by account id, until the list catches up; a stale entry agrees
-  // with the server once the save lands, so it never needs clearing on success.
-  const [shown, setShown] = useState<ReadonlyMap<number, boolean>>(new Map())
-
-  const setVisible = (id: number, visible: boolean) => {
-    setShown((current) => new Map(current).set(id, visible))
-    toggle.mutate(
-      { id, hidden: !visible },
-      {
-        onError: (err) => {
-          setShown((current) => {
-            const next = new Map(current)
-            next.delete(id)
-            return next
-          })
-          toast.error(extractErrorMessage(err, t('common.error')))
-        },
-      },
-    )
-  }
+  const { isShown, walletHidden, setShown } = useShownAccounts(accounts)
 
   // Group standalone accounts and wallets by provider so the tree reads
   // provider -> wallet -> pockets.
@@ -83,8 +54,9 @@ export function AccountsVisibilityTab() {
         <Switch
           label={t('addAccount.chooseAccounts.show', { name: account.name })}
           isLabelHidden
-          value={shown.get(account.id) ?? !account.hidden}
-          onChange={(visible) => setVisible(account.id, visible)}
+          value={isShown(account)}
+          isDisabled={walletHidden(account)}
+          onChange={(shown) => setShown(account.id, shown)}
         />
       }
     />
