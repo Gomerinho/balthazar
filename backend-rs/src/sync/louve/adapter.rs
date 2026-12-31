@@ -15,6 +15,7 @@ use super::{format_changed, mcp, oauth};
 use crate::AppState;
 use crate::ledger::sidecar::SidecarErrorCode;
 use crate::ledger::sync_error::SyncError;
+use crate::read_decimal;
 
 /// An access token this close to its expiry is refreshed before the run, not halfway through.
 const EXPIRY_MARGIN_SECONDS: i64 = 60;
@@ -322,19 +323,5 @@ fn text(node: &Map<String, Value>, field: &str) -> Option<String> {
 
 /// A JSON number (or a numeric string) as a decimal; None when absent or unreadable.
 fn decimal(node: &Map<String, Value>, field: &str) -> Option<Decimal> {
-    let text = match node.get(field)? {
-        Value::Number(number) => number.to_string(),
-        Value::String(text) => text.trim().to_owned(),
-        _ => return None,
-    };
-    parse_decimal(&text)
-}
-
-/// new BigDecimal(text): plain or scientific notation.
-fn parse_decimal(text: &str) -> Option<Decimal> {
-    if text.contains(['e', 'E']) {
-        Decimal::from_scientific(text).ok()
-    } else {
-        text.parse::<Decimal>().ok()
-    }
+    read_decimal::from_json(node.get(field)?)
 }

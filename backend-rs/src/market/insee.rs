@@ -2,7 +2,6 @@
 //! vintages forward to today using the quarterly "indice des prix des logements anciens".
 
 use std::collections::{BTreeMap, HashMap};
-use std::str::FromStr;
 use std::sync::Mutex;
 use std::time::Duration;
 
@@ -17,6 +16,7 @@ use super::yahoo::transport_message;
 use crate::clock::AppClock;
 use crate::http::body::{MAX_RESPONSE_BYTES, read_capped_text};
 use crate::ledger::decimal::{HALF_UP, divide};
+use crate::read_decimal;
 
 const TIMEOUT: Duration = Duration::from_secs(15);
 const CACHE_TTL: chrono::Duration = chrono::Duration::hours(24);
@@ -220,7 +220,7 @@ fn observation(e: &BytesStart<'_>) -> Option<(i32, Decimal)> {
     for attr in e.attributes().flatten() {
         match attr.key.local_name().as_ref() {
             "TIME_PERIOD" => period = parse_period(attr.value.as_ref()),
-            "OBS_VALUE" => value = Decimal::from_str(attr.value.as_ref().trim()).ok(),
+            "OBS_VALUE" => value = read_decimal::from_text(attr.value.as_ref().trim()),
             _ => {}
         }
     }

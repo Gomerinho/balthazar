@@ -22,6 +22,7 @@ mod logging;
 mod market;
 mod mcp;
 mod native_sidecars;
+mod read_decimal;
 mod routes;
 mod setup_auth;
 mod single_flight;

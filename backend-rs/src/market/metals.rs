@@ -15,6 +15,7 @@ use super::yahoo::{YahooFinance, transport_message};
 use crate::clock::AppClock;
 use crate::http::body::{MAX_RESPONSE_BYTES, read_capped_text};
 use crate::ledger::decimal::{HALF_UP, divide};
+use crate::read_decimal;
 
 const QUOTES_PATH: &str = "/fr/or/cotation-produits/";
 const TIMEOUT: Duration = Duration::from_secs(15);
@@ -156,10 +157,7 @@ pub fn parse_french_amount(cell: &str) -> Option<Decimal> {
     if !FRENCH_AMOUNT.is_match(&text) {
         return None;
     }
-    text.replace(',', ".")
-        .parse::<Decimal>()
-        .ok()
-        .filter(|a| *a > Decimal::ZERO)
+    read_decimal::from_text(&text.replace(',', ".")).filter(|a| *a > Decimal::ZERO)
 }
 
 /// The quote page's prices by product slug; a quote older than a week is ignored.

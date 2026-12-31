@@ -2,6 +2,7 @@
 //! the lot, so a partial list can never overwrite a correct import.
 
 use std::collections::{HashMap, HashSet};
+use std::sync::LazyLock;
 
 use chrono::NaiveDate;
 use rust_decimal::Decimal;
@@ -16,12 +17,14 @@ use crate::http::json::null_as_false;
 use crate::ledger::model::{AccountType, CardNature};
 use crate::ledger::sidecar::SidecarErrorCode;
 use crate::ledger::sync_values::{clean, limit};
+use crate::read_decimal;
 
 /// Same width the other identified-transaction connectors use for the external id.
 const MAX_EXTERNAL_ID_LENGTH: usize = 100;
 const MAX_UNSUPPORTED: usize = 100;
 /// The smallest amount that rounds to 10^12 at 8 places, one digit past NUMERIC(20, 8).
-const DEBT_AMOUNT_BOUND: &str = "999999999999.999999995";
+static DEBT_AMOUNT_BOUND: LazyLock<Decimal> =
+    LazyLock::new(|| read_decimal::from_text("999999999999.999999995").expect("a decimal literal"));
 
 #[derive(Debug, Default, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
@@ -315,8 +318,7 @@ fn prepare_transactions(
 /// counts as odd.
 fn usable_loan(bank: &Bank, loan: Option<LoanDetails>) -> Option<UsableLoan> {
     let loan = loan?;
-    let bound: Decimal = DEBT_AMOUNT_BOUND.parse().expect("debt bound");
-    let fits = |amount: Decimal| amount < bound;
+    let fits = |amount: Decimal| amount < *DEBT_AMOUNT_BOUND;
     let usable = (|| {
         let borrowed_amount = loan
             .borrowed_amount

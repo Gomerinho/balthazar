@@ -29,6 +29,7 @@ use super::euro_info::{
     UpstreamError,
 };
 use super::{NativeSidecar, NativeSidecarError};
+use crate::read_decimal;
 
 pub const DEFAULT_BASE_URL: &str = "https://www.cic.fr";
 pub const CREDIT_MUTUEL_BASE_URL: &str = "https://www.creditmutuel.fr";
@@ -1019,9 +1020,8 @@ pub fn parse_amount(raw: &str) -> Result<Decimal, AccountsFormatError> {
         .filter(|c| !c.is_whitespace() && *c != '.')
         .map(|c| if c == ',' { '.' } else { c })
         .collect();
-    let value: Decimal = digits
-        .parse()
-        .map_err(|_| AccountsFormatError::new(FORMAT_CHANGED, "Unreadable account balance"))?;
+    let value = read_decimal::from_text(&digits)
+        .ok_or_else(|| AccountsFormatError::new(FORMAT_CHANGED, "Unreadable account balance"))?;
     Ok(if &cap["sign"] == "-" { -value } else { value })
 }
 

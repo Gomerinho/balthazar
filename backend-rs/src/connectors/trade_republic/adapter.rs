@@ -13,7 +13,7 @@ use rust_decimal::Decimal;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use super::answers::{self, Position, big_decimal};
+use super::answers::{self, Position};
 use super::ws;
 use crate::AppState;
 use crate::connectors::sidecar::{JobError, JobResult};
@@ -22,6 +22,7 @@ use crate::error::AppError;
 use crate::ledger::decimal::{HALF_UP, set_scale};
 use crate::ledger::model::AccountType;
 use crate::ledger::sidecar::{SidecarBank, SidecarErrorCode};
+use crate::read_decimal;
 
 const BANK: SidecarBank = SidecarBank::TradeRepublic;
 const WS_VERSION: u32 = 31;
@@ -318,7 +319,7 @@ pub fn is_eur_nominal(instrument_payload: &str) -> bool {
 fn is_tradable_book(ticker: &Value) -> bool {
     let side = |name: &str| {
         let price = as_text_or_none(ticker.get(name).and_then(|s| s.get("price")))?;
-        big_decimal(&price).filter(|p| *p > Decimal::ZERO)
+        read_decimal::from_text(&price).filter(|p| *p > Decimal::ZERO)
     };
     let (Some(bid), Some(ask)) = (side("bid"), side("ask")) else {
         return false;
@@ -999,7 +1000,7 @@ impl<'a> Exchange<'a> {
                 );
             }
             Some(text) => {
-                if let Some(quoted) = big_decimal(&text) {
+                if let Some(quoted) = read_decimal::from_text(&text) {
                     let bond = self.bond_isins.contains(isin);
                     self.ticker_prices
                         .insert(isin.to_owned(), ticker_price_in_eur(quoted, bond));

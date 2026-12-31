@@ -7,11 +7,12 @@ use serde::Deserialize;
 use serde_json::{Map, Value};
 
 use super::answer::{self, AnswerError};
-use super::num::{json_decimal, json_i64};
+use super::num::json_i64;
 use super::yahoo::{QUERY_VALUE, transport_message};
 use crate::http::body::MAX_RESPONSE_BYTES;
 use crate::ledger::decimal::{HALF_UP, set_scale};
 use crate::ledger::model::ValuationConfidence;
+use crate::read_decimal;
 
 pub const PROVIDER_NAME: &str = "CEREMA_DV3F";
 
@@ -288,7 +289,7 @@ fn number<'a>(row: &'a Map<String, Value>, field: &str) -> Result<Option<&'a Val
 }
 
 fn decimal(row: &Map<String, Value>, field: &str) -> Result<Option<Decimal>, AnswerError> {
-    Ok(number(row, field)?.and_then(json_decimal))
+    Ok(number(row, field)?.and_then(read_decimal::from_json_number))
 }
 
 fn integer(row: &Map<String, Value>, field: &str) -> Result<Option<i32>, AnswerError> {

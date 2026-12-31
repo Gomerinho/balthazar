@@ -1,8 +1,5 @@
 //! Small Java-compatible helpers for the Enable Banking payloads.
 
-use std::str::FromStr;
-
-use rust_decimal::Decimal;
 use serde::{Deserialize, Deserializer};
 use sha2::{Digest, Sha256};
 
@@ -29,28 +26,6 @@ pub fn lenient_string<'de, D: Deserializer<'de>>(
             _ => None,
         },
     )
-}
-
-/// new BigDecimal(text): an optional sign, digits with at most one point, an optional exponent.
-pub fn parse_big_decimal(text: &str) -> Option<Decimal> {
-    let body = text.strip_prefix(['+', '-']).unwrap_or(text);
-    let (mantissa, exponent) = match body.split_once(['e', 'E']) {
-        Some((mantissa, exponent)) => (mantissa, Some(exponent)),
-        None => (body, None),
-    };
-    let digits = mantissa.chars().filter(char::is_ascii_digit).count();
-    let points = mantissa.chars().filter(|c| *c == '.').count();
-    if digits == 0 || points > 1 || digits + points != mantissa.len() {
-        return None;
-    }
-    if let Some(exp) = exponent {
-        let exp = exp.strip_prefix(['+', '-']).unwrap_or(exp);
-        if exp.is_empty() || !exp.chars().all(|c| c.is_ascii_digit()) {
-            return None;
-        }
-        return Decimal::from_scientific(text).ok();
-    }
-    Decimal::from_str(text).ok()
 }
 
 /// String.substring(0, max) on UTF-16 units, never splitting a character.

@@ -33,8 +33,9 @@ const ANY_MEMBER: &str = "any-member";
 const PROVIDER_LABEL: &str = "provider-label";
 const ROUTE_WITHOUT_AUTH: &str = "route-without-auth";
 const PRIVATE_LOG: &str = "private-log";
+const DECIMAL_PARSER: &str = "decimal-parser";
 
-const RULES: [(&str, &str); 13] = [
+const RULES: [(&str, &str); 14] = [
     (
         INVENTED_ZERO,
         "an amount the bank did not give, or that cannot be read, becomes a plausible number: \
@@ -94,7 +95,15 @@ const RULES: [(&str, &str); 13] = [
         "a log holds no amount and no secret: say what happened without the value, or rename it when it is \
          neither",
     ),
+    (
+        DECIMAL_PARSER,
+        "each reader of decimals ends up with its own idea of a blank, an exponent or a digit too many: call \
+         `read_decimal::from_text` or `from_json`, once the format's own signs are taken off",
+    ),
 ];
+
+/// The one module that turns a text into a decimal.
+const DECIMAL_READER: &str = "read_decimal.rs";
 
 /// Where data comes from outside.
 const OUTSIDE: [&str; 4] = ["connectors", "native_sidecars", "sync", "market"];
@@ -152,6 +161,9 @@ pub fn check(root: &Path) -> Result<(), String> {
         reader.outside = paths[at]
             .strip_prefix(root)
             .is_ok_and(|p| OUTSIDE.iter().any(|folder| p.starts_with(folder)));
+        reader.reads_decimals = paths[at]
+            .strip_prefix(root)
+            .is_ok_and(|p| p == Path::new(DECIMAL_READER));
         reader.visit_file(file);
     }
     statements(&mut reader);
@@ -240,6 +252,7 @@ fn read_escapes(path: &Path, text: &str, errors: &mut Vec<String>) -> Vec<Escape
 struct Reader<'a> {
     file: usize,
     outside: bool,
+    reads_decimals: bool,
     function: Option<Function<'a>>,
     index: Index<'a>,
     /// The first argument of each `query`, `query_as` and `query_scalar`, and that name when no module
@@ -466,6 +479,12 @@ impl<'a> Reader<'a> {
         });
     }
 
+    fn parses_decimal(&mut self, at: &impl Spanned) {
+        if !self.reads_decimals {
+            self.report(at, DECIMAL_PARSER);
+        }
+    }
+
     fn inside(&mut self, function: Function<'a>, visit: impl FnOnce(&mut Self)) {
         self.index.function(function);
         let outer = self.function.replace(function);
@@ -565,6 +584,35 @@ impl<'a> Visit<'a> for Reader<'a> {
         visit::visit_block(self, block);
     }
 
+    fn visit_local(&mut self, local: &'a syn::Local) {
+        if let (Pat::Type(typed), Some(init)) = (&local.pat, &local.init)
+            && mentions(&typed.ty, "Decimal")
+            && let Some(parse) = chain(&init.expr).into_iter().find_map(|link| match link {
+                Expr::MethodCall(c) if c.method == "parse" && c.turbofish.is_none() => Some(c),
+                _ => None,
+            })
+        {
+            self.parses_decimal(&parse.method);
+        }
+        visit::visit_local(self, local);
+    }
+
+    fn visit_expr_path(&mut self, path: &'a syn::ExprPath) {
+        let names: Vec<String> = path
+            .path
+            .segments
+            .iter()
+            .map(|s| s.ident.to_string())
+            .collect();
+        if let [.., of, name] = &names[..]
+            && of == "Decimal"
+            && (name.starts_with("from_str") || name.starts_with("from_scientific"))
+        {
+            self.parses_decimal(&path.path.segments.last());
+        }
+        visit::visit_expr_path(self, path);
+    }
+
     fn visit_expr_call(&mut self, call: &'a syn::ExprCall) {
         let scope = Scope::new(self.file, self.function);
         self.index.call(&scope, call);
@@ -582,6 +630,14 @@ impl<'a> Visit<'a> for Reader<'a> {
 
     fn visit_expr_method_call(&mut self, call: &'a syn::ExprMethodCall) {
         let method = call.method.to_string();
+        if method == "parse"
+            && call
+                .turbofish
+                .as_ref()
+                .is_some_and(|t| mentions(t, "Decimal"))
+        {
+            self.parses_decimal(&call.method);
+        }
         let registers = [
             "permit_all",
             "route",

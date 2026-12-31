@@ -5,7 +5,6 @@
 //! coerced to zero and no row is skipped to "recover".
 
 use std::collections::{BTreeMap, HashMap, HashSet};
-use std::str::FromStr;
 use std::sync::LazyLock;
 
 use chrono::NaiveDate;
@@ -18,6 +17,7 @@ use sha2::{Digest, Sha256};
 use url::Url;
 
 use super::html::{clean_text, deaccent, html_unescape, plain_text};
+use crate::read_decimal;
 
 pub const FORMAT_CHANGED: &str = "UPSTREAM_FORMAT_CHANGED";
 pub const INCOMPLETE: &str = "PORTFOLIO_INCOMPLETE";
@@ -144,20 +144,9 @@ pub struct MovementTransaction {
 /// Parse money from JSON without going through binary floats.
 pub fn decimal_value(value: &Value) -> Option<Decimal> {
     match value {
-        Value::Null | Value::Bool(_) | Value::Array(_) | Value::Object(_) => None,
-        Value::Number(num) => parse_decimal_exact(&num.to_string()),
         Value::String(s) => parse_amount(s),
+        value => read_decimal::from_json_number(value),
     }
-}
-
-fn parse_decimal_exact(raw: &str) -> Option<Decimal> {
-    let trimmed = raw.trim();
-    if trimmed.is_empty() {
-        return None;
-    }
-    Decimal::from_str(trimmed)
-        .or_else(|_| Decimal::from_scientific(trimmed))
-        .ok()
 }
 
 /// Parse a French-formatted amount: `'11 010,00'`, `'-1 234,5'`, `'−9 495,82'`.
@@ -167,10 +156,7 @@ pub fn parse_amount(raw: &str) -> Option<Decimal> {
         .replace(['\u{00a0}', '\u{202f}', ' ', '€'], "")
         .replace('\u{2212}', "-")
         .replace(',', ".");
-    if cleaned.is_empty() || cleaned == "-" || cleaned == "." {
-        return None;
-    }
-    parse_decimal_exact(&cleaned)
+    read_decimal::from_text(cleaned.trim())
 }
 
 /// Strip tags, unescape HTML entities once, normalize whitespace, and truncate.

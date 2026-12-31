@@ -5,9 +5,10 @@ use rust_decimal::Decimal;
 use serde::Deserialize;
 
 use super::balances::real_currency;
-use super::wire::{lenient_string, parse_big_decimal, truncate_utf16};
+use super::wire::{lenient_string, truncate_utf16};
 use crate::ledger::bank_import::TransactionData;
 use crate::ledger::sync_values::{java_is_blank, java_trim};
+use crate::read_decimal;
 
 /// transaction.description is VARCHAR(255) and category VARCHAR(100).
 const MAX_DESCRIPTION_LENGTH: usize = 255;
@@ -209,7 +210,7 @@ fn parse_date(raw: Option<&str>) -> Option<NaiveDate> {
 /// the amount string as well as the indicator.
 fn signed_amount(item: &TransactionItem) -> Option<Decimal> {
     let raw = item.transaction_amount.as_ref()?.amount.as_deref()?;
-    let magnitude = parse_big_decimal(java_trim(raw))?.abs();
+    let magnitude = read_decimal::from_text(java_trim(raw))?.abs();
     Some(if is_debit(item) {
         -magnitude
     } else {

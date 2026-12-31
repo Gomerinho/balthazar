@@ -5,6 +5,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::str::FromStr;
 
 use crate::db::DbHandle;
+use crate::read_decimal;
 use chrono::NaiveDate;
 use rust_decimal::Decimal;
 use serde::Serialize;
@@ -50,16 +51,6 @@ fn lines(text: &str) -> impl Iterator<Item = &str> {
         rest = after.strip_prefix('\n').filter(|_| crlf).unwrap_or(after);
         Some(line)
     })
-}
-
-fn big_decimal(text: &str) -> Option<Decimal> {
-    if text.is_empty() || text.trim() != text {
-        return None;
-    }
-    Decimal::from_str_exact(text)
-        .or_else(|_| Decimal::from_str(text))
-        .or_else(|_| Decimal::from_scientific(text))
-        .ok()
 }
 
 /// [`TRADE_REPUBLIC_CSV_ID_PREFIX`] and the lower-cased name with every run of other characters as
@@ -111,7 +102,7 @@ pub async fn import_accounts(
             tracing::warn!("TR CSV: unknown account type, using OTHER");
             AccountType::Other
         });
-        let Some(balance) = big_decimal(java_trim(parts[2])) else {
+        let Some(balance) = read_decimal::from_text(java_trim(parts[2])) else {
             tracing::warn!("TR CSV: invalid balance, line skipped");
             continue;
         };
@@ -199,7 +190,7 @@ impl Columns {
 
     /// The absolute value of a figure, at the column's scale.
     fn figure(parts: &[String], column: Option<usize>) -> Option<Decimal> {
-        big_decimal(&Self::text(parts, column).replace(',', "."))
+        read_decimal::from_text(&Self::text(parts, column).replace(',', "."))
             .map(|v| set_scale(v.abs(), 8, HALF_UP))
     }
 
@@ -349,7 +340,7 @@ fn validated_row(
         *non_eur += 1;
         return None;
     }
-    let amount = big_decimal(&parts[10].replace(',', "."))?;
+    let amount = read_decimal::from_text(&parts[10].replace(',', "."))?;
     let date_part: String = parts[1].chars().take(10).collect();
     if date_part.len() != 10 {
         return None;

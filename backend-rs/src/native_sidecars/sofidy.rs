@@ -24,6 +24,7 @@ use super::common::{
 };
 use super::{NativeSidecar, NativeSidecarError};
 use crate::http::body::{MAX_RESPONSE_BYTES, read_capped_text};
+use crate::read_decimal;
 
 pub const DEFAULT_BASE_URL: &str = "https://moncompte.sofidy.com";
 pub const HOME_PATH: &str = "/1,accueil.html";
@@ -503,9 +504,9 @@ fn parse_decimal(raw: &str, field: &str) -> Result<Decimal, PositionsFormatError
             format!("{field} is comma-formatted"),
         ));
     }
-    value
-        .parse::<Decimal>()
-        .map_err(|_| PositionsFormatError::new("INVALID_DATA", format!("{field} is not a number")))
+    read_decimal::from_text(&value).ok_or_else(|| {
+        PositionsFormatError::new("INVALID_DATA", format!("{field} is not a number"))
+    })
 }
 
 fn parse_optional_price(raw: &str) -> Result<Option<Decimal>, PositionsFormatError> {

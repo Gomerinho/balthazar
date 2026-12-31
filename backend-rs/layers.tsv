@@ -1,6 +1,6 @@
 # The layers of backend-rs/src, lowest first: name, whether it may name AppState, modules (files or
 # folders at the top of src). A module names its own layer and those below. Read by `make check-layers`.
-base	no-state	clock logging single_flight env config crypto error db
+base	no-state	clock logging single_flight env config crypto error read_decimal db
 http	state	http
 identity	state	auth identity setup_auth
 ledger	no-state	ledger native_sidecars

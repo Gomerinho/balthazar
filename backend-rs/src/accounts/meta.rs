@@ -24,6 +24,7 @@ use crate::ledger::model::{
 };
 use crate::ledger::prices::PriceNeeds;
 use crate::ledger::{access, accounts, liabilities, loans, purchase_history, valuation};
+use crate::read_decimal;
 
 static ENERGY_CLASS: LazyLock<regex::Regex> =
     LazyLock::new(|| regex::Regex::new("^[A-G]$").expect("regex"));
@@ -552,8 +553,7 @@ fn filled<'de, D: Deserializer<'de>, T, E: std::fmt::Display>(
 
 fn decimal<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<Decimal>, D::Error> {
     filled(deserializer, |s| {
-        s.parse::<Decimal>()
-            .or_else(|_| Decimal::from_scientific(s))
+        read_decimal::from_text(s).ok_or("not a number")
     })
 }
 

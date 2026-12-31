@@ -11,6 +11,7 @@ use serde::de::DeserializeOwned;
 use crate::AppState;
 use crate::error::AppError;
 use crate::http::json::{Errors, Lang, read_json};
+use crate::read_decimal;
 
 pub struct Check<'a> {
     pub errors: &'a mut Errors,
@@ -34,7 +35,7 @@ impl Check<'_> {
         min: &str,
         inclusive: bool,
     ) -> &mut Self {
-        let bound: Decimal = min.parse().expect("a decimal bound");
+        let bound = read_decimal::from_text(min).expect("a decimal bound");
         if let Some(v) = value {
             let ok = if inclusive { v >= bound } else { v > bound };
             if !ok {
@@ -57,7 +58,7 @@ impl Check<'_> {
 
     /// @DecimalMax(value), inclusive; null is valid.
     pub fn decimal_max(&mut self, field: &str, value: Option<Decimal>, max: &str) -> &mut Self {
-        let bound: Decimal = max.parse().expect("a decimal bound");
+        let bound = read_decimal::from_text(max).expect("a decimal bound");
         if let Some(v) = value
             && v > bound
         {

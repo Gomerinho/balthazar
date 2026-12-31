@@ -4,6 +4,7 @@
 use rust_decimal::Decimal;
 
 use crate::http::json::Errors;
+use crate::read_decimal;
 
 /// @DecimalMin(value) inclusive, with its default message; null is valid.
 pub fn decimal_min(errors: &mut Errors, field: &str, value: Option<Decimal>, min: &str) {
@@ -18,7 +19,7 @@ pub fn decimal_min_msg(
     min: &str,
     message: Option<&str>,
 ) {
-    let bound: Decimal = min.parse().expect("a decimal bound");
+    let bound = read_decimal::from_text(min).expect("a decimal bound");
     if value.is_some_and(|v| v < bound) {
         let message = message.map_or_else(
             || {
@@ -41,7 +42,7 @@ pub fn decimal_max_msg(
     max: &str,
     message: Option<&str>,
 ) {
-    let bound: Decimal = max.parse().expect("a decimal bound");
+    let bound = read_decimal::from_text(max).expect("a decimal bound");
     if value.is_some_and(|v| v > bound) {
         let message = message.map_or_else(
             || {

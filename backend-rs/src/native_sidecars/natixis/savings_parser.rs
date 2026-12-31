@@ -4,12 +4,12 @@
 
 use std::collections::{HashMap, HashSet};
 use std::fmt;
-use std::str::FromStr;
 
 use rust_decimal::Decimal;
 use serde_json::{Map, Value};
 
 use super::contract::{PlanPayload, PositionPayload};
+use crate::read_decimal;
 
 pub const FORMAT_CHANGED: &str = "UPSTREAM_FORMAT_CHANGED";
 pub const PORTFOLIO_INCOMPLETE: &str = "PORTFOLIO_INCOMPLETE";
@@ -55,19 +55,6 @@ pub fn money_close(actual: Decimal, expected: Decimal) -> bool {
     diff <= tolerance
 }
 
-fn parse_decimal_str(raw: &str, what: &str) -> Result<Decimal, SavingsFormatError> {
-    let trimmed = raw.trim();
-    if trimmed.is_empty() {
-        return Err(SavingsFormatError::new(
-            FORMAT_CHANGED,
-            format!("{what} is not a number"),
-        ));
-    }
-    Decimal::from_str(trimmed)
-        .or_else(|_| Decimal::from_scientific(trimmed))
-        .map_err(|_| SavingsFormatError::new(FORMAT_CHANGED, format!("{what} is not a number")))
-}
-
 pub(crate) fn parse_decimal_opt(
     value: Option<&Value>,
     what: &str,
@@ -84,12 +71,9 @@ pub(crate) fn parse_decimal_opt(
                 Ok(None)
             }
         }
-        Some(Value::Number(n)) => parse_decimal_str(&n.to_string(), what).map(Some),
-        Some(Value::String(s)) => parse_decimal_str(s, what).map(Some),
-        Some(_) => Err(SavingsFormatError::new(
-            FORMAT_CHANGED,
-            format!("{what} is not a number"),
-        )),
+        Some(value) => read_decimal::from_json(value).map(Some).ok_or_else(|| {
+            SavingsFormatError::new(FORMAT_CHANGED, format!("{what} is not a number"))
+        }),
     }
 }
 

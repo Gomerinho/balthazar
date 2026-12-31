@@ -6,7 +6,6 @@
 //! half-written. Arithmetic on upstream numbers is checked: a parser of external data never panics.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
-use std::str::FromStr;
 use std::sync::LazyLock;
 
 use chrono::{DateTime, NaiveDate, NaiveDateTime, Utc};
@@ -17,6 +16,7 @@ use serde_json::{Map, Value};
 
 use crate::ledger::decimal::HALF_UP;
 use crate::ledger::sync_values::lines_close;
+use crate::read_decimal;
 
 pub const FORMAT_CHANGED: &str = "UPSTREAM_FORMAT_CHANGED";
 pub const PORTFOLIO_INCOMPLETE: &str = "PORTFOLIO_INCOMPLETE";
@@ -495,11 +495,9 @@ fn opt_signed(value: &(impl FieldSource + ?Sized), key: &str) -> Result<Option<D
     match value.field(key) {
         None | Some(Value::Null) => Ok(None),
         // A string where a number belongs means the format moved.
-        Some(Value::Number(n)) => {
-            let raw = n.to_string();
-            let parsed = Decimal::from_str(&raw)
-                .or_else(|_| Decimal::from_scientific(&raw))
-                .map_err(|_| PortfolioError::format(format!("{key} is not a number")))?;
+        Some(number) => {
+            let parsed = read_decimal::from_json_number(number)
+                .ok_or_else(|| PortfolioError::format(format!("{key} is not a number")))?;
             // -0 is zero: it must never serialize as "-0.0".
             Ok(Some(if parsed.is_zero() {
                 Decimal::ZERO
@@ -507,7 +505,6 @@ fn opt_signed(value: &(impl FieldSource + ?Sized), key: &str) -> Result<Option<D
                 parsed
             }))
         }
-        Some(_) => Err(PortfolioError::format(format!("{key} is not a number"))),
     }
 }
 

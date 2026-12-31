@@ -8,11 +8,12 @@ use chrono::{NaiveDate, NaiveDateTime};
 use rust_decimal::Decimal;
 use serde::Deserialize;
 
-use super::wire::{first_non_blank, lenient_string, parse_big_decimal, truncate_utf16};
+use super::wire::{first_non_blank, lenient_string, truncate_utf16};
 use crate::error::AppError;
 use crate::ledger::model::{AccountType, CardNature};
 use crate::ledger::sync_error::{JobError, JobResult, SyncError, SyncErrorKind};
 use crate::ledger::sync_values::java_trim;
+use crate::read_decimal;
 
 const BALANCE_TYPE_PRIORITY: [&str; 5] = ["CLBD", "XPCD", "ITBD", "ITAV", "CLAV"];
 /// ISO 20022 balance types that count booked operations only. An available/expected balance
@@ -493,7 +494,7 @@ fn amount_of(uid: &str, item: &BalanceItem) -> JobResult<Decimal> {
         .and_then(|a| a.amount.as_deref())
         // allowed(invented-zero): an empty text is not a number: the next line returns an error
         .unwrap_or_default();
-    parse_big_decimal(java_trim(amount)).ok_or_else(|| {
+    read_decimal::from_text(java_trim(amount)).ok_or_else(|| {
         JobError::App(AppError::Internal(format!(
             "NumberFormatException: malformed Enable Banking balance amount for account {}",
             super::wire::fingerprint(Some(uid))
@@ -624,7 +625,7 @@ fn preferred_account<'a>(uid: &str, c: &'a Candidates) -> JobResult<&'a BalanceI
 fn is_whole_overdraft(details: Option<&AccountDetails>, available: Decimal) -> bool {
     details
         .and_then(|d| d.credit_limit.as_ref()?.amount.as_deref())
-        .and_then(|limit| parse_big_decimal(java_trim(limit)))
+        .and_then(|limit| read_decimal::from_text(java_trim(limit)))
         == Some(available)
 }
 

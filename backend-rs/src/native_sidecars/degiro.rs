@@ -23,6 +23,7 @@ use url::Url;
 use super::common::{MemoryCookieJar, PendingStore, build_http_client, normalize_base_url};
 use super::{NativeSidecar, NativeSidecarError};
 use crate::http::body::{MAX_RESPONSE_BYTES, ReadBodyError, read_capped_bytes};
+use crate::read_decimal;
 
 pub const DEFAULT_BASE_URL: &str = "https://trader.degiro.nl";
 
@@ -554,19 +555,11 @@ fn sanitize_string(value: Option<&Value>) -> Option<String> {
 
 /// `Ok(None)` for a field DEGIRO leaves empty; an error for one that holds something else than a number.
 fn parse_decimal(value: Option<&Value>, what: &str) -> Result<Option<Decimal>, NativeSidecarError> {
-    let text = match value {
-        None | Some(Value::Null) => return Ok(None),
-        Some(Value::Number(n)) => n.to_string(),
-        Some(Value::String(s)) => s.trim().to_owned(),
-        Some(_) => return Err(not_a_number(what)),
-    };
-    if text.is_empty() || text.eq_ignore_ascii_case("NULL") {
-        return Ok(None);
-    }
-    text.parse::<Decimal>()
-        .or_else(|_| Decimal::from_scientific(&text))
-        .map(Some)
-        .map_err(|_| not_a_number(what))
+    let value = value.filter(|v| {
+        !v.as_str()
+            .is_some_and(|text| text.trim().eq_ignore_ascii_case("NULL"))
+    });
+    read_decimal::from_optional_json(value).map_err(|_| not_a_number(what))
 }
 
 fn not_a_number(what: &str) -> NativeSidecarError {

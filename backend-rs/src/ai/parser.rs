@@ -2,7 +2,6 @@
 //! matching Spring AI's BeanOutputConverter (ThinkingTagCleaner + MarkdownCodeBlockCleaner)
 //! and SpringAiCategorizer.toSuggestion.
 
-use std::str::FromStr;
 use std::sync::LazyLock;
 
 use regex::Regex;
@@ -14,6 +13,7 @@ use serde_json::Value;
 use crate::ai::error::AiError;
 use crate::budget::ai_job::CategorySuggestion;
 use crate::market::answer::{self, AnswerError, nullable};
+use crate::read_decimal;
 
 /// Patterns from Spring AI's ThinkingTagCleaner.DEFAULT_PATTERNS.
 static THINKING_PATTERNS: LazyLock<Vec<Regex>> = LazyLock::new(|| {
@@ -74,15 +74,9 @@ struct Confidence(Decimal);
 
 impl<'de> Deserialize<'de> for Confidence {
     fn deserialize<D: Deserializer<'de>>(from: D) -> Result<Self, D::Error> {
-        let text = match Value::deserialize(from)? {
-            Value::Number(number) => number.to_string(),
-            Value::String(text) => text.trim().to_owned(),
-            _ => return Err(D::Error::custom("not a number")),
-        };
-        Decimal::from_str(&text)
-            .or_else(|_| Decimal::from_scientific(&text))
+        read_decimal::from_json(&Value::deserialize(from)?)
             .map(Self)
-            .map_err(|_| D::Error::custom("not a number"))
+            .ok_or_else(|| D::Error::custom("not a number"))
     }
 }
 

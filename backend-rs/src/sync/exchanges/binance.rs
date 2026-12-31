@@ -10,14 +10,13 @@ use serde_json::Value;
 use sha2::Sha256;
 
 use super::model::{ExchangeCredentials, ExchangePosition, ExchangeType};
-use super::port::{
-    ExchangePort, checked_quantity_sum, describe, is_blank, is_json, parse_big_decimal, scalar_text,
-};
+use super::port::{ExchangePort, checked_quantity_sum, describe, is_blank, is_json, scalar_text};
 use crate::AppState;
 use crate::clock::AppClock;
 use crate::error::AppError;
 use crate::http::body::{ReadBodyError, read_capped_bytes};
 use crate::ledger::sync_error::{JobError, JobResult, SyncError, SyncErrorKind};
+use crate::read_decimal;
 
 const TIMEOUT: Duration = Duration::from_secs(10);
 const ACCOUNT_PATH: &str = "/api/v3/account";
@@ -105,7 +104,7 @@ fn as_text(node: Option<&Value>, default: &str) -> String {
 
 fn amount(node: Option<&Value>) -> JobResult<Decimal> {
     let text = as_text(node, "0");
-    parse_big_decimal(&text)
+    read_decimal::from_text(&text)
         .ok_or_else(|| AppError::internal("Binance returned a balance that is not a number").into())
 }
 
