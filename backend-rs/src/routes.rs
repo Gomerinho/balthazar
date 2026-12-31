@@ -40,11 +40,15 @@ pub fn build(routes: Routes, state: AppState) -> Router {
         app: state.clone(),
         permits: permits.into(),
     };
-    router
+    let mut router = router
         .method_not_allowed_fallback(http::method_not_allowed)
         .fallback(http::fallback)
         .layer(from_fn(http::finish_login_completions))
-        .layer(from_fn_with_state(state.clone(), http::mark_price_refresh))
+        .layer(from_fn_with_state(state.clone(), http::mark_price_refresh));
+    if state.config.is_dev {
+        router = router.layer(from_fn(http::dev_fault::inject));
+    }
+    router
         .layer(from_fn_with_state(security, layer::secure))
         .layer(from_fn_with_state(state.clone(), guards::setup_gate))
         .layer(from_fn_with_state(state.clone(), guards::cross_site_guard))

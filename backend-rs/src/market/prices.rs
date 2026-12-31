@@ -454,6 +454,13 @@ impl PriceService {
         if tickers.is_empty() {
             return HashMap::new();
         }
+        if crate::http::dev_fault::price_unavailable() {
+            let mut result = HashMap::new();
+            if tickers.iter().any(|t| t.eq_ignore_ascii_case("EUR")) {
+                result.insert("EUR".to_owned(), Decimal::ONE);
+            }
+            return result;
+        }
         if crypto_only {
             self.learn_crypto_tickers(tickers).await;
         }
@@ -720,6 +727,9 @@ impl PriceService {
         from: NaiveDateTime,
         to: NaiveDateTime,
     ) -> Vec<(NaiveDateTime, Decimal)> {
+        if crate::http::dev_fault::price_unavailable() {
+            return Vec::new();
+        }
         if java_is_blank(ticker) || ticker.eq_ignore_ascii_case("EUR") {
             return Vec::new();
         }
@@ -735,6 +745,27 @@ impl PriceService {
     }
 }
 
+pub(super) fn eur_only_quotes(
+    tickers: &BTreeSet<String>,
+    today: NaiveDate,
+) -> HashMap<String, Quote> {
+    let mut resolved = HashMap::new();
+    if tickers
+        .iter()
+        .any(|t| !java_is_blank(t) && t.eq_ignore_ascii_case("EUR"))
+    {
+        resolved.insert(
+            "EUR".to_owned(),
+            Quote {
+                price: Decimal::ONE,
+                as_of: today,
+                live: true,
+            },
+        );
+    }
+    resolved
+}
+
 #[async_trait]
 impl PriceRead for PriceService {
     async fn quotes(
@@ -743,6 +774,9 @@ impl PriceRead for PriceService {
         crypto_only: bool,
         today: NaiveDate,
     ) -> HashMap<String, Quote> {
+        if crate::http::dev_fault::price_unavailable() {
+            return eur_only_quotes(tickers, today);
+        }
         let mut resolved = HashMap::new();
         let mut candidates = BTreeSet::new();
         for ticker in tickers.iter().filter(|t| !java_is_blank(t)) {
@@ -849,6 +883,9 @@ impl PriceRead for PriceService {
         isins: &BTreeSet<String>,
         today: NaiveDate,
     ) -> HashMap<String, Quote> {
+        if crate::http::dev_fault::price_unavailable() {
+            return HashMap::new();
+        }
         let live: Vec<(String, Option<IsinQuote>)> = stream::iter(isins.iter().cloned())
             .map(|isin| async move {
                 let quote = self.isin.quote(&isin).await;
@@ -881,6 +918,10 @@ impl PriceRead for PriceService {
     }
 
     async fn fx_rate_eur(&self, currency: &str) -> Option<Decimal> {
+        if crate::http::dev_fault::price_unavailable() {
+            return (currency.trim().is_empty() || currency.eq_ignore_ascii_case("EUR"))
+                .then_some(Decimal::ONE);
+        }
         self.yahoo.fx_rate_to_eur(Some(currency)).await
     }
 }
