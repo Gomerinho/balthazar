@@ -787,13 +787,11 @@ async fn rewrite_account(
         }
     }
     tx.commit().await?;
-    for (snap, candidate) in &written {
+    for (snap, _) in &written {
         tracing::info!(
-            "Rewrote the snapshot of account {} on {}: balance {} -> {} (#705)",
+            "Rewrote the snapshot of account {} on {} (#705)",
             account.id,
-            snap.date,
-            snap.balance,
-            candidate
+            snap.date
         );
     }
     Ok((written.len(), complete))

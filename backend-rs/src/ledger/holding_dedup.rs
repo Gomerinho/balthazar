@@ -45,13 +45,8 @@ pub fn vwap_merge(prev: &HoldingAgg, next: &HoldingAgg) -> HoldingAgg {
 
     if mixed_signs {
         tracing::warn!(
-            "IBKR: netting mixed-sign positions for '{}': {} @ {:?} vs {} @ {:?} -> net {}",
-            name.as_deref().unwrap_or("null"),
-            prev.quantity,
-            prev.average_buy_in,
-            next.quantity,
-            next.average_buy_in,
-            total_quantity
+            "IBKR: netting mixed-sign positions for '{}'",
+            name.as_deref().unwrap_or("null")
         );
         let larger = if prev.quantity.abs() >= next.quantity.abs() {
             prev

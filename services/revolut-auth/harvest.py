@@ -397,9 +397,7 @@ def _with_wallet_parents(
         if wallet_id is not None:
             acc = dict(acc)
             if wallet_id not in wallet_currencies:
-                log.warning(
-                    "account %s has unresolvable parent %s -- keeping it top-level", acc["externalId"], wallet_id
-                )
+                log.warning("an account has an unresolvable parent -- keeping it top-level")
                 acc["parentExternalId"] = None
             elif acc["currency"] != wallet_currencies[wallet_id]:
                 acc["parentExternalId"] = None
@@ -411,9 +409,7 @@ def _with_wallet_parents(
             # Revolut sometimes hands a pocket the same id as its own wallet (the pocket
             # loop below already refuses to self-parent it); don't emit a second account
             # under that externalId on top of it.
-            log.warning(
-                "wallet %s already has an account with that externalId -- skipping its synthetic parent", wallet_id
-            )
+            log.warning("a wallet shares its externalId with an account -- skipping its synthetic parent")
             continue
         out.append(
             {

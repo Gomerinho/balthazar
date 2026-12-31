@@ -30,8 +30,9 @@ const UNNAMED_ANSWER: &str = "unnamed-answer";
 const UNCHECKED_SQL: &str = "unchecked-sql";
 const ANY_MEMBER: &str = "any-member";
 const PROVIDER_LABEL: &str = "provider-label";
+const PRIVATE_LOG: &str = "private-log";
 
-const RULES: [(&str, &str); 11] = [
+const RULES: [(&str, &str); 12] = [
     (
         INVENTED_ZERO,
         "an amount the bank did not give, or that cannot be read, becomes a plausible number: \
@@ -80,6 +81,11 @@ const RULES: [(&str, &str); 11] = [
     (
         PROVIDER_LABEL,
         "`provider` is a label the user can edit: choose accounts by the prefix of `external_account_id`",
+    ),
+    (
+        PRIVATE_LOG,
+        "a log holds no amount and no secret: say what happened without the value, or rename it when it is \
+         neither",
     ),
 ];
 
@@ -464,6 +470,14 @@ impl<'a> Visit<'a> for Reader<'a> {
     }
 
     fn visit_macro(&mut self, mac: &'a syn::Macro) {
+        for (line, value) in crate::logs::printed(mac) {
+            self.findings.push(Finding {
+                file: self.file,
+                line,
+                rule: PRIVATE_LOG,
+                detail: format!("`{value}`: "),
+            });
+        }
         let name = mac.path.segments.last().map(|s| s.ident.to_string());
         if matches!(name.as_deref(), Some("sql" | "sql_any_member")) {
             if let Ok(text) = mac.parse_body::<syn::LitStr>() {

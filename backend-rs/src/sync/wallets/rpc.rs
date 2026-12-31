@@ -55,13 +55,13 @@ impl WalletBalance {
 }
 
 /// A usable JSON-RPC 2.0 response carries a result and no error; a legitimate zero result is
-/// kept apart from a missing one, which must never read as a 0 balance.
+/// kept apart from a missing one, which must never read as a 0 balance. The error's own text may
+/// quote the address, so only its code is kept.
 pub fn require_result<'a>(response: &'a Value, context: &str) -> Result<&'a Value, WalletError> {
     if let Some(error) = response.get("error").filter(|e| !e.is_null()) {
         return Err(WalletError::rpc(format!(
-            "{context}: RPC error {} - {}",
-            text_or(error.get("code"), "?"),
-            text_or(error.get("message"), "unknown")
+            "{context}: RPC error {}",
+            text_or(error.get("code"), "?")
         )));
     }
     match response.get("result") {

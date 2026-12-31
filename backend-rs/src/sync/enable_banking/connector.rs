@@ -163,13 +163,16 @@ async fn call<T: DeserializeOwned>(
         request = request.json(&body);
     }
     let failed = |message: String| EbError::sync(format!("{context}: {message}"));
-    let response = request.send().await.map_err(|e| failed(e.to_string()))?;
+    let response = request
+        .send()
+        .await
+        .map_err(|e| failed(e.without_url().to_string()))?;
     let status = response.status();
     let called = response.url().to_string();
     let text = read_capped_text(response, MAX_RESPONSE_BYTES)
         .await
         .map_err(|e| match e {
-            ReadBodyError::Transport(err) => failed(err.to_string()),
+            ReadBodyError::Transport(err) => failed(err.without_url().to_string()),
             ReadBodyError::TooLarge { limit } => {
                 failed(format!("response body exceeds {limit} bytes"))
             }
@@ -184,15 +187,23 @@ async fn call<T: DeserializeOwned>(
         &text,
     );
     if status.is_client_error() || status.is_server_error() {
-        return Err(failed(match report {
+        let answer = match report {
             Report::Body => text,
             Report::StatusAndBody => format!("[{}] {text}", status_name(status)),
-        }));
+        };
+        return Err(EbError::refused(context, &answer, status));
     }
     if text.trim().is_empty() {
         return Ok(None);
     }
-    serde_json::from_str::<Option<T>>(&text).map_err(|e| failed(e.to_string()))
+    serde_json::from_str::<Option<T>>(&text).map_err(|e| {
+        // Not the error itself: it quotes the value it refused, which can be an amount.
+        failed(format!(
+            "unreadable answer (line {}, column {})",
+            e.line(),
+            e.column()
+        ))
+    })
 }
 
 fn segment(value: &str) -> String {

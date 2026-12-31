@@ -76,7 +76,7 @@ pub async fn scan(state: &AppState, address: &str) -> Result<Scan, WalletError> 
                 .checked_add(scan_chain(state, &chain_key, name, &mut at_once, &mut used).await?)
                 .ok_or_else(balance_out_of_range)?;
         }
-        tracing::info!("Bitcoin HD wallet balance: {total} sats");
+        tracing::info!("Bitcoin HD wallet balance read");
         total
     } else {
         let read = fetch_address(state, address.to_owned()).await?;
