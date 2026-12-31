@@ -1,40 +1,81 @@
-//! What the adapters share: the error that fails a wallet sync, JSON-RPC envelope validation
-//! (JsonRpcResponse.requireResult) and Jackson's lenient JsonNode reads.
+//! What the adapters share: the one error of the wallets, the HTTP exchange with a node, the
+//! JSON-RPC envelope and the decoding of its result.
 
 use std::time::Duration;
 
+use reqwest::StatusCode;
 use rust_decimal::Decimal;
-use rust_decimal::prelude::ToPrimitive;
+use serde::de::DeserializeOwned;
 use serde_json::Value;
 
 use crate::AppState;
+use crate::error::AppError;
 use crate::http::body::{ReadBodyError, read_capped_bytes};
 
 /// Every upstream call is bounded by this, as the Java adapters' WebClient timeouts.
 pub const CALL_TIMEOUT: Duration = Duration::from_secs(10);
 const MAX_RESPONSE_BYTES: usize = 256 * 1024;
 
-/// A failed balance fetch. expected is WalletRpcException's "routine sync problem" (a WARN);
-/// anything else is logged as a bug (an ERROR). Both reach the user as the same 422.
-#[derive(Debug)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ErrorKind {
+    /// No answer: connection, timeout or HTTP status.
+    Network,
+    RateLimit,
+    /// The node answered an error of its own.
+    Rpc,
+    /// An answer that is not what the code knows how to read.
+    Shape,
+    /// The address or key itself is wrong.
+    Address,
+    /// Readable answers that do not explain the whole wallet.
+    Incomplete,
+    /// Nothing prices what the wallet holds.
+    Price,
+    Storage,
+}
+
+/// Why a wallet could not be read. The message goes to the logs: no address, no amount.
+#[derive(Debug, thiserror::Error)]
+#[error("{message}")]
 pub struct WalletError {
+    pub kind: ErrorKind,
     pub message: String,
-    pub expected: bool,
 }
 
 impl WalletError {
-    pub fn rpc(message: impl Into<String>) -> Self {
+    pub fn new(kind: ErrorKind, message: impl Into<String>) -> Self {
         Self {
+            kind,
             message: message.into(),
-            expected: true,
         }
     }
 
-    pub fn unexpected(message: impl Into<String>) -> Self {
-        Self {
-            message: message.into(),
-            expected: false,
-        }
+    pub fn shape(message: impl Into<String>) -> Self {
+        Self::new(ErrorKind::Shape, message)
+    }
+
+    pub fn address(message: impl Into<String>) -> Self {
+        Self::new(ErrorKind::Address, message)
+    }
+
+    pub fn incomplete(message: impl Into<String>) -> Self {
+        Self::new(ErrorKind::Incomplete, message)
+    }
+
+    /// The same error, saying what was being read.
+    pub fn during(self, what: &str) -> Self {
+        Self::new(self.kind, format!("{what}: {}", self.message))
+    }
+
+    /// A routine sync problem, against one that needs the code or the database looked at.
+    pub fn is_routine(&self) -> bool {
+        !matches!(self.kind, ErrorKind::Shape | ErrorKind::Storage)
+    }
+}
+
+impl From<AppError> for WalletError {
+    fn from(error: AppError) -> Self {
+        Self::new(ErrorKind::Storage, error.to_string())
     }
 }
 
@@ -54,31 +95,39 @@ impl WalletBalance {
     }
 }
 
-/// A usable JSON-RPC 2.0 response carries a result and no error; a legitimate zero result is
-/// kept apart from a missing one, which must never read as a 0 balance. The error's own text may
-/// quote the address, so only its code is kept.
-pub fn require_result<'a>(response: &'a Value, context: &str) -> Result<&'a Value, WalletError> {
+/// The result of a JSON-RPC 2.0 response, null included. A missing one is an error: it must never
+/// read as a 0 balance. The error's own text may quote the address, so only its code is kept.
+pub fn result_of(response: Option<Value>) -> Result<Value, WalletError> {
+    let mut response = response.ok_or_else(|| WalletError::shape("RPC returned no response"))?;
     if let Some(error) = response.get("error").filter(|e| !e.is_null()) {
-        return Err(WalletError::rpc(format!(
-            "{context}: RPC error {}",
-            text_or(error.get("code"), "?")
-        )));
+        return Err(match error.get("code").and_then(Value::as_i64) {
+            Some(429) => WalletError::new(ErrorKind::RateLimit, "RPC error 429"),
+            Some(code) => WalletError::new(ErrorKind::Rpc, format!("RPC error {code}")),
+            None => WalletError::new(ErrorKind::Rpc, "RPC error without a code"),
+        });
     }
-    match response.get("result") {
-        Some(result) if !result.is_null() => Ok(result),
-        _ => Err(WalletError::rpc(format!(
-            "{context}: RPC response missing 'result'"
-        ))),
-    }
+    response
+        .get_mut("result")
+        .map(Value::take)
+        .ok_or_else(|| WalletError::shape("RPC response missing 'result'"))
 }
 
-/// The upstream failure of one HTTP exchange: transport, status or an unparseable body.
-#[derive(Debug)]
-pub struct CallError(pub String);
+/// An answer as the type that names what the code needs from it.
+pub fn decode<T: DeserializeOwned>(value: Value, what: &str) -> Result<T, WalletError> {
+    serde_json::from_value(value).map_err(|e| {
+        // Serde quotes the value it refuses, which can be an address or an amount.
+        let reason = e.to_string();
+        let reason = if reason.starts_with("missing field") {
+            reason.as_str()
+        } else {
+            "a value of another type or format"
+        };
+        WalletError::shape(format!("{what}: unexpected answer, {reason}"))
+    })
+}
 
-/// Sends the request and parses the body; an empty body is None, as WebClient's bodyToMono
-/// completes empty.
-pub async fn send(request: reqwest::RequestBuilder) -> Result<Option<Value>, CallError> {
+/// Sends the request and parses the body; None when it is empty.
+pub async fn send(request: reqwest::RequestBuilder) -> Result<Option<Value>, WalletError> {
     send_capped(request, MAX_RESPONSE_BYTES).await
 }
 
@@ -86,19 +135,19 @@ pub async fn send(request: reqwest::RequestBuilder) -> Result<Option<Value>, Cal
 pub async fn send_capped(
     request: reqwest::RequestBuilder,
     max_bytes: usize,
-) -> Result<Option<Value>, CallError> {
+) -> Result<Option<Value>, WalletError> {
     let response = request
         .timeout(CALL_TIMEOUT)
         .send()
         .await
         .and_then(reqwest::Response::error_for_status)
-        .map_err(|e| CallError(without_url(&e)))?;
+        .map_err(|e| failed_call(&e))?;
     let body = read_capped_bytes(response, max_bytes)
         .await
         .map_err(|e| match e {
-            ReadBodyError::Transport(err) => CallError(without_url(&err)),
+            ReadBodyError::Transport(err) => failed_call(&err),
             ReadBodyError::TooLarge { limit } => {
-                CallError(format!("unreadable body: response exceeds {limit} bytes"))
+                WalletError::shape(format!("unreadable body: response exceeds {limit} bytes"))
             }
         })?;
     if body.is_empty() {
@@ -106,66 +155,29 @@ pub async fn send_capped(
     }
     serde_json::from_slice(&body)
         .map(Some)
-        .map_err(|e| CallError(format!("unreadable body: {e}")))
+        .map_err(|e| WalletError::shape(format!("unreadable body: {e}")))
 }
 
 /// Bitcoin URLs carry the address in their path, so they stay out of the logs.
-fn without_url(error: &reqwest::Error) -> String {
-    let kind = if error.is_timeout() {
-        "timeout"
+fn failed_call(error: &reqwest::Error) -> WalletError {
+    let (kind, message) = if error.is_timeout() {
+        (ErrorKind::Network, "timeout".to_owned())
     } else if error.is_connect() {
-        "connection failed"
+        (ErrorKind::Network, "connection failed".to_owned())
     } else if let Some(status) = error.status() {
-        return format!("HTTP {status}");
+        let kind = if status == StatusCode::TOO_MANY_REQUESTS {
+            ErrorKind::RateLimit
+        } else {
+            ErrorKind::Network
+        };
+        (kind, format!("HTTP {status}"))
     } else {
-        "request failed"
+        (ErrorKind::Network, "request failed".to_owned())
     };
-    kind.to_owned()
+    WalletError::new(kind, message)
 }
 
 /// A POST of a JSON-RPC request.
 pub fn post_json(state: &AppState, url: &str, request: &Value) -> reqwest::RequestBuilder {
     state.http.post(url).json(request)
-}
-
-/// JsonNode.asText(): a string as is, a number or boolean as its text, null as "null", a
-/// container as "".
-pub fn as_text(value: &Value) -> String {
-    match value {
-        Value::String(s) => s.clone(),
-        Value::Number(n) => n.to_string(),
-        Value::Bool(b) => b.to_string(),
-        Value::Null => "null".to_owned(),
-        Value::Array(_) | Value::Object(_) => String::new(),
-    }
-}
-
-/// JsonNode.path(..).asText(default): the default for a missing or null node.
-pub fn text_or(value: Option<&Value>, default: &str) -> String {
-    match value {
-        None | Some(Value::Null) => default.to_owned(),
-        Some(value) => as_text(value),
-    }
-}
-
-/// JsonNode.path(..).asLong(0): numbers truncated toward zero, numeric text parsed, true as 1.
-pub fn as_long(value: Option<&Value>) -> i64 {
-    let truncated = |text: &str| -> Option<i64> {
-        text.parse::<i64>()
-            .ok()
-            .or_else(|| parse_decimal(text).and_then(|d| d.trunc().to_i64()))
-    };
-    match value {
-        Some(Value::Number(n)) => truncated(&n.to_string()).unwrap_or(0),
-        Some(Value::String(s)) => truncated(s.trim()).unwrap_or(0),
-        Some(Value::Bool(b)) => i64::from(*b),
-        _ => 0,
-    }
-}
-
-/// new BigDecimal(text): plain or scientific notation.
-pub fn parse_decimal(text: &str) -> Option<Decimal> {
-    text.parse::<Decimal>()
-        .ok()
-        .or_else(|| Decimal::from_scientific(text).ok())
 }

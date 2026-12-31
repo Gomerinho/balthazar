@@ -8,11 +8,11 @@ use std::time::Duration;
 
 use chrono::{DateTime, NaiveDate, TimeDelta, Utc};
 use rust_decimal::Decimal;
-use serde_json::Value;
+use serde::Deserialize;
 
 use super::bitcoin::{self, Scan, Used};
 use super::history::{self, Movement};
-use super::rpc;
+use super::rpc::{self, ErrorKind, WalletError};
 use crate::AppState;
 
 /// Esplora's fixed page size for confirmed transactions.
@@ -88,7 +88,12 @@ pub async fn import(state: &AppState, wallet_id: i64, member_id: i64, scan: &Sca
     }
 }
 
-async fn run(state: &AppState, wallet_id: i64, member_id: i64, scan: &Scan) -> Result<(), String> {
+async fn run(
+    state: &AppState,
+    wallet_id: i64,
+    member_id: i64,
+    scan: &Scan,
+) -> Result<(), WalletError> {
     let remembered = &state.sync.wallets.bitcoin;
     let movements = if let Some(movements) = remembered.get(wallet_id, &scan.used) {
         movements
@@ -96,13 +101,17 @@ async fn run(state: &AppState, wallet_id: i64, member_id: i64, scan: &Scan) -> R
         let (movements, settled) =
             tokio::time::timeout(FETCH_BUDGET, fetch_movements(state, &scan.used))
                 .await
-                .map_err(|_| "the explorer took too long".to_owned())??;
+                .map_err(|_| {
+                    WalletError::new(ErrorKind::Network, "the explorer took too long")
+                })??;
         let total = movements
             .iter()
             .try_fold(0i64, |sum, m| sum.checked_add(m.net_sats))
             .ok_or_else(out_of_range)?;
         if total != scan.sats {
-            return Err("the transactions do not add up to the confirmed balance".into());
+            return Err(WalletError::incomplete(
+                "the transactions do not add up to the confirmed balance",
+            ));
         }
         let movements: Arc<[BitcoinTx]> = movements.into();
         if settled {
@@ -130,12 +139,12 @@ fn btc(sats: i64) -> Decimal {
     Decimal::new(sats, 8)
 }
 
-fn out_of_range() -> String {
-    "amount out of range".into()
+fn out_of_range() -> WalletError {
+    WalletError::shape("amount out of range")
 }
 
-fn malformed() -> String {
-    "unreadable explorer transaction".into()
+fn malformed() -> WalletError {
+    WalletError::shape("unreadable explorer transaction")
 }
 
 /// Every confirmed transaction of the addresses, each counted once over the whole set, and
@@ -143,7 +152,7 @@ fn malformed() -> String {
 async fn fetch_movements(
     state: &AppState,
     used: &[Used],
-) -> Result<(Vec<BitcoinTx>, bool), String> {
+) -> Result<(Vec<BitcoinTx>, bool), WalletError> {
     let own: HashSet<String> = used.iter().map(|u| normalize(&u.address)).collect();
     let mut complete = true;
     let mut found: HashMap<String, BitcoinTx> = HashMap::new();
@@ -159,10 +168,9 @@ async fn fetch_movements(
             let request = state.http.get(&url).header("Accept", "application/json");
             let body = rpc::send_capped(request, MAX_PAGE_BYTES)
                 .await
-                .map_err(|e| format!("Esplora call failed - {}", e.0))?;
-            let Some(Value::Array(rows)) = body else {
-                return Err(malformed());
-            };
+                .map_err(|e| e.during("Esplora call failed"))?
+                .ok_or_else(|| WalletError::shape("Esplora answered nothing"))?;
+            let rows: Vec<TxAnswer> = rpc::decode(body, "Esplora transactions")?;
             pages += 1;
             listed += i64::try_from(rows.len()).map_err(|_| malformed())?;
             let mut last = None;
@@ -175,9 +183,14 @@ async fn fetch_movements(
                 break;
             };
             if pages >= MAX_PAGES {
-                return Err("too many transactions".into());
+                return Err(WalletError::incomplete("too many transactions"));
             }
             url = format!("{base}/{last}");
+        }
+        if listed < *tx_count {
+            return Err(WalletError::incomplete(
+                "the explorer lists fewer transactions than it counts",
+            ));
         }
         complete &= listed == *tx_count;
     }
@@ -204,63 +217,87 @@ fn normalize(address: &str) -> String {
     }
 }
 
-fn movement(state: &AppState, row: &Value, own: &HashSet<String>) -> Result<BitcoinTx, String> {
-    let txid = row
-        .get("txid")
-        .and_then(Value::as_str)
-        .filter(|t| t.len() == 64 && t.bytes().all(|b| b.is_ascii_hexdigit()))
-        .ok_or_else(malformed)?;
-    let height = row
-        .get("status")
-        .and_then(|s| s.get("block_height"))
-        .and_then(Value::as_i64)
-        .ok_or_else(malformed)?;
-    let time = row
-        .get("status")
-        .and_then(|s| s.get("block_time"))
-        .and_then(Value::as_i64)
-        .and_then(|t| DateTime::from_timestamp(t, 0))
-        .ok_or_else(malformed)?;
-    let list = |name: &str| {
-        row.get(name)
-            .and_then(Value::as_array)
-            .ok_or_else(malformed)
-    };
-    // The value of an output paying one of the wallet's addresses; None for anyone else's.
-    let own_value = |output: &Value| -> Result<Option<i64>, String> {
-        let mine = output
-            .get("scriptpubkey_address")
-            .and_then(Value::as_str)
-            .is_some_and(|a| own.contains(&normalize(a)));
-        if !mine {
+/// One transaction of `GET /address/{address}/txs/chain`.
+#[derive(Deserialize)]
+struct TxAnswer {
+    txid: String,
+    fee: i64,
+    status: BlockStatus,
+    vin: Vec<Input>,
+    vout: Vec<Output>,
+}
+
+#[derive(Deserialize)]
+struct BlockStatus {
+    block_height: i64,
+    block_time: i64,
+}
+
+#[derive(Deserialize)]
+struct Input {
+    /// A coinbase input spends nothing.
+    is_coinbase: bool,
+    prevout: Option<Output>,
+}
+
+#[derive(Deserialize)]
+struct Output {
+    /// Absent when the script pays no address.
+    scriptpubkey_address: Option<String>,
+    value: i64,
+}
+
+impl Output {
+    /// The value when it pays one of the wallet's addresses; None for anyone else's.
+    fn own_value(&self, own: &HashSet<String>) -> Result<Option<i64>, WalletError> {
+        let address = self.scriptpubkey_address.as_deref();
+        if !address.is_some_and(|a| own.contains(&normalize(a))) {
             return Ok(None);
         }
-        let value = output.get("value").and_then(Value::as_i64);
-        value.filter(|v| *v >= 0).map(Some).ok_or_else(malformed)
-    };
+        if self.value < 0 {
+            return Err(malformed());
+        }
+        Ok(Some(self.value))
+    }
+}
+
+fn movement(
+    state: &AppState,
+    row: &TxAnswer,
+    own: &HashSet<String>,
+) -> Result<BitcoinTx, WalletError> {
+    let txid = &row.txid;
+    if txid.len() != 64 || !txid.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return Err(malformed());
+    }
+    let time = DateTime::from_timestamp(row.status.block_time, 0).ok_or_else(malformed)?;
     let mut net = 0i64;
     let mut spent = false;
-    for input in list("vin")? {
-        // A coinbase input spends nothing.
-        let Some(prevout) = input.get("prevout").filter(|p| !p.is_null()) else {
-            continue;
-        };
-        if let Some(value) = own_value(prevout)? {
+    let mut received = false;
+    for input in row.vin.iter().filter(|input| !input.is_coinbase) {
+        let prevout = input.prevout.as_ref().ok_or_else(malformed)?;
+        if let Some(value) = prevout.own_value(own)? {
             spent = true;
             net = net.checked_sub(value).ok_or_else(out_of_range)?;
         }
     }
-    for output in list("vout")? {
-        if let Some(value) = own_value(output)? {
+    for output in &row.vout {
+        if let Some(value) = output.own_value(own)? {
+            received = true;
             net = net.checked_add(value).ok_or_else(out_of_range)?;
         }
     }
+    // Listed for one of the wallet's addresses, so it names one. In an emptied wallet, movements of
+    // zero would add up to the balance and take back the stored rows.
+    if !spent && !received {
+        return Err(malformed());
+    }
     Ok(BitcoinTx {
-        txid: txid.to_owned(),
-        height,
+        txid: txid.clone(),
+        height: row.status.block_height,
         mined: time,
         date: time.with_timezone(&state.clock.zone()).date_naive(),
         net_sats: net,
-        fee_sats: row.get("fee").and_then(Value::as_i64).filter(|_| spent),
+        fee_sats: spent.then_some(row.fee),
     })
 }

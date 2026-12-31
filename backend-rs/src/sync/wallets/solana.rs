@@ -2,12 +2,14 @@
 //! tokens.
 
 use rust_decimal::Decimal;
+use serde::Deserialize;
+use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
-use super::rpc::{self, WalletBalance, WalletError, as_long, parse_decimal, text_or};
+use super::rpc::{self, WalletBalance, WalletError};
 use crate::AppState;
 
-pub(super) const SPL_TOKEN_PROGRAM_ID: &str = "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA";
+const SPL_TOKEN_PROGRAM_ID: &str = "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA";
 pub(super) const STAKE_PROGRAM_ID: &str = "Stake11111111111111111111111111111111111111";
 /// Where a stake account stores its withdrawer, the one who owns the funds.
 const WITHDRAWER_OFFSET: u32 = 44;
@@ -44,31 +46,109 @@ pub async fn fetch_balances(
     Ok(balances)
 }
 
-async fn call(state: &AppState, request: &Value) -> Result<Option<Value>, WalletError> {
-    rpc::send(rpc::post_json(
-        state,
-        state.config.sync_url("solana"),
-        request,
-    ))
-    .await
-    .map_err(|e| WalletError::unexpected(format!("Solana RPC failed - {}", e.0)))
+/// An answer wrapped with the slot it was read at.
+#[derive(Deserialize)]
+pub(super) struct AtSlot<T> {
+    pub value: T,
+}
+
+/// One stake account of `getProgramAccounts`.
+#[derive(Deserialize)]
+pub(super) struct StakeAccount {
+    pub pubkey: String,
+    account: StakeLamports,
+}
+
+#[derive(Deserialize)]
+struct StakeLamports {
+    lamports: u64,
+}
+
+/// What the wallet's stake accounts hold together, in lamports.
+pub(super) fn staked(accounts: &[StakeAccount]) -> i128 {
+    accounts
+        .iter()
+        .map(|a| i128::from(a.account.lamports))
+        .sum()
+}
+
+/// One account of `getTokenAccountsByOwner`, in `jsonParsed`.
+#[derive(Deserialize)]
+pub(super) struct TokenAccount {
+    pub pubkey: String,
+    account: TokenAccountBody,
+}
+
+#[derive(Deserialize)]
+struct TokenAccountBody {
+    data: TokenAccountData,
+}
+
+#[derive(Deserialize)]
+struct TokenAccountData {
+    parsed: ParsedTokenAccount,
+}
+
+#[derive(Deserialize)]
+struct ParsedTokenAccount {
+    info: TokenAccountInfo,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct TokenAccountInfo {
+    mint: String,
+    token_amount: TokenAmount,
+}
+
+impl TokenAccount {
+    /// The ticker and amount it holds; None for a mint we do not follow.
+    pub fn held(&self) -> Result<Option<(&'static str, Decimal)>, WalletError> {
+        let info = &self.account.data.parsed.info;
+        known_mint(&info.mint)
+            .map(|symbol| Ok((symbol, info.token_amount.exact()?)))
+            .transpose()
+    }
+}
+
+#[derive(Deserialize)]
+pub(super) struct TokenAmount {
+    /// The whole number of the token's smallest unit, as text.
+    amount: String,
+    decimals: u32,
+}
+
+impl TokenAmount {
+    pub fn exact(&self) -> Result<Decimal, WalletError> {
+        let raw = self.amount.parse::<u64>().ok();
+        raw.and_then(|raw| Decimal::try_from_i128_with_scale(raw.into(), self.decimals).ok())
+            .ok_or_else(|| WalletError::shape("unreadable token amount"))
+    }
+}
+
+pub(super) fn sol(lamports: i128) -> Result<Decimal, WalletError> {
+    Decimal::try_from_i128_with_scale(lamports, LAMPORTS_SCALE)
+        .map_err(|_| WalletError::shape("SOL amount out of range"))
+}
+
+async fn call<T: DeserializeOwned>(
+    state: &AppState,
+    method: &str,
+    params: Value,
+) -> Result<T, WalletError> {
+    let request = json!({"jsonrpc": "2.0", "id": 1, "method": method, "params": params});
+    let url = state.config.sync_url("solana");
+    let what = format!("Solana {method}");
+    let result = rpc::send(rpc::post_json(state, url, &request))
+        .await
+        .and_then(rpc::result_of)
+        .map_err(|e| e.during(&what))?;
+    rpc::decode(result, &what)
 }
 
 async fn fetch_sol(state: &AppState, address: &str) -> Result<WalletBalance, WalletError> {
-    let request = json!({"jsonrpc": "2.0", "id": 1, "method": "getBalance", "params": [address]});
-    let response = call(state, &request).await?.unwrap_or(Value::Null);
-    let context = "Solana getBalance";
-    if response.is_null() {
-        return Err(WalletError::rpc(format!(
-            "{context}: RPC returned no response"
-        )));
-    }
-    let result = rpc::require_result(&response, context)?;
-    let lamports = as_long(result.get("value"));
-    Ok(WalletBalance::new(
-        "SOL",
-        Decimal::from_i128_with_scale(i128::from(lamports), LAMPORTS_SCALE),
-    ))
+    let liquid: AtSlot<u64> = call(state, "getBalance", json!([address])).await?;
+    Ok(WalletBalance::new("SOL", sol(liquid.value.into())?))
 }
 
 /// The `getProgramAccounts` parameters for every stake account the wallet can withdraw from,
@@ -81,80 +161,31 @@ pub(super) fn stake_accounts_of(address: &str) -> Value {
     }])
 }
 
+/// The `getTokenAccountsByOwner` parameters for every token account of the wallet.
+pub(super) fn token_accounts_of(address: &str) -> Value {
+    json!([address, {"programId": SPL_TOKEN_PROGRAM_ID}, {"encoding": "jsonParsed"}])
+}
+
 async fn fetch_staked(state: &AppState, address: &str) -> Result<Decimal, WalletError> {
-    let request = json!({
-        "jsonrpc": "2.0",
-        "id": 3,
-        "method": "getProgramAccounts",
-        "params": stake_accounts_of(address),
-    });
-    let response = call(state, &request).await?.unwrap_or(Value::Null);
-    let context = "Solana getProgramAccounts";
-    let unreadable = || WalletError::rpc(format!("{context}: unreadable stake accounts"));
-    let accounts = rpc::require_result(&response, context)?
-        .as_array()
-        .ok_or_else(unreadable)?;
-    let mut lamports: i128 = 0;
-    for account in accounts {
-        let held = account
-            .pointer("/account/lamports")
-            .and_then(Value::as_u64)
-            .ok_or_else(unreadable)?;
-        lamports += i128::from(held);
-    }
-    Decimal::try_from_i128_with_scale(lamports, LAMPORTS_SCALE).map_err(|_| unreadable())
+    let params = stake_accounts_of(address);
+    let accounts: Vec<StakeAccount> = call(state, "getProgramAccounts", params).await?;
+    sol(staked(&accounts))
 }
 
 /// One balance per non-zero, recognised SPL token symbol (multiple token accounts of the same
-/// mint are summed). A corrupt amount skips that token account rather than hiding SOL and every
-/// other token.
+/// mint are summed).
 async fn fetch_spl_tokens(
     state: &AppState,
     address: &str,
 ) -> Result<Vec<WalletBalance>, WalletError> {
-    let request = json!({
-        "jsonrpc": "2.0",
-        "id": 2,
-        "method": "getTokenAccountsByOwner",
-        "params": [address, {"programId": SPL_TOKEN_PROGRAM_ID}, {"encoding": "jsonParsed"}],
-    });
-    let response = call(state, &request).await?.unwrap_or(Value::Null);
-    let context = "Solana getTokenAccountsByOwner";
-    if response.is_null() {
-        return Err(WalletError::rpc(format!(
-            "{context}: RPC returned no response"
-        )));
-    }
-    let Some(accounts) = rpc::require_result(&response, context)?
-        .get("value")
-        .and_then(Value::as_array)
-    else {
-        tracing::warn!("Solana getTokenAccountsByOwner returned a non-array 'value'");
-        return Ok(Vec::new());
-    };
+    let params = token_accounts_of(address);
+    let accounts: AtSlot<Vec<TokenAccount>> =
+        call(state, "getTokenAccountsByOwner", params).await?;
     let mut tokens: Vec<WalletBalance> = Vec::new();
-    for account in accounts {
-        let info = account
-            .get("account")
-            .and_then(|a| a.get("data"))
-            .and_then(|d| d.get("parsed"))
-            .and_then(|p| p.get("info"));
-        let mint = text_or(info.and_then(|i| i.get("mint")), "");
-        let Some(symbol) = known_mint(&mint) else {
+    for account in &accounts.value {
+        let Some((symbol, amount)) = account.held()?.filter(|(_, amount)| !amount.is_zero()) else {
             continue;
         };
-        let ui_amount = text_or(
-            info.and_then(|i| i.get("tokenAmount"))
-                .and_then(|t| t.get("uiAmountString")),
-            "0",
-        );
-        let Some(amount) = parse_decimal(&ui_amount) else {
-            tracing::error!("Failed to parse SPL token balance for mint {mint}");
-            continue;
-        };
-        if amount <= Decimal::ZERO {
-            continue;
-        }
         match tokens.iter_mut().find(|t| t.symbol == symbol) {
             Some(existing) => existing.amount += amount,
             None => tokens.push(WalletBalance::new(symbol, amount)),
