@@ -1,5 +1,3 @@
-import { lazy, type ComponentType } from 'react'
-
 const RELOAD_KEY = 'picsou:chunk-reload-attempted'
 /** Longer than a browser waits for a file (5 minutes): a reload that ends in the same failure is a loop. */
 const RELOAD_AGAIN_MS = 10 * 60_000
@@ -56,30 +54,9 @@ export function retryChunkError(error: unknown): boolean {
 }
 
 /**
- * Drop-in `React.lazy` wrapper that triggers a clean single reload when a lazy chunk vanished after an
- * app/SPA update, before the failure reaches the crash screen.
- */
-// oxlint-disable-next-line typescript/no-explicit-any -- matches React.lazy's own generic signature (ComponentType<any>)
-export function lazyWithRetry<T extends ComponentType<any>>(
-  factory: () => Promise<{ default: T }>,
-) {
-  return lazy(async () => {
-    try {
-      return await factory()
-    } catch (err) {
-      if (retryChunkError(err)) {
-        // Keep Suspense pending while the browser navigates to the fresh index.html.
-        return new Promise<{ default: T }>(() => {})
-      }
-      throw err
-    }
-  })
-}
-
-/**
  * Runs a speculative hover/focus/boot chunk preload without letting Vite's global
  * `vite:preloadError` listener trigger an unprompted page reload on offline/stale-chunk failures.
- * The mounted page or `lazyWithRetry` still handles the rejection on real navigations.
+ * The mounted page or `lazy` still handles the rejection on real navigations.
  */
 export async function runSpeculativePrefetch<T>(loader: () => Promise<T>): Promise<T> {
   speculativePrefetchCount += 1

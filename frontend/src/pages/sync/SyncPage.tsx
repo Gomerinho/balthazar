@@ -1,11 +1,4 @@
-import {
-  Suspense,
-  useEffect,
-  useMemo,
-  useState,
-  type ComponentType,
-  type LazyExoticComponent,
-} from 'react'
+import { useEffect, useMemo, useState, type ComponentType } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useLocation, useNavigate, useSearchParams } from 'react-router'
 import { Card } from '@astryxdesign/core/Card'
@@ -17,7 +10,7 @@ import { TextInput } from '@astryxdesign/core/TextInput'
 import { CaretRight, MagnifyingGlass } from '@phosphor-icons/react'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { SyncButton } from '@/components/sync/SyncButton'
-import { lazyWithRetry } from '@/lib/chunk-reload'
+import { lazy, LazyBoundary } from '@/lib/lazy'
 import {
   CONNECTOR_CATALOG,
   SYNC_CATEGORIES,
@@ -31,56 +24,46 @@ import {
 const BANK_CALLBACK_PATH = '/sync/callback'
 const LOUVE_CALLBACK_PATH = '/sync/louve/callback'
 
-const BankSyncTab = lazyWithRetry(() =>
-  import('./BankSyncTab').then((m) => ({ default: m.BankSyncTab })),
-)
+const BankSyncTab = lazy(() => import('./BankSyncTab').then((m) => ({ default: m.BankSyncTab })))
 
 /** Every connector's panel but the banks one, which takes a prop. A new id fails to type-check until it has one. */
-const PANELS: Record<Exclude<SyncConnectorId, 'banks'>, LazyExoticComponent<ComponentType>> = {
-  exchanges: lazyWithRetry(() =>
+const PANELS: Record<Exclude<SyncConnectorId, 'banks'>, ComponentType> = {
+  exchanges: lazy(() =>
     import('./CryptoExchangeTab').then((m) => ({ default: m.CryptoExchangeTab })),
   ),
-  wallets: lazyWithRetry(() =>
-    import('./CryptoWalletTab').then((m) => ({ default: m.CryptoWalletTab })),
-  ),
-  tr: lazyWithRetry(() =>
-    import('./TradeRepublicTab').then((m) => ({ default: m.TradeRepublicTab })),
-  ),
-  revolut: lazyWithRetry(() => import('./RevolutTab').then((m) => ({ default: m.RevolutTab }))),
-  ibkr: lazyWithRetry(() => import('./IbkrTab').then((m) => ({ default: m.IbkrTab }))),
-  simplefin: lazyWithRetry(() =>
-    import('./SimplefinTab').then((m) => ({ default: m.SimplefinTab })),
-  ),
-  yomoni: lazyWithRetry(() => import('./YomoniTab').then((m) => ({ default: m.YomoniTab }))),
-  wise: lazyWithRetry(() => import('./WiseTab').then((m) => ({ default: m.WiseTab }))),
-  finary: lazyWithRetry(() => import('./FinaryTab').then((m) => ({ default: m.FinaryTab }))),
-  homebank: lazyWithRetry(() => import('./HomeBankTab').then((m) => ({ default: m.HomeBankTab }))),
-  'bourse-direct': lazyWithRetry(() =>
+  wallets: lazy(() => import('./CryptoWalletTab').then((m) => ({ default: m.CryptoWalletTab }))),
+  tr: lazy(() => import('./TradeRepublicTab').then((m) => ({ default: m.TradeRepublicTab }))),
+  revolut: lazy(() => import('./RevolutTab').then((m) => ({ default: m.RevolutTab }))),
+  ibkr: lazy(() => import('./IbkrTab').then((m) => ({ default: m.IbkrTab }))),
+  simplefin: lazy(() => import('./SimplefinTab').then((m) => ({ default: m.SimplefinTab }))),
+  yomoni: lazy(() => import('./YomoniTab').then((m) => ({ default: m.YomoniTab }))),
+  wise: lazy(() => import('./WiseTab').then((m) => ({ default: m.WiseTab }))),
+  finary: lazy(() => import('./FinaryTab').then((m) => ({ default: m.FinaryTab }))),
+  homebank: lazy(() => import('./HomeBankTab').then((m) => ({ default: m.HomeBankTab }))),
+  'bourse-direct': lazy(() =>
     import('./BourseDirectTab').then((m) => ({ default: m.BourseDirectTab })),
   ),
-  visibility: lazyWithRetry(() =>
+  visibility: lazy(() =>
     import('./AccountsVisibilityTab').then((m) => ({ default: m.AccountsVisibilityTab })),
   ),
-  degiro: lazyWithRetry(() => import('./DegiroTab').then((m) => ({ default: m.DegiroTab }))),
-  amundi: lazyWithRetry(() => import('./AmundiTab').then((m) => ({ default: m.AmundiTab }))),
-  cmes: lazyWithRetry(() => import('./CmesTab').then((m) => ({ default: m.CmesTab }))),
-  natixis: lazyWithRetry(() => import('./NatixisTab').then((m) => ({ default: m.NatixisTab }))),
-  cic: lazyWithRetry(() => import('./CicTab').then((m) => ({ default: m.CicTab }))),
-  corum: lazyWithRetry(() => import('./CorumTab').then((m) => ({ default: m.CorumTab }))),
-  sofidy: lazyWithRetry(() => import('./SofidyTab').then((m) => ({ default: m.SofidyTab }))),
-  louve: lazyWithRetry(() => import('./LouveTab').then((m) => ({ default: m.LouveTab }))),
-  bourso: lazyWithRetry(() => import('./BoursoTab').then((m) => ({ default: m.BoursoTab }))),
-  'caisse-epargne': lazyWithRetry(() =>
+  degiro: lazy(() => import('./DegiroTab').then((m) => ({ default: m.DegiroTab }))),
+  amundi: lazy(() => import('./AmundiTab').then((m) => ({ default: m.AmundiTab }))),
+  cmes: lazy(() => import('./CmesTab').then((m) => ({ default: m.CmesTab }))),
+  natixis: lazy(() => import('./NatixisTab').then((m) => ({ default: m.NatixisTab }))),
+  cic: lazy(() => import('./CicTab').then((m) => ({ default: m.CicTab }))),
+  corum: lazy(() => import('./CorumTab').then((m) => ({ default: m.CorumTab }))),
+  sofidy: lazy(() => import('./SofidyTab').then((m) => ({ default: m.SofidyTab }))),
+  louve: lazy(() => import('./LouveTab').then((m) => ({ default: m.LouveTab }))),
+  bourso: lazy(() => import('./BoursoTab').then((m) => ({ default: m.BoursoTab }))),
+  'caisse-epargne': lazy(() =>
     import('./CaisseEpargneTab').then((m) => ({ default: m.CaisseEpargneTab })),
   ),
-  'banque-populaire': lazyWithRetry(() =>
+  'banque-populaire': lazy(() =>
     import('./BanquePopulaireTab').then((m) => ({ default: m.BanquePopulaireTab })),
   ),
-  lbp: lazyWithRetry(() => import('./LbpTab').then((m) => ({ default: m.LbpTab }))),
-  fortuneo: lazyWithRetry(() => import('./FortuneoTab').then((m) => ({ default: m.FortuneoTab }))),
-  actual: lazyWithRetry(() =>
-    import('./ActualBudgetTab').then((m) => ({ default: m.ActualBudgetTab })),
-  ),
+  lbp: lazy(() => import('./LbpTab').then((m) => ({ default: m.LbpTab }))),
+  fortuneo: lazy(() => import('./FortuneoTab').then((m) => ({ default: m.FortuneoTab }))),
+  actual: lazy(() => import('./ActualBudgetTab').then((m) => ({ default: m.ActualBudgetTab }))),
 }
 
 /**
@@ -235,7 +218,7 @@ function ConnectorPage({ entry }: { entry: SyncConnectorEntry }) {
   return (
     <div className="space-y-6">
       <PageHeader title={t(entry.labelKey)} back={{ to: '/sync' }} />
-      <Suspense fallback={<PanelFallback />}>
+      <LazyBoundary fallback={<PanelFallback />}>
         {!Panel ? (
           <BankSyncTab onOpenWiseJars={() => navigate(connectorPath('wise'))} />
         ) : SIGN_IN_PANELS.has(entry.id) ? (
@@ -245,7 +228,7 @@ function ConnectorPage({ entry }: { entry: SyncConnectorEntry }) {
         ) : (
           <Panel />
         )}
-      </Suspense>
+      </LazyBoundary>
     </div>
   )
 }

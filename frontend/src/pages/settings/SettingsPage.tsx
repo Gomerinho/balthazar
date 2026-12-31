@@ -1,4 +1,4 @@
-import { Suspense, useLayoutEffect, type ReactNode } from 'react'
+import { useLayoutEffect, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useLocation, useSearchParams } from 'react-router'
 import { Card } from '@astryxdesign/core/Card'
@@ -7,7 +7,7 @@ import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { CardHeader } from '@/components/shared/CardHeader'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { resolveBackTarget } from '@/lib/back-navigation'
-import { lazyWithRetry } from '@/lib/chunk-reload'
+import { lazy, LazyBoundary } from '@/lib/lazy'
 import { useAuthStore } from '@/stores/auth-store'
 import { useWebInstallStore } from '@/stores/web-install-store'
 import { InstallPicsouButton } from './InstallPicsouButton'
@@ -17,34 +17,34 @@ import { requestedSection, visibleSections } from './settings-sections'
 
 // Each section loads apart: a visit reads one or two of them, and Budget, Security or
 // Administration bring screens of their own with them.
-const AccessKeysSection = lazyWithRetry(() =>
+const AccessKeysSection = lazy(() =>
   import('./sections/AccessKeysSection').then((m) => ({ default: m.AccessKeysSection })),
 )
-const AccountCard = lazyWithRetry(() =>
+const AccountCard = lazy(() =>
   import('./sections/AccountCard').then((m) => ({ default: m.AccountCard })),
 )
-const AppearanceSection = lazyWithRetry(() =>
+const AppearanceSection = lazy(() =>
   import('./sections/AppearanceSection').then((m) => ({ default: m.AppearanceSection })),
 )
-const ConnectedAppsSection = lazyWithRetry(() =>
+const ConnectedAppsSection = lazy(() =>
   import('./sections/ConnectedAppsSection').then((m) => ({ default: m.ConnectedAppsSection })),
 )
-const ProfileSection = lazyWithRetry(() =>
+const ProfileSection = lazy(() =>
   import('./sections/ProfileSection').then((m) => ({ default: m.ProfileSection })),
 )
-const SyncSettingsSection = lazyWithRetry(() =>
+const SyncSettingsSection = lazy(() =>
   import('./sections/SyncSettingsSection').then((m) => ({ default: m.SyncSettingsSection })),
 )
-const SystemSection = lazyWithRetry(() =>
+const SystemSection = lazy(() =>
   import('./sections/SystemSection').then((m) => ({ default: m.SystemSection })),
 )
-const SecuritySection = lazyWithRetry(() =>
+const SecuritySection = lazy(() =>
   import('./security/SecuritySection').then((m) => ({ default: m.SecuritySection })),
 )
-const ManageTab = lazyWithRetry(() =>
+const ManageTab = lazy(() =>
   import('@/pages/budget/ManageTab').then((m) => ({ default: m.ManageTab })),
 )
-const AdminSettingsSection = lazyWithRetry(() =>
+const AdminSettingsSection = lazy(() =>
   import('@/pages/admin/AdminSettingsSection').then((m) => ({ default: m.AdminSettingsSection })),
 )
 
@@ -150,7 +150,7 @@ function SectionContent({ section, label }: { section: SettingsSectionId; label:
     // Named by its section, which the title or the list beside it shows.
     <section aria-label={label} className="flex min-w-0 flex-col gap-6">
       {/* Keyed: another section shows its own placeholder, not the last one while it loads. */}
-      <Suspense key={section} fallback={<Skeleton height={240} />}>
+      <LazyBoundary key={section} fallback={<Skeleton height={240} />}>
         {section === 'appearance' && <AppearanceSection />}
 
         {section === 'profile' && (
@@ -186,7 +186,7 @@ function SectionContent({ section, label }: { section: SettingsSectionId; label:
           section === 'integrations' ||
           section === 'ai' ||
           section === 'diagnostics') && <AdminSettingsSection section={section} />}
-      </Suspense>
+      </LazyBoundary>
     </section>
   )
 }

@@ -1,22 +1,18 @@
-import { Suspense } from 'react'
 import { RouteFallback } from '@/components/shared/RouteFallback'
-import { lazyWithRetry as lazy } from '@/lib/chunk-reload'
-import * as preloadable from './preloadable'
+import { lazy, LazyBoundary } from '@/lib/lazy'
 
 // Lazy-loaded page components, split out of routes.tsx so that routes.tsx can
 // stay a pure route table (a single non-component `router` export). Keeping the
 // component declarations here — a file that exports only components — satisfies
 // react-refresh/only-export-components for both files.
 
-// The first page of a visitor without a session, so the form must not wait for the 300 ms React keeps
-// a Suspense fallback on screen.
-export const LoginPage = preloadable.lazy(() =>
+export const LoginPage = lazy(() =>
   import('@/pages/login/LoginPage').then((m) => ({ default: m.LoginPage })),
 )
 export const MfaChallengePage = lazy(() =>
   import('@/pages/login/MfaChallengePage').then((m) => ({ default: m.MfaChallengePage })),
 )
-export const DashboardPage = preloadable.lazy(() =>
+export const DashboardPage = lazy(() =>
   import('@/pages/dashboard/DashboardPage').then((m) => ({
     default: m.DashboardPage,
   })),
@@ -37,22 +33,22 @@ export const GoalsPage = lazy(() =>
 export const GoalDetailPage = lazy(() =>
   import('@/pages/goals/GoalDetailPage').then((m) => ({ default: m.GoalDetailPage })),
 )
-export const BudgetLayout = preloadable.lazy(() =>
+export const BudgetLayout = lazy(() =>
   import('@/pages/budget/BudgetLayout').then((m) => ({ default: m.BudgetLayout })),
 )
-export const BudgetOverviewPage = preloadable.lazy(() =>
+export const BudgetOverviewPage = lazy(() =>
   import('@/pages/budget/BudgetOverviewPage').then((m) => ({ default: m.BudgetOverviewPage })),
 )
 export const CategoryDetailPage = lazy(() =>
   import('@/pages/budget/CategoryDetailPage').then((m) => ({ default: m.CategoryDetailPage })),
 )
-export const SubscriptionsPage = preloadable.lazy(() =>
+export const SubscriptionsPage = lazy(() =>
   import('@/pages/budget/SubscriptionsPage').then((m) => ({ default: m.SubscriptionsPage })),
 )
-export const EnvelopesPage = preloadable.lazy(() =>
+export const EnvelopesPage = lazy(() =>
   import('@/pages/budget/EnvelopesPage').then((m) => ({ default: m.EnvelopesPage })),
 )
-export const BudgetTransactionsPage = preloadable.lazy(() =>
+export const BudgetTransactionsPage = lazy(() =>
   import('@/pages/budget/BudgetTransactionsPage').then((m) => ({
     default: m.BudgetTransactionsPage,
   })),
@@ -165,5 +161,5 @@ export function SuspensePage({
   children: React.ReactNode
   fallback?: React.ReactNode
 }) {
-  return <Suspense fallback={fallback}>{children}</Suspense>
+  return <LazyBoundary fallback={fallback}>{children}</LazyBoundary>
 }

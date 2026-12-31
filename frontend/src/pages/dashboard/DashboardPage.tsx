@@ -1,4 +1,4 @@
-import { Suspense, useMemo, useState, type ReactElement } from 'react'
+import { useMemo, useState, type ReactElement } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button as AstryxButton } from '@astryxdesign/core/Button'
 import { Card as AstryxCard } from '@astryxdesign/core/Card'
@@ -15,7 +15,7 @@ import { SnowfallToggle } from '@/components/christmas/SnowfallToggle'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { ErrorState } from '@/components/shared/ErrorState'
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
-import { lazyWithRetry } from '@/lib/chunk-reload'
+import { lazy, LazyBoundary } from '@/lib/lazy'
 import { Plus } from '@phosphor-icons/react'
 import { AllocationCard } from './AllocationCard'
 import { FavouriteAccounts } from './FavouriteAccounts'
@@ -32,7 +32,7 @@ import { useAppStore } from '@/stores/app-store'
 import { useSyncDialogStore } from '@/stores/sync-dialog-store'
 import { SyncButton } from '@/components/sync/SyncButton'
 
-const AddAccountModal = lazyWithRetry(() =>
+const AddAccountModal = lazy(() =>
   import('@/components/shared/AddAccountModal').then((m) => ({ default: m.AddAccountModal })),
 )
 
@@ -233,9 +233,9 @@ export function DashboardPage() {
 
       {/* Add first account modal (mounted on first open so Manual/Property sub-dialogs survive picker close) */}
       {addAccountMounted && (
-        <Suspense fallback={null}>
+        <LazyBoundary fallback={null}>
           <AddAccountModal open={showAddAccountModal} onOpenChange={setShowAddAccountModal} />
-        </Suspense>
+        </LazyBoundary>
       )}
     </div>,
   )

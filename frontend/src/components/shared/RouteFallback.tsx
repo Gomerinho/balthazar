@@ -16,7 +16,7 @@ function useRevealAfterDelay() {
   return revealed
 }
 
-/** Suspense fallback for a page inside the app shell: a page-header bar and one content block. */
+/** Loading placeholder of a page inside the app shell: a page-header bar and one content block. */
 export function RouteFallback() {
   const { t } = useTranslation()
   if (!useRevealAfterDelay()) return null
