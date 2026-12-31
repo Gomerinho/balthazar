@@ -118,7 +118,8 @@ const BALANCE_SNAPSHOTS: Table = Table {
         ("created_at", Instant),
     ],
     scope: Scope::PerAccount,
-    sql: crate::db::sql!(
+    // Bound to the accounts or goals of the exporting member.
+    sql: crate::db::sql_any_member!(
         "SELECT id, account_id, date, balance, invested_amount, created_at \
           FROM balance_snapshot WHERE account_id = ?1 ORDER BY date, id"
     ),
@@ -186,7 +187,8 @@ const HOLDINGS: Table = Table {
         ("updated_at", Instant),
     ],
     scope: Scope::PerAccount,
-    sql: crate::db::sql!(
+    // Bound to the accounts or goals of the exporting member.
+    sql: crate::db::sql_any_member!(
         "SELECT id, account_id, ticker, name, quantity, average_buy_in, current_price, quote_currency, \
           provider_value_eur, provider_pnl_eur, last_synced_at, created_at, updated_at \
           FROM account_holding WHERE account_id = ?1 ORDER BY id"
@@ -311,7 +313,8 @@ const TRANSACTIONS: Table = Table {
         ("created_at", Instant),
     ],
     scope: Scope::PerAccount,
-    sql: crate::db::sql!(
+    // Bound to the accounts or goals of the exporting member.
+    sql: crate::db::sql_any_member!(
         "SELECT id, account_id, date, description, amount, type, category, native_currency, is_manual, tx_type, \
           ticker, quantity, price_per_unit, fees, created_at \
           FROM \"transaction\" WHERE account_id = ?1 ORDER BY date DESC, id DESC"
@@ -572,14 +575,15 @@ pub const GOAL_CHILDREN: [GoalChild; 4] = [
     GoalChild {
         field: "allocations",
         columns: &[("id", Int), ("ticker", Text), ("monthly_amount", Dec)],
-        sql: crate::db::sql!(
+        // Bound to the accounts or goals of the exporting member.
+        sql: crate::db::sql_any_member!(
             "SELECT id, ticker, monthly_amount FROM goal_allocation WHERE goal_id = ?1 ORDER BY id"
         ),
     },
     GoalChild {
         field: "month_overrides",
         columns: &[("id", Int), ("year_month", Text), ("amount", Dec)],
-        sql: crate::db::sql!(
+        sql: crate::db::sql_any_member!(
             "SELECT id, year_month, amount FROM goal_month_override WHERE goal_id = ?1 ORDER BY id"
         ),
     },

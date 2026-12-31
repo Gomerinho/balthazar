@@ -134,7 +134,8 @@ pub async fn count<'e>(db: impl DbExec<'e>) -> Result<i64, crate::db::Error> {
 
 /// Whether the user signs in with a second factor.
 pub async fn mfa_enabled<'e>(db: impl DbExec<'e>, user_id: i64) -> Result<bool, crate::db::Error> {
-    crate::db::query_scalar(crate::db::sql!(
+    // The id is that of a user already identified.
+    crate::db::query_scalar(crate::db::sql_any_member!(
         "SELECT EXISTS (SELECT 1 FROM user_mfa WHERE user_id = ?1 AND enabled)"
     ))
     .bind(user_id)

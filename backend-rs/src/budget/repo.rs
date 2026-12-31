@@ -359,7 +359,8 @@ pub async fn save_categorization<'e>(
     db: impl DbExec<'e>,
     tx: &Transaction,
 ) -> crate::db::Result<()> {
-    crate::db::query(crate::db::sql!(
+    // The callers read the row for its member.
+    crate::db::query(crate::db::sql_any_member!(
         "UPDATE \"transaction\" SET merchant_label = ?2, merchant_brand_id = ?3, category_id = ?4, \
          category_manual = ?5, ai_suggested_category_id = ?6, ai_confidence = ?7 WHERE id = ?1"
     ))
@@ -382,7 +383,8 @@ pub async fn save_automatic_categorization<'e>(
     db: impl DbExec<'e>,
     tx: &Transaction,
 ) -> crate::db::Result<bool> {
-    let saved = crate::db::query(crate::db::sql!(
+    // The callers read the row for its member.
+    let saved = crate::db::query(crate::db::sql_any_member!(
         "UPDATE \"transaction\" SET merchant_label = ?2, merchant_brand_id = ?3, category_id = ?4, \
          ai_suggested_category_id = ?5, ai_confidence = ?6 \
          WHERE id = ?1 AND (category_manual = false OR category_id IS NULL)"

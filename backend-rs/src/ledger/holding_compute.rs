@@ -292,10 +292,13 @@ pub fn held_since(ledger: &[Transaction], held: &[AccountHolding]) -> HashMap<St
 }
 
 async fn delete_holding<'e>(db: impl crate::db::DbExec<'e>, id: i64) -> crate::db::Result<()> {
-    crate::db::query(crate::db::sql!("DELETE FROM account_holding WHERE id = ?1"))
-        .bind(id)
-        .execute(db)
-        .await?;
+    // The id was read among the holdings of the account being recomputed.
+    crate::db::query(crate::db::sql_any_member!(
+        "DELETE FROM account_holding WHERE id = ?1"
+    ))
+    .bind(id)
+    .execute(db)
+    .await?;
     Ok(())
 }
 

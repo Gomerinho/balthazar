@@ -147,6 +147,7 @@ pub async fn issue(
     let now = state.clock.now();
     let expires = now
         + chrono::Duration::from_std(state.config.persistent_session_expiry).unwrap_or_default();
+    // allowed(any-member): the user id is the signed-in one, or the series is the secret that says whose session it is
     let session: PersistentSession = crate::db::query_as(&format!(
         "INSERT INTO persistent_session (series_id, token_hash, user_id, user_agent, ip_prefix, trusted_for_2fa, \
          created_at, last_used_at, expires_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?7, ?8) \
@@ -178,6 +179,7 @@ pub async fn validate_and_rotate(
         return Ok(None);
     };
     let mut tx = state.db.begin().await?;
+    // allowed(any-member): the user id is the signed-in one, or the series is the secret that says whose session it is
     let found: Option<PersistentSession> = crate::db::query_as(&format!(
         "SELECT {COLUMNS} FROM persistent_session WHERE series_id = ?1"
     ))
@@ -198,7 +200,7 @@ pub async fn validate_and_rotate(
             session.series_id,
             session.user_id
         );
-        crate::db::query(crate::db::sql!(
+        crate::db::query(crate::db::sql_any_member!(
             "UPDATE persistent_session SET revoked_at = ?1 WHERE id = ?2"
         ))
         .bind(now)
@@ -218,7 +220,7 @@ pub async fn validate_and_rotate(
     session.token_hash = sha256_hex(&new_token);
     session.last_used_at = now;
     crate::db::query(
-        crate::db::sql!("UPDATE persistent_session SET token_hash = ?1, previous_token_hash = ?2, previous_token_at = ?3, \
+        crate::db::sql_any_member!("UPDATE persistent_session SET token_hash = ?1, previous_token_hash = ?2, previous_token_at = ?3, \
          last_used_at = ?4 WHERE id = ?5"),
     )
     .bind(&session.token_hash)
@@ -239,6 +241,7 @@ pub async fn find_by_series<'e>(
     db: impl DbExec<'e>,
     series: Uuid,
 ) -> Result<Option<PersistentSession>, crate::db::Error> {
+    // allowed(any-member): the user id is the signed-in one, or the series is the secret that says whose session it is
     crate::db::query_as(&format!(
         "SELECT {COLUMNS} FROM persistent_session WHERE series_id = ?1"
     ))
@@ -251,6 +254,7 @@ pub async fn list_active_for_user<'e>(
     db: impl DbExec<'e>,
     user_id: i64,
 ) -> Result<Vec<PersistentSession>, crate::db::Error> {
+    // allowed(any-member): the user id is the signed-in one, or the series is the secret that says whose session it is
     crate::db::query_as(&format!(
         "SELECT {COLUMNS} FROM persistent_session WHERE user_id = ?1 AND revoked_at IS NULL ORDER BY last_used_at DESC"
     ))
@@ -260,7 +264,8 @@ pub async fn list_active_for_user<'e>(
 }
 
 pub async fn revoke_all_for_user(state: &AppState, user_id: i64) -> Result<u64, crate::db::Error> {
-    crate::db::query(crate::db::sql!(
+    // The user id is the signed-in one, or the series is the secret that says whose session it is.
+    crate::db::query(crate::db::sql_any_member!(
         "UPDATE persistent_session SET revoked_at = ?1 WHERE user_id = ?2 AND revoked_at IS NULL"
     ))
     .bind(state.clock.now())
@@ -275,7 +280,8 @@ pub async fn revoke_all_for_user_except(
     except_id: i64,
 ) -> Result<u64, crate::db::Error> {
     crate::db::query(
-        crate::db::sql!("UPDATE persistent_session SET revoked_at = ?1 WHERE user_id = ?2 AND id <> ?3 AND revoked_at IS NULL"),
+        // The user id is the signed-in one, or the series is the secret that says whose session it is.
+        crate::db::sql_any_member!("UPDATE persistent_session SET revoked_at = ?1 WHERE user_id = ?2 AND id <> ?3 AND revoked_at IS NULL"),
     )
     .bind(state.clock.now())
     .bind(user_id)
@@ -290,17 +296,19 @@ pub async fn revoke(
     session_id: i64,
     owner_id: i64,
 ) -> Result<bool, crate::db::Error> {
-    let found: Option<(i64, Option<DateTime<Utc>>)> = crate::db::query_as(crate::db::sql!(
-        "SELECT user_id, revoked_at FROM persistent_session WHERE id = ?1"
-    ))
-    .bind(session_id)
-    .fetch_optional(&state.db)
-    .await?;
+    // The user id is the signed-in one, or the series is the secret that says whose session it is.
+    let found: Option<(i64, Option<DateTime<Utc>>)> =
+        crate::db::query_as(crate::db::sql_any_member!(
+            "SELECT user_id, revoked_at FROM persistent_session WHERE id = ?1"
+        ))
+        .bind(session_id)
+        .fetch_optional(&state.db)
+        .await?;
     match found {
         Some((user_id, _)) if user_id != owner_id => Ok(false),
         Some((_, Some(_))) => Ok(true),
         Some((_, None)) => {
-            crate::db::query(crate::db::sql!(
+            crate::db::query(crate::db::sql_any_member!(
                 "UPDATE persistent_session SET revoked_at = ?1 WHERE id = ?2"
             ))
             .bind(state.clock.now())
@@ -314,7 +322,8 @@ pub async fn revoke(
 }
 
 pub async fn revoke_by_series(state: &AppState, series: Uuid) -> Result<(), crate::db::Error> {
-    crate::db::query(crate::db::sql!(
+    // The user id is the signed-in one, or the series is the secret that says whose session it is.
+    crate::db::query(crate::db::sql_any_member!(
         "UPDATE persistent_session SET revoked_at = ?1 WHERE series_id = ?2 AND revoked_at IS NULL"
     ))
     .bind(state.clock.now())

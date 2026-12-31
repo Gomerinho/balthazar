@@ -92,7 +92,8 @@ pub async fn build(
     today: NaiveDate,
 ) -> AppResult<AccountResponse> {
     let balance_eur = valuation::live_balance_eur(&mut *conn, prices, account, today).await?;
-    let savings_config: Option<SavingsConfig> = db::query_as(db::sql!(
+    // The account is one the caller read for its member.
+    let savings_config: Option<SavingsConfig> = db::query_as(db::sql_any_member!(
         "SELECT product AS product, annual_rate, rate_basis AS rate_basis, tax_rate_pct, ceiling \
          FROM savings_interest_config WHERE account_id = ?1"
     ))

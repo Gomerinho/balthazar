@@ -129,6 +129,7 @@ pub async fn series_of_member<'e>(
     member_id: i64,
     status: Option<RecurringStatus>,
 ) -> crate::db::Result<Vec<Series>> {
+    // allowed(any-member): `s` is kept to one member, and each sub-query reads only what is linked to it
     crate::db::query_as::<Series>(&format!(
         "{SELECT} WHERE s.member_id = ?1 AND (?2 IS NULL OR s.status = ?2) AND {COUNTED} ORDER BY s.next_due_date ASC NULLS LAST"
     ))
@@ -665,6 +666,7 @@ async fn save_typed(
     s: &Series,
     now: DateTime<Utc>,
 ) -> AppResult<i64> {
+    // allowed(any-member): `s` is kept to one member, and each sub-query reads only what is linked to it
     crate::db::query(&format!(
         "DELETE FROM recurring_series AS s WHERE s.member_id = ?1 AND s.id <> ?2 \
          AND lower(s.label) = lower(?3) AND NOT {COUNTED}"

@@ -71,6 +71,7 @@ pub async fn peer_loan_terms_of_account<'e>(
     db: impl DbExec<'e>,
     account_id: i64,
 ) -> crate::db::Result<Option<PeerLoanTerms>> {
+    // allowed(any-member): the callers pass accounts they checked for their member, or serve everyone
     crate::db::query_as(&format!(
         "SELECT {TERMS_COLUMNS} FROM peer_loan_terms t WHERE t.account_id = ?1"
     ))
@@ -84,6 +85,7 @@ pub async fn peer_loan_repayments_of_account<'e>(
     db: impl DbExec<'e>,
     account_id: i64,
 ) -> crate::db::Result<Vec<PeerLoanRepayment>> {
+    // allowed(any-member): the callers pass accounts they checked for their member, or serve everyone
     crate::db::query_as(&format!(
         "SELECT {REPAYMENT_COLUMNS} FROM peer_loan_repayment r WHERE r.account_id = ?1 ORDER BY r.paid_on, r.id"
     ))
@@ -99,6 +101,7 @@ pub async fn peer_loan_terms_of_accounts<'e>(
     if account_ids.is_empty() {
         return Ok(Vec::new());
     }
+    // allowed(any-member): the callers pass accounts they checked for their member, or serve everyone
     crate::db::query_as(&format!(
         "SELECT {TERMS_COLUMNS} FROM peer_loan_terms t WHERE t.account_id IN (SELECT value FROM json_each(?1)) ORDER BY t.id"
     ))
@@ -114,6 +117,7 @@ pub async fn peer_loan_repayments_of_accounts<'e>(
     if account_ids.is_empty() {
         return Ok(Vec::new());
     }
+    // allowed(any-member): the callers pass accounts they checked for their member, or serve everyone
     crate::db::query_as(&format!(
         "SELECT {REPAYMENT_COLUMNS} FROM peer_loan_repayment r WHERE r.account_id IN (SELECT value FROM json_each(?1)) ORDER BY r.paid_on, r.id"
     ))

@@ -14,7 +14,8 @@ pub type CashByDay = BTreeMap<NaiveDate, Decimal>;
 
 /// The stored cash of an account, IBKR's own table included; empty when none is known.
 pub async fn of_account<'e>(db: impl DbExec<'e>, account_id: i64) -> db::Result<CashByDay> {
-    let rows: Vec<(NaiveDate, Decimal)> = db::query_as(db::sql!(
+    // The callers pass accounts they checked for their member, or serve everyone.
+    let rows: Vec<(NaiveDate, Decimal)> = db::query_as(db::sql_any_member!(
         "SELECT date, cash_eur FROM account_cash_history WHERE account_id = ?1 \
          UNION ALL SELECT date, cash_eur FROM ibkr_cash_history WHERE account_id = ?1"
     ))
@@ -33,7 +34,8 @@ pub async fn of_accounts<'e>(
     if account_ids.is_empty() {
         return Ok(HashMap::new());
     }
-    let rows: Vec<(i64, NaiveDate, Decimal)> = db::query_as(db::sql!(
+    // The callers pass accounts they checked for their member, or serve everyone.
+    let rows: Vec<(i64, NaiveDate, Decimal)> = db::query_as(db::sql_any_member!(
         "SELECT account_id, date, cash_eur FROM account_cash_history WHERE account_id IN (SELECT value FROM json_each(?1))"
     ))
     .bind(account_ids)
@@ -86,7 +88,8 @@ pub async fn store(conn: &mut DbHandle<'_>, account_id: i64, read: &CashByDay) -
     let Some(first) = read.keys().next() else {
         return Ok(());
     };
-    db::query(db::sql!(
+    // The callers pass accounts they checked for their member, or serve everyone.
+    db::query(db::sql_any_member!(
         "DELETE FROM account_cash_history WHERE account_id = ?1 AND date >= ?2"
     ))
     .bind(account_id)
@@ -100,6 +103,7 @@ pub async fn store(conn: &mut DbHandle<'_>, account_id: i64, read: &CashByDay) -
             "INSERT INTO account_cash_history (account_id, date, cash_eur) VALUES {}",
             db::values_list(chunk.len(), 3)
         );
+        // allowed(any-member): the callers pass accounts they checked for their member, or serve everyone
         let mut query = db::query(&sql);
         for (date, cash) in chunk {
             query = query.bind(account_id).bind(**date).bind(**cash);

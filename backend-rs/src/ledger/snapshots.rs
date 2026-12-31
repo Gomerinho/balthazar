@@ -19,6 +19,7 @@ pub async fn find_by_account_and_date<'e>(
     account_id: i64,
     date: NaiveDate,
 ) -> crate::db::Result<Option<BalanceSnapshot>> {
+    // allowed(any-member): the callers pass accounts they checked for their member, or serve everyone
     crate::db::query_as(&select("s.account_id = ?1 AND s.date = ?2"))
         .bind(account_id)
         .bind(date)
@@ -36,6 +37,7 @@ pub async fn find_by_accounts_and_date<'e>(
     if account_ids.is_empty() {
         return Ok(HashMap::new());
     }
+    // allowed(any-member): the callers pass accounts they checked for their member, or serve everyone
     let rows: Vec<BalanceSnapshot> = crate::db::query_as(&select(
         "s.account_id IN (SELECT value FROM json_each(?1)) AND s.date = ?2",
     ))
@@ -50,6 +52,7 @@ pub async fn find_by_account<'e>(
     db: impl DbExec<'e>,
     account_id: i64,
 ) -> crate::db::Result<Vec<BalanceSnapshot>> {
+    // allowed(any-member): the callers pass accounts they checked for their member, or serve everyone
     crate::db::query_as(&format!("{} ORDER BY s.date", select("s.account_id = ?1")))
         .bind(account_id)
         .fetch_all(db)
@@ -65,6 +68,7 @@ pub async fn find_by_accounts<'e>(
     if account_ids.is_empty() {
         return Ok(Vec::new());
     }
+    // allowed(any-member): the callers pass accounts they checked for their member, or serve everyone
     crate::db::query_as(&format!(
         "{} ORDER BY s.account_id, s.date",
         select("s.account_id IN (SELECT value FROM json_each(?1))")
@@ -81,6 +85,7 @@ pub async fn find_by_account_between<'e>(
     from: NaiveDate,
     to: NaiveDate,
 ) -> crate::db::Result<Vec<BalanceSnapshot>> {
+    // allowed(any-member): the callers pass accounts they checked for their member, or serve everyone
     crate::db::query_as(&format!(
         "{} ORDER BY s.date",
         select("s.account_id = ?1 AND s.date BETWEEN ?2 AND ?3")
@@ -99,6 +104,7 @@ pub async fn find_recent_by_account<'e>(
     account_id: i64,
     from: NaiveDate,
 ) -> crate::db::Result<Vec<BalanceSnapshot>> {
+    // allowed(any-member): the callers pass accounts they checked for their member, or serve everyone
     crate::db::query_as(&format!(
         "{} ORDER BY s.date",
         select("s.account_id = ?1 AND s.date >= ?2 AND s.carried_back = FALSE")
@@ -113,6 +119,7 @@ pub async fn find_latest_by_account<'e>(
     db: impl DbExec<'e>,
     account_id: i64,
 ) -> crate::db::Result<Option<BalanceSnapshot>> {
+    // allowed(any-member): the callers pass accounts they checked for their member, or serve everyone
     crate::db::query_as(&format!(
         "{} ORDER BY s.date DESC LIMIT 1",
         select("s.account_id = ?1")
@@ -149,6 +156,7 @@ pub async fn find_latest_on_or_before_many<'e>(
         return Ok(Vec::new());
     }
     // ROW_NUMBER rather than DISTINCT ON: SQLite has no DISTINCT ON.
+    // allowed(any-member): the callers pass accounts they checked for their member, or serve everyone
     crate::db::query_as(&format!(
         "SELECT {SNAPSHOT_COLUMNS} FROM (\
          SELECT *, ROW_NUMBER() OVER (PARTITION BY s.account_id ORDER BY s.date DESC) AS rn \
@@ -184,7 +192,8 @@ pub async fn latest_before<'e>(
     }
     if let [id] = ids {
         // One account needs only a direct lookup in the (account_id, date) index.
-        return crate::db::query_as(crate::db::sql!(
+        // The callers pass accounts they checked for their member, or serve everyone.
+        return crate::db::query_as(crate::db::sql_any_member!(
             "SELECT account_id, date, balance, invested_amount FROM balance_snapshot \
              WHERE account_id = ?1 AND date < ?2 ORDER BY date DESC LIMIT 1"
         ))
@@ -216,7 +225,8 @@ pub async fn forward_fill_data<'e>(
     match account_ids {
         Some([]) => Ok(Vec::new()),
         Some(ids) => {
-            crate::db::query_as(crate::db::sql!(
+            // The callers pass accounts they checked for their member, or serve everyone.
+            crate::db::query_as(crate::db::sql_any_member!(
                 "SELECT account_id, date, balance, invested_amount FROM balance_snapshot \
                  WHERE account_id IN (SELECT value FROM json_each(?1)) AND date >= ?2 ORDER BY account_id, date"
             ))
@@ -226,7 +236,7 @@ pub async fn forward_fill_data<'e>(
             .await
         }
         None => {
-            crate::db::query_as(crate::db::sql!(
+            crate::db::query_as(crate::db::sql_any_member!(
                 "SELECT account_id, date, balance, invested_amount FROM balance_snapshot \
                  WHERE date >= ?1 ORDER BY account_id, date"
             ))
@@ -244,7 +254,8 @@ pub async fn update_derived_balance<'e>(
     id: i64,
     balance: Decimal,
 ) -> crate::db::Result<bool> {
-    let done = crate::db::query(crate::db::sql!(
+    // The callers pass accounts they checked for their member, or serve everyone.
+    let done = crate::db::query(crate::db::sql_any_member!(
         "UPDATE balance_snapshot SET balance = ?2 WHERE id = ?1 AND source = 'DERIVED'"
     ))
     .bind(id)
@@ -263,7 +274,8 @@ pub async fn update_derived_amounts<'e>(
     balance: Decimal,
     invested_amount: Decimal,
 ) -> crate::db::Result<()> {
-    crate::db::query(crate::db::sql!(
+    // The callers pass accounts they checked for their member, or serve everyone.
+    crate::db::query(crate::db::sql_any_member!(
         "UPDATE balance_snapshot SET balance = ?3, invested_amount = ?4 \
          WHERE account_id = ?1 AND date = ?2 AND source = 'DERIVED'"
     ))
@@ -283,6 +295,7 @@ pub async fn update_amounts<'e>(
     balance: Decimal,
     invested_amount: Decimal,
 ) -> crate::db::Result<BalanceSnapshot> {
+    // allowed(any-member): the callers pass accounts they checked for their member, or serve everyone
     crate::db::query_as(&format!(
         "UPDATE balance_snapshot SET balance = ?2, invested_amount = ?3 WHERE id = ?1 \
          RETURNING {SNAPSHOT_RETURNING}"
@@ -325,6 +338,7 @@ pub async fn insert<'e>(
     snapshot: &NewSnapshot,
     now: DateTime<Utc>,
 ) -> crate::db::Result<BalanceSnapshot> {
+    // allowed(any-member): the callers pass accounts they checked for their member, or serve everyone
     crate::db::query_as(&format!(
         "INSERT INTO balance_snapshot (account_id, date, balance, invested_amount, created_at, source, \
          native_balance, statement_entered_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8) \
@@ -350,7 +364,8 @@ pub async fn insert_if_absent<'e>(
     now: DateTime<Utc>,
 ) -> crate::db::Result<u64> {
     crate::db::query(
-        crate::db::sql!("INSERT INTO balance_snapshot (account_id, date, balance, invested_amount, created_at, source, \
+        // The callers pass accounts they checked for their member, or serve everyone.
+        crate::db::sql_any_member!("INSERT INTO balance_snapshot (account_id, date, balance, invested_amount, created_at, source, \
          native_balance, statement_entered_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8) \
          ON CONFLICT (account_id, date) DO NOTHING"),
     )
@@ -386,6 +401,7 @@ pub async fn insert_if_absent_batch(
              native_balance, statement_entered_at) VALUES {} ON CONFLICT (account_id, date) DO NOTHING",
             crate::db::values_list(chunk.len(), 8)
         );
+        // allowed(any-member): the callers pass accounts they checked for their member, or serve everyone
         let mut query = crate::db::query(&sql);
         for snapshot in chunk {
             query = query
@@ -412,7 +428,8 @@ pub async fn record_anew<'e>(
     date: NaiveDate,
     now: DateTime<Utc>,
 ) -> crate::db::Result<()> {
-    crate::db::query(crate::db::sql!(
+    // The callers pass accounts they checked for their member, or serve everyone.
+    crate::db::query(crate::db::sql_any_member!(
         "UPDATE balance_snapshot SET created_at = ?3 \
          WHERE account_id = ?1 AND date = ?2 AND source = 'DERIVED'"
     ))
@@ -431,6 +448,7 @@ pub async fn set_native_balance<'e>(
     native_balance: Decimal,
     entered_at: DateTime<Utc>,
 ) -> crate::db::Result<BalanceSnapshot> {
+    // allowed(any-member): the callers pass accounts they checked for their member, or serve everyone
     crate::db::query_as(&format!(
         "UPDATE balance_snapshot SET native_balance = ?2, statement_entered_at = ?3 WHERE id = ?1 \
          RETURNING {SNAPSHOT_RETURNING}"
@@ -444,7 +462,8 @@ pub async fn set_native_balance<'e>(
 
 /// Marks a statement as the balance its account was added with.
 pub async fn mark_opening<'e>(db: impl DbExec<'e>, id: i64) -> crate::db::Result<()> {
-    crate::db::query(crate::db::sql!(
+    // The callers pass accounts they checked for their member, or serve everyone.
+    crate::db::query(crate::db::sql_any_member!(
         "UPDATE balance_snapshot SET opening = 'GIVEN' WHERE id = ?1"
     ))
     .bind(id)
@@ -455,7 +474,8 @@ pub async fn mark_opening<'e>(db: impl DbExec<'e>, id: i64) -> crate::db::Result
 
 /// The member typed another figure over the statement. Any but the opening stays as it is.
 pub async fn mark_corrected<'e>(db: impl DbExec<'e>, id: i64) -> crate::db::Result<()> {
-    crate::db::query(crate::db::sql!(
+    // The callers pass accounts they checked for their member, or serve everyone.
+    crate::db::query(crate::db::sql_any_member!(
         "UPDATE balance_snapshot SET opening = 'CORRECTED' WHERE id = ?1 AND opening IS NOT NULL"
     ))
     .bind(id)
@@ -475,7 +495,8 @@ pub async fn open<'e>(
     now: DateTime<Utc>,
 ) -> crate::db::Result<()> {
     crate::db::query(
-        crate::db::sql!("INSERT INTO balance_snapshot (account_id, date, balance, invested_amount, created_at, source, \
+        // The callers pass accounts they checked for their member, or serve everyone.
+        crate::db::sql_any_member!("INSERT INTO balance_snapshot (account_id, date, balance, invested_amount, created_at, source, \
          native_balance, statement_entered_at, opening) VALUES (?1, ?2, ?3, ?4, ?5, 'MANUAL', ?6, ?7, 'GIVEN') \
          ON CONFLICT (account_id, date) DO UPDATE SET balance = EXCLUDED.balance, \
          invested_amount = EXCLUDED.invested_amount, source = EXCLUDED.source, \
@@ -501,6 +522,7 @@ pub async fn find_openings<'e>(
     db: impl DbExec<'e>,
     account_id: i64,
 ) -> crate::db::Result<Vec<BalanceSnapshot>> {
+    // allowed(any-member): the callers pass accounts they checked for their member, or serve everyone
     crate::db::query_as(&format!(
         "SELECT {SNAPSHOT_COLUMNS} FROM balance_snapshot s \
          WHERE s.account_id = ?1 AND s.opening IS NOT NULL ORDER BY s.date"
@@ -521,7 +543,8 @@ pub async fn forget_opening(
     today: NaiveDate,
     keep: bool,
 ) -> crate::db::Result<()> {
-    let forgotten: Vec<NaiveDate> = crate::db::query_scalar(crate::db::sql!(
+    // The callers pass accounts they checked for their member, or serve everyone.
+    let forgotten: Vec<NaiveDate> = crate::db::query_scalar(crate::db::sql_any_member!(
         "UPDATE balance_snapshot SET source = 'DERIVED', native_balance = NULL, \
          statement_entered_at = CASE WHEN ?2 THEN statement_entered_at END, opening = NULL \
          WHERE account_id = ?1 AND opening = 'GIVEN' RETURNING date"
@@ -536,7 +559,7 @@ pub async fn forget_opening(
     if !find_openings(&mut *conn, account_id).await?.is_empty() {
         return Ok(());
     }
-    crate::db::query(crate::db::sql!(
+    crate::db::query(crate::db::sql_any_member!(
         "UPDATE balance_snapshot SET opening = 'CORRECTED' WHERE id = (\
          SELECT id FROM balance_snapshot WHERE account_id = ?1 AND source = 'MANUAL' \
          AND date > ?2 AND date <= ?3 ORDER BY date LIMIT 1)"
@@ -553,7 +576,8 @@ pub async fn forget_opening(
 /// a point, and one the member typed since a statement like any other.
 pub async fn close_opening<'e>(db: impl DbExec<'e>, account_id: i64) -> crate::db::Result<()> {
     crate::db::query(
-        crate::db::sql!("UPDATE balance_snapshot SET \
+        // The callers pass accounts they checked for their member, or serve everyone.
+        crate::db::sql_any_member!("UPDATE balance_snapshot SET \
          source = CASE WHEN opening = 'GIVEN' THEN 'DERIVED' ELSE source END, \
          native_balance = CASE WHEN opening = 'GIVEN' THEN NULL ELSE native_balance END, \
          statement_entered_at = CASE WHEN opening = 'GIVEN' THEN NULL ELSE statement_entered_at END, \
@@ -566,7 +590,8 @@ pub async fn close_opening<'e>(db: impl DbExec<'e>, account_id: i64) -> crate::d
 }
 
 pub async fn delete<'e>(db: impl DbExec<'e>, id: i64) -> crate::db::Result<()> {
-    crate::db::query(crate::db::sql!(
+    // The callers pass accounts they checked for their member, or serve everyone.
+    crate::db::query(crate::db::sql_any_member!(
         "DELETE FROM balance_snapshot WHERE id = ?1"
     ))
     .bind(id)
@@ -588,6 +613,7 @@ pub async fn upsert(
 ) -> crate::db::Result<BalanceSnapshot> {
     // One atomic statement: a sync and the daily snapshot job writing the same day no longer
     // collide on balance_snapshot_account_id_date_key.
+    // allowed(any-member): the callers pass accounts they checked for their member, or serve everyone
     crate::db::query_as(&format!(
         "INSERT INTO balance_snapshot (account_id, date, balance, invested_amount, created_at, source) \
          VALUES (?1, ?2, ?3, ?4, ?5, 'DERIVED') \

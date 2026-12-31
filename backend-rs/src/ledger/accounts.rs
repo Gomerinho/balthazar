@@ -198,6 +198,7 @@ pub(crate) async fn find_nonempty_synced_accounts<'e>(
     prefix: &str,
     account_type: AccountType,
 ) -> crate::db::Result<Vec<Account>> {
+    // allowed(any-member): the outer query keeps one member's accounts, the sub-query only theirs
     crate::db::query_as(&format!(
         "{} ORDER BY a.id",
         select(

@@ -114,7 +114,8 @@ pub async fn fill_missing(
     ) {
         return Ok(0);
     }
-    let carried: i64 = crate::db::query_scalar(crate::db::sql!(
+    // The callers pass accounts they checked for their member, or serve everyone.
+    let carried: i64 = crate::db::query_scalar(crate::db::sql_any_member!(
         "SELECT COUNT(*) FROM balance_snapshot WHERE account_id = ?1 AND carried_back = ?2"
     ))
     .bind(account.id)
@@ -187,7 +188,8 @@ async fn rewrite(
 ) -> crate::db::Result<u64> {
     // Any other row (typed, synced, imported, rebuilt or daily) is where the account's own history
     // starts.
-    let first: Option<NaiveDate> = crate::db::query_scalar(crate::db::sql!(
+    // The callers pass accounts they checked for their member, or serve everyone.
+    let first: Option<NaiveDate> = crate::db::query_scalar(crate::db::sql_any_member!(
         "SELECT MIN(date) FROM balance_snapshot WHERE account_id = ?1 \
          AND NOT (carried_back = ?2 AND source = 'DERIVED')"
     ))
@@ -224,7 +226,7 @@ async fn rewrite(
         forget(conn, account_id).await?;
         return Ok(0);
     };
-    let stored: Vec<(NaiveDate, Decimal)> = crate::db::query_as(crate::db::sql!(
+    let stored: Vec<(NaiveDate, Decimal)> = crate::db::query_as(crate::db::sql_any_member!(
         "SELECT date, balance FROM balance_snapshot WHERE account_id = ?1 AND carried_back = ?2 \
          AND source = 'DERIVED' ORDER BY date"
     ))
@@ -244,6 +246,7 @@ async fn rewrite(
              source, carried_back) VALUES {} ON CONFLICT (account_id, date) DO NOTHING",
             crate::db::values_list(chunk.len(), 7)
         );
+        // allowed(any-member): the callers pass accounts they checked for their member, or serve everyone
         let mut query = crate::db::query(&sql);
         for &(date, eur) in chunk {
             query = query
@@ -272,7 +275,8 @@ fn stored_balance(amount: Decimal, rate: Decimal) -> Option<Decimal> {
 /// Deletes the account's carried-back points; a carried-back day the member has typed a statement
 /// over since is theirs, and kept.
 pub async fn forget(conn: &mut DbHandle<'_>, account_id: i64) -> crate::db::Result<u64> {
-    crate::db::query(crate::db::sql!(
+    // The callers pass accounts they checked for their member, or serve everyone.
+    crate::db::query(crate::db::sql_any_member!(
         "DELETE FROM balance_snapshot WHERE account_id = ?1 AND carried_back = ?2 \
          AND source = 'DERIVED'"
     ))
