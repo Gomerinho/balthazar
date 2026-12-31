@@ -8,20 +8,21 @@ use crate::db::DbHandle;
 use async_trait::async_trait;
 use rust_decimal::Decimal;
 
+use super::goals::GoalProgressResponse;
 use crate::AppState;
 use crate::error::AppResult;
 use crate::ledger::sidecar::SidecarBank;
 use crate::ledger::valuation::ValuationBatch;
 
 /// GoalService.toProgressResponse over the member's goals, as the dashboard lists
-/// them: every goal but RECURRING_INVESTMENT, oldest first, in GoalProgressResponse's JSON.
+/// them: every goal but RECURRING_INVESTMENT, oldest first.
 #[async_trait]
 pub trait DashboardGoals: Send + Sync {
     async fn summaries(
         &self,
         state: &AppState,
         member_id: i64,
-    ) -> AppResult<Vec<serde_json::Value>>;
+    ) -> AppResult<Vec<GoalProgressResponse>>;
 
     async fn summaries_preloaded(
         &self,
@@ -31,7 +32,7 @@ pub trait DashboardGoals: Send + Sync {
         _visible_shares: &HashMap<i64, Decimal>,
         _visible_batch: &ValuationBatch,
         _visible_ids: &HashSet<i64>,
-    ) -> AppResult<Vec<serde_json::Value>> {
+    ) -> AppResult<Vec<GoalProgressResponse>> {
         self.summaries(state, member_id).await
     }
 }
@@ -45,7 +46,7 @@ impl DashboardGoals for NoGoals {
         &self,
         _state: &AppState,
         _member_id: i64,
-    ) -> AppResult<Vec<serde_json::Value>> {
+    ) -> AppResult<Vec<GoalProgressResponse>> {
         Ok(Vec::new())
     }
 }

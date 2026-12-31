@@ -11,12 +11,15 @@ use super::jdecimal;
 use super::scale::{column, column_opt};
 use super::tracked_fund;
 use crate::db::{self, DbExec, DbFromRow};
-use crate::error::{AppError, AppResult};
+use crate::error::AppResult;
 use crate::ledger::model::{
-    Account, AccountDisplayPref, AccountType, CardNature, Debt, RecurringCadence, ValuationMode,
+    Account, AccountDisplayPref, AccountType, CardNature, Debt, DistributionFrequency,
+    DividendPolicy, RateBasis, RecurringCadence, SavingsProduct, ScpiValuationStatus,
+    ValuationMode,
 };
 use crate::ledger::prices::PriceRead;
 use crate::ledger::{access, accounts, liabilities, valuation};
+use crate::market::cerema::PropertyKind;
 
 const FULL_SHARE: Decimal = Decimal::from_parts(100, 0, 0, false, 0);
 
@@ -273,10 +276,10 @@ impl DebtResponse {
 #[derive(Debug, Clone, PartialEq, Serialize, DbFromRow)]
 #[serde(rename_all = "camelCase")]
 pub struct SavingsConfigDto {
-    pub product: String,
+    pub product: SavingsProduct,
     #[serde(with = "jdecimal")]
     pub annual_rate: Decimal,
-    pub rate_basis: String,
+    pub rate_basis: RateBasis,
     #[serde(with = "jdecimal::option")]
     pub tax_rate_pct: Option<Decimal>,
     #[serde(with = "jdecimal::option")]
@@ -342,20 +345,6 @@ impl RealEstateMetadata {
     }
 }
 
-/// PropertyKind.parse.
-pub fn property_kind(raw: Option<&str>) -> Option<&'static str> {
-    let v = raw?.trim().to_uppercase();
-    Some(match v.as_str() {
-        "HOUSE" | "MAISON" | "VILLA" => "HOUSE",
-        "APARTMENT" | "APPARTEMENT" | "APPART" | "FLAT" | "STUDIO" => "APARTMENT",
-        "BUILDING" | "IMMEUBLE" => "BUILDING",
-        "LAND" | "TERRAIN" => "LAND",
-        "PARKING" | "GARAGE" | "BOX" => "PARKING",
-        "COMMERCIAL" | "COMMERCE" | "LOCAL_COMMERCIAL" | "BUREAU" | "OFFICE" => "COMMERCIAL",
-        _ => return None,
-    })
-}
-
 #[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -376,7 +365,7 @@ pub struct RealEstateMetadataResponse {
     /// `propertyType` normalised by the backend's lenient `PropertyKind.parse`, or null when the
     /// free-text column holds something it does not recognise. Branch on this, not on the raw
     /// string — old rows predate the enum and may hold French labels.
-    pub property_kind: Option<&'static str>,
+    pub property_kind: Option<PropertyKind>,
     pub category: Option<String>,
     pub description: Option<String>,
     pub address: Option<String>,
@@ -426,7 +415,7 @@ impl RealEstateMetadataResponse {
             works_cost: m.works_cost,
             cost_basis: m.cost_basis(),
             property_type: m.property_type.clone(),
-            property_kind: property_kind(m.property_type.as_deref()),
+            property_kind: m.property_type.as_deref().and_then(PropertyKind::parse),
             category: m.category.clone(),
             description: m.description.clone(),
             address: m.address.clone(),
@@ -471,14 +460,14 @@ pub struct ScpiPosition {
     pub share_count: Decimal,
     pub subscription_price_eur: Option<Decimal>,
     pub withdrawal_price_eur: Option<Decimal>,
-    pub dividend_policy: String,
+    pub dividend_policy: DividendPolicy,
     pub jouissance_date: Option<NaiveDate>,
-    pub valuation_status: String,
+    pub valuation_status: ScpiValuationStatus,
     pub corum_fund_code: Option<String>,
     pub sofidy_fund_code: Option<String>,
     pub louve_fund_code: Option<String>,
     pub annual_distribution_per_share_eur: Option<Decimal>,
-    pub distribution_frequency: Option<String>,
+    pub distribution_frequency: Option<DistributionFrequency>,
 }
 
 pub const SCPI_COLUMNS: &str = "id, account_id, member_id, isin, management_company, share_count, \
@@ -566,13 +555,13 @@ pub struct ScpiPositionResponse {
     /// Withdrawal price times share count. Null when the withdrawal price is missing.
     #[serde(with = "jdecimal::option")]
     pub withdrawal_value_eur: Option<Decimal>,
-    pub dividend_policy: String,
+    pub dividend_policy: DividendPolicy,
     pub jouissance_date: Option<NaiveDate>,
     /// Gross distribution per share, in euros. Null when the member has not declared one.
     #[serde(with = "jdecimal::option")]
     pub annual_distribution_per_share_eur: Option<Decimal>,
-    pub distribution_frequency: Option<String>,
-    pub valuation_status: String,
+    pub distribution_frequency: Option<DistributionFrequency>,
+    pub valuation_status: ScpiValuationStatus,
 }
 
 impl ScpiPositionResponse {
@@ -587,11 +576,11 @@ impl ScpiPositionResponse {
             subscription_price_eur: p.subscription_price_eur,
             withdrawal_price_eur: p.withdrawal_price_eur,
             withdrawal_value_eur,
-            dividend_policy: p.dividend_policy.clone(),
+            dividend_policy: p.dividend_policy,
             jouissance_date: p.jouissance_date,
             annual_distribution_per_share_eur: p.annual_distribution_per_share_eur,
-            distribution_frequency: p.distribution_frequency.clone(),
-            valuation_status: p.valuation_status.clone(),
+            distribution_frequency: p.distribution_frequency,
+            valuation_status: p.valuation_status,
         }
     }
 }
@@ -678,9 +667,9 @@ async fn last_valued_at_of_accounts(
 #[derive(DbFromRow)]
 struct SavingsConfigRow {
     account_id: i64,
-    product: String,
+    product: SavingsProduct,
     annual_rate: Decimal,
-    rate_basis: String,
+    rate_basis: RateBasis,
     tax_rate_pct: Option<Decimal>,
     ceiling: Option<Decimal>,
 }
@@ -798,17 +787,6 @@ pub async fn as_stored(
 ) -> AppResult<AccountResponse> {
     let fixed = super::scale::fixed(account.clone());
     to_response(conn, prices, &fixed, None, None, today).await
-}
-
-/// [`as_stored`] in JSON, for an answer that lists it beside others.
-pub async fn to_json(
-    conn: &mut DbHandle<'_>,
-    prices: &dyn PriceRead,
-    account: &Account,
-    today: NaiveDate,
-) -> AppResult<serde_json::Value> {
-    let response = as_stored(conn, prices, account, today).await?;
-    serde_json::to_value(response).map_err(AppError::internal)
 }
 
 /// Batched counterpart of [`to_response`] (viewer-less, no share/display-pref overlays), keyed by

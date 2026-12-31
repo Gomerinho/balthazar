@@ -21,7 +21,8 @@ const MAX_ROOM_SERIES: i16 = 5;
 const MIN_ROOM_SERIES_SAMPLE: i32 = 20;
 
 /// Physical nature of a property (PropertyKind).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 pub enum PropertyKind {
     House,
     Apartment,

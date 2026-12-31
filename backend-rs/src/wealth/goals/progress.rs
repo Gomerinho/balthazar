@@ -11,7 +11,7 @@ use super::dto::{GoalAllocationResponse, GoalProgressResponse, GoalType};
 use super::months::{YearMonth, months_between};
 use super::repo::{self, Goal, MonthTable};
 use crate::AppState;
-use crate::accounts::dto;
+use crate::accounts::dto::{self, AccountResponse};
 use crate::error::{AppError, AppResult};
 use crate::ledger::decimal::{HALF_UP, divide, set_scale};
 use crate::ledger::display_name::display_name_of;
@@ -453,15 +453,14 @@ pub async fn to_responses_batch(
     )
     .await?;
 
-    let mut account_responses: HashMap<i64, serde_json::Value> =
+    let mut account_responses: HashMap<i64, AccountResponse> =
         HashMap::with_capacity(unique_accounts.len());
     let mut signed_live: HashMap<i64, Decimal> = HashMap::with_capacity(unique_accounts.len());
     for account in &unique_accounts {
         let live = match responses.remove(&account.id) {
             Some(response) => {
                 let live = response.current_balance_eur;
-                let json = serde_json::to_value(response).map_err(AppError::internal)?;
-                account_responses.insert(account.id, json);
+                account_responses.insert(account.id, response);
                 live
             }
             None => {
@@ -529,7 +528,7 @@ pub async fn to_responses_batch(
         for account in &goal.accounts {
             let value = match account_responses.get(&account.id) {
                 Some(v) => v.clone(),
-                None => dto::to_json(&mut *conn, ctx.prices, account, ctx.today).await?,
+                None => dto::as_stored(&mut *conn, ctx.prices, account, ctx.today).await?,
             };
             accounts.push(value);
         }
@@ -631,7 +630,7 @@ pub async fn to_response(
     let ctx = Ctx::of(state);
     let mut accounts = Vec::with_capacity(goal.accounts.len());
     for account in &goal.accounts {
-        accounts.push(dto::to_json(&mut *conn, ctx.prices, account, ctx.today).await?);
+        accounts.push(dto::as_stored(&mut *conn, ctx.prices, account, ctx.today).await?);
     }
     let mut response = GoalProgressResponse {
         id: goal.id,

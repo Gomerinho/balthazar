@@ -32,7 +32,7 @@ export interface AccountExportExportRequest {
    * The server carries no message bundle, so the localized wording travels with the request;
    * anything omitted falls back to that key's English default.
    */
-  labels?: Record<string, unknown> | null
+  labels?: Record<string, string | null> | null
 }
 
 export interface AccountPoint {
@@ -346,11 +346,13 @@ export interface AiTestResponse {
  * come from the portfolio alone and cannot be silenced by editing one.
  */
 export interface Alert {
-  code: string
+  code: AlertCode
   label?: string
   valueEur: number
   percent: number
 }
+
+export type AlertCode = 'SINGLE_ASSET_CONCENTRATION' | 'EMPTY_TIER' | 'CUSHION_OVERFUNDED'
 
 export interface AllocationContribution {
   accountId: number
@@ -420,6 +422,8 @@ export interface ArchiveExportRequest {
 }
 
 export type AssetClass = 'CURRENT' | 'SAVINGS' | 'INVESTMENT' | 'OTHER'
+
+export type AssetType = 'ETF' | 'STOCK' | 'CRYPTO' | 'UNKNOWN'
 
 export interface AuthLoginRequest {
   username?: string | null
@@ -509,7 +513,7 @@ export interface BpceStatusResponse {
 export interface Breakdown {
   /** How many equally weighted slices would be as concentrated (inverse Herfindahl). */
   effectiveCount: number
-  basis: string
+  basis: DiversificationBasis
   /**
    * What this axis alone could place. Not the same as the other axis's: a share often has a
    * known sector and no domicile, and a fund may disclose its countries far more completely than
@@ -915,8 +919,16 @@ export interface CsvImportImportRequest {
   dialect?: DialectDto | null
   hasHeaderRow?: boolean
   feesIncludedInAmount?: boolean
-  sideValueMap?: Record<string, unknown> | null
+  sideValueMap?: Record<string, string | null> | null
   invertSign?: boolean
+}
+
+export interface CsvImportImportResult {
+  imported: number
+  skipped: number
+  errors: RowError[]
+  /** Cash lines or Finary Crypto operations left out because the account already held them: not errors, not in `skipped`. */
+  duplicates: number
 }
 
 /** `non_eur`: rows the export states in a currency other than EUR, left out. */
@@ -943,7 +955,7 @@ export interface DashboardResponse {
   /** Every asset, receivables included: the wealth modes and history build on it. */
   assets: DistributionItem[]
   liabilities: LiabilityEntry[]
-  goalSummaries: unknown[]
+  goalSummaries: GoalProgressResponse[]
 }
 
 export interface DebtRequest {
@@ -970,6 +982,8 @@ export interface DebtResponse {
   insuranceMonthly?: number
   fileFees?: number
 }
+
+export type DecimalStyle = 'DOT' | 'COMMA'
 
 export interface DegiroAuthInitResponse {
   processId?: string
@@ -1016,7 +1030,7 @@ export interface DeletionImpact {
 
 export interface DialectDto {
   delimiter?: string
-  decimal?: string
+  decimal?: DecimalStyle
   dateFormat?: string
 }
 
@@ -1030,7 +1044,7 @@ export interface DisableRequest {
 export interface DiscoveredRevolutAccount {
   externalId: string
   name: string
-  type: string
+  type: AccountType
   currency: string
   balance: number
   parentExternalId?: string
@@ -1046,6 +1060,8 @@ export interface DisplayRequest {
   collapsed?: boolean
 }
 
+export type DistributionFrequency = 'MONTHLY' | 'QUARTERLY'
+
 export interface DistributionItem {
   accountId: number
   name: string
@@ -1056,6 +1072,13 @@ export interface DistributionItem {
   accountType: AccountType
   hasHoldings: boolean
 }
+
+/**
+ * What a country breakdown is measuring. An ETF's countries are look-through *exposure*; a directly
+ * held share contributes its *domicile*. Once both are present the bar mixes two different
+ * quantities, and says so.
+ */
+export type DiversificationBasis = 'EXPOSURE' | 'MIXED'
 
 export interface DiversificationResponse {
   totalValueEur: number
@@ -1069,6 +1092,8 @@ export interface DiversificationResponse {
   /** Absent until the reference fund's weights have been fetched. */
   reference?: ReferenceIndex
 }
+
+export type DividendPolicy = 'CASH' | 'REINVEST'
 
 export interface EnableBankingConfigRequest {
   applicationId?: string | null
@@ -1440,8 +1465,7 @@ export interface GoalProgressResponse {
   deadline?: string
   createdAt: string
   historyStartMonth?: string
-  /** AccountResponse JSON. */
-  accounts: unknown[]
+  accounts: AccountsAccountResponse[]
   currentTotal: number
   percentComplete?: number
   /**
@@ -2023,6 +2047,8 @@ export interface OAuth2SessionStatus {
 
 export type Origin = 'HOLDING' | 'SCPI'
 
+export type Outcome = 'CREATED' | 'LINKED' | 'UPDATED' | 'PRICE_INCOMPLETE' | 'AMBIGUOUS' | 'IGNORED' | 'MISSING_AT_PROVIDER' | 'UNSUPPORTED_OWNERSHIP'
+
 export interface OverviewPoint {
   date: string
   outstanding: number
@@ -2052,7 +2078,7 @@ export interface PaperLine {
   grossValue: number
   outstandingDebt: number
   netValue: number
-  valuationStatus?: string
+  valuationStatus?: ScpiValuationStatus
   loans: LinkedLoan[]
 }
 
@@ -2361,6 +2387,9 @@ export interface ProjectionResponse {
 
 export type PropertyCategory = 'PRIMARY_RESIDENCE' | 'SECONDARY_RESIDENCE' | 'RENTAL' | 'LAND' | 'OTHER'
 
+/** Physical nature of a property (PropertyKind). */
+export type PropertyKind = 'HOUSE' | 'APARTMENT' | 'BUILDING' | 'LAND' | 'PARKING' | 'COMMERCIAL'
+
 export interface PropertyLine {
   accountId: number
   name: string
@@ -2376,9 +2405,9 @@ export interface PropertyLine {
   unrealizedGain: number
   surfaceArea?: number
   rentalIncome: number
-  valuationMode: string
+  valuationMode: ValuationMode
   lastValuedAt?: string
-  lastConfidence?: string
+  lastConfidence?: ValuationConfidence
   loans: LinkedLoan[]
 }
 
@@ -2400,6 +2429,8 @@ export interface PropertyValuationResponse {
   reindexRatio?: number
   adjustments: AdjustmentDto[]
 }
+
+export type Provider = 'CORUM' | 'SOFIDY' | 'LOUVE'
 
 /** The proximity code as an image, when BoursoBank asks for it. */
 export interface QrCodeResponse {
@@ -2459,7 +2490,7 @@ export interface RealEstateMetadataResponse {
    * free-text column holds something it does not recognise. Branch on this, not on the raw
    * string — old rows predate the enum and may hold French labels.
    */
-  propertyKind?: string
+  propertyKind?: PropertyKind
   category?: string
   description?: string
   address?: string
@@ -2734,9 +2765,9 @@ export interface SavingsConfig {
 }
 
 export interface SavingsConfigDto {
-  product: string
+  product: SavingsProduct
   annualRate: number
-  rateBasis: string
+  rateBasis: RateBasis
   taxRatePct?: number
   ceiling?: number
 }
@@ -2772,7 +2803,7 @@ export interface SavingsSuggestionResponse {
 }
 
 export interface Scenario {
-  key: string
+  key: ScenarioKey
   /**
    * The effective blended rate this scenario works out to, given where the money sits and where
    * each plan sends it. Not a headline applied to everything — the same "optimistic" curve is
@@ -2783,6 +2814,8 @@ export interface Scenario {
   riskyDelta: number
   points: Point[]
 }
+
+export type ScenarioKey = 'PESSIMISTIC' | 'CAUTIOUS' | 'REFERENCE' | 'OPTIMISTIC'
 
 export interface Score {
   /** Null when neither sub-score could be computed — nothing to allocate and no stated expenses. */
@@ -2798,11 +2831,11 @@ export interface Score {
 
 /** ScpiFundResponse. */
 export interface ScpiFundResponse {
-  provider: string
+  provider: Provider
   fundCode: string
   label?: string
   ignored: boolean
-  lastOutcome?: string
+  lastOutcome?: Outcome
   lastSeenAt?: string
   /** Shared by every fund the same sync run wrote. */
   lastSyncedAt?: string
@@ -2810,7 +2843,32 @@ export interface ScpiFundResponse {
   accountName?: string
 }
 
-export type ScpiPositionRequest = unknown
+/**
+ * A blank text is no value, and a number may come as text. What was left out of the two
+ * distribution fields keeps the stored value, where a null clears it.
+ */
+export interface ScpiPositionRequest {
+  isin?: string | null
+  managementCompany?: string | null
+  /**
+   * Links this account to one fund of a CORUM contract, so a sync can fill it. Left out keeps
+   * the stored link, blank removes it: the same for the two codes below.
+   */
+  corumFundCode?: string | null
+  /** One fund of a Sofidy portfolio. */
+  sofidyFundCode?: string | null
+  /** One Louve Invest fund, by its `scpiUrlId`. */
+  louveFundCode?: string | null
+  shareCount?: number | null
+  subscriptionPriceEur?: number | null
+  withdrawalPriceEur?: number | null
+  dividendPolicy?: DividendPolicy | null
+  jouissanceDate?: string | null
+  /** Left out keeps the stored value, null clears it. */
+  annualDistributionPerShareEur?: number | null
+  /** Left out keeps the stored value, null clears it. */
+  distributionFrequency?: DistributionFrequency | null
+}
 
 export interface ScpiPositionResponse {
   isin?: string
@@ -2823,13 +2881,15 @@ export interface ScpiPositionResponse {
   withdrawalPriceEur?: number
   /** Withdrawal price times share count. Null when the withdrawal price is missing. */
   withdrawalValueEur?: number
-  dividendPolicy: string
+  dividendPolicy: DividendPolicy
   jouissanceDate?: string
   /** Gross distribution per share, in euros. Null when the member has not declared one. */
   annualDistributionPerShareEur?: number
-  distributionFrequency?: string
-  valuationStatus: string
+  distributionFrequency?: DistributionFrequency
+  valuationStatus: ScpiValuationStatus
 }
+
+export type ScpiValuationStatus = 'OK' | 'PRICE_INCOMPLETE'
 
 /** Every security appearing as a contributor, once, so slices need not repeat its name. */
 export interface SecurityInfo {
@@ -2842,7 +2902,7 @@ export interface SecurityInfo {
 /** SecurityInsightResponse. */
 export interface SecurityInsightResponse {
   ticker?: string
-  assetType: string
+  assetType: AssetType
   composition?: EtfComposition
   /**
    * The instrument whose price the line follows (#1034), when this insight is that
@@ -3193,9 +3253,17 @@ export interface TokenState {
   expiresAt: number
 }
 
+/**
+ * `confirmInApp`: the member confirms the login in the Trade Republic app and `auth/complete`
+ * stays open until they do. `otp`: Trade Republic texted a 4-digit code the member types.
+ * `authenticator`: the member types the 6-digit code of their authenticator (TOTP) app.
+ */
+export type TrAuthFlow = 'confirmInApp' | 'otp' | 'authenticator'
+
 export interface TradeRepublicAuthInitResponse {
   processId: string
-  flow?: string
+  /** Absent when the sidecar names one this version does not know: a code is then asked for. */
+  flow?: TrAuthFlow
   /** How long the member has to confirm in the app. */
   countdownInSeconds?: number
   /**
@@ -3591,7 +3659,7 @@ export interface ValuationHistoryEntry {
   highValue?: number
   pricePerSqm?: number
   provider: string
-  confidence?: string
+  confidence?: ValuationConfidence
   sampleSize?: number
   sourceYear?: number
 }

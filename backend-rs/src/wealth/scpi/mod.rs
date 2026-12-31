@@ -10,6 +10,7 @@ use axum::http::StatusCode;
 use chrono::{DateTime, Utc};
 use serde::Serialize;
 
+use self::reconciler::Outcome;
 use crate::AppState;
 use crate::auth::Auth;
 use crate::db::{DbExec, DbFromRow};
@@ -24,33 +25,19 @@ pub fn register(routes: &mut Routes) {
         .post("/api/scpi/funds/{provider}/{fundCode}/restore", restore);
 }
 
-/// ScpiProvider, stored and serialized by name.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize)]
-#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
-pub enum Provider {
-    Corum,
-    Sofidy,
-    Louve,
-}
+crate::db::string_enum!(Provider {
+    Corum = "CORUM",
+    Sofidy = "SOFIDY",
+    Louve = "LOUVE",
+});
 
 impl Provider {
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Self::Corum => "CORUM",
-            Self::Sofidy => "SOFIDY",
-            Self::Louve => "LOUVE",
-        }
-    }
-
     fn parse(value: &str) -> AppResult<Self> {
-        match value {
-            "CORUM" => Ok(Self::Corum),
-            "SOFIDY" => Ok(Self::Sofidy),
-            "LOUVE" => Ok(Self::Louve),
-            _ => Err(AppError::BadRequest(format!(
+        value.parse().map_err(|_| {
+            AppError::BadRequest(format!(
                 "Failed to convert 'provider' with value: '{value}'"
-            ))),
-        }
+            ))
+        })
     }
 
     /// The scpi_position column linking an account to this provider's fund.
@@ -68,11 +55,11 @@ impl Provider {
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ScpiFundResponse {
-    pub provider: String,
+    pub provider: Provider,
     pub fund_code: String,
     pub label: Option<String>,
     pub ignored: bool,
-    pub last_outcome: Option<String>,
+    pub last_outcome: Option<Outcome>,
     pub last_seen_at: Option<DateTime<Utc>>,
     /// Shared by every fund the same sync run wrote.
     pub last_synced_at: Option<DateTime<Utc>>,
@@ -82,11 +69,11 @@ pub struct ScpiFundResponse {
 
 #[derive(DbFromRow)]
 struct FundRow {
-    provider: String,
+    provider: Provider,
     fund_code: String,
     label: Option<String>,
     ignored: bool,
-    last_outcome: Option<String>,
+    last_outcome: Option<Outcome>,
     last_seen_at: Option<DateTime<Utc>>,
     last_synced_at: Option<DateTime<Utc>>,
 }
@@ -167,9 +154,8 @@ async fn list(
     }
     let mut out = Vec::with_capacity(rows.len());
     for row in rows {
-        let (account_id, account_name) = Provider::parse(&row.provider)
-            .ok()
-            .and_then(|provider| links.get(&(provider, row.fund_code.clone())))
+        let (account_id, account_name) = links
+            .get(&(row.provider, row.fund_code.clone()))
             .cloned()
             .unwrap_or_default();
         out.push(ScpiFundResponse {

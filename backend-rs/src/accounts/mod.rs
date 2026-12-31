@@ -5,6 +5,7 @@ pub mod classification;
 pub mod connection;
 pub mod dashboard;
 pub mod dto;
+pub mod goals;
 pub mod history;
 pub mod history_gaps;
 pub mod holdings;

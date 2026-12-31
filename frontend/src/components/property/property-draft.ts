@@ -1,6 +1,7 @@
 import type { TFunction } from 'i18next'
 import { omit } from '@/lib/omit'
-import { editableAmount, parseAmount } from '@/lib/utils'
+import { PROPERTY_KIND_ICONS } from '@/lib/property-icons'
+import { editableAmount, keysOf, parseAmount } from '@/lib/utils'
 import type {
   GeocodeSuggestion,
   PropertyCategory,
@@ -11,21 +12,14 @@ import type {
 } from '@/types/api'
 
 /** Ordered for the picker; the glyphs are shared with the account card. */
-export const PROPERTY_KINDS: readonly PropertyKind[] = [
-  'HOUSE',
-  'APARTMENT',
-  'BUILDING',
-  'LAND',
-  'PARKING',
-  'COMMERCIAL',
-]
-export const PROPERTY_CATEGORIES: readonly PropertyCategory[] = [
-  'PRIMARY_RESIDENCE',
-  'SECONDARY_RESIDENCE',
-  'RENTAL',
-  'LAND',
-  'OTHER',
-]
+export const PROPERTY_KINDS = keysOf<PropertyKind>(PROPERTY_KIND_ICONS)
+export const PROPERTY_CATEGORIES = keysOf<PropertyCategory>({
+  PRIMARY_RESIDENCE: true,
+  SECONDARY_RESIDENCE: true,
+  RENTAL: true,
+  LAND: true,
+  OTHER: true,
+})
 export const ENERGY_CLASSES = ['A', 'B', 'C', 'D', 'E', 'F', 'G'] as const
 
 /** A property as its fields hold it: figures as typed, in the member's own decimal separator. */
@@ -111,7 +105,7 @@ export function draftFromMetadata(
     // The kind the server read from the stored text, never the raw text itself.
     propertyType: metadata.propertyKind ?? '',
     unreadPropertyType: metadata.propertyKind == null ? (metadata.propertyType ?? '') : '',
-    category: metadata.category ?? '',
+    category: PROPERTY_CATEGORIES.find((known) => known === metadata.category) ?? '',
     description: metadata.description ?? '',
     address: metadata.address ?? '',
     postalCode: metadata.postalCode ?? '',

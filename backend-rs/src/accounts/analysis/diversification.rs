@@ -118,6 +118,16 @@ struct AxisUnclassifiedItem {
     reason: UnclassifiedReason,
 }
 
+/// What a country breakdown is measuring. An ETF's countries are look-through *exposure*; a directly
+/// held share contributes its *domicile*. Once both are present the bar mixes two different
+/// quantities, and says so.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+enum DiversificationBasis {
+    Exposure,
+    Mixed,
+}
+
 #[serde_with::skip_serializing_none]
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -125,7 +135,7 @@ struct Breakdown {
     /// How many equally weighted slices would be as concentrated (inverse Herfindahl).
     #[serde(with = "crate::accounts::jdecimal")]
     effective_count: Decimal,
-    basis: &'static str,
+    basis: DiversificationBasis,
     /// What this axis alone could place. Not the same as the other axis's: a share often has a
     /// known sector and no domicile, and a fund may disclose its countries far more completely than
     /// its sectors. The top-level coveragePercent reports the more generous of the two.
@@ -873,7 +883,11 @@ fn breakdown(
     mixed: bool,
     unclassified: Vec<AxisUnclassifiedItem>,
 ) -> Breakdown {
-    let basis = if mixed { "MIXED" } else { "EXPOSURE" };
+    let basis = if mixed {
+        DiversificationBasis::Mixed
+    } else {
+        DiversificationBasis::Exposure
+    };
     // Invariant: each axis's unclassifiedValueEur equals the exact sum of its listed positions'
     // rounded unclassifiedValueEur, so a positive badge never opens an empty dialog and totals
     // always reconcile with the displayed rows.

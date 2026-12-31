@@ -1,7 +1,7 @@
 //! The headings the workbook prints (LabelKey, SheetLabels): the client sends the localized
 //! wording, anything missing falls back to the English default.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 macro_rules! label_keys {
     ($($variant:ident = ($name:literal, $english:literal),)+) => {
@@ -173,11 +173,11 @@ pub struct SheetLabels(HashMap<LabelKey, String>);
 impl SheetLabels {
     /// Keys match the enum name in any case, with or without underscores and dashes; unknown
     /// keys are ignored.
-    pub fn of(supplied: Option<&serde_json::Map<String, serde_json::Value>>) -> Self {
+    pub fn of(supplied: Option<&BTreeMap<String, Option<String>>>) -> Self {
         let normalized: HashMap<String, Option<&str>> = supplied
             .into_iter()
             .flatten()
-            .map(|(k, v)| (normalize_key(k), v.as_str()))
+            .map(|(k, v)| (normalize_key(k), v.as_deref()))
             .collect();
         Self(
             LabelKey::ALL

@@ -7,7 +7,6 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use chrono::{DateTime, Datelike, Days, NaiveDate, Utc, Weekday};
 use rust_decimal::Decimal;
-use serde_json::Value;
 use std::collections::HashMap;
 
 use super::connection::{self, IbkrConnection};
@@ -15,7 +14,7 @@ use super::flex::{self, IbkrAccountData, IbkrPosition, IbkrTrade};
 use super::response::IbkrConnectionStatusResponse;
 use super::{SESSION_EXPIRED, SOURCE, masked_account, sync_error, sync_error_message};
 use crate::AppState;
-use crate::accounts::dto;
+use crate::accounts::dto::{self, AccountResponse};
 use crate::error::{AppError, AppResult};
 use crate::ledger::accounts::{self, NewAccount};
 use crate::ledger::decimal::{HALF_UP, jmul};
@@ -123,7 +122,7 @@ pub async fn delete_connection(state: &AppState, member_id: i64) -> AppResult<bo
 }
 
 /// Manual sync with the stored connection: the AccountResponse of every account it updated.
-pub async fn sync(state: &AppState, member_id: i64) -> AppResult<Vec<Value>> {
+pub async fn sync(state: &AppState, member_id: i64) -> AppResult<Vec<AccountResponse>> {
     let connection = connection::find_by_member(&state.db, member_id)
         .await?
         .ok_or_else(|| sync_error(NOT_CONNECTED))?;
@@ -172,7 +171,7 @@ async fn sync_with_connection(
     state: &AppState,
     connection: &IbkrConnection,
     member_id: i64,
-) -> AppResult<Vec<Value>> {
+) -> AppResult<Vec<AccountResponse>> {
     match do_sync(state, connection, member_id).await {
         Ok(responses) => Ok(responses),
         Err(error) => {
@@ -206,7 +205,7 @@ async fn do_sync(
     state: &AppState,
     connection: &IbkrConnection,
     member_id: i64,
-) -> AppResult<Vec<Value>> {
+) -> AppResult<Vec<AccountResponse>> {
     let credentials = state
         .crypto
         .decrypt(&connection.token)
@@ -680,7 +679,7 @@ async fn upsert_account(
     member_id: i64,
     now: DateTime<Utc>,
     today: NaiveDate,
-) -> AppResult<Option<Value>> {
+) -> AppResult<Option<AccountResponse>> {
     let external_id = format!("ibkr_{}", data.account_id);
     let existing =
         accounts::find_by_external_id_and_member(&mut *conn, &external_id, member_id).await?;
@@ -838,7 +837,7 @@ async fn upsert_account(
     let ctx = SnapshotContext { prices, today, now };
     valuation::upsert_snapshot(&mut *conn, &ctx, &account, live_eur, today).await?;
 
-    let response = dto::to_json(&mut *conn, prices, &account, today).await?;
+    let response = dto::as_stored(&mut *conn, prices, &account, today).await?;
     Ok(Some(response))
 }
 

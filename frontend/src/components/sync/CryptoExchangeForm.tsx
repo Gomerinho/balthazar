@@ -6,14 +6,9 @@ import { Icon } from '@astryxdesign/core/Icon'
 import { Selector } from '@astryxdesign/core/Selector'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import type { ExchangeType } from '@/types/api'
-import {
-  SUPPORTED_EXCHANGES,
-  exchangeRequiresApiPassphrase,
-  exchangeRequiresApiSecret,
-} from '@/types/api'
 import { useAddCryptoExchange } from '@/features/sync/hooks'
 import { useNativeFieldError } from '@/hooks/use-native-field-error'
-import { EXCHANGE_NAMES } from '@/features/sync/crypto-names'
+import { EXCHANGES, SUPPORTED_EXCHANGES } from '@/features/sync/crypto-names'
 import { extractErrorMessage, formatApiError, getErrorCode, okxErrorKey } from '@/lib/errors'
 import {
   EXCHANGE_API_KEY_MAX_LENGTH,
@@ -64,10 +59,11 @@ export function CryptoExchangeForm({ onSuccess, onCancel, variant }: CryptoExcha
   const passphraseCheck = useNativeFieldError(missing)
 
   const addMutation = useAddCryptoExchange()
-  const requiresSecret = exchangeRequiresApiSecret(exchangeType)
-  const requiresPassphrase = exchangeRequiresApiPassphrase(exchangeType)
-  const regions =
-    SUPPORTED_EXCHANGES.find((exchange) => exchange.type === exchangeType)?.regions ?? []
+  const {
+    requiresApiSecret: requiresSecret,
+    requiresApiPassphrase: requiresPassphrase,
+    regions,
+  } = EXCHANGES[exchangeType]
   const requiresRegion = regions.length > 0
   const needsRegion = requiresRegion && !regions.includes(region)
 
@@ -117,9 +113,7 @@ export function CryptoExchangeForm({ onSuccess, onCancel, variant }: CryptoExcha
               ? 'sync.exchanges.connectError'
               : 'sync.exchanges.connectErrorKeyOnly'
           setError(
-            modal
-              ? formatApiError(err, t, fallbackKey)
-              : extractErrorMessage(err) || t(fallbackKey),
+            modal ? formatApiError(err, t, fallbackKey) : extractErrorMessage(err, t(fallbackKey)),
           )
         },
       },
@@ -146,9 +140,9 @@ export function CryptoExchangeForm({ onSuccess, onCancel, variant }: CryptoExcha
       <Selector
         id="exchange-type"
         label={t('sync.exchanges.type')}
-        options={SUPPORTED_EXCHANGES.map(({ type }) => ({
+        options={SUPPORTED_EXCHANGES.map((type) => ({
           value: type,
-          label: EXCHANGE_NAMES[type],
+          label: EXCHANGES[type].name,
         }))}
         value={exchangeType}
         onChange={(value) => selectExchange(value as ExchangeType)}

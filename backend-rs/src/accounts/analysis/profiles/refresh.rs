@@ -7,7 +7,7 @@ use chrono::{DateTime, NaiveDate, Utc};
 use rust_decimal::Decimal;
 
 use crate::AppState;
-use crate::accounts::security::{WeightedSlice, get_insight};
+use crate::accounts::security::{AssetType, WeightedSlice, get_insight};
 use crate::error::AppResult;
 use crate::ledger::instrument::is_isin;
 use crate::ledger::sync_values::java_is_blank;
@@ -196,7 +196,7 @@ async fn refresh_one(
             domicile_country = facts.domicile_country_key;
         }
         !slices.is_empty() || has_facts
-    } else if insight.asset_type == "STOCK" {
+    } else if insight.asset_type == AssetType::Stock {
         let mut sources: Vec<&'static str> = Vec::new();
         // The answer that said an ISIN is a share's carried its sector: it is not asked again.
         let mut sector = insight.listing_sector.clone();
@@ -321,7 +321,7 @@ async fn refresh_one(
          RETURNING id"),
     )
     .bind(upper)
-    .bind(&insight.asset_type)
+    .bind(insight.asset_type)
     .bind(&isin)
     .bind(&sector_key)
     .bind(&country_key)

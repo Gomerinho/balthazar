@@ -22,7 +22,9 @@ use crate::http::params::{self, Query};
 use crate::http::rate_limit::policies;
 use crate::http::routes::Routes;
 use crate::ledger::decimal::{HALF_UP, divide, set_scale};
-use crate::ledger::model::{Account, AccountType, Debt};
+use crate::ledger::model::{
+    Account, AccountType, Debt, ScpiValuationStatus, ValuationConfidence, ValuationMode,
+};
 use crate::ledger::prices::PriceRead;
 use crate::ledger::{access, liabilities, loans, valuation as ledger_valuation};
 use crate::market::geocoding;
@@ -91,9 +93,9 @@ pub struct PropertyLine {
     pub surface_area: Option<Decimal>,
     #[serde(with = "rust_decimal::serde::arbitrary_precision")]
     pub rental_income: Decimal,
-    pub valuation_mode: String,
+    pub valuation_mode: ValuationMode,
     pub last_valued_at: Option<NaiveDate>,
-    pub last_confidence: Option<String>,
+    pub last_confidence: Option<ValuationConfidence>,
     pub loans: Vec<LinkedLoan>,
 }
 
@@ -120,7 +122,7 @@ pub struct PaperLine {
     pub outstanding_debt: Decimal,
     #[serde(with = "rust_decimal::serde::arbitrary_precision")]
     pub net_value: Decimal,
-    pub valuation_status: Option<String>,
+    pub valuation_status: Option<ScpiValuationStatus>,
     pub loans: Vec<LinkedLoan>,
 }
 
@@ -168,9 +170,9 @@ struct Metadata {
     city: Option<String>,
     surface_area: Option<Decimal>,
     rental_income: Option<Decimal>,
-    valuation_mode: Option<String>,
+    valuation_mode: Option<ValuationMode>,
     valued_at: Option<NaiveDate>,
-    confidence: Option<String>,
+    confidence: Option<ValuationConfidence>,
 }
 
 impl Metadata {
@@ -195,7 +197,7 @@ struct ScpiPosition {
     share_count: Decimal,
     withdrawal_price_eur: Option<Decimal>,
     subscription_price_eur: Option<Decimal>,
-    valuation_status: String,
+    valuation_status: ScpiValuationStatus,
 }
 
 #[derive(Default)]
@@ -361,8 +363,8 @@ pub async fn summarize(
             rental_income: scale(rent),
             valuation_mode: metadata
                 .as_ref()
-                .and_then(|m| m.valuation_mode.clone())
-                .unwrap_or_else(|| "ESTIMATED".to_owned()),
+                .and_then(|m| m.valuation_mode)
+                .unwrap_or(ValuationMode::Estimated),
             last_valued_at: metadata.as_ref().and_then(|m| m.valued_at),
             last_confidence: metadata.and_then(|m| m.confidence),
             loans,
@@ -475,7 +477,7 @@ pub struct ValuationHistoryEntry {
     #[serde(with = "rust_decimal::serde::arbitrary_precision_option")]
     pub price_per_sqm: Option<Decimal>,
     pub provider: String,
-    pub confidence: Option<String>,
+    pub confidence: Option<ValuationConfidence>,
     pub sample_size: Option<i32>,
     pub source_year: Option<i16>,
 }

@@ -20,7 +20,7 @@ interface PositionsByProductProps {
 }
 
 /** Fixed order rather than the API's: spot first, then what is put to work. */
-const PRODUCT_ORDER = ['SPOT', 'STAKING', 'LENDING'] as const
+const PRODUCT_ORDER = ['SPOT', 'STAKING', 'LENDING']
 
 type PositionSortKey =
   | 'ticker'
@@ -255,10 +255,14 @@ export function PositionsByProduct({ positions }: PositionsByProductProps) {
       : []),
   ]
 
-  const groups = PRODUCT_ORDER.map((product) => ({
-    product,
-    rows: sortedPositions.filter((p) => p.product === product),
-  })).filter((group) => group.rows.length > 0)
+  // A product this version does not know comes last, by the name it is stored under.
+  const products = new Set([...PRODUCT_ORDER, ...positions.map((p) => p.product)])
+  const groups = [...products]
+    .map((product) => ({
+      product,
+      rows: sortedPositions.filter((p) => p.product === product),
+    }))
+    .filter((group) => group.rows.length > 0)
 
   return (
     <Card padding={5}>
@@ -286,7 +290,9 @@ export function PositionsByProduct({ positions }: PositionsByProductProps) {
           return (
             <div key={product} className="space-y-2">
               <div className="flex items-baseline justify-between gap-4">
-                <Heading level={3}>{t(`positions.products.${product}`)}</Heading>
+                <Heading level={3}>
+                  {t(`positions.products.${product}`, { defaultValue: product })}
+                </Heading>
                 <Text weight="medium" hasTabularNumbers>
                   {subtotal != null ? <CurrencyDisplay value={subtotal} /> : dash}
                 </Text>

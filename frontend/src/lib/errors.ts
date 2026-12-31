@@ -1,20 +1,21 @@
+import { isAxiosError, type AxiosError } from 'axios'
+import i18n from 'i18next'
+
+/** What a refusal carries: a ProblemDetail, or the plain `message` of a proxy or a sidecar. */
 interface ApiErrorBody {
   detail?: string | null
   message?: string | null
   code?: string | null
+  errors?: Record<string, unknown>
 }
 
-/** What an axios error may carry. Anything can be thrown, so nothing of it is certain. */
-interface ApiErrorLike {
-  response?: {
-    status?: number
-    data?: ApiErrorBody & { errors?: Record<string, unknown> }
-  }
-  message?: string
-  code?: string
+/**
+ * The one guard on a failed request: `undefined` for anything else thrown. The body is what the
+ * server chose to send, so each reader below still checks the field it takes.
+ */
+export function apiError(err: unknown): AxiosError<ApiErrorBody | null | undefined> | undefined {
+  return isAxiosError<ApiErrorBody | null | undefined>(err) ? err : undefined
 }
-
-const asApiError = (err: unknown) => err as ApiErrorLike | null | undefined
 
 function tryParseJson(s: string): ApiErrorBody | null {
   try {
@@ -40,9 +41,9 @@ function isSafeMessage(s: string): boolean {
  * rejected so it can be replaced by a friendly fallback.
  */
 export function safeBackendMessage(err: unknown): string | null {
-  const axErr = asApiError(err)
+  const body = apiError(err)?.response?.data
 
-  const detail = axErr?.response?.data?.detail
+  const detail = body?.detail
   if (detail && typeof detail === 'string') {
     const jsonStart = detail.indexOf('{')
     if (jsonStart >= 0) {
@@ -52,13 +53,13 @@ export function safeBackendMessage(err: unknown): string | null {
     if (isSafeMessage(detail)) return detail
   }
 
-  const bodyMessage = axErr?.response?.data?.message
+  const bodyMessage = body?.message
   if (bodyMessage && typeof bodyMessage === 'string' && isSafeMessage(bodyMessage)) {
     return bodyMessage
   }
 
-  const msg = axErr?.message
-  if (msg && typeof msg === 'string') {
+  const msg = err instanceof Error ? err.message : null
+  if (msg) {
     if (msg.startsWith('{')) {
       const parsed = tryParseJson(msg)
       if (parsed?.message && isSafeMessage(parsed.message)) return parsed.message
@@ -69,24 +70,24 @@ export function safeBackendMessage(err: unknown): string | null {
   return null
 }
 
-export function extractErrorMessage(err: unknown, fallback = 'Une erreur est survenue'): string {
+export function extractErrorMessage(err: unknown, fallback = i18n.t('common.error')): string {
   return safeBackendMessage(err) ?? fallback
 }
 
 /** HTTP status of an axios-style error, or `undefined` when not available. */
 export function getErrorStatus(err: unknown): number | undefined {
-  return asApiError(err)?.response?.status
+  return apiError(err)?.response?.status
 }
 
 /** Backend `detail` string of an axios-style error, or `undefined` when absent. */
 export function getErrorDetail(err: unknown): string | undefined {
-  const detail = asApiError(err)?.response?.data?.detail
+  const detail = apiError(err)?.response?.data?.detail
   return typeof detail === 'string' ? detail : undefined
 }
 
 /** Stable machine-readable code attached to a ProblemDetail response. */
 export function getErrorCode(err: unknown): string | undefined {
-  const code = asApiError(err)?.response?.data?.code
+  const code = apiError(err)?.response?.data?.code
   return typeof code === 'string' ? code : undefined
 }
 
@@ -223,7 +224,7 @@ export function formatTrAuthError(err: unknown, t: TFunc): string {
     const detail = getErrorDetail(err) ?? ''
     const matched = matchTrDetail(detail, t)
     if (matched) return matched
-    const errors = asApiError(err)?.response?.data?.errors ?? {}
+    const errors = apiError(err)?.response?.data?.errors ?? {}
     if (errors.phoneNumber) return t('sync.tr.errors.phoneNumberRequired')
     if (errors.pin) return t('sync.tr.errors.pinRequired')
     return t('sync.tr.errors.validationFailed')
@@ -281,7 +282,7 @@ export function formatYomoniError(
 
 export function formatApiError(err: unknown, t: TFunc, fallbackKey = 'common.error'): string {
   const status = getErrorStatus(err)
-  const code = asApiError(err)?.code
+  const code = apiError(err)?.code
 
   if (!status && (code === 'ERR_NETWORK' || code === 'ECONNABORTED' || code === 'ETIMEDOUT')) {
     return t('common.errors.network')
