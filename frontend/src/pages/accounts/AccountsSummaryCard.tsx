@@ -9,6 +9,7 @@ import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { Text } from '@astryxdesign/core/Text'
 import { ErrorState } from '@/components/shared/ErrorState'
 import { FactRow, FactTable } from '@/components/shared/FactTable'
+import { LeftOutNote } from '@/components/shared/LeftOutNote'
 import { PeriodChange } from '@/components/shared/PeriodChange'
 import { PeriodGain, PeriodGainRow } from '@/components/shared/PeriodGain'
 import { EarlierPrices } from '@/components/shared/PriceFreshnessDot'
@@ -45,7 +46,9 @@ interface AccountsSummaryCardProps {
   label: string
   value: number
   /** The same amount over time, oldest first, in the sign shown; null until it is read. */
-  history: readonly { date: string; total: number }[] | null
+  history: readonly { date: string; total: number; leftOutAccountIds?: number[] }[] | null
+  /** The accounts the history adds up, to name those its earlier points leave out. */
+  accounts?: readonly { id: number; name: string }[]
   /** Reads the history again; given only when it could not be read. */
   onRetryHistory?: () => void
   /**
@@ -87,6 +90,7 @@ export function AccountsSummaryCard({
   label,
   value,
   history,
+  accounts = NO_ACCOUNTS,
   onRetryHistory,
   changeIsGain = false,
   gainAccounts = NO_ACCOUNTS,
@@ -196,7 +200,12 @@ export function AccountsSummaryCard({
             <Text color="secondary">{t('dashboard.noHistoryForRange')}</Text>
           </div>
         ) : (
-          <ValueChart points={points} label={label} />
+          <div className="flex flex-col gap-2">
+            <ValueChart points={points} label={label} />
+            {history && (
+              <LeftOutNote history={history} period={period} now={now} accounts={accounts} />
+            )}
+          </div>
         )}
 
         {/* The selection's own figures, below the curve and named. */}

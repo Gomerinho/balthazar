@@ -6,6 +6,7 @@ import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/Segme
 import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { Text } from '@astryxdesign/core/Text'
 import { FactRow, FactTable } from '@/components/shared/FactTable'
+import { LeftOutNote } from '@/components/shared/LeftOutNote'
 import { PeriodChange } from '@/components/shared/PeriodChange'
 import { PeriodGain, PeriodGainRow } from '@/components/shared/PeriodGain'
 import { EarlierPrices } from '@/components/shared/PriceFreshnessDot'
@@ -23,6 +24,8 @@ import {
   WEALTH_MODES,
   type WealthMode,
 } from './wealth-mode'
+
+const NO_HISTORY: DashboardData['netWorthHistory'] = []
 
 interface WealthCardProps {
   data: DashboardData
@@ -56,12 +59,17 @@ export function WealthCard({
   // needs `/api/history`; up to a year, net worth switches period without a request.
   const remote = mode !== 'net' || range === 'ALL'
   const { data: remoteHistory } = useHistory(ids, historyMonths(range), false, remote)
-  const points = useMemo(() => {
-    // `useHistory` stays idle on an empty selection (financial mode without any investment):
-    // that is an empty curve, not one still loading.
-    const history = remote ? (ids.length === 0 ? [] : remoteHistory) : data.netWorthHistory
-    return history ? pointsInRange(history, range, now) : null
-  }, [remote, ids, remoteHistory, data.netWorthHistory, range, now])
+  // `useHistory` stays idle on an empty selection (financial mode without any investment): that
+  // is an empty curve, not one still loading.
+  const history = remote ? (ids.length === 0 ? NO_HISTORY : remoteHistory) : data.netWorthHistory
+  const points = useMemo(
+    () => (history ? pointsInRange(history, range, now) : null),
+    [history, range, now],
+  )
+  const names = [...data.assets, ...data.liabilities].map((a) => ({
+    id: a.accountId,
+    name: a.name,
+  }))
 
   const value = valueForMode(data, mode)
   // A change needs two readings: with one, or none, the curve is not drawn and no change is
@@ -150,6 +158,9 @@ export function WealthCard({
             <ValueChart points={points} label={label} fillHeight />
           )}
         </div>
+        {history && points && points.length >= 2 && (
+          <LeftOutNote history={history} period={range} now={now} accounts={names} />
+        )}
 
         {/* The balance sheet behind the figure, whatever the mode: shown only when there is
             debt, since without it "you own" repeats the net worth. */}

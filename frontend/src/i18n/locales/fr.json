@@ -117,6 +117,7 @@
     "sincePurchase": "depuis l'achat",
     "favouriteAccounts": "Comptes favoris",
     "marketsClosed": "Marchés fermés : aucun cours sur les dernières 24 heures",
+    "leftOutOfCurve": "Avant le {{date}}, la courbe ne compte pas : {{names}}",
     "noHistoryForRange": "Aucun historique sur cette période",
     "allocation": {
       "title": "Répartition",

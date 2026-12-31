@@ -50,3 +50,25 @@ export function pointsInRange(
     .map((p) => ({ t: toDate(p.date).getTime(), total: p.total }))
     .filter((p) => p.t >= start)
 }
+
+/**
+ * The accounts a point of the period leaves out of its total, grouped by the date they count from:
+ * that of the first point after the last one without them. `history` is whole and oldest first.
+ */
+export function leftOutInRange(
+  history: readonly { date: string; leftOutAccountIds?: number[] }[],
+  range: Period,
+  now: Date,
+): { date: string; ids: number[] }[] {
+  const start = rangeStart(range, now)?.getTime() ?? -Infinity
+  const shown = history.filter((p) => toDate(p.date).getTime() >= start)
+  const ids = new Set(shown.flatMap((p) => p.leftOutAccountIds ?? []))
+  const byDate = new Map<string, number[]>()
+  for (const id of ids) {
+    const last = history.findLastIndex((p) => p.leftOutAccountIds?.includes(id))
+    const date = history[last + 1]?.date
+    if (date) byDate.set(date, [...(byDate.get(date) ?? []), id])
+  }
+  const groups = [...byDate].map(([date, leftOut]) => ({ date, ids: leftOut }))
+  return groups.toSorted((a, b) => a.date.localeCompare(b.date))
+}
