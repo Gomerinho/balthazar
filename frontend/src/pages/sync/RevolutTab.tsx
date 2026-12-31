@@ -130,7 +130,7 @@ export function RevolutTab() {
           </ConnectorNote>
         )}
         {justSynced && !busy && !errorMsg && (
-          <ConnectorNote tone="success">{t('sync.revolut.syncSuccess')}</ConnectorNote>
+          <ConnectorNote done>{t('sync.revolut.syncSuccess')}</ConnectorNote>
         )}
       </ConnectorStatus>
 
