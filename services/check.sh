@@ -29,7 +29,7 @@ env_() {
 # Revolut (`python` target) shares the Chromium environment: it holds all it imports.
 env_ chromium base/requirements.txt base/requirements-chromium.txt ./*-auth/requirements.txt
 bin="$PWD/.venv/chromium/bin"
-python=(. check-code ../check-repo)
+python=(. check-code ../check-repo ../scripts/verify-scenario)
 
 if [ "${1:-}" = fix ]; then
   "$bin/ruff" check --quiet --config ruff.toml --fix "${python[@]}" || true # what is left, check reports

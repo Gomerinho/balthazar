@@ -1,0 +1,889 @@
+#!/usr/bin/env python3
+"""Scenario proof harness for Balthazar (`make verify`).
+
+Drives the real app (attaching to `--url` or auto-starting `make dev` on free ports),
+visits requested routes across viewport x theme x privacy variants, asserts zero console
+errors, zero HTTP 5xx responses, and zero horizontal overflow, runs failure-case probes
+(cross-member 404 + custom `--expect-status`), and writes PR-ready proof artifacts under
+`.local/verify/<scenario>/<phase>/`.
+"""
+
+from __future__ import annotations
+
+import argparse
+import contextlib
+import http.client
+import json
+import os
+import re
+import shutil
+import signal
+import socket
+import sqlite3
+import ssl
+import subprocess
+import sys
+import tempfile
+import time
+from dataclasses import asdict, dataclass, field
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import TYPE_CHECKING, Any
+from urllib.parse import urlsplit
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+SERVICES_DIR = REPO_ROOT / "services"
+VENV_DIR = SERVICES_DIR / ".venv" / "chromium"
+VENV_PYTHON = VENV_DIR / "bin" / "python"
+BACKEND_DB = REPO_ROOT / "backend-rs" / ".local" / "picsou.db"
+PYTHON_VERSION = "3.12"
+EDGE_DEV_NOW = "2026-06-15"
+VIEWPORT_PRESETS: dict[str, tuple[int, int]] = {
+    "desktop": (1440, 900),
+    "mobile": (390, 844),
+}
+PROBE_RE = re.compile(r"^(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS):(/[^=]*)=(\d{3})$", re.IGNORECASE)
+SLUG_RE = re.compile(r"[^a-zA-Z0-9_-]+")
+
+
+def say(message: str, *, err: bool = False) -> None:
+    stream = sys.stderr if err else sys.stdout
+    stream.write(f"{message}\n")
+    stream.flush()
+
+
+def ensure_playwright_venv() -> None:
+    """Re-exec inside `services/.venv/chromium` so Playwright is reused with zero new deps."""
+    if os.environ.get("PICSOU_VERIFY_REEXEC") == "1":
+        return
+    if VENV_PYTHON.exists() and Path(sys.executable).resolve() == VENV_PYTHON.resolve():
+        return
+    if not VENV_PYTHON.exists():
+        uv = shutil.which("uv")
+        if uv is None:
+            say(
+                "✗ uv is missing: verify-scenario needs it to bootstrap services/.venv/chromium "
+                "(https://docs.astral.sh/uv/)",
+                err=True,
+            )
+            sys.exit(1)
+        say("Bootstrapping services/.venv/chromium via uv...")
+        subprocess.run([uv, "venv", "-q", "--python", PYTHON_VERSION, str(VENV_DIR)], check=True)
+        subprocess.run(
+            [
+                uv,
+                "pip",
+                "install",
+                "-q",
+                "--python",
+                str(VENV_DIR),
+                "-r",
+                str(SERVICES_DIR / "base" / "requirements.txt"),
+                "-r",
+                str(SERVICES_DIR / "base" / "requirements-chromium.txt"),
+            ],
+            check=True,
+        )
+    env = {**os.environ, "PICSOU_VERIFY_REEXEC": "1"}
+    completed = subprocess.run(
+        [str(VENV_PYTHON), str(Path(__file__).resolve()), *sys.argv[1:]],
+        env=env,
+        check=False,
+    )
+    sys.exit(completed.returncode)
+
+
+@dataclass(frozen=True)
+class ViewportSpec:
+    name: str
+    width: int
+    height: int
+
+
+@dataclass(frozen=True)
+class StatusProbeSpec:
+    method: str
+    path: str
+    expected_status: int
+
+
+@dataclass
+class RouteCheckResult:
+    route: str
+    viewport: str
+    width: int
+    height: int
+    theme: str
+    privacy: str
+    passed: bool
+    final_path: str
+    scroll_width: int
+    client_width: int
+    overflow: bool
+    theme_ok: bool
+    console_errors: list[str] = field(default_factory=list)
+    page_errors: list[str] = field(default_factory=list)
+    http_5xx: list[str] = field(default_factory=list)
+    failures: list[str] = field(default_factory=list)
+    screenshot: str = ""
+    video: str | None = None
+
+
+@dataclass
+class CrossMemberResult:
+    status: str  # "passed" | "failed" | "skipped"
+    detail: str
+    resource_path: str | None = None
+    http_status: int | None = None
+
+
+@dataclass
+class ProbeResult:
+    method: str
+    path: str
+    expected_status: int
+    actual_status: int
+    passed: bool
+
+
+def parse_viewports(raw: str) -> list[ViewportSpec]:
+    specs: list[ViewportSpec] = []
+    for raw_item in raw.split(","):
+        item = raw_item.strip()
+        if not item:
+            continue
+        if item in VIEWPORT_PRESETS:
+            w, h = VIEWPORT_PRESETS[item]
+            specs.append(ViewportSpec(item, w, h))
+            continue
+        if ":" in item:
+            name, dims = item.split(":", 1)
+        else:
+            name, dims = item, item
+        if "x" not in dims.lower():
+            raise argparse.ArgumentTypeError(f"invalid viewport '{item}': use desktop, mobile, or WxH")
+        w_str, h_str = dims.lower().split("x", 1)
+        try:
+            w, h = int(w_str), int(h_str)
+        except ValueError as exc:
+            raise argparse.ArgumentTypeError(f"invalid viewport '{item}': width and height must be integers") from exc
+        if w <= 0 or h <= 0:
+            raise argparse.ArgumentTypeError(f"invalid viewport '{item}': dimensions must be positive")
+        specs.append(ViewportSpec(name.strip(), w, h))
+    if not specs:
+        raise argparse.ArgumentTypeError("at least one viewport is required")
+    return specs
+
+
+def parse_csv_choices(raw: str, allowed: tuple[str, ...], label: str) -> list[str]:
+    values = [item.strip().lower() for item in raw.split(",") if item.strip()]
+    if not values:
+        raise argparse.ArgumentTypeError(f"at least one {label} is required")
+    invalid = [v for v in values if v not in allowed]
+    if invalid:
+        raise argparse.ArgumentTypeError(f"invalid {label} {invalid}: choose from {', '.join(allowed)}")
+    return list(dict.fromkeys(values))
+
+
+def parse_probe(raw: str) -> StatusProbeSpec:
+    match = PROBE_RE.match(raw.strip())
+    if not match:
+        raise argparse.ArgumentTypeError(
+            f"invalid --expect-status '{raw}': expected METHOD:/api/path=STATUS (e.g. GET:/api/accounts/999999=404)"
+        )
+    return StatusProbeSpec(match.group(1).upper(), match.group(2), int(match.group(3)))
+
+
+def parse_paths(raw_list: list[str]) -> list[str]:
+    paths: list[str] = []
+    for entry in raw_list:
+        for item in entry.split(","):
+            cleaned = item.strip()
+            if not cleaned:
+                continue
+            paths.append(cleaned if cleaned.startswith("/") else f"/{cleaned}")
+    return list(dict.fromkeys(paths)) or ["/"]
+
+
+def parse_args(argv: list[str]) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        prog="verify-scenario",
+        description="Run visual & HTTP scenario verification against the real Balthazar app.",
+    )
+    parser.add_argument("--url", default=None, help="Base URL of a running dev server (auto-starts if omitted).")
+    parser.add_argument(
+        "--scenario", default="default", help="Scenario name for artifact directory (default: default)."
+    )
+    parser.add_argument("--phase", choices=("before", "after"), default="after", help="Proof phase (default: after).")
+    parser.add_argument(
+        "--path",
+        "--paths",
+        dest="paths",
+        action="append",
+        default=[],
+        help="Route path(s) to visit; repeatable or comma-separated (default: /).",
+    )
+    parser.add_argument(
+        "--viewports",
+        default="desktop,mobile",
+        help="Comma-separated viewports: desktop (1440x900), mobile (390x844), or WxH (default: desktop,mobile).",
+    )
+    parser.add_argument(
+        "--themes",
+        default="light,dark",
+        help="Comma-separated themes: light,dark (default: light,dark).",
+    )
+    parser.add_argument(
+        "--privacy",
+        default="normal,discreet",
+        help="Comma-separated privacy modes: normal,discreet (default: normal,discreet).",
+    )
+    parser.add_argument("--username", default="alice", help="Primary login username (default: alice).")
+    parser.add_argument("--password", default="balthazar-dev", help="Primary login password (default: balthazar-dev).")
+    parser.add_argument("--other-username", default="bob", help="Second member for 404 isolation check (default: bob).")
+    parser.add_argument(
+        "--other-password",
+        default=None,
+        help="Second member password (defaults to --password).",
+    )
+    parser.add_argument(
+        "--check-cross-member",
+        choices=("auto", "always", "never"),
+        default="auto",
+        help="Cross-member 404 check mode: auto (run if bob exists), always, or never (default: auto).",
+    )
+    parser.add_argument(
+        "--no-check-cross-member",
+        action="store_const",
+        const="never",
+        dest="check_cross_member",
+        help="Disable the cross-member 404 check.",
+    )
+    parser.add_argument(
+        "--expect-status",
+        dest="probes",
+        action="append",
+        default=[],
+        type=parse_probe,
+        help="Custom HTTP probe in METHOD:/api/path=STATUS form (repeatable).",
+    )
+    parser.add_argument(
+        "--dev-now",
+        default=None,
+        help="Override PICSOU_DEV_NOW (YYYY-MM-DD) when auto-starting the app.",
+    )
+    parser.add_argument("--video", action="store_true", help="Record WebM video for each viewport/theme/privacy run.")
+    parser.add_argument(
+        "--out-dir",
+        type=Path,
+        default=None,
+        help="Artifact output directory (default: .local/verify/<scenario>/<phase>).",
+    )
+    parser.add_argument(
+        "--startup-timeout",
+        type=int,
+        default=180,
+        help="Seconds to wait for auto-started dev server readiness (default: 180).",
+    )
+    parser.add_argument(
+        "--settle-ms",
+        type=int,
+        default=500,
+        help="Extra ms to wait after page load before measuring and capturing (default: 500).",
+    )
+    args = parser.parse_args(argv)
+    args.paths = parse_paths(args.paths)
+    args.viewports = parse_viewports(args.viewports)
+    args.themes = parse_csv_choices(args.themes, ("light", "dark"), "theme")
+    args.privacy = parse_csv_choices(args.privacy, ("normal", "discreet"), "privacy mode")
+    if args.other_password is None:
+        args.other_password = args.password
+    if args.out_dir is None:
+        args.out_dir = REPO_ROOT / ".local" / "verify" / slugify(args.scenario) / args.phase
+    return args
+
+
+def slugify(value: str) -> str:
+    cleaned = SLUG_RE.sub("-", value.strip("/")).strip("-")
+    return cleaned or "home"
+
+
+def pick_free_port(exclude: set[int] | None = None) -> int:
+    blocked = exclude or set()
+    for _ in range(50):
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
+            probe.bind(("127.0.0.1", 0))
+            port = int(probe.getsockname()[1])
+        if port not in blocked:
+            return port
+    raise RuntimeError("could not allocate a free TCP port")
+
+
+def db_has_user(username: str) -> bool:
+    if not BACKEND_DB.is_file():
+        return False
+    try:
+        conn = sqlite3.connect(f"file:{BACKEND_DB}?mode=ro", uri=True)
+        try:
+            row = conn.execute("SELECT 1 FROM app_user WHERE username = ?", (username,)).fetchone()
+            return row is not None
+        finally:
+            conn.close()
+    except sqlite3.Error:
+        return False
+
+
+def resolve_dev_now(explicit: str | None, scenario: str, other_username: str) -> str | None:
+    if explicit:
+        return explicit
+    env_val = os.environ.get("PICSOU_DEV_NOW")
+    if env_val:
+        return env_val
+    if scenario == "edge" or db_has_user(other_username):
+        return EDGE_DEV_NOW
+    return None
+
+
+def probe_setup_status(scheme: str, host: str, port: int) -> bool:
+    conn: http.client.HTTPConnection | None = None
+    try:
+        if scheme == "https":
+            ctx = ssl.create_default_context()
+            ctx.check_hostname = False
+            ctx.verify_mode = ssl.CERT_NONE
+            conn = http.client.HTTPSConnection(host, port, timeout=2.0, context=ctx)
+        else:
+            conn = http.client.HTTPConnection(host, port, timeout=2.0)
+        conn.request("GET", "/api/setup/status")
+        resp = conn.getresponse()
+        resp.read()
+        return resp.status == 200
+    except (OSError, http.client.HTTPException, ssl.SSLError):
+        return False
+    finally:
+        if conn is not None:
+            conn.close()
+
+
+@contextlib.contextmanager
+def managed_dev_server(
+    *,
+    dev_now: str | None,
+    log_path: Path,
+    timeout_s: int,
+) -> Iterator[str]:
+    if not BACKEND_DB.is_file():
+        say(
+            f"✗ {BACKEND_DB} does not exist yet.\n"
+            "  Run `make dev-data SCENARIO=edge` (or `make dev-data`) before `make verify`, "
+            "or pass `--url` to attach to a running server.",
+            err=True,
+        )
+        sys.exit(1)
+
+    backend_port = pick_free_port()
+    vite_port = pick_free_port({backend_port})
+    disable_https = os.environ.get("VITE_DISABLE_HTTPS") == "true"
+    scheme = "http" if disable_https else "https"
+    base_url = f"{scheme}://localhost:{vite_port}"
+
+    env = {
+        **os.environ,
+        "SERVER_PORT": str(backend_port),
+        "PORT": str(vite_port),
+        "VITE_API_TARGET": f"http://127.0.0.1:{backend_port}",
+    }
+    if dev_now:
+        env["PICSOU_DEV_NOW"] = dev_now
+
+    log_path.parent.mkdir(parents=True, exist_ok=True)
+    say(
+        f"Starting app on {base_url} (backend :{backend_port}"
+        + (f", PICSOU_DEV_NOW={dev_now}" if dev_now else "")
+        + ")..."
+    )
+
+    with log_path.open("w+", encoding="utf-8") as log_file:
+        proc = subprocess.Popen(
+            [str(REPO_ROOT / "backend-rs" / "scripts" / "dev")],
+            cwd=REPO_ROOT,
+            env=env,
+            stdout=log_file,
+            stderr=subprocess.STDOUT,
+            start_new_session=True,
+        )
+        try:
+            deadline = time.monotonic() + timeout_s
+            ready = False
+            while time.monotonic() < deadline:
+                if proc.poll() is not None:
+                    break
+                if probe_setup_status(scheme, "localhost", vite_port):
+                    ready = True
+                    break
+                time.sleep(0.4)
+            if not ready:
+                log_file.flush()
+                log_file.seek(0)
+                tail = "".join(log_file.readlines()[-40:])
+                raise RuntimeError(
+                    f"dev server did not become ready at {base_url} within {timeout_s}s.\n"
+                    f"Last server log lines:\n{tail}"
+                )
+            say(f"App ready at {base_url}")
+            yield base_url
+        finally:
+            with contextlib.suppress(ProcessLookupError):
+                os.killpg(proc.pid, signal.SIGTERM)
+            try:
+                proc.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                with contextlib.suppress(ProcessLookupError):
+                    os.killpg(proc.pid, signal.SIGKILL)
+                with contextlib.suppress(subprocess.TimeoutExpired):
+                    proc.wait(timeout=5)
+
+
+def extract_user_payload(body: Any) -> dict[str, Any] | None:
+    if not isinstance(body, dict):
+        return None
+    required = ("username", "role", "memberId", "displayName")
+    if all(key in body for key in required):
+        return {key: body[key] for key in required}
+    user = body.get("user")
+    if isinstance(user, dict) and all(key in user for key in required):
+        return {key: user[key] for key in required}
+    return None
+
+
+def build_init_script(theme: str, hide_amounts: bool, user_payload: dict[str, Any] | None) -> str:
+    app_state = json.dumps({"state": {"hideAmounts": hide_amounts}, "version": 0})
+    lines = [
+        f"localStorage.setItem('theme', {json.dumps(theme)});",
+        f"localStorage.setItem('picsou-app', {json.dumps(app_state)});",
+    ]
+    if user_payload is not None:
+        lines.append(f"sessionStorage.setItem('picsou_user', {json.dumps(json.dumps(user_payload))});")
+    return "\n".join(lines)
+
+
+def run_browser_matrix(
+    playwright: Any,
+    *,
+    base_url: str,
+    args: argparse.Namespace,
+    out_dir: Path,
+    timeout_error: type[Exception],
+) -> list[RouteCheckResult]:
+    screenshots_dir = out_dir / "screenshots"
+    screenshots_dir.mkdir(parents=True, exist_ok=True)
+    videos_dir = out_dir / "videos"
+    if args.video:
+        videos_dir.mkdir(parents=True, exist_ok=True)
+
+    results: list[RouteCheckResult] = []
+    browser = playwright.chromium.launch(headless=True)
+    try:
+        for vp in args.viewports:
+            for theme in args.themes:
+                for privacy in args.privacy:
+                    hide_amounts = privacy == "discreet"
+                    variant_slug = f"{slugify(vp.name)}__{theme}__{privacy}"
+                    tmp_video_dir: tempfile.TemporaryDirectory[str] | None = None
+                    context_kwargs: dict[str, Any] = {
+                        "viewport": {"width": vp.width, "height": vp.height},
+                        "ignore_https_errors": True,
+                        "color_scheme": theme,
+                    }
+                    if args.video:
+                        tmp_video_dir = tempfile.TemporaryDirectory(prefix="verify-video-")
+                        context_kwargs["record_video_dir"] = tmp_video_dir.name
+                        context_kwargs["record_video_size"] = {"width": vp.width, "height": vp.height}
+
+                    context = browser.new_context(**context_kwargs)
+                    variant_results: list[RouteCheckResult] = []
+                    recorded_video_src: Path | None = None
+                    try:
+                        login_resp = context.request.post(
+                            f"{base_url}/api/auth/login",
+                            data={"username": args.username, "password": args.password},
+                        )
+                        if login_resp.status != 200:
+                            raise RuntimeError(
+                                f"POST /api/auth/login failed for '{args.username}': HTTP {login_resp.status}"
+                            )
+                        user_payload: dict[str, Any] | None = None
+                        with contextlib.suppress(ValueError):
+                            user_payload = extract_user_payload(login_resp.json())
+
+                        context.add_init_script(build_init_script(theme, hide_amounts, user_payload))
+                        page = context.new_page()
+
+                        for route in args.paths:
+                            console_errors: list[str] = []
+                            page_errors: list[str] = []
+                            http_5xx: list[str] = []
+
+                            def on_console(msg: Any, bucket: list[str] = console_errors) -> None:
+                                if msg.type == "error":
+                                    bucket.append(msg.text)
+
+                            def on_pageerror(err: Any, bucket: list[str] = page_errors) -> None:
+                                bucket.append(str(err))
+
+                            def on_response(resp: Any, bucket: list[str] = http_5xx) -> None:
+                                if resp.status >= 500:
+                                    path_part = urlsplit(resp.url).path
+                                    bucket.append(f"{resp.status} {path_part}")
+
+                            page.on("console", on_console)
+                            page.on("pageerror", on_pageerror)
+                            page.on("response", on_response)
+
+                            target_url = f"{base_url}{route}"
+                            page.goto(target_url, wait_until="domcontentloaded", timeout=30_000)
+                            with contextlib.suppress(timeout_error):
+                                page.wait_for_load_state("networkidle", timeout=10_000)
+                            if args.settle_ms > 0:
+                                page.wait_for_timeout(args.settle_ms)
+
+                            metrics: dict[str, Any] = page.evaluate(
+                                """() => ({
+                                    scrollWidth: document.documentElement.scrollWidth,
+                                    clientWidth: document.documentElement.clientWidth,
+                                    dataTheme: document.documentElement.dataset.theme || '',
+                                    hasDarkClass: document.documentElement.classList.contains('dark'),
+                                    pathname: window.location.pathname,
+                                })"""
+                            )
+                            scroll_width = int(metrics["scrollWidth"])
+                            client_width = int(metrics["clientWidth"])
+                            overflow = scroll_width > client_width
+                            expected_dark = theme == "dark"
+                            theme_ok = metrics["dataTheme"] == theme and bool(metrics["hasDarkClass"]) == expected_dark
+                            final_path = str(metrics["pathname"])
+
+                            failures: list[str] = []
+                            if console_errors:
+                                failures.append(f"{len(console_errors)} console error(s)")
+                            if page_errors:
+                                failures.append(f"{len(page_errors)} uncaught page error(s)")
+                            if http_5xx:
+                                failures.append(f"{len(http_5xx)} HTTP 5xx response(s)")
+                            if overflow:
+                                failures.append(f"horizontal overflow ({scroll_width}px > {client_width}px)")
+                            if not theme_ok:
+                                failures.append(
+                                    f"theme mismatch (expected {theme}, got data-theme={metrics['dataTheme']!r}, "
+                                    f"dark={metrics['hasDarkClass']})"
+                                )
+                            if not route.startswith("/login") and final_path.startswith("/login"):
+                                failures.append(f"unexpected redirect to {final_path}")
+
+                            shot_name = f"{slugify(route)}__{variant_slug}.png"
+                            shot_path = screenshots_dir / shot_name
+                            page.screenshot(path=str(shot_path), full_page=True)
+
+                            page.remove_listener("console", on_console)
+                            page.remove_listener("pageerror", on_pageerror)
+                            page.remove_listener("response", on_response)
+
+                            rel_shot = str(shot_path.relative_to(out_dir))
+                            entry = RouteCheckResult(
+                                route=route,
+                                viewport=vp.name,
+                                width=vp.width,
+                                height=vp.height,
+                                theme=theme,
+                                privacy=privacy,
+                                passed=not failures,
+                                final_path=final_path,
+                                scroll_width=scroll_width,
+                                client_width=client_width,
+                                overflow=overflow,
+                                theme_ok=theme_ok,
+                                console_errors=console_errors,
+                                page_errors=page_errors,
+                                http_5xx=http_5xx,
+                                failures=failures,
+                                screenshot=rel_shot,
+                            )
+                            variant_results.append(entry)
+                            status_icon = "✓" if entry.passed else "✗"
+                            say(
+                                f"  {status_icon} {route} [{vp.name} {vp.width}x{vp.height} | {theme} | {privacy}]"
+                                + (f" — {', '.join(failures)}" if failures else "")
+                            )
+
+                        if args.video and page.video is not None:
+                            recorded_video_src = Path(page.video.path())
+                    finally:
+                        context.close()
+                        if recorded_video_src is not None and recorded_video_src.is_file():
+                            video_dest = videos_dir / f"{variant_slug}.webm"
+                            shutil.move(str(recorded_video_src), str(video_dest))
+                            rel_video = str(video_dest.relative_to(out_dir))
+                            for item in variant_results:
+                                item.video = rel_video
+                        if tmp_video_dir is not None:
+                            tmp_video_dir.cleanup()
+
+                    results.extend(variant_results)
+    finally:
+        browser.close()
+    return results
+
+
+def run_cross_member_check(
+    playwright: Any,
+    *,
+    base_url: str,
+    mode: str,
+    username: str,
+    password: str,
+    other_username: str,
+    other_password: str,
+) -> CrossMemberResult:
+    if mode == "never":
+        return CrossMemberResult(status="skipped", detail="disabled (--no-check-cross-member)")
+
+    bob_ctx = playwright.request.new_context(base_url=base_url, ignore_https_errors=True)
+    alice_ctx = playwright.request.new_context(base_url=base_url, ignore_https_errors=True)
+    try:
+        bob_login = bob_ctx.post("/api/auth/login", data={"username": other_username, "password": other_password})
+        if bob_login.status != 200:
+            if mode == "auto":
+                return CrossMemberResult(
+                    status="skipped",
+                    detail=f"'{other_username}' not available (HTTP {bob_login.status}); seed with SCENARIO=edge to enable",
+                )
+            return CrossMemberResult(
+                status="failed",
+                detail=f"could not authenticate as '{other_username}' (HTTP {bob_login.status})",
+                http_status=bob_login.status,
+            )
+
+        bob_accounts_resp = bob_ctx.get("/api/accounts")
+        if bob_accounts_resp.status != 200:
+            return CrossMemberResult(
+                status="failed",
+                detail=f"GET /api/accounts as '{other_username}' returned HTTP {bob_accounts_resp.status}",
+                http_status=bob_accounts_resp.status,
+            )
+        bob_accounts = bob_accounts_resp.json()
+        if not isinstance(bob_accounts, list) or not bob_accounts:
+            return CrossMemberResult(
+                status="failed",
+                detail=f"'{other_username}' has no accounts to probe for cross-member isolation",
+            )
+        bob_account_id = bob_accounts[0].get("id")
+        if bob_account_id is None:
+            return CrossMemberResult(status="failed", detail="first account payload had no 'id' field")
+
+        alice_login = alice_ctx.post("/api/auth/login", data={"username": username, "password": password})
+        if alice_login.status != 200:
+            return CrossMemberResult(
+                status="failed",
+                detail=f"could not authenticate as '{username}' (HTTP {alice_login.status})",
+                http_status=alice_login.status,
+            )
+
+        resource_path = f"/api/accounts/{bob_account_id}"
+        probe_resp = alice_ctx.get(resource_path)
+        if probe_resp.status == 404:
+            return CrossMemberResult(
+                status="passed",
+                detail=f"'{username}' requesting '{other_username}' resource {resource_path} returned HTTP 404",
+                resource_path=resource_path,
+                http_status=404,
+            )
+        return CrossMemberResult(
+            status="failed",
+            detail=(
+                f"cross-member isolation breach: '{username}' requesting '{other_username}' resource "
+                f"{resource_path} returned HTTP {probe_resp.status} (expected 404)"
+            ),
+            resource_path=resource_path,
+            http_status=probe_resp.status,
+        )
+    finally:
+        bob_ctx.dispose()
+        alice_ctx.dispose()
+
+
+def run_status_probes(
+    playwright: Any,
+    *,
+    base_url: str,
+    username: str,
+    password: str,
+    probes: list[StatusProbeSpec],
+) -> list[ProbeResult]:
+    if not probes:
+        return []
+    api_ctx = playwright.request.new_context(base_url=base_url, ignore_https_errors=True)
+    try:
+        login_resp = api_ctx.post("/api/auth/login", data={"username": username, "password": password})
+        if login_resp.status != 200:
+            raise RuntimeError(f"POST /api/auth/login failed for '{username}': HTTP {login_resp.status}")
+        results: list[ProbeResult] = []
+        for probe in probes:
+            resp = api_ctx.fetch(probe.path, method=probe.method)
+            passed = resp.status == probe.expected_status
+            results.append(
+                ProbeResult(
+                    method=probe.method,
+                    path=probe.path,
+                    expected_status=probe.expected_status,
+                    actual_status=resp.status,
+                    passed=passed,
+                )
+            )
+            icon = "✓" if passed else "✗"
+            say(f"  {icon} {probe.method} {probe.path} -> HTTP {resp.status} (expected {probe.expected_status})")
+        return results
+    finally:
+        api_ctx.dispose()
+
+
+def render_markdown_summary(report: dict[str, Any], out_dir: Path) -> str:
+    rel_out = out_dir.relative_to(REPO_ROOT) if out_dir.is_relative_to(REPO_ROOT) else out_dir
+    status_label = "PASS" if report["passed"] else "FAIL"
+    lines = [
+        f"### Verification proof — `{report['scenario']}` ({report['phase']}): **{status_label}**",
+        "",
+        f"- **URL**: `{report['base_url']}`",
+        f"- **Timestamp (UTC)**: `{report['timestamp']}`",
+    ]
+    if report.get("dev_now"):
+        lines.append(f"- **Clock (`PICSOU_DEV_NOW`)**: `{report['dev_now']}`")
+    has_video = any(row.get("video") for row in report["routes"])
+    header = "| Route | Viewport | Theme | Privacy | Width | Console / 5xx | Result | Screenshot |"
+    sep = "| --- | --- | --- | --- | --- | --- | --- | --- |"
+    if has_video:
+        header += " Video |"
+        sep += " --- |"
+    lines.extend([f"- **Artifacts**: `{rel_out}`", "", header, sep])
+    for row in report["routes"]:
+        width_cell = f"{row['scroll_width']}/{row['client_width']}px"
+        errs = len(row["console_errors"]) + len(row["page_errors"])
+        fives = len(row["http_5xx"])
+        result_cell = "PASS" if row["passed"] else f"FAIL ({'; '.join(row['failures'])})"
+        table_row = (
+            f"| `{row['route']}` | {row['viewport']} ({row['width']}x{row['height']}) | {row['theme']} "
+            f"| {row['privacy']} | {width_cell} | {errs} / {fives} | {result_cell} | `{row['screenshot']}` |"
+        )
+        if has_video:
+            video_cell = f"`{row['video']}`" if row.get("video") else "—"
+            table_row += f" {video_cell} |"
+        lines.append(table_row)
+
+    cm = report["cross_member"]
+    lines.extend(
+        [
+            "",
+            "#### Failure-case checks",
+            f"- **Cross-member 404**: **{cm['status'].upper()}** — {cm['detail']}",
+        ]
+    )
+    for probe in report["probes"]:
+        tag = "PASS" if probe["passed"] else "FAIL"
+        lines.append(
+            f"- **Probe `{probe['method']} {probe['path']}`**: **{tag}** "
+            f"(HTTP {probe['actual_status']}, expected {probe['expected_status']})"
+        )
+    lines.append("")
+    return "\n".join(lines)
+
+
+def write_reports(report: dict[str, Any], out_dir: Path) -> tuple[Path, Path]:
+    out_dir.mkdir(parents=True, exist_ok=True)
+    json_path = out_dir / "summary.json"
+    md_path = (out_dir / "summary").with_suffix(".md")
+    json_path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    md_path.write_text(render_markdown_summary(report, out_dir), encoding="utf-8")
+    return json_path, md_path
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = parse_args(sys.argv[1:] if argv is None else argv)
+    ensure_playwright_venv()
+
+    from playwright.sync_api import TimeoutError as PlaywrightTimeoutError, sync_playwright  # noqa: PLC0415
+
+    out_dir: Path = args.out_dir
+    out_dir.mkdir(parents=True, exist_ok=True)
+    dev_now = None if args.url else resolve_dev_now(args.dev_now, args.scenario, args.other_username)
+
+    with contextlib.ExitStack() as stack:
+        if args.url:
+            base_url = args.url.rstrip("/")
+        else:
+            base_url = stack.enter_context(
+                managed_dev_server(
+                    dev_now=dev_now,
+                    log_path=out_dir / "server.log",
+                    timeout_s=args.startup_timeout,
+                )
+            )
+
+        with sync_playwright() as playwright:
+            say(f"Running route matrix ({len(args.paths)} route(s))...")
+            route_results = run_browser_matrix(
+                playwright,
+                base_url=base_url,
+                args=args,
+                out_dir=out_dir,
+                timeout_error=PlaywrightTimeoutError,
+            )
+
+            say("Running cross-member 404 check...")
+            cross_member = run_cross_member_check(
+                playwright,
+                base_url=base_url,
+                mode=args.check_cross_member,
+                username=args.username,
+                password=args.password,
+                other_username=args.other_username,
+                other_password=args.other_password,
+            )
+            cm_icon = "✓" if cross_member.status == "passed" else ("-" if cross_member.status == "skipped" else "✗")
+            say(f"  {cm_icon} {cross_member.detail}")
+
+            probe_results: list[ProbeResult] = []
+            if args.probes:
+                say(f"Running {len(args.probes)} custom status probe(s)...")
+                probe_results = run_status_probes(
+                    playwright,
+                    base_url=base_url,
+                    username=args.username,
+                    password=args.password,
+                    probes=args.probes,
+                )
+
+    all_passed = (
+        all(r.passed for r in route_results)
+        and cross_member.status != "failed"
+        and all(p.passed for p in probe_results)
+    )
+    report: dict[str, Any] = {
+        "timestamp": datetime.now(UTC).isoformat(),
+        "scenario": args.scenario,
+        "phase": args.phase,
+        "base_url": base_url,
+        "dev_now": dev_now,
+        "passed": all_passed,
+        "routes": [asdict(r) for r in route_results],
+        "cross_member": asdict(cross_member),
+        "probes": [asdict(p) for p in probe_results],
+    }
+    json_path, md_path = write_reports(report, out_dir)
+    say(f"\n{'✓' if all_passed else '✗'} Proof written to {md_path} and {json_path}")
+    return 0 if all_passed else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
