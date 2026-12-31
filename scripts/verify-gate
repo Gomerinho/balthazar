@@ -1,0 +1,477 @@
+#!/usr/bin/env python3
+"""Proof gate & harness self-check for Balthazar (`make verify-check`, `make verify-self`, `.githooks/pre-push`).
+
+Prevents pushing or shipping runtime changes without fresh, passing `make verify` proof matching
+the exact runtime files being shipped, and provides an automated self-check for `scripts/verify-scenario`.
+"""
+
+from __future__ import annotations
+
+import argparse
+import contextlib
+import hashlib
+import http.client
+import json
+import os
+import signal
+import socket
+import sqlite3
+import ssl
+import subprocess
+import sys
+import tempfile
+import time
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+VERIFY_DIR = REPO_ROOT / ".local" / "verify"
+BACKEND_DB = REPO_ROOT / "backend-rs" / ".local" / "picsou.db"
+VERIFY_SCRIPT = REPO_ROOT / "scripts" / "verify-scenario"
+EDGE_DEV_NOW = "2026-06-15"
+HARNESS_PATHS = {
+    "scripts/verify-scenario",
+    "scripts/verify-gate",
+    "backend-rs/scripts/dev",
+    "backend-rs/scripts/dev-data",
+    "Makefile",
+}
+
+
+def say(message: str, *, err: bool = False) -> None:
+    stream = sys.stderr if err else sys.stdout
+    stream.write(f"{message}\n")
+    stream.flush()
+
+
+def is_docs_only_path(path: str) -> bool:
+    return path.endswith(".md") or path == ".github/PULL_REQUEST_TEMPLATE.md"
+
+
+def git_stdout(*args: str) -> str:
+    return subprocess.run(
+        ["git", *args],
+        cwd=REPO_ROOT,
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout
+
+
+def commit_fingerprint(ref: str) -> str:
+    raw = subprocess.run(
+        ["git", "ls-tree", "-r", "-z", ref],
+        cwd=REPO_ROOT,
+        check=True,
+        capture_output=True,
+    ).stdout
+    blobs: dict[str, str] = {}
+    for entry in raw.split(b"\0"):
+        if not entry:
+            continue
+        meta, path_bytes = entry.split(b"\t", 1)
+        parts = meta.decode().split()
+        if len(parts) != 3 or parts[1] != "blob":
+            continue
+        path = path_bytes.decode("utf-8", errors="surrogateescape")
+        if not is_docs_only_path(path):
+            blobs[path] = parts[2]
+    digest = hashlib.sha256()
+    for p in sorted(blobs):
+        digest.update(f"{p}\0{blobs[p]}\n".encode())
+    return digest.hexdigest()
+
+
+def working_tree_fingerprint() -> str:
+    listed = subprocess.run(
+        ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
+        cwd=REPO_ROOT,
+        check=True,
+        capture_output=True,
+    ).stdout
+    paths = sorted(raw.decode("utf-8", errors="surrogateescape") for raw in listed.split(b"\0") if raw)
+    runtime_paths = [p for p in paths if not is_docs_only_path(p) and (REPO_ROOT / p).exists()]
+    regular_paths = [p for p in runtime_paths if not (REPO_ROOT / p).is_symlink()]
+    blobs: dict[str, str] = {}
+    if regular_paths:
+        hashed = subprocess.run(
+            ["git", "hash-object", "--stdin-paths"],
+            cwd=REPO_ROOT,
+            input="\n".join(regular_paths) + "\n",
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout.splitlines()
+        blobs.update(zip(regular_paths, hashed, strict=True))
+    for p in runtime_paths:
+        if p in blobs:
+            continue
+        target = str((REPO_ROOT / p).readlink())
+        blobs[p] = (
+            subprocess.run(
+                ["git", "hash-object", "--stdin"],
+                cwd=REPO_ROOT,
+                input=target.encode(),
+                check=True,
+                capture_output=True,
+            )
+            .stdout.decode()
+            .strip()
+        )
+    digest = hashlib.sha256()
+    for p in sorted(blobs):
+        digest.update(f"{p}\0{blobs[p]}\n".encode())
+    return digest.hexdigest()
+
+
+def resolve_base(explicit_base: str | None, ref: str | None) -> str | None:
+    if explicit_base:
+        return explicit_base
+    target = ref or "HEAD"
+    for candidate in ("origin/main", "main"):
+        check = subprocess.run(
+            ["git", "rev-parse", "--verify", "--quiet", candidate],
+            cwd=REPO_ROOT,
+            check=False,
+            capture_output=True,
+            text=True,
+        )
+        if check.returncode == 0:
+            base = git_stdout("merge-base", candidate, target).strip()
+            if base and base != git_stdout("rev-parse", target).strip():
+                return base
+    parent = subprocess.run(
+        ["git", "rev-parse", "--verify", "--quiet", f"{target}~1"],
+        cwd=REPO_ROOT,
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+    return parent.stdout.strip() if parent.returncode == 0 else None
+
+
+def changed_files(base: str | None, ref: str | None) -> list[str]:
+    if ref is not None:
+        if base is None:
+            return git_stdout("ls-tree", "-r", "--name-only", ref).splitlines()
+        return git_stdout("diff", "--name-only", f"{base}..{ref}").splitlines()
+    files: set[str] = set()
+    if base is not None:
+        files.update(git_stdout("diff", "--name-only", base).splitlines())
+    else:
+        files.update(git_stdout("diff", "--name-only", "HEAD").splitlines())
+    untracked = git_stdout("ls-files", "--others", "--exclude-standard").splitlines()
+    files.update(untracked)
+    return sorted(f for f in files if f)
+
+
+def load_json(path: Path) -> dict[str, Any] | None:
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def has_desktop_and_mobile(routes: Any) -> bool:
+    if not isinstance(routes, list):
+        return False
+    widths = [int(r["width"]) for r in routes if isinstance(r, dict) and isinstance(r.get("width"), int)]
+    return any(w >= 1280 for w in widths) and any(w <= 430 for w in widths)
+
+
+def cmd_check(args: argparse.Namespace) -> int:
+    if os.environ.get("PICSOU_SKIP_VERIFY_GATE") == "1":
+        say("! verify-gate skipped via PICSOU_SKIP_VERIFY_GATE=1", err=True)
+        return 0
+
+    ref: str | None = args.ref
+    base = resolve_base(args.base, ref)
+    changed = changed_files(base, ref)
+    runtime_changed = [p for p in changed if not is_docs_only_path(p)]
+
+    if not runtime_changed:
+        say("✓ verify-gate: docs-only change (no live verification required)")
+        return 0
+
+    expected_fp = commit_fingerprint(ref) if ref is not None else working_tree_fingerprint()
+    needs_self_check = any(p in HARNESS_PATHS for p in runtime_changed)
+
+    matching_scenario: Path | None = None
+    matching_self_check: Path | None = None
+
+    if VERIFY_DIR.is_dir():
+        for summary_path in sorted(VERIFY_DIR.rglob("summary.json")):
+            data = load_json(summary_path)
+            if data is None or data.get("passed") is not True:
+                continue
+            if data.get("runtime_fingerprint") != expected_fp:
+                continue
+            if data.get("kind") == "self-check":
+                matching_self_check = summary_path
+            elif has_desktop_and_mobile(data.get("routes")):
+                matching_scenario = summary_path
+
+    missing: list[str] = []
+    if matching_scenario is None:
+        missing.append(
+            "no fresh passing desktop+mobile `make verify` proof matches these runtime changes.\n"
+            "  Run: make verify SCENARIO=edge PATHS=/   (or the routes you touched)"
+        )
+    if needs_self_check and matching_self_check is None:
+        missing.append(
+            "verification harness files changed without a fresh passing `make verify-self` run.\n"
+            "  Run: make verify-self"
+        )
+
+    if missing:
+        say("✗ verify-gate blocked: verification proof is missing or stale.", err=True)
+        for item in missing:
+            say(f"  - {item}", err=True)
+        say("  (Emergency bypass: PICSOU_SKIP_VERIFY_GATE=1)", err=True)
+        return 1
+
+    rel_scenario = matching_scenario.relative_to(REPO_ROOT) if matching_scenario else None
+    msg = f"✓ verify-gate: fresh passing proof found ({rel_scenario})"
+    if needs_self_check and matching_self_check is not None:
+        msg += f" + self-check ({matching_self_check.relative_to(REPO_ROOT)})"
+    say(msg)
+    return 0
+
+
+def pick_free_port(exclude: set[int] | None = None) -> int:
+    blocked = exclude or set()
+    for _ in range(50):
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
+            probe.bind(("127.0.0.1", 0))
+            port = int(probe.getsockname()[1])
+        if port not in blocked:
+            return port
+    raise RuntimeError("could not allocate a free TCP port")
+
+
+def db_has_user(username: str) -> bool:
+    if not BACKEND_DB.is_file():
+        return False
+    try:
+        conn = sqlite3.connect(f"file:{BACKEND_DB}?mode=ro", uri=True)
+        try:
+            return conn.execute("SELECT 1 FROM app_user WHERE username = ?", (username,)).fetchone() is not None
+        finally:
+            conn.close()
+    except sqlite3.Error:
+        return False
+
+
+def probe_setup_status(scheme: str, host: str, port: int) -> bool:
+    conn: http.client.HTTPConnection | None = None
+    try:
+        if scheme == "https":
+            ctx = ssl.create_default_context()
+            ctx.check_hostname = False
+            ctx.verify_mode = ssl.CERT_NONE
+            conn = http.client.HTTPSConnection(host, port, timeout=2.0, context=ctx)
+        else:
+            conn = http.client.HTTPConnection(host, port, timeout=2.0)
+        conn.request("GET", "/api/setup/status")
+        resp = conn.getresponse()
+        resp.read()
+        return resp.status == 200
+    except (OSError, http.client.HTTPException, ssl.SSLError):
+        return False
+    finally:
+        if conn is not None:
+            conn.close()
+
+
+def cmd_self_check(args: argparse.Namespace) -> int:
+    if not BACKEND_DB.is_file():
+        say(
+            f"✗ {BACKEND_DB} does not exist yet.\n  Run `make dev-data SCENARIO=edge` (or `make dev-data`) first.",
+            err=True,
+        )
+        return 1
+
+    checks_run: list[str] = []
+
+    say("1/4 Checking `scripts/verify-scenario --help`...")
+    help_proc = subprocess.run(
+        [str(VERIFY_SCRIPT), "--help"], cwd=REPO_ROOT, capture_output=True, text=True, check=False
+    )
+    if help_proc.returncode != 0 or "--url" not in help_proc.stdout:
+        say(f"✗ --help check failed (exit {help_proc.returncode})", err=True)
+        return 1
+    checks_run.append("help-exit-0")
+
+    has_bob = db_has_user("bob")
+    backend_port = pick_free_port()
+    vite_port = pick_free_port({backend_port})
+    disable_https = os.environ.get("VITE_DISABLE_HTTPS") == "true"
+    scheme = "http" if disable_https else "https"
+    base_url = f"{scheme}://localhost:{vite_port}"
+
+    env = {
+        **os.environ,
+        "SERVER_PORT": str(backend_port),
+        "PORT": str(vite_port),
+        "VITE_API_TARGET": f"http://127.0.0.1:{backend_port}",
+    }
+    if has_bob:
+        env["PICSOU_DEV_NOW"] = EDGE_DEV_NOW
+
+    say(f"2/4 Starting external `make dev` on {base_url} (has_bob={has_bob})...")
+    with tempfile.NamedTemporaryFile(mode="w+", prefix="verify-self-dev-", suffix=".log", delete=True) as log_file:
+        proc = subprocess.Popen(
+            [str(REPO_ROOT / "backend-rs" / "scripts" / "dev")],
+            cwd=REPO_ROOT,
+            env=env,
+            stdout=log_file,
+            stderr=subprocess.STDOUT,
+            start_new_session=True,
+        )
+        try:
+            deadline = time.monotonic() + args.startup_timeout
+            ready = False
+            while time.monotonic() < deadline:
+                if proc.poll() is not None:
+                    break
+                if probe_setup_status(scheme, "localhost", vite_port):
+                    ready = True
+                    break
+                time.sleep(0.5)
+            if not ready:
+                log_file.flush()
+                log_file.seek(0)
+                say("✗ external `make dev` did not become ready:\n" + "".join(log_file.readlines()[-30:]), err=True)
+                return 1
+
+            say("3/4 Running `--url` attach mode (desktop+mobile, `/` + `/accounts`, `--video`)...")
+            attach_proc = subprocess.run(
+                [
+                    str(VERIFY_SCRIPT),
+                    "--url",
+                    base_url,
+                    "--scenario",
+                    "_self-check-attach",
+                    "--phase",
+                    "after",
+                    "--path",
+                    "/",
+                    "--path",
+                    "/accounts",
+                    "--viewports",
+                    "desktop,mobile",
+                    "--themes",
+                    "light",
+                    "--privacy",
+                    "normal",
+                    "--video",
+                ],
+                cwd=REPO_ROOT,
+                check=False,
+            )
+            if attach_proc.returncode != 0:
+                say(f"✗ --url attach mode failed (exit {attach_proc.returncode})", err=True)
+                return 1
+
+            attach_dir = VERIFY_DIR / "_self-check-attach" / "after"
+            attach_json = load_json(attach_dir / "summary.json")
+            attach_md_path = (attach_dir / "summary").with_suffix(".md")
+            attach_md = attach_md_path.read_text(encoding="utf-8") if attach_md_path.is_file() else ""
+            if attach_json is None or not has_desktop_and_mobile(attach_json.get("routes")):
+                say("✗ attach summary.json missing desktop/mobile rows", err=True)
+                return 1
+            if "| Video |" not in attach_md or ".webm`" not in attach_md:
+                say("✗ Markdown summary did not include recorded video column/paths", err=True)
+                return 1
+
+            expected_cm = "passed" if has_bob else "skipped"
+            actual_cm = (attach_json.get("cross_member") or {}).get("status")
+            if actual_cm != expected_cm:
+                say(f"✗ cross-member status was {actual_cm!r}, expected {expected_cm!r}", err=True)
+                return 1
+            checks_run.append(f"url-attach-video-cross-member-{expected_cm}")
+
+            if not probe_setup_status(scheme, "localhost", vite_port):
+                say("✗ external `make dev` stopped responding after `--url` run", err=True)
+                return 1
+            checks_run.append("external-server-kept-alive")
+
+            say("4/4 Checking non-zero failure exit on `--url`...")
+            fail_cmd = [
+                str(VERIFY_SCRIPT),
+                "--url",
+                base_url,
+                "--scenario",
+                "_self-check-fail",
+                "--phase",
+                "before",
+                "--path",
+                "/",
+                "--viewports",
+                "mobile",
+                "--themes",
+                "dark",
+                "--privacy",
+                "discreet",
+            ]
+            if has_bob:
+                fail_cmd.extend(["--expect-status", "GET:/api/accounts/999999=200"])
+            else:
+                fail_cmd.extend(["--check-cross-member", "always"])
+            fail_proc = subprocess.run(fail_cmd, cwd=REPO_ROOT, check=False)
+            if fail_proc.returncode == 0:
+                say("✗ failure-case run unexpectedly exited 0", err=True)
+                return 1
+            checks_run.append("failure-case-nonzero-exit")
+        finally:
+            with contextlib.suppress(ProcessLookupError):
+                os.killpg(proc.pid, signal.SIGTERM)
+            try:
+                proc.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                with contextlib.suppress(ProcessLookupError):
+                    os.killpg(proc.pid, signal.SIGKILL)
+                with contextlib.suppress(subprocess.TimeoutExpired):
+                    proc.wait(timeout=5)
+
+    out_dir = VERIFY_DIR / "_self-check"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    record = {
+        "kind": "self-check",
+        "timestamp": datetime.now(UTC).isoformat(),
+        "runtime_fingerprint": working_tree_fingerprint(),
+        "has_bob": has_bob,
+        "checks": checks_run,
+        "passed": True,
+    }
+    out_path = out_dir / "summary.json"
+    out_path.write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
+    say(f"\n✓ verify-self passed ({', '.join(checks_run)}) -> {out_path.relative_to(REPO_ROOT)}")
+    return 0
+
+
+def parse_args(argv: list[str]) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(prog="verify-gate", description="Proof gate & self-check for make verify.")
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    p_check = sub.add_parser("check", help="Ensure fresh passing proof exists for runtime changes.")
+    p_check.add_argument("--base", default=None, help="Base git ref to diff against (default: origin/main).")
+    p_check.add_argument("--ref", default=None, help="Committed git ref to verify (default: working tree).")
+
+    p_self = sub.add_parser("self-check", help="Exercise --help, --url attach, video summary, and failure exit.")
+    p_self.add_argument("--startup-timeout", type=int, default=180, help="Seconds to wait for external make dev.")
+
+    return parser.parse_args(argv)
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = parse_args(sys.argv[1:] if argv is None else argv)
+    if args.command == "check":
+        return cmd_check(args)
+    return cmd_self_check(args)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

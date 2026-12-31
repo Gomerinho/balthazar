@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# Blocks pushing runtime changes without fresh passing `make verify` proof.
+# Enable once per clone with `make hooks`. Emergency bypass: PICSOU_SKIP_VERIFY_GATE=1 git push.
+set -euo pipefail
+
+ZERO="0000000000000000000000000000000000000000"
+root="$(git rev-parse --show-toplevel)"
+checked=0
+
+while read -r _local_ref local_sha _remote_ref _remote_sha; do
+  if [ -z "${local_sha:-}" ] || [ "$local_sha" = "$ZERO" ]; then
+    continue
+  fi
+  "$root/scripts/verify-gate" check --ref "$local_sha"
+  checked=1
+done
+
+if [ "$checked" -eq 0 ]; then
+  exit 0
+fi

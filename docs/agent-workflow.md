@@ -109,3 +109,14 @@ Fill out the repository PR template with concrete evidence from Agents 1 and 3:
   `hideAmounts`) and explicitly state anything not tried.
 - **No real data:** use only invented dev data (`alice`, `bob`). Never paste real amounts, names, account numbers,
   IBANs, tokens, or private hosts into a brief, commit, issue, or PR.
+
+## Enforcing proof before push
+
+Run `make hooks` once per clone to point Git at `.githooks/pre-push`. On every `git push`:
+
+- Documentation-only changes (`*.md`, `.github/PULL_REQUEST_TEMPLATE.md`) pass immediately.
+- Runtime changes require a fresh, passing desktop + mobile `make verify` report matching the exact runtime files
+  being pushed (`scripts/verify-gate check` / `make verify-check`).
+- Changes to the verification harness itself also require a passing `make verify-self` run (exercising `--help`,
+  `--url` attach mode, `VIDEO=1` summary output, and non-zero failure exit).
+- Emergency bypass (logged, never silent): `PICSOU_SKIP_VERIFY_GATE=1 git push`.

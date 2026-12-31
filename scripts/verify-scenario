@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import hashlib
 import http.client
 import json
 import os
@@ -799,6 +800,65 @@ def render_markdown_summary(report: dict[str, Any], out_dir: Path) -> str:
     return "\n".join(lines)
 
 
+def is_docs_only_path(path: str) -> bool:
+    return path.endswith(".md") or path == ".github/PULL_REQUEST_TEMPLATE.md"
+
+
+def working_tree_fingerprint() -> tuple[str | None, str | None]:
+    """Return (git_head, runtime_fingerprint) matching `scripts/verify-gate`."""
+    try:
+        head = subprocess.run(
+            ["git", "rev-parse", "HEAD"],
+            cwd=REPO_ROOT,
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout.strip()
+        listed = subprocess.run(
+            ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
+            cwd=REPO_ROOT,
+            check=True,
+            capture_output=True,
+        ).stdout
+    except (OSError, subprocess.CalledProcessError):
+        return None, None
+
+    paths = sorted(raw.decode("utf-8", errors="surrogateescape") for raw in listed.split(b"\0") if raw)
+    runtime_paths = [p for p in paths if not is_docs_only_path(p) and (REPO_ROOT / p).exists()]
+    regular_paths = [p for p in runtime_paths if not (REPO_ROOT / p).is_symlink()]
+    blobs: dict[str, str] = {}
+    if regular_paths:
+        hashed = subprocess.run(
+            ["git", "hash-object", "--stdin-paths"],
+            cwd=REPO_ROOT,
+            input="\n".join(regular_paths) + "\n",
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout.splitlines()
+        blobs.update(zip(regular_paths, hashed, strict=True))
+    for p in runtime_paths:
+        if p in blobs:
+            continue
+        target = str((REPO_ROOT / p).readlink())
+        blobs[p] = (
+            subprocess.run(
+                ["git", "hash-object", "--stdin"],
+                cwd=REPO_ROOT,
+                input=target.encode(),
+                check=True,
+                capture_output=True,
+            )
+            .stdout.decode()
+            .strip()
+        )
+
+    digest = hashlib.sha256()
+    for p in sorted(blobs):
+        digest.update(f"{p}\0{blobs[p]}\n".encode())
+    return head, digest.hexdigest()
+
+
 def write_reports(report: dict[str, Any], out_dir: Path) -> tuple[Path, Path]:
     out_dir.mkdir(parents=True, exist_ok=True)
     json_path = out_dir / "summary.json"
@@ -869,8 +929,11 @@ def main(argv: list[str] | None = None) -> int:
         and cross_member.status != "failed"
         and all(p.passed for p in probe_results)
     )
+    git_head, runtime_fp = working_tree_fingerprint()
     report: dict[str, Any] = {
         "timestamp": datetime.now(UTC).isoformat(),
+        "git_head": git_head,
+        "runtime_fingerprint": runtime_fp,
         "scenario": args.scenario,
         "phase": args.phase,
         "base_url": base_url,

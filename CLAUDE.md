@@ -26,5 +26,9 @@ puts the commit live on this machine: only when asked.
 For non-trivial changes, split repro, narrow-scope implementation, and independent verification across separate
 briefs: [docs/agent-workflow.md](docs/agent-workflow.md).
 
+Before pushing runtime changes, run `make verify` (and `make verify-self` when touching the verification harness);
+`make verify-check` and `.githooks/pre-push` (enabled with `make hooks`) reject stale or missing desktop+mobile
+proof. Never list a verification as "not tried" when it can be run locally.
+
 Never put real personal or financial data in a commit, an issue or a comment (amounts, names, account numbers,
 tokens, hosts). If some was pushed, stop and tell the maintainer: a fix-up commit does not remove it.
