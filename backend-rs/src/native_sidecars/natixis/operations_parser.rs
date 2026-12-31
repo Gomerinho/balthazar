@@ -397,7 +397,10 @@ pub fn payment_operations(
         };
         let payment_id = parse_text(payment.get("id"), "Payment id")?;
         let products = match payment.get("products") {
-            None | Some(Value::Null) => continue,
+            None | Some(Value::Null) => {
+                tracing::warn!("Natixis payment without `products`: no sale imported for it");
+                continue;
+            }
             Some(Value::Array(list)) => list,
             Some(_) => {
                 return Err(SavingsFormatError::new(
@@ -414,7 +417,12 @@ pub fn payment_operations(
                 ));
             };
             let options = match product.get("investmentOptions") {
-                None | Some(Value::Null) => continue,
+                None | Some(Value::Null) => {
+                    tracing::warn!(
+                        "Natixis paid product without `investmentOptions`: no sale imported for it"
+                    );
+                    continue;
+                }
                 Some(Value::Array(list)) => list,
                 Some(_) => {
                     return Err(SavingsFormatError::new(
