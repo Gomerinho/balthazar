@@ -740,7 +740,7 @@ async def keypad(process_id: str, positions: object) -> dict[str, Any]:
         session = _pending.pop(process_id, None)
         if session is not None:
             await _dispose(session)
-        raise LoginError(422, "INVALID_POSITIONS")
+        raise LoginError(400, "INVALID_POSITIONS")
 
     session = _pending.get(process_id)
     if session is None:

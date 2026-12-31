@@ -38,6 +38,7 @@ from pydantic import BaseModel, ConfigDict, Field, StrictInt
 
 import bank
 from picsou_sidecar import configure_logging, create_app
+from picsou_sidecar.renewal import RenewalOnly
 
 log = configure_logging("lbp-auth", quiet=("httpx", "httpcore"))
 
@@ -103,10 +104,86 @@ class TokenCheckResponse(BaseModel):
     expiresIn: int
 
 
+class Keypad(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    keys: list[str] = Field(repr=False)
+    columns: int
+
+
+class InitiateResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    processId: str = Field(repr=False)
+    keypad: Keypad
+    expiresInSeconds: int
+
+
+class KeypadResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    processId: str = Field(repr=False)
+    status: str
+
+
+class SessionResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    sessionState: str = Field(repr=False)
+
+
+class TransactionPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    externalId: str
+    date: str
+    dueDate: str | None
+    amount: str
+    currency: str
+    label: str
+    typeCode: str | None
+
+
+class AccountPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    externalId: str
+    kind: str
+    name: str
+    balance: str
+    currency: str
+    iban: str | None
+    authorizedOverdraft: str | None
+    ceiling: str | None
+    remainingDepositCapacity: str | None
+    fillingRatio: str | None
+    cardNature: str | None
+    parentExternalId: str | None
+    nextDueDate: str | None
+    transactions: list[TransactionPayload]
+    snapshotComplete: bool
+
+
+class UnsupportedPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    externalId: str
+    familyCode: str
+
+
+class SnapshotPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    accounts: list[AccountPayload]
+    unsupported: list[UnsupportedPayload]
+    # Only when the read rotated the session's cookies.
+    sessionState: str | None = Field(default=None, repr=False)
+
+
 # ─── routes ──────────────────────────────────────────────────────────────────
 
 
-@app.post("/initiate")
+@app.post("/initiate", response_model=InitiateResponse)
 async def initiate(req: InitiateRequest) -> dict[str, Any]:
     try:
         return await bank_client.initiate(req.customerId)
@@ -117,7 +194,7 @@ async def initiate(req: InitiateRequest) -> dict[str, Any]:
         raise HTTPException(status_code=500, detail="INTERNAL_ERROR") from None
 
 
-@app.post("/keypad")
+@app.post("/keypad", response_model=KeypadResponse)
 async def keypad(req: KeypadRequest) -> dict[str, Any]:
     try:
         await bank_client.keypad(req.processId, req.positions)
@@ -130,7 +207,7 @@ async def keypad(req: KeypadRequest) -> dict[str, Any]:
         raise HTTPException(status_code=500, detail="INTERNAL_ERROR") from None
 
 
-@app.post("/complete")
+@app.post("/complete", response_model=SessionResponse)
 async def complete(req: CompleteRequest) -> dict[str, Any]:
     try:
         return {"sessionState": await bank_client.complete(req.processId)}
@@ -153,7 +230,7 @@ async def token_check(req: TokenCheckRequest) -> dict[str, Any]:
         raise HTTPException(status_code=500, detail="INTERNAL_ERROR") from None
 
 
-@app.post("/accounts")
+@app.post("/accounts", response_model=SnapshotPayload | RenewalOnly, response_model_exclude_unset=True)
 async def accounts(req: AccountsRequest) -> dict[str, Any]:
     try:
         return await bank_client.accounts(req.sessionState)

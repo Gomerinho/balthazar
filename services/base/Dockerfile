@@ -24,6 +24,7 @@ RUN pip install --no-cache-dir -r /opt/sidecar-base/requirements.txt
 COPY picsou_sidecar /opt/sidecar-base/lib/picsou_sidecar
 COPY bpce/__init__.py bpce/site.py bpce/keypad_table.py bpce/replay.py bpce/login.py bpce/shape.py \
      bpce/accounts.py bpce/accounts_parser.py bpce/per_parser.py bpce/per_client.py bpce/fetcher.py \
+     bpce/contract.py \
      /opt/sidecar-base/lib/bpce/
 RUN echo /opt/sidecar-base/lib > "$(python -c 'import site; print(site.getsitepackages()[0])')/picsou-sidecar.pth" \
     && python -c "import picsou_sidecar"
