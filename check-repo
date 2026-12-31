@@ -128,6 +128,55 @@ for dockerfile in sorted(Path("services").glob("*-auth/Dockerfile")):
     if not base or base[1] not in stages:
         errors.append(f"{dockerfile}: SIDECAR_BASE must be picsou-sidecar-<a stage of services/base/Dockerfile>")
 
+# Every browser sidecar in docker/docker-compose.yml must sit on its own internal *-auth-net + *-egress
+# (never on default), and app must join every *-auth-net so service DNS names resolve.
+compose_path = Path("docker/docker-compose.yml")
+service_nets: dict[str, set[str]] = {}
+defined_nets: dict[str, dict[str, str]] = {}
+section = current_item = current_sub = None
+for raw_line in compose_path.read_text().splitlines():
+    line = raw_line.split("#", 1)[0].rstrip()
+    if not line.strip():
+        continue
+    indent = len(line) - len(line.lstrip(" "))
+    stripped = line.strip()
+    if indent == 0 and stripped.endswith(":"):
+        section, current_item, current_sub = stripped[:-1], None, None
+    elif indent == 2 and stripped.endswith(":"):
+        current_item, current_sub = stripped[:-1], None
+        if section == "services":
+            service_nets[current_item] = set()
+        elif section == "networks":
+            defined_nets[current_item] = {}
+    elif indent == 4 and current_item:
+        if section == "services":
+            current_sub = stripped[:-1] if stripped.endswith(":") else None
+        elif section == "networks" and ":" in stripped:
+            key, val = (part.strip() for part in stripped.split(":", 1))
+            defined_nets[current_item][key] = val
+    elif indent == 6 and section == "services" and current_item and current_sub == "networks":
+        if stripped.startswith("- "):
+            service_nets[current_item].add(stripped[2:].strip())
+        elif stripped.endswith(":"):
+            service_nets[current_item].add(stripped[:-1].strip())
+
+app_nets = service_nets.get("app", set())
+for service, nets in sorted(service_nets.items()):
+    if not service.endswith("-auth"):
+        continue
+    stem = service.removesuffix("-auth")
+    auth_net, egress_net = f"{stem}-auth-net", f"{stem}-egress"
+    if nets != {auth_net, egress_net}:
+        errors.append(
+            f"{compose_path}: {service} networks must be [{auth_net}, {egress_net}] (got {sorted(nets) or ['default']})"
+        )
+    if auth_net not in app_nets:
+        errors.append(f"{compose_path}: app must join {auth_net} to reach {service}")
+    if defined_nets.get(auth_net, {}).get("internal") != "true":
+        errors.append(f"{compose_path}: network {auth_net} must be defined with `internal: true`")
+    if egress_net not in defined_nets or defined_nets[egress_net].get("internal") == "true":
+        errors.append(f"{compose_path}: network {egress_net} must be defined as a non-internal bridge network")
+
 sent = {
     code: file
     for file in files
