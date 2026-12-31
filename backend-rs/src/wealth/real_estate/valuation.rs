@@ -733,7 +733,7 @@ async fn with_cost_basis_floor(
         return Ok(response);
     }
     tracing::info!(
-        "Property {} has no valuation yet; seeding its value from the cost basis {cost_basis}",
+        "Property {} has no valuation yet; seeding its value from the cost basis",
         account.id
     );
     crate::db::query(crate::db::sql_any_member!(
@@ -798,7 +798,7 @@ async fn geocode_if_needed(
     };
     if hit.score.is_some_and(|s| s < MIN_GEOCODE_SCORE) {
         tracing::info!(
-            "Geocoding score {:?} too low for '{query}' — refusing to value on it",
+            "Geocoding score {:?} too low — refusing to value on it",
             hit.score
         );
         return (ValuationStatus::GeocodingFailed, None);

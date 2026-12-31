@@ -66,8 +66,8 @@ async fn export(
 
     tracing::warn!(
         user_id = user.id,
-        username = ?user.username,
         ip = %ip.as_java_string(),
+        // allowed(private-log): yes or no, what the user asked for.
         include_balance_snapshots,
         "export.requested"
     );

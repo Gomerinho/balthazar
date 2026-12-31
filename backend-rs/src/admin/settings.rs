@@ -490,7 +490,7 @@ pub fn parse_spring_bool(value: &str) -> Option<bool> {
 
 pub async fn toggle_integration(
     State(state): State<AppState>,
-    Path(key): Path<String>,
+    Path(integration): Path<String>,
     Query(query): Query<HashMap<String, String>>,
 ) -> AppResult<StatusCode> {
     let Some(raw) = query.get("enabled") else {
@@ -503,18 +503,20 @@ pub async fn toggle_integration(
             "Failed to convert 'enabled' with value: '{raw}'"
         )));
     };
-    if !INTEGRATIONS.contains(&key.as_str()) {
-        return Err(AppError::BadRequest(format!("Unknown integration: {key}")));
+    if !INTEGRATIONS.contains(&integration.as_str()) {
+        return Err(AppError::BadRequest(format!(
+            "Unknown integration: {integration}"
+        )));
     }
     settings::upsert(
         &state.db,
-        &integration_key(&key),
+        &integration_key(&integration),
         if enabled { "true" } else { "false" },
         state.clock.now(),
     )
     .await?;
     tracing::info!(
-        "setup.integration.{} key={key}",
+        "setup.integration.{} key={integration}",
         if enabled { "enabled" } else { "disabled" }
     );
     Ok(StatusCode::NO_CONTENT)

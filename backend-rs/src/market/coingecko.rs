@@ -142,13 +142,13 @@ impl CoinGecko {
     /// CryptoAssetRegistry.learn: persists a learned coin if absent and drops any Yahoo-era
     /// price_snapshot rows for that ticker in the same transaction.
     pub async fn learn(&self, ticker: &str, id: &str, name: &str) -> crate::db::Result<bool> {
-        let key = ticker.trim().to_uppercase();
+        let ticker = ticker.trim().to_uppercase();
         let mut tx = self.db.begin().await?;
         let inserted = crate::db::query(crate::db::sql!(
             "INSERT INTO crypto_asset (ticker, coingecko_id, name, source) \
              VALUES (?1, ?2, ?3, 'AUTO') ON CONFLICT (ticker) DO NOTHING"
         ))
-        .bind(&key)
+        .bind(&ticker)
         .bind(id)
         .bind(name)
         .execute(&mut tx)
@@ -157,13 +157,13 @@ impl CoinGecko {
             let dropped = crate::db::query(crate::db::sql!(
                 "DELETE FROM price_snapshot WHERE ticker = ?1"
             ))
-            .bind(&key)
+            .bind(&ticker)
             .execute(&mut tx)
             .await?;
             if dropped > 0 {
                 tracing::info!(
                     "Learned crypto ticker {}: dropped {dropped} price snapshots written while it was priced as a stock",
-                    safe(&key)
+                    safe(&ticker)
                 );
             }
         }

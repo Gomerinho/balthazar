@@ -656,6 +656,7 @@ pub async fn import_transactions(
     // Kept for the lines sold out since: no holding says which ISIN prices them.
     holdings::record_ticker_isins(conn, &isin_by_ticker, now).await;
     if result.non_eur > 0 {
+        // allowed(private-log): a number of rows.
         tracing::warn!("TR CSV import: {} rows not in EUR left out", result.non_eur);
     }
     tracing::info!(
