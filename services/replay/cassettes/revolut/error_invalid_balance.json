@@ -1,0 +1,17 @@
+{
+  "deviceId": "replay-device-bad",
+  "currencies": ["EUR"],
+  "moneyBoxes": [],
+  "wallets": {
+    "PERSONAL": [
+      {
+        "id": "wal-bad",
+        "pockets": [
+          {"id": "pkt-bad", "type": "CURRENT", "currency": "EUR", "balance": "not-a-balance"}
+        ]
+      }
+    ]
+  },
+  "accountDetails": {},
+  "transactions": {}
+}

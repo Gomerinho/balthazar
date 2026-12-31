@@ -1,0 +1,22 @@
+{
+  "today": "2026-03-15",
+  "synthesis": {
+    "items": [
+      {
+        "identification": {
+          "contractPfmId": 100009,
+          "contractId": {"id": "000100009", "entityCode": "11315"}
+        },
+        "identity": {
+          "productFamilyPFM": {"code": "1"},
+          "subProductFamilyPFM": {"code": "01"},
+          "productLabel": "COMPTE DE DEPOT",
+          "contractLabel": "Compte Malforme",
+          "balance": {"value": "not-a-number", "currencyCode": "EUR"},
+          "augmentedCards": []
+        }
+      }
+    ]
+  },
+  "transactions": {}
+}

@@ -1,0 +1,40 @@
+{
+  "today": "2026-03-15",
+  "synthesis": {
+    "items": [
+      {
+        "identification": {
+          "contractPfmId": 100010,
+          "contractId": {"id": "000100010", "entityCode": "11315"}
+        },
+        "identity": {
+          "productFamilyPFM": {"code": "1"},
+          "subProductFamilyPFM": {"code": "01"},
+          "productLabel": "COMPTE DE DEPOT",
+          "contractLabel": "Compte Courant",
+          "balance": {"value": 1000.0, "currencyCode": "EUR"},
+          "augmentedCards": []
+        }
+      }
+    ]
+  },
+  "transactions": {
+    "100010": [
+      {
+        "data": [
+          {
+            "id": 8001,
+            "accountId": 999999,
+            "date": "2026-03-10T00:00:00",
+            "dueDate": "2026-03-10",
+            "amount": -10.0,
+            "currency": "EUR",
+            "text": "MISMATCHED ACCOUNT ROW",
+            "parsedData": {}
+          }
+        ],
+        "meta": {}
+      }
+    ]
+  }
+}
