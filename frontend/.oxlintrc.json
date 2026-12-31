@@ -35,6 +35,10 @@
     "app/classes": "error",
     "app/translated": "error",
     "app/known-key": "error",
+    "app/gain-green": "error",
+    "app/phone-width": "error",
+    "app/one-primary": "error",
+    "app/double-cast": "error",
     "app/chart-dots": "error",
     "react/forbid-elements": [
       "error",

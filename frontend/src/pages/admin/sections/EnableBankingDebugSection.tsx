@@ -114,7 +114,7 @@ function CallRow({
                 {`${entry.method} ${entry.url.replace(EB_ORIGIN, '')}`}
               </Text>
               <Badge
-                variant={ok ? 'success' : 'error'}
+                variant={ok ? 'neutral' : 'error'}
                 label={String(entry.responseStatus)}
                 className="mt-0.5 shrink-0"
               />

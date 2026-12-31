@@ -121,7 +121,7 @@ export function TradeRepublicTab() {
           </ConnectorNote>
         )}
         {syncStatus === 'SUCCESS' && sessionStatus?.lastSyncCompletedAt && (
-          <ConnectorNote tone="success">{t('sync.tr.syncSuccess')}</ConnectorNote>
+          <ConnectorNote done>{t('sync.tr.syncSuccess')}</ConnectorNote>
         )}
       </ConnectorStatus>
 

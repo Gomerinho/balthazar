@@ -19,7 +19,7 @@ const AXIS_MASK = '***'
  * dark `chart-2` in dark, `oklch(0.765 0.177 163.223)` — 9.27:1 on dark card).
  */
 // oxlint-disable-next-line app/classes -- the one place that names the green of a gain
-export const POSITIVE_AMOUNT_CLASS = 'text-emerald-700 dark:text-emerald-400'
+const POSITIVE_AMOUNT_CLASS = 'text-emerald-700 dark:text-emerald-400'
 
 /**
  * Text colour for a negative signed flow, loss, or liability (Alert Red `--destructive`:
