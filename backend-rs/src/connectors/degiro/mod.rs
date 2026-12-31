@@ -18,7 +18,7 @@ use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use super::sidecar::client::CallError;
+use super::sidecar::client::{CallError, decode_failure};
 use super::sidecar::removals::SignIn;
 use super::sidecar::web::consume;
 use super::sidecar::{SidecarHttp, SyncError};
@@ -47,6 +47,8 @@ const PROVIDER: &str = BANK.spec().provider;
 const COLOR: &str = "#f97316";
 const SIDECAR_TIMEOUT: Duration = Duration::from_secs(30);
 const NO_RESPONSE: &str = "No response from the DEGIRO service. Please try again later.";
+const UNREADABLE: &str =
+    "DEGIRO answered in a format that could not be read. Please try again later.";
 const EXPIRED: &str = "Your DEGIRO session has expired. Please reconnect from the DEGIRO page.";
 const RATE_LIMITED: &str = "Too many DEGIRO authentication attempts. Please wait before retrying.";
 
@@ -537,24 +539,35 @@ pub async fn resync_reporting(state: &AppState, member_id: i64) -> SourceSyncRes
     }
 }
 
+/// The sidecar's `POST /portfolio` (`PortfolioOutput`); a list is null when DEGIRO did not send it.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Portfolio {
+    cash_balances: Option<Vec<CashBalance>>,
+    positions: Option<Vec<Position>>,
+}
+
+#[derive(Deserialize)]
 struct CashBalance {
     currency: String,
+    #[serde(with = "rust_decimal::serde::arbitrary_precision")]
     amount: Decimal,
 }
 
+/// The sidecar always writes the prices, null for one DEGIRO does not give.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
 struct Position {
     isin: Option<String>,
     symbol: String,
     name: String,
     currency: Option<String>,
+    #[serde(with = "rust_decimal::serde::arbitrary_precision")]
     quantity: Decimal,
+    #[serde(with = "rust_decimal::serde::arbitrary_precision_option")]
     buying_price: Option<Decimal>,
+    #[serde(with = "rust_decimal::serde::arbitrary_precision_option")]
     current_price: Option<Decimal>,
-}
-
-struct Portfolio {
-    cash_balances: Vec<CashBalance>,
-    positions: Vec<Position>,
 }
 
 /// resolveIsinOrSymbol: the ISIN wins, the broker's symbol is the fallback, and the broker's
@@ -638,24 +651,6 @@ fn convert_to_eur(
         .ok_or_else(overflow_error)
 }
 
-/// `Ok(None)` for an absent or null field: a price DEGIRO does not give.
-fn decimal(node: Option<&Value>) -> Result<Option<Decimal>, Failure> {
-    let Some(node) = node.filter(|v| !v.is_null()) else {
-        return Ok(None);
-    };
-    let text = node.to_string();
-    text.parse::<Decimal>()
-        .or_else(|_| Decimal::from_scientific(&text))
-        .map(Some)
-        .map_err(|_| unreadable())
-}
-
-fn unreadable() -> Failure {
-    Failure::Sync(SyncError::uncoded(
-        "DEGIRO returned an amount that could not be read. Please try again later.",
-    ))
-}
-
 async fn fetch_portfolio(state: &AppState, blob: &str) -> Result<Portfolio, Failure> {
     let response = call(
         state,
@@ -665,52 +660,43 @@ async fn fetch_portfolio(state: &AppState, blob: &str) -> Result<Portfolio, Fail
         true,
     )
     .await?;
-    let as_text = |p: &Value, key: &str| match p.get(key) {
-        Some(Value::String(s)) => s.clone(),
-        Some(Value::Null) | None => String::new(),
-        Some(other) => other.to_string(),
-    };
-    let mut positions = Vec::new();
-    for p in response
-        .get("positions")
-        .and_then(Value::as_array)
-        .into_iter()
-        .flatten()
-    {
-        positions.push(Position {
-            isin: Some(as_text(p, "isin")).filter(|s| !s.trim().is_empty()),
-            symbol: as_text(p, "symbol"),
-            name: as_text(p, "name"),
-            currency: Some(normalize_currency(&as_text(p, "currency")))
-                .filter(|s| !s.is_empty() && !s.eq_ignore_ascii_case("NULL")),
-            quantity: decimal(p.get("quantity"))?.ok_or_else(unreadable)?,
-            buying_price: decimal(p.get("buyingPrice"))?,
-            current_price: decimal(p.get("currentPrice"))?,
-        });
-    }
-    let mut cash_balances = Vec::new();
-    match response.get("cashBalances").and_then(Value::as_array) {
-        Some(list) => {
-            for entry in list {
-                let currency = normalize_currency(&as_text(entry, "currency"));
-                if currency.is_empty() || currency.eq_ignore_ascii_case("NULL") {
-                    continue;
-                }
-                let amount = decimal(entry.get("amount"))?.ok_or_else(unreadable)?;
-                if !amount.is_zero() {
-                    cash_balances.push(CashBalance { currency, amount });
-                }
-            }
-        }
-        None => cash_balances.push(CashBalance {
-            currency: "EUR".to_owned(),
-            amount: decimal(response.get("cashEur"))?.ok_or_else(unreadable)?,
-        }),
-    }
-    Ok(Portfolio {
-        cash_balances,
-        positions,
+    serde_json::from_value(response).map_err(|e| {
+        tracing::error!(
+            "degiro-auth /portfolio cannot be read: {}",
+            decode_failure(&e)
+        );
+        Failure::Sync(SyncError::uncoded(UNREADABLE))
     })
+}
+
+/// DEGIRO left out the list of the cash or of the positions. That is accepted when the account has
+/// none; otherwise the import would delete them, on an answer that says nothing about them.
+async fn check_left_out(state: &AppState, data: &Portfolio, member_id: i64) -> AppResult<()> {
+    if data.cash_balances.is_some() && data.positions.is_some() {
+        return Ok(());
+    }
+    let stored = accounts::find_by_external_id_and_member(
+        &mut state.db.pool_handle(),
+        EXTERNAL_ACCOUNT_ID,
+        member_id,
+    )
+    .await?;
+    let Some(account) = stored.filter(|a| !accounts::kept_by_hand(a, PROVIDER)) else {
+        return Ok(());
+    };
+    let loses_cash =
+        data.cash_balances.is_none() && account.cash_balance.is_some_and(|cash| !cash.is_zero());
+    let loses_lines = data.positions.is_none()
+        && !holdings::find_by_account(&state.db, account.id)
+            .await?
+            .is_empty();
+    if loses_cash || loses_lines {
+        tracing::error!(
+            "DEGIRO left out its cash or its positions for member {member_id}, who has some: nothing imported"
+        );
+        return Err(SyncError::uncoded(UNREADABLE).into());
+    }
+    Ok(())
 }
 
 struct ResolvedPortfolio {
@@ -726,10 +712,13 @@ async fn resolve_portfolio(
     data: &Portfolio,
     member_id: i64,
 ) -> AppResult<ResolvedPortfolio> {
+    check_left_out(state, data, member_id).await?;
     let today = state.clock.today();
+    let cash_balances = data.cash_balances.as_deref().unwrap_or_default();
     let active_positions: Vec<&Position> = data
         .positions
         .iter()
+        .flatten()
         .filter(|p| !p.quantity.is_zero())
         .collect();
 
@@ -740,7 +729,7 @@ async fn resolve_portfolio(
             fx_currencies.insert(fx_ccy.to_owned());
         }
     };
-    for pocket in data.cash_balances.iter().filter(|p| !p.amount.is_zero()) {
+    for pocket in cash_balances.iter().filter(|p| !p.amount.is_zero()) {
         collect_fx(&pocket.currency);
     }
     for p in &active_positions {
@@ -776,7 +765,7 @@ async fn resolve_portfolio(
     }
 
     let mut cash_eur = Decimal::ZERO;
-    for pocket in &data.cash_balances {
+    for pocket in cash_balances {
         let converted = convert_to_eur(pocket.amount, &pocket.currency, &rates)?;
         cash_eur = cash_eur.checked_add(converted).ok_or_else(overflow_error)?;
     }
@@ -847,7 +836,13 @@ async fn resolve_portfolio(
                 .ok_or_else(overflow_error)?,
         );
         let merged = match deduped.get(&ticker) {
-            Some(prev) => vwap_merge(prev, &next),
+            Some(prev) => {
+                // The merge would count an unknown buy-in as free.
+                let known = prev.average_buy_in.is_some() && next.average_buy_in.is_some();
+                let mut merged = vwap_merge(prev, &next);
+                merged.average_buy_in = merged.average_buy_in.filter(|_| known);
+                merged
+            }
             None => next,
         };
         deduped.insert(ticker, merged);

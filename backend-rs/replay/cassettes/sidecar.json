@@ -1,0 +1,34 @@
+{
+  "name": "sidecar-sample",
+  "description": "Anonymized sidecar health and login initiation responses.",
+  "entries": [
+    {
+      "request": {
+        "method": "GET",
+        "host": "tr-auth",
+        "path": "/health"
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "status": "ok"
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "host": "tr-auth",
+        "path": "/initiate"
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "processId": "demo-proc-001",
+          "flow": "otp",
+          "countdownInSeconds": 120
+        }
+      }
+    }
+  ]
+}

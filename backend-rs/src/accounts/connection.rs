@@ -399,7 +399,8 @@ pub(crate) async fn soft_delete(
     .bind(account.id)
     .execute(&mut *conn)
     .await?;
-    db::query(db::sql!(
+    // The caller loaded this account for its member.
+    db::query(db::sql_any_member!(
         "UPDATE peer_loan_terms SET linked_account_id = NULL WHERE linked_account_id = ?1"
     ))
     .bind(account.id)

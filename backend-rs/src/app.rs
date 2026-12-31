@@ -11,7 +11,7 @@ use tokio::net::TcpListener;
 use crate::auth::access_key::UsageThrottle;
 use crate::auth::jwt::Jwt;
 use crate::auth::password::TimingEqualizer;
-use crate::clock::{AppClock, Clock, SystemClock};
+use crate::clock::{AppClock, Clock, FixedClock, SystemClock};
 use crate::config::Config;
 use crate::crypto::CryptoEncryption;
 use crate::http::rate_limit::RateLimiter;
@@ -64,6 +64,8 @@ pub struct Inner {
     pub jobs: crate::jobs::JobsState,
     /// The MCP server's active sessions.
     pub mcp: crate::mcp::Runtime,
+    /// Dev-only in-process HTTP replay server, kept alive for the lifetime of this state.
+    replay: Mutex<Option<crate::http::replay::ReplayServer>>,
 }
 
 impl Deref for AppState {
@@ -103,7 +105,6 @@ impl AppState {
         budget.ai.set(Arc::new(crate::ai::DynamicCategorizer::new(
             db.clone(),
             crypto.clone(),
-            http.clone(),
         )));
         let mut inner = Inner {
             jwt: Jwt::new(&config.jwt, clock.clone())?,
@@ -130,6 +131,7 @@ impl AppState {
             access_key_usage: UsageThrottle::default(),
             admin: crate::admin::Runtime::default(),
             mcp: crate::mcp::Runtime::default(),
+            replay: Mutex::new(None),
         };
         let state_ref = crate::wiring::wire_all(&mut inner);
         let state = Self(Arc::new(inner));
@@ -192,6 +194,13 @@ impl AppState {
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner) = outcome;
     }
+
+    fn set_replay_server(&self, server: Option<crate::http::replay::ReplayServer>) {
+        *self
+            .replay
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = server;
+    }
 }
 
 /// The application router with every module's routes and the security layers.
@@ -203,7 +212,14 @@ pub fn app(state: AppState) -> Router {
 /// an archive import asks for a restart ([`Exit::Restart`]: the caller loads its configuration
 /// again and calls `serve` again, which applies the staged import).
 pub async fn serve(config: Config, listener: TcpListener) -> anyhow::Result<Exit> {
-    serve_with_shutdown(config, listener, Arc::new(SystemClock), shutdown_signal()).await
+    let clock: Arc<dyn Clock> = match config.dev_now {
+        Some(now) => {
+            tracing::warn!("Using fixed dev clock (PICSOU_DEV_NOW={now})");
+            Arc::new(FixedClock::new(now))
+        }
+        None => Arc::new(SystemClock),
+    };
+    serve_with_shutdown(config, listener, clock, shutdown_signal()).await
 }
 
 pub async fn serve_with_shutdown(
@@ -289,7 +305,16 @@ pub async fn start(mut config: Config, clock: Arc<dyn Clock>) -> anyhow::Result<
     if applied > 0 {
         tracing::info!("Successfully applied {applied} SQLite migrations");
     }
+    let replay_server = match config.replay_dir.clone() {
+        Some(dir) if config.is_dev => {
+            let server = crate::http::replay::ReplayServer::start(&dir).await?;
+            config.apply_replay_base_url(server.base_url());
+            Some(server)
+        }
+        _ => None,
+    };
     let state = AppState::new(config, db, clock)?;
+    state.set_replay_server(replay_server);
     state.set_archive_import_outcome(import);
     crate::setup_auth::setup::seed_from_environment(&state)
         .await

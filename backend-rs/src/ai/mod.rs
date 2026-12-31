@@ -5,6 +5,7 @@
 //! provider configuration dynamically from `app_setting` so admin changes take effect without
 //! a restart.
 
+pub(crate) mod error;
 mod parser;
 mod prompt;
 pub(crate) mod provider;
@@ -15,6 +16,7 @@ use std::time::{Duration, Instant};
 
 use crate::db::Db;
 
+use crate::ai::error::AiError;
 use crate::ai::settings::{
     AI_API_KEY, AI_BASE_URL, AI_MAX_CONCURRENCY, AI_MODEL, AI_PROVIDER, AiConfig, AiProvider,
 };
@@ -40,7 +42,7 @@ pub struct DynamicCategorizer {
 }
 
 impl DynamicCategorizer {
-    pub fn new(db: Db, crypto: CryptoEncryption, _http: reqwest::Client) -> Self {
+    pub fn new(db: Db, crypto: CryptoEncryption) -> Self {
         Self {
             db,
             crypto,
@@ -69,21 +71,14 @@ impl DynamicCategorizer {
 
     /// Reads the stored AI provider configuration and decrypts the API key, matching
     /// `AiConfigProvider.current()`.
-    pub async fn current_config(&self) -> Result<Option<AiConfig>, String> {
-        let settings = self
-            .read_settings()
-            .await
-            .map_err(|_| "Failed to read AI configuration".to_owned())?;
+    pub(crate) async fn current_config(&self) -> Result<Option<AiConfig>, AiError> {
+        let settings = self.read_settings().await.map_err(|_| AiError::Settings)?;
         let Some(provider) = AiProvider::from_key(settings.get(AI_PROVIDER).map(String::as_str))
         else {
             return Ok(None);
         };
         let api_key = match settings.get(AI_API_KEY).filter(|k| !k.trim().is_empty()) {
-            Some(enc) => Some(
-                self.crypto
-                    .decrypt(enc)
-                    .map_err(|_| "Failed to decrypt stored AI API key".to_owned())?,
-            ),
+            Some(enc) => Some(self.crypto.decrypt(enc).map_err(|_| AiError::Key)?),
             None => None,
         };
         Ok(Some(AiConfig {
@@ -145,7 +140,7 @@ impl AiCategorizer for DynamicCategorizer {
                 tracing::warn!("AI categorization configuration error: {err}");
                 return CategorizationResult {
                     status: "ERROR".to_owned(),
-                    error: Some(err),
+                    error: Some(err.to_string()),
                     ..CategorizationResult::default()
                 };
             }
@@ -183,7 +178,7 @@ impl AiCategorizer for DynamicCategorizer {
                     total_tokens: None,
                     latency_ms,
                     status: "ERROR".to_owned(),
-                    error: Some(err),
+                    error: Some(err.to_string()),
                 };
             }
         };
@@ -203,7 +198,7 @@ impl AiCategorizer for DynamicCategorizer {
             };
         };
 
-        match parser::parse_answer(&raw_text) {
+        match parser::parse_answer(cfg.provider.name(), &raw_text) {
             Ok(suggestion) => {
                 let status = if suggestion.is_some() { "OK" } else { "EMPTY" };
                 CategorizationResult {
@@ -218,23 +213,17 @@ impl AiCategorizer for DynamicCategorizer {
                     error: None,
                 }
             }
-            Err(err) => {
-                tracing::warn!(
-                    provider = cfg.provider.name(),
-                    "AI categorization answer parse failed: {err}"
-                );
-                CategorizationResult {
-                    suggestion: None,
-                    prompt: Some(full_prompt),
-                    response: Some(raw_text),
-                    prompt_tokens: resp.prompt_tokens,
-                    completion_tokens: resp.completion_tokens,
-                    total_tokens: resp.total_tokens,
-                    latency_ms,
-                    status: "ERROR".to_owned(),
-                    error: Some(err),
-                }
-            }
+            Err(err) => CategorizationResult {
+                suggestion: None,
+                prompt: Some(full_prompt),
+                response: Some(raw_text),
+                prompt_tokens: resp.prompt_tokens,
+                completion_tokens: resp.completion_tokens,
+                total_tokens: resp.total_tokens,
+                latency_ms,
+                status: "ERROR".to_owned(),
+                error: Some(err.to_string()),
+            },
         }
     }
 }

@@ -1,0 +1,22 @@
+{
+  "today": "2026-03-15",
+  "synthesis": {
+    "items": [
+      {
+        "identification": {
+          "contractPfmId": 100011,
+          "contractId": {"id": "000100011", "entityCode": "11315"}
+        },
+        "identity": {
+          "productFamilyPFM": {"code": "1"},
+          "subProductFamilyPFM": {"code": "01"},
+          "productLabel": "COMPTE DE DEPOT",
+          "contractLabel": "Compte Sans Transactions",
+          "balance": {"value": 500.0, "currencyCode": "EUR"},
+          "augmentedCards": []
+        }
+      }
+    ]
+  },
+  "transactions": {}
+}

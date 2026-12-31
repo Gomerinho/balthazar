@@ -678,7 +678,8 @@ async fn savings_config_of(
     db: impl DbExec<'_>,
     account_id: i64,
 ) -> db::Result<Option<SavingsConfigDto>> {
-    db::query_as(db::sql!(
+    // The callers hold these accounts, read for their owner or a co-owner.
+    db::query_as(db::sql_any_member!(
         "SELECT product AS product, annual_rate, rate_basis AS rate_basis, tax_rate_pct, ceiling \
          FROM savings_interest_config WHERE account_id = ?1"
     ))
@@ -702,7 +703,8 @@ async fn savings_configs_of_accounts(
     if account_ids.is_empty() {
         return Ok(HashMap::new());
     }
-    let rows: Vec<SavingsConfigRow> = db::query_as(db::sql!(
+    // The callers hold these accounts, read for their owner or a co-owner.
+    let rows: Vec<SavingsConfigRow> = db::query_as(db::sql_any_member!(
         "SELECT account_id, product AS product, annual_rate, rate_basis AS rate_basis, \
          tax_rate_pct, ceiling FROM savings_interest_config WHERE account_id IN (SELECT value FROM json_each(?1))"
     ))

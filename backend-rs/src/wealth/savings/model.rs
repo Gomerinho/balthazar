@@ -40,7 +40,8 @@ pub async fn find_by_account(
     db: impl DbExec<'_>,
     account_id: i64,
 ) -> crate::db::Result<Option<SavingsConfig>> {
-    crate::db::query_as::<SavingsConfig>(crate::db::sql!(
+    // The callers check the account first.
+    crate::db::query_as::<SavingsConfig>(crate::db::sql_any_member!(
         "SELECT account_id, product, annual_rate, rate_basis, tax_rate_pct, ceiling \
          FROM savings_interest_config WHERE account_id = ?1"
     ))
@@ -51,7 +52,8 @@ pub async fn find_by_account(
 
 /// The account ids among ids that have a config.
 pub async fn configured_accounts(db: impl DbExec<'_>, ids: &[i64]) -> crate::db::Result<Vec<i64>> {
-    crate::db::query_scalar::<i64>(crate::db::sql!(
+    // The callers check the account first.
+    crate::db::query_scalar::<i64>(crate::db::sql_any_member!(
         "SELECT account_id FROM savings_interest_config WHERE account_id IN (SELECT value FROM json_each(?1))"
     ))
     .bind(ids)
@@ -65,7 +67,8 @@ pub async fn upsert(
     at: DateTime<Utc>,
 ) -> crate::db::Result<()> {
     crate::db::query(
-        crate::db::sql!("INSERT INTO savings_interest_config (account_id, product, annual_rate, rate_basis, tax_rate_pct, ceiling, created_at, updated_at) \
+        // The callers check the account first.
+        crate::db::sql_any_member!("INSERT INTO savings_interest_config (account_id, product, annual_rate, rate_basis, tax_rate_pct, ceiling, created_at, updated_at) \
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?7) \
          ON CONFLICT (account_id) DO UPDATE SET product = EXCLUDED.product, annual_rate = EXCLUDED.annual_rate, \
          rate_basis = EXCLUDED.rate_basis, tax_rate_pct = EXCLUDED.tax_rate_pct, ceiling = EXCLUDED.ceiling, \
@@ -90,7 +93,8 @@ pub async fn insert_if_absent(
     config: &SavingsConfig,
 ) -> crate::db::Result<bool> {
     let result = crate::db::query(
-        crate::db::sql!("INSERT INTO savings_interest_config (account_id, product, annual_rate, rate_basis, ceiling) \
+        // The callers check the account first.
+        crate::db::sql_any_member!("INSERT INTO savings_interest_config (account_id, product, annual_rate, rate_basis, ceiling) \
          VALUES (?1, ?2, ?3, ?4, ?5) ON CONFLICT (account_id) DO NOTHING"),
     )
     .bind(config.account_id)
@@ -144,7 +148,8 @@ pub async fn configure_if_missing(
 }
 
 pub async fn delete_by_account(db: impl DbExec<'_>, account_id: i64) -> crate::db::Result<()> {
-    crate::db::query(crate::db::sql!(
+    // The callers check the account first.
+    crate::db::query(crate::db::sql_any_member!(
         "DELETE FROM savings_interest_config WHERE account_id = ?1"
     ))
     .bind(account_id)

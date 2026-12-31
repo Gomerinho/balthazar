@@ -165,7 +165,8 @@ pub async fn replace_positions(
     positions: &[ExchangePosition],
     now: DateTime<Utc>,
 ) -> db::Result<()> {
-    db::query(db::sql!(
+    // The account is that of the member's own exchange session.
+    db::query(db::sql_any_member!(
         "DELETE FROM crypto_exchange_position WHERE account_id = ?1"
     ))
     .bind(account_id)
@@ -173,7 +174,7 @@ pub async fn replace_positions(
     .await?;
     for position in positions {
         db::query(
-            db::sql!("INSERT INTO crypto_exchange_position (account_id, product, ticker, quantity, principal, interest, \
+            db::sql_any_member!("INSERT INTO crypto_exchange_position (account_id, product, ticker, quantity, principal, interest, \
              last_synced_at, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?7, ?7)"),
         )
         .bind(account_id)

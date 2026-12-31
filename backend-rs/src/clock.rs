@@ -22,6 +22,22 @@ impl Clock for SystemClock {
     }
 }
 
+/// A clock pinned to one instant, used only under `PICSOU_PROFILE=dev` via `PICSOU_DEV_NOW`.
+#[derive(Debug, Clone, Copy)]
+pub struct FixedClock(DateTime<Utc>);
+
+impl FixedClock {
+    pub fn new(now: DateTime<Utc>) -> Self {
+        Self(now)
+    }
+}
+
+impl Clock for FixedClock {
+    fn now(&self) -> DateTime<Utc> {
+        self.0
+    }
+}
+
 /// The clock plus the application's civil time zone (APP_TIMEZONE).
 #[derive(Debug, Clone)]
 pub struct AppClock {

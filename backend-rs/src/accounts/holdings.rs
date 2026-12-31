@@ -316,6 +316,7 @@ pub async fn owned_holdings_batch(
 /// By price, highest first, unpriced lines before them, then by ticker. Sorted in Rust: SQLite
 /// stores amounts as text and would order them as such.
 async fn by_price_desc(db: impl DbExec<'_>, account_id: i64) -> db::Result<Vec<AccountHolding>> {
+    // allowed(any-member): the callers check the account first
     let mut rows: Vec<AccountHolding> = db::query_as(&format!(
         "SELECT {HOLDING_COLUMNS} FROM account_holding h WHERE h.account_id = ?1 \
          ORDER BY h.ticker"
@@ -335,6 +336,7 @@ async fn by_price_desc_for_accounts(
     if account_ids.is_empty() {
         return Ok(HashMap::new());
     }
+    // allowed(any-member): the callers check the account first
     let mut rows: Vec<AccountHolding> = db::query_as(&format!(
         "SELECT {HOLDING_COLUMNS} FROM account_holding h WHERE h.account_id IN (SELECT value FROM json_each(?1)) \
          ORDER BY h.account_id, h.ticker"
@@ -605,10 +607,13 @@ async fn remove(
     let holding = holdings::find_by_account_and_ticker(&mut tx, id, &ticker)
         .await?
         .ok_or_else(holding_not_found)?;
-    db::query(db::sql!("DELETE FROM account_holding WHERE id = ?1"))
-        .bind(holding.id)
-        .execute(&mut tx)
-        .await?;
+    // The callers check the account first.
+    db::query(db::sql_any_member!(
+        "DELETE FROM account_holding WHERE id = ?1"
+    ))
+    .bind(holding.id)
+    .execute(&mut tx)
+    .await?;
     tx.commit().await?;
     Ok(StatusCode::NO_CONTENT)
 }

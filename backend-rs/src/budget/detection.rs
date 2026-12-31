@@ -848,7 +848,8 @@ fn unlinked(group: &[Transaction], series: i64) -> Vec<i64> {
 
 async fn link(conn: &mut DbHandle<'_>, series: i64, rows: &[i64]) -> AppResult<()> {
     if !rows.is_empty() {
-        crate::db::query(crate::db::sql!(
+        // The rows are those `detect` read for the member of the series.
+        crate::db::query(crate::db::sql_any_member!(
             "UPDATE \"transaction\" SET recurring_series_id = ?1 WHERE id IN (SELECT value FROM json_each(?2))"
         ))
         .bind(series)

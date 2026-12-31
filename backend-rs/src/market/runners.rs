@@ -331,12 +331,14 @@ pub async fn link_manual_holding_isins(state: &AppState) -> AppResult<u64> {
 /// each ISIN in its own short transaction and recomputing derived holdings on investment accounts.
 /// Returns the number of transactions repaired.
 pub async fn isin_ticker_repair(state: &AppState, settings: &dyn AppSettings) -> AppResult<usize> {
-    let rows: Vec<(i64, String)> = crate::db::query_as::<(i64, String)>(crate::db::sql!(
-        "SELECT id, ticker FROM \"transaction\" \
+    // A startup job that repairs the rows of every member, and gives no one their rows.
+    let rows: Vec<(i64, String)> =
+        crate::db::query_as::<(i64, String)>(crate::db::sql_any_member!(
+            "SELECT id, ticker FROM \"transaction\" \
          WHERE is_manual = true AND ticker IS NOT NULL AND length(ticker) = 12"
-    ))
-    .fetch_all(&state.db)
-    .await?;
+        ))
+        .fetch_all(&state.db)
+        .await?;
     if rows.is_empty() {
         return Ok(0);
     }
@@ -427,7 +429,8 @@ async fn apply_repair(
     // Scope both the affected-account lookup and the UPDATE to the original `(id, is_manual, isin)`
     // set inside one transaction so a user editing a manual transaction over HTTP while the
     // background OpenFIGI lookup is in flight is never overwritten.
-    let account_ids: Vec<i64> = crate::db::query_scalar::<i64>(crate::db::sql!(
+    // A startup job that repairs the rows of every member, and gives no one their rows.
+    let account_ids: Vec<i64> = crate::db::query_scalar::<i64>(crate::db::sql_any_member!(
         "SELECT DISTINCT account_id FROM \"transaction\" \
          WHERE id IN (SELECT value FROM json_each(?1)) AND is_manual = true AND ticker = ?2"
     ))
@@ -441,7 +444,7 @@ async fn apply_repair(
         return Ok(0);
     }
 
-    let updated = crate::db::query(crate::db::sql!(
+    let updated = crate::db::query(crate::db::sql_any_member!(
         "UPDATE \"transaction\" SET ticker = ?2, name = COALESCE(name, ?3) \
          WHERE id IN (SELECT value FROM json_each(?1)) AND is_manual = true AND ticker = ?4"
     ))
@@ -482,7 +485,7 @@ async fn apply_repair(
         holdings::record_ticker_isin(&mut tx, &resolved.ticker, &isin, state.clock.now()).await?;
     }
     if !investment_ids.is_empty() {
-        crate::db::query(crate::db::sql!(
+        crate::db::query(crate::db::sql_any_member!(
             "DELETE FROM account_holding WHERE account_id IN (SELECT value FROM json_each(?1)) AND ticker = ?2"
         ))
         .bind(&investment_ids)

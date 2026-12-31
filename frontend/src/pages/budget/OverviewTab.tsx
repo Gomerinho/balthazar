@@ -276,8 +276,8 @@ function UpcomingCard({ outlook }: { outlook: MonthOutlook }) {
 /** The way to the operations still to classify, while some wait. */
 function ToReviewNudge() {
   const { t } = useTranslation()
-  const count = useUncategorizedCount() ?? 0
-  if (count === 0) return null
+  const count = useUncategorizedCount()
+  if (!count) return null
   return (
     <Card padding={2}>
       <List density="compact">
