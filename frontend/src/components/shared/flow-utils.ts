@@ -48,7 +48,7 @@ const ROLE_COLOR: Record<FlowNode['type'], string> = {
   TRANSFER_OUT: OUT,
 }
 
-/** For a node of an unknown type, sent by a newer server: neutral rather than a claim. */
+/** For a link with no node of its own to colour it: neutral rather than a claim. */
 export const FLOW_FALLBACK_COLOR = OUT
 
 export interface FlowLabelContext {
@@ -111,7 +111,7 @@ export function flowNodeLabel(
 
 /** Display colour for a node — its own colour, else a semantic synthetic colour. */
 export function flowNodeColor(node: Pick<FlowNode, 'type'>): string {
-  return ROLE_COLOR[node.type] ?? FLOW_FALLBACK_COLOR
+  return ROLE_COLOR[node.type]
 }
 
 export interface FlowBar {
@@ -132,11 +132,10 @@ export function flowSides(flow: CashflowFlowResponse): { sources: FlowBar[]; sin
   if (hubIndex < 0) return { sources, sinks }
 
   for (const link of flow.links) {
-    if (link.target === hubIndex) {
-      sources.push({ node: flow.nodes[link.source], value: link.value })
-    } else if (link.source === hubIndex) {
-      sinks.push({ node: flow.nodes[link.target], value: link.value })
-    }
+    const node = flow.nodes[link.target === hubIndex ? link.source : link.target]
+    if (!node) continue
+    if (link.target === hubIndex) sources.push({ node, value: link.value })
+    else if (link.source === hubIndex) sinks.push({ node, value: link.value })
   }
   sources.sort((a, b) => b.value - a.value)
   sinks.sort((a, b) => b.value - a.value)
@@ -159,7 +158,8 @@ export function flowWithoutTransfers(flow: CashflowFlowResponse): CashflowFlowRe
     transferredOut: 0,
   }
   const hubIndex = flow.nodes.findIndex((n) => n.type === 'HUB')
-  if (hubIndex < 0) return { ...base, nodes: [], links: [] }
+  const hub = flow.nodes[hubIndex]
+  if (!hub) return { ...base, nodes: [], links: [] }
 
   const sources: FlowBar[] = []
   const sinks: FlowBar[] = []
@@ -193,11 +193,11 @@ export function flowWithoutTransfers(flow: CashflowFlowResponse): CashflowFlowRe
   const links: FlowLink[] = []
   const newHubIndex = sources.length
 
-  for (let i = 0; i < sources.length; i++) {
-    nodes.push(sources[i].node)
-    links.push({ source: i, target: newHubIndex, value: sources[i].value })
+  for (const [i, source] of sources.entries()) {
+    nodes.push(source.node)
+    links.push({ source: i, target: newHubIndex, value: source.value })
   }
-  nodes.push(flow.nodes[hubIndex])
+  nodes.push(hub)
   for (const sink of sinks) {
     links.push({ source: newHubIndex, target: nodes.length, value: sink.value })
     nodes.push(sink.node)
@@ -219,11 +219,11 @@ export function sankeyGraph(flow: Pick<CashflowFlowResponse, 'nodes' | 'links'>)
   links: FlowLink[]
 } {
   const hub = flow.nodes.findIndex((n) => n.type === 'HUB')
-  const into = flow.links.filter((l) => l.target === hub)
-  if (hub < 0 || into.length !== 1) {
+  const [only, ...others] = flow.links.filter((l) => l.target === hub)
+  if (hub < 0 || !only || others.length > 0) {
     return { nodes: flow.nodes.map((n) => ({ ...n })), links: flow.links.map((l) => ({ ...l })) }
   }
-  const source = into[0].source
+  const { source } = only
   const reindex = (i: number) => (i > hub ? i - 1 : i)
   return {
     nodes: flow.nodes.filter((_, i) => i !== hub).map((n) => ({ ...n })),

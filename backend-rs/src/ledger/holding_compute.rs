@@ -325,12 +325,13 @@ pub async fn recompute_holdings(
             }
             continue;
         }
-        let mut draft = held
-            .map(HoldingDraft::from)
-            .unwrap_or_else(|| HoldingDraft {
+        let mut draft = held.map_or_else(
+            || HoldingDraft {
                 ticker: ticker.clone(),
                 ..HoldingDraft::default()
-            });
+            },
+            HoldingDraft::from,
+        );
         draft.quantity = position.quantity;
         draft.average_buy_in = position.average_buy_in;
         if position.name.is_some() {

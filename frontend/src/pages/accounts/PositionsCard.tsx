@@ -7,7 +7,7 @@ import { List, ListItem } from '@astryxdesign/core/List'
 import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { Text } from '@astryxdesign/core/Text'
 import { TextInput } from '@astryxdesign/core/TextInput'
-import { MagnifyingGlass, PiggyBank, Warning } from '@phosphor-icons/react'
+import { MagnifyingGlassIcon, PiggyBankIcon, WarningIcon } from '@phosphor-icons/react'
 import { usePortfolio, type PortfolioLine } from '@/features/accounts/hooks'
 import { useBatches } from '@/hooks/use-batches'
 import { useMoney } from '@/hooks/use-money'
@@ -58,8 +58,8 @@ export function PositionsCard({ accountIds }: PositionsCardProps) {
   const lines = useMemo(
     () =>
       (data ?? [])
-        .filter((line) => line.accountId != null && accountIds.has(line.accountId))
-        .sort((a, b) => b.valueEur - a.valueEur),
+        .filter((line) => accountIds.has(line.accountId))
+        .toSorted((a, b) => b.valueEur - a.valueEur),
     [data, accountIds],
   )
   const searchable = lines.length >= SEARCH_FROM
@@ -85,8 +85,8 @@ export function PositionsCard({ accountIds }: PositionsCardProps) {
       <Card padding={5}>
         <div className="space-y-4" aria-busy>
           <Skeleton width={120} height={24} />
-          {Array.from({ length: 3 }).map((_, index) => (
-            <Skeleton key={index} height={48} />
+          {['first', 'second', 'third'].map((line) => (
+            <Skeleton key={line} height={48} />
           ))}
         </div>
       </Card>
@@ -135,7 +135,7 @@ export function PositionsCard({ accountIds }: PositionsCardProps) {
                   label={t('accounts.positions.search')}
                   isLabelHidden
                   placeholder={t('accounts.positions.search')}
-                  startIcon={MagnifyingGlass}
+                  startIcon={MagnifyingGlassIcon}
                   value={search}
                   onChange={setSearch}
                   hasClear
@@ -174,7 +174,7 @@ export function PositionsCard({ accountIds }: PositionsCardProps) {
  */
 function PositionMark({ line, name }: { line: PortfolioLine; name: string }) {
   const kind = line.isCash ? 'EURO_FUND' : ASSET_GROUP_OF[line.accountType]
-  const Glyph = line.isCash ? PiggyBank : GROUP_ICON[ASSET_GROUP_OF[line.accountType]]
+  const Glyph = line.isCash ? PiggyBankIcon : GROUP_ICON[ASSET_GROUP_OF[line.accountType]]
   const glyph = <Glyph className="size-5" aria-hidden data-position-mark={kind} />
   // A euro fund has no issuer, so no mark to look up.
   if (line.isCash) {
@@ -238,7 +238,7 @@ const PositionRow = memo(function PositionRow({
           {/* Only a price that is not today's is worth a line: a live one needs none. */}
           {line.priceStale && line.priceAsOf && line.priceAsOf !== toLocalIsoDate() && (
             <span className={cn('flex items-center gap-1 text-xs', FRESHNESS_TEXT_CLASS.stale)}>
-              <Warning className="size-3.5 shrink-0" aria-hidden />
+              <WarningIcon className="size-3.5 shrink-0" aria-hidden />
               {t('accounts.positions.priceFrom', { date: formatDate(line.priceAsOf) })}
             </span>
           )}

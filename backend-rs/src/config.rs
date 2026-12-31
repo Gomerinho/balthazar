@@ -492,17 +492,11 @@ fn u64_or(env: &Env, key: &str, default: u64) -> Result<u64, ConfigError> {
 
 /// PICSOU_PROXY_IP: one plain IPv4 address without leading zeros (TrustedProxyBootstrap).
 fn parse_proxy_ip(value: &str) -> Result<IpAddr, ConfigError> {
-    let plain =
-        Regex::new(r"^(0|[1-9][0-9]{0,2})(\.(0|[1-9][0-9]{0,2})){3}$").expect("static regex");
-    let message = || invalid("PICSOU_PROXY_IP must be one plain IPv4 address.");
-    if !plain.is_match(value)
-        || value
-            .split('.')
-            .any(|o| o.parse::<u16>().map_or(true, |n| n > 255))
-    {
-        return Err(message());
-    }
-    value.parse().map_err(|_| message())
+    // Rust refuses a leading zero, which some tools read as octal.
+    value
+        .parse()
+        .map(IpAddr::V4)
+        .map_err(|_| invalid("PICSOU_PROXY_IP must be one plain IPv4 address."))
 }
 
 /// An IANA zone id, as java.time.ZoneId.of accepts for region ids. Unknown ids fail startup.

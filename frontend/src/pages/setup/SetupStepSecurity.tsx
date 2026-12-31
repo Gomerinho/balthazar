@@ -7,7 +7,7 @@ import { Icon } from '@astryxdesign/core/Icon'
 import { Switch } from '@astryxdesign/core/Switch'
 import { Text } from '@astryxdesign/core/Text'
 import { TextInput } from '@astryxdesign/core/TextInput'
-import { Plus, X } from '@phosphor-icons/react'
+import { PlusIcon, XIcon } from '@phosphor-icons/react'
 import { formatApiError } from '@/lib/errors'
 import { isPlainHttpRemote } from '@/features/accessKeys/transport'
 import { toOrigin } from '@/features/admin/origin'
@@ -38,14 +38,14 @@ export function SetupStepSecurity() {
   const [submitted, setSubmitted] = useState(false)
 
   const filled = origins.filter((o) => o.trim().length > 0)
-  const normalized = filled.map(toOrigin)
-  const valid = filled.length > 0 && normalized.every((o) => o !== null)
+  const normalized = filled.flatMap((origin) => toOrigin(origin) ?? [])
+  const valid = filled.length > 0 && normalized.length === filled.length
   const originError = (value: string) =>
     submitted && value.trim().length > 0 && toOrigin(value) === null
       ? t('setup.security.originFormat')
       : undefined
 
-  function onSubmit(event: React.FormEvent) {
+  function onSubmit(event: React.SubmitEvent) {
     event.preventDefault()
     setSubmitted(true)
     if (!valid) {
@@ -56,7 +56,7 @@ export function SetupStepSecurity() {
     }
     if (submit.isPending) return
     submit.mutate(
-      { allowedOrigins: [...new Set(normalized as string[])], secureCookies },
+      { allowedOrigins: [...new Set(normalized)], secureCookies },
       { onSuccess: () => navigate('/setup/integrations') },
     )
   }
@@ -78,6 +78,7 @@ export function SetupStepSecurity() {
           {origins.map((origin, index) => {
             const error = originError(origin)
             return (
+              // oxlint-disable-next-line react/no-array-index-key -- an address being typed has no id, and a key made of it would drop the focus at each letter
               <div key={index} className="flex items-start gap-1">
                 <div className="min-w-0 flex-1">
                   <TextInput
@@ -101,7 +102,7 @@ export function SetupStepSecurity() {
                     type="button"
                     variant="ghost"
                     isIconOnly
-                    icon={<Icon icon={X} />}
+                    icon={<Icon icon={XIcon} />}
                     label={t('setup.security.originRemove', { index: index + 1 })}
                     onClick={() => setOrigins((prev) => prev.filter((_, i) => i !== index))}
                   />
@@ -119,7 +120,7 @@ export function SetupStepSecurity() {
               type="button"
               variant="secondary"
               size="sm"
-              icon={<Icon icon={Plus} />}
+              icon={<Icon icon={PlusIcon} />}
               label={t('setup.security.originAdd')}
               onClick={() => setOrigins((prev) => [...prev, ''])}
             />

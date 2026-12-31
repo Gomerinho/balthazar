@@ -53,7 +53,7 @@ pub struct Stores {
 impl Stores {
     pub fn new(clock: &AppClock) -> Self {
         Self {
-            previews: PreviewStore::new(clock.clone(), Duration::from_secs(30 * 60), 32, 4),
+            previews: PreviewStore::new(clock.clone(), Duration::from_mins(30), 32, 4),
         }
     }
 

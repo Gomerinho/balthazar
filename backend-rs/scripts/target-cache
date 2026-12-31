@@ -71,8 +71,8 @@ case "${1:-}" in
       git worktree list --porcelain 2> /dev/null | sed -n 's|^worktree \(.*\)|\1/backend-rs/target/debug|p'
     } | while read -r debug; do
       # The folder of a crate changes at each of its builds, the one above only when a crate is added.
-      last=$(ls -t "$debug/incremental" 2> /dev/null | head -1)
-      [ -n "$last" ] && printf '%s %s\n' "$(stat -c %Y "$debug/incremental/$last")" "$debug"
+      last=$(find "$debug/incremental" -mindepth 1 -maxdepth 1 -printf '%T@\n' 2> /dev/null | sort -rn | head -1)
+      [ -n "$last" ] && printf '%s %s\n' "$last" "$debug"
     done | sort -rn | cut -d' ' -f2- | {
       while read -r debug; do
         # In a subshell: its locks end with it.

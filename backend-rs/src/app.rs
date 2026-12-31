@@ -87,7 +87,12 @@ impl AppState {
         let clock = AppClock::new(clock, config.timezone);
         let connectors = crate::connectors::Connectors::new(&config)?;
         let crypto = CryptoEncryption::new(&config.crypto_key)?;
-        let http = crate::http::http_client_builder().build()?;
+        let http = crate::http::http_client_builder(None)
+            .user_agent(crate::http::APP_USER_AGENT)
+            .connect_timeout(crate::http::CONNECT_TIMEOUT)
+            // The price and logo sites do redirect. An exchange's API key takes a client of its own.
+            .redirect(reqwest::redirect::Policy::limited(10))
+            .build()?;
         let market = crate::market::Market::new(&config, &db, &http, &clock);
         let jobs = crate::jobs::JobsState::new(db.clone(), clock.clone());
         let mut ledger = crate::ledger::Ledger::new(db.clone());
@@ -170,14 +175,14 @@ impl AppState {
     pub fn archive_import_outcome(&self) -> Option<crate::db::archive::ImportOutcome> {
         self.archive_import
             .lock()
-            .unwrap_or_else(|e| e.into_inner())
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .clone()
     }
 
     pub(crate) fn take_archive_import_outcome(&self) -> Option<crate::db::archive::ImportOutcome> {
         self.archive_import
             .lock()
-            .unwrap_or_else(|e| e.into_inner())
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .take()
     }
 
@@ -185,7 +190,7 @@ impl AppState {
         *self
             .archive_import
             .lock()
-            .unwrap_or_else(|e| e.into_inner()) = outcome;
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = outcome;
     }
 }
 
@@ -301,7 +306,7 @@ pub async fn start(mut config: Config, clock: Arc<dyn Clock>) -> anyhow::Result<
 
 async fn shutdown_signal() {
     let ctrl_c = async {
-        let _ = tokio::signal::ctrl_c().await;
+        drop(tokio::signal::ctrl_c().await);
     };
     #[cfg(unix)]
     let terminate = async {

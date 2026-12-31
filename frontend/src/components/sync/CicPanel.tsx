@@ -1,4 +1,4 @@
-import { Bank } from '@phosphor-icons/react'
+import { BankIcon } from '@phosphor-icons/react'
 import { useTranslation } from 'react-i18next'
 import { SidecarSessionPanel } from '@/components/sync/SidecarSessionPanel'
 
@@ -24,7 +24,7 @@ export function CicPanel({
       provider="cic"
       translationPrefix="sync.cic"
       fieldIdPrefix="cic"
-      loginIcon={Bank}
+      loginIcon={BankIcon}
       extraField={{
         id: 'bank',
         label: t('sync.cic.bank'),

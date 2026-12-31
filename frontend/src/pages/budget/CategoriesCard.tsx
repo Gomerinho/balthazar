@@ -9,7 +9,12 @@ import { List, ListItem } from '@astryxdesign/core/List'
 import { MoreMenu } from '@astryxdesign/core/MoreMenu'
 import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { Text } from '@astryxdesign/core/Text'
-import { Archive, ArrowCounterClockwise, PencilSimple, Plus } from '@phosphor-icons/react'
+import {
+  ArchiveIcon,
+  ArrowCounterClockwiseIcon,
+  PencilSimpleIcon,
+  PlusIcon,
+} from '@phosphor-icons/react'
 import { ErrorState } from '@/components/shared/ErrorState'
 import { useArchiveCategory, useCategories, useUnarchiveCategory } from '@/features/budget/hooks'
 import { extractErrorMessage } from '@/lib/errors'
@@ -53,18 +58,18 @@ function CategoryRow({
           items={[
             {
               label: t('common.edit'),
-              icon: <Icon icon={PencilSimple} />,
+              icon: <Icon icon={PencilSimpleIcon} />,
               onClick: () => actions.onEdit(category),
             },
             category.archived
               ? {
                   label: t('budget.category.unarchive'),
-                  icon: <Icon icon={ArrowCounterClockwise} />,
+                  icon: <Icon icon={ArrowCounterClockwiseIcon} />,
                   onClick: () => actions.onRestore(category),
                 }
               : {
                   label: t('budget.category.archive'),
-                  icon: <Icon icon={Archive} />,
+                  icon: <Icon icon={ArchiveIcon} />,
                   onClick: () => actions.onArchive(category),
                 },
           ]}
@@ -145,7 +150,7 @@ export function CategoriesCard() {
           // Secondary: the settings page has no one action above the others.
           <Button
             label={t('budget.category.add')}
-            icon={<Icon icon={Plus} />}
+            icon={<Icon icon={PlusIcon} />}
             variant="secondary"
             onClick={() => setForm({ open: true, editing: null })}
           />

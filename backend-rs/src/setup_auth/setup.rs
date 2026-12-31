@@ -71,15 +71,15 @@ pub async fn is_complete(state: &AppState) -> AppResult<bool> {
 }
 
 /// SetupFilter's flag: once complete, never asked again.
-pub async fn is_complete_cached(state: &AppState) -> bool {
+pub async fn is_complete_cached(state: &AppState) -> AppResult<bool> {
     if state.setup_complete.load(Ordering::Relaxed) {
-        return true;
+        return Ok(true);
     }
-    let complete = is_complete(state).await.unwrap_or(false);
+    let complete = is_complete(state).await?;
     if complete {
         state.setup_complete.store(true, Ordering::Relaxed);
     }
-    complete
+    Ok(complete)
 }
 
 fn integration_key(name: &str) -> String {
@@ -773,7 +773,7 @@ where
         Err(e) => return Err(e),
     };
     if let Err(e) = write_and_sync(file, encoded.as_bytes(), enforce_mode) {
-        let _ = std::fs::remove_file(path);
+        drop(std::fs::remove_file(path));
         return Err(e);
     }
     Ok(true)

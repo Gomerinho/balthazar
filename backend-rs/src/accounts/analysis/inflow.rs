@@ -161,13 +161,12 @@ impl<'a> FxCache<'a> {
         if code.is_empty() {
             return None;
         }
-        let rate = match self.rates.get(&code) {
-            Some(cached) => *cached,
-            None => {
-                let fetched = self.prices.fx_rate_eur(&code).await;
-                self.rates.insert(code, fetched);
-                fetched
-            }
+        let rate = if let Some(cached) = self.rates.get(&code) {
+            *cached
+        } else {
+            let fetched = self.prices.fx_rate_eur(&code).await;
+            self.rates.insert(code, fetched);
+            fetched
         }?;
         Some(amount * rate)
     }
@@ -340,12 +339,11 @@ fn month_offset(date: NaiveDate, today: NaiveDate) -> Option<usize> {
     if date > today {
         return None;
     }
-    let this_abs = today.year() * 12 + today.month0() as i32;
-    let tx_abs = date.year() * 12 + date.month0() as i32;
-    let diff = this_abs - tx_abs;
-    (0..WINDOW_MONTHS as i32)
-        .contains(&diff)
-        .then_some(diff as usize)
+    let this_abs = today.year() * 12 + today.month0().cast_signed();
+    let tx_abs = date.year() * 12 + date.month0().cast_signed();
+    usize::try_from(this_abs - tx_abs)
+        .ok()
+        .filter(|months| *months < WINDOW_MONTHS)
 }
 
 /// Rounds a positive monthly figure to the nearest 10 EUR (HALF_UP).
@@ -373,7 +371,7 @@ fn summarize_monthly(monthly: &[Decimal; WINDOW_MONTHS]) -> Option<MonthlySummar
     let recent_slice = if monthly[0] > Decimal::ZERO {
         &monthly[..RECENT_WINDOW_MONTHS]
     } else {
-        &monthly[1..1 + RECENT_WINDOW_MONTHS]
+        &monthly[1..=RECENT_WINDOW_MONTHS]
     };
     let active_recent = recent_slice.iter().filter(|v| **v > Decimal::ZERO).count();
     if active_recent < MIN_ACTIVE_MONTHS_IN_RECENT_WINDOW {
@@ -729,8 +727,8 @@ pub async fn detect(
         .collect();
 
     let this_month = today.with_day(1).expect("first of month");
-    let from = this_month - Months::new((WINDOW_MONTHS - 1) as u32);
-    let gap = Days::new(TRANSFER_MATCH_DAYS as u64);
+    let from = this_month - Months::new(u32::try_from(WINDOW_MONTHS - 1).expect("a few months"));
+    let gap = Days::new(TRANSFER_MATCH_DAYS.unsigned_abs());
 
     // Load transactions across investment accounts, candidate broker cash accounts, and savings
     // passbooks so internal transfers within the perimeter or from savings passbooks can be paired

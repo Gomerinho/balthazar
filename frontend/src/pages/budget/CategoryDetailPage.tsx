@@ -134,8 +134,7 @@ export function CategoryDetailPage() {
   const { data: categories } = useCategories()
   // As on the operations: filed at once, with Undo in the notice.
   const { fileById } = useFileOperations(categories)
-  const handleCategorize = (tx: Transaction, categoryId: number) =>
-    fileById([tx], String(categoryId))
+  const handleCategorize = (tx: Transaction, target: number) => fileById([tx], String(target))
 
   const backLink = <BackLink to="/budget" />
 
@@ -166,7 +165,7 @@ export function CategoryDetailPage() {
 
       {isError && <ErrorState message={t('budget.detail.error')} onRetry={() => void refetch()} />}
 
-      {isLoading && !isError && (
+      {isLoading && (
         <>
           <Skeleton height={136} />
           <Skeleton height={256} />

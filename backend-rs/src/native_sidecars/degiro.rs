@@ -18,11 +18,9 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 use url::Url;
 
-use super::common::{
-    MAX_RESPONSE_BYTES, MemoryCookieJar, PendingStore, build_http_client, normalize_base_url,
-    read_capped_bytes,
-};
+use super::common::{MemoryCookieJar, PendingStore, build_http_client, normalize_base_url};
 use super::{NativeSidecar, NativeSidecarError};
+use crate::http::body::{MAX_RESPONSE_BYTES, read_capped_bytes};
 
 pub const DEFAULT_BASE_URL: &str = "https://trader.degiro.nl";
 
@@ -61,9 +59,8 @@ impl NativeDegiro {
         }
     }
 
-    fn new_client(
-        &self,
-    ) -> Result<(reqwest::Client, std::sync::Arc<MemoryCookieJar>), NativeSidecarError> {
+    fn new_client() -> Result<(reqwest::Client, std::sync::Arc<MemoryCookieJar>), NativeSidecarError>
+    {
         let jar = MemoryCookieJar::new();
         let client = build_http_client(
             jar.clone(),
@@ -247,22 +244,21 @@ impl NativeDegiro {
             .get("cashFunds")
             .and_then(|v| v.get("value"))
             .and_then(Value::as_array)
-            .map(Vec::as_slice)
-            .unwrap_or(&[]);
+            .map_or_default(Vec::as_slice);
         let portfolio_rows = data
             .get("portfolio")
             .and_then(|v| v.get("value"))
             .and_then(Value::as_array)
-            .map(Vec::as_slice)
-            .unwrap_or(&[]);
+            .map_or_default(Vec::as_slice);
 
-        let cash_balances = parse_cash_balances(cash_rows);
+        let cash_balances = parse_cash_balances(cash_rows)?;
         let cash_eur = cash_balances
             .iter()
             .find(|b| b.currency == "EUR")
-            .map(|b| b.amount)
-            .unwrap_or(Decimal::ZERO);
-        let raw_positions = parse_raw_positions(portfolio_rows);
+            // allowed(invented-zero): DEGIRO lists the currencies that hold something, so no euro line is
+            // no euros
+            .map_or(Decimal::ZERO, |b| b.amount);
+        let raw_positions = parse_raw_positions(portfolio_rows)?;
         let product_ids: Vec<String> = raw_positions
             .iter()
             .filter_map(|p| p.product_id.clone())
@@ -272,7 +268,7 @@ impl NativeDegiro {
             HashMap::new()
         } else {
             self.fetch_product_info(client, session_id, int_account, &product_ids)
-                .await
+                .await?
         };
         let positions = build_positions(&raw_positions, &products);
         // Without the product currency a USD or GBp price would be counted as euros: refuse the
@@ -299,12 +295,12 @@ impl NativeDegiro {
         session_id: &str,
         int_account: i64,
         product_ids: &[String],
-    ) -> HashMap<String, ProductInfo> {
+    ) -> Result<HashMap<String, ProductInfo>, NativeSidecarError> {
         let Ok(url) = self
             .base_url
             .join("/product_search/secure/v5/products/info")
         else {
-            return HashMap::new();
+            return Ok(HashMap::new());
         };
         let account_str = int_account.to_string();
         let resp = match client
@@ -322,17 +318,17 @@ impl NativeDegiro {
                 tracing::warn!(
                     "DEGIRO product info lookup failed, falling back to raw productId labels"
                 );
-                return HashMap::new();
+                return Ok(HashMap::new());
             }
         };
         let Ok(bytes) = read_capped_bytes(resp, MAX_RESPONSE_BYTES).await else {
-            return HashMap::new();
+            return Ok(HashMap::new());
         };
         let Ok(payload) = serde_json::from_slice::<Value>(&bytes) else {
-            return HashMap::new();
+            return Ok(HashMap::new());
         };
         let Some(data) = payload.get("data").and_then(Value::as_object) else {
-            return HashMap::new();
+            return Ok(HashMap::new());
         };
         build_product_info_map(data)
     }
@@ -350,7 +346,7 @@ impl NativeDegiro {
         self.pending.expire().await;
         tracing::info!("DEGIRO auth initiate");
 
-        let (client, jar) = self.new_client()?;
+        let (client, jar) = Self::new_client()?;
         let outcome = self
             .login(&client, &jar, &req.username, &req.password, None)
             .await?;
@@ -402,7 +398,7 @@ impl NativeDegiro {
         };
 
         tracing::info!("DEGIRO TOTP complete");
-        let (client, jar) = self.new_client()?;
+        let (client, jar) = Self::new_client()?;
         let outcome = self
             .login(
                 &client,
@@ -450,7 +446,7 @@ impl NativeDegiro {
             .and_then(parse_int_account)
             .ok_or_else(bad_blob)?;
 
-        let (client, jar) = self.new_client()?;
+        let (client, jar) = Self::new_client()?;
         let host = self.base_url.host_str().unwrap_or("trader.degiro.nl");
         jar.set("JSESSIONID", session_id, host, "/");
         let portfolio = self
@@ -514,8 +510,8 @@ pub struct ProductInfo {
 pub struct RawPosition {
     pub product_id: Option<String>,
     pub size: Decimal,
-    pub price: Decimal,
-    pub break_even_price: Decimal,
+    pub price: Option<Decimal>,
+    pub break_even_price: Option<Decimal>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -536,10 +532,10 @@ pub struct PositionOutput {
     pub currency: Option<String>,
     #[serde(with = "rust_decimal::serde::arbitrary_precision")]
     pub quantity: Decimal,
-    #[serde(with = "rust_decimal::serde::arbitrary_precision")]
-    pub buying_price: Decimal,
-    #[serde(with = "rust_decimal::serde::arbitrary_precision")]
-    pub current_price: Decimal,
+    #[serde(with = "rust_decimal::serde::arbitrary_precision_option")]
+    pub buying_price: Option<Decimal>,
+    #[serde(with = "rust_decimal::serde::arbitrary_precision_option")]
+    pub current_price: Option<Decimal>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -567,32 +563,28 @@ fn sanitize_string(value: Option<&Value>) -> Option<String> {
     }
 }
 
-fn parse_decimal_opt(value: Option<&Value>) -> Option<Decimal> {
-    let val = value?;
-    match val {
-        Value::Null => None,
-        Value::Number(n) => {
-            let s = n.to_string();
-            s.parse::<Decimal>()
-                .ok()
-                .or_else(|| Decimal::from_scientific(&s).ok())
-        }
-        Value::String(s) => {
-            let trimmed = s.trim();
-            if trimmed.is_empty() || trimmed.eq_ignore_ascii_case("NULL") {
-                return None;
-            }
-            trimmed
-                .parse::<Decimal>()
-                .ok()
-                .or_else(|| Decimal::from_scientific(trimmed).ok())
-        }
-        _ => None,
+/// `Ok(None)` for a field DEGIRO leaves empty; an error for one that holds something else than a number.
+fn parse_decimal(value: Option<&Value>, what: &str) -> Result<Option<Decimal>, NativeSidecarError> {
+    let text = match value {
+        None | Some(Value::Null) => return Ok(None),
+        Some(Value::Number(n)) => n.to_string(),
+        Some(Value::String(s)) => s.trim().to_owned(),
+        Some(_) => return Err(unreadable(what)),
+    };
+    if text.is_empty() || text.eq_ignore_ascii_case("NULL") {
+        return Ok(None);
     }
+    text.parse::<Decimal>()
+        .or_else(|_| Decimal::from_scientific(&text))
+        .map(Some)
+        .map_err(|_| unreadable(what))
 }
 
-fn parse_decimal_or_zero(value: Option<&Value>) -> Decimal {
-    parse_decimal_opt(value).unwrap_or(Decimal::ZERO)
+fn unreadable(what: &str) -> NativeSidecarError {
+    NativeSidecarError::new(
+        StatusCode::BAD_GATEWAY,
+        format!("DEGIRO returned an unreadable {what}"),
+    )
 }
 
 /// An ISO 4217 code (three letters) or GBp/GBX pence. Anything else (DEGIRO also reports
@@ -610,14 +602,14 @@ fn sanitize_currency(value: Option<&Value>) -> Option<String> {
     None
 }
 
-pub fn sanitize_product_info(info: &Value) -> ProductInfo {
-    ProductInfo {
+pub fn sanitize_product_info(info: &Value) -> Result<ProductInfo, NativeSidecarError> {
+    Ok(ProductInfo {
         isin: sanitize_string(info.get("isin")),
         symbol: sanitize_string(info.get("symbol")),
         name: sanitize_string(info.get("name")),
         currency: sanitize_currency(info.get("currency")),
-        close_price: parse_decimal_opt(info.get("closePrice")),
-    }
+        close_price: parse_decimal(info.get("closePrice"), "price")?,
+    })
 }
 
 pub fn value_pairs_to_dict(item: &Value) -> Map<String, Value> {
@@ -636,24 +628,25 @@ pub fn value_pairs_to_dict(item: &Value) -> Map<String, Value> {
     item.as_object().cloned().unwrap_or_default()
 }
 
-pub fn parse_cash_balances(cash_funds_rows: &[Value]) -> Vec<CashBalanceOutput> {
+pub fn parse_cash_balances(
+    cash_funds_rows: &[Value],
+) -> Result<Vec<CashBalanceOutput>, NativeSidecarError> {
     let mut totals: BTreeMap<String, Decimal> = BTreeMap::new();
     for row in cash_funds_rows {
         let flat = value_pairs_to_dict(row);
         let Some(currency) = sanitize_currency(flat.get("currencyCode")) else {
             continue;
         };
-        let amount = parse_decimal_or_zero(flat.get("value"));
-        if amount.is_zero() {
+        let Some(amount) = parse_decimal(flat.get("value"), "cash balance")? else {
             continue;
-        }
+        };
         *totals.entry(currency).or_insert(Decimal::ZERO) += amount;
     }
-    totals
+    Ok(totals
         .into_iter()
         .filter(|(_, amount)| !amount.is_zero())
         .map(|(currency, amount)| CashBalanceOutput { currency, amount })
-        .collect()
+        .collect())
 }
 
 pub fn is_real_product_id(product_id: Option<&Value>) -> bool {
@@ -661,7 +654,6 @@ pub fn is_real_product_id(product_id: Option<&Value>) -> bool {
         return false;
     };
     let s = match val {
-        Value::Null => return false,
         Value::String(s) => s.trim().to_owned(),
         Value::Number(n) => n.to_string(),
         _ => return false,
@@ -677,14 +669,12 @@ fn product_id_string(val: &Value) -> Option<String> {
     }
 }
 
-pub fn parse_raw_positions(portfolio_rows: &[Value]) -> Vec<RawPosition> {
+pub fn parse_raw_positions(
+    portfolio_rows: &[Value],
+) -> Result<Vec<RawPosition>, NativeSidecarError> {
     let mut positions = Vec::new();
     for row in portfolio_rows {
         let flat = value_pairs_to_dict(row);
-        let size = parse_decimal_or_zero(flat.get("size"));
-        if size.is_zero() {
-            continue;
-        }
         let pid_val = flat
             .get("id")
             .filter(|v| !v.is_null() && v.as_str() != Some(""))
@@ -692,10 +682,15 @@ pub fn parse_raw_positions(portfolio_rows: &[Value]) -> Vec<RawPosition> {
         if !is_real_product_id(pid_val) {
             continue;
         }
-        let price = parse_decimal_or_zero(flat.get("price"));
-        let break_even = parse_decimal_opt(flat.get("breakEvenPrice"))
+        // DEGIRO keeps a sold line, with no size left.
+        let Some(size) = parse_decimal(flat.get("size"), "position size")?.filter(|d| !d.is_zero())
+        else {
+            continue;
+        };
+        let price = parse_decimal(flat.get("price"), "price")?;
+        let break_even = parse_decimal(flat.get("breakEvenPrice"), "break-even price")?
             .filter(|d| !d.is_zero())
-            .unwrap_or(price);
+            .or(price);
         positions.push(RawPosition {
             product_id: pid_val.and_then(product_id_string),
             size,
@@ -703,19 +698,21 @@ pub fn parse_raw_positions(portfolio_rows: &[Value]) -> Vec<RawPosition> {
             break_even_price: break_even,
         });
     }
-    positions
+    Ok(positions)
 }
 
-pub fn build_product_info_map(data: &Map<String, Value>) -> HashMap<String, ProductInfo> {
+pub fn build_product_info_map(
+    data: &Map<String, Value>,
+) -> Result<HashMap<String, ProductInfo>, NativeSidecarError> {
     let mut products = HashMap::new();
     for (pid, info) in data {
         let key_val = Value::String(pid.clone());
         if !is_real_product_id(Some(&key_val)) {
             continue;
         }
-        products.insert(pid.clone(), sanitize_product_info(info));
+        products.insert(pid.clone(), sanitize_product_info(info)?);
     }
-    products
+    Ok(products)
 }
 
 pub fn build_positions(
@@ -730,7 +727,7 @@ pub fn build_positions(
             let current_price = info
                 .and_then(|i| i.close_price)
                 .filter(|d| !d.is_zero())
-                .unwrap_or(p.price);
+                .or(p.price);
             PositionOutput {
                 isin: info.and_then(|i| i.isin.clone()),
                 symbol: info

@@ -34,16 +34,17 @@ import re
 import secrets
 import time
 import uuid
-from datetime import date, datetime, timezone
-from typing import Any, Optional
+from datetime import UTC, date, datetime
+from typing import Any
 
 import httpx
 from fastapi import HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response
-from picsou_sidecar import PendingStore, configure_logging, create_app, safe
-from playwright.async_api import async_playwright
+from playwright.async_api import BrowserContext, Error as PlaywrightError, Page, async_playwright
 from pydantic import BaseModel, Field
+
+from picsou_sidecar import PendingStore, configure_logging, create_app, error_site, safe
 
 log = configure_logging("tr-auth", quiet=("httpx",))
 
@@ -105,14 +106,12 @@ AUTHENTICATOR_CODE_PATTERN = r"[0-9]{6}"
 CODE_PATTERNS = {FLOW_OTP: TAN_PATTERN, FLOW_AUTHENTICATOR: AUTHENTICATOR_CODE_PATTERN}
 
 
-async def _dispose_pending_state(state: dict[str, Any]) -> None:
+async def _dispose_pending_state(_: dict[str, Any]) -> None:
     # A pending state holds plain strings only: nothing to release.
     return None
 
 
-_pending = PendingStore(
-    dispose=_dispose_pending_state, log=log, ttl_seconds=PENDING_TTL_SECONDS, max_size=MAX_PENDING
-)
+_pending = PendingStore(dispose=_dispose_pending_state, log=log, ttl_seconds=PENDING_TTL_SECONDS, max_size=MAX_PENDING)
 app = create_app(request_log=(log, "Trade Republic"), background=_pending)
 
 
@@ -130,6 +129,7 @@ async def invalid_body(_: Request, exc: RequestValidationError) -> JSONResponse:
 
 
 # ─── Errors ───────────────────────────────────────────────────────────────────
+
 
 def upstream_unavailable(status_code: int = 502) -> HTTPException:
     return HTTPException(status_code=status_code, detail="UPSTREAM_UNAVAILABLE")
@@ -163,7 +163,8 @@ def is_waf_rejection(resp: httpx.Response) -> bool:
 
 # ─── AWS WAF token ────────────────────────────────────────────────────────────
 
-async def get_waf_token() -> Optional[str]:
+
+async def get_waf_token() -> str | None:
     """Retrieves the AWS WAF token, with a fresh browser when an attempt gets none
     or fails, and gives up once WAF_TOKEN_BUDGET_S has passed. A failure on the
     last attempt is a browser_failed() error."""
@@ -174,11 +175,13 @@ async def get_waf_token() -> Optional[str]:
                     waf_token = await load_waf_token()
                 except Exception as error:
                     if attempt == WAF_TOKEN_ATTEMPTS:
-                        log.error("AWS WAF token attempt %d/%d failed",
-                                  attempt, WAF_TOKEN_ATTEMPTS, exc_info=True)
+                        log.error(
+                            "AWS WAF token attempt %d/%d failed (%s)", attempt, WAF_TOKEN_ATTEMPTS, error_site(error)
+                        )
                         raise browser_failed() from error
-                    log.warning("AWS WAF token attempt %d/%d failed",
-                                attempt, WAF_TOKEN_ATTEMPTS, exc_info=True)
+                    log.warning(
+                        "AWS WAF token attempt %d/%d failed (%s)", attempt, WAF_TOKEN_ATTEMPTS, error_site(error)
+                    )
                     continue
                 if waf_token:
                     return waf_token
@@ -188,21 +191,20 @@ async def get_waf_token() -> Optional[str]:
     return None
 
 
-async def load_waf_token() -> Optional[str]:
+async def load_waf_token() -> str | None:
     """Loads app.traderepublic.com in headless Chromium and waits for the AWS WAF token."""
     log.info("Launching headless browser to obtain AWS WAF token...")
     async with async_playwright() as p:
         browser = await p.chromium.launch(headless=True, args=["--no-sandbox", "--disable-dev-shm-usage"])
         context = await browser.new_context(user_agent=USER_AGENT)
         page = await context.new_page()
-        await page.add_init_script(
-            "Object.defineProperty(navigator, 'webdriver', { get: () => undefined })"
-        )
+        await page.add_init_script("Object.defineProperty(navigator, 'webdriver', { get: () => undefined })")
 
         try:
             await page.goto(TR_APP, wait_until="networkidle", timeout=WAF_PAGE_LOAD_TIMEOUT_MS)
-        except Exception:
-            pass
+        except PlaywrightError as error:
+            # The token can be there before the page has settled.
+            log.info("TR page did not settle (%s)", error_site(error))
 
         waf_token = await read_waf_token(page, context)
         for _ in range(WAF_CHALLENGE_WAIT_MS // WAF_POLL_INTERVAL_MS):
@@ -215,19 +217,17 @@ async def load_waf_token() -> Optional[str]:
         return waf_token
 
 
-async def read_waf_token(page, context) -> Optional[str]:
+async def read_waf_token(page: Page, context: BrowserContext) -> str | None:
     # Try JS API first
     try:
-        waf_token = await page.evaluate(
-            "window.AWSWafIntegration ? window.AWSWafIntegration.getToken() : null"
-        )
+        waf_token = await page.evaluate("window.AWSWafIntegration ? window.AWSWafIntegration.getToken() : null")
         if waf_token:
             log.info("Got WAF token via AWSWafIntegration.getToken()")
             return waf_token
-    except Exception:
-        pass
+    except PlaywrightError as error:
+        log.info("AWSWafIntegration gave no token (%s)", error_site(error))
 
-    # Fallback: cookies
+    # Else the cookie the challenge sets.
     for cookie in await context.cookies():
         if "aws-waf-token" in cookie.get("name", "").lower():
             log.info("Got WAF token from cookie")
@@ -237,33 +237,40 @@ async def read_waf_token(page, context) -> Optional[str]:
 
 # ─── Request helpers ──────────────────────────────────────────────────────────
 
+
 def build_device_info() -> str:
     """The X-TR-Device-Info value of one login attempt. TR ties the login POST and
     every poll to this exact string: build it once and keep it in the pending state."""
     # Same fields as the web app's own device info (analytics chunk, C_e/d$).
-    return base64.b64encode(json.dumps({
-        "stableDeviceId": secrets.token_hex(64),
-        "browser": "Chrome",
-        "browserVersion": "153.0.0.0",
-        "os": "Linux",
-        "timezone": "Europe/Paris",
-        "timezoneOffset": -60,
-        "screen": "1440x900x24",
-        "preferredLanguages": ["fr-FR", "fr"],
-        "numberOfCores": 8,
-        "deviceMemory": 8,
-    }, separators=(",", ":")).encode()).decode()
+    return base64.b64encode(
+        json.dumps(
+            {
+                "stableDeviceId": secrets.token_hex(64),
+                "browser": "Chrome",
+                "browserVersion": "153.0.0.0",
+                "os": "Linux",
+                "timezone": "Europe/Paris",
+                "timezoneOffset": -60,
+                "screen": "1440x900x24",
+                "preferredLanguages": ["fr-FR", "fr"],
+                "numberOfCores": 8,
+                "deviceMemory": 8,
+            },
+            separators=(",", ":"),
+        ).encode()
+    ).decode()
 
 
 def login_cookie_header(cookies: dict[str, str]) -> dict:
     """The cookies TR set on the login POST (JSESSIONID, load-balancer affinity), sent
     back on every poll as the browser does. Raw header: httpx's jar drops path=/api."""
-    pairs = [f"{name}={value}" for name, value in cookies.items()
-             if not re.search(r"[;,\s\x00-\x1f\x7f]", name + value)]
+    pairs = [
+        f"{name}={value}" for name, value in cookies.items() if not re.search(r"[;,\s\x00-\x1f\x7f]", name + value)
+    ]
     return {"Cookie": "; ".join(pairs)} if pairs else {}
 
 
-def tr_headers(waf_token: Optional[str], device_info: str) -> dict:
+def tr_headers(waf_token: str | None, device_info: str) -> dict:
     headers = {
         "Accept": "*/*",
         "Accept-Language": "fr",
@@ -329,7 +336,7 @@ def new_client() -> httpx.AsyncClient:
     return httpx.AsyncClient(timeout=TR_REQUEST_TIMEOUT_S)
 
 
-async def send(client: httpx.AsyncClient, method: str, url: str, **kwargs) -> httpx.Response:
+async def send(client: httpx.AsyncClient, method: str, url: str, **kwargs: Any) -> httpx.Response:
     # asyncio.timeout raises the builtin TimeoutError; httpx's own timeouts and
     # connection failures are TransportErrors. Callers map both.
     async with asyncio.timeout(TR_REQUEST_TIMEOUT_S):
@@ -345,8 +352,7 @@ def error_codes(resp: httpx.Response) -> list[str]:
     items = body.get("errors") if isinstance(body, dict) else None
     if not isinstance(items, list):
         items = [body] if isinstance(body, dict) else []
-    return [str(item["errorCode"]).upper() for item in items
-            if isinstance(item, dict) and item.get("errorCode")]
+    return [str(item["errorCode"]).upper() for item in items if isinstance(item, dict) and item.get("errorCode")]
 
 
 def parse_set_cookies(headers: httpx.Headers) -> dict[str, str]:
@@ -385,12 +391,11 @@ def decode_claims(value: Any) -> dict:
     except (binascii.Error, ValueError) as error:
         raise ValueError("claims are not decodable") from error
     if not isinstance(decoded, dict):
-        raise ValueError("claims are not an object")
+        raise ValueError("claims are not an object")  # noqa: TRY004 - callers catch ValueError for any unreadable claim
     return decoded
 
 
-def build_session_state(cookies: dict[str, str], body_claims: Any = None,
-                        phone: Optional[str] = None) -> str:
+def build_session_state(cookies: dict[str, str], body_claims: Any = None, phone: str | None = None) -> str:
     refresh, device = cookies.get("tr_refresh"), cookies.get("tr_device")
     if not refresh or not device:
         log.warning("TR login gave no refresh or device cookie (names: %s)", sorted(cookies))
@@ -418,8 +423,7 @@ def parse_session_state(raw: str) -> dict[str, str]:
     except ValueError:
         state = None
     keys = ("refresh", "device", "sub")
-    if not isinstance(state, dict) or not all(
-            isinstance(state.get(key), str) and state[key] for key in keys):
+    if not isinstance(state, dict) or not all(isinstance(state.get(key), str) and state[key] for key in keys):
         raise HTTPException(status_code=422, detail="INVALID_SESSION_STATE")
     values = {key: state[key] for key in keys}
     # Optional: states issued before the phone was kept do not have it.
@@ -433,29 +437,31 @@ def parse_session_state(raw: str) -> dict[str, str]:
 
 # ─── Requests ─────────────────────────────────────────────────────────────────
 
+
 class InitiateRequest(BaseModel):
-    phoneNumber: str = Field(min_length=1, max_length=64)
-    pin: str = Field(min_length=1, max_length=128)
+    phoneNumber: str = Field(min_length=1, max_length=64, repr=False)
+    pin: str = Field(min_length=1, max_length=128, repr=False)
 
 
 class CompleteRequest(BaseModel):
-    processId: str = Field(pattern=f"^{PROCESS_ID_PATTERN}$")
+    processId: str = Field(pattern=f"^{PROCESS_ID_PATTERN}$", repr=False)
     # 4 digits for flow otp, 6 for flow authenticator: complete() checks the flow's own.
-    tan: Optional[str] = Field(default=None, pattern=r"^[0-9]{4,6}$")
+    tan: str | None = Field(default=None, pattern=r"^[0-9]{4,6}$", repr=False)
 
 
 class SessionRequest(BaseModel):
-    sessionState: str = Field(min_length=2, max_length=20_000)
+    sessionState: str = Field(min_length=2, max_length=20_000, repr=False)
 
 
 class TransactionsRequest(BaseModel):
-    sessionState: str = Field(min_length=2, max_length=20_000)
+    sessionState: str = Field(min_length=2, max_length=20_000, repr=False)
     # Not parsed here: a bad date is INVALID_DATA however it is wrong.
     from_: str = Field(alias="from", min_length=1, max_length=32)
     to: str = Field(min_length=1, max_length=32)
 
 
 # ─── Login: initiate ──────────────────────────────────────────────────────────
+
 
 def fails_over_to_v1(resp: httpx.Response) -> bool:
     """The web falls back to v1 when v2 answers 5xx or an error outside its known list."""
@@ -490,14 +496,12 @@ def requires_authenticator(resp: httpx.Response) -> bool:
     return isinstance(body, dict) and body.get("requiredAction") == "AUTHENTICATOR_VERIFICATION"
 
 
-async def read_login_flow(client: httpx.AsyncClient, process_id: str, headers: dict,
-                          cookies: dict) -> tuple[str, dict]:
+async def read_login_flow(client: httpx.AsyncClient, process_id: str, headers: dict, cookies: dict) -> tuple[str, dict]:
     """(flow, cookies the poll set): the web reads the new v2 process once to learn
     whether TR wants the authenticator code. A poll that fails leaves confirmInApp,
     the default: /complete polls again and reports the error itself."""
     try:
-        resp = await send(client, "GET", poll_url(process_id),
-                          headers={**headers, **login_cookie_header(cookies)})
+        resp = await send(client, "GET", poll_url(process_id), headers={**headers, **login_cookie_header(cookies)})
     except (TimeoutError, httpx.TransportError) as error:
         log.warning("TR first poll did not answer error_type=%s", type(error).__name__)
         return FLOW_CONFIRM_IN_APP, {}
@@ -541,52 +545,59 @@ async def initiate(req: InitiateRequest) -> dict:
     try:
         async with new_client() as client:
             flow, tr_id, cookies = await start_login(
-                client, {"phoneNumber": phone, "pin": req.pin}, tr_headers(waf_token, device_info))
+                client, {"phoneNumber": phone, "pin": req.pin}, tr_headers(waf_token, device_info)
+            )
     except HTTPException:
         raise
     except (TimeoutError, httpx.TransportError) as error:
         log.warning("TR login did not answer error_type=%s", type(error).__name__)
         raise tr_unreachable() from error
     except Exception as error:
-        log.exception("Unexpected TR initiation failure")
+        log.error("Unexpected TR initiation failure (%s)", error_site(error))
         raise HTTPException(status_code=500, detail="INTERNAL_ERROR") from error
 
     process_id = str(uuid.uuid4())
-    await _pending.put_or_raise(process_id, {
-        "flow": flow,
-        "trProcessId": tr_id,
-        "deviceInfo": device_info,
-        "wafToken": waf_token,
-        "cookies": cookies,
-        "phone": phone,
-        "created_at": time.time(),
-    })
-    countdown = {FLOW_CONFIRM_IN_APP: APP_VALIDATION_TIMEOUT_SECONDS,
-                 FLOW_AUTHENTICATOR: AUTHENTICATOR_COUNTDOWN_SECONDS}.get(flow, OTP_COUNTDOWN_SECONDS)
+    await _pending.put_or_raise(
+        process_id,
+        {
+            "flow": flow,
+            "trProcessId": tr_id,
+            "deviceInfo": device_info,
+            "wafToken": waf_token,
+            "cookies": cookies,
+            "phone": phone,
+            "created_at": time.time(),
+        },
+    )
+    countdown = {
+        FLOW_CONFIRM_IN_APP: APP_VALIDATION_TIMEOUT_SECONDS,
+        FLOW_AUTHENTICATOR: AUTHENTICATOR_COUNTDOWN_SECONDS,
+    }.get(flow, OTP_COUNTDOWN_SECONDS)
     return {"processId": process_id, "flow": flow, "countdownInSeconds": countdown}
 
 
 # ─── Login: complete ──────────────────────────────────────────────────────────
+
 
 def poll_is_expired(body: dict) -> bool:
     expires_at = body.get("expiresAt")
     if not isinstance(expires_at, str):
         return False
     try:
-        expiry = datetime.fromisoformat(expires_at.replace("Z", "+00:00"))
+        expiry = datetime.fromisoformat(expires_at)
     except ValueError:
         return False
     if expiry.tzinfo is None:
-        expiry = expiry.replace(tzinfo=timezone.utc)
-    return expiry < datetime.now(timezone.utc)
+        expiry = expiry.replace(tzinfo=UTC)
+    return expiry < datetime.now(UTC)
 
 
-def confirmation_outcome(resp: httpx.Response) -> Optional[tuple[dict, Any]]:
+def confirmation_outcome(resp: httpx.Response) -> tuple[dict, Any] | None:
     """None while TR waits for the member; the cookies and claims once confirmed."""
     try:
         body = resp.json()
     except ValueError:
-        raise format_changed()
+        raise format_changed() from None
     if not isinstance(body, dict) or not isinstance(body.get("status"), str):
         raise format_changed()
     status = body["status"]
@@ -600,7 +611,7 @@ def confirmation_outcome(resp: httpx.Response) -> Optional[tuple[dict, Any]]:
     return None
 
 
-async def await_app_confirmation(state: dict, timeout: Optional[float] = None) -> tuple[dict, Any]:
+async def await_app_confirmation(state: dict, timeout: float | None = None) -> tuple[dict, Any]:
     """Polls the v2 process until TR confirms; returns (cookies, claims from the body).
 
     One deadline bounds the whole wait: a poll or a WAF token fetch still running
@@ -609,14 +620,19 @@ async def await_app_confirmation(state: dict, timeout: Optional[float] = None) -
     """
     url = poll_url(state["trProcessId"])
     try:
-        async with asyncio.timeout(
-                APP_VALIDATION_TIMEOUT_SECONDS if timeout is None else timeout) as deadline:
+        async with asyncio.timeout(APP_VALIDATION_TIMEOUT_SECONDS if timeout is None else timeout) as deadline:
             async with new_client() as client:
                 while True:
                     try:
-                        resp = await send(client, "GET", url, headers={
-                            **tr_headers(state["wafToken"], state["deviceInfo"]),
-                            **login_cookie_header(state["cookies"])})
+                        resp = await send(
+                            client,
+                            "GET",
+                            url,
+                            headers={
+                                **tr_headers(state["wafToken"], state["deviceInfo"]),
+                                **login_cookie_header(state["cookies"]),
+                            },
+                        )
                     except (TimeoutError, httpx.TransportError) as error:
                         log.warning("TR poll did not answer error_type=%s", type(error).__name__)
                         resp = None
@@ -655,9 +671,12 @@ async def submit_otp(state: dict, tan: str) -> tuple[dict, Any]:
     if not waf_token:
         raise waf_blocked()
     async with new_client() as client:
-        resp = await send(client, "POST", login_complete_url(state["trProcessId"], tan),
-                          headers={**tr_headers(waf_token, state["deviceInfo"]),
-                                   **login_cookie_header(state["cookies"])})
+        resp = await send(
+            client,
+            "POST",
+            login_complete_url(state["trProcessId"], tan),
+            headers={**tr_headers(waf_token, state["deviceInfo"]), **login_cookie_header(state["cookies"])},
+        )
     log.info("TR v1 code check → %d  set-cookie names: %s", resp.status_code, cookie_names(resp.headers))
     if is_waf_rejection(resp):
         raise waf_blocked()
@@ -702,15 +721,20 @@ async def submit_authenticator_code(state: dict, code: str) -> tuple[dict, Any]:
     if not waf_token:
         raise waf_blocked()
     async with new_client() as client:
-        resp = await send(client, "POST", authenticator_url(state["trProcessId"]), json={"code": code},
-                          headers={**tr_headers(waf_token, state["deviceInfo"]),
-                                   **login_cookie_header(state["cookies"])})
+        resp = await send(
+            client,
+            "POST",
+            authenticator_url(state["trProcessId"]),
+            json={"code": code},
+            headers={**tr_headers(waf_token, state["deviceInfo"]), **login_cookie_header(state["cookies"])},
+        )
     log.info("TR authenticator check → %d  set-cookie names: %s", resp.status_code, cookie_names(resp.headers))
     raise_for_authenticator_status(resp)
     verified = parse_set_cookies(resp.headers)
     cookies, body_claims = await await_app_confirmation(
         {**state, "wafToken": waf_token, "cookies": {**state["cookies"], **verified}},
-        max(0.0, deadline - time.monotonic()))
+        max(0.0, deadline - time.monotonic()),
+    )
     return {**verified, **cookies}, body_claims
 
 
@@ -732,8 +756,7 @@ async def complete(req: CompleteRequest) -> dict:
                 cookies, body_claims = await submit_authenticator_code(state, req.tan)
             else:
                 cookies, body_claims = await submit_otp(state, req.tan)
-        return {"sessionState": build_session_state(
-            {**state["cookies"], **cookies}, body_claims, state.get("phone"))}
+        return {"sessionState": build_session_state({**state["cookies"], **cookies}, body_claims, state.get("phone"))}
     except HTTPException as error:
         # A mistyped code does not burn the attempt: the member can type it again.
         if flow in CODE_PATTERNS and error.detail == "INVALID_OTP" and req.processId not in _pending:
@@ -743,11 +766,12 @@ async def complete(req: CompleteRequest) -> dict:
         log.warning("TR completion did not answer error_type=%s", type(error).__name__)
         raise tr_unreachable(502 if flow == FLOW_AUTHENTICATOR else 504) from error
     except Exception as error:
-        log.exception("Unexpected TR completion failure")
+        log.error("Unexpected TR completion failure (%s)", error_site(error))
         raise HTTPException(status_code=500, detail="INTERNAL_ERROR") from error
 
 
 # ─── Session ──────────────────────────────────────────────────────────────────
+
 
 def refresh_headers(state: dict[str, str]) -> dict:
     return {
@@ -764,8 +788,13 @@ def refresh_headers(state: dict[str, str]) -> dict:
 async def refresh_session(client: httpx.AsyncClient, state: dict[str, str]) -> tuple[httpx.Response, dict]:
     """TR's session refresh: (response, cookies it set). Raises the HTTPException of a
     rejected, throttled or failed refresh; transport errors are the caller's."""
-    resp = await send(client, "POST", f"{TR_API}/api/v2/auth/web/session",
-                      json={"subjectId": state["sub"]}, headers=refresh_headers(state))
+    resp = await send(
+        client,
+        "POST",
+        f"{TR_API}/api/v2/auth/web/session",
+        json={"subjectId": state["sub"]},
+        headers=refresh_headers(state),
+    )
     cookies = parse_set_cookies(resp.headers)
     log.info("TR session → %d  set-cookie names: %s", resp.status_code, sorted(cookies))
     if resp.status_code in (401, 403) and not is_waf_rejection(resp):
@@ -789,7 +818,7 @@ async def session(req: SessionRequest) -> dict:
         log.warning("TR session call did not answer error_type=%s", type(error).__name__)
         raise tr_unreachable(502) from error
     except Exception as error:
-        log.exception("Unexpected TR session failure")
+        log.error("Unexpected TR session failure (%s)", error_site(error))
         raise HTTPException(status_code=500, detail="INTERNAL_ERROR") from error
 
     token = cookies.get("tr_session")
@@ -804,6 +833,7 @@ async def session(req: SessionRequest) -> dict:
 
 
 # ─── Transactions export ──────────────────────────────────────────────────────
+
 
 def export_range(raw_from: str, raw_to: str) -> tuple[str, str]:
     """The validated (from, to) ISO dates of an export, or INVALID_DATA."""
@@ -839,7 +869,7 @@ def export_job(resp: httpx.Response) -> tuple[str, str, float]:
     try:
         body = resp.json()
     except ValueError:
-        raise format_changed()
+        raise format_changed() from None
     job_id = body.get("jobId") if isinstance(body, dict) else None
     status = body.get("status") if isinstance(body, dict) else None
     if not isinstance(job_id, str) or not job_id or not isinstance(status, str):
@@ -851,16 +881,26 @@ def export_job(resp: httpx.Response) -> tuple[str, str, float]:
 
 
 async def download_export(client: httpx.AsyncClient, cookie_header: dict, start: str, end: str) -> bytes:
-    resp = await send(client, "POST", TR_API + EXPORT_PATH + "/request", json={"from": start, "to": end},
-                      headers=export_headers(cookie_header, **{"Accept": "*/*", "Content-Type": "application/json"}))
+    resp = await send(
+        client,
+        "POST",
+        TR_API + EXPORT_PATH + "/request",
+        json={"from": start, "to": end},
+        headers=export_headers(cookie_header, **{"Accept": "*/*", "Content-Type": "application/json"}),
+    )
     raise_for_export_status(resp, 202, "request")
     job_id, status, estimate = export_job(resp)
     params = {"jobId": job_id}
 
     while status == "PENDING":
         await pause(max(EXPORT_MIN_POLL_SECONDS, estimate))
-        resp = await send(client, "GET", TR_API + EXPORT_PATH + "/status", params=params,
-                          headers=export_headers(cookie_header, Accept="*/*"))
+        resp = await send(
+            client,
+            "GET",
+            TR_API + EXPORT_PATH + "/status",
+            params=params,
+            headers=export_headers(cookie_header, Accept="*/*"),
+        )
         raise_for_export_status(resp, 200, "status")
         _, status, estimate = export_job(resp)
         log.info("TR export job status %s", safe(status, 40))
@@ -868,8 +908,13 @@ async def download_export(client: httpx.AsyncClient, cookie_header: dict, start:
         raise upstream_unavailable()
 
     # Accept: application/json is a 406; the export is a CSV.
-    resp = await send(client, "GET", TR_API + EXPORT_PATH + "/download", params=params,
-                      headers=export_headers(cookie_header, Accept="*/*"))
+    resp = await send(
+        client,
+        "GET",
+        TR_API + EXPORT_PATH + "/download",
+        params=params,
+        headers=export_headers(cookie_header, Accept="*/*"),
+    )
     raise_for_export_status(resp, 200, "download")
     return resp.content
 
@@ -891,7 +936,7 @@ async def transactions(req: TransactionsRequest) -> Response:
         log.warning("TR export did not answer error_type=%s", type(error).__name__)
         raise tr_unreachable(502) from error
     except Exception as error:
-        log.exception("Unexpected TR export failure")
+        log.error("Unexpected TR export failure (%s)", error_site(error))
         raise HTTPException(status_code=500, detail="INTERNAL_ERROR") from error
 
     log.info("TR export → %d bytes, %d lines", len(csv), csv.count(b"\n"))

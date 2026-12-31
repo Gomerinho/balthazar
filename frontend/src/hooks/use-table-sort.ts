@@ -59,14 +59,13 @@ export function useTableSort<T, K extends string>(
 
   const sorted = useMemo(() => {
     const column = columns[sort.key]
-    if (!column) return rows
 
     // Built once per sort rather than per comparison: constructing a Collator costs far more
     // than comparing a few dozen short strings with it.
     const collator = new Intl.Collator(getLocale(), { numeric: true, sensitivity: 'base' })
     const sign = sort.direction === 'asc' ? 1 : -1
 
-    return [...rows].sort((a, b) => {
+    return rows.toSorted((a, b) => {
       const left = column.value(a)
       const right = column.value(b)
 

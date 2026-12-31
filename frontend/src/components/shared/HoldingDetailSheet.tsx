@@ -1,4 +1,6 @@
 import { useMemo, useState } from 'react'
+import { formatApiError } from '@/lib/errors'
+import { ErrorState } from '@/components/shared/ErrorState'
 import { FactRow, FactTable } from '@/components/shared/FactTable'
 import { Link, useLocation } from 'react-router'
 import { useTranslation } from 'react-i18next'
@@ -8,7 +10,7 @@ import { Icon } from '@astryxdesign/core/Icon'
 import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
 import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { Text } from '@astryxdesign/core/Text'
-import { Tag } from '@phosphor-icons/react'
+import { TagIcon } from '@phosphor-icons/react'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { useMoney } from '@/hooks/use-money'
 import { usePriceHistory, useSecurityInsight, type PortfolioLine } from '@/features/accounts/hooks'
@@ -64,7 +66,8 @@ function rangeStart(range: HoldingRange, now: Date): Date | null {
       return new Date(y, 0, 1)
     case '1Y':
       return new Date(y - 1, m, d)
-    default:
+    case '24H':
+    case 'ALL':
       return null
   }
 }
@@ -123,12 +126,13 @@ export function HoldingDetailSheet({ line, onClose, now: nowProp }: HoldingDetai
   )
 
   const is24H = range === '24H'
-  const { data: rawHistory, isLoading } = usePriceHistory(
-    shown?.isin ?? shown?.ticker ?? null,
-    monthsFor(range, now),
-    range,
-    priceLine,
-  )
+  const {
+    data: rawHistory,
+    isLoading,
+    isLoadingError,
+    error,
+    refetch,
+  } = usePriceHistory(shown?.isin ?? shown?.ticker ?? null, monthsFor(range, now), range, priceLine)
 
   const quantity = shown?.quantity ?? 0
   const unitPrice = shown && shown.quantity > 0 ? shown.valueEur / shown.quantity : 0
@@ -163,9 +167,9 @@ export function HoldingDetailSheet({ line, onClose, now: nowProp }: HoldingDetai
   const comparable =
     shownHistory &&
     shownHistory.length >= 2 &&
-    shownHistory[0].followed === shownHistory[shownHistory.length - 1].followed
-  const first = comparable && points ? points[0].total : null
-  const last = comparable && points ? points[points.length - 1].total : null
+    shownHistory[0]?.followed === shownHistory.at(-1)?.followed
+  const first = comparable ? points?.[0]?.total : null
+  const last = comparable ? points?.at(-1)?.total : null
   const delta = first != null && last != null ? last - first : null
   const share = first && last != null ? (last - first) / Math.abs(first) : null
 
@@ -251,7 +255,13 @@ export function HoldingDetailSheet({ line, onClose, now: nowProp }: HoldingDetai
                   />
                 ))}
               </SegmentedControl>
-              {isLoading || points == null ? (
+              {isLoadingError ? (
+                <ErrorState
+                  messageOnly
+                  message={formatApiError(error, t)}
+                  onRetry={() => void refetch()}
+                />
+              ) : isLoading || points == null ? (
                 <Skeleton height={220} />
               ) : points.length < 2 ? (
                 <div className="flex h-[220px] items-center justify-center">
@@ -408,7 +418,7 @@ export function HoldingDetailSheet({ line, onClose, now: nowProp }: HoldingDetai
                       <Button
                         label={t('analysis.classification.action')}
                         variant="secondary"
-                        icon={<Icon icon={Tag} />}
+                        icon={<Icon icon={TagIcon} />}
                         onClick={() => setClassifying(true)}
                         className="picsou-touch-hit"
                       />

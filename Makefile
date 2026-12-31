@@ -4,7 +4,7 @@ BUN  := $(shell command -v bun || echo npx --yes bun@1)
 DATA := $(CURDIR)/backend-rs/.local
 
 .PHONY: help dev dev-backend dev-frontend dev-data check check-backend check-frontend check-services \
-        check-repo check-types check-layers types fix deps warm new-migration deploy
+        check-repo check-types check-layers check-rules types fix deps warm new-migration deploy
 .DEFAULT_GOAL := help
 
 help: ## this list
@@ -34,13 +34,13 @@ check: warm ## everything there is to run before a commit
 	@$(MAKE) --no-print-directory -j4 check-backend check-frontend check-services check-types check-repo
 	@backend-rs/scripts/target-cache save
 
-check-backend: check-layers ## layers, rustfmt and clippy
+check-backend: check-layers check-rules ## layers, rules, rustfmt and clippy
 	cd backend-rs && cargo fmt --check && cargo clippy --locked -- -D warnings
 
 check-frontend: | frontend/node_modules ## oxlint (with types), oxfmt, compiled theme
 	cd frontend && $(BUN) run check
 
-check-services: ## the Python sidecars type check (ty, needs uv)
+check-services: ## the Python sidecars (ruff, ty, our own rules) and the shell scripts (needs uv)
 	@services/check.sh
 
 # Reads the Rust sources: neither the backend nor its database has to be built. Run from
@@ -52,7 +52,7 @@ TYPES := src ../frontend/src/types/api.gen.ts
 types: ## rewrite the TypeScript types from the Rust ones (after a change to what a route answers)
 	$(TYPEGEN) $(TYPES)
 
-check-repo: ## what no compiler sees: shipped migrations, dead links to documents, tests, account numbers
+check-repo: ## what no compiler sees: shipped migrations, dead links, personal data, sidecar ports and codes
 	@./check-repo
 
 check-types: ## the generated TypeScript types match the Rust ones
@@ -62,8 +62,12 @@ check-types: ## the generated TypeScript types match the Rust ones
 check-layers: ## no backend module names one of a higher layer (backend-rs/layers.tsv)
 	$(TYPEGEN) layers src layers.tsv
 
+check-rules: ## the mistakes made here that clippy cannot see (backend-rs/typegen/src/rules.rs)
+	$(TYPEGEN) rules src
+
 fix: | frontend/node_modules ## format everything, apply the safe lint fixes
 	cd backend-rs && cargo fmt
+	services/check.sh fix
 	cd frontend && $(BUN) run fix
 
 deps frontend/node_modules: ## install the frontend packages (after a bun.lock change)

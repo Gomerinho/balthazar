@@ -66,10 +66,6 @@ pub fn register(routes: &mut Routes) {
         .put("/api/accounts/{id}/debt", meta::update_debt)
         .get("/api/accounts/{id}/loan-summary", meta::loan_summary)
         .put("/api/accounts/{id}/scpi", meta::update_scpi)
-        .post(
-            "/api/accounts/{id}/valuation/refresh",
-            meta::refresh_valuation,
-        )
         .get(
             "/api/accounts/{id}/deletion-impact",
             connection::deletion_impact,

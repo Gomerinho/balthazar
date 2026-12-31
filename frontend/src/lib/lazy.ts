@@ -48,7 +48,7 @@ export function lazy<T extends ComponentType<any>>(load: () => Promise<{ default
         ready = mod
         return mod
       },
-      (error) => {
+      (error: unknown) => {
         pending = undefined
         throw error
       },
@@ -79,7 +79,7 @@ export function lazy<T extends ComponentType<any>>(load: () => Promise<{ default
         setResult(settled)
         stopWaiting()
       }
-      void preload().then(settle, (error) => {
+      void preload().then(settle, (error: unknown) => {
         // While the page reloads, the placeholder stays.
         if (current && !retryChunkError(error)) settle({ error })
       })

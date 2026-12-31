@@ -10,13 +10,13 @@ import { StatusDot } from '@astryxdesign/core/StatusDot'
 import { Text } from '@astryxdesign/core/Text'
 import { Tooltip } from '@astryxdesign/core/Tooltip'
 import {
-  ArrowCounterClockwise,
-  EyeSlash,
-  PencilSimple,
-  Trash,
-  TrendDown,
-  TrendUp,
-  X,
+  ArrowCounterClockwiseIcon,
+  EyeSlashIcon,
+  PencilSimpleIcon,
+  TrashIcon,
+  TrendDownIcon,
+  TrendUpIcon,
+  XIcon,
 } from '@phosphor-icons/react'
 import { CurrencyDisplay } from '@/components/shared/CurrencyDisplay'
 import { MerchantAvatar } from '@/components/shared/MerchantAvatar'
@@ -24,7 +24,7 @@ import { useConfirmRecurring, useIgnoreRecurring, useUndoRecurring } from '@/fea
 import { useMoney } from '@/hooks/use-money'
 import { formatBankLabel } from '@/lib/bank-label'
 import { extractErrorMessage } from '@/lib/errors'
-import { capitalizeFirst, getLocale, localeFromLanguage } from '@/lib/utils'
+import { capitalizeFirst, localeFromLanguage } from '@/lib/utils'
 import type { RecurringSeries } from '@/types/api'
 import { UNDO_TOAST_MS, shortDay } from './operations'
 import { dueState, priceStep } from './recurring-view'
@@ -33,7 +33,7 @@ import { dueState, priceStep } from './recurring-view'
 function useSeriesText(series: RecurringSeries, today: string) {
   const { t, i18n } = useTranslation()
   const money = useMoney()
-  const language = i18n?.resolvedLanguage ?? i18n?.language ?? getLocale()
+  const language = i18n.resolvedLanguage ?? i18n.language
   const dateLocale = localeFromLanguage(language)
   // Non-breaking: a date split over two lines ("le 13 / déc.") reads as two things.
   const day = (iso: string) =>
@@ -137,7 +137,7 @@ function PriceStepMark({ series, today }: { series: RecurringSeries; today: stri
   return (
     <Tooltip content={text}>
       <span role="img" aria-label={text} className="inline-flex">
-        <Icon icon={step.rose ? TrendUp : TrendDown} size="sm" color="secondary" />
+        <Icon icon={step.rose ? TrendUpIcon : TrendDownIcon} size="sm" color="secondary" />
       </span>
     </Tooltip>
   )
@@ -236,7 +236,7 @@ export function RecurringRow({ series, today, onEdit, onDelete }: RecurringRowPr
 
   const edit = {
     label: t('common.edit'),
-    icon: <Icon icon={PencilSimple} />,
+    icon: <Icon icon={PencilSimpleIcon} />,
     onClick: () => onEdit(series),
   }
   const items: DropdownMenuOption[] = [
@@ -244,7 +244,7 @@ export function RecurringRow({ series, today, onEdit, onDelete }: RecurringRowPr
       ? [
           {
             label: t('budget.recurring.follow'),
-            icon: <Icon icon={ArrowCounterClockwise} />,
+            icon: <Icon icon={ArrowCounterClockwiseIcon} />,
             onClick: () => moveTo('CONFIRMED'),
           },
           edit,
@@ -256,21 +256,21 @@ export function RecurringRow({ series, today, onEdit, onDelete }: RecurringRowPr
             ? [
                 {
                   label: t('budget.recurring.dismissPriceStep'),
-                  icon: <Icon icon={EyeSlash} />,
+                  icon: <Icon icon={EyeSlashIcon} />,
                   onClick: () => undo.mutateAsync(series.id).catch(failed),
                 },
               ]
             : []),
           {
             label: t('budget.recurring.ignoreAction'),
-            icon: <Icon icon={X} />,
+            icon: <Icon icon={XIcon} />,
             onClick: () => moveTo('IGNORED'),
           },
         ]),
     { type: 'divider' as const },
     {
       label: t('common.delete'),
-      icon: <Icon icon={Trash} />,
+      icon: <Icon icon={TrashIcon} />,
       variant: 'destructive' as const,
       onClick: () => onDelete(series),
     },

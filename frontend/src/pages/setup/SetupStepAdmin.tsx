@@ -66,7 +66,9 @@ function AdminPasswordForm() {
   const [displayName, setDisplayName] = useState('')
   // A default picked once at mount: the lazy initializer keeps Math.random() out of render.
   const [avatarColor, setAvatarColor] = useState(
-    () => AVATAR_SWATCHES[Math.floor(Math.random() * AVATAR_SWATCHES.length)].hex,
+    () =>
+      (AVATAR_SWATCHES[Math.floor(Math.random() * AVATAR_SWATCHES.length)] ?? AVATAR_SWATCHES[0])
+        .hex,
   )
   const [showPassword, setShowPassword] = useState(false)
   // Set by a press of Create: each field then says under itself what keeps it from being sent.
@@ -78,10 +80,11 @@ function AdminPasswordForm() {
     const issue = parsed.error.issues.find((i) => i.path[0] === field)
     return issue ? t(issue.message) : undefined
   }
+  const usernameError = fieldError('username')
   const score = scorePassword(password)
 
   // `mutate`, not `mutateAsync`: a refusal shows through `submitAdmin.error`.
-  const onSubmit = (e: React.FormEvent) => {
+  const onSubmit = (e: React.SubmitEvent) => {
     e.preventDefault()
     setSubmitted(true)
     if (!parsed.success) {
@@ -120,9 +123,7 @@ function AdminPasswordForm() {
         autoCapitalize="none"
         hasSpellCheck={false}
         hasAutoFocus
-        status={
-          fieldError('username') ? { type: 'error', message: fieldError('username')! } : undefined
-        }
+        status={usernameError ? { type: 'error', message: usernameError } : undefined}
       />
 
       <div className="flex flex-col gap-2">

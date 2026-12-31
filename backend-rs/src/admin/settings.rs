@@ -91,7 +91,9 @@ pub async fn integration_effectively_enabled(
     if integration_enabled(state, key).await? {
         return Ok(true);
     }
-    let sidecar_active = "SELECT count(*) FROM sidecar_session WHERE bank = ?1 AND is_active";
+    let sidecar_active = crate::db::sql_any_member!(
+        "SELECT count(*) FROM sidecar_session WHERE bank = ?1 AND is_active"
+    );
     Ok(match key {
         "enablebanking" => {
             let eb = EnableBankingSettings::new(state);
@@ -103,19 +105,19 @@ pub async fn integration_effectively_enabled(
         "traderepublic" => {
             count(
                 state,
-                "SELECT count(*) FROM sidecar_session WHERE bank = ?1",
+                crate::db::sql_any_member!("SELECT count(*) FROM sidecar_session WHERE bank = ?1"),
                 Some("TRADE_REPUBLIC"),
                 None,
             )
             .await?
                 > 0
         }
-        "finary" => count(state, "SELECT count(*) FROM finary_session", None, None).await? > 0,
+        "finary" => count(state, crate::db::sql_any_member!("SELECT count(*) FROM finary_session"), None, None).await? > 0,
         "boursedirect" => count(state, sidecar_active, Some("BOURSE_DIRECT"), None).await? > 0,
         "boursobank" => count(state, sidecar_active, Some("BOURSO"), None).await? > 0,
         "fortuneo" => count(
             state,
-            "SELECT count(*) FROM sidecar_session WHERE bank = ?1 AND member_id = ?2 AND is_active",
+            crate::db::sql!("SELECT count(*) FROM sidecar_session WHERE bank = ?1 AND member_id = ?2 AND is_active"),
             Some("FORTUNEO"),
             Some(member_id),
         )
@@ -124,7 +126,7 @@ pub async fn integration_effectively_enabled(
         "lbp" => {
             count(
                 state,
-                "SELECT count(*) FROM lbp_session WHERE member_id = ?1 AND is_active",
+                crate::db::sql!("SELECT count(*) FROM lbp_session WHERE member_id = ?1 AND is_active"),
                 None,
                 Some(member_id),
             )
@@ -184,8 +186,7 @@ pub async fn get_settings(
 ) -> AppResult<axum::Json<SettingsResponse>> {
     let origins = settings::read(&state, settings::CORS_ALLOWED_ORIGINS)
         .await?
-        .map(|s| s.split(',').map(str::to_owned).collect())
-        .unwrap_or_default();
+        .map_or_default(|s| s.split(',').map(str::to_owned).collect());
     let secure_cookies = settings::read(&state, settings::SECURE_COOKIES)
         .await?
         .is_some_and(|v| settings::parse_bool(&v));
@@ -587,12 +588,12 @@ pub async fn update_ai(
         .unwrap_or_default();
     let saved_effective_base = {
         let trimmed = saved_base_url.trim();
-        if !trimmed.is_empty() {
-            trimmed
-        } else {
+        if trimmed.is_empty() {
             saved_provider
-                .and_then(|p| p.default_base_url())
+                .and_then(AiProvider::default_base_url)
                 .unwrap_or_default()
+        } else {
+            trimmed
         }
     };
     let next_effective_base = req
@@ -600,7 +601,7 @@ pub async fn update_ai(
         .as_deref()
         .map(str::trim)
         .filter(|u| !u.is_empty())
-        .or_else(|| next_provider.and_then(|p| p.default_base_url()))
+        .or_else(|| next_provider.and_then(AiProvider::default_base_url))
         .unwrap_or_default();
     let host_changed = saved_provider != next_provider
         || !super::ai::same_origin(saved_effective_base, next_effective_base);

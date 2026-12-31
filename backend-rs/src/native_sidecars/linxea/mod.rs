@@ -39,9 +39,9 @@ use uuid::Uuid;
 
 use self::portfolio::{ContractPayload, ID_RE, PortfolioError, build_contract, listed_contracts};
 use crate::clock::{Clock, SystemClock};
+use crate::http::body::{MAX_RESPONSE_BYTES, ReadBodyError, read_capped_bytes};
 use crate::native_sidecars::common::{
-    MAX_RESPONSE_BYTES, MemoryCookieJar, PendingStore, ReadBodyError, StoredCookie,
-    build_http_client, read_capped_bytes,
+    MemoryCookieJar, PendingStore, StoredCookie, build_http_client,
 };
 use crate::native_sidecars::{NativeError, NativeResponse, method_not_allowed, not_found};
 
@@ -211,8 +211,9 @@ pub struct SessionState {
 impl SessionState {
     /// Refuses a state `parse_session` would refuse for its size, so a login or a refresh never
     /// hands back a session the next `/portfolio` cannot read.
-    fn serialize(&self) -> Result<String, LinxeaError> {
-        let raw = serde_json::to_string(self).expect("SessionState serializes");
+    fn to_text(&self) -> Result<String, LinxeaError> {
+        let raw = serde_json::to_string(self)
+            .map_err(|_| LinxeaError::format("session state not serializable"))?;
         if raw.len() > MAX_SESSION_STATE_BYTES {
             return Err(LinxeaError::format("session state over its size cap"));
         }
@@ -465,8 +466,7 @@ impl NativeLinxea {
             .session_state
             .as_deref()
             .and_then(|s| parse_session(s).ok())
-            .map(|previous| previous.device_cookies)
-            .unwrap_or_default()
+            .map_or_default(|previous| previous.device_cookies)
             .into_iter()
             .filter(|c| self.trusted_domain(&c.domain))
             .collect();
@@ -660,7 +660,7 @@ impl NativeLinxea {
                     return Err(err);
                 }
             };
-            Ok(json!({ "sessionState": next.serialize()?, "contracts": contracts }))
+            Ok(json!({ "sessionState": next.to_text()?, "contracts": contracts }))
         })
         .await?;
         Ok(NativeResponse::ok(body))
@@ -699,12 +699,12 @@ impl NativeLinxea {
         if url.origin() != spa.origin() {
             return Err(LinxeaError::format("login sent to an unexpected host"));
         }
-        let query = |key: &str| {
+        let param = |key: &str| {
             url.query_pairs()
                 .find(|(k, _)| k == key)
                 .map(|(_, v)| v.into_owned())
         };
-        if let Some(error) = query("error") {
+        if let Some(error) = param("error") {
             if !ERROR_CODE_RE.is_match(&error) {
                 return Err(LinxeaError::format("login error=unreadable"));
             }
@@ -723,23 +723,23 @@ impl NativeLinxea {
         match url.path() {
             MFA_PATH => {
                 // Only the e-mail code is known; another second factor is not guessed at.
-                if query("mfa_type").is_some_and(|t| !t.to_ascii_lowercase().contains("mail")) {
+                if param("mfa_type").is_some_and(|t| !t.to_ascii_lowercase().contains("mail")) {
                     return Err(LinxeaError::new(
                         StatusCode::NOT_IMPLEMENTED,
                         "MFA_TYPE_UNSUPPORTED",
                         "second factor other than e-mail",
                     ));
                 }
-                query("mfa_verification_token")
+                param("mfa_verification_token")
                     .filter(|t| !t.is_empty())
                     .map(Hop::Mfa)
                     .ok_or_else(|| LinxeaError::format("code page without a verification token"))
             }
             REDIRECT_PATH => {
-                if query("state").as_deref() != Some(oauth_state) {
+                if param("state").as_deref() != Some(oauth_state) {
                     return Err(LinxeaError::format("authorization state mismatch"));
                 }
-                query("code")
+                param("code")
                     .filter(|c| !c.is_empty())
                     .map(Hop::Authorized)
                     .ok_or_else(|| LinxeaError::format("callback without a code"))
@@ -920,7 +920,7 @@ impl NativeLinxea {
             user_id,
             device_cookies,
         }
-        .serialize()
+        .to_text()
     }
 
     async fn token(

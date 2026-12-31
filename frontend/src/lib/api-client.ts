@@ -1,4 +1,4 @@
-import axios, { type InternalAxiosRequestConfig } from 'axios'
+import axios, { type AxiosError, type InternalAxiosRequestConfig } from 'axios'
 import { useAuthStore } from '@/stores/auth-store'
 import { useConnectivityStore } from '@/stores/connectivity-store'
 import { getErrorCode } from '@/lib/errors'
@@ -75,7 +75,7 @@ api.interceptors.response.use(
     useConnectivityStore.getState().setConnected(true)
     return res
   },
-  async (error) => {
+  async (error: AxiosError) => {
     const originalRequest = error.config as
       | (InternalAxiosRequestConfig & { _retry?: boolean })
       | undefined
@@ -118,10 +118,11 @@ api.interceptors.response.use(
 
     // 5xx: Server errors (GET only to avoid disrupting mutations)
     if (
-      error.response?.status >= 500 &&
-      error.response?.status < 600 &&
+      error.response &&
+      error.response.status >= 500 &&
+      error.response.status < 600 &&
       error.config?.method === 'get' &&
-      !error.config?.skipGlobalErrorRedirect &&
+      !error.config.skipGlobalErrorRedirect &&
       !onErrorPage
     ) {
       window.location.href = '/error/500?code=' + error.response.status

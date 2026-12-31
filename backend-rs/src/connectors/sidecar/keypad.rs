@@ -115,7 +115,7 @@ pub struct Keypad {
 /// Ten distinct digit keys in the `columns` the connector expects, or None: anything else means
 /// the page changed.
 pub fn safe_keypad(keypad: &RawKeypad, columns: i32) -> Option<Keypad> {
-    debug_assert!((1..=KEYPAD_KEY_COUNT as i32).contains(&columns));
+    debug_assert!(usize::try_from(columns).is_ok_and(|c| (1..=KEYPAD_KEY_COUNT).contains(&c)));
     if keypad.columns != columns {
         return None;
     }

@@ -48,10 +48,13 @@ import calendar
 import math
 import re
 import unicodedata
+from collections.abc import Iterable
 from datetime import date
 from decimal import ROUND_CEILING, ROUND_FLOOR, ROUND_HALF_UP, Decimal, localcontext
 from fractions import Fraction
-from typing import Any, Iterable, Optional, Union
+from typing import Any
+
+from picsou_sidecar import today_in_france
 
 INVALID_SYNTHESIS = "INVALID_SYNTHESIS"
 INVALID_TRANSACTIONS = "INVALID_TRANSACTIONS"
@@ -91,9 +94,7 @@ _LEP_LABEL_RE = re.compile(r"\bLEP\b|\bEPARGNE POPULAIRE\b")
 _JEUNE_LABEL_RE = re.compile(r"\bJEUNES?\b")
 # Kinds with PFM transactions, keyed by `contractPfmId`. PER and loan contracts
 # carry a null `contractPfmId` and are keyed by `contract:<contractId.id>`.
-PFM_KINDS = frozenset(
-    {"CURRENT_ACCOUNT", "SAVINGS", "LIVRET_A", "LIVRET_JEUNE", "LDDS", "PEL", "LEP"}
-)
+PFM_KINDS = frozenset({"CURRENT_ACCOUNT", "SAVINGS", "LIVRET_A", "LIVRET_JEUNE", "LDDS", "PEL", "LEP"})
 # Contracts read from the insurer's app rather than the bank's PFM feed: a PER and an
 # assurance vie (observed live 2026-11-06, Millevie Essentielle). Both are family `4`,
 # sub `05`, with a null `contractPfmId`; the product code inside `contractId.id`
@@ -120,7 +121,7 @@ CONTRACT_ID_PREFIX = "contract:"
 _ISO_DATE_RE = re.compile(r"^(\d{4}-\d{2}-\d{2})(?:T\d{2}:\d{2}:\d{2}(?:\.\d+)?)?$")
 
 Page = dict
-Pages = Union[Page, Iterable[Page]]
+Pages = Page | Iterable[Page]
 
 
 class ParseError(Exception):
@@ -173,7 +174,7 @@ def _iso_date(value: Any, code: str, where: str) -> date:
         raise ParseError(code, f"{where}: expected a valid date") from None
 
 
-def _money(value: Any, where: str, *, required: bool) -> Optional[dict]:
+def _money(value: Any, where: str, *, required: bool) -> dict | None:
     """`{value, currencyCode}` -> `{value: Decimal, currency}`; null if allowed."""
     if value is None:
         if required:
@@ -208,7 +209,7 @@ def _card_nature(card: dict, where: str) -> str:
     return "IMMEDIATE_DEBIT"
 
 
-def _contract_kind(identity: dict, where: str, skipped_families: frozenset = frozenset()) -> Optional[str]:
+def _contract_kind(identity: dict, where: str, skipped_families: frozenset = frozenset()) -> str | None:
     """The supported kind, or None for a contract this slice does not import.
 
     `skipped_families` are `(family, sub)` pairs the caller's site has no detail app
@@ -231,11 +232,7 @@ def _contract_kind(identity: dict, where: str, skipped_families: frozenset = fro
         return _KINDS_BY_FAMILY.get((code, sub_code))
     # No sub family: only the Livret A label is recognised (older payloads).
     label = identity.get("productLabel")
-    if (
-        code == FAMILY_SAVINGS_AVAILABLE
-        and isinstance(label, str)
-        and label.strip().upper() == LIVRET_A_LABEL
-    ):
+    if code == FAMILY_SAVINGS_AVAILABLE and isinstance(label, str) and label.strip().upper() == LIVRET_A_LABEL:
         return "LIVRET_A"
     return None
 
@@ -254,7 +251,7 @@ def _folded(label: str) -> str:
     return "".join(char for char in decomposed if not unicodedata.combining(char)).upper()
 
 
-def _regulated_savings_kind(label: Any) -> Optional[str]:
+def _regulated_savings_kind(label: Any) -> str | None:
     """The kind of a `3/01` contract from its `productLabel`.
 
     The code covers several regulated books (Livret A and Livret Jeune observed live
@@ -279,7 +276,7 @@ def _contract_id(identification: dict, where: str) -> str:
     return CONTRACT_ID_PREFIX + stripped
 
 
-def _external_id(kind: Optional[str], identification: dict, where: str) -> str:
+def _external_id(kind: str | None, identification: dict, where: str) -> str:
     pfm = identification.get("contractPfmId")
     if kind in PFM_KINDS:
         return _pfm_id(pfm, INVALID_SYNTHESIS, f"{where}.contractPfmId")
@@ -306,13 +303,15 @@ def _code(value: Any) -> str:
     return value if isinstance(value, str) and _CODE_RE.match(value) else "?"
 
 
-def _check_balance_sign(kind: str, balance: Optional[dict], where: str) -> None:
+def _check_balance_sign(kind: str, balance: dict | None, where: str) -> None:
     # A loan is outstanding capital, negative on the bank side; a PER, an assurance vie, a PEL,
     # a LEP, a Compte sur Livret, a term deposit and cooperative shares are assets. The other sign means the field changed meaning.
     if balance is None:  # `_money(required=True)` has already refused it
         raise ParseError(INVALID_SYNTHESIS, f"{where}.balance: missing")
     value = balance["value"]
-    if (kind == "LOAN" and value > 0) or (kind in INSURER_KINDS | {"SAVINGS", "PEL", "LEP", "TERM_DEPOSIT", "COOPERATIVE_SHARES"} and value < 0):
+    if (kind == "LOAN" and value > 0) or (
+        kind in INSURER_KINDS | {"SAVINGS", "PEL", "LEP", "TERM_DEPOSIT", "COOPERATIVE_SHARES"} and value < 0
+    ):
         raise ParseError(INVALID_SYNTHESIS, f"{where}.balance.value: unexpected sign for this kind")
 
 
@@ -337,11 +336,7 @@ def _contract_account(
         identification = _object(item.get("identification"), INVALID_SYNTHESIS, f"{where}.identification")
     if kind == "PER":
         kind = _insurer_kind(identification)  # family 4/05 holds both products
-    if (
-        kind == "CURRENT_ACCOUNT"
-        and "contractPfmId" in identification
-        and identification["contractPfmId"] is None
-    ):
+    if kind == "CURRENT_ACCOUNT" and "contractPfmId" in identification and identification["contractPfmId"] is None:
         # Observed live (#859): a family-1 contract carrying an explicit null `contractPfmId`
         # has no PFM feed; list it as unsupported instead of failing every other account.
         # An absent key or a malformed non-null id still raises INVALID_SYNTHESIS.
@@ -376,11 +371,7 @@ def _contract_account(
         # contract that has one is rejected for another reason.
         "hasPfmId": identification.get("contractPfmId") is not None,
         "familyCode": _code(identity["productFamilyPFM"]["code"]),
-        "subFamilyCode": (
-            (_code(sub.get("code")) if isinstance(sub, dict) else "?")
-            if sub is not None
-            else None
-        ),
+        "subFamilyCode": ((_code(sub.get("code")) if isinstance(sub, dict) else "?") if sub is not None else None),
         # The bank's catalogue name ("LIVRET A"), never `contractLabel` (the
         # account's own name). For the sidecar's diagnostic log only: the
         # fetcher never returns it.
@@ -399,9 +390,7 @@ def _supported_contract(kind: str, identification: dict, identity: dict, where: 
     balance = _money(identity.get("balance"), f"{where}.balance", required=True)
     _check_balance_sign(kind, balance, where)
     filling = identity.get("fillingRatio")
-    filling_ratio = (
-        None if filling is None else _decimal(filling, INVALID_SYNTHESIS, f"{where}.fillingRatio")
-    )
+    filling_ratio = None if filling is None else _decimal(filling, INVALID_SYNTHESIS, f"{where}.fillingRatio")
     name = identity.get("contractLabel")
     account = {
         "externalId": external_id,
@@ -411,9 +400,7 @@ def _supported_contract(kind: str, identification: dict, identity: dict, where: 
         "authorizedOverdraft": _money(
             identity.get("authorizedOverdraft"), f"{where}.authorizedOverdraft", required=False
         ),
-        "ceiling": _money(
-            identity.get("authorizedCeilingAmount"), f"{where}.authorizedCeilingAmount", required=False
-        ),
+        "ceiling": _money(identity.get("authorizedCeilingAmount"), f"{where}.authorizedCeilingAmount", required=False),
         "remainingDepositCapacity": _money(
             identity.get("remainingDepositCapacity"), f"{where}.remainingDepositCapacity", required=False
         ),
@@ -439,7 +426,7 @@ def _family_pair(identity: dict) -> tuple:
     return identity["productFamilyPFM"]["code"], identity["subProductFamilyPFM"]["code"]
 
 
-def _card_account(card: Any, parent: dict, where: str) -> Optional[dict]:
+def _card_account(card: Any, parent: dict, where: str) -> dict | None:
     """The imported card, or None when its status says it is not active."""
     card = _object(card, INVALID_SYNTHESIS, where)
     status = _object(card.get("cardStatusType"), INVALID_SYNTHESIS, f"{where}.cardStatusType")
@@ -554,7 +541,7 @@ def _rows(pages: Pages) -> Iterable[tuple]:
             yield p, r, row
 
 
-def _type_code(row: dict) -> Optional[str]:
+def _type_code(row: dict) -> str | None:
     """`parsedData.transactionTypeCode` as a string, or None when absent (never an error)."""
     parsed = row.get("parsedData")
     if not isinstance(parsed, dict):
@@ -585,7 +572,7 @@ def _transaction(row: Any, where: str) -> dict:
     }
 
 
-def parse_transactions(pages: Pages, *, account_external_id: Optional[str] = None) -> list:
+def parse_transactions(pages: Pages, *, account_external_id: str | None = None) -> list:
     """Map the rows of one account's pages, in order, deduplicated by id.
 
     A repeated id with identical content (a re-fetched page) is dropped; a
@@ -626,26 +613,22 @@ def extract_iban(pages: Pages) -> tuple:
     return None, False
 
 
-def _today(today: Optional[date]) -> date:
+def _today(today: date | None) -> date:
     if today is None:
-        return date.today()
+        return today_in_france()
     if not isinstance(today, date):
         raise TypeError("today must be a date")
     return today
 
 
-def next_due_date(pages: Pages, *, today: Optional[date] = None) -> Optional[date]:
+def next_due_date(pages: Pages, *, today: date | None = None) -> date | None:
     """Smallest `dueDate` strictly after `today` among the card operations, or None."""
     today = _today(today)
-    upcoming = [
-        due
-        for due in (date.fromisoformat(row["dueDate"]) for row in parse_transactions(pages))
-        if due > today
-    ]
+    upcoming = [due for due in (date.fromisoformat(row["dueDate"]) for row in parse_transactions(pages)) if due > today]
     return min(upcoming) if upcoming else None
 
 
-def card_outstanding(pages: Pages, *, today: Optional[date] = None) -> Decimal:
+def card_outstanding(pages: Pages, *, today: date | None = None) -> Decimal:
     """Sum of the card operations whose `dueDate` is strictly after `today`.
 
     Known gap: on the due day itself the card reads 0 even if the debit is not
@@ -743,7 +726,7 @@ def _annuity(borrowed: Decimal, rate: Decimal, months: int) -> Decimal:
     return (Decimal(cents) * _CENT).quantize(_CENT)
 
 
-def _insurance(borrowed: Decimal, rate: Decimal, months: int, installment: Decimal) -> Optional[Decimal]:
+def _insurance(borrowed: Decimal, rate: Decimal, months: int, installment: Decimal) -> Decimal | None:
     """Monthly borrower insurance, derived rather than read, or None below the annuity.
 
     The bank's installment exceeds the annuity at the nominal rate because of the
@@ -785,9 +768,7 @@ def parse_loan_detail(payload: Any) -> dict:
     rate = percent / 100
     if not 0 <= rate <= 1:
         raise ParseError(INVALID_LOAN_DETAIL, "loan.folder.tNC: expected a rate between 0 and 100 %")
-    installment = _positive_amount(
-        folder.get("nextMonthlyPaymentAmount"), "loan.folder.nextMonthlyPaymentAmount"
-    )
+    installment = _positive_amount(folder.get("nextMonthlyPaymentAmount"), "loan.folder.nextMonthlyPaymentAmount")
 
     return {
         "borrowedAmount": borrowed,
@@ -841,7 +822,9 @@ def parse_home_loan_detail(payload: Any) -> dict:
     percent = _decimal(money.get("nextDuedateRate"), INVALID_LOAN_DETAIL, "loan.financialInformation.nextDuedateRate")
     rate = percent / 100
     if not 0 <= rate <= 1:
-        raise ParseError(INVALID_LOAN_DETAIL, "loan.financialInformation.nextDuedateRate: expected a rate between 0 and 100 %")
+        raise ParseError(
+            INVALID_LOAN_DETAIL, "loan.financialInformation.nextDuedateRate: expected a rate between 0 and 100 %"
+        )
     installment = _eur_amount(money.get("nextDuedateAmount"), "loan.financialInformation.nextDuedateAmount")
     last_due = _iso_date(money.get("lastDuedate"), INVALID_LOAN_DETAIL, "loan.financialInformation.lastDuedate")
     signature = _iso_date(
@@ -855,9 +838,7 @@ def parse_home_loan_detail(payload: Any) -> dict:
             INVALID_LOAN_DETAIL, "loan.financialInformation.duration: first due date out of range"
         ) from None
     if first_due < signature:
-        raise ParseError(
-            INVALID_LOAN_DETAIL, "loan.financialInformation: first due date before the subscription date"
-        )
+        raise ParseError(INVALID_LOAN_DETAIL, "loan.financialInformation: first due date before the subscription date")
 
     return {
         "borrowedAmount": borrowed,
@@ -876,7 +857,7 @@ def parse_home_loan_detail(payload: Any) -> dict:
 
 
 def build_account(
-    account: dict, pages: Pages, *, today: Optional[date] = None, provisional_kinds: frozenset = PROVISIONAL_KINDS
+    account: dict, pages: Pages, *, today: date | None = None, provisional_kinds: frozenset = PROVISIONAL_KINDS
 ) -> list:
     """Attach what `pages` says to one account and return its transactions.
 
@@ -903,7 +884,7 @@ def build_account(
     return transactions
 
 
-def build_import(synthesis: Any, transactions_by_account: dict, *, today: Optional[date] = None) -> dict:
+def build_import(synthesis: Any, transactions_by_account: dict, *, today: date | None = None) -> dict:
     """Accounts (with IBAN and card outstanding) plus their transactions.
 
     `transactions_by_account` maps an account's external id to its pages. Every

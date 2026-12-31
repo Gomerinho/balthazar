@@ -81,7 +81,7 @@ function inflationErosion(annualPercent: number, years: number): number {
 }
 
 // ponytail: fixed historical-style vectors, a per-region shock needs the diversification payload.
-export const PRESETS: readonly Preset[] = [
+export const PRESETS: readonly [Preset, ...Preset[]] = [
   { id: 'equity20', scenario: { shocks: { EQUITY: -20 }, incomeLossMonths: 0 } },
   { id: 'equity35', scenario: { shocks: { EQUITY: -35 }, incomeLossMonths: 0 } },
   { id: 'equity50', scenario: { shocks: { EQUITY: -50 }, incomeLossMonths: 0 } },
@@ -130,7 +130,9 @@ function classOfAccountType(type: AccountType): ShockClass | null {
     case 'CROWDFUNDING':
     case 'OTHER':
       return 'ALTERNATIVE'
-    default:
+    case 'LOAN':
+    case 'PEER_LOAN':
+    case 'CREDIT_CARD':
       return null
   }
 }
@@ -250,7 +252,7 @@ function monthsToReach(
 
 /** `today` is a `yyyy-MM-dd` string, passed in so no figure depends on the clock. */
 function addMonths(today: string, months: number): string {
-  const [year, month] = today.split('-').map(Number)
+  const [year = NaN, month = NaN] = today.split('-').map(Number)
   const index = year * 12 + (month - 1) + months
   return `${Math.floor(index / 12)}-${String((index % 12) + 1).padStart(2, '0')}`
 }

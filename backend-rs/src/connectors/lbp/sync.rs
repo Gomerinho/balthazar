@@ -197,12 +197,11 @@ fn to_status(state: &AppState, session: &LbpSession) -> SessionStatusResponse {
 /// An unreadable remembered identifier simply behaves as absent.
 fn saved_identifier(state: &AppState, session: &LbpSession) -> Option<String> {
     let encrypted = session.encrypted_identifier.as_deref()?;
-    match state.crypto.decrypt(encrypted) {
-        Ok(identifier) => Some(identifier),
-        Err(_) => {
-            tracing::warn!("Stored La Banque Postale identifier is unreadable");
-            None
-        }
+    if let Ok(identifier) = state.crypto.decrypt(encrypted) {
+        Some(identifier)
+    } else {
+        tracing::warn!("Stored La Banque Postale identifier is unreadable");
+        None
     }
 }
 
@@ -289,7 +288,10 @@ fn declared(code: SidecarErrorCode, fallback: &str) -> SyncError {
 /// The statuses only the login contract defines (408, 409, 422, 429) are resolved here,
 /// everything else goes through the shared client. One request, never retried: a replayed login
 /// step would spend a bank attempt. No body is ever logged or put in a message.
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "each step of the sign-in has its own wording, timeout and error codes"
+)]
 async fn auth_post<T: DeserializeOwned>(
     state: &AppState,
     path: &str,
@@ -319,7 +321,7 @@ async fn auth_post<T: DeserializeOwned>(
     }
     client
         .decode(message, &response)?
-        .ok_or_else(|| client.coded(SidecarErrorCode::UpstreamUnavailable, message))
+        .ok_or_else(|| SyncError::new(SidecarErrorCode::UpstreamUnavailable, message))
 }
 
 async fn fetch_accounts(state: &AppState, job: &SyncJob) -> JobResult<AccountsSnapshot> {
@@ -660,7 +662,7 @@ async fn submit(state: &AppState, job: SyncJob) -> AppResult<()> {
         .connectors
         .jobs
         .submit(BANK.as_str(), Pool::SINGLE_WORKER, async move {
-            execute(&task_state, task_job).await
+            execute(&task_state, task_job).await;
         });
     if submitted.is_err() {
         mark_failed(state, &job, SidecarErrorCode::InternalError).await;
@@ -912,12 +914,11 @@ fn prepare_transactions(raw: Vec<TransactionData>) -> Result<Vec<PreparedTransac
             amount,
             label: limit(tx.label.as_deref(), 255, "La Banque Postale transaction"),
         };
-        match index_of.get(&line.external_id) {
-            Some(&index) => prepared[index] = line,
-            None => {
-                index_of.insert(line.external_id.clone(), prepared.len());
-                prepared.push(line);
-            }
+        if let Some(&index) = index_of.get(&line.external_id) {
+            prepared[index] = line;
+        } else {
+            index_of.insert(line.external_id.clone(), prepared.len());
+            prepared.push(line);
         }
     }
     Ok(prepared)
@@ -1120,20 +1121,17 @@ async fn upsert_transactions(
         }
     }
     for line in lines {
-        match stored.get(&line.external_id) {
-            Some(row) => {
-                let mut row = row.clone();
-                row.date = line.date;
-                row.description = line.label.clone();
-                row.amount = line.amount;
-                transactions::update_synced(&mut *conn, &row, row.category_id).await?;
-            }
-            None => {
-                let mut row =
-                    NewTransaction::new(account.id, line.date, line.label.clone(), line.amount);
-                row.external_id = Some(line.external_id.clone());
-                transactions::insert(&mut *conn, &row, state.clock.now()).await?;
-            }
+        if let Some(row) = stored.get(&line.external_id) {
+            let mut row = row.clone();
+            row.date = line.date;
+            row.description = line.label.clone();
+            row.amount = line.amount;
+            transactions::update_synced(&mut *conn, &row, row.category_id).await?;
+        } else {
+            let mut row =
+                NewTransaction::new(account.id, line.date, line.label.clone(), line.amount);
+            row.external_id = Some(line.external_id.clone());
+            transactions::insert(&mut *conn, &row, state.clock.now()).await?;
         }
     }
     Ok(())

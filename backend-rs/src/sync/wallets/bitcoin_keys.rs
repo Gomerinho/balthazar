@@ -51,7 +51,9 @@ fn extract_xpub_from_descriptor(descriptor: &str) -> Result<String, String> {
         .filter_map(|prefix| descriptor.find(prefix))
         .min()
         .ok_or("No extended public key found in descriptor")?;
-    let key: String = descriptor[start..]
+    let key: String = descriptor
+        .get(start..)
+        .unwrap_or_default()
         .chars()
         .take_while(|c| c.is_ascii() && BASE58_CHARS.contains(&(*c as u8)))
         .collect();
@@ -155,10 +157,15 @@ fn base58_decode(input: &str) -> Result<Vec<u8>, String> {
     let mut magnitude: Vec<u8> = Vec::new();
     for c in input.chars() {
         let digit = (c.is_ascii())
-            .then(|| BASE58_CHARS.iter().position(|b| *b == c as u8))
+            .then(|| {
+                (0u32..)
+                    .zip(BASE58_CHARS)
+                    .find(|(_, b)| **b == c as u8)
+                    .map(|(i, _)| i)
+            })
             .flatten()
             .ok_or_else(|| format!("Invalid Base58 character: {c}"))?;
-        let mut carry = digit as u32;
+        let mut carry = digit;
         for byte in magnitude.iter_mut().rev() {
             let value = u32::from(*byte) * 58 + carry;
             *byte = (value & 0xff) as u8;
@@ -184,7 +191,7 @@ fn base58_encode(input: &[u8]) -> String {
     let mut digits: Vec<u8> = Vec::new();
     for byte in input {
         let mut carry = u32::from(*byte);
-        for digit in digits.iter_mut() {
+        for digit in &mut digits {
             let value = u32::from(*digit) * 256 + carry;
             *digit = (value % 58) as u8;
             carry = value / 58;
@@ -230,17 +237,18 @@ fn convert_bits(data: &[u8], from_bits: u32, to_bits: u32) -> Vec<u8> {
     let mut acc: u32 = 0;
     let mut bits: u32 = 0;
     let maxv = (1u32 << to_bits) - 1;
+    let group = |acc: u32| u8::try_from(acc & maxv).expect("a group is 5 or 8 bits");
     let mut out = Vec::new();
     for b in data {
         acc = (acc << from_bits) | u32::from(*b);
         bits += from_bits;
         while bits >= to_bits {
             bits -= to_bits;
-            out.push(((acc >> bits) & maxv) as u8);
+            out.push(group(acc >> bits));
         }
     }
     if bits > 0 {
-        out.push(((acc << (to_bits - bits)) & maxv) as u8);
+        out.push(group(acc << (to_bits - bits)));
     }
     out
 }

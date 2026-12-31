@@ -75,19 +75,13 @@ fn java_lines(source: &str) -> impl Iterator<Item = &str> {
         if rest.is_empty() {
             return None;
         }
-        match rest.find(['\n', '\r']) {
-            Some(at) => {
-                let line = &rest[..at];
-                let skip = if rest[at..].starts_with("\r\n") { 2 } else { 1 };
-                rest = &rest[at + skip..];
-                Some(line)
-            }
-            None => {
-                let line = rest;
-                rest = "";
-                Some(line)
-            }
-        }
+        let Some((line, after)) = rest.split_once(['\n', '\r']) else {
+            return Some(std::mem::take(&mut rest));
+        };
+        // `\r\n` is one end of line: the `\n` is not an empty line of its own.
+        let crlf = rest.as_bytes().get(line.len()) == Some(&b'\r');
+        rest = after.strip_prefix('\n').filter(|_| crlf).unwrap_or(after);
+        Some(line)
     })
 }
 
@@ -427,11 +421,10 @@ fn parse_transaction(
     let amount = amount(amount_text)?;
     let mut transfer = None;
     if let Some(label) = category.as_deref()
-        && label.starts_with('[')
-        && label.ends_with(']')
-        && label.len() >= 2
+        && let Some(target) = label
+            .strip_prefix('[')
+            .and_then(|rest| rest.strip_suffix(']'))
     {
-        let target = &label[1..label.len() - 1];
         if java_is_blank(target) {
             return Err(invalid());
         }
@@ -567,7 +560,7 @@ fn build_categories(
     negative: &JavaHashMap,
     positive: &JavaHashMap,
 ) -> Result<Vec<(String, SourceCategory)>, Fail> {
-    let mut paths = JavaHashSet::with_initial(explicit.keys.iter_java());
+    let mut paths = JavaHashSet::with_initial(&explicit.keys.iter_java());
     for key in negative.keys.iter_java() {
         paths.add(&key);
     }
@@ -785,11 +778,11 @@ fn depth(path: &str) -> usize {
 }
 
 fn parent_of(path: &str) -> Option<&str> {
-    path.rfind(':').map(|at| &path[..at])
+    path.rsplit_once(':').map(|(parent, _)| parent)
 }
 
 fn leaf(path: &str) -> &str {
-    path.rfind(':').map_or(path, |at| &path[at + 1..])
+    path.rsplit_once(':').map_or(path, |(_, leaf)| leaf)
 }
 
 fn identity(values: &[Option<&String>]) -> String {

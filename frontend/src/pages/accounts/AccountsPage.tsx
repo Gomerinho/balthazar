@@ -30,16 +30,16 @@ import { Tab, TabList } from '@astryxdesign/core/TabList'
 import { Text } from '@astryxdesign/core/Text'
 import type { DropdownMenuOption } from '@astryxdesign/core/DropdownMenu'
 import {
-  ArrowsDownUp,
-  Check,
-  DownloadSimple,
-  Eye,
-  EyeSlash,
-  HandCoins,
-  PiggyBank,
-  PlugsConnected,
-  Plus,
-  Wallet,
+  ArrowsDownUpIcon,
+  CheckIcon,
+  DownloadSimpleIcon,
+  EyeIcon,
+  EyeSlashIcon,
+  HandCoinsIcon,
+  PiggyBankIcon,
+  PlugsConnectedIcon,
+  PlusIcon,
+  WalletIcon,
 } from '@phosphor-icons/react'
 import { useMoney } from '@/hooks/use-money'
 import { historyMonths } from '@/lib/periods'
@@ -94,7 +94,7 @@ export function AccountsPage() {
     refetch: refetchAccounts,
   } = useAccounts()
   const { data: savingsSuggestions } = useSavingsSuggestions()
-  const hasSavingsSuggestions = Array.isArray(savingsSuggestions) && savingsSuggestions.length > 0
+  const firstSuggestion = savingsSuggestions?.[0]
 
   const [showCreateModal, setShowCreateModal] = useState(false)
   const [createModalMounted, setCreateModalMounted] = useState(false)
@@ -168,7 +168,8 @@ export function AccountsPage() {
   const [fullHistory, setFullHistory] = useState(false)
   const {
     data: historyData,
-    isLoading: isHistoryLoading,
+    isLoadingError: isHistoryError,
+    refetch: refetchHistory,
     isPlaceholderData: isHistoryPartial,
   } = useHistory(allAccountIds, historyMonths(fullHistory ? 'ALL' : '1Y'), true)
 
@@ -243,16 +244,11 @@ export function AccountsPage() {
 
   // PnL from the latest history point for filtered non-pocket accounts
   const { pnl, pnlPct, totalInvested } = useMemo(() => {
-    if (
-      !historyData ||
-      !Array.isArray(historyData) ||
-      historyData.length === 0 ||
-      filteredNonPockets.length === 0
-    ) {
+    if (!historyData || filteredNonPockets.length === 0) {
       return { pnl: null, pnlPct: null, totalInvested: null }
     }
-    const latest = historyData[historyData.length - 1]
-    if (!latest || !latest.accounts) return { pnl: null, pnlPct: null, totalInvested: null }
+    const latest = historyData.at(-1)
+    if (!latest?.accounts) return { pnl: null, pnlPct: null, totalInvested: null }
 
     let inv = 0
     let pnlSum = 0
@@ -288,15 +284,15 @@ export function AccountsPage() {
   const summaryHistory = useMemo<NetWorthPoint[] | null>(() => {
     // While "All" loads, the twelve months at hand would read as the whole history.
     if (isHistoryPartial) return null
-    if (!historyData) return isHistoryLoading ? null : []
+    if (!historyData) return null
     const ids = filteredNonPockets.map((a) => a.id)
-    return historyData
-      .filter((point) => point.accounts)
-      .map((point) => {
-        const total = ids.reduce((sum, id) => sum + (point.accounts![id]?.total ?? 0), 0)
-        return { ...point, total: isDebtFilter ? -total : total }
-      })
-  }, [historyData, isHistoryLoading, isHistoryPartial, filteredNonPockets, isDebtFilter])
+    return historyData.flatMap((point) => {
+      const { accounts: byId } = point
+      if (!byId) return []
+      const total = ids.reduce((sum, id) => sum + (byId[id]?.total ?? 0), 0)
+      return [{ ...point, total: isDebtFilter ? -total : total }]
+    })
+  }, [historyData, isHistoryPartial, filteredNonPockets, isDebtFilter])
   const isReceivables = filter === 'RECEIVABLES'
   const summaryLabel =
     filter === 'ALL'
@@ -318,7 +314,7 @@ export function AccountsPage() {
       return {
         facts: peerLoansOverview.data ? receivableFacts(peerLoansOverview.data, t, money) : [],
       }
-    const hasGain = hasPnl && pnl !== null && totalInvested !== null && totalInvested > 0
+    const hasGain = hasPnl && pnl !== null && totalInvested > 0
     return { facts: hasGain ? [gainFact({ amount: pnl, percent: pnlPct }, t, money)] : [] }
   }, [
     filter,
@@ -364,7 +360,7 @@ export function AccountsPage() {
       ? [
           {
             label: t('accounts.reorder'),
-            icon: <Icon icon={ArrowsDownUp} />,
+            icon: <Icon icon={ArrowsDownUpIcon} />,
             onClick: () => setReorderMode(true),
           },
         ]
@@ -373,7 +369,7 @@ export function AccountsPage() {
       ? [
           {
             label: t('scpi.add.action'),
-            icon: <Icon icon={Plus} />,
+            icon: <Icon icon={PlusIcon} />,
             onClick: () => setShowScpiModal(true),
           },
         ]
@@ -382,18 +378,18 @@ export function AccountsPage() {
       ? [
           {
             label: t(showClosed ? 'accounts.hideClosedLoans' : 'accounts.showClosedLoans'),
-            icon: <Icon icon={showClosed ? EyeSlash : Eye} />,
+            icon: <Icon icon={showClosed ? EyeSlashIcon : EyeIcon} />,
             onClick: () => setShowClosed((value) => !value),
           },
         ]
       : []),
     // The connections are part of Accounts: they feed it, and a stale row sends the member there.
-    { label: t('sync.connections'), icon: <Icon icon={PlugsConnected} />, href: '/sync' },
+    { label: t('sync.connections'), icon: <Icon icon={PlugsConnectedIcon} />, href: '/sync' },
     ...(hasAnyAccounts
       ? [
           {
             label: t('accounts.export.button'),
-            icon: <Icon icon={DownloadSimple} />,
+            icon: <Icon icon={DownloadSimpleIcon} />,
             onClick: () => setShowExportModal(true),
           },
         ]
@@ -409,7 +405,7 @@ export function AccountsPage() {
             <Button
               label={t('accounts.doneReordering')}
               variant="primary"
-              icon={<Icon icon={Check} />}
+              icon={<Icon icon={CheckIcon} />}
               onClick={() => setReorderMode(false)}
             />
           ) : (
@@ -418,7 +414,7 @@ export function AccountsPage() {
               <Button
                 label={addLabel}
                 variant="primary"
-                icon={<Icon icon={Plus} />}
+                icon={<Icon icon={PlusIcon} />}
                 onClick={() =>
                   filter === 'RECEIVABLES' ? handleOpenCreate('PEER_LOAN') : handleOpenCreate()
                 }
@@ -435,24 +431,24 @@ export function AccountsPage() {
         }
       />
 
-      {hasSavingsSuggestions && (
+      {savingsSuggestions && firstSuggestion && (
         <Card padding={4}>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
             <span
               aria-hidden
               className="flex size-9 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground"
             >
-              <PiggyBank className="size-5" />
+              <PiggyBankIcon className="size-5" />
             </span>
             <Text weight="medium">
-              {t('savings.suggestionsBanner', { count: savingsSuggestions!.length })}
+              {t('savings.suggestionsBanner', { count: savingsSuggestions.length })}
             </Text>
             <span className="ms-auto">
               <Button
                 label={t('savings.configureSavings')}
                 variant="secondary"
                 size="sm"
-                onClick={() => navigate(`/accounts/${savingsSuggestions![0].accountId}?tab=config`)}
+                onClick={() => navigate(`/accounts/${firstSuggestion.accountId}?tab=config`)}
               />
             </span>
           </div>
@@ -496,6 +492,7 @@ export function AccountsPage() {
             label={summaryLabel}
             value={isDebtFilter ? -totalBalance : totalBalance}
             history={summaryHistory}
+            onRetryHistory={isHistoryError ? () => void refetchHistory() : undefined}
             changeIsGain={filter === 'REAL_ESTATE'}
             gainAccounts={gainAccounts}
             leadsWithGain={filter !== 'ALL'}
@@ -512,8 +509,8 @@ export function AccountsPage() {
         ) : isLoading ? (
           <Card padding={5}>
             <div className="space-y-4" aria-hidden>
-              {Array.from({ length: 4 }).map((_, i) => (
-                <Skeleton key={i} height={40} />
+              {['first', 'second', 'third', 'fourth'].map((line) => (
+                <Skeleton key={line} height={40} />
               ))}
             </div>
           </Card>
@@ -522,7 +519,7 @@ export function AccountsPage() {
             {onlyClosedLoans ? (
               <EmptyState
                 className="py-8"
-                icon={<HandCoins className="size-10" />}
+                icon={<HandCoinsIcon className="size-10" />}
                 title={t('accounts.allLoansClosed')}
                 action={{
                   label: t('accounts.showClosedLoans'),
@@ -532,7 +529,7 @@ export function AccountsPage() {
             ) : (
               <EmptyState
                 className="py-8"
-                icon={<Wallet className="size-10" />}
+                icon={<WalletIcon className="size-10" />}
                 title={t('accounts.noAccounts')}
               />
             )}
@@ -562,7 +559,7 @@ export function AccountsPage() {
             {filter === 'ALL' && !reorderActive && collapsedCount > 0 && (
               <Card padding={4}>
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-                  <EyeSlash className="size-4 text-muted-foreground" aria-hidden />
+                  <EyeSlashIcon className="size-4 text-muted-foreground" aria-hidden />
                   <Text weight="medium">
                     {t('accounts.collapsedRecap', { count: collapsedCount })}
                   </Text>

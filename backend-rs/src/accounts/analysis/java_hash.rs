@@ -18,11 +18,11 @@ fn capacity(n: usize) -> usize {
 
 /// Entries given in insertion order, returned in the order a HashMap holding them iterates.
 pub fn hash_order<T>(entries: Vec<(String, T)>) -> Vec<(String, T)> {
-    let mask = capacity(entries.len()) as u32 - 1;
+    let mask = u32::try_from(capacity(entries.len()) - 1).unwrap_or(u32::MAX);
     let mut keyed: Vec<(u32, (String, T))> = entries
         .into_iter()
         .map(|e| {
-            let h = string_hash(&e.0) as u32;
+            let h = string_hash(&e.0).cast_unsigned();
             ((h ^ (h >> 16)) & mask, e)
         })
         .collect();

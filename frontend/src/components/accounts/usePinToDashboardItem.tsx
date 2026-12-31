@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { Icon } from '@astryxdesign/core/Icon'
 import type { DropdownMenuItemData } from '@astryxdesign/core/DropdownMenu'
-import { PushPin, PushPinSlash } from '@phosphor-icons/react'
+import { PushPinIcon, PushPinSlashIcon } from '@phosphor-icons/react'
 import { useSetDashboardPinned } from '@/features/accounts/hooks'
 import { extractErrorMessage } from '@/lib/errors'
 import type { Account } from '@/types/api'
@@ -21,7 +21,7 @@ export function usePinToDashboardItem(
 
   return {
     label: t(pinned ? 'accounts.unpinFromDashboard' : 'accounts.pinToDashboard'),
-    icon: <Icon icon={pinned ? PushPinSlash : PushPin} />,
+    icon: <Icon icon={pinned ? PushPinSlashIcon : PushPinIcon} />,
     isDisabled: setPinned.isPending,
     onClick: () =>
       setPinned.mutate(

@@ -1,4 +1,4 @@
-import { Briefcase } from '@phosphor-icons/react'
+import { BriefcaseIcon } from '@phosphor-icons/react'
 import { SidecarSessionPanel } from '@/components/sync/SidecarSessionPanel'
 
 interface CmesPanelProps {
@@ -12,7 +12,7 @@ export function CmesPanel({ onConnected }: CmesPanelProps = {}) {
       provider="cmes"
       translationPrefix="sync.cmes"
       fieldIdPrefix="cmes"
-      loginIcon={Briefcase}
+      loginIcon={BriefcaseIcon}
       appPush
       otpRetryable
       onConnected={onConnected}

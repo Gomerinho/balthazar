@@ -70,7 +70,7 @@ const accountSchema = z.object({
   ]),
   provider: z.string().max(100).optional(),
   currency: z.string().min(1),
-  currentBalance: amount(z.number().finite().min(0)),
+  currentBalance: amount(z.number().min(0)),
   isManual: z.boolean(),
   // Carried from the stored account, with no field: accounts are drawn in neutral tones now, so a
   // colour picked here would change nothing on screen.
@@ -82,11 +82,11 @@ const accountSchema = z.object({
   institutionId: z.string().optional(),
   // Loan-only fields, all optional: the callers save a loan's terms only when it has a borrowed
   // amount, so a loan entered without them is a balance and nothing more.
-  borrowedAmount: amount(z.number().finite().min(0)),
-  interestRatePct: amount(z.number().finite().min(0).max(100)),
-  monthlyPayment: amount(z.number().finite().min(0)),
-  insuranceMonthly: amount(z.number().finite().min(0)),
-  fileFees: amount(z.number().finite().min(0)),
+  borrowedAmount: amount(z.number().min(0)),
+  interestRatePct: amount(z.number().min(0).max(100)),
+  monthlyPayment: amount(z.number().min(0)),
+  insuranceMonthly: amount(z.number().min(0)),
+  fileFees: amount(z.number().min(0)),
   startDate: z.string().optional(),
   endDate: z.string().optional(),
   // Ties a mortgage to the property it finances, which is what makes gross vs net
@@ -166,6 +166,8 @@ const EMPTY_DEFAULTS: AccountFormData = {
   endDate: '',
 }
 
+const NO_ACCOUNTS: Account[] = []
+
 export function AccountForm({
   open,
   onOpenChange,
@@ -176,7 +178,7 @@ export function AccountForm({
   title,
   loading,
   error,
-  accounts = [],
+  accounts,
 }: AccountFormProps) {
   return (
     <Dialog isOpen={open} onOpenChange={onOpenChange} width={640} padding={6} purpose="form">
@@ -192,7 +194,7 @@ export function AccountForm({
           canTakeOver={canTakeOver}
           loading={loading}
           error={error}
-          accounts={accounts}
+          accounts={accounts ?? NO_ACCOUNTS}
         />
       )}
     </Dialog>
@@ -468,7 +470,7 @@ function AccountFormBody({
             label={t('accounts.accountType')}
             options={typeOptions}
             value={field.value}
-            onChange={(value) => field.onChange(value as AccountType)}
+            onChange={(value) => field.onChange(value)}
             hasSearch
             searchPlaceholder={t('common.search')}
             presentation="adaptive"

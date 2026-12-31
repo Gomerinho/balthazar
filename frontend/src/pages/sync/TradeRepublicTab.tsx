@@ -4,7 +4,7 @@ import { Button } from '@astryxdesign/core/Button'
 import { Icon } from '@astryxdesign/core/Icon'
 import { Text } from '@astryxdesign/core/Text'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
-import { UploadSimple } from '@phosphor-icons/react'
+import { UploadSimpleIcon } from '@phosphor-icons/react'
 import {
   useClearTrSession,
   useImportTrCsv,
@@ -14,7 +14,7 @@ import {
 import { useAccounts } from '@/features/accounts/hooks'
 import { useConnectorError } from '@/features/sync/use-connector-error'
 import { extractTypedErrorCode } from '@/lib/connector-report'
-import { formatTrAuthError, trErrorMessage } from '@/lib/errors'
+import { formatTrAuthError, trErrorMessage, formatApiError } from '@/lib/errors'
 import { ConnectorErrorCard } from '@/components/sync/ConnectorDiagnostic'
 import {
   ConnectorNote,
@@ -29,7 +29,13 @@ export function TradeRepublicTab() {
   const [confirmingDisconnect, setConfirmingDisconnect] = useState(false)
   const { error, errorCode, reportable, setError, setLocalError } = useConnectorError()
 
-  const { data: sessionStatus, isLoading: statusLoading } = useTrSessionStatus()
+  const {
+    data: sessionStatus,
+    isLoading: statusLoading,
+    isLoadingError,
+    error: statusError,
+    refetch,
+  } = useTrSessionStatus()
   const { data: accounts } = useAccounts()
   const syncMutation = useSyncTradeRepublic()
   const importCsvMutation = useImportTrCsv()
@@ -100,6 +106,11 @@ export function TradeRepublicTab() {
       </Text>
     )
   }
+  if (isLoadingError) {
+    return (
+      <ConnectorErrorCard message={formatApiError(statusError, t)} onRetry={() => void refetch()} />
+    )
+  }
 
   return (
     <div className="flex flex-col gap-6">
@@ -133,7 +144,7 @@ export function TradeRepublicTab() {
         >
           <Button
             label={t('sync.tr.importCsv')}
-            icon={<Icon icon={UploadSimple} />}
+            icon={<Icon icon={UploadSimpleIcon} />}
             variant="secondary"
             isLoading={importCsvMutation.isPending}
             onClick={() => fileInputRef.current?.click()}

@@ -23,19 +23,19 @@ fn spread_hash(value: &str) -> u32 {
     let h = value.encode_utf16().fold(0i32, |h, unit| {
         h.wrapping_mul(31).wrapping_add(i32::from(unit))
     });
-    let h = h as u32;
+    let h = h.cast_unsigned();
     h ^ (h >> 16)
 }
 
 impl JavaHashSet {
     /// new HashSet<>(collection) on JDK 21: HashMap.newHashMap(max(size, 12)), then addAll.
-    pub fn with_initial(keys: Vec<String>) -> Self {
+    pub fn with_initial(keys: &[String]) -> Self {
         let wanted = keys.len().max(12).div_ceil(3) * 4;
         let mut set = Self {
             keys: Vec::new(),
             capacity: wanted.next_power_of_two().max(1),
         };
-        for key in &keys {
+        for key in keys {
             set.add(key);
         }
         set

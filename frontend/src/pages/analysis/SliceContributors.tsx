@@ -30,7 +30,7 @@ export function SliceContributors({
   const { t, i18n } = useTranslation()
   const money = useMoney()
   const byTicker = new Map(securities.map((s) => [s.ticker, s]))
-  const language = i18n?.resolvedLanguage ?? i18n?.language
+  const language = i18n.resolvedLanguage ?? i18n.language
 
   return (
     <div className="flex flex-col gap-2 rounded-lg bg-muted p-3">

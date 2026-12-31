@@ -56,15 +56,17 @@ async fn write_frame_with_fin<W: AsyncWrite + Unpin>(
     let mut frame = Vec::with_capacity(payload.len() + 14);
     frame.push(if fin { 0x80 | opcode } else { opcode });
     let mask_bit = if masked { 0x80 } else { 0 };
-    match payload.len() {
-        len @ 0..=125 => frame.push(mask_bit | len as u8),
-        len @ 126..=0xFFFF => {
-            frame.push(mask_bit | 126);
-            frame.extend_from_slice(&(len as u16).to_be_bytes());
+    // Up to 125 the byte is the length itself; 126 and 127 say how many bytes hold it.
+    let length = payload.len();
+    match (u8::try_from(length), u16::try_from(length)) {
+        (Ok(short @ ..=125), _) => frame.push(mask_bit | short),
+        (_, Ok(medium)) => {
+            frame.push(mask_bit | 0x7E);
+            frame.extend_from_slice(&medium.to_be_bytes());
         }
-        len => {
-            frame.push(mask_bit | 127);
-            frame.extend_from_slice(&(len as u64).to_be_bytes());
+        _ => {
+            frame.push(mask_bit | 0x7F);
+            frame.extend_from_slice(&(length as u64).to_be_bytes());
         }
     }
     if masked {

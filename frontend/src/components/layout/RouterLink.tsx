@@ -66,11 +66,14 @@ export function RouterLink({
         onFocus={onFocus}
         onTouchStart={onTouchStart}
         {...rest}
-      />
+      >
+        {rest.children}
+      </a>
     )
   }
   return (
     <Link
+      // oxlint-disable-next-line app/link-ref -- a ref object: the cleanup of the caller's ref runs in the effect above
       ref={anchor}
       to={href}
       state={buildBackState(location)}

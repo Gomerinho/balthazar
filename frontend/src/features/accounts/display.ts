@@ -16,9 +16,8 @@ export function orderAccountsForList<T>(
   const keyed = items.map((item) => ({ item, key: select(item) }))
   const positioned = keyed
     .filter(({ key }) => key.listPosition != null)
-    .sort(
-      (x, y) =>
-        (x.key.listPosition as number) - (y.key.listPosition as number) || x.key.id - y.key.id,
+    .toSorted(
+      (x, y) => (x.key.listPosition ?? 0) - (y.key.listPosition ?? 0) || x.key.id - y.key.id,
     )
   const natural = keyed.filter(({ key }) => key.listPosition == null)
   return [...positioned, ...natural].map(({ item }) => item)
@@ -40,6 +39,6 @@ export function splitCollapsed<T>(
 
 // Default selector when items already carry the ordering/collapse keys. The cast is safe:
 // it is only the default, and every direct caller passes items shaped like the key.
-function defaultSelect<T>(item: T): OrderKey & CollapseKey {
-  return item as unknown as OrderKey & CollapseKey
+function defaultSelect(item: unknown): OrderKey & CollapseKey {
+  return item as OrderKey & CollapseKey
 }

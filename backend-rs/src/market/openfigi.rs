@@ -14,6 +14,7 @@ use serde_json::{Value, json};
 use super::coingecko::CoinGecko;
 use super::prices::ISIN_LOOKUPS_IN_FLIGHT;
 use super::yahoo::{YahooFinance, safe, transport_message};
+use crate::http::body::{MAX_RESPONSE_BYTES, read_capped_json};
 use crate::ledger::instrument::TickerResult;
 
 const TIMEOUT: Duration = Duration::from_secs(5);
@@ -193,7 +194,7 @@ impl OpenFigi {
             Lookup::Failed(fallback) => self
                 .cache
                 .lock()
-                .unwrap_or_else(|e| e.into_inner())
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
                 .entry(normalized)
                 .or_insert(fallback)
                 .clone(),
@@ -216,11 +217,21 @@ impl OpenFigi {
     /// else quotes the ISIN, so the ISIN-as-ticker fallback is no verdict.
     async fn lookup(&self, normalized: &str) -> Lookup {
         if let Some(symbol) = TR_CRYPTO.captures(normalized).map(|c| c[1].to_owned()) {
-            if let Some(name) = self.coingecko.display_name(&symbol).await {
-                return Lookup::Answered(TickerResult {
-                    ticker: symbol,
-                    name: Some(name),
-                });
+            match self.coingecko.display_name(&symbol).await {
+                Ok(Some(name)) => {
+                    return Lookup::Answered(TickerResult {
+                        ticker: symbol,
+                        name: Some(name),
+                    });
+                }
+                Ok(None) => {}
+                Err(e) => {
+                    tracing::warn!("Could not read the crypto registry: {e}");
+                    return Lookup::Failed(TickerResult {
+                        ticker: normalized.to_owned(),
+                        name: None,
+                    });
+                }
             }
             tracing::warn!(
                 "TR-native crypto ISIN {normalized} has an unknown symbol, falling back to OpenFIGI"
@@ -256,7 +267,7 @@ impl OpenFigi {
     fn cached(&self, isin: &str) -> Option<TickerResult> {
         self.cache
             .lock()
-            .unwrap_or_else(|e| e.into_inner())
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .get(isin)
             .cloned()
     }
@@ -264,7 +275,7 @@ impl OpenFigi {
     fn remember(&self, isin: &str, result: &TickerResult) {
         self.cache
             .lock()
-            .unwrap_or_else(|e| e.into_inner())
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .insert(isin.to_owned(), result.clone());
     }
 
@@ -367,13 +378,12 @@ impl OpenFigi {
                 return Err(LookupFailed);
             }
         };
-        response.json().await.map_err(|e| {
-            tracing::warn!(
-                "OpenFIGI API answer unreadable for {what}: {}",
-                transport_message(&e)
-            );
-            LookupFailed
-        })
+        read_capped_json(response, MAX_RESPONSE_BYTES)
+            .await
+            .ok_or_else(|| {
+                tracing::warn!("OpenFIGI API answer unreadable for {what}");
+                LookupFailed
+            })
     }
 }
 

@@ -136,7 +136,7 @@ struct TierShare {
 type Month = i32;
 
 fn month_of(date: NaiveDate) -> Month {
-    date.year() * 12 + date.month0() as i32
+    date.year() * 12 + date.month0().cast_signed()
 }
 
 fn end_of_month(month: Month) -> NaiveDate {
@@ -358,8 +358,7 @@ fn scenario(
     // What each plan pays in over the horizon, in first-payment order, weighting its rate.
     let mut paid_in: Vec<(usize, Decimal)> = Vec::new();
     let mut points = vec![point(start, total(&pots), contributed)];
-    for i in 1..=years * 12 {
-        let month = start + i as Month;
+    for (i, month) in (1..=years * 12).zip(start + 1..) {
         grow(&mut pots, delta);
         for (n, plan) in funding.iter().enumerate() {
             if !plan.active_in(month) {
@@ -387,8 +386,7 @@ fn scenario(
 
 fn checked_divide(num: Decimal, den: Decimal, scale: u32) -> Decimal {
     num.checked_div(den)
-        .map(|q| set_scale(q, scale, HALF_UP))
-        .unwrap_or(Decimal::ZERO)
+        .map_or(Decimal::ZERO, |q| set_scale(q, scale, HALF_UP))
 }
 
 /// The blended rate the scenario works out to, weighted by capital in.
@@ -453,8 +451,7 @@ fn allocation(
         amount: Decimal::ZERO,
     }));
     let mut points = vec![allocation_point(start, &pots, targets)];
-    for i in 1..=years * 12 {
-        let month = start + i as Month;
+    for (i, month) in (1..=years * 12).zip(start + 1..) {
         grow(&mut pots, Decimal::ZERO);
         for (n, plan) in plans.iter().enumerate() {
             if plan.active_in(month) {
@@ -485,9 +482,7 @@ fn share_percent(amount: Decimal, total: Decimal) -> Decimal {
     if !t.is_finite() || t == 0.0 {
         return Decimal::ZERO;
     }
-    Decimal::from_f64_retain((a / t) * 100.0)
-        .map(|q| set_scale(q, 2, HALF_UP))
-        .unwrap_or(Decimal::ZERO)
+    Decimal::from_f64_retain((a / t) * 100.0).map_or(Decimal::ZERO, |q| set_scale(q, 2, HALF_UP))
 }
 
 fn allocation_point(month: Month, pots: &[Pot], targets: &[Option<Decimal>; 5]) -> AllocationPoint {
@@ -528,23 +523,23 @@ fn allocation_point(month: Month, pots: &[Pot], targets: &[Option<Decimal>; 5]) 
             let value_eur = if exact_ok {
                 scale2(clamp_projected(by_tier_raw[i]))
             } else {
-                let clamped = Decimal::from_f64_retain(by_tier_f64[i])
-                    .map(clamp_projected)
-                    .unwrap_or_else(|| {
+                let clamped = Decimal::from_f64_retain(by_tier_f64[i]).map_or_else(
+                    || {
                         if by_tier_f64[i].is_sign_negative() {
                             -MAX_PROJECTED_EUR
                         } else {
                             MAX_PROJECTED_EUR
                         }
-                    });
+                    },
+                    clamp_projected,
+                );
                 scale2(clamped)
             };
             let percent = match raw_total {
                 Some(total) => share_percent(by_tier_raw[i], total),
                 None if total_f64.is_finite() && total_f64 != 0.0 => {
                     Decimal::from_f64_retain((by_tier_f64[i] / total_f64) * 100.0)
-                        .map(|q| set_scale(q, 2, HALF_UP))
-                        .unwrap_or(Decimal::ZERO)
+                        .map_or(Decimal::ZERO, |q| set_scale(q, 2, HALF_UP))
                 }
                 None => Decimal::ZERO,
             };

@@ -199,11 +199,12 @@ async fn ignore(
     let mut tx = state.db.begin().await?;
     if let Some((position_id, _, _)) = linked(&mut tx, auth.member_id, provider, &code).await? {
         crate::db::query(&format!(
-            "UPDATE scpi_position SET {} = NULL, updated_at = ?2 WHERE id = ?1",
+            "UPDATE scpi_position SET {} = NULL, updated_at = ?2 WHERE id = ?1 AND member_id = ?3",
             provider.fund_code_column()
         ))
         .bind(position_id)
         .bind(state.clock.now())
+        .bind(auth.member_id)
         .execute(&mut tx)
         .await?;
     }

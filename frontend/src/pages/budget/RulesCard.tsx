@@ -9,11 +9,11 @@ import { List, ListItem } from '@astryxdesign/core/List'
 import { MoreMenu } from '@astryxdesign/core/MoreMenu'
 import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { Text } from '@astryxdesign/core/Text'
-import { PencilSimple, Plus, Trash } from '@phosphor-icons/react'
+import { PencilSimpleIcon, PlusIcon, TrashIcon } from '@phosphor-icons/react'
 import { ErrorState } from '@/components/shared/ErrorState'
 import { useBudgetSettings, useCreateRule, useDeleteRule, useRules } from '@/features/budget/hooks'
 import { extractErrorMessage } from '@/lib/errors'
-import { getLocale, localeFromLanguage } from '@/lib/utils'
+import { localeFromLanguage } from '@/lib/utils'
 import type { CategorizationRule } from '@/types/api'
 import { CardHeader } from '@/components/shared/CardHeader'
 import { readablePattern } from './manage-view'
@@ -27,7 +27,7 @@ import { RuleForm } from './RuleForm'
  */
 export function RulesCard() {
   const { t, i18n } = useTranslation()
-  const locale = localeFromLanguage(i18n?.resolvedLanguage ?? i18n?.language ?? getLocale())
+  const locale = localeFromLanguage(i18n.resolvedLanguage ?? i18n.language)
   const { hash } = useLocation()
   const { data: rules, isLoading, isError, refetch } = useRules()
   const createRule = useCreateRule()
@@ -91,7 +91,7 @@ export function RulesCard() {
           // Secondary: the settings page has no one action above the others.
           <Button
             label={t('budget.rule.add')}
-            icon={<Icon icon={Plus} />}
+            icon={<Icon icon={PlusIcon} />}
             variant="secondary"
             onClick={() => setForm({ open: true, editing: null })}
           />
@@ -125,13 +125,13 @@ export function RulesCard() {
                     items={[
                       {
                         label: t('common.edit'),
-                        icon: <Icon icon={PencilSimple} />,
+                        icon: <Icon icon={PencilSimpleIcon} />,
                         onClick: () => setForm({ open: true, editing: rule }),
                       },
                       { type: 'divider' as const },
                       {
                         label: t('common.delete'),
-                        icon: <Icon icon={Trash} />,
+                        icon: <Icon icon={TrashIcon} />,
                         variant: 'destructive' as const,
                         onClick: () => void remove(rule),
                       },

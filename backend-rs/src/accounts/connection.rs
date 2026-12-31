@@ -100,11 +100,11 @@ fn feeds(bank: SidecarBank, external_id: &str) -> bool {
         })
 }
 
-fn singleton(kind: ConnectionKind) -> Option<ConnectionRef> {
-    Some(ConnectionRef {
+fn singleton(kind: ConnectionKind) -> ConnectionRef {
+    ConnectionRef {
         kind,
         discriminator: String::new(),
-    })
+    }
 }
 
 fn resolve(account: &Account, links: &ScpiLinks) -> Option<ConnectionRef> {
@@ -134,17 +134,17 @@ fn resolve(account: &Account, links: &ScpiLinks) -> Option<ConnectionRef> {
             .iter()
             .find(|(p, _)| external.starts_with(p))
         {
-            return singleton(*kind);
+            return Some(singleton(*kind));
         }
         if let Some(bank) = SidecarBank::ALL.iter().find(|bank| feeds(**bank, external)) {
-            return singleton(ConnectionKind::Bank(*bank));
+            return Some(singleton(ConnectionKind::Bank(*bank)));
         }
     }
     if links.corum.contains(&account.id) {
-        return singleton(ConnectionKind::Bank(SidecarBank::Corum));
+        return Some(singleton(ConnectionKind::Bank(SidecarBank::Corum)));
     }
     if links.louve.contains(&account.id) {
-        return singleton(ConnectionKind::Louve);
+        return Some(singleton(ConnectionKind::Louve));
     }
     None
 }
@@ -386,7 +386,7 @@ pub(crate) async fn soft_delete(
     conn: &mut DbHandle<'_>,
     account: &Account,
     member_id: i64,
-    now: chrono::DateTime<chrono::Utc>,
+    now: DateTime<Utc>,
     zone: chrono_tz::Tz,
 ) -> AppResult<()> {
     // The fund-code unique indexes do not exclude soft-deleted rows, and a sync would recreate
@@ -422,8 +422,7 @@ fn deleted_at_utc(local: NaiveDateTime, zone: chrono_tz::Tz) -> DateTime<Utc> {
     local
         .and_local_timezone(zone)
         .earliest()
-        .map(|dt| dt.with_timezone(&Utc))
-        .unwrap_or_else(|| local.and_utc())
+        .map_or_else(|| local.and_utc(), |dt| dt.with_timezone(&Utc))
 }
 
 /// The `wallet_address` id inside a wallet account's external id (`wallet_<chain>_<id>`).
@@ -434,11 +433,11 @@ fn wallet_address_id(external_id: &str) -> Option<i64> {
 }
 
 async fn wallet_address_exists<'e>(
-    db: impl crate::db::DbExec<'e>,
+    db: impl DbExec<'e>,
     id: i64,
     member_id: i64,
 ) -> AppResult<bool> {
-    Ok(crate::db::query_scalar(db::sql!(
+    Ok(db::query_scalar(db::sql!(
         "SELECT EXISTS(SELECT 1 FROM wallet_address WHERE id = ?1 AND member_id = ?2)"
     ))
     .bind(id)

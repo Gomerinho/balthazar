@@ -22,7 +22,8 @@ export function useFileOperations(
   const file = useCallback(
     async (items: readonly Transaction[], target: Category) => {
       const changed = items.filter((tx) => categoryIdOf(tx) !== target.id)
-      if (changed.length === 0) return
+      const [only, ...others] = changed
+      if (!only) return
       const previous = changed.map((tx) => ({ id: tx.id, categoryId: categoryIdOf(tx) }))
       try {
         await categorizeMany(changed.map((tx) => ({ id: tx.id, categoryId: target.id })))
@@ -33,9 +34,9 @@ export function useFileOperations(
       }
       onFiled?.()
       const message =
-        changed.length === 1
+        others.length === 0
           ? t('budget.operations.filed', {
-              label: operationLabel(changed[0], t),
+              label: operationLabel(only, t),
               category: target.name,
             })
           : t('budget.operations.filedMany', { count: changed.length, category: target.name })

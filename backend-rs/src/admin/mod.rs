@@ -109,7 +109,10 @@ impl EnableBankingCallLog {
     }
 
     pub fn log_for(&self, member_id: Option<i64>, entry: CallEntry) {
-        let mut buffer = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        let mut buffer = self
+            .0
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         buffer.body_chars += body_chars(&entry);
         buffer.entries.push_back(RecordedCall { member_id, entry });
         while buffer.entries.len() > MAX_CALL_LOG_ENTRIES
@@ -128,7 +131,7 @@ impl EnableBankingCallLog {
     ) -> Vec<CallEntry> {
         self.0
             .lock()
-            .unwrap_or_else(|e| e.into_inner())
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .entries
             .iter()
             .rev()
@@ -138,7 +141,10 @@ impl EnableBankingCallLog {
     }
 
     pub fn clear(&self) {
-        *self.0.lock().unwrap_or_else(|e| e.into_inner()) = CallBuffer::default();
+        *self
+            .0
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = CallBuffer::default();
     }
 }
 

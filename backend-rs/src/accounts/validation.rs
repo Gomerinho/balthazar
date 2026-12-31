@@ -115,8 +115,8 @@ impl Check<'_> {
         if let Some(v) = value {
             let n = v.normalize();
             let scale = n.scale();
-            let int_digits = n.trunc().abs().to_string().trim_start_matches('0').len() as u32;
-            if scale > fraction || int_digits > integer {
+            let int_digits = n.trunc().abs().to_string().trim_start_matches('0').len();
+            if scale > fraction || int_digits > integer as usize {
                 let message = self.message(
                     format!("numeric value out of bounds (<{integer} digits>.<{fraction} digits> expected)"),
                     format!("valeur numérique hors limites (<{integer} chiffres>.<{fraction} chiffres> attendus)"),

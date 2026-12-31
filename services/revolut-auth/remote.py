@@ -14,17 +14,17 @@ Cookie values, URLs' query strings and payloads are never logged.
 
 import asyncio
 import time
-from typing import Any, Awaitable, Callable
+from collections.abc import Awaitable, Callable
+from typing import Any
 from urllib.parse import urlsplit
 
 import httpx
 from fastapi import APIRouter, HTTPException
-from picsou_sidecar.remote_browser import attempts as shared
-from picsou_sidecar.remote_browser import firefox_profile
-from picsou_sidecar.remote_browser.routes import make_router
 
 import harvest
 import session
+from picsou_sidecar.remote_browser import attempts as shared, firefox_profile
+from picsou_sidecar.remote_browser.routes import make_router
 
 START_URL = "https://app.revolut.com/"
 REVOLUT_DOMAIN = "revolut.com"
@@ -68,17 +68,19 @@ def revolut_cookies(profile_dir: str) -> list[dict[str, Any]]:
 
 class Attempts(shared.Attempts):
     def __init__(self) -> None:
-        super().__init__(shared.Bank(
-            log_name="revolut-auth",
-            label="Revolut",
-            profiles_env="REVOLUT_PROFILES_DIR",
-            profiles_default="/data/revolut-profiles",
-            socket_prefix="revolut-vnc-",
-            start_url=lambda: START_URL,
-            is_signed_in=is_signed_in_url,
-            cookies=revolut_cookies,
-            complete=self._complete,
-        ))
+        super().__init__(
+            shared.Bank(
+                log_name="revolut-auth",
+                label="Revolut",
+                profiles_env="REVOLUT_PROFILES_DIR",
+                profiles_default="/data/revolut-profiles",
+                socket_prefix="revolut-vnc-",
+                start_url=lambda: START_URL,
+                is_signed_in=is_signed_in_url,
+                cookies=revolut_cookies,
+                complete=self._complete,
+            )
+        )
         # Tests replace it; None is the real network.
         self.transport: httpx.AsyncBaseTransport | None = None
         # `harvest_accounts(caller, device_id, on_progress)`; tests replace it.
@@ -137,7 +139,7 @@ class Attempts(shared.Attempts):
             snapshot = await asyncio.wait_for(self._harvest(attempt, cookies), HARVEST_TIMEOUT_SECONDS)
         except session.SessionExpiredError:
             return shared.Failed("SESSION_EXPIRED")
-        except asyncio.TimeoutError:
+        except TimeoutError:
             self.log.warning("Revolut harvest timed out attempt=%s", attempt.process_id[:8])
             return shared.Failed("UPSTREAM_UNAVAILABLE")
         except HTTPException as exc:
@@ -156,7 +158,8 @@ class Attempts(shared.Attempts):
         caller = session.ProfileCaller(cookies, reload, self.transport)
         try:
             return await self.harvester(
-                caller, caller.device_id,
+                caller,
+                caller.device_id,
                 on_progress=lambda found: self.set_progress(key, "HARVESTING", accountsFound=found),
             )
         finally:

@@ -34,11 +34,11 @@ pub fn lenient_string<'de, D: Deserializer<'de>>(
 /// new BigDecimal(text): an optional sign, digits with at most one point, an optional exponent.
 pub fn parse_big_decimal(text: &str) -> Option<Decimal> {
     let body = text.strip_prefix(['+', '-']).unwrap_or(text);
-    let (mantissa, exponent) = match body.find(['e', 'E']) {
-        Some(i) => (&body[..i], Some(&body[i + 1..])),
+    let (mantissa, exponent) = match body.split_once(['e', 'E']) {
+        Some((mantissa, exponent)) => (mantissa, Some(exponent)),
         None => (body, None),
     };
-    let digits = mantissa.chars().filter(|c| c.is_ascii_digit()).count();
+    let digits = mantissa.chars().filter(char::is_ascii_digit).count();
     let points = mantissa.chars().filter(|c| *c == '.').count();
     if digits == 0 || points > 1 || digits + points != mantissa.len() {
         return None;

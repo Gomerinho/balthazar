@@ -16,9 +16,10 @@ pub(super) fn register(conn: &Connection) -> rusqlite::Result<()> {
 }
 
 /// Registers the `now()` SQLite scalar UDF returning an RFC 3339 UTC microsecond timestamp string.
-// Application SQL binds the app clock. This UDF only serves migration
-// `DEFAULT now()` and writes outside the application, so it keeps the system clock.
-#[allow(clippy::disallowed_methods)]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "application SQL binds the app clock: this only serves a migration's `DEFAULT now()` and writes outside the application"
+)]
 fn register_now(conn: &Connection) -> rusqlite::Result<()> {
     let flags = FunctionFlags::SQLITE_UTF8 | FunctionFlags::SQLITE_INNOCUOUS;
     conn.create_scalar_function("now", 0, flags, |_ctx| {

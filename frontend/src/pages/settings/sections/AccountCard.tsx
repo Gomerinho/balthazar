@@ -9,7 +9,7 @@ import { Icon } from '@astryxdesign/core/Icon'
 import { List, ListItem } from '@astryxdesign/core/List'
 import { Text } from '@astryxdesign/core/Text'
 import { TextInput } from '@astryxdesign/core/TextInput'
-import { Camera, PencilSimple, Trash } from '@phosphor-icons/react'
+import { CameraIcon, PencilSimpleIcon, TrashIcon } from '@phosphor-icons/react'
 import { CardHeader } from '@/components/shared/CardHeader'
 import { DialogForm } from '@/components/shared/DialogForm'
 import { authApi } from '@/features/auth/api'
@@ -32,7 +32,7 @@ export function AccountCard() {
   const [photoError, setPhotoError] = useState<string | null>(null)
   const [editingUsername, setEditingUsername] = useState(false)
   // On a phone the photo's button keeps only its icon, or the hint beside it would wrap a word a line.
-  const [cardRef, tier] = useWidthTier<HTMLDivElement>()
+  const [cardRef, tier] = useWidthTier()
 
   const photoKey = user?.memberId != null ? String(user.memberId) : 'self'
   const photo = profilePhotos[photoKey]
@@ -88,7 +88,7 @@ export function AccountCard() {
                 {photo && (
                   <Button
                     label={t('settings.profilePhotoRemove')}
-                    icon={<Icon icon={Trash} />}
+                    icon={<Icon icon={TrashIcon} />}
                     isIconOnly
                     variant="ghost"
                     size="sm"
@@ -100,7 +100,7 @@ export function AccountCard() {
                   label={
                     photo ? t('settings.profilePhotoChange') : t('settings.profilePhotoUpload')
                   }
-                  icon={<Icon icon={Camera} />}
+                  icon={<Icon icon={CameraIcon} />}
                   isIconOnly={tier === 'narrow'}
                   variant="secondary"
                   size="sm"
@@ -123,7 +123,7 @@ export function AccountCard() {
             endContent={
               <Button
                 label={t('common.edit')}
-                icon={<Icon icon={PencilSimple} />}
+                icon={<Icon icon={PencilSimpleIcon} />}
                 variant="secondary"
                 size="sm"
                 className="picsou-touch-hit"

@@ -1,4 +1,4 @@
-import { CaretDown, CaretUp, CaretUpDown } from '@phosphor-icons/react'
+import { CaretDownIcon, CaretUpIcon, CaretUpDownIcon } from '@phosphor-icons/react'
 import type { SortState } from '@/hooks/use-table-sort'
 import { cn } from '@/lib/utils'
 
@@ -27,7 +27,7 @@ export function SortHeader<K extends string>({
   children,
 }: SortHeaderProps<K>) {
   const active = sort.key === sortKey
-  const Icon = !active ? CaretUpDown : sort.direction === 'asc' ? CaretUp : CaretDown
+  const Icon = !active ? CaretUpDownIcon : sort.direction === 'asc' ? CaretUpIcon : CaretDownIcon
   // The arrow is bound to the last word, so a label that wraps ("Prix moyen / d'achat") takes it
   // along to its last line, and a single word is never cut to make room for it ("Intérêt-s").
   const cut = children.lastIndexOf(' ')

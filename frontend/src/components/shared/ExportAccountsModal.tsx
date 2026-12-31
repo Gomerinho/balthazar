@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import { DownloadSimple } from '@phosphor-icons/react'
+import { DownloadSimpleIcon } from '@phosphor-icons/react'
 import { Button } from '@astryxdesign/core/Button'
 import { CheckboxInput } from '@astryxdesign/core/CheckboxInput'
 import { Dialog } from '@astryxdesign/core/Dialog'
@@ -57,7 +57,7 @@ function ExportPicker({ accounts, onClose }: { accounts: Account[]; onClose: () 
         group,
         accounts: accounts
           .filter((account) => ASSET_GROUP_OF[account.type] === group)
-          .sort((a, b) => a.name.localeCompare(b.name)),
+          .toSorted((a, b) => a.name.localeCompare(b.name)),
       })).filter((entry) => entry.accounts.length > 0),
     [accounts],
   )
@@ -80,7 +80,7 @@ function ExportPicker({ accounts, onClose }: { accounts: Account[]; onClose: () 
       >
         <EmptyState
           title={t('accounts.export.empty')}
-          icon={<Icon icon={DownloadSimple} />}
+          icon={<Icon icon={DownloadSimpleIcon} />}
           isCompact
         />
       </DialogLayout>

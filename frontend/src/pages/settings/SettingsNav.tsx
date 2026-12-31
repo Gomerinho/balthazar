@@ -3,7 +3,7 @@ import { Card } from '@astryxdesign/core/Card'
 import { Icon } from '@astryxdesign/core/Icon'
 import { List, ListItem } from '@astryxdesign/core/List'
 import { Text } from '@astryxdesign/core/Text'
-import { CaretRight } from '@phosphor-icons/react'
+import { CaretRightIcon } from '@phosphor-icons/react'
 import { useWidthTier } from '@/hooks/use-width-tier'
 import { settingsPath } from './settings-paths'
 import type { SettingsSectionId } from './settings-paths'
@@ -22,7 +22,7 @@ export function SettingsNav({
   current?: SettingsSectionId
 }) {
   const { t } = useTranslation()
-  const [measure, tier] = useWidthTier<HTMLElement>()
+  const [measure, tier] = useWidthTier()
   const groups = [
     { key: 'member', title: t('settings.memberGroup'), items: sections.filter((s) => !s.admin) },
     { key: 'admin', title: t('admin.title'), items: sections.filter((s) => s.admin) },
@@ -57,7 +57,7 @@ export function SettingsNav({
                   key={section.id}
                   startContent={<Icon icon={section.icon} />}
                   label={<span>{t(section.labelKey)}</span>}
-                  endContent={beside ? undefined : <Icon icon={CaretRight} color="secondary" />}
+                  endContent={beside ? undefined : <Icon icon={CaretRightIcon} color="secondary" />}
                   isSelected={section.id === current}
                   href={settingsPath(section.id)}
                 />

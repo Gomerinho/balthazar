@@ -27,10 +27,10 @@ pub type LockFn = fn(&AppState) -> BoxFuture<'_, Guard>;
 /// Whatever must stay alive while a connection is removed.
 pub type Guard = Box<dyn Any + Send + Sync>;
 /// Removes the member's connection in the caller's transaction; whether there was one.
-pub type RemoveFn = for<'a, 'c> fn(
+pub type RemoveFn = for<'a> fn(
     SidecarBank,
     &'a AppState,
-    &'a mut DbHandle<'c>,
+    &'a mut DbHandle<'_>,
     i64,
 ) -> BoxFuture<'a, AppResult<bool>>;
 
@@ -78,7 +78,8 @@ pub struct Removal {
 pub enum Sessions {
     /// A `sidecar_session` row under the connector's code, which holds what [`Columns`] allows.
     Shared(Columns),
-    Table(&'static str),
+    /// A table of its own, and the statement that counts its rows, those of every member.
+    Table { count: &'static str },
 }
 
 /// The columns of `sidecar_session` that only some connectors fill: empty for the others. Every
@@ -287,7 +288,9 @@ pub fn connector(bank: SidecarBank) -> Connector {
             }),
             evict_pending_logins: Some(lbp::evict_expired_pending_logins),
             reconcile_profiles: None,
-            sessions: Sessions::Table("lbp_session"),
+            sessions: Sessions::Table {
+                count: crate::db::sql_any_member!("SELECT count(*) FROM lbp_session"),
+            },
             broker: true,
             image: Some(CHROMIUM),
         },
@@ -351,7 +354,9 @@ pub fn connector(bank: SidecarBank) -> Connector {
                     revolut::reconcile_remote_profiles(s).await;
                 })
             }),
-            sessions: Sessions::Table("revolut_session"),
+            sessions: Sessions::Table {
+                count: crate::db::sql_any_member!("SELECT count(*) FROM revolut_session"),
+            },
             broker: false,
             image: Some(PYTHON),
         },
@@ -366,7 +371,9 @@ pub fn connector(bank: SidecarBank) -> Connector {
             }),
             evict_pending_logins: None,
             reconcile_profiles: None,
-            sessions: Sessions::Table("degiro_session"),
+            sessions: Sessions::Table {
+                count: crate::db::sql_any_member!("SELECT count(*) FROM degiro_session"),
+            },
             broker: true,
             image: Some(PYTHON),
         },

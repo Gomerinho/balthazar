@@ -16,7 +16,7 @@ const MAIN_STEPS: { path: string; i18nKey: string }[] = [
 /** The step a path belongs to: the longest prefix, so /setup/integrations/enablebanking is Integrations. */
 function setupStepIndex(pathname: string): number {
   const match = [...MAIN_STEPS]
-    .sort((a, b) => b.path.length - a.path.length)
+    .toSorted((a, b) => b.path.length - a.path.length)
     .find((s) => pathname === s.path || pathname.startsWith(`${s.path}/`))
   return match ? MAIN_STEPS.indexOf(match) : 0
 }

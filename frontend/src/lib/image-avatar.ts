@@ -3,11 +3,11 @@ const AVATAR_SIZE = 192
 function readFileAsDataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader()
-    reader.onload = () => {
+    reader.addEventListener('load', () => {
       if (typeof reader.result === 'string') resolve(reader.result)
       else reject(new Error('LOAD_FAILED'))
-    }
-    reader.onerror = () => reject(new Error('LOAD_FAILED'))
+    })
+    reader.addEventListener('error', () => reject(new Error('LOAD_FAILED')))
     reader.readAsDataURL(file)
   })
 }
@@ -27,8 +27,8 @@ export async function resizeProfilePhoto(file: File): Promise<string> {
   const dataUrl = await readFileAsDataUrl(file)
   const img = await new Promise<HTMLImageElement>((resolve, reject) => {
     const el = new Image()
-    el.onload = () => resolve(el)
-    el.onerror = () => reject(new Error('LOAD_FAILED'))
+    el.addEventListener('load', () => resolve(el))
+    el.addEventListener('error', () => reject(new Error('LOAD_FAILED')))
     el.src = dataUrl
   })
 

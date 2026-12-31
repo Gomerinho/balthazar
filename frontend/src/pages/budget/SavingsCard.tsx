@@ -40,7 +40,7 @@ export function SavingsCard() {
       </Text>
     )
   } else {
-    const rows = [...data.contributions].sort((a, b) => b.amount - a.amount)
+    const rows = data.contributions.toSorted((a, b) => b.amount - a.amount)
     body = (
       <div className="flex flex-col gap-2">
         {/* The year's total only: the cycle's is the amount set aside above, net. Under the card's

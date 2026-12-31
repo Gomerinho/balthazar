@@ -97,12 +97,14 @@ export function categoryOptions(
   const sections: SelectorOptionType[] = []
   for (const kind of KIND_ORDER) {
     const ofKind = active.filter((c) => c.kind === kind)
-    const parents = ofKind.filter((c) => c.parentId == null || !names.has(c.parentId)).sort(bySort)
+    const parents = ofKind
+      .filter((c) => c.parentId == null || !names.has(c.parentId))
+      .toSorted(bySort)
     const options = parents.flatMap((parent) => [
       { value: String(parent.id), label: parent.name },
       ...ofKind
         .filter((c) => c.parentId === parent.id)
-        .sort(bySort)
+        .toSorted(bySort)
         .map((child) => ({ value: String(child.id), label: child.name, description: parent.name })),
     ])
     if (options.length > 0) sections.push({ type: 'section', title: t(KIND_TITLE[kind]), options })
@@ -137,7 +139,7 @@ export function currencyTotals(rows: readonly Transaction[]): CurrencyTotals[] {
   // Rounded to the cent: a sum of floats drifts (0.1 + 0.2), and a total is read to the cent.
   const cents = (n: number) => Math.round(n * 100) / 100
   return [...byCurrency.values()]
-    .sort((a, b) => b.rows - a.rows)
+    .toSorted((a, b) => b.rows - a.rows)
     .map(({ currency, income, expense, net }) => ({
       currency,
       income: cents(income),

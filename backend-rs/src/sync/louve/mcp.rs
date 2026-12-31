@@ -41,7 +41,7 @@ pub async fn open<'a>(state: &'a AppState, access_token: &str) -> LouveResult<Se
     };
     let (id, request) = session.request(
         "initialize",
-        json!({
+        &json!({
             "protocolVersion": PROTOCOL_VERSION,
             "capabilities": {},
             "clientInfo": {"name": "picsou", "version": "1"},
@@ -73,7 +73,7 @@ impl Session<'_> {
         arguments: Value,
     ) -> LouveResult<Map<String, Value>> {
         let (id, request) =
-            self.request("tools/call", json!({"name": tool, "arguments": arguments}));
+            self.request("tools/call", &json!({"name": tool, "arguments": arguments}));
         let response = self.post(&request, true).await?;
         let result = result(&response, id)?;
         if result.get("isError").is_some_and(as_boolean) {
@@ -112,7 +112,7 @@ impl Session<'_> {
         }
     }
 
-    fn request(&mut self, method: &str, params: Value) -> (i64, Value) {
+    fn request(&mut self, method: &str, params: &Value) -> (i64, Value) {
         let id = self.next_id;
         self.next_id += 1;
         (
@@ -188,7 +188,7 @@ async fn send_with_one_retry(
 fn result(response: &transport::Response, id: i64) -> LouveResult<Map<String, Value>> {
     let message = answer_to(response, id)?;
     if let Some(error) = message.get("error") {
-        let code = error.get("code").map(json_text).unwrap_or_default();
+        let code = error.get("code").map_or_default(json_text);
         tracing::warn!("Louve Invest answered a JSON-RPC error (code={code})");
         return Err(Failure::format_changed("Louve Invest refused the request"));
     }

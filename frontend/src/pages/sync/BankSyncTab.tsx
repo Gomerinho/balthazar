@@ -15,7 +15,13 @@ import { ConnectorErrorCard } from '@/components/sync/ConnectorDiagnostic'
 import { ConnectorWaiting } from '@/components/sync/ConnectorControls'
 import { InstitutionSearch } from '@/components/sync/InstitutionSearch'
 import { ReportConnectorIssueButton } from '@/components/sync/ReportConnectorIssueButton'
-import { ArrowsClockwise, Trash, Bank, ArrowSquareOut, PiggyBank } from '@phosphor-icons/react'
+import {
+  ArrowsClockwiseIcon,
+  TrashIcon,
+  BankIcon,
+  ArrowSquareOutIcon,
+  PiggyBankIcon,
+} from '@phosphor-icons/react'
 import { extractTypedErrorCode } from '@/lib/connector-report'
 import { extractErrorMessage, formatApiError } from '@/lib/errors'
 import { isHttpUrl } from '@/lib/utils'
@@ -72,7 +78,7 @@ function WiseJarsHint({ onOpenWiseJars }: { onOpenWiseJars?: () => void }) {
   return (
     <div className="flex items-start gap-2">
       <span aria-hidden className="mt-0.5 flex shrink-0 text-muted-foreground">
-        <Icon icon={PiggyBank} size="sm" />
+        <Icon icon={PiggyBankIcon} size="sm" />
       </span>
       <div className="flex min-w-0 flex-col items-start gap-2">
         <Text type="supporting" color="secondary">
@@ -195,7 +201,13 @@ export function BankSyncTab({ onOpenWiseJars }: BankSyncTabProps = {}) {
     }
   }, [searchParams, completeCallback, setCallbackError, cleanBankCallbackUrl, queryClient])
 
-  const { data: connections, isLoading: connectionsLoading } = useBankSyncStatus()
+  const {
+    data: connections,
+    isLoading: connectionsLoading,
+    isLoadingError,
+    error: connectionsError,
+    refetch,
+  } = useBankSyncStatus()
   const initiateMutation = useInitiateBankSync()
   const retryMutation = useRetryBankSync()
 
@@ -355,6 +367,12 @@ export function BankSyncTab({ onOpenWiseJars }: BankSyncTabProps = {}) {
 
       {/* The banks already connected come first: what the member has, then how to add more.
           With none, the search stands alone rather than under an empty card. */}
+      {isLoadingError && (
+        <ConnectorErrorCard
+          message={formatApiError(connectionsError, t)}
+          onRetry={() => void refetch()}
+        />
+      )}
       {(connectionsLoading || hasConnections) && (
         // The title inside its card, as the account groups and the Sync page's categories.
         <Card padding={5} role="region" aria-labelledby="bank-connections-title">
@@ -387,7 +405,7 @@ export function BankSyncTab({ onOpenWiseJars }: BankSyncTabProps = {}) {
                           and its gap (0.75rem), so a row reads as one block. */}
                       <div className="flex items-center gap-3">
                         <SourceDisc>
-                          <Bank className="size-5" />
+                          <BankIcon className="size-5" />
                         </SourceDisc>
                         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                           <Text weight="medium" display="block" maxLines={2}>
@@ -409,7 +427,7 @@ export function BankSyncTab({ onOpenWiseJars }: BankSyncTabProps = {}) {
                         {/* Removing is not a failure: a quiet button, the dialog asks before. */}
                         <Button
                           label={t('sync.banks.delete')}
-                          icon={<Icon icon={Trash} />}
+                          icon={<Icon icon={TrashIcon} />}
                           isIconOnly
                           variant="ghost"
                           size="sm"
@@ -435,7 +453,7 @@ export function BankSyncTab({ onOpenWiseJars }: BankSyncTabProps = {}) {
                           {failed && (
                             <Button
                               label={t('sync.banks.retry')}
-                              icon={<Icon icon={ArrowsClockwise} />}
+                              icon={<Icon icon={ArrowsClockwiseIcon} />}
                               variant="secondary"
                               size="sm"
                               isLoading={isRetrying}
@@ -445,7 +463,7 @@ export function BankSyncTab({ onOpenWiseJars }: BankSyncTabProps = {}) {
                           )}
                           <Button
                             label={t('sync.banks.reconnect')}
-                            icon={<Icon icon={ArrowSquareOut} />}
+                            icon={<Icon icon={ArrowSquareOutIcon} />}
                             variant="secondary"
                             size="sm"
                             isLoading={isReconnecting}

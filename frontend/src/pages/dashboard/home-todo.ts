@@ -42,7 +42,7 @@ export function buildTodo({
   // Every failed connection is fixed in the same sync dialog, so they make one line: the dialog
   // lists them all.
   const failed = banks?.filter((b) => b.status === 'FAILED') ?? []
-  if (failed.length > 0) {
+  if (failed[0]) {
     items.push({
       kind: 'bank',
       key: 'bank',

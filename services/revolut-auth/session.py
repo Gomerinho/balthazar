@@ -17,7 +17,8 @@ Cookie values are never logged.
 """
 
 import logging
-from typing import Any, Awaitable, Callable
+from collections.abc import Awaitable, Callable
+from typing import Any
 
 import httpx
 
@@ -51,7 +52,9 @@ def cookie_jar(cookies: list[dict[str, Any]]) -> httpx.Cookies:
 
 
 def new_client(
-    cookies: list[dict[str, Any]], device_id: str, transport: httpx.AsyncBaseTransport | None = None,
+    cookies: list[dict[str, Any]],
+    device_id: str,
+    transport: httpx.AsyncBaseTransport | None = None,
 ) -> httpx.AsyncClient:
     return httpx.AsyncClient(
         base_url=BASE_URL,
@@ -126,7 +129,11 @@ class ProfileCaller:
         return {"status": response.status_code, "data": data}
 
     async def call(
-        self, path: str, device_id: str, method: str = "GET", params: dict[str, Any] | None = None,
+        self,
+        path: str,
+        device_id: str,
+        method: str = "GET",
+        params: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         if method != "GET":
             raise ValueError("the Revolut caller only reads")

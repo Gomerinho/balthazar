@@ -110,6 +110,8 @@ impl AiCategorizer for DynamicCategorizer {
     async fn max_concurrency(&self) -> usize {
         let raw = crate::auth::settings::read_with(&self.db, AI_MAX_CONCURRENCY)
             .await
+            // allowed(swallowed-db-error): this only sets how many calls run at once, and has a
+            // default
             .ok()
             .flatten();
         let value = raw.map_or(4, |v| v.trim().parse::<i32>().unwrap_or(4));

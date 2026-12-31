@@ -6,7 +6,7 @@ import { Divider } from '@astryxdesign/core/Divider'
 import { Heading } from '@astryxdesign/core/Heading'
 import { Text } from '@astryxdesign/core/Text'
 import { TextInput } from '@astryxdesign/core/TextInput'
-import { MagnifyingGlass, Receipt } from '@phosphor-icons/react'
+import { MagnifyingGlassIcon, ReceiptIcon } from '@phosphor-icons/react'
 import type { Category, Transaction } from '@/types/api'
 import { EmptyState } from '@/components/shared/EmptyState'
 import { TransactionRow } from '@/components/shared/TransactionRow'
@@ -115,7 +115,7 @@ export function TransactionsList({
       }
       bucket.push(tr)
     }
-    const dates = Object.keys(nextGrouped).sort((a, b) => b.localeCompare(a))
+    const dates = Object.keys(nextGrouped).toSorted((a, b) => b.localeCompare(a))
 
     return {
       filtered: nextFiltered,
@@ -148,7 +148,7 @@ export function TransactionsList({
     for (const date of sortedDates) {
       if (room <= 0) break
       if (!shown.has(date.slice(0, 7))) continue
-      const rows = grouped[date].slice(0, room)
+      const rows = (grouped[date] ?? []).slice(0, room)
       room -= rows.length
       drawn.push([date, rows])
     }
@@ -156,8 +156,7 @@ export function TransactionsList({
       const month = date.slice(0, 7)
       // An account's ledger names each month once, above its first day; its days then need
       // neither month nor year.
-      const opensMonth =
-        singleAccount && (dateIdx === 0 || drawn[dateIdx - 1][0].slice(0, 7) !== month)
+      const opensMonth = singleAccount && drawn[dateIdx - 1]?.[0].slice(0, 7) !== month
       return (
         <div
           key={date}
@@ -234,7 +233,7 @@ export function TransactionsList({
               label={t('common.search')}
               isLabelHidden
               placeholder={t('common.search')}
-              startIcon={MagnifyingGlass}
+              startIcon={MagnifyingGlassIcon}
               value={search}
               onChange={setSearch}
               hasClear
@@ -243,7 +242,7 @@ export function TransactionsList({
           {filtered.length === 0 && (
             <EmptyState
               className="py-8"
-              icon={<Receipt className="size-10" />}
+              icon={<ReceiptIcon className="size-10" />}
               title={
                 transactions.length === 0 ? t('accounts.noTransactions') : t('common.noResults')
               }

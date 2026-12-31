@@ -7,7 +7,7 @@ import { Icon } from '@astryxdesign/core/Icon'
 import { Tab, TabList } from '@astryxdesign/core/TabList'
 import { Text } from '@astryxdesign/core/Text'
 import { TextInput } from '@astryxdesign/core/TextInput'
-import { MagnifyingGlass } from '@phosphor-icons/react'
+import { MagnifyingGlassIcon } from '@phosphor-icons/react'
 import { IntegrationCard } from './components/IntegrationCard'
 import { SetupHeader } from './components/SetupHeader'
 import {
@@ -165,7 +165,7 @@ export function SetupStepIntegrations() {
           label={t('setup.integrations.searchLabel')}
           isLabelHidden
           placeholder={t('setup.integrations.searchPlaceholder')}
-          startIcon={<Icon icon={MagnifyingGlass} />}
+          startIcon={<Icon icon={MagnifyingGlassIcon} />}
           value={query}
           onChange={setQuery}
           hasClear

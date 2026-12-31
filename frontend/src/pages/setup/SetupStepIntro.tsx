@@ -4,6 +4,8 @@ import { useNavigate } from 'react-router'
 import { Button } from '@astryxdesign/core/Button'
 import { HelloGreeting } from './HelloGreeting'
 import { ImportArchiveEntry } from './components/ImportArchiveEntry'
+import { ErrorState } from '@/components/shared/ErrorState'
+import { formatApiError } from '@/lib/errors'
 import { useSetupStatus } from '@/features/setup/hooks'
 
 /**
@@ -14,10 +16,14 @@ export function SetupStepIntro() {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const [phase, setPhase] = useState<'greeting' | 'content'>('greeting')
-  const { data: setupStatus, isLoading } = useSetupStatus()
+  const { data: setupStatus, isLoading, isLoadingError, error, refetch } = useSetupStatus()
 
   if (isLoading) {
     return null
+  }
+  // Which step comes next is the server's answer: a guess could ask for the admin account twice.
+  if (isLoadingError) {
+    return <ErrorState message={formatApiError(error, t)} onRetry={() => void refetch()} />
   }
 
   return (

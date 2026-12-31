@@ -139,7 +139,7 @@ fn monthly_net_income(net: Option<Decimal>, withholding: Option<Decimal>) -> Opt
     Some(income)
 }
 
-fn respond(p: Profile, today: NaiveDate) -> ProfileResponse {
+fn respond(p: &Profile, today: NaiveDate) -> ProfileResponse {
     ProfileResponse {
         birth_date: p.birth_date,
         age: p.birth_date.map(|b| age_on(b, today)),
@@ -194,7 +194,7 @@ pub async fn get(
     auth: Auth,
 ) -> AppResult<axum::Json<ProfileResponse>> {
     let profile = profile_for(&state, auth.member_id).await?;
-    Ok(axum::Json(respond(profile, state.clock.today())))
+    Ok(axum::Json(respond(&profile, state.clock.today())))
 }
 
 fn decimal_bounds(e: &mut Errors, field: &str, value: Option<Decimal>, min: i64, max: Option<i64>) {
@@ -310,5 +310,5 @@ pub async fn replace(
     .execute(&state.db)
     .await?;
     // The saved entity is returned as the request built it, so numbers keep the request's scale.
-    Ok(axum::Json(respond(p, today)))
+    Ok(axum::Json(respond(&p, today)))
 }

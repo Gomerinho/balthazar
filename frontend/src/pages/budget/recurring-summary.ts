@@ -20,7 +20,7 @@ export interface RecurringSummary {
 
 /** A series' signed amount over an average month: a yearly 120 € weighs 10 € a month. */
 export function monthlyAmount(s: Pick<RecurringSeries, 'expectedAmount' | 'cadence'>): number {
-  return s.expectedAmount * (MONTHLY_FACTOR[s.cadence] ?? 1)
+  return s.expectedAmount * MONTHLY_FACTOR[s.cadence]
 }
 
 /** `yyyy-MM-dd` of a local calendar day, comparable with the API's `LocalDate` strings. */

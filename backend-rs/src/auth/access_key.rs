@@ -39,14 +39,16 @@ pub async fn validate(
     state: &AppState,
     raw: &str,
 ) -> Result<Option<ResolvedKey>, crate::db::Error> {
-    if raw.len() != FULL_LENGTH || !raw.starts_with(PREFIX) || !raw.is_char_boundary(PREFIX_LENGTH)
-    {
+    if raw.len() != FULL_LENGTH || !raw.starts_with(PREFIX) {
         return Ok(None);
     }
+    let Some(prefix) = raw.get(..PREFIX_LENGTH) else {
+        return Ok(None);
+    };
     let row: Option<KeyRow> = crate::db::query_as(
         crate::db::sql_any_member!("SELECT id, created_by, key_hash, scopes, expires_at, revoked_at FROM access_key WHERE key_prefix = ?1"),
     )
-    .bind(&raw[..PREFIX_LENGTH])
+    .bind(prefix)
     .fetch_optional(&state.db)
     .await?;
     let Some(key) = row else { return Ok(None) };
@@ -81,7 +83,7 @@ async fn record_usage(state: &AppState, key_id: i64, now: DateTime<Utc>) {
             .access_key_usage
             .0
             .lock()
-            .unwrap_or_else(|e| e.into_inner());
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let throttle =
             chrono::Duration::from_std(state.config.access_key_touch_throttle).unwrap_or_default();
         if touched

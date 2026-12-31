@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { FactRow, FactTable } from '@/components/shared/FactTable'
 import { useTranslation } from 'react-i18next'
-import { PencilSimple, Plus, Trash } from '@phosphor-icons/react'
+import { PencilSimpleIcon, PlusIcon, TrashIcon } from '@phosphor-icons/react'
 import { toast } from 'sonner'
 import { Button } from '@astryxdesign/core/Button'
 import { Card } from '@astryxdesign/core/Card'
@@ -50,7 +50,7 @@ interface PeerLoanDetailSectionProps {
  */
 function deleteDescriptionKey(repayment: PeerLoanRepayment | null): string {
   if (repayment?.hasCashLeg === false) return 'peerLoan.deleteRepayment.descriptionNoCashLeg'
-  if (repayment?.hasCashLeg && repayment.cashLegOwned === false) {
+  if (repayment?.hasCashLeg && !repayment.cashLegOwned) {
     return 'peerLoan.deleteRepayment.descriptionLinked'
   }
   return 'peerLoan.deleteRepayment.description'
@@ -64,13 +64,13 @@ function deleteDescriptionKey(repayment: PeerLoanRepayment | null): string {
  */
 export function PeerLoanDetailSection({ accountId, now }: PeerLoanDetailSectionProps) {
   const { t } = useTranslation()
-  const { data, isError } = usePeerLoan(accountId)
+  const { data } = usePeerLoan(accountId)
   const { data: accounts } = useAccounts()
   const saveTerms = useSavePeerLoanTerms(accountId)
   const [termsOpen, setTermsOpen] = useState(false)
 
-  // The page holds the skeleton while the loan loads, as it does for a bank loan's schedule.
-  if (isError || !data) return null
+  // The page holds the skeleton and a failed read, as it does for a bank loan's schedule.
+  if (!data) return null
 
   // The linked account is the cash counterpart of the asset swap. Offering only
   // spendable accounts keeps a loan from being pointed at a holding or another loan.
@@ -138,10 +138,11 @@ function CurveCard({ loan, now }: { loan: PeerLoanDetail; now: Date }) {
     })
   }, [loan.curve, now])
 
-  if (points.length < 2) return null
-  const last = points.at(-1)!.t
+  const first = points[0]
+  const last = points.at(-1)
+  if (!first || !last || points.length < 2) return null
   const marker =
-    now.getTime() > points[0]!.t && now.getTime() < last
+    now.getTime() > first.t && now.getTime() < last.t
       ? { t: now.getTime(), label: t('debt.today') }
       : undefined
 
@@ -188,7 +189,7 @@ function TermsCard({ loan, onEdit }: { loan: PeerLoanDetail; onEdit: () => void 
               label={t('peerLoan.editTerms')}
               variant="ghost"
               size="sm"
-              icon={<Icon icon={PencilSimple} />}
+              icon={<Icon icon={PencilSimpleIcon} />}
               onClick={onEdit}
             >
               {t('common.edit')}
@@ -298,17 +299,17 @@ function RepaymentsCard({ loan, accountId }: { loan: PeerLoanDetail; accountId: 
     }
   }
 
-  const ledger = [...loan.repayments].reverse()
+  const ledger = loan.repayments.toReversed()
   const actionsFor = (repayment: PeerLoanRepayment): DropdownMenuOption[] => [
     // The server refuses to edit a row linked to an existing transaction (delete it and assign the
     // transaction again) and a write-off (recorded by closing the loan): no edit is offered for them.
     ...(!loan.closedAt &&
     repayment.kind !== 'WRITE_OFF' &&
-    !(repayment.hasCashLeg && repayment.cashLegOwned === false)
+    !(repayment.hasCashLeg && !repayment.cashLegOwned)
       ? [
           {
             label: t('common.edit'),
-            icon: <Icon icon={PencilSimple} />,
+            icon: <Icon icon={PencilSimpleIcon} />,
             onClick: () => {
               setEditingRepayment(repayment)
               setRepaymentOpen(true)
@@ -320,7 +321,7 @@ function RepaymentsCard({ loan, accountId }: { loan: PeerLoanDetail; accountId: 
     // write-off, and the member must still be able to fix it.
     {
       label: t('common.delete'),
-      icon: <Icon icon={Trash} />,
+      icon: <Icon icon={TrashIcon} />,
       variant: 'destructive' as const,
       onClick: () => setDeletingRepayment(repayment),
     },
@@ -342,7 +343,7 @@ function RepaymentsCard({ loan, accountId }: { loan: PeerLoanDetail; accountId: 
                 label={t('peerLoan.addRepayment')}
                 variant="primary"
                 size="sm"
-                icon={<Icon icon={Plus} />}
+                icon={<Icon icon={PlusIcon} />}
                 onClick={() => {
                   setEditingRepayment(null)
                   setRepaymentOpen(true)
@@ -367,7 +368,7 @@ function RepaymentsCard({ loan, accountId }: { loan: PeerLoanDetail; accountId: 
           const lines = [
             t(`peerLoan.kinds.${repayment.kind}`),
             noteText,
-            repayment.hasCashLeg === false ? t('peerLoan.ledger.noCashLeg') : null,
+            !repayment.hasCashLeg ? t('peerLoan.ledger.noCashLeg') : null,
           ].filter((line): line is string => line != null && line !== '')
           const interest =
             repayment.interestPart != null && repayment.interestPart > 0

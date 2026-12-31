@@ -38,8 +38,9 @@ import secrets
 import time
 import urllib.parse
 import weakref
+from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Any, Callable, TypeGuard
+from typing import Any, TypeGuard
 
 import httpx
 
@@ -61,10 +62,7 @@ TOKEN_SAFETY_MARGIN_SECONDS = 30.0
 MAX_TOKEN_LIFETIME_SECONDS = 3600.0
 MAX_CACHED_TOKENS = 64
 
-USER_AGENT = (
-    "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
-    "(KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
-)
+USER_AGENT = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
 
 _LABEL = r"[a-z0-9](?:[a-z0-9-]*[a-z0-9])?"
 
@@ -80,7 +78,7 @@ class ReplayError(Exception):
 
     code = "UPSTREAM_ERROR"
 
-    def __init__(self, message: str | None = None):
+    def __init__(self, message: str | None = None) -> None:
         super().__init__(message or self.code)
 
 
@@ -259,9 +257,7 @@ async def _send(
     return status, body
 
 
-async def _send_authn(
-    site: Site, client: httpx.AsyncClient, url: str, form: dict[str, str]
-) -> tuple[int, bytes]:
+async def _send_authn(site: Site, client: httpx.AsyncClient, url: str, form: dict[str, str]) -> tuple[int, bytes]:
     """POST the AuthnRequest, following at most ONE 303 on the same https host.
 
     Observed live 2026-10-07: the servlet answers `303 Location:
@@ -457,7 +453,7 @@ class TokenCache:
     used as dictionary keys; never persisted, never logged.
     """
 
-    def __init__(self, site: Site, clock: Callable[[], float] = time.monotonic):
+    def __init__(self, site: Site, clock: Callable[[], float] = time.monotonic) -> None:
         self._site = site
         self._clock = clock
         self._entries: dict[str, tuple[str, float]] = {}

@@ -115,7 +115,7 @@ def _reconcile(values: list[Decimal], total: Decimal, line_count: int) -> None:
     """Refuse the contract when its lines do not add up to `total`.
 
     A missing line would otherwise be written as a smaller portfolio."""
-    if abs(sum(values, Decimal("0")) - total) > _tolerance(line_count):
+    if abs(sum(values, Decimal(0)) - total) > _tolerance(line_count):
         raise PositionsFormatError("PORTFOLIO_INCOMPLETE")
 
 
@@ -224,7 +224,7 @@ def parse_life(payload: Any) -> dict[str, Any]:
                 if product.get("valorisationDate") is not None:
                     raise _format_changed()
                 quantity = amount
-                unit_price = Decimal("1")
+                unit_price = Decimal(1)
             else:
                 quantity = _number(product.get("quantity"))
                 if quantity < 0:
@@ -411,8 +411,7 @@ def parse_operations(payload: Any, life_codes: list[str]) -> dict[str, list[dict
         operations: list[dict[str, Any]] = []
         for year in _list(contract.get("yearData")):
             year = _dict(year)
-            for raw in _list(year.get("operations")):
-                operations.append(_operation(raw))
+            operations.extend(_operation(raw) for raw in _list(year.get("operations")))
         found[code] = operations if _keys_distinct(operations) else None
     return {code: found.get(code) for code in life_codes}
 

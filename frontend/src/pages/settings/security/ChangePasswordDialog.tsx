@@ -40,7 +40,7 @@ function ChangePasswordForm({ close }: { close: () => void }) {
   const tooShort = newPassword.length < MIN_LENGTH
   const mismatch = newPassword !== confirmation
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.SubmitEvent) => {
     e.preventDefault()
     if (change.isPending) return
     if (!currentPassword || tooShort || mismatch) {

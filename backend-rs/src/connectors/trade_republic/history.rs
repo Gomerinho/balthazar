@@ -18,12 +18,9 @@ use crate::ledger::{accounts, holdings, members, prices, reconstruct, transactio
 /// Backfills the traded instruments' prices and fills the holes of each account's history. Run
 /// after the import committed, outside any transaction; never fatal.
 pub(super) async fn draw(state: &AppState, member_id: i64) {
-    let list = match accounts::find_all_by_member(&state.db, member_id).await {
-        Ok(list) => list,
-        Err(_) => {
-            tracing::warn!("Trade Republic history not drawn (member={member_id})");
-            return;
-        }
+    let Ok(list) = accounts::find_all_by_member(&state.db, member_id).await else {
+        tracing::warn!("Trade Republic history not drawn (member={member_id})");
+        return;
     };
     for account in list.iter().filter(|a| {
         a.provider.as_deref() == Some(PROVIDER)

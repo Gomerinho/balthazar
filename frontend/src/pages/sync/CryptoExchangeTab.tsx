@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ArrowsClockwise, Plus, Trash } from '@phosphor-icons/react'
+import { ArrowsClockwiseIcon, PlusIcon, TrashIcon } from '@phosphor-icons/react'
 import { Button } from '@astryxdesign/core/Button'
 import { Card } from '@astryxdesign/core/Card'
 import { Icon } from '@astryxdesign/core/Icon'
@@ -68,7 +68,7 @@ export function CryptoExchangeTab() {
             ref={openerRef}
             label={t('sync.exchanges.add')}
             variant="primary"
-            icon={<Icon icon={Plus} />}
+            icon={<Icon icon={PlusIcon} />}
             onClick={() => setShowAddForm(true)}
           />
         </div>
@@ -114,7 +114,7 @@ export function CryptoExchangeTab() {
                           />
                         </span>
                       )}
-                      {EXCHANGE_NAMES[exchange.exchangeType] ?? exchange.exchangeType}
+                      {EXCHANGE_NAMES[exchange.exchangeType]}
                     </span>
                   }
                   // A node, not a string: Astryx cuts a string to one line, and the region with
@@ -124,7 +124,7 @@ export function CryptoExchangeTab() {
                     <div className="flex items-center gap-1">
                       <Button
                         label={t('sync.exchanges.sync')}
-                        icon={<Icon icon={ArrowsClockwise} />}
+                        icon={<Icon icon={ArrowsClockwiseIcon} />}
                         isIconOnly
                         variant="ghost"
                         size="sm"
@@ -134,7 +134,7 @@ export function CryptoExchangeTab() {
                       />
                       <Button
                         label={t('sync.exchanges.remove')}
-                        icon={<Icon icon={Trash} />}
+                        icon={<Icon icon={TrashIcon} />}
                         isIconOnly
                         variant="ghost"
                         size="sm"

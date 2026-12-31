@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Check, Plus } from '@phosphor-icons/react'
+import { CheckIcon, PlusIcon } from '@phosphor-icons/react'
 import { Button } from '@astryxdesign/core/Button'
 import { Icon } from '@astryxdesign/core/Icon'
 import { CheckboxList, CheckboxListItem } from '@astryxdesign/core/CheckboxList'
@@ -55,10 +55,9 @@ function tokenize(label: string): string[] {
 }
 
 function buildPattern(tokens: string[], selected: Set<number>): string {
-  return Array.from(selected)
-    .filter((i) => i < tokens.length)
-    .sort((a, b) => a - b)
-    .map((i) => tokens[i].toLowerCase())
+  return tokens
+    .filter((_, i) => selected.has(i))
+    .map((token) => token.toLowerCase())
     .join(' ')
 }
 
@@ -117,7 +116,7 @@ function RuleWordPicker({
   onClose: () => void
 }) {
   const { t, i18n } = useTranslation()
-  const locale = localeFromLanguage(i18n?.resolvedLanguage ?? i18n?.language ?? 'fr')
+  const locale = localeFromLanguage(i18n.resolvedLanguage ?? i18n.language)
   const tokens = useMemo(() => tokenize(source.label), [source.label])
 
   // Every word but the bank's identifiers, which differ from one operation to the next.
@@ -226,6 +225,7 @@ function RuleWordPicker({
                     // An identifier the bank generates: shown, so the label reads whole, but never
                     // offered, since no other operation carries it.
                     <Text
+                      // oxlint-disable-next-line react/no-array-index-key -- a word is its place in the label, where it may come twice
                       key={i}
                       type="supporting"
                       color="secondary"
@@ -237,11 +237,12 @@ function RuleWordPicker({
                     // A plus on a word left out and a check on a word kept: Astryx's pressed fill
                     // alone left a word left out looking like plain text, not like a choice.
                     <ToggleButton
+                      // oxlint-disable-next-line react/no-array-index-key -- a word is its place in the label, where it may come twice
                       key={i}
                       label={tok}
                       size="sm"
-                      icon={<Icon icon={Plus} />}
-                      pressedIcon={<Icon icon={Check} />}
+                      icon={<Icon icon={PlusIcon} />}
+                      pressedIcon={<Icon icon={CheckIcon} />}
                       isPressed={selected.has(i)}
                       onPressedChange={() => toggleToken(i)}
                     />

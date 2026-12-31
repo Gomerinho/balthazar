@@ -77,9 +77,7 @@ pub(crate) async fn followed_for_chart(
         return Ok(None);
     };
     let upper = java_trim(key).to_uppercase();
-    let line = line
-        .map(|l| java_trim(l).to_uppercase())
-        .unwrap_or_default();
+    let line = line.map_or_default(|l| java_trim(l).to_uppercase());
     // Read access, the holding and its alias in one statement. A revoked share must never
     // authorize a later lookup. No account row means 404, a readable account with no matching
     // holding or alias returns NULL. An ISIN can match the chart key but never grants access

@@ -48,7 +48,7 @@ function monthOutlook(
   const upcoming = current
     ? (calendar ?? [])
         .filter((due) => due.dueDate >= today && due.dueDate <= flow.to)
-        .sort((a, b) => a.dueDate.localeCompare(b.dueDate))
+        .toSorted((a, b) => a.dueDate.localeCompare(b.dueDate))
     : []
   const upcomingTotal = cents(upcoming.reduce((sum, due) => sum + due.expectedAmount, 0))
   return {

@@ -58,7 +58,7 @@ export function draftFromPosition(
     subscriptionPrice: editableAmount(position.subscriptionPriceEur, locale),
     annualDistribution: editableAmount(position.annualDistributionPerShareEur, locale),
     distributionFrequency: position.distributionFrequency ?? '',
-    dividendPolicy: position.dividendPolicy ?? 'CASH',
+    dividendPolicy: position.dividendPolicy,
     jouissanceDate: position.jouissanceDate ?? '',
     corumFundCode: position.corumFundCode ?? '',
     sofidyFundCode: position.sofidyFundCode ?? '',

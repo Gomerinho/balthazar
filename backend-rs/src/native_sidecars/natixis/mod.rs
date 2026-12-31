@@ -45,9 +45,7 @@ use self::operations_parser::{
 use self::pending::{LoginState, PendingEntry, PendingStore};
 use self::savings_parser::{SavingsFormatError, fund_code, fund_ids, parse_plans};
 use crate::clock::{Clock, SystemClock};
-use crate::native_sidecars::common::{
-    MAX_RESPONSE_BYTES, ReadBodyError, read_capped_bytes, read_capped_text,
-};
+use crate::http::body::{MAX_RESPONSE_BYTES, ReadBodyError, read_capped_bytes, read_capped_text};
 use crate::native_sidecars::{NativeError, NativeResponse, method_not_allowed, not_found};
 
 pub const CLIENT_ID: &str = "ad7e6480-cb40-4b44-9149-1738a24460fc";
@@ -233,6 +231,8 @@ pub struct NatixisConfig {
     pub operations_budget: Duration,
     pub fund_detail_budget: Duration,
     pub clock: Arc<dyn Clock>,
+    /// The application's civil time zone (APP_TIMEZONE), whose days the window of operations is in.
+    pub zone: chrono_tz::Tz,
 }
 
 impl Default for NatixisConfig {
@@ -253,6 +253,7 @@ impl Default for NatixisConfig {
             operations_budget: Duration::from_secs(OPERATIONS_BUDGET_SECONDS),
             fund_detail_budget: Duration::from_secs(FUND_DETAIL_BUDGET_SECONDS),
             clock: Arc::new(SystemClock),
+            zone: chrono_tz::UTC,
         }
     }
 }
@@ -337,7 +338,7 @@ impl NativeNatixis {
                     let (status, detail) = method_not_allowed(&method);
                     return Err(NativeError::new(status, detail));
                 }
-                self.handle_cancel(body).await
+                self.handle_cancel(body)
             }
             "/positions" => {
                 if method != Method::POST {
@@ -357,11 +358,9 @@ impl NativeNatixis {
         let mut headers = HeaderMap::new();
         headers.insert(USER_AGENT_HEADER, HeaderValue::from_static(USER_AGENT));
         headers.insert(ACCEPT_LANGUAGE, HeaderValue::from_static("fr-FR,fr;q=0.9"));
-        reqwest::Client::builder()
+        crate::http::http_client_builder(Some(self.inner.config.request_timeout))
             .default_headers(headers)
             .cookie_store(true)
-            .redirect(reqwest::redirect::Policy::none())
-            .timeout(self.inner.config.request_timeout)
             .build()
             .map_err(|_| {
                 NatixisError::new(
@@ -426,7 +425,7 @@ impl NativeNatixis {
         fut: Fut,
     ) -> Result<T, NativeError>
     where
-        Fut: std::future::Future<Output = Result<T, NatixisError>>,
+        Fut: Future<Output = Result<T, NatixisError>>,
     {
         match tokio::time::timeout(deadline, fut).await {
             Ok(Ok(value)) => Ok(value),
@@ -568,7 +567,7 @@ impl NativeNatixis {
         ))
     }
 
-    async fn handle_cancel(&self, body: Option<Value>) -> Result<NativeResponse, NativeError> {
+    fn handle_cancel(&self, body: Option<Value>) -> Result<NativeResponse, NativeError> {
         let req = CancelRequest::parse(body)?;
         self.inner.pending.close(&req.process_id);
         Ok(NativeResponse::no_content())
@@ -1429,13 +1428,11 @@ impl NativeNatixis {
         access_token: &str,
         employee_id: &str,
     ) -> Option<(Vec<FinishedDemand>, Vec<Value>, String)> {
-        let now = self.inner.config.clock.now();
-        let today = now.date_naive().format("%Y-%m-%d").to_string();
+        let config = &self.inner.config;
+        let today = config.clock.now().with_timezone(&config.zone).date_naive();
         let window_days = OPERATIONS_HISTORY_YEARS * 365 - 1;
-        let since = (now - chrono::Duration::days(window_days))
-            .date_naive()
-            .format("%Y-%m-%d")
-            .to_string();
+        let since = (today - chrono::Duration::days(window_days)).to_string();
+        let today = today.to_string();
         let emp_segment = employee_path(employee_id).ok()?;
         let listing_path = format!("/transaction/v1/employees/{emp_segment}/transactions");
 
@@ -1698,30 +1695,26 @@ pub(crate) fn html_unescape(input: &str) -> String {
     }
     let mut out = String::with_capacity(input.len());
     let mut rest = input;
-    while let Some(amp) = rest.find('&') {
-        out.push_str(&rest[..amp]);
-        let after_amp = &rest[amp + 1..];
-        if let Some(semi) = after_amp.find(';') {
-            let entity = &after_amp[..semi];
+    while let Some((before, after_amp)) = rest.split_once('&') {
+        out.push_str(before);
+        if let Some((entity, after_entity)) = after_amp.split_once(';') {
             let decoded = match entity {
                 "amp" => Some('&'),
                 "lt" => Some('<'),
                 "gt" => Some('>'),
                 "quot" => Some('"'),
                 "apos" => Some('\''),
-                _ if entity.starts_with("#x") || entity.starts_with("#X") => {
-                    u32::from_str_radix(&entity[2..], 16)
-                        .ok()
-                        .and_then(char::from_u32)
-                }
-                _ if entity.starts_with('#') => {
-                    entity[1..].parse::<u32>().ok().and_then(char::from_u32)
-                }
-                _ => None,
+                _ => entity.strip_prefix('#').and_then(|number| {
+                    let code = match number.strip_prefix(['x', 'X']) {
+                        Some(hex) => u32::from_str_radix(hex, 16),
+                        None => number.parse(),
+                    };
+                    code.ok().and_then(char::from_u32)
+                }),
             };
             if let Some(ch) = decoded {
                 out.push(ch);
-                rest = &after_amp[semi + 1..];
+                rest = after_entity;
                 continue;
             }
         }

@@ -75,8 +75,10 @@ const ACCOUNT_OWNERSHIP: Table = Table {
         ("updated_at", Instant),
     ],
     scope: Scope::Member,
-    sql: "SELECT id, account_id, member_id, share_percent, created_at, updated_at \
-          FROM account_ownership WHERE member_id = ?1 ORDER BY id",
+    sql: crate::db::sql!(
+        "SELECT id, account_id, member_id, share_percent, created_at, updated_at \
+          FROM account_ownership WHERE member_id = ?1 ORDER BY id"
+    ),
 };
 
 const ACCOUNTS: Table = Table {
@@ -98,9 +100,11 @@ const ACCOUNTS: Table = Table {
         ("updated_at", Instant),
     ],
     scope: Scope::Member,
-    sql: "SELECT id, name, type, provider, currency, current_balance, cash_balance, ticker, \
+    sql: crate::db::sql!(
+        "SELECT id, name, type, provider, currency, current_balance, cash_balance, ticker, \
           is_manual, color, external_account_id, last_synced_at, created_at, updated_at \
-          FROM account WHERE member_id = ?1 AND deleted_at IS NULL ORDER BY created_at, id",
+          FROM account WHERE member_id = ?1 AND deleted_at IS NULL ORDER BY created_at, id"
+    ),
 };
 
 const BALANCE_SNAPSHOTS: Table = Table {
@@ -114,8 +118,10 @@ const BALANCE_SNAPSHOTS: Table = Table {
         ("created_at", Instant),
     ],
     scope: Scope::PerAccount,
-    sql: "SELECT id, account_id, date, balance, invested_amount, created_at \
-          FROM balance_snapshot WHERE account_id = ?1 ORDER BY date, id",
+    sql: crate::db::sql!(
+        "SELECT id, account_id, date, balance, invested_amount, created_at \
+          FROM balance_snapshot WHERE account_id = ?1 ORDER BY date, id"
+    ),
 };
 
 const BANK_CONNECTIONS: Table = Table {
@@ -131,8 +137,10 @@ const BANK_CONNECTIONS: Table = Table {
         ("updated_at", Instant),
     ],
     scope: Scope::Member,
-    sql: "SELECT id, requisition_id, institution_id, institution_name, status, last_synced_at, created_at, updated_at \
-          FROM requisition WHERE member_id = ?1 ORDER BY id",
+    sql: crate::db::sql!(
+        "SELECT id, requisition_id, institution_id, institution_name, status, last_synced_at, created_at, updated_at \
+          FROM requisition WHERE member_id = ?1 ORDER BY id"
+    ),
 };
 
 const DEBTS: Table = Table {
@@ -153,9 +161,11 @@ const DEBTS: Table = Table {
         ("updated_at", Instant),
     ],
     scope: Scope::Member,
-    sql: "SELECT id, account_id, linked_account_id, borrowed_amount, interest_rate, monthly_payment, \
+    sql: crate::db::sql!(
+        "SELECT id, account_id, linked_account_id, borrowed_amount, interest_rate, monthly_payment, \
           lender_name, start_date, end_date, insurance_monthly, file_fees, created_at, updated_at \
-          FROM debt WHERE member_id = ?1 ORDER BY id",
+          FROM debt WHERE member_id = ?1 ORDER BY id"
+    ),
 };
 
 const HOLDINGS: Table = Table {
@@ -176,9 +186,11 @@ const HOLDINGS: Table = Table {
         ("updated_at", Instant),
     ],
     scope: Scope::PerAccount,
-    sql: "SELECT id, account_id, ticker, name, quantity, average_buy_in, current_price, quote_currency, \
+    sql: crate::db::sql!(
+        "SELECT id, account_id, ticker, name, quantity, average_buy_in, current_price, quote_currency, \
           provider_value_eur, provider_pnl_eur, last_synced_at, created_at, updated_at \
-          FROM account_holding WHERE account_id = ?1 ORDER BY id",
+          FROM account_holding WHERE account_id = ?1 ORDER BY id"
+    ),
 };
 
 const PEER_COUNTERPARTIES: Table = Table {
@@ -192,8 +204,10 @@ const PEER_COUNTERPARTIES: Table = Table {
         ("updated_at", Instant),
     ],
     scope: Scope::Member,
-    sql: "SELECT id, member_id, name, note, created_at, updated_at \
-          FROM peer_counterparty WHERE member_id = ?1 ORDER BY name, id",
+    sql: crate::db::sql!(
+        "SELECT id, member_id, name, note, created_at, updated_at \
+          FROM peer_counterparty WHERE member_id = ?1 ORDER BY name, id"
+    ),
 };
 
 // The derived queries walk account.member, and Hibernate applies Account's
@@ -213,10 +227,12 @@ const PEER_LOAN_REPAYMENTS: Table = Table {
         ("updated_at", Instant),
     ],
     scope: Scope::Member,
-    sql: "SELECT r.id, r.account_id, r.paid_on, r.amount, r.kind, r.note, r.cash_transaction_id, r.cash_leg_owned, \
+    sql: crate::db::sql!(
+        "SELECT r.id, r.account_id, r.paid_on, r.amount, r.kind, r.note, r.cash_transaction_id, r.cash_leg_owned, \
           r.created_at, r.updated_at FROM peer_loan_repayment r \
           JOIN account a ON a.id = r.account_id AND a.deleted_at IS NULL \
-          WHERE a.member_id = ?1 ORDER BY r.paid_on, r.id",
+          WHERE a.member_id = ?1 ORDER BY r.paid_on, r.id"
+    ),
 };
 
 const PEER_LOAN_TERMS: Table = Table {
@@ -240,11 +256,13 @@ const PEER_LOAN_TERMS: Table = Table {
         ("updated_at", Instant),
     ],
     scope: Scope::Member,
-    sql: "SELECT t.id, t.account_id, t.counterparty_id, t.principal, t.lent_at, t.expected_back, t.annual_rate, \
+    sql: crate::db::sql!(
+        "SELECT t.id, t.account_id, t.counterparty_id, t.principal, t.lent_at, t.expected_back, t.annual_rate, \
           t.rate_period, t.planned_monthly_amount, t.planned_months, t.linked_account_id, \
           t.lending_transaction_id, t.note, t.closed_at, t.created_at, t.updated_at FROM peer_loan_terms t \
           JOIN account a ON a.id = t.account_id AND a.deleted_at IS NULL \
-          WHERE a.member_id = ?1 ORDER BY t.lent_at, t.id",
+          WHERE a.member_id = ?1 ORDER BY t.lent_at, t.id"
+    ),
 };
 
 const PROPERTY_VALUATIONS: Table = Table {
@@ -266,9 +284,11 @@ const PROPERTY_VALUATIONS: Table = Table {
         ("updated_at", Instant),
     ],
     scope: Scope::Member,
-    sql: "SELECT id, account_id, valued_at, estimated_value, low_value, high_value, price_per_sqm, \
+    sql: crate::db::sql!(
+        "SELECT id, account_id, valued_at, estimated_value, low_value, high_value, price_per_sqm, \
           provider, confidence, sample_size, source_year, method_detail, created_at, updated_at \
-          FROM property_valuation WHERE member_id = ?1 ORDER BY id",
+          FROM property_valuation WHERE member_id = ?1 ORDER BY id"
+    ),
 };
 
 const TRANSACTIONS: Table = Table {
@@ -291,9 +311,11 @@ const TRANSACTIONS: Table = Table {
         ("created_at", Instant),
     ],
     scope: Scope::PerAccount,
-    sql: "SELECT id, account_id, date, description, amount, type, category, native_currency, is_manual, tx_type, \
+    sql: crate::db::sql!(
+        "SELECT id, account_id, date, description, amount, type, category, native_currency, is_manual, tx_type, \
           ticker, quantity, price_per_unit, fees, created_at \
-          FROM \"transaction\" WHERE account_id = ?1 ORDER BY date DESC, id DESC",
+          FROM \"transaction\" WHERE account_id = ?1 ORDER BY date DESC, id DESC"
+    ),
 };
 
 const WALLET_ADDRESSES: Table = Table {
@@ -308,8 +330,10 @@ const WALLET_ADDRESSES: Table = Table {
         ("updated_at", Instant),
     ],
     scope: Scope::Member,
-    sql: "SELECT id, chain, address, label, last_synced_at, created_at, updated_at \
-          FROM wallet_address WHERE member_id = ?1 ORDER BY id",
+    sql: crate::db::sql!(
+        "SELECT id, chain, address, label, last_synced_at, created_at, updated_at \
+          FROM wallet_address WHERE member_id = ?1 ORDER BY id"
+    ),
 };
 
 pub const EXPORTERS: [Exporter; 14] = [
@@ -363,6 +387,7 @@ async fn query(
     columns: &[(&str, Kind)],
     key: i64,
 ) -> Result<Vec<Vec<Cell>>, crate::db::Error> {
+    // allowed(unchecked-sql): each statement given is written with `sql!` or `sql_any_member!`
     let rows = crate::db::query(sql)
         .bind(key)
         .fetch_all(&mut *conn)
@@ -438,9 +463,9 @@ pub async fn profile(
 ) -> Result<Vec<Cell>, crate::db::Error> {
     let mut rows = query(
         conn,
-        "SELECT u.id, u.username, u.role, u.is_activated, u.acknowledged_warning, u.created_at, u.updated_at, \
+        crate::db::sql!("SELECT u.id, u.username, u.role, u.is_activated, u.acknowledged_warning, u.created_at, u.updated_at, \
          m.id, m.display_name, m.avatar_color, m.is_managed \
-         FROM app_user u JOIN family_member m ON m.id = u.member_id WHERE u.id = ?1",
+         FROM app_user u JOIN family_member m ON m.id = u.member_id WHERE u.id = ?1"),
         &PROFILE_COLUMNS,
         who.user_id,
     )
@@ -493,8 +518,8 @@ pub async fn goals(
 ) -> Result<Vec<Vec<Cell>>, crate::db::Error> {
     query(
         conn,
-        "SELECT id, name, type, target_amount, deadline, monthly_amount, expected_return, \
-         start_date, end_date, created_at, updated_at FROM goal WHERE member_id = ?1 ORDER BY created_at, id",
+        crate::db::sql!("SELECT id, name, type, target_amount, deadline, monthly_amount, expected_return, \
+         start_date, end_date, created_at, updated_at FROM goal WHERE member_id = ?1 ORDER BY created_at, id"),
         &GOAL_COLUMNS,
         member_id,
     )
@@ -527,7 +552,9 @@ pub const GOAL_CHILDREN: [GoalChild; 4] = [
     GoalChild {
         field: "contributors",
         columns: &[("member_id", Int)],
-        sql: "SELECT member_id FROM goal_contributor WHERE goal_id = ?1 ORDER BY member_id",
+        sql: crate::db::sql!(
+            "SELECT member_id FROM goal_contributor WHERE goal_id = ?1 ORDER BY member_id"
+        ),
     },
     GoalChild {
         field: "manual_contributions",
@@ -537,17 +564,23 @@ pub const GOAL_CHILDREN: [GoalChild; 4] = [
             ("amount", Dec),
             ("member_id", Int),
         ],
-        sql: "SELECT id, year_month, amount, member_id FROM goal_manual_contribution WHERE goal_id = ?1 ORDER BY id",
+        sql: crate::db::sql!(
+            "SELECT id, year_month, amount, member_id FROM goal_manual_contribution WHERE goal_id = ?1 ORDER BY id"
+        ),
     },
     GoalChild {
         field: "allocations",
         columns: &[("id", Int), ("ticker", Text), ("monthly_amount", Dec)],
-        sql: "SELECT id, ticker, monthly_amount FROM goal_allocation WHERE goal_id = ?1 ORDER BY id",
+        sql: crate::db::sql!(
+            "SELECT id, ticker, monthly_amount FROM goal_allocation WHERE goal_id = ?1 ORDER BY id"
+        ),
     },
     GoalChild {
         field: "month_overrides",
         columns: &[("id", Int), ("year_month", Text), ("amount", Dec)],
-        sql: "SELECT id, year_month, amount FROM goal_month_override WHERE goal_id = ?1 ORDER BY id",
+        sql: crate::db::sql!(
+            "SELECT id, year_month, amount FROM goal_month_override WHERE goal_id = ?1 ORDER BY id"
+        ),
     },
 ];
 

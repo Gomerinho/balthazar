@@ -1,5 +1,5 @@
-import { useMutation } from '@tanstack/react-query'
 import { useInvalidatingMutation } from '@/hooks/use-invalidating-mutation'
+import { useReadOnlyMutation } from '@/hooks/use-read-only-mutation'
 import { actualBudgetApi } from './api'
 import type { ActualImportRequest } from './types'
 
@@ -24,13 +24,13 @@ const ACTUAL_IMPORT_INVALIDATIONS = [
 ] as const
 
 export function usePreviewActualBudget() {
-  return useMutation({
+  return useReadOnlyMutation({
     mutationFn: (file: File) => actualBudgetApi.preview(file),
   })
 }
 
 export function usePlanActualImport() {
-  return useMutation({
+  return useReadOnlyMutation({
     mutationFn: (request: ActualImportRequest) => actualBudgetApi.plan(request),
   })
 }

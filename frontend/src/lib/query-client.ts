@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react'
-import { QueryClient, type Query } from '@tanstack/react-query'
+import { QueryClient, type Query, type QueryKey } from '@tanstack/react-query'
 import { api } from './api-client'
+import type { PriceRefreshStatus } from '@/types/api'
 
 export function createQueryClient() {
   return new QueryClient({
@@ -18,7 +19,7 @@ export function createQueryClient() {
 function viewOf(path: string): string {
   if (path.startsWith('/history/pnl')) return 'pnl'
   if (path.startsWith('/history/net-worth')) return 'net-worth-intraday'
-  return path.split('/')[1]
+  return path.split('/')[1] ?? path
 }
 
 // The paths whose latest answer holds an earlier price.
@@ -47,12 +48,6 @@ export function useEarlierPrices(path: string): boolean {
 // 1, 2, 4 then every 8 seconds: about two minutes, past the slowest batch a silent provider holds.
 const POLL_DELAYS_MS = Array.from({ length: 17 }, (_, i) => Math.min(2 ** i, 8) * 1000)
 
-interface PriceRefreshStatus {
-  refreshing: boolean
-  /** How many background fetches have brought a value so far. */
-  landed: number
-}
-
 /**
  * The backend answers from the last known prices and fetches the live ones behind the answer,
  * marking such an answer. Ask until those fetches are over, then read the marked views once
@@ -67,7 +62,7 @@ export function followPriceRefreshes(client: QueryClient) {
     const { method, url = '' } = response.config
     if (method !== 'get') return response
     noteAnswer(url, 'x-prices-earlier' in response.headers)
-    const mark = response.headers['x-prices-refreshing']
+    const mark: unknown = response.headers['x-prices-refreshing']
     if (!mark) return response
     marked.add(viewOf(url))
     marks++
@@ -80,9 +75,11 @@ export function followPriceRefreshes(client: QueryClient) {
   async function follow() {
     let landed = 0
     for (const delay of POLL_DELAYS_MS) {
+      // oxlint-disable-next-line no-await-in-loop -- one question at a time, each after a longer pause
       await new Promise((resolve) => setTimeout(resolve, delay))
       const seen = marks
       try {
+        // oxlint-disable-next-line no-await-in-loop -- one question at a time, each after a longer pause
         const { data } = await api.get<PriceRefreshStatus>('/prices/refreshing', {
           skipGlobalErrorRedirect: true,
         })
@@ -122,11 +119,11 @@ const READ_TOGETHER_MS = 10_000
  * that moved in between does not leave two totals. The one just read is recent: it stops there.
  */
 export function keepTotalsTogether(client: QueryClient) {
-  const lastSeen = new WeakMap<Query, unknown>()
+  const lastSeen = new WeakMap<object, unknown>()
   client.getQueryCache().subscribe((event) => {
     if (event.type !== 'updated' || event.action.type !== 'success') return
     const { query } = event
-    const [view, ...rest] = query.queryKey
+    const [view, ...rest] = query.queryKey as QueryKey
     if (view !== 'dashboard' && !(view === 'accounts' && rest.length === 0)) return
     // An unchanged answer keeps its reference.
     if (lastSeen.get(query) === query.state.data) return

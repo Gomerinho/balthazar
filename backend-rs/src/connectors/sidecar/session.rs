@@ -339,7 +339,10 @@ struct Written<'a> {
     credentials: Option<&'a str>,
     unsupported_contracts: Option<&'a str>,
     skipped_accounts: Option<&'a str>,
-    /// None: the statement does not write the column.
+    #[expect(
+        clippy::option_option,
+        reason = "the outer None is a statement that does not write the column, the inner one a NULL"
+    )]
     region: Option<Option<&'a str>>,
     error: Option<SidecarErrorCode>,
     life_ambiguous: i32,

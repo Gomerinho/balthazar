@@ -286,8 +286,7 @@ pub async fn owned_holdings_batch(
     for account in &accounts_list {
         let lines = lines_by_account
             .get(&account.id)
-            .map(Vec::as_slice)
-            .unwrap_or(&[]);
+            .map_or_default(Vec::as_slice);
         let quotes = if providers::is_never_market_priced(account) {
             &empty_quotes
         } else if account.account_type == AccountType::Crypto {
@@ -302,8 +301,7 @@ pub async fn owned_holdings_batch(
         };
         let history = moves_by_account
             .get(&account.id)
-            .map(|moves| LineHistory::of(moves, lines))
-            .unwrap_or_default();
+            .map_or_default(|moves| LineHistory::of(moves, lines));
         result.insert(
             account.id,
             lines

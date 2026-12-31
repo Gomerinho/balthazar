@@ -53,7 +53,7 @@ class ReconcileResponse(BaseModel):
 
 
 class StartResponse(BaseModel):
-    processId: str
+    processId: str = Field(repr=False)
     status: str
 
 

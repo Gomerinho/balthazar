@@ -155,27 +155,22 @@ function TermsForm({
     const errors = checkAmounts()
     const monthCount = numberOrNull(months)
     const monthlyValue = numberOrNull(monthly)
-    const hasMonths = monthCount != null && monthCount > 0
-    const hasMonthly = monthlyValue != null && monthlyValue > 0
-    if (!hasMonths && !hasMonthly) errors.months = t('peerLoan.validation.plan')
-    setFieldErrors(errors)
-    if (Object.values(errors).some(Boolean)) return null
+    const byMonths = monthCount != null && monthCount > 0 ? { months: monthCount } : null
+    const byPayment =
+      monthlyValue != null && monthlyValue > 0 ? { monthlyPayment: monthlyValue } : null
     // When the payment is the last field the member touched, it wins even though the
     // duration still carries the value filled by the previous run.
-    const usePayment = lastEdited === 'monthly' ? hasMonthly : !hasMonths && hasMonthly
-    const principalValue = numberOrNull(principal)!
+    const plan = lastEdited === 'monthly' ? (byPayment ?? byMonths) : (byMonths ?? byPayment)
+    if (!plan) errors.months = t('peerLoan.validation.plan')
+    setFieldErrors(errors)
+    const principalValue = numberOrNull(principal)
+    if (principalValue == null || !plan || Object.values(errors).some(Boolean)) return null
     try {
-      const result = usePayment
-        ? await simulate.mutateAsync({
-            principal: principalValue,
-            annualRate: annualRate(),
-            monthlyPayment: monthlyValue!,
-          })
-        : await simulate.mutateAsync({
-            principal: principalValue,
-            annualRate: annualRate(),
-            months: monthCount!,
-          })
+      const result = await simulate.mutateAsync({
+        principal: principalValue,
+        annualRate: annualRate(),
+        ...plan,
+      })
       setMonths(String(result.months))
       setMonthly(editable(result.monthlyPayment))
       setSimulation(result)
@@ -199,7 +194,8 @@ function TermsForm({
     if (note.trim().length > NOTE_MAX)
       errors.note = t('peerLoan.validation.noteTooLong', { max: NOTE_MAX })
     setFieldErrors(errors)
-    if (Object.values(errors).some(Boolean)) return
+    const principalValue = numberOrNull(principal)
+    if (principalValue == null || Object.values(errors).some(Boolean)) return
 
     let monthCount = numberOrNull(months)
     let monthlyValue = numberOrNull(monthly)
@@ -213,7 +209,7 @@ function TermsForm({
     }
     try {
       await onSubmit({
-        principal: numberOrNull(principal)!,
+        principal: principalValue,
         lentAt,
         expectedBack: expectedBack || null,
         annualRate: annualRate(),
@@ -273,7 +269,7 @@ function TermsForm({
         }))}
         value={linkedAccountId || undefined}
         onChange={(value) => {
-          setLinkedAccountId(value ?? '')
+          setLinkedAccountId(value)
           clearError('linkedAccount')
         }}
         hasSearch={cashAccounts.length > 8}

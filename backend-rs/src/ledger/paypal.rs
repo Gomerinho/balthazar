@@ -122,20 +122,22 @@ pub async fn leave_paypal_copies_out_of_budget(
     let mut tx = conn.begin().await?;
     // A row typed or categorised by hand since the read keeps counting; the second write is the
     // one that brings such a row back, so it re-checks nothing.
-    for (ids, sql) in [
-        (
-            out,
+    if !out.is_empty() {
+        crate::db::query(crate::db::sql!(
             "UPDATE \"transaction\" SET budget_neutral = true \
-             WHERE id IN (SELECT value FROM json_each(?1)) AND is_manual = false AND category_manual = false",
-        ),
-        (
-            back,
-            "UPDATE \"transaction\" SET budget_neutral = false WHERE id IN (SELECT value FROM json_each(?1))",
-        ),
-    ] {
-        if !ids.is_empty() {
-            crate::db::query(sql).bind(&ids).execute(&mut tx).await?;
-        }
+             WHERE id IN (SELECT value FROM json_each(?1)) AND is_manual = false AND category_manual = false"
+        ))
+        .bind(&out)
+        .execute(&mut tx)
+        .await?;
+    }
+    if !back.is_empty() {
+        crate::db::query(crate::db::sql!(
+            "UPDATE \"transaction\" SET budget_neutral = false WHERE id IN (SELECT value FROM json_each(?1))"
+        ))
+        .bind(&back)
+        .execute(&mut tx)
+        .await?;
     }
     tx.commit().await?;
     Ok(Pass { copies })

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Bank, DeviceMobile } from '@phosphor-icons/react'
+import { BankIcon, DeviceMobileIcon } from '@phosphor-icons/react'
 import { useTranslation } from 'react-i18next'
 import { CheckboxInput } from '@astryxdesign/core/CheckboxInput'
 import { Text } from '@astryxdesign/core/Text'
@@ -161,7 +161,7 @@ export function LbpPanel({ onConnected }: LbpPanelProps = {}) {
         .then((data) => {
           if (cancelled || attempt !== authAttempt.current) return
           if (Date.now() - readStartedAt >= LOST_COMPLETION_READ_TIMEOUT_MS) return
-          if (!data?.isActive) return
+          if (!data.isActive) return
           cancelled = true
           clearInterval(timer)
           setError(null)
@@ -302,7 +302,7 @@ export function LbpPanel({ onConnected }: LbpPanelProps = {}) {
     setAuthState('SUBMITTING')
     try {
       const result = await lbpApi.initiateAuth(customerIdValue, rememberValue)
-      const keys = result.keypad?.keys
+      const keys = result.keypad.keys
       // Mirror the backend's keypad guard: ten distinct digit labels, or nothing is
       // clickable. The backend refuses such a keypad too, but the UI must not render
       // one if it ever arrives.
@@ -316,8 +316,8 @@ export function LbpPanel({ onConnected }: LbpPanelProps = {}) {
         setAuthState('ERROR')
         return
       }
-      const columns = Number(result.keypad.columns)
-      const expires = Math.max(0, Math.floor(result.expiresInSeconds ?? 0))
+      const columns = result.keypad.columns
+      const expires = Math.max(0, Math.floor(result.expiresInSeconds))
       setPad({
         processId: result.processId,
         keys,
@@ -439,6 +439,7 @@ export function LbpPanel({ onConnected }: LbpPanelProps = {}) {
               {/* Family code only: the contract id is never shown. */}
               <ul className="flex flex-wrap gap-2">
                 {status.data?.unsupported.map((contract, index) => (
+                  // oxlint-disable-next-line react/no-array-index-key -- the bank may list one family twice, and a row holds no state
                   <li key={`${contract.familyCode}-${index}`}>
                     <Token label={contract.familyCode} />
                   </li>
@@ -463,7 +464,7 @@ export function LbpPanel({ onConnected }: LbpPanelProps = {}) {
             id="lbp-customer-id"
             kind="text"
             format="digits"
-            icon={Bank}
+            icon={BankIcon}
             label={t('sync.lbp.customerId')}
             minLength={MIN_IDENTIFIER}
             maxLength={MAX_IDENTIFIER}
@@ -485,7 +486,7 @@ export function LbpPanel({ onConnected }: LbpPanelProps = {}) {
         </form>
       )}
 
-      {keypadUp && pad && (
+      {keypadUp && (
         <ConnectorKeypad
           testIdPrefix="lbp"
           title={t('sync.lbp.keypad.title')}
@@ -494,7 +495,7 @@ export function LbpPanel({ onConnected }: LbpPanelProps = {}) {
           // The ten shuffled digit labels. The user clicks their own digits; only the clicked
           // positions leave this component.
           keys={pad.keys}
-          keyLabel={(index) => pad.keys[index]}
+          keyLabel={(index) => pad.keys[index] ?? ''}
           enteredCount={positions.length}
           enteredLabel={t('sync.lbp.keypad.entered', { count: positions.length })}
           countdownLabel={t('sync.lbp.keypad.countdownLabel')}
@@ -514,7 +515,7 @@ export function LbpPanel({ onConnected }: LbpPanelProps = {}) {
 
       {!connected && authState === 'AWAITING_APP' && (
         <ConnectorWaiting
-          icon={DeviceMobile}
+          icon={DeviceMobileIcon}
           title={t('sync.lbp.securPassPrompt')}
           hint={t('sync.lbp.securPassHint')}
         >

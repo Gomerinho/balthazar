@@ -4,9 +4,21 @@ interface ApiErrorBody {
   code?: string | null
 }
 
+/** What an axios error may carry. Anything can be thrown, so nothing of it is certain. */
+interface ApiErrorLike {
+  response?: {
+    status?: number
+    data?: ApiErrorBody & { errors?: Record<string, unknown> }
+  }
+  message?: string
+  code?: string
+}
+
+const asApiError = (err: unknown) => err as ApiErrorLike | null | undefined
+
 function tryParseJson(s: string): ApiErrorBody | null {
   try {
-    return JSON.parse(s)
+    return JSON.parse(s) as ApiErrorBody | null
   } catch {
     return null
   }
@@ -28,7 +40,7 @@ function isSafeMessage(s: string): boolean {
  * rejected so it can be replaced by a friendly fallback.
  */
 export function safeBackendMessage(err: unknown): string | null {
-  const axErr = err as { response?: { data?: ApiErrorBody }; message?: string }
+  const axErr = asApiError(err)
 
   const detail = axErr?.response?.data?.detail
   if (detail && typeof detail === 'string') {
@@ -63,18 +75,18 @@ export function extractErrorMessage(err: unknown, fallback = 'Une erreur est sur
 
 /** HTTP status of an axios-style error, or `undefined` when not available. */
 export function getErrorStatus(err: unknown): number | undefined {
-  return (err as { response?: { status?: number } })?.response?.status
+  return asApiError(err)?.response?.status
 }
 
 /** Backend `detail` string of an axios-style error, or `undefined` when absent. */
 export function getErrorDetail(err: unknown): string | undefined {
-  const detail = (err as { response?: { data?: ApiErrorBody } })?.response?.data?.detail
+  const detail = asApiError(err)?.response?.data?.detail
   return typeof detail === 'string' ? detail : undefined
 }
 
 /** Stable machine-readable code attached to a ProblemDetail response. */
 export function getErrorCode(err: unknown): string | undefined {
-  const code = (err as { response?: { data?: ApiErrorBody } })?.response?.data?.code
+  const code = asApiError(err)?.response?.data?.code
   return typeof code === 'string' ? code : undefined
 }
 
@@ -122,7 +134,7 @@ function matchTrDetail(detail: string, t: TFunc): string | null {
  */
 export function isTrSessionDeadError(err: unknown): boolean {
   if (getErrorCode(err) === 'SESSION_EXPIRED') return true
-  const detail = getErrorDetail(err) || ''
+  const detail = getErrorDetail(err) ?? ''
   return (
     detail.includes('expired') ||
     detail.includes('reconnect') ||
@@ -154,6 +166,8 @@ export function trErrorMessage(t: TFunc, code: string | null | undefined): strin
     case 'UPSTREAM_UNAVAILABLE':
     case 'INTERNAL_ERROR':
       return t('sync.tr.errors.serverError')
+    case null:
+    case undefined:
     default:
       return null
   }
@@ -173,6 +187,7 @@ export function isTrAttemptOverError(err: unknown): boolean {
     case 'UPSTREAM_UNAVAILABLE':
     case 'INTERNAL_ERROR':
       return true
+    case undefined:
     default:
       return false
   }
@@ -200,17 +215,15 @@ export function formatTrAuthError(err: unknown, t: TFunc): string {
   if (status === 429) return t('sync.tr.errors.tooManyAttempts')
 
   if (status === 500 || status === 502 || status === 503) {
-    const detail = getErrorDetail(err) || ''
+    const detail = getErrorDetail(err) ?? ''
     return matchTrDetail(detail, t) ?? t('sync.tr.errors.serverError')
   }
 
   if (status === 422) {
-    const detail = getErrorDetail(err) || ''
+    const detail = getErrorDetail(err) ?? ''
     const matched = matchTrDetail(detail, t)
     if (matched) return matched
-    const errors =
-      (err as { response?: { data?: { errors?: Record<string, unknown> } } })?.response?.data
-        ?.errors ?? {}
+    const errors = asApiError(err)?.response?.data?.errors ?? {}
     if (errors.phoneNumber) return t('sync.tr.errors.phoneNumberRequired')
     if (errors.pin) return t('sync.tr.errors.pinRequired')
     return t('sync.tr.errors.validationFailed')
@@ -227,6 +240,7 @@ export function okxErrorKey(code: string | undefined): string | undefined {
       return 'sync.exchanges.okxNegativeBalance'
     case 'OKX_STAKING_RECEIPT_IN_EARN':
       return 'sync.exchanges.okxStakingReceiptInEarn'
+    case undefined:
     default:
       return undefined
   }
@@ -266,8 +280,8 @@ export function formatYomoniError(
 }
 
 export function formatApiError(err: unknown, t: TFunc, fallbackKey = 'common.error'): string {
-  const status = (err as { response?: { status?: number } })?.response?.status
-  const code = (err as { code?: string })?.code
+  const status = getErrorStatus(err)
+  const code = asApiError(err)?.code
 
   if (!status && (code === 'ERR_NETWORK' || code === 'ECONNABORTED' || code === 'ETIMEDOUT')) {
     return t('common.errors.network')

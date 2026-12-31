@@ -534,29 +534,28 @@ async fn resolve_callback(
     auth: &crate::auth::Auth,
 ) -> Result<Requisition, EbError> {
     let member_id = auth.member_id;
-    match oauth_state.filter(|s| !crate::ledger::sync_values::java_is_blank(s)) {
-        Some(nonce) => {
-            if let Some(req) = requisitions::find_by_oauth_state(&state.db, nonce).await? {
-                if req.member_id == member_id {
-                    return Ok(req);
-                }
-                tracing::warn!(
-                    "Rejected Enable Banking OAuth callback: caller member {} is not authorized for requisition #{} (owner member {})",
-                    member_id,
-                    req.id,
-                    req.member_id
-                );
-                return Err(EbError::sync(
-                    "Unknown or expired bank connection. Please initiate a new connection.",
-                ));
+    if let Some(nonce) = oauth_state.filter(|s| !crate::ledger::sync_values::java_is_blank(s)) {
+        if let Some(req) = requisitions::find_by_oauth_state(&state.db, nonce).await? {
+            if req.member_id == member_id {
+                return Ok(req);
             }
             tracing::warn!(
-                "OAuth callback state not found — trying legacy (pre-nonce) requisitions for member {member_id}"
+                "Rejected Enable Banking OAuth callback: caller member {} is not authorized for requisition #{} (owner member {})",
+                member_id,
+                req.id,
+                req.member_id
             );
+            return Err(EbError::sync(
+                "Unknown or expired bank connection. Please initiate a new connection.",
+            ));
         }
-        None => tracing::warn!(
+        tracing::warn!(
+            "OAuth callback state not found — trying legacy (pre-nonce) requisitions for member {member_id}"
+        );
+    } else {
+        tracing::warn!(
             "OAuth callback without state — trying legacy (pre-nonce) requisitions for member {member_id}"
-        ),
+        );
     }
     requisitions::find_by_status_and_member(&state.db, RequisitionStatus::Created, member_id)
         .await?
@@ -812,6 +811,8 @@ fn account_currency_after_upsert(stored: Option<&Account>, data: &AccountData) -
         .is_some_and(|balance| !(stored_card && balance > Decimal::ZERO));
     match stored {
         Some(account) if !resets => account.currency.clone(),
+        // allowed(invented-currency): the write stores the account in euros when the bank names no
+        // currency
         _ => data.currency.clone().unwrap_or_else(|| "EUR".to_owned()),
     }
 }
@@ -864,6 +865,8 @@ async fn ask_first(
                 account_currency_after_upsert(None, d),
             ),
         };
+        // allowed(invented-currency): the write stores the account in euros when the bank names no
+        // currency
         needs.currency(d.currency.as_deref().unwrap_or("EUR"));
         asked.push(ask_transactions(state, d, session_id, since, &currency).await);
     }
@@ -1062,6 +1065,8 @@ async fn match_account(
     data: &AccountData,
     member_id: i64,
 ) -> crate::db::Result<Stored> {
+    // allowed(invented-currency): the write stores the account in euros when the bank names no
+    // currency
     let currency = data.currency.as_deref().unwrap_or("EUR");
     // A card may carry the IBAN of the account it is debited from: never match it on the card.
     let iban = data
@@ -1144,61 +1149,60 @@ async fn upsert_account(
     });
     let now = state.clock.now();
     let created = existing.is_none();
-    let account = match existing {
-        Some(mut account) => {
-            // A balance left as is keeps the currency it was stored in.
-            if let Some(balance) = balance {
-                account.currency = currency.clone();
-                account.current_balance = balance;
-            }
-            account.last_synced_at = Some(now);
-            // The provider may have rotated the uid (Enable Banking v0.16.4, Boursorama).
-            account.external_account_id = Some(data.external_id.clone());
-            if let Some(iban) = iban {
-                // A deleted sidecar account can be restored on reconnect, so it still reserves its IBAN.
-                let taken = accounts::exists_by_iban_currency_and_member_other_than(
-                    &mut *conn, iban, &currency, member_id, account.id,
+    let account = if let Some(mut account) = existing {
+        // A balance left as is keeps the currency it was stored in.
+        if let Some(balance) = balance {
+            account.currency = currency.clone();
+            account.current_balance = balance;
+        }
+        account.last_synced_at = Some(now);
+        // The provider may have rotated the uid (Enable Banking v0.16.4, Boursorama).
+        account.external_account_id = Some(data.external_id.clone());
+        if let Some(iban) = iban {
+            // A deleted sidecar account can be restored on reconnect, so it still reserves its IBAN.
+            let taken = accounts::exists_by_iban_currency_and_member_other_than(
+                &mut *conn, iban, &currency, member_id, account.id,
+            )
+            .await?
+                || accounts::exists_soft_deleted_by_iban(
+                    &mut *conn,
+                    iban,
+                    member_id,
+                    Some(&currency),
+                    None,
                 )
-                .await?
-                    || accounts::exists_soft_deleted_by_iban(
-                        &mut *conn,
-                        iban,
-                        member_id,
-                        Some(&currency),
-                        None,
-                    )
-                    .await?;
-                if !taken {
-                    account.iban = Some(iban.to_owned());
-                }
+                .await?;
+            if !taken {
+                account.iban = Some(iban.to_owned());
             }
-            if account.logo_url.is_none() && req.logo_url.is_some() {
-                account.logo_url = req.logo_url.clone();
-            }
-            account.requisition_id = Some(req.id);
-            refresh_card_identity(&mut account, data);
-            refresh_savings_type(&mut account, data);
-            accounts::update(&mut *conn, &account, now).await?
         }
-        None => {
-            let mut draft = NewAccount::new(
-                member_id,
-                data.name.clone().unwrap_or_else(|| "Account".to_owned()),
-                data.account_type,
-            );
-            draft.card_nature = data.card_nature.filter(|_| is_card);
-            draft.provider = req.institution_name.clone();
-            draft.currency = currency.clone();
-            draft.current_balance = balance.unwrap_or(Decimal::ZERO);
-            draft.last_synced_at = Some(now);
-            draft.external_account_id = Some(data.external_id.clone());
-            draft.iban = iban.map(str::to_owned);
-            draft.is_manual = false;
-            draft.color = ACCOUNT_COLOR.to_owned();
-            draft.logo_url = req.logo_url.clone();
-            draft.requisition_id = Some(req.id);
-            accounts::insert(&mut *conn, &draft, now).await?
+        if account.logo_url.is_none() && req.logo_url.is_some() {
+            account.logo_url = req.logo_url.clone();
         }
+        account.requisition_id = Some(req.id);
+        refresh_card_identity(&mut account, data);
+        refresh_savings_type(&mut account, data);
+        accounts::update(&mut *conn, &account, now).await?
+    } else {
+        let mut draft = NewAccount::new(
+            member_id,
+            data.name.clone().unwrap_or_else(|| "Account".to_owned()),
+            data.account_type,
+        );
+        draft.card_nature = data.card_nature.filter(|_| is_card);
+        draft.provider = req.institution_name.clone();
+        draft.currency = currency.clone();
+        // allowed(invented-zero): a new account whose bank gives no balance starts at zero, so
+        // that its transactions can still be imported
+        draft.current_balance = balance.unwrap_or(Decimal::ZERO);
+        draft.last_synced_at = Some(now);
+        draft.external_account_id = Some(data.external_id.clone());
+        draft.iban = iban.map(str::to_owned);
+        draft.is_manual = false;
+        draft.color = ACCOUNT_COLOR.to_owned();
+        draft.logo_url = req.logo_url.clone();
+        draft.requisition_id = Some(req.id);
+        accounts::insert(&mut *conn, &draft, now).await?
     };
     // The response carries the balance as the provider sent it, not as the column rescaled it; a
     // balance left as is answers with the stored one, and a new account without one with zero.

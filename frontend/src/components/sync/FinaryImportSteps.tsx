@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useState, type SubmitEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@astryxdesign/core/Button'
 import { Field } from '@astryxdesign/core/Field'
@@ -9,10 +9,11 @@ import { Selector } from '@astryxdesign/core/Selector'
 import { Step, Stepper } from '@astryxdesign/core/Stepper'
 import { Text } from '@astryxdesign/core/Text'
 import { TextInput } from '@astryxdesign/core/TextInput'
-import { ArrowLeft, Eye, EyeSlash } from '@phosphor-icons/react'
+import { ArrowLeftIcon, EyeIcon, EyeSlashIcon } from '@phosphor-icons/react'
 import { CurrencyDisplay } from '@/components/shared/CurrencyDisplay'
 import { ColorPicker } from '@/components/shared/ColorPicker'
 import { FileDropZone } from '@/components/shared/FileDropZone'
+import { useAccounts } from '@/features/accounts/hooks'
 import { useMoney } from '@/hooks/use-money'
 import { ACCOUNT_TYPES, accountTypeLabelKey } from '@/lib/constants'
 import { cn } from '@/lib/utils'
@@ -78,7 +79,7 @@ export function FinaryLoginForm({
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
 
-  function submit(event: FormEvent) {
+  function submit(event: SubmitEvent) {
     event.preventDefault()
     if (!email || !password) return
     onLogin({ email, password })
@@ -113,7 +114,7 @@ export function FinaryLoginForm({
         <Button
           type="button"
           label={t(showPassword ? 'auth.hidePassword' : 'auth.showPassword')}
-          icon={<Icon icon={showPassword ? EyeSlash : Eye} />}
+          icon={<Icon icon={showPassword ? EyeSlashIcon : EyeIcon} />}
           isIconOnly
           variant="secondary"
           onClick={() => setShowPassword((shown) => !shown)}
@@ -265,10 +266,14 @@ export function FinaryMappingStep({
                   </Text>
                 </div>
                 <Text weight="semibold" hasTabularNumbers className="shrink-0">
-                  <CurrencyDisplay
-                    value={account.currentBalance}
-                    currency={account.nativeCurrency}
-                  />
+                  {account.currentBalance != null ? (
+                    <CurrencyDisplay
+                      value={account.currentBalance}
+                      currency={account.nativeCurrency}
+                    />
+                  ) : (
+                    '—'
+                  )}
                 </Text>
               </div>
 
@@ -385,7 +390,7 @@ export function FinaryMappingStep({
       >
         <Button
           label={t('sync.finary.back')}
-          icon={<Icon icon={ArrowLeft} />}
+          icon={<Icon icon={ArrowLeftIcon} />}
           variant="secondary"
           width={variant === 'modal' ? '100%' : undefined}
           isDisabled={loading}
@@ -413,6 +418,9 @@ export function FinaryResultStep({
   variant: FinaryVariant
 }) {
   const { t } = useTranslation()
+  // The balances are in each account's own currency, which only the accounts themselves tell.
+  const { data: accounts } = useAccounts()
+  const currencies = new Map(accounts?.map((account) => [account.id, account.currency]))
   const stats = [
     { label: t('sync.finary.accountsCreated'), value: result.accountsCreated },
     { label: t('sync.finary.accountsMapped'), value: result.accountsMapped },
@@ -458,9 +466,14 @@ export function FinaryResultStep({
                     {t(accountTypeLabelKey(account.type))}
                   </Text>
                 </div>
-                <Text hasTabularNumbers className="shrink-0">
-                  <CurrencyDisplay value={account.currentBalance} />
-                </Text>
+                {currencies.has(account.id) && (
+                  <Text hasTabularNumbers className="shrink-0">
+                    <CurrencyDisplay
+                      value={account.currentBalance}
+                      currency={currencies.get(account.id)}
+                    />
+                  </Text>
+                )}
               </li>
             ))}
           </ul>

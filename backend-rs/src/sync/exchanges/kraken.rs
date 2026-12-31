@@ -21,7 +21,7 @@ use super::port::{
 };
 use crate::AppState;
 use crate::clock::AppClock;
-use crate::native_sidecars::common::{ReadBodyError, read_capped_bytes};
+use crate::http::body::{ReadBodyError, read_capped_bytes};
 
 const TIMEOUT: Duration = Duration::from_secs(10);
 const BALANCE_PATH: &str = "/0/private/Balance";
@@ -83,7 +83,7 @@ pub struct Kraken<'a> {
 impl<'a> Kraken<'a> {
     pub fn new(state: &'a AppState) -> Self {
         Self {
-            http: &state.http,
+            http: &state.sync.exchanges.http,
             base_url: state.config.sync_url("kraken"),
             clock: &state.clock,
         }

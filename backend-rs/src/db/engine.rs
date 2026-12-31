@@ -21,6 +21,10 @@ use super::{decimal, functions, lock, migrate, seed};
 /// it on the first call that needs it, and threads making that first call together can crash the
 /// process: seen on arm64, about once in 500 runs, when several tests opened their first database
 /// at the same instant. Every place that opens a connection calls this first.
+#[expect(
+    unsafe_code,
+    reason = "rusqlite has no safe call to set up the library ahead of the first connection"
+)]
 pub fn initialize_library() {
     static ONCE: std::sync::Once = std::sync::Once::new();
     ONCE.call_once(|| {
@@ -47,10 +51,10 @@ const CACHE_SIZE_KIB: i32 = -16_384;
 const WRITER_GATE_TIMEOUT: Duration = Duration::from_secs(30);
 
 /// Maximum number of concurrent read-only WAL connections for file-backed SQLite databases.
-const MAX_READ_CONNECTIONS: usize = 4;
+const MAX_READ_CONNECTIONS: u32 = 4;
 /// Read snapshots open at once (Db::begin_read). They last as long as their reader takes, so
 /// they have slots of their own: a slow one never takes a connection from the read pool.
-const MAX_READ_SNAPSHOTS: usize = 4;
+const MAX_READ_SNAPSHOTS: u32 = 4;
 
 /// One row reported by `PRAGMA foreign_key_check`.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -81,8 +85,8 @@ impl Readers {
     fn new(path: PathBuf) -> Self {
         Self {
             path,
-            slots: Arc::new(Semaphore::new(MAX_READ_CONNECTIONS)),
-            snapshots: Arc::new(Semaphore::new(MAX_READ_SNAPSHOTS)),
+            slots: Arc::new(Semaphore::new(MAX_READ_CONNECTIONS as usize)),
+            snapshots: Arc::new(Semaphore::new(MAX_READ_SNAPSHOTS as usize)),
             idle: Mutex::default(),
         }
     }
@@ -122,8 +126,8 @@ impl Readers {
     /// Waits for every reader to finish, then closes them: an open one holds a WAL snapshot, and
     /// the shutdown checkpoint could not empty the WAL.
     async fn close(&self) {
-        let _all = self.slots.acquire_many(MAX_READ_CONNECTIONS as u32).await;
-        let _snapshots = self.snapshots.acquire_many(MAX_READ_SNAPSHOTS as u32).await;
+        let _all = self.slots.acquire_many(MAX_READ_CONNECTIONS).await;
+        let _snapshots = self.snapshots.acquire_many(MAX_READ_SNAPSHOTS).await;
         self.slots.close();
         self.snapshots.close();
         if let Ok(mut idle) = self.idle.lock() {
@@ -159,7 +163,9 @@ pub struct Db {
 
 impl std::fmt::Debug for Db {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("Db").field("path", &self.path).finish()
+        f.debug_struct("Db")
+            .field("path", &self.path)
+            .finish_non_exhaustive()
     }
 }
 
@@ -290,11 +296,13 @@ impl Db {
         if gate.is_ok() && self.path.is_some() {
             // Not `on_connection`: it would skip the checkpoint if the shutdown stops waiting.
             let writer = Arc::clone(&self.writer);
-            let _ = blocking(move || {
-                let conn = writer.lock().map_err(poisoned)?;
-                Ok(conn.execute_batch("PRAGMA wal_checkpoint(TRUNCATE);")?)
-            })
-            .await;
+            drop(
+                blocking(move || {
+                    let conn = writer.lock().map_err(poisoned)?;
+                    Ok(conn.execute_batch("PRAGMA wal_checkpoint(TRUNCATE);")?)
+                })
+                .await,
+            );
         }
     }
 
@@ -411,7 +419,7 @@ impl Drop for DbTx<'_> {
         if !self.finished
             && let Ok(conn) = self.conn.lock()
         {
-            let _ = conn.execute_batch(&undo(self.depth));
+            drop(conn.execute_batch(&undo(self.depth)));
         }
     }
 }
@@ -509,7 +517,7 @@ impl Drop for UndoUnlessHandedOver {
         if let Ok(conn) = self.conn.lock()
             && self.opened.load(Ordering::SeqCst)
         {
-            let _ = conn.execute_batch(&self.undo);
+            drop(conn.execute_batch(&self.undo));
         }
     }
 }
@@ -592,7 +600,7 @@ pub(crate) fn restrict_sqlite_permissions(path: &Path) -> std::io::Result<()> {
     for suffix in ["-wal", "-shm"] {
         let mut sidecar = path.as_os_str().to_os_string();
         sidecar.push(suffix);
-        let sidecar_path = std::path::PathBuf::from(sidecar);
+        let sidecar_path = PathBuf::from(sidecar);
         if sidecar_path.exists() {
             std::fs::set_permissions(&sidecar_path, mode.clone())?;
         }

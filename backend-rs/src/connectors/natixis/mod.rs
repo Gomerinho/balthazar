@@ -161,18 +161,15 @@ async fn initiate(
             Some(SidecarErrorCode::InvalidCredentials),
         )
         .await?;
-    let process_id = match result
+    let Some(process_id) = result
         .process_id
         .filter(|p| result.mfa_required && !p.trim().is_empty())
-    {
-        Some(process_id) => process_id,
-        None => {
-            return Err(error(
-                SidecarErrorCode::InvalidData,
-                "Natixis did not return a login attempt",
-            )
-            .into());
-        }
+    else {
+        return Err(error(
+            SidecarErrorCode::InvalidData,
+            "Natixis did not return a login attempt",
+        )
+        .into());
     };
     let now = state.clock.now();
     logins(&state).evict_expired(now);
@@ -535,14 +532,13 @@ fn prepare_operations(fetched: &PositionsData) -> Option<OperationsHistory> {
     let operations = fetched.operations.as_ref()?;
     let mut prepared = Vec::with_capacity(operations.len());
     for operation in operations {
-        match prepare_operation(operation.as_ref()) {
-            Ok(op) => prepared.push(op),
-            Err(_) => {
-                tracing::warn!(
-                    "Natixis returned an unreadable operations history, keeping the stored one"
-                );
-                return None;
-            }
+        if let Ok(op) = prepare_operation(operation.as_ref()) {
+            prepared.push(op);
+        } else {
+            tracing::warn!(
+                "Natixis returned an unreadable operations history, keeping the stored one"
+            );
+            return None;
         }
     }
     let deletable_from = fetched
@@ -608,6 +604,7 @@ fn prepare_operation(operation: Option<&Operation>) -> Result<PreparedOperation,
         operation.fund_label.as_deref(),
     )?;
     let fees = operation.fees_eur;
+    // allowed(invented-zero): most operations have no fee line; the stored fee stays empty
     let net = fees.unwrap_or(Decimal::ZERO);
     let unit_value = operation
         .unit_value
@@ -700,40 +697,37 @@ async fn reconcile_operations(
         }
         reported.sort_by_key(|op| (op.date, op.tx_type == TransactionType::Sell));
         for operation in reported {
-            match stored_by_id.remove(&operation.external_id) {
-                Some(mut row) => {
-                    row.date = operation.date;
-                    row.tx_type = Some(operation.tx_type);
-                    row.description = operation.description.clone();
-                    row.name = Some(operation.name.clone());
-                    row.ticker = Some(operation.ticker.clone());
-                    row.quantity = Some(operation.quantity);
-                    row.price_per_unit = Some(operation.unit_value);
-                    row.fees = operation.fees;
-                    row.amount = operation.amount;
-                    row.native_currency = "EUR".to_owned();
-                    row.budget_neutral = true;
-                    transactions::update_synced(&mut *conn, &row, row.category_id).await?;
-                }
-                None => {
-                    let mut row = NewTransaction::new(
-                        account_id,
-                        operation.date,
-                        operation.description.clone(),
-                        operation.amount,
-                    );
-                    row.external_id = Some(operation.external_id.clone());
-                    row.is_manual = false;
-                    row.tx_type = Some(operation.tx_type);
-                    row.name = Some(operation.name.clone());
-                    row.ticker = Some(operation.ticker.clone());
-                    row.quantity = Some(operation.quantity);
-                    row.price_per_unit = Some(operation.unit_value);
-                    row.fees = operation.fees;
-                    row.native_currency = "EUR".to_owned();
-                    row.budget_neutral = true;
-                    transactions::insert(&mut *conn, &row, state.clock.now()).await?;
-                }
+            if let Some(mut row) = stored_by_id.remove(&operation.external_id) {
+                row.date = operation.date;
+                row.tx_type = Some(operation.tx_type);
+                row.description = operation.description.clone();
+                row.name = Some(operation.name.clone());
+                row.ticker = Some(operation.ticker.clone());
+                row.quantity = Some(operation.quantity);
+                row.price_per_unit = Some(operation.unit_value);
+                row.fees = operation.fees;
+                row.amount = operation.amount;
+                row.native_currency = "EUR".to_owned();
+                row.budget_neutral = true;
+                transactions::update_synced(&mut *conn, &row, row.category_id).await?;
+            } else {
+                let mut row = NewTransaction::new(
+                    account_id,
+                    operation.date,
+                    operation.description.clone(),
+                    operation.amount,
+                );
+                row.external_id = Some(operation.external_id.clone());
+                row.is_manual = false;
+                row.tx_type = Some(operation.tx_type);
+                row.name = Some(operation.name.clone());
+                row.ticker = Some(operation.ticker.clone());
+                row.quantity = Some(operation.quantity);
+                row.price_per_unit = Some(operation.unit_value);
+                row.fees = operation.fees;
+                row.native_currency = "EUR".to_owned();
+                row.budget_neutral = true;
+                transactions::insert(&mut *conn, &row, state.clock.now()).await?;
             }
         }
     }

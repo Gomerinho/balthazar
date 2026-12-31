@@ -276,15 +276,12 @@ async fn fetch_transactions_csv(state: &AppState, job: &SyncJob) -> JobResult<Op
         .now()
         .with_timezone(&chrono_tz::Europe::Paris)
         .date_naive();
-    let start = match transactions_window_start(state, job.member_id, today).await {
-        Ok(start) => start,
-        Err(_) => {
-            tracing::warn!(
-                "Trade Republic transactions export unavailable (member={}; type=DataAccessException)",
-                job.member_id
-            );
-            return Ok(None);
-        }
+    let Ok(start) = transactions_window_start(state, job.member_id, today).await else {
+        tracing::warn!(
+            "Trade Republic transactions export unavailable (member={}; type=DataAccessException)",
+            job.member_id
+        );
+        return Ok(None);
     };
     match adapter::fetch_transactions_csv(state, &job.plain_state, start, today).await {
         Ok(csv) => Ok(Some(csv)),
@@ -486,25 +483,20 @@ pub fn mask_phone(phone: Option<&str>) -> Option<String> {
     if !INTERNATIONAL_PHONE.is_match(&phone) {
         return None;
     }
-    let (prefix, national) = phone.split_at(3);
-    if national.len() <= 2 {
-        return None;
-    }
-    let masked = format!(
-        "{}{}",
-        "*".repeat(national.len() - 2),
-        &national[national.len() - 2..]
-    );
-    let head = masked.len() % 2;
-    let mut grouped = masked[..head].to_owned();
-    let mut i = head;
-    while i < masked.len() {
+    let (prefix, national) = phone.split_at_checked(3)?;
+    let shown = national.len().checked_sub(2).filter(|n| *n > 0)?;
+    let last = national.get(shown..)?;
+    let mut grouped = "*".repeat(shown % 2);
+    for _ in 0..shown / 2 {
         if !grouped.is_empty() {
             grouped.push(' ');
         }
-        grouped.push_str(&masked[i..i + 2]);
-        i += 2;
+        grouped.push_str("**");
     }
+    if !grouped.is_empty() {
+        grouped.push(' ');
+    }
+    grouped.push_str(last);
     Some(format!("{prefix} {grouped}"))
 }
 
@@ -551,10 +543,17 @@ pub async fn upsert_account(
         tracing::info!("TR: skipping creation of empty TR Titres account for member {member_id}");
         return Ok(None);
     }
+    // An unknown pocket keeps its last known cash, in the total as in `cash_balance`: the positions
+    // alone would draw a loss that never happened.
+    let kept_cash = existing.as_ref().and_then(|account| {
+        let unread = data.account_type == AccountType::Pea && data.cash_eur.is_none();
+        account.cash_balance.filter(|_| unread && tickers.is_some())
+    });
+    let balance = kept_cash.map_or(data.balance_eur, |cash| data.balance_eur + cash);
     let account = match existing {
         Some(account) if accounts::kept_by_hand(&account, PROVIDER) => return Ok(None),
         Some(mut account) => {
-            account.current_balance = data.balance_eur;
+            account.current_balance = balance;
             // Null means the pocket is unknown this time: the last known one stays.
             if data.cash_eur.is_some() {
                 account.cash_balance = data.cash_eur;
@@ -568,7 +567,7 @@ pub async fn upsert_account(
             }
             let mut draft = NewAccount::new(member_id, data.name.clone(), data.account_type);
             draft.provider = Some(PROVIDER.to_owned());
-            draft.current_balance = data.balance_eur;
+            draft.current_balance = balance;
             draft.cash_balance = data.cash_eur;
             draft.last_synced_at = Some(now);
             draft.external_account_id = Some(data.external_id.clone());
@@ -579,7 +578,7 @@ pub async fn upsert_account(
     };
     // As the saved entity Java answers with: the figures as given, not re-read at the column's scale.
     let mut account = account;
-    account.current_balance = data.balance_eur;
+    account.current_balance = balance;
     if data.cash_eur.is_some() {
         account.cash_balance = data.cash_eur;
     }
@@ -593,7 +592,7 @@ pub async fn upsert_account(
         today: state.clock.today(),
         now,
     };
-    valuation::upsert_snapshot(&mut *conn, &ctx, &account, data.balance_eur, ctx.today).await?;
+    valuation::upsert_snapshot(&mut *conn, &ctx, &account, balance, ctx.today).await?;
     Ok(Some(account))
 }
 

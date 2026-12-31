@@ -3,7 +3,14 @@ import { Card } from '@astryxdesign/core/Card'
 import { Icon } from '@astryxdesign/core/Icon'
 import { List, ListItem } from '@astryxdesign/core/List'
 import { Text } from '@astryxdesign/core/Text'
-import { CheckCircle, CreditCard, Repeat, Tag, Target, WarningCircle } from '@phosphor-icons/react'
+import {
+  CheckCircleIcon,
+  CreditCardIcon,
+  RepeatIcon,
+  TagIcon,
+  TargetIcon,
+  WarningCircleIcon,
+} from '@phosphor-icons/react'
 import { useMoney } from '@/hooks/use-money'
 import { formatDate } from '@/lib/utils'
 import { TO_REVIEW_PATH, budgetPath } from '@/pages/budget/budget-nav'
@@ -35,7 +42,7 @@ export function TodoCard({ items, onFixBanks }: TodoCardProps) {
       <CardTitleRow title={t('dashboard.todo.title')} />
       {items.length === 0 ? (
         <div className="flex items-center gap-2">
-          <CheckCircle aria-hidden className="size-5 shrink-0 text-primary" />
+          <CheckCircleIcon aria-hidden className="size-5 shrink-0 text-primary" />
           <Text color="secondary">{t('dashboard.todo.empty')}</Text>
         </div>
       ) : (
@@ -47,7 +54,7 @@ export function TodoCard({ items, onFixBanks }: TodoCardProps) {
                   <ListItem
                     key={item.key}
                     onClick={onFixBanks}
-                    startContent={<Icon icon={WarningCircle} color="error" />}
+                    startContent={<Icon icon={WarningCircleIcon} color="error" />}
                     label={
                       <Text weight="medium">
                         {t('dashboard.todo.bank', {
@@ -65,7 +72,7 @@ export function TodoCard({ items, onFixBanks }: TodoCardProps) {
                   <ListItem
                     key={item.key}
                     href={TO_REVIEW_PATH}
-                    startContent={<Icon icon={Tag} />}
+                    startContent={<Icon icon={TagIcon} />}
                     label={
                       <Text weight="medium">
                         {t('dashboard.todo.review', { count: item.count })}
@@ -80,7 +87,7 @@ export function TodoCard({ items, onFixBanks }: TodoCardProps) {
                   <ListItem
                     key={item.key}
                     href={budgetPath('subscriptions')}
-                    startContent={<Icon icon={Repeat} />}
+                    startContent={<Icon icon={RepeatIcon} />}
                     label={
                       <Text weight="medium">
                         {t('dashboard.todo.recurring', { count: item.count })}
@@ -95,7 +102,7 @@ export function TodoCard({ items, onFixBanks }: TodoCardProps) {
                   <ListItem
                     key={item.key}
                     href={`/accounts/${item.accountId}`}
-                    startContent={<Icon icon={CreditCard} />}
+                    startContent={<Icon icon={CreditCardIcon} />}
                     label={
                       <Text weight="medium">
                         {t('dashboard.todo.card', {
@@ -113,7 +120,7 @@ export function TodoCard({ items, onFixBanks }: TodoCardProps) {
                   <ListItem
                     key={item.key}
                     href={`/goals/${item.goalId}`}
-                    startContent={<Icon icon={Target} />}
+                    startContent={<Icon icon={TargetIcon} />}
                     label={
                       <Text weight="medium">{t('dashboard.todo.goal', { name: item.name })}</Text>
                     }

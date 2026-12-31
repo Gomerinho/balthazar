@@ -229,20 +229,16 @@ fn validate_figures(contract: &LifeContract) -> Result<(), SyncError> {
     let mut tickers = HashSet::new();
     let mut computed = Decimal::ZERO;
     for holding in holdings {
-        let Some(holding) = holding.as_ref().filter(|h| {
-            clean(h.product_code.as_deref()).is_some()
-                && h.quantity.is_some()
-                && h.value_eur.is_some()
-        }) else {
+        let complete = holding
+            .as_ref()
+            .filter(|h| clean(h.product_code.as_deref()).is_some())
+            .and_then(|h| Some((h, h.quantity?, h.value_eur?)));
+        let Some((holding, quantity, value)) = complete else {
             return Err(error(
                 SidecarErrorCode::InvalidData,
                 "CORUM returned an incomplete life holding",
             ));
         };
-        let (quantity, value) = (
-            holding.quantity.unwrap_or_default(),
-            holding.value_eur.unwrap_or_default(),
-        );
         if !tickers.insert(ticker(holding)) {
             return Err(error(
                 SidecarErrorCode::InvalidData,
@@ -378,6 +374,7 @@ async fn write_contract(
         }
     };
 
+    // allowed(invented-zero): `validate_figures` refused a contract without its total
     let total = contract.total_valuation_eur.unwrap_or_default();
     account.external_account_id = Some(external_id);
     account.provider = Some(PROVIDER.to_owned());
@@ -442,25 +439,24 @@ async fn write_contract(
     );
 
     let today = state.clock.today();
-    match contract.net_invested_eur.or(lines_invested) {
-        Some(invested) => {
-            snapshots::upsert(&mut *conn, saved.id, total, invested, today, now).await?;
-        }
-        None => {
-            // A line without its paid-in amount leaves the cost basis to the ledger's derivation.
-            let ctx = SnapshotContext {
-                prices: &*state.ledger.prices,
-                today,
-                now,
-            };
-            valuation::upsert_snapshot(&mut *conn, &ctx, &saved, total, today).await?;
-        }
+    if let Some(invested) = contract.net_invested_eur.or(lines_invested) {
+        snapshots::upsert(&mut *conn, saved.id, total, invested, today, now).await?;
+    } else {
+        // A line without its paid-in amount leaves the cost basis to the ledger's derivation.
+        let ctx = SnapshotContext {
+            prices: &*state.ledger.prices,
+            today,
+            now,
+        };
+        valuation::upsert_snapshot(&mut *conn, &ctx, &saved, total, today).await?;
     }
     Ok(outcome)
 }
 
 fn to_holding(holding: &LifeHolding, line_costs: bool, synced_at: DateTime<Utc>) -> HoldingDraft {
+    // allowed(invented-zero): `validate_figures` refused a line without its quantity
     let quantity = holding.quantity.unwrap_or_default();
+    // allowed(invented-zero): `validate_figures` refused a line without its value
     let value = holding.value_eur.unwrap_or_default();
     let net_invested = holding.net_invested_eur.filter(|_| line_costs);
     let average_buy_in = net_invested

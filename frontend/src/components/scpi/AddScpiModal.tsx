@@ -1,3 +1,4 @@
+import { omit } from '@/lib/omit'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
@@ -70,8 +71,7 @@ function AddScpiForm({ onClose }: { onClose: () => void }) {
   function change(patch: Partial<ScpiPositionDraft>) {
     setDraft((prev) => ({ ...prev, ...patch }))
     setErrors((prev) => {
-      const next = { ...prev }
-      for (const key of Object.keys(patch) as (keyof ScpiPositionDraft)[]) delete next[key]
+      const next = omit(prev, Object.keys(patch))
       // The pair is checked together: fixing either side settles the other's message too.
       if ('annualDistribution' in patch || 'distributionFrequency' in patch) {
         delete next.annualDistribution

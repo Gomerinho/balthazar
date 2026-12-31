@@ -7,6 +7,7 @@ import { Icon } from '@astryxdesign/core/Icon'
 import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
 import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { Text } from '@astryxdesign/core/Text'
+import { ErrorState } from '@/components/shared/ErrorState'
 import { FactRow, FactTable } from '@/components/shared/FactTable'
 import { PeriodChange } from '@/components/shared/PeriodChange'
 import { PeriodGain, PeriodGainRow } from '@/components/shared/PeriodGain'
@@ -18,7 +19,7 @@ import { useMoney } from '@/hooks/use-money'
 import { signedAmountClass } from '@/lib/money'
 import { PERIODS, pointsInRange, type Period } from '@/lib/periods'
 import { cn } from '@/lib/utils'
-import { CaretDown, CaretUp } from '@phosphor-icons/react'
+import { CaretDownIcon, CaretUpIcon } from '@phosphor-icons/react'
 
 /** One figure under the curve that the headline does not already give: a gain, what is still owed. */
 export interface SummaryFact {
@@ -36,14 +37,17 @@ export interface SummaryFact {
   help?: { label: string; content: string }
 }
 
+const NO_FACTS: SummaryFact[] = []
 const NO_ACCOUNTS: readonly { id: number; name: string }[] = []
 
 interface AccountsSummaryCardProps {
   /** What the figure is: net worth under "All", a total under a type, what is owed under debts. */
   label: string
   value: number
-  /** The same amount over time, oldest first, in the sign shown; null while it loads. */
+  /** The same amount over time, oldest first, in the sign shown; null until it is read. */
   history: readonly { date: string; total: number }[] | null
+  /** Reads the history again; given only when it could not be read. */
+  onRetryHistory?: () => void
   /**
    * Whether the figure moves by itself, as a property's estimate does. Any other one moves with the
    * money added, saved or repaid: its change is no gain, so it has neither colour nor percentage.
@@ -83,10 +87,11 @@ export function AccountsSummaryCard({
   label,
   value,
   history,
+  onRetryHistory,
   changeIsGain = false,
   gainAccounts = NO_ACCOUNTS,
   leadsWithGain = false,
-  facts = [],
+  facts = NO_FACTS,
   footnote,
   now,
   showsCurve = true,
@@ -107,7 +112,7 @@ export function AccountsSummaryCard({
     [showsCurve, history, period, now],
   )
   // A change needs two readings: with one, or none, no change is claimed and no curve drawn.
-  const first = points && points.length >= 2 ? points[0].total : null
+  const first = points && points.length >= 2 ? points[0]?.total : null
   const delta = first != null ? value - first : null
   const deltaShare = first ? (value - first) / Math.abs(first) : null
   const gain = usePeriodGain(gainAccounts, period, now)
@@ -138,7 +143,7 @@ export function AccountsSummaryCard({
                   variant="ghost"
                   size="sm"
                   className="shrink-0"
-                  endContent={<Icon icon={unfolded ? CaretUp : CaretDown} />}
+                  endContent={<Icon icon={unfolded ? CaretUpIcon : CaretDownIcon} />}
                   onClick={() => setUnfolded((open) => !open)}
                   aria-expanded={unfolded}
                 />
@@ -182,7 +187,9 @@ export function AccountsSummaryCard({
           )}
         </div>
 
-        {!curveOpen ? null : points == null ? (
+        {!curveOpen ? null : onRetryHistory ? (
+          <ErrorState messageOnly message={t('common.error')} onRetry={onRetryHistory} />
+        ) : points == null ? (
           <Skeleton height={220} />
         ) : points.length < 2 ? (
           <div className="flex h-[220px] items-center justify-center">

@@ -202,7 +202,15 @@ impl NativeSidecars {
                 config.native_sidecar_url("credit-mutuel"),
             )),
         );
-        registry.register("natixis-auth", Arc::new(natixis::NativeNatixis::new()));
+        registry.register(
+            "natixis-auth",
+            Arc::new(natixis::NativeNatixis::with_config(
+                natixis::NatixisConfig {
+                    zone: config.timezone,
+                    ..natixis::NatixisConfig::default()
+                },
+            )),
+        );
         // Linxea has no Python sidecar: it is always served in-process.
         registry.register("linxea-auth", Arc::new(linxea::NativeLinxea::default()));
         registry.register(

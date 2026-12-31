@@ -190,6 +190,10 @@ fn map_status(status: StatusCode, member_id: i64) -> JobError {
 
 /// Polls the sidecar's phase every two seconds and forwards it to the member's progress; a failed
 /// poll is skipped, and a member with no job registered ignores it.
+#[expect(
+    clippy::infinite_loop,
+    reason = "`Poller` aborts the task when the sync ends"
+)]
 async fn poll_progress(state: AppState, http: SidecarHttp, member_id: i64) {
     let mut ticks = tokio::time::interval_at(tokio::time::Instant::now() + POLL_DELAY, POLL_PERIOD);
     ticks.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
@@ -234,10 +238,12 @@ fn parse_accounts(response: &Value) -> Result<Vec<RevolutAccountData>, JobError>
         let currency = node
             .get("currency")
             .filter(|c| !c.is_null())
+            // allowed(invented-currency): `harvest.py` writes a currency on every account, and
+            // euros itself on the one Revolut gives none for
             .map_or_else(|| "EUR".to_owned(), as_text);
         let mut txns = Vec::new();
         for tx in elements(node.get("transactions")) {
-            let date = tx.get("date").map(as_text).unwrap_or_default();
+            let date = tx.get("date").map_or_default(as_text);
             let date = ISO_DATE
                 .is_match(&date)
                 .then(|| NaiveDate::parse_from_str(&date, "%Y-%m-%d").ok())
@@ -292,7 +298,7 @@ fn int_field(node: &Value, field: &str) -> Option<i32> {
     Some(match value {
         Value::Number(n) => n
             .as_i64()
-            .map(|v| v as i32)
+            .and_then(|v| i32::try_from(v).ok())
             .or_else(|| {
                 Decimal::from_str(&n.to_string())
                     .ok()

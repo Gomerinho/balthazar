@@ -554,10 +554,7 @@ fn apply_builtin_fallback(tx: &mut impl Categorizable, ctx: &CategorizationConte
     }
 
     if amount < Decimal::ZERO {
-        let label_key = tx
-            .merchant_label()
-            .map(merchants::match_key)
-            .unwrap_or_default();
+        let label_key = tx.merchant_label().map_or_default(merchants::match_key);
         let desc_key = merchants::match_key(tx.description());
         if let Some(slug) = builtin_expense_slug(&label_key, &desc_key)
             && let Some(category) = ctx.categories_by_slug.get(slug)
@@ -684,25 +681,11 @@ fn normalize_tokens(key: &str) -> String {
 }
 
 fn contains_token_phrase(haystack: &str, phrase: &str) -> bool {
-    if haystack.is_empty() || phrase.is_empty() {
-        return false;
-    }
-    let mut start = 0;
-    while let Some(rel) = haystack[start..].find(phrase) {
-        let idx = start + rel;
-        let end = idx + phrase.len();
-        let left_ok = idx == 0 || haystack.as_bytes()[idx - 1] == b' ';
-        let right_ok = end == haystack.len() || haystack.as_bytes()[end] == b' ';
-        if left_ok && right_ok {
-            return true;
-        }
-        start = idx + 1;
-    }
-    false
+    !phrase.is_empty() && merchants::contains_word(haystack, phrase)
 }
 
 fn lower(value: Option<&str>) -> String {
-    value.map(str::to_lowercase).unwrap_or_default()
+    value.map_or_default(str::to_lowercase)
 }
 
 /// Whether the rule matches the lower-cased fields.

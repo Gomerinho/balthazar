@@ -1203,14 +1203,6 @@ export interface ExistingCategory {
   parentId?: number
 }
 
-/** PropertyValuationResponse.failed. */
-export interface FailedValuation {
-  status: string
-  mode: ValuationMode
-  appliedToBalance: boolean
-  adjustments: unknown[]
-}
-
 export interface FinaryAccountContractResponse {
   paidInEur?: number
   netInvestedEur?: number
@@ -1233,7 +1225,8 @@ export interface FinaryAccountPreview {
   finaryInstitution?: string
   finaryCategory: string
   suggestedType: AccountType
-  currentBalance: FinaryJavaDouble
+  /** None when Finary gives none. */
+  currentBalance?: FinaryJavaDouble
   nativeCurrency: string
   transactionCount: number
 }
@@ -2289,6 +2282,12 @@ export interface PriceAliasResponse {
   target?: string
   /** Whether the caller may change it: the account's owner. */
   editable: boolean
+}
+
+export interface PriceRefreshStatus {
+  refreshing: boolean
+  /** How many background fetches have brought a value so far. */
+  landed: number
 }
 
 /** PreciousMetalProductResponse. */

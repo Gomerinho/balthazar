@@ -1,11 +1,11 @@
-import { useMutation } from '@tanstack/react-query'
 import { useInvalidatingMutation } from '@/hooks/use-invalidating-mutation'
+import { useReadOnlyMutation } from '@/hooks/use-read-only-mutation'
 import { ACCOUNT_VIEWS } from '@/features/sync/keys'
 import { homeBankApi } from './api'
 import type { HomeBankImportRequest } from './types'
 
 export function usePreviewHomeBank() {
-  return useMutation({
+  return useReadOnlyMutation({
     mutationFn: async (input: { file: File; password?: string; currency?: string }) => {
       try {
         return await homeBankApi.preview(input.file, input.password, input.currency)

@@ -38,7 +38,7 @@ export function MfaChallengePage() {
   const [submitted, setSubmitted] = useState(false)
   const codeIncomplete = isRecoveryCode ? code.trim() === '' : code.length !== 6
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.SubmitEvent) => {
     e.preventDefault()
     setSubmitted(true)
     setError(null)

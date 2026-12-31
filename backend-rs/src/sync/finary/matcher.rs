@@ -104,8 +104,7 @@ fn by_external_id<'a>(
 }
 
 fn normalize(name: Option<&str>) -> String {
-    name.map(|n| crate::ledger::sync_values::java_trim(n).to_lowercase())
-        .unwrap_or_default()
+    name.map_or_default(|n| crate::ledger::sync_values::java_trim(n).to_lowercase())
 }
 
 fn by_name<'a>(
@@ -130,7 +129,10 @@ fn by_name<'a>(
 }
 
 fn types_compatible(category: &str, account_type: AccountType) -> bool {
-    use AccountType::*;
+    use AccountType::{
+        Cel, Checking, CompteTitres, Crypto, EmployeeSavings, Ldds, Lep, LivretA, LivretJeune,
+        Loan, Other, Pea, Pel, RealEstate, Savings,
+    };
     match category.to_lowercase().replace(' ', "_").as_str() {
         "checkings" | "checking" => account_type == Checking,
         "savings" | "fonds_euro" | "fonds-euro" => {

@@ -200,7 +200,7 @@ pub fn external_id(employee_id: &str, parts: &[&str]) -> String {
         return readable;
     }
     let digest = hex::encode(Sha256::digest(readable.as_bytes()));
-    format!("natixis_{employee_id}_{}", &digest[..32])
+    format!("natixis_{employee_id}_{digest:.32}")
 }
 
 fn resolve_fund_code(
@@ -213,8 +213,7 @@ fn resolve_fund_code(
             .get(&id)
             .and_then(|c| c.as_deref())
             .filter(|c| !c.is_empty())
-            .map(str::to_owned)
-            .unwrap_or_else(|| format!("NIE-{id}")),
+            .map_or_else(|| format!("NIE-{id}"), str::to_owned),
     )
 }
 

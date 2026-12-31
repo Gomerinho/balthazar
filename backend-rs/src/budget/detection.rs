@@ -113,12 +113,11 @@ pub fn group_by_identity(transactions: Vec<Transaction>) -> Vec<Vec<Transaction>
         if key.is_empty() {
             continue;
         }
-        match keys.iter().position(|k| *k == key) {
-            Some(i) => groups[i].push(tx),
-            None => {
-                keys.push(key);
-                groups.push(vec![tx]);
-            }
+        if let Some(i) = keys.iter().position(|k| *k == key) {
+            groups[i].push(tx);
+        } else {
+            keys.push(key);
+            groups.push(vec![tx]);
         }
     }
     for group in &mut groups {
@@ -598,7 +597,7 @@ fn assign(
         .map(|(c, _)| recurring::label_key(&c.label))
         .collect();
     let ended = |c: &Candidate| recurring::is_stale(Some(c.next_due), Some(today), c.cadence);
-    let rules: [Take; 4] = [
+    let rules: [Take<'_>; 4] = [
         &|series, c, group| {
             labelled(series, c, |s| {
                 group.iter().any(|t| t.recurring_series_id == Some(s.id))

@@ -46,22 +46,24 @@ pub struct Remembered(Mutex<HashMap<i64, Read>>);
 
 struct Read {
     used: Vec<Used>,
-    movements: Arc<Vec<BitcoinTx>>,
+    movements: Arc<[BitcoinTx]>,
 }
 
 impl Remembered {
     fn reads(&self) -> MutexGuard<'_, HashMap<i64, Read>> {
-        self.0.lock().unwrap_or_else(|e| e.into_inner())
+        self.0
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
     /// The wallet's movements, if every address and its totals are those of the last full read.
-    fn get(&self, wallet_id: i64, used: &[Used]) -> Option<Arc<Vec<BitcoinTx>>> {
+    fn get(&self, wallet_id: i64, used: &[Used]) -> Option<Arc<[BitcoinTx]>> {
         let reads = self.reads();
         let read = reads.get(&wallet_id).filter(|r| r.used == used)?;
         Some(read.movements.clone())
     }
 
-    fn keep(&self, wallet_id: i64, used: &[Used], movements: Arc<Vec<BitcoinTx>>) {
+    fn keep(&self, wallet_id: i64, used: &[Used], movements: Arc<[BitcoinTx]>) {
         let mut reads = self.reads();
         reads.remove(&wallet_id);
         if movements.len() > MAX_REMEMBERED {
@@ -88,26 +90,25 @@ pub async fn import(state: &AppState, wallet_id: i64, member_id: i64, scan: &Sca
 
 async fn run(state: &AppState, wallet_id: i64, member_id: i64, scan: &Scan) -> Result<(), String> {
     let remembered = &state.sync.wallets.bitcoin;
-    let movements = match remembered.get(wallet_id, &scan.used) {
-        Some(movements) => movements,
-        None => {
-            let (movements, settled) =
-                tokio::time::timeout(FETCH_BUDGET, fetch_movements(state, &scan.used))
-                    .await
-                    .map_err(|_| "the explorer took too long".to_owned())??;
-            let total = movements
-                .iter()
-                .try_fold(0i64, |sum, m| sum.checked_add(m.net_sats))
-                .ok_or_else(out_of_range)?;
-            if total != scan.sats {
-                return Err("the transactions do not add up to the confirmed balance".into());
-            }
-            let movements = Arc::new(movements);
-            if settled {
-                remembered.keep(wallet_id, &scan.used, movements.clone());
-            }
-            movements
+    let movements = if let Some(movements) = remembered.get(wallet_id, &scan.used) {
+        movements
+    } else {
+        let (movements, settled) =
+            tokio::time::timeout(FETCH_BUDGET, fetch_movements(state, &scan.used))
+                .await
+                .map_err(|_| "the explorer took too long".to_owned())??;
+        let total = movements
+            .iter()
+            .try_fold(0i64, |sum, m| sum.checked_add(m.net_sats))
+            .ok_or_else(out_of_range)?;
+        if total != scan.sats {
+            return Err("the transactions do not add up to the confirmed balance".into());
         }
+        let movements: Arc<[BitcoinTx]> = movements.into();
+        if settled {
+            remembered.keep(wallet_id, &scan.used, movements.clone());
+        }
+        movements
     };
     let movements = movements
         .iter()
@@ -163,7 +164,7 @@ async fn fetch_movements(
                 return Err(malformed());
             };
             pages += 1;
-            listed += rows.len() as i64;
+            listed += i64::try_from(rows.len()).map_err(|_| malformed())?;
             let mut last = None;
             for row in &rows {
                 let movement = movement(state, row, &own)?;

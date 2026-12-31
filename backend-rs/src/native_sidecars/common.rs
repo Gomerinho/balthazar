@@ -118,17 +118,16 @@ impl<T: Send + 'static> PendingStore<T> {
                             remaining.to_std().unwrap_or(Duration::ZERO)
                         })
                         .min();
-                    match earliest {
-                        Some(dur) => dur.max(Duration::from_millis(1)),
-                        None => {
-                            guard.sweeper_active = false;
-                            return;
-                        }
+                    if let Some(dur) = earliest {
+                        dur.max(Duration::from_millis(1))
+                    } else {
+                        guard.sweeper_active = false;
+                        return;
                     }
                 };
                 tokio::select! {
-                    _ = tokio::time::sleep(next_sleep) => {}
-                    _ = wake.notified() => {}
+                    () = tokio::time::sleep(next_sleep) => {}
+                    () = wake.notified() => {}
                 }
             }
         });
@@ -418,9 +417,9 @@ fn default_cookie_path(url: &Url) -> String {
     if !path.starts_with('/') {
         return "/".to_owned();
     }
-    match path.rfind('/') {
-        Some(0) | None => "/".to_owned(),
-        Some(idx) => path[..idx].to_owned(),
+    match path.rsplit_once('/') {
+        Some((folder, _)) if !folder.is_empty() => folder.to_owned(),
+        _ => "/".to_owned(),
     }
 }
 
@@ -556,25 +555,23 @@ pub fn unescape_html(input: &str) -> String {
         return input.to_owned();
     }
     let mut out = String::with_capacity(input.len());
-    let bytes = input.as_bytes();
-    let mut i = 0;
-    while i < bytes.len() {
-        if bytes[i] == b'&'
-            && let Some((decoded, consumed)) = decode_entity(&input[i..])
-        {
+    let mut rest = input;
+    while let Some((before, entity)) = rest.split_once('&') {
+        out.push_str(before);
+        if let Some((decoded, after)) = decode_entity(entity) {
             out.push_str(&decoded);
-            i += consumed;
-            continue;
+            rest = after;
+        } else {
+            out.push('&');
+            rest = entity;
         }
-        let ch = input[i..].chars().next().expect("valid utf8 boundary");
-        out.push(ch);
-        i += ch.len_utf8();
     }
+    out.push_str(rest);
     out
 }
 
-fn decode_entity(s: &str) -> Option<(String, usize)> {
-    let rest = s.strip_prefix('&')?;
+/// The character an entity stands for and what follows it, from the text after its `&`.
+fn decode_entity(rest: &str) -> Option<(String, &str)> {
     // An entity name has at most 16 characters: the `;` is never looked for further, so a page of
     // bare `&` is decoded in linear time.
     let semi = rest
@@ -582,8 +579,8 @@ fn decode_entity(s: &str) -> Option<(String, usize)> {
         .take(17)
         .position(|b| b == b';')
         .filter(|&pos| pos > 0)?;
-    let entity = &rest[..semi];
-    let consumed = semi + 2; // '&' + entity + ';'
+    let (entity, end) = rest.split_at_checked(semi)?;
+    let after = end.strip_prefix(';')?;
 
     if let Some(num) = entity.strip_prefix('#') {
         let code = if let Some(hex) = num.strip_prefix('x').or_else(|| num.strip_prefix('X')) {
@@ -592,7 +589,7 @@ fn decode_entity(s: &str) -> Option<(String, usize)> {
             num.parse::<u32>().ok()?
         };
         let ch = char::from_u32(code)?;
-        return Some((ch.to_string(), consumed));
+        return Some((ch.to_string(), after));
     }
 
     let replacement = match entity {
@@ -671,7 +668,7 @@ fn decode_entity(s: &str) -> Option<(String, usize)> {
         "AElig" => "Æ",
         _ => return None,
     };
-    Some((replacement.to_owned(), consumed))
+    Some((replacement.to_owned(), after))
 }
 
 /// Drops HTML tags, decodes entities, and collapses all whitespace (including non-breaking spaces).
@@ -710,69 +707,27 @@ pub fn safe_log(value: &str, limit: usize) -> String {
     out
 }
 
-/// Maximum upstream HTTP response size buffered by native sidecars (16 MiB).
-pub const MAX_RESPONSE_BYTES: usize = 16 * 1024 * 1024;
-
-/// Failure while reading a size-bounded upstream HTTP response body.
-#[derive(Debug)]
-pub enum ReadBodyError {
-    Transport(reqwest::Error),
-    TooLarge { limit: usize },
-}
-
-/// Streams a `reqwest::Response` chunk-by-chunk, failing immediately once total bytes exceed
-/// `max_bytes` so a hostile or runaway upstream response can never cause unbounded memory growth.
-pub async fn read_capped_bytes(
-    mut resp: reqwest::Response,
-    max_bytes: usize,
-) -> Result<Vec<u8>, ReadBodyError> {
-    if let Some(len) = resp.content_length()
-        && len > max_bytes as u64
-    {
-        return Err(ReadBodyError::TooLarge { limit: max_bytes });
-    }
-    let mut buf = Vec::new();
-    while let Some(chunk) = resp.chunk().await.map_err(ReadBodyError::Transport)? {
-        if buf.len().saturating_add(chunk.len()) > max_bytes {
-            return Err(ReadBodyError::TooLarge { limit: max_bytes });
-        }
-        buf.extend_from_slice(&chunk);
-    }
-    Ok(buf)
-}
-
-/// Streams a size-bounded upstream HTTP response body and decodes it as UTF-8 (lossy fallback,
-/// matching `reqwest::Response::text`).
-pub async fn read_capped_text(
-    resp: reqwest::Response,
-    max_bytes: usize,
-) -> Result<String, ReadBodyError> {
-    let bytes = read_capped_bytes(resp, max_bytes).await?;
-    Ok(String::from_utf8_lossy(&bytes).into_owned())
-}
-
 pub fn build_http_client(
     jar: Arc<MemoryCookieJar>,
     user_agent: &str,
     timeout: Duration,
     extra_headers: &[(&str, &str)],
 ) -> Result<reqwest::Client, NativeSidecarError> {
+    let internal = || NativeSidecarError::new(StatusCode::INTERNAL_SERVER_ERROR, "INTERNAL_ERROR");
     let mut headers = http::HeaderMap::new();
     headers.insert(
         http::header::USER_AGENT,
-        HeaderValue::from_str(user_agent).expect("valid user agent"),
+        HeaderValue::from_str(user_agent).map_err(|_| internal())?,
     );
     for (k, v) in extra_headers {
         headers.insert(
-            http::header::HeaderName::from_bytes(k.as_bytes()).expect("valid header name"),
-            HeaderValue::from_str(v).expect("valid header value"),
+            http::header::HeaderName::from_bytes(k.as_bytes()).map_err(|_| internal())?,
+            HeaderValue::from_str(v).map_err(|_| internal())?,
         );
     }
-    reqwest::Client::builder()
+    crate::http::http_client_builder(Some(timeout))
         .cookie_provider(jar)
-        .redirect(reqwest::redirect::Policy::none())
-        .timeout(timeout)
         .default_headers(headers)
         .build()
-        .map_err(|_| NativeSidecarError::new(StatusCode::INTERNAL_SERVER_ERROR, "INTERNAL_ERROR"))
+        .map_err(|_| internal())
 }

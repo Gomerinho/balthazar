@@ -64,7 +64,7 @@ pub fn limit(value: Option<&str>, max_length: usize, fallback: &str) -> String {
     for (index, c) in cleaned.char_indices() {
         units += c.len_utf16();
         if units > max_length {
-            return cleaned[..index].to_owned();
+            return cleaned.get(..index).unwrap_or_default().to_owned();
         }
     }
     cleaned

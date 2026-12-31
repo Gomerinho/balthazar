@@ -12,7 +12,7 @@ use serde_json::json;
 use super::bpce::{self, Bank, Branding, SessionSeed, web};
 use crate::AppState;
 use crate::auth::Auth;
-use crate::error::AppResult;
+use crate::error::{AppError, AppResult};
 use crate::http::client_ip::ClientIp;
 use crate::http::rate_limit::policies;
 use crate::http::routes::Routes;
@@ -133,17 +133,19 @@ async fn initiate_auth(
         Some(_) => None,
         None => Some(bpce::stored_login(state, &BANK, member_id).await?),
     };
-    let (identifier, region) = match (&stored, login) {
-        (Some(stored), _) => (
-            stored.customer_id.as_str(),
-            stored.region.clone().unwrap_or_default(),
-        ),
-        (None, Some((customer_id, region))) => (customer_id, region.to_owned()),
-        (None, None) => unreachable!("a login without an identifier reads the stored one"),
-    };
+    let (identifier, region) = stored
+        .as_ref()
+        .map(|stored| {
+            (
+                stored.customer_id.as_str(),
+                stored.region.as_deref().unwrap_or_default(),
+            )
+        })
+        .or(login)
+        .ok_or_else(|| AppError::Internal("a login without an identifier".to_owned()))?;
     let seed = SessionSeed {
         encrypted_credentials: Some(bpce::encrypt_customer_id(state, identifier)?),
-        region: Some(region.clone()),
+        region: Some(region.to_owned()),
     };
     let call = async {
         let body = json!({ "customerId": identifier, "region": region });

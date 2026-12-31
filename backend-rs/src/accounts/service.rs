@@ -1253,7 +1253,11 @@ pub async fn add_snapshot(
     }
     // Java answers with the entity it saved: the figures it set keep their scale.
     snap.native_balance = Some(balance);
-    snap.balance = ctx
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "without a rate the answer shows the balance unconverted, and the log says so"
+    )]
+    let balance_eur = ctx
         .prices
         .to_eur(
             Some(balance),
@@ -1262,6 +1266,7 @@ pub async fn add_snapshot(
             ctx.today,
         )
         .await;
+    snap.balance = balance_eur;
     tx.commit().await?;
     Ok((StatusCode::CREATED, axum::Json(snap.into())))
 }

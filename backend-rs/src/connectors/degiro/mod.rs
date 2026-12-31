@@ -291,7 +291,10 @@ async fn complete(
     ))
 }
 
-async fn sync_now(State(state): State<AppState>, auth: Auth) -> AppResult<AxumJson<Value>> {
+async fn sync_now(
+    State(state): State<AppState>,
+    auth: Auth,
+) -> AppResult<AxumJson<dto::AccountResponse>> {
     Ok(AxumJson(sync(&state, auth.member_id).await?))
 }
 
@@ -484,7 +487,7 @@ async fn refresh(state: &AppState, member_id: i64, stored: DegiroSession) -> App
     }
 }
 
-pub async fn sync(state: &AppState, member_id: i64) -> AppResult<Value> {
+pub async fn sync(state: &AppState, member_id: i64) -> AppResult<dto::AccountResponse> {
     let stored = find_session(&state.db, member_id).await?.ok_or_else(|| {
         SyncError::uncoded("No DEGIRO session. Please connect from the DEGIRO page.")
     })?;
@@ -493,7 +496,7 @@ pub async fn sync(state: &AppState, member_id: i64) -> AppResult<Value> {
     }
     match refresh(state, member_id, stored).await? {
         Refresh::Imported(account) => {
-            dto::to_json(
+            dto::as_stored(
                 &mut state.db.pool_handle(),
                 &*state.ledger.prices,
                 &account,
@@ -635,16 +638,22 @@ fn convert_to_eur(
         .ok_or_else(overflow_error)
 }
 
-/// Jackson's JsonNode.decimalValue(): a number as is, anything else zero.
-fn decimal(node: Option<&Value>) -> Decimal {
-    node.filter(|v| v.is_number())
-        .and_then(|v| {
-            v.to_string()
-                .parse::<Decimal>()
-                .ok()
-                .or_else(|| Decimal::from_scientific(&v.to_string()).ok())
-        })
-        .unwrap_or(Decimal::ZERO)
+/// `Ok(None)` for an absent or null field: a price DEGIRO does not give.
+fn decimal(node: Option<&Value>) -> Result<Option<Decimal>, Failure> {
+    let Some(node) = node.filter(|v| !v.is_null()) else {
+        return Ok(None);
+    };
+    let text = node.to_string();
+    text.parse::<Decimal>()
+        .or_else(|_| Decimal::from_scientific(&text))
+        .map(Some)
+        .map_err(|_| unreadable())
+}
+
+fn unreadable() -> Failure {
+    Failure::Sync(SyncError::uncoded(
+        "DEGIRO returned an amount that could not be read. Please try again later.",
+    ))
 }
 
 async fn fetch_portfolio(state: &AppState, blob: &str) -> Result<Portfolio, Failure> {
@@ -661,51 +670,43 @@ async fn fetch_portfolio(state: &AppState, blob: &str) -> Result<Portfolio, Fail
         Some(Value::Null) | None => String::new(),
         Some(other) => other.to_string(),
     };
-    let positions = response
+    let mut positions = Vec::new();
+    for p in response
         .get("positions")
         .and_then(Value::as_array)
-        .map(|list| {
-            list.iter()
-                .map(|p| Position {
-                    isin: Some(as_text(p, "isin")).filter(|s| !s.trim().is_empty()),
-                    symbol: as_text(p, "symbol"),
-                    name: as_text(p, "name"),
-                    currency: Some(normalize_currency(&as_text(p, "currency")))
-                        .filter(|s| !s.is_empty() && !s.eq_ignore_ascii_case("NULL")),
-                    quantity: decimal(p.get("quantity")),
-                    buying_price: Some(decimal(p.get("buyingPrice"))),
-                    current_price: Some(decimal(p.get("currentPrice"))),
-                })
-                .collect()
-        })
-        .unwrap_or_default();
-    let cash_balances = match response.get("cashBalances").and_then(Value::as_array) {
-        Some(list) => list
-            .iter()
-            .filter_map(|entry| {
+        .into_iter()
+        .flatten()
+    {
+        positions.push(Position {
+            isin: Some(as_text(p, "isin")).filter(|s| !s.trim().is_empty()),
+            symbol: as_text(p, "symbol"),
+            name: as_text(p, "name"),
+            currency: Some(normalize_currency(&as_text(p, "currency")))
+                .filter(|s| !s.is_empty() && !s.eq_ignore_ascii_case("NULL")),
+            quantity: decimal(p.get("quantity"))?.ok_or_else(unreadable)?,
+            buying_price: decimal(p.get("buyingPrice"))?,
+            current_price: decimal(p.get("currentPrice"))?,
+        });
+    }
+    let mut cash_balances = Vec::new();
+    match response.get("cashBalances").and_then(Value::as_array) {
+        Some(list) => {
+            for entry in list {
                 let currency = normalize_currency(&as_text(entry, "currency"));
                 if currency.is_empty() || currency.eq_ignore_ascii_case("NULL") {
-                    return None;
+                    continue;
                 }
-                let amount = decimal(entry.get("amount"));
-                if amount.is_zero() {
-                    return None;
+                let amount = decimal(entry.get("amount"))?.ok_or_else(unreadable)?;
+                if !amount.is_zero() {
+                    cash_balances.push(CashBalance { currency, amount });
                 }
-                Some(CashBalance { currency, amount })
-            })
-            .collect(),
-        None => {
-            let cash_eur = decimal(response.get("cashEur"));
-            if cash_eur.is_zero() {
-                Vec::new()
-            } else {
-                vec![CashBalance {
-                    currency: "EUR".to_owned(),
-                    amount: cash_eur,
-                }]
             }
         }
-    };
+        None => cash_balances.push(CashBalance {
+            currency: "EUR".to_owned(),
+            amount: decimal(response.get("cashEur"))?.ok_or_else(unreadable)?,
+        }),
+    }
     Ok(Portfolio {
         cash_balances,
         positions,
@@ -788,7 +789,11 @@ async fn resolve_portfolio(
     let mut provider_values: HashMap<String, Option<Decimal>> = HashMap::new();
     let mut leg_totals: HashMap<String, Decimal> = HashMap::new();
     for p in active_positions {
-        let currency = p.currency.as_deref().unwrap_or("EUR");
+        let currency = p.currency.as_deref().ok_or_else(|| {
+            SyncError::uncoded(
+                "DEGIRO did not say the currency of a position. Please try again later.",
+            )
+        })?;
         let buying_price = p
             .buying_price
             .map(|price| convert_to_eur(price, currency, &rates))
@@ -831,6 +836,8 @@ async fn resolve_portfolio(
                 };
             }
         }
+        // allowed(invented-zero): a line DEGIRO gives no price for adds nothing to the total, and its own
+        // value stays unknown (`provider_values`)
         let leg_total = leg_value.unwrap_or(Decimal::ZERO);
         let prev_total = leg_totals.get(&ticker).copied().unwrap_or(Decimal::ZERO);
         leg_totals.insert(
@@ -886,7 +893,7 @@ async fn upsert_account(
     conn: &mut DbHandle<'_>,
     data: &ResolvedPortfolio,
     member_id: i64,
-) -> AppResult<crate::ledger::model::Account> {
+) -> AppResult<Account> {
     let total = data.total;
     let now = state.clock.now();
     let account =

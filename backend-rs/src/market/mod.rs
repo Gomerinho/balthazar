@@ -25,6 +25,7 @@ use crate::db::Db;
 use axum::extract::State;
 use chrono::{Datelike, Months, NaiveDate};
 use rust_decimal::Decimal;
+use serde::Serialize;
 use serde_json::{Map, Value, json};
 
 use self::boursorama::Boursorama;
@@ -123,9 +124,8 @@ impl Market {
         let instrument_logos = Arc::new(InstrumentLogos::new(
             db.clone(),
             clock.clone(),
-            reqwest::Client::builder()
-                .redirect(reqwest::redirect::Policy::none())
-                .connect_timeout(std::time::Duration::from_secs(10))
+            crate::http::http_client_builder(None)
+                .connect_timeout(crate::http::CONNECT_TIMEOUT)
                 .build()
                 .expect("the TLS backend the shared client already started"),
             &config.yahoo_quote_page_base_url,
@@ -256,9 +256,17 @@ async fn get_prices(
 }
 
 /// What a screen holding a marked answer asks until the background fetches are over.
-async fn refreshing(State(state): State<AppState>, _auth: Auth) -> axum::Json<Value> {
+async fn refreshing(State(state): State<AppState>, _auth: Auth) -> axum::Json<PriceRefreshStatus> {
     let (refreshing, landed) = state.market.prices.refresh_progress();
-    axum::Json(json!({ "refreshing": refreshing, "landed": landed }))
+    axum::Json(PriceRefreshStatus { refreshing, landed })
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct PriceRefreshStatus {
+    refreshing: bool,
+    /// How many background fetches have brought a value so far.
+    landed: u64,
 }
 
 async fn precious_metals(_auth: Auth) -> axum::Json<Vec<metals::ProductResponse>> {

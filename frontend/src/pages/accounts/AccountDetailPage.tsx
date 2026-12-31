@@ -72,7 +72,13 @@ import { MoreMenu } from '@astryxdesign/core/MoreMenu'
 import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { Tab, TabList } from '@astryxdesign/core/TabList'
 import type { DropdownMenuOption } from '@astryxdesign/core/DropdownMenu'
-import { CalendarBlank, FileArrowUp, PencilSimple, Plus, Trash } from '@phosphor-icons/react'
+import {
+  CalendarBlankIcon,
+  FileArrowUpIcon,
+  PencilSimpleIcon,
+  PlusIcon,
+  TrashIcon,
+} from '@phosphor-icons/react'
 import { useMoney } from '@/hooks/use-money'
 import { historyMonths } from '@/lib/periods'
 import { getCachedDateTimeFormat, localeFromLanguage, toDate, toLocalIsoDate } from '@/lib/utils'
@@ -132,7 +138,11 @@ export function AccountDetailPage() {
   const updateAccount = useUpdateAccount()
   const updateDebt = useUpdateDebtMetadata()
   const deleteAccount = useDeleteAccount()
-  const { data: holdings } = useHoldingsWithLivePrices(accountId, showHoldings)
+  const {
+    data: holdings,
+    isLoadingError: isHoldingsError,
+    refetch: refetchHoldings,
+  } = useHoldingsWithLivePrices(accountId, showHoldings)
   // Positions by product are a crypto exchange's; every other account answers an empty list.
   const { data: positions } = useAccountPositions(accountId, account?.type === 'CRYPTO')
   const { data: transactions } = useAccountTransactions(accountId)
@@ -151,7 +161,8 @@ export function AccountDetailPage() {
   const [fullHistory, setFullHistory] = useState(false)
   const {
     data: pnlData,
-    isLoading: isPnlLoading,
+    isLoadingError: isHistoryError,
+    refetch: refetchHistory,
     isPlaceholderData: isHistoryPartial,
   } = useHistory(hasValidAccountId ? [accountId] : [], historyMonths(fullHistory ? 'ALL' : '1Y'))
   const pinItem = usePinToDashboardItem({
@@ -164,13 +175,23 @@ export function AccountDetailPage() {
   const propertyLine = realEstate?.properties.find((p) => p.accountId === account?.id)
   // A loan's figures come from its schedule, which counts the member's share: the summary reads
   // them, the section under it the curve and the terms, from the same query.
-  const { data: loan, isLoading: isLoanLoading } = useLoanSummary(
-    accountId,
-    account ? accountTemplate(account.type) === 'loan' : false,
-  )
+  const {
+    data: loan,
+    isLoading: isLoanLoading,
+    error: loanError,
+    refetch: refetchLoan,
+  } = useLoanSummary(accountId, account ? accountTemplate(account.type) === 'loan' : false)
   // A loan to a relative the same way: its summary and its section read one query.
   const peerLoanTemplate = account ? accountTemplate(account.type) === 'peerLoan' : false
-  const { data: peerLoan, isLoading: isPeerLoanLoading } = usePeerLoan(accountId, peerLoanTemplate)
+  const {
+    data: peerLoan,
+    isLoading: isPeerLoanLoading,
+    isLoadingError: isPeerLoanError,
+    refetch: refetchPeerLoan,
+  } = usePeerLoan(accountId, peerLoanTemplate)
+  // The server refuses a schedule for a loan without its terms: that one keeps its balance alone.
+  const isLoanError =
+    !loan && loanError != null && ![400, 404].includes(getErrorStatus(loanError) ?? 0)
   // Closing one belongs to its owner, in the page's menu.
   const closePeerLoan = useClosePeerLoanItem(
     accountId,
@@ -318,7 +339,7 @@ export function AccountDetailPage() {
     if (file) {
       importTRMutation.mutate(file, {
         onSuccess: (result) => {
-          if (result && result.inserted > 0) {
+          if (result.inserted > 0) {
             toast.success(
               result.skipped > 0
                 ? t('accounts.importSuccessWithSkipped', {
@@ -352,10 +373,9 @@ export function AccountDetailPage() {
   // it is null; once loaded, an account without readings has an empty one.
   const valueHistory = useMemo(() => {
     // While "All" loads, the twelve months at hand would read as the whole history.
-    if (isHistoryPartial) return null
-    if (pnlData) return pnlData.map((p) => ({ date: p.date, total: p.total }))
-    return isPnlLoading ? null : []
-  }, [pnlData, isPnlLoading, isHistoryPartial])
+    if (isHistoryPartial || !pnlData) return null
+    return pnlData.map((p) => ({ date: p.date, total: p.total }))
+  }, [pnlData, isHistoryPartial])
 
   if (!account && !isLoading) {
     // A 404 is an account that is gone (deleted, or never this member's): trying again would not
@@ -414,14 +434,13 @@ export function AccountDetailPage() {
   // Gain since the money went in, from the same history. Only an account with holdings has a
   // basis apart from its value: anything else, an SCPI included, is its own basis, and a gain of
   // zero would be a figure that says nothing.
-  const pnlLatest = pnlData && pnlData.length > 0 ? pnlData[pnlData.length - 1] : null
+  const pnlLatest = pnlData?.at(-1)
   // A loan's cost equals its value, so its gain reads zero: the loans' own gain is in their card.
   const position =
     showHoldings &&
     account &&
     !hasStandInCost(account) &&
-    pnlLatest &&
-    pnlLatest.invested != null &&
+    pnlLatest?.invested != null &&
     pnlLatest.invested > 0 &&
     pnlLatest.pnl != null
       ? {
@@ -536,7 +555,7 @@ export function AccountDetailPage() {
                 <Button
                   label={t('accounts.importCsvTR')}
                   variant="secondary"
-                  icon={<Icon icon={FileArrowUp} />}
+                  icon={<Icon icon={FileArrowUpIcon} />}
                   onClick={() => fileInputRef.current?.click()}
                   isLoading={importTRMutation.isPending}
                 />
@@ -545,14 +564,14 @@ export function AccountDetailPage() {
                 <Button
                   label={t('import.importCsv')}
                   variant="secondary"
-                  icon={<Icon icon={FileArrowUp} />}
+                  icon={<Icon icon={FileArrowUpIcon} />}
                   onClick={() => setShowImport(true)}
                 />
               )}
               <Button
                 label={t('common.add')}
                 variant="secondary"
-                icon={<Icon icon={Plus} />}
+                icon={<Icon icon={PlusIcon} />}
                 onClick={() => setShowAddTx(true)}
               />
             </>
@@ -582,7 +601,7 @@ export function AccountDetailPage() {
           ? [
               {
                 label: t('accounts.snapshots'),
-                icon: <Icon icon={CalendarBlank} />,
+                icon: <Icon icon={CalendarBlankIcon} />,
                 onClick: () => setShowHistory(true),
               },
             ]
@@ -593,7 +612,7 @@ export function AccountDetailPage() {
               ...(closePeerLoan.item ? [closePeerLoan.item] : []),
               {
                 label: t('common.delete'),
-                icon: <Icon icon={Trash} />,
+                icon: <Icon icon={TrashIcon} />,
                 variant: 'destructive' as const,
                 onClick: () => {
                   setDeleteAccountError(null)
@@ -623,7 +642,7 @@ export function AccountDetailPage() {
                 <Button
                   label={t('common.edit')}
                   variant="secondary"
-                  icon={<Icon icon={PencilSimple} />}
+                  icon={<Icon icon={PencilSimpleIcon} />}
                   onClick={() => setShowEditForm(true)}
                 />
               )}
@@ -642,7 +661,7 @@ export function AccountDetailPage() {
       {/* A loan waits for its schedule: its balance alone is the whole loan's, and would jump to
           the member's share once the schedule answers. A loan to a relative waits for its terms,
           which say whether there is anything to sum up. */}
-      {(isLoading && !account) || (isLoan && isLoanLoading) || (isPeerLoan && isPeerLoanLoading) ? (
+      {isLoading || (isLoan && isLoanLoading) || (isPeerLoan && isPeerLoanLoading) ? (
         <Card padding={5}>
           <div className="flex flex-col gap-3">
             <Skeleton width={96} height={16} />
@@ -651,13 +670,23 @@ export function AccountDetailPage() {
             {!isLoan && !isPeerLoan && <Skeleton height={220} />}
           </div>
         </Card>
+      ) : isLoanError || isPeerLoanError ? (
+        // The balance alone would pass the whole loan off as the member's share.
+        <Card padding={5}>
+          <ErrorState
+            messageOnly
+            message={t('common.error')}
+            onRetry={() => void (isLoanError ? refetchLoan() : refetchPeerLoan())}
+          />
+        </Card>
       ) : summary ? (
         <AccountsSummaryCard
           // Another account starts on its own figures, not on the period picked for the last one.
-          key={`summary-${account!.id}`}
+          key={`summary-${accountId}`}
           label={summary.label}
           value={summary.value}
           history={valueHistory}
+          onRetryHistory={isHistoryError ? () => void refetchHistory() : undefined}
           facts={summary.facts}
           footnote={'footnote' in summary ? summary.footnote : undefined}
           showsCurve={summary.showsCurve}
@@ -741,7 +770,15 @@ export function AccountDetailPage() {
           )
         ) : (
           <Card padding={5}>
-            <Skeleton height={128} />
+            {isHoldingsError ? (
+              <ErrorState
+                messageOnly
+                message={t('common.error')}
+                onRetry={() => void refetchHoldings()}
+              />
+            ) : (
+              <Skeleton height={128} />
+            )}
           </Card>
         ))}
 

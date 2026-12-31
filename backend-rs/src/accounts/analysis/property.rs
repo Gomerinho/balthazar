@@ -93,6 +93,10 @@ async fn loans_for(
         } else {
             loan.current_balance
         };
+        #[expect(
+            clippy::disallowed_methods,
+            reason = "without a rate the debt counts unconverted, and the log says so"
+        )]
         let remaining_eur = prices
             .to_eur(Some(remaining), &loan.currency, None, today)
             .await;

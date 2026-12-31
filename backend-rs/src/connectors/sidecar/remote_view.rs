@@ -50,10 +50,9 @@ pub fn same_origin(origin: &RequestOrigin, headers: &HeaderMap) -> bool {
 
 /// `http(s)://host` as `ws(s)://host`, whatever the case of the scheme.
 pub fn websocket_url(base: &str) -> String {
-    match base.get(..4) {
-        Some(scheme) if scheme.eq_ignore_ascii_case("http") => {
+    match base.split_at_checked(4) {
+        Some((scheme, rest)) if scheme.eq_ignore_ascii_case("http") => {
             // "s" of https keeps its case out of the way: ws:// or wss:// only.
-            let rest = &base[4..];
             match rest.strip_prefix(['s', 'S']) {
                 Some(after) => format!("wss{after}"),
                 None => format!("ws{rest}"),
@@ -108,12 +107,14 @@ pub async fn relay(client: WebSocket, upstream: Upstream) {
                 break;
             }
         }
-        let _ = upstream_tx
-            .send(UpstreamMessage::Close(Some(UpstreamCloseFrame {
-                code: CloseCode::Normal,
-                reason: "".into(),
-            })))
-            .await;
+        drop(
+            upstream_tx
+                .send(UpstreamMessage::Close(Some(UpstreamCloseFrame {
+                    code: CloseCode::Normal,
+                    reason: "".into(),
+                })))
+                .await,
+        );
     };
     let to_client = async {
         while let Some(Ok(message)) = upstream_rx.next().await {
@@ -129,12 +130,14 @@ pub async fn relay(client: WebSocket, upstream: Upstream) {
                 break;
             }
         }
-        let _ = client_tx
-            .send(Message::Close(Some(CloseFrame {
-                code: 1000,
-                reason: "".into(),
-            })))
-            .await;
+        drop(
+            client_tx
+                .send(Message::Close(Some(CloseFrame {
+                    code: 1000,
+                    reason: "".into(),
+                })))
+                .await,
+        );
     };
     tokio::select! {
         () = to_upstream => {}

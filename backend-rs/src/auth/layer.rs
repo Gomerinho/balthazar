@@ -16,7 +16,8 @@ use crate::auth::jwt::TokenType;
 use crate::auth::{
     AuthMethod, MCP_AUDIENCE, Principal, Role, access_key, persistent, settings, users,
 };
-use crate::error::{Problem, raw};
+use crate::db;
+use crate::error::{AppError, Problem, raw};
 use crate::http::client_ip::RequestOrigin;
 use crate::http::rate_limit::policies;
 use crate::http::routes::{PermitRule, pattern_matches};
@@ -25,7 +26,7 @@ use crate::http::{decoded_path, is_backend_path};
 #[derive(Clone)]
 pub struct SecurityState {
     pub app: AppState,
-    pub permits: Arc<Vec<PermitRule>>,
+    pub permits: Arc<[PermitRule]>,
 }
 
 fn bearer(headers: &HeaderMap) -> Option<String> {
@@ -44,8 +45,12 @@ pub fn token_metadata_invalidated(raw: Option<&str>) -> bool {
 /// server) still has a live, non-invalidated row in `oauth2_authorization`. Ensures both
 /// connected-app revocation (`DELETE /api/connected-apps/{id}`) and authorization-code replay
 /// invalidation (`metadata.token.invalidated = true`) take effect immediately.
-async fn oauth_access_token_active(state: &AppState, principal_name: &str, token: &str) -> bool {
-    let row: Result<Option<Option<String>>, _> = crate::db::query_scalar(crate::db::sql!(
+async fn oauth_access_token_active(
+    state: &AppState,
+    principal_name: &str,
+    token: &str,
+) -> db::Result<bool> {
+    let row: Option<Option<String>> = db::query_scalar(db::sql!(
         "SELECT access_token_metadata FROM oauth2_authorization \
          WHERE access_token_value = ?1 AND principal_name = ?2 \
          LIMIT 1"
@@ -53,54 +58,61 @@ async fn oauth_access_token_active(state: &AppState, principal_name: &str, token
     .bind(token)
     .bind(principal_name)
     .fetch_optional(&state.db)
-    .await;
-    match row {
-        Ok(Some(metadata)) => !token_metadata_invalidated(metadata.as_deref()),
-        Ok(None) => false,
-        Err(err) => {
-            tracing::warn!(
-                error = %err,
-                "failed to verify oauth2_authorization row for bearer token; rejecting fail-closed"
-            );
-            false
-        }
-    }
+    .await?;
+    Ok(row.is_some_and(|metadata| !token_metadata_invalidated(metadata.as_deref())))
 }
 
 /// JwtTokenAuthenticator.authenticate: an access JWT of an activated user whose token version
 /// still matches.
-pub async fn authenticate_access_token(state: &AppState, token: &str) -> Option<Principal> {
+pub async fn authenticate_access_token(
+    state: &AppState,
+    token: &str,
+) -> db::Result<Option<Principal>> {
     if token.trim().is_empty() {
-        return None;
+        return Ok(None);
     }
-    let claims = state.jwt.parse(token).ok()?;
+    let Ok(claims) = state.jwt.parse(token) else {
+        return Ok(None);
+    };
     if !claims.is(TokenType::Access) {
-        return None;
+        return Ok(None);
     }
-    let user = users::find_by_id(&state.db, claims.uid?).await.ok()??;
+    let Some(uid) = claims.uid else {
+        return Ok(None);
+    };
+    let Some(user) = users::find_by_id(&state.db, uid).await? else {
+        return Ok(None);
+    };
     if !user.activated || claims.tv != Some(user.token_version) {
-        return None;
+        return Ok(None);
     }
     if claims.is_authorization_server_token()
-        && !oauth_access_token_active(state, &user.username, token).await
+        && !oauth_access_token_active(state, &user.username, token).await?
     {
-        return None;
+        return Ok(None);
     }
-    Some(Principal::session(user))
+    Ok(Some(Principal::session(user)))
 }
 
 /// JwtTokenAuthenticator.authenticateMcpToken: a type=mcp token for the picsou-mcp audience.
-async fn authenticate_mcp_token(state: &AppState, token: &str) -> Option<Principal> {
-    let claims = state.jwt.parse(token).ok()?;
+async fn authenticate_mcp_token(state: &AppState, token: &str) -> db::Result<Option<Principal>> {
+    let Ok(claims) = state.jwt.parse(token) else {
+        return Ok(None);
+    };
     if claims.kind.as_deref() != Some("mcp") || !claims.audience_contains(MCP_AUDIENCE) {
-        return None;
+        return Ok(None);
     }
-    let user = users::find_by_id(&state.db, claims.uid?).await.ok()??;
+    let Some(uid) = claims.uid else {
+        return Ok(None);
+    };
+    let Some(user) = users::find_by_id(&state.db, uid).await? else {
+        return Ok(None);
+    };
     if !user.activated || claims.tv != Some(user.token_version) {
-        return None;
+        return Ok(None);
     }
-    if !oauth_access_token_active(state, &user.username, token).await {
-        return None;
+    if !oauth_access_token_active(state, &user.username, token).await? {
+        return Ok(None);
     }
     let scopes = claims
         .scope
@@ -109,10 +121,10 @@ async fn authenticate_mcp_token(state: &AppState, token: &str) -> Option<Princip
         .split_whitespace()
         .map(str::to_owned)
         .collect();
-    Some(Principal {
+    Ok(Some(Principal {
         user,
         method: AuthMethod::OAuthToken { scopes },
-    })
+    }))
 }
 
 /// PersistentTokenAuthFilter: restores a session from a remember-me cookie, rotating it.
@@ -120,30 +132,24 @@ async fn restore_from_persistent(
     state: &AppState,
     headers: &HeaderMap,
     cookies: &mut Cookies,
-) -> Option<Principal> {
-    let cookie = cookies::read(headers, cookies::PERSISTENT).filter(|c| !c.trim().is_empty())?;
-    let issued = match persistent::validate_and_rotate(state, &cookie).await {
-        Ok(Some(issued)) => issued,
-        Ok(None) => {
-            cookies.clear_persistent();
-            return None;
-        }
-        Err(e) => {
-            tracing::warn!("Persistent token validation failed: {e}");
-            return None;
-        }
+) -> db::Result<Option<Principal>> {
+    let Some(cookie) = cookies::read(headers, cookies::PERSISTENT).filter(|c| !c.trim().is_empty())
+    else {
+        return Ok(None);
+    };
+    let Some(issued) = persistent::validate_and_rotate(state, &cookie).await? else {
+        cookies.clear_persistent();
+        return Ok(None);
     };
     let session = &issued.session;
-    let user = match users::find_by_id(&state.db, session.user_id).await {
-        Ok(Some(user)) if user.activated => user,
-        _ => {
-            cookies.clear_persistent();
-            return None;
-        }
-    };
-    if !session.trusted_for_2fa && users::mfa_enabled(&state.db, user.id).await.unwrap_or(true) {
+    let user = users::find_by_id(&state.db, session.user_id).await?;
+    let Some(user) = user.filter(|user| user.activated) else {
         cookies.clear_persistent();
-        return None;
+        return Ok(None);
+    };
+    if !session.trusted_for_2fa && users::mfa_enabled(&state.db, user.id).await? {
+        cookies.clear_persistent();
+        return Ok(None);
     }
     cookies.access_and_refresh(
         &state.jwt,
@@ -155,7 +161,7 @@ async fn restore_from_persistent(
         .num_seconds()
         .max(0);
     cookies.persistent(&issued.cookie_value, u64::try_from(remaining).unwrap_or(0));
-    Some(Principal::session(user))
+    Ok(Some(Principal::session(user)))
 }
 
 enum Outcome {
@@ -168,47 +174,43 @@ async fn authenticate(
     path: &str,
     headers: &HeaderMap,
     cookies: &mut Cookies,
-) -> Outcome {
+) -> db::Result<Outcome> {
     if pattern_matches("/mcp/**", path) {
         let mut principal = None;
         if let Some(token) = bearer(headers).filter(|t| !t.is_empty()) {
             if token.starts_with(access_key::PREFIX) {
-                match access_key::validate(state, &token).await {
-                    Ok(Some(key)) => {
-                        if !state
-                            .limits
-                            .try_consume(&policies::MCP_KEY, &key.key_id.to_string())
-                        {
-                            return Outcome::Respond(raw::response(
-                                StatusCode::TOO_MANY_REQUESTS,
-                                raw::ACCESS_KEY_RATE_LIMITED,
-                            ));
-                        }
-                        principal = Some(Principal {
-                            user: key.owner,
-                            method: AuthMethod::AccessKey {
-                                key_id: key.key_id,
-                                scopes: key.scopes,
-                            },
-                        });
+                if let Some(key) = access_key::validate(state, &token).await? {
+                    if !state
+                        .limits
+                        .try_consume(&policies::MCP_KEY, &key.key_id.to_string())
+                    {
+                        return Ok(Outcome::Respond(raw::response(
+                            StatusCode::TOO_MANY_REQUESTS,
+                            raw::ACCESS_KEY_RATE_LIMITED,
+                        )));
                     }
-                    Ok(None) => {}
-                    Err(e) => tracing::warn!("Access key validation failed: {e}"),
+                    principal = Some(Principal {
+                        user: key.owner,
+                        method: AuthMethod::AccessKey {
+                            key_id: key.key_id,
+                            scopes: key.scopes,
+                        },
+                    });
                 }
-            } else if let Some(mcp) = authenticate_mcp_token(state, &token).await {
+            } else if let Some(mcp) = authenticate_mcp_token(state, &token).await? {
                 if !state
                     .limits
                     .try_consume(&policies::MCP_KEY, &format!("oauth:{}", mcp.user.id))
                 {
-                    return Outcome::Respond(raw::response(
+                    return Ok(Outcome::Respond(raw::response(
                         StatusCode::TOO_MANY_REQUESTS,
                         raw::ACCESS_KEY_RATE_LIMITED,
-                    ));
+                    )));
                 }
                 principal = Some(mcp);
             }
         }
-        return Outcome::Continue(principal);
+        return Ok(Outcome::Continue(principal));
     }
     let mut principal = None;
     if is_backend_path(path) {
@@ -216,13 +218,13 @@ async fn authenticate(
             bearer(headers).filter(|t| !t.is_empty() && !t.starts_with(access_key::PREFIX))
         });
         if let Some(token) = token {
-            principal = authenticate_access_token(state, &token).await;
+            principal = authenticate_access_token(state, &token).await?;
         }
         if principal.is_none() {
-            principal = restore_from_persistent(state, headers, cookies).await;
+            principal = restore_from_persistent(state, headers, cookies).await?;
         }
     }
-    Outcome::Continue(principal)
+    Ok(Outcome::Continue(principal))
 }
 
 fn mcp_challenge(origin: &RequestOrigin) -> Response {
@@ -250,8 +252,10 @@ pub async fn secure(
     let mut cookies = Cookies::new(secure_cookies);
     let path = decoded_path(request.uri().path());
     let principal = match authenticate(state, &path, request.headers(), &mut cookies).await {
-        Outcome::Continue(p) => p,
-        Outcome::Respond(response) => return with_cookies(response, &cookies),
+        Ok(Outcome::Continue(p)) => p,
+        Ok(Outcome::Respond(response)) => return with_cookies(response, &cookies),
+        // Whether the session is good is unknown: a 401 would sign the member out.
+        Err(e) => return AppError::from(e).into_response(),
     };
     let method = request.method().clone();
     let spa_read = (method == Method::GET || method == Method::HEAD) && !is_backend_path(&path);

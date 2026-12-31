@@ -144,11 +144,14 @@ impl Node<'_> {
             let failure = match rpc::send_capped(request, MAX_BODY_BYTES).await {
                 Ok(Some(Value::Array(items))) => {
                     for mut item in items {
-                        let id = item.get("id").and_then(Value::as_u64);
+                        let id = item
+                            .get("id")
+                            .and_then(Value::as_u64)
+                            .and_then(|id| usize::try_from(id).ok());
                         let failed = item.get("error").is_some_and(|e| !e.is_null());
                         let result = item.get_mut("result").map(Value::take);
                         if let (Some(id), Some(result), false) = (id, result, failed)
-                            && let Some(slot) = answers.get_mut(id as usize)
+                            && let Some(slot) = answers.get_mut(id)
                             && !result.is_null()
                         {
                             *slot = Some(result);
@@ -345,7 +348,7 @@ impl Node<'_> {
                 fee: None,
                 network: self.net.display_name,
                 fee_only: false,
-                kind: history::kind_of(quantity),
+                kind: Some(history::kind_of(quantity)),
             });
         }
         let explained = holdings.iter().all(|(ticker, balance)| {
@@ -391,7 +394,7 @@ impl Node<'_> {
                 fee,
                 network: self.net.display_name,
                 fee_only: fee.is_some_and(|fee| quantity == -fee),
-                kind: history::kind_of(quantity),
+                kind: Some(history::kind_of(quantity)),
             });
         }
         Ok(movements)

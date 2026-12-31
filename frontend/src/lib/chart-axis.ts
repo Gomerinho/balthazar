@@ -71,11 +71,13 @@ export function fittedTickFormatter(
   if (money.hidden) return money.tick
   let step = Infinity
   let collides = false
-  for (let i = 1; i < ticks.length; i++) {
-    const gap = Math.abs(ticks[i] - ticks[i - 1])
+  for (const [i, tick] of ticks.entries()) {
+    const previous = ticks[i - 1]
+    if (previous === undefined) continue
+    const gap = Math.abs(tick - previous)
     if (gap === 0) continue
     step = Math.min(step, gap)
-    if (money.tick(ticks[i]) === money.tick(ticks[i - 1])) collides = true
+    if (money.tick(tick) === money.tick(previous)) collides = true
   }
   if (!collides) return money.tick
   const digits = Math.min(6, Math.max(0, Math.ceil(-Math.log10(step) - 1e-9)))

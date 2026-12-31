@@ -16,7 +16,7 @@ use super::port::{
 };
 use crate::AppState;
 use crate::clock::AppClock;
-use crate::native_sidecars::common::{ReadBodyError, read_capped_bytes};
+use crate::http::body::{ReadBodyError, read_capped_bytes};
 
 const TIMEOUT: Duration = Duration::from_secs(10);
 const ACCOUNT_PATH: &str = "/api/v3/account";
@@ -31,7 +31,7 @@ pub struct Binance<'a> {
 impl<'a> Binance<'a> {
     pub fn new(state: &'a AppState) -> Self {
         Self {
-            http: &state.http,
+            http: &state.sync.exchanges.http,
             base_url: state.config.sync_url("binance"),
             clock: &state.clock,
         }

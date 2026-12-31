@@ -1,6 +1,6 @@
 import { Link, useLocation } from 'react-router'
 import { useTranslation } from 'react-i18next'
-import { DotsThreeOutline } from '@phosphor-icons/react'
+import { DotsThreeOutlineIcon } from '@phosphor-icons/react'
 import type { Icon as PhosphorIcon } from '@phosphor-icons/react'
 import { cn } from '@/lib/utils'
 import { prefetchRoute } from '@/app/route-prefetch'
@@ -81,7 +81,7 @@ export function MobileBottomNav({
           onClick={onOpenMenu}
         >
           <TabContent
-            icon={DotsThreeOutline}
+            icon={DotsThreeOutlineIcon}
             label={t('nav.more')}
             active={menuOpen || elsewhere}
           />

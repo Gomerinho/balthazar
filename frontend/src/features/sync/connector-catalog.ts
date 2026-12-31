@@ -1,5 +1,5 @@
 import type { ComponentType } from 'react'
-import { Buildings, Eye, HouseLine, PencilSimpleLine } from '@phosphor-icons/react'
+import { BuildingsIcon, EyeIcon, HouseLineIcon, PencilSimpleLineIcon } from '@phosphor-icons/react'
 import {
   ActualBudgetLogo,
   AmundiLogo,
@@ -158,7 +158,7 @@ export const CONNECTOR_CATALOG: SyncConnectorEntry[] = [
     syncCategory: 'yourAccounts',
     labelKey: 'sync.visibility.title',
     descKey: 'sync.visibility.description',
-    icon: Eye,
+    icon: EyeIcon,
     keywords: 'visibilite masquer afficher comptes',
   },
 
@@ -363,7 +363,7 @@ export const CONNECTOR_CATALOG: SyncConnectorEntry[] = [
     syncCategory: 'cryptoAndWealth',
     labelKey: 'sync.louve.title',
     descKey: 'addAccount.desc.louve',
-    icon: Buildings,
+    icon: BuildingsIcon,
     keywords: 'louve invest scpi immobilier',
     addAccount: { key: 'louve' },
   },
@@ -398,7 +398,7 @@ const MODAL_ONLY_SOURCES: AddAccountSourceEntry[] = [
   {
     key: 'property',
     group: 'other',
-    icon: HouseLine,
+    icon: HouseLineIcon,
     labelKey: 'property.add.source',
     descKey: 'addAccount.desc.property',
     keywords: 'immobilier maison appartement real estate',
@@ -406,7 +406,7 @@ const MODAL_ONLY_SOURCES: AddAccountSourceEntry[] = [
   {
     key: 'manual',
     group: 'other',
-    icon: PencilSimpleLine,
+    icon: PencilSimpleLineIcon,
     labelKey: 'addAccount.manualSource',
     descKey: 'addAccount.desc.manual',
     keywords: 'manuel manual',

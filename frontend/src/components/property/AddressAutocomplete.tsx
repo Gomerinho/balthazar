@@ -1,6 +1,6 @@
 import { useId, useState, type KeyboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { MapPin } from '@phosphor-icons/react'
+import { MapPinIcon } from '@phosphor-icons/react'
 import { Icon } from '@astryxdesign/core/Icon'
 import { Text } from '@astryxdesign/core/Text'
 import { TextInput } from '@astryxdesign/core/TextInput'
@@ -74,7 +74,8 @@ export function AddressAutocomplete({
     } else if (event.key === 'Enter' && active >= 0) {
       // Enter on a suggestion picks it; it must not also submit the dialog's form.
       event.preventDefault()
-      pick(suggestions[active])
+      const chosen = suggestions[active]
+      if (chosen) pick(chosen)
     } else if (event.key === 'Escape') {
       // Closes the list only: the dialog around it stays open.
       event.preventDefault()
@@ -120,6 +121,7 @@ export function AddressAutocomplete({
           className="flex max-h-60 flex-col overflow-y-auto rounded-[var(--radius-container)] border border-[var(--color-border)] bg-[var(--color-background-surface)] p-1"
         >
           {suggestions.map((suggestion, index) => (
+            // oxlint-disable-next-line jsx-a11y/click-events-have-key-events -- the arrows and Enter are handled on the field, which keeps the focus
             <li
               key={`${suggestion.label}-${suggestion.inseeCode}`}
               id={`${listId}-${index}`}
@@ -134,7 +136,7 @@ export function AddressAutocomplete({
               onClick={() => pick(suggestion)}
             >
               <span className="mt-0.5 shrink-0">
-                <Icon icon={MapPin} size="sm" color="secondary" />
+                <Icon icon={MapPinIcon} size="sm" color="secondary" />
               </span>
               <span className="min-w-0">{suggestion.label}</span>
             </li>

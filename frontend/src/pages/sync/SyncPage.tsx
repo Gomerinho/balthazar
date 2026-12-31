@@ -7,7 +7,7 @@ import { List, ListItem } from '@astryxdesign/core/List'
 import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { Text } from '@astryxdesign/core/Text'
 import { TextInput } from '@astryxdesign/core/TextInput'
-import { CaretRight, MagnifyingGlass } from '@phosphor-icons/react'
+import { CaretRightIcon, MagnifyingGlassIcon } from '@phosphor-icons/react'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { SyncButton } from '@/components/sync/SyncButton'
 import { lazy, LazyBoundary } from '@/lib/lazy'
@@ -151,7 +151,7 @@ function ConnectionList() {
         label={t('sync.searchPlaceholder')}
         isLabelHidden
         placeholder={t('sync.searchPlaceholder')}
-        startIcon={MagnifyingGlass}
+        startIcon={MagnifyingGlassIcon}
         value={query}
         onChange={setQuery}
         hasClear
@@ -205,7 +205,7 @@ function ConnectorRow({ connector }: { connector: SyncConnectorEntry }) {
         </span>
       }
       // The caret says the row opens a page: unlike an account row, it has no figure to show.
-      endContent={<CaretRight className="size-4 text-muted-foreground" aria-hidden="true" />}
+      endContent={<CaretRightIcon className="size-4 text-muted-foreground" aria-hidden="true" />}
     />
   )
 }

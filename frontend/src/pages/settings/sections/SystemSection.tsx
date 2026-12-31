@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next'
 import { Card } from '@astryxdesign/core/Card'
 import { Icon } from '@astryxdesign/core/Icon'
 import { List, ListItem } from '@astryxdesign/core/List'
-import { ArrowSquareOut, CaretRight } from '@phosphor-icons/react'
+import { ArrowSquareOutIcon, CaretRightIcon } from '@phosphor-icons/react'
 import { CardHeader } from '@/components/shared/CardHeader'
 import { APP_VERSION } from '@/lib/app-version'
 import { PICSOU_GITHUB_URL } from '@/lib/release'
@@ -48,14 +48,14 @@ function AboutCard() {
         <ListItem
           label={<span>{t('settings.sourceCode')}</span>}
           description={<span>{GITHUB_REPOSITORY}</span>}
-          endContent={<Icon icon={ArrowSquareOut} color="secondary" />}
+          endContent={<Icon icon={ArrowSquareOutIcon} color="secondary" />}
           href={PICSOU_GITHUB_URL}
           target="_blank"
           rel="noreferrer"
         />
         <ListItem
           label={<span>{t('settings.contributors.link')}</span>}
-          endContent={<Icon icon={CaretRight} color="secondary" />}
+          endContent={<Icon icon={CaretRightIcon} color="secondary" />}
           href="/settings/contributors"
         />
       </List>

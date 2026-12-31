@@ -265,25 +265,25 @@ fn parse_json(json: &[u8]) -> Result<ParsedHomeBankData, Fail> {
                     match list.as_str() {
                         "accounts" => {
                             seen.accounts = true;
-                            read_array(&mut parser, token, MAX_ACCOUNTS, |row| {
+                            read_array(&mut parser, &token, MAX_ACCOUNTS, |row| {
                                 add_account(&mut accounts, &row)
                             })?;
                         }
                         "categories" => {
                             seen.categories = true;
-                            read_array(&mut parser, token, MAX_CATEGORIES, |row| {
+                            read_array(&mut parser, &token, MAX_CATEGORIES, |row| {
                                 add_category(&mut categories, &row)
                             })?;
                         }
                         "payees" => {
                             seen.payees = true;
-                            read_array(&mut parser, token, MAX_PAYEES, |row| {
+                            read_array(&mut parser, &token, MAX_PAYEES, |row| {
                                 add_payee(&mut payees, &row)
                             })?;
                         }
                         "transactions" => {
                             seen.transactions = true;
-                            read_array(&mut parser, token, MAX_TRANSACTIONS, |row| {
+                            read_array(&mut parser, &token, MAX_TRANSACTIONS, |row| {
                                 transactions.push(parse_transaction(&row)?);
                                 Ok(())
                             })?;
@@ -374,11 +374,11 @@ fn check_manifest(manifest: &Node) -> Result<(), Fail> {
 
 fn read_array(
     parser: &mut Parser<'_>,
-    token: Token,
+    token: &Token,
     max: usize,
     mut consumer: impl FnMut(Node) -> Result<(), Fail>,
 ) -> Result<(), Fail> {
-    if token != Token::StartArray {
+    if *token != Token::StartArray {
         return Err(invalid("Invalid HomeBank list"));
     }
     let mut count = 0;
@@ -589,9 +589,8 @@ fn currency(object: &Node, field: &str) -> Result<String, Fail> {
 }
 
 fn money(node: &Node) -> Result<Decimal, Fail> {
-    let text = match node {
-        Node::Int(text) | Node::Float(text) => text,
-        _ => return Err(invalid("Invalid monetary amount")),
+    let (Node::Int(text) | Node::Float(text)) = node else {
+        return Err(invalid("Invalid monetary amount"));
     };
     let value = BigDec::parse(text).ok_or_else(|| invalid(CORRUPT))?;
     let integer_digits = (value.precision() - value.scale).max(0);

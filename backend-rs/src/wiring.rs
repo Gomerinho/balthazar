@@ -11,7 +11,7 @@ use serde_json::Value;
 use crate::accounts::analysis::etf_sources;
 use crate::accounts::seams::{
     BankLogos as AccountBankLogos, ConnectionKind, ConnectionRef, ConnectionRemoval,
-    DashboardGoals, PropertyValuer, RemovalLock, RemovedConnection,
+    DashboardGoals, RemovalLock, RemovedConnection,
 };
 use crate::connectors::registry;
 use crate::connectors::seams::BankLogos as ConnectorBankLogos;
@@ -25,7 +25,7 @@ pub(crate) struct StateRef(Arc<OnceLock<Weak<Inner>>>);
 
 impl StateRef {
     pub(crate) fn set(&self, state: &AppState) {
-        let _ = self.0.set(state.downgrade());
+        drop(self.0.set(state.downgrade()));
     }
 
     fn get(&self) -> Option<AppState> {
@@ -41,7 +41,6 @@ pub(crate) fn wire_all(inner: &mut Inner) -> StateRef {
     inner.accounts.goals = Arc::new(WealthDashboardGoals);
     inner.accounts.bank_logos = bank_logos.clone();
     inner.accounts.connections = Arc::new(SyncConnectionRemoval(state_ref.clone()));
-    inner.accounts.property_valuation = Arc::new(WealthPropertyValuer);
     inner.accounts.analysis.etf_compositions = etf_sources::providers(&inner.market);
     inner.connectors.seams.bank_logos = bank_logos;
 
@@ -131,23 +130,6 @@ impl DashboardGoals for WealthDashboardGoals {
     }
 }
 
-/// A trait because `wealth` reads `accounts`: a direct call back would be a cycle.
-struct WealthPropertyValuer;
-
-#[async_trait]
-impl PropertyValuer for WealthPropertyValuer {
-    async fn estimate(
-        &self,
-        state: &AppState,
-        account_id: i64,
-        member_id: i64,
-    ) -> AppResult<Value> {
-        let resp =
-            crate::wealth::real_estate::valuation::estimate(state, account_id, member_id).await?;
-        serde_json::to_value(resp).map_err(AppError::internal)
-    }
-}
-
 /// Removes the connection feeding a deleted account inside the account deletion's own transaction, so both
 /// roll back together. A trait because `accounts` is a layer below `sync` and `connectors`.
 struct SyncConnectionRemoval(StateRef);
@@ -209,13 +191,13 @@ impl ConnectionRemoval for SyncConnectionRemoval {
                     crate::sync::louve::service::delete_connection_in(&state, conn, member_id)
                         .await?;
                 let removed = removal.removed;
-                let after_commit = removed.then(|| {
+                let after_commit = removed.then(|| -> Box<dyn FnOnce() + Send> {
                     let revoke_state = state.clone();
                     Box::new(move || {
                         tokio::spawn(async move {
                             removal.revoke_after_commit(&revoke_state).await;
                         });
-                    }) as Box<dyn FnOnce() + Send>
+                    })
                 });
                 return Ok(RemovedConnection {
                     removed,

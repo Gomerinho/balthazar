@@ -1,4 +1,5 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useReadOnlyMutation } from '@/hooks/use-read-only-mutation'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { authApi } from './api'
@@ -19,7 +20,7 @@ export function useLogout() {
   const logout = useAuthStore((s) => s.logout)
   const queryClient = useQueryClient()
   const { t } = useTranslation()
-  return useMutation({
+  return useReadOnlyMutation({
     mutationFn: () => authApi.logout(),
     // onSuccess only (not onSettled): if the server call fails, the session cookies
     // are still valid server-side, so the client must NOT pretend to be logged out --

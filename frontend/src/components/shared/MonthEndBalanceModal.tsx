@@ -5,7 +5,13 @@ import { FormLayout } from '@astryxdesign/core/FormLayout'
 import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { useAccountHistory, useAddSnapshot } from '@/features/accounts/hooks'
 import { extractErrorMessage } from '@/lib/errors'
-import { capitalizeFirst, editableAmount, localeFromLanguage, parseAmount } from '@/lib/utils'
+import {
+  capitalizeFirst,
+  editableAmount,
+  localeFromLanguage,
+  parseAmount,
+  getCachedDateTimeFormat,
+} from '@/lib/utils'
 import { DialogForm } from '@/components/shared/DialogForm'
 import { ErrorState } from '@/components/shared/ErrorState'
 import { PrivateAmountField } from '@/components/shared/PrivateAmountField'
@@ -22,7 +28,7 @@ function getLast12Months(locale: string) {
     const lastDay = new Date(year, month, 0).getDate()
     const date = `${key}-${String(lastDay).padStart(2, '0')}`
     const label = capitalizeFirst(
-      d.toLocaleDateString(locale, { month: 'long', year: 'numeric' }),
+      getCachedDateTimeFormat(locale, 'month-year', { month: 'long', year: 'numeric' }).format(d),
       locale,
     )
     months.push({ key, year, month, date, label })
@@ -36,7 +42,7 @@ function snapshotForMonth(history: BalanceSnapshot[], year: number, month: numbe
       const [y, m] = s.date.split('-').map(Number)
       return y === year && m === month
     })
-    .sort((a, b) => b.date.localeCompare(a.date))[0]
+    .toSorted((a, b) => b.date.localeCompare(a.date))[0]
 }
 
 interface MonthEndBalanceModalProps {

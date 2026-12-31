@@ -226,7 +226,10 @@ fn cache_get(
     key: &str,
     now: DateTime<Utc>,
 ) -> Option<SecurityInsightResponse> {
-    let mut cache = cache.0.lock().unwrap_or_else(|e| e.into_inner());
+    let mut cache = cache
+        .0
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     match cache.get(key) {
         Some((response, at)) if now <= *at + Duration::days(CACHE_TTL_DAYS) => {
             Some(response.clone())
@@ -245,7 +248,10 @@ fn cache_put(
     response: SecurityInsightResponse,
     now: DateTime<Utc>,
 ) {
-    let mut cache = cache.0.lock().unwrap_or_else(|e| e.into_inner());
+    let mut cache = cache
+        .0
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     if !cache.contains_key(&key) && cache.len() >= MAX_CACHE_ENTRIES {
         let cutoff = now - Duration::days(CACHE_TTL_DAYS);
         cache.retain(|_, (_, at)| *at >= cutoff);
@@ -402,8 +408,7 @@ async fn resolve_composition(
     if let Some(ref mut chosen) = slices {
         let reference_sectors = fallback_slices
             .as_ref()
-            .map(|f| f.sectors.as_slice())
-            .unwrap_or(&[]);
+            .map_or_default(|f| f.sectors.as_slice());
         disambiguate_sectors(chosen, reference_sectors);
     }
     if slices.is_none() && facts.is_none() {

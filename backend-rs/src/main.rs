@@ -55,12 +55,12 @@ async fn main() {
         let code = if command == "healthcheck" {
             run_healthcheck(&args, &env).await
         } else {
-            crate::db::release_cli::run_with_args(&command, &args, &env).await
+            db::release_cli::run_with_args(&command, &args, &env).await
         };
         std::process::exit(code);
     }
     let env = Env::from_process();
-    crate::logging::init(Config::log_file_of(&env).as_deref());
+    logging::init(Config::log_file_of(&env).as_deref());
     let result = serve_until_stopped(&env, |config, addr| async move {
         match bind(addr).await {
             Ok(listener) => app::serve(config, listener).await,
@@ -69,10 +69,18 @@ async fn main() {
     })
     .await;
     if let Err(message) = result {
-        eprintln!("{message}");
+        report(&message);
         tracing::error!("{message}");
         std::process::exit(1);
     }
+}
+
+#[expect(
+    clippy::print_stderr,
+    reason = "a start that fails may have no log yet, for one a configuration it cannot read"
+)]
+fn report(message: &str) {
+    eprintln!("{message}");
 }
 
 /// Serves until a run ends with `Exit::Stopped`. An archive import staged from the setup screen
@@ -82,7 +90,7 @@ async fn main() {
 async fn serve_until_stopped<F, Fut>(env: &Env, mut serve: F) -> Result<(), String>
 where
     F: FnMut(Config, SocketAddr) -> Fut,
-    Fut: std::future::Future<Output = anyhow::Result<app::Exit>>,
+    Fut: Future<Output = anyhow::Result<app::Exit>>,
 {
     loop {
         let config = Config::load(env).map_err(|e| format!("Application failed to start: {e}"))?;
@@ -129,13 +137,13 @@ fn parse_healthcheck_port(args: &[String], env: &Env) -> Result<u16, &'static st
             None => Ok(8080),
         },
         [flag, value] if flag == "--port" => parse_port_str(value),
-        [arg] if arg.starts_with("--port=") => parse_port_str(&arg["--port=".len()..]),
+        [arg] if let Some(port) = arg.strip_prefix("--port=") => parse_port_str(port),
         _ => Err("Usage: picsou healthcheck [--port <PORT>]"),
     }
 }
 
 fn healthcheck_host(env: &Env) -> String {
-    let raw = env.get("SERVER_ADDRESS").map(str::trim).unwrap_or_default();
+    let raw = env.get("SERVER_ADDRESS").map_or_default(str::trim);
     if raw.is_empty() || matches!(raw, "0.0.0.0" | "::" | "[::]" | "*") {
         return "127.0.0.1".to_owned();
     }
@@ -185,6 +193,10 @@ async fn probe_health(host: &str, port: u16, timeout: Duration) -> bool {
         .unwrap_or(false)
 }
 
+#[expect(
+    clippy::print_stderr,
+    reason = "a command of the terminal, which has no log"
+)]
 async fn run_healthcheck(args: &[String], env: &Env) -> i32 {
     let port = match parse_healthcheck_port(args, env) {
         Ok(port) => port,
@@ -194,9 +206,5 @@ async fn run_healthcheck(args: &[String], env: &Env) -> i32 {
         }
     };
     let host = healthcheck_host(env);
-    if probe_health(&host, port, HEALTHCHECK_TIMEOUT).await {
-        0
-    } else {
-        1
-    }
+    i32::from(!probe_health(&host, port, HEALTHCHECK_TIMEOUT).await)
 }

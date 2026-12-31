@@ -24,11 +24,11 @@ function widthTier(width: number): WidthTier {
  * document twice, read twice by a screen reader. The ref measures on attach, during the commit,
  * so the first paint already has the right columns.
  */
-export function useWidthTier<T extends HTMLElement>(): [(node: T | null) => void, WidthTier] {
+export function useWidthTier(): [(node: HTMLElement | null) => void, WidthTier] {
   const [tier, setTier] = useState<WidthTier>('wide')
   const observer = useRef<ResizeObserver | null>(null)
 
-  const ref = useCallback((node: T | null) => {
+  const ref = useCallback((node: HTMLElement | null) => {
     observer.current?.disconnect()
     observer.current = null
     if (!node) return

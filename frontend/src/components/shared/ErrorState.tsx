@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import { Warning } from '@phosphor-icons/react'
+import { WarningIcon } from '@phosphor-icons/react'
 import { Button } from '@astryxdesign/core/Button'
 
 interface ErrorStateProps {
@@ -15,7 +15,7 @@ export function ErrorState({ title, message, onRetry, messageOnly }: ErrorStateP
   const { t } = useTranslation()
   return (
     <div className="flex flex-col items-center justify-center py-12 text-center">
-      {!messageOnly && <Warning className="mb-4 size-10 text-destructive" />}
+      {!messageOnly && <WarningIcon className="mb-4 size-10 text-destructive" />}
       {!messageOnly && <h3 className="text-lg font-medium">{title ?? t('common.errorTitle')}</h3>}
       {message && (
         <p

@@ -23,5 +23,5 @@ export function allocationRows(items: readonly DashboardDistributionItem[]): All
   const total = positive.reduce((sum, [, value]) => sum + value, 0)
   return positive
     .map(([group, value]) => ({ group, value, share: (value / total) * 100 }))
-    .sort((a, b) => b.value - a.value)
+    .toSorted((a, b) => b.value - a.value)
 }
