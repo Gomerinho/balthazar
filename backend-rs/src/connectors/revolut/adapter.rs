@@ -69,7 +69,8 @@ pub struct RevolutAccountData {
     pub name: Option<String>,
     pub account_type: AccountType,
     pub iban: Option<String>,
-    pub balance: Decimal,
+    /// None when Revolut left the balance out (or when a parent wallet has a child without one).
+    pub balance: Option<Decimal>,
     pub currency: String,
     /// Set on pocket sub-accounts: the external id of their parent wallet.
     pub parent_external_id: Option<String>,
@@ -254,8 +255,8 @@ struct AccountAnswer {
     kind: String,
     #[serde(default, deserialize_with = "text")]
     iban: Option<String>,
-    #[serde(deserialize_with = "figure")]
-    balance: Decimal,
+    #[serde(default, deserialize_with = "option_figure")]
+    balance: Option<Decimal>,
     #[serde(deserialize_with = "text")]
     currency: Option<String>,
     #[serde(default, deserialize_with = "text")]
@@ -344,9 +345,21 @@ fn text<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<String>, D:
 /// An amount as Jackson read it: an integer exactly, a fraction through a double (BigDecimal.valueOf
 /// drops trailing zeros but keeps one fraction digit).
 fn figure<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Decimal, D::Error> {
-    let text = Number::deserialize(deserializer)?.to_string();
-    let value = read_decimal::from_text(&text)
-        .ok_or_else(|| D::Error::custom("an amount is out of range"))?;
+    parse_number(&Number::deserialize(deserializer)?)
+}
+
+/// Optional variant of [`figure`]: null or omitted becomes None, anything else must be a number.
+fn option_figure<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<Decimal>, D::Error> {
+    Option::<Number>::deserialize(deserializer)?
+        .as_ref()
+        .map(parse_number::<D::Error>)
+        .transpose()
+}
+
+fn parse_number<E: serde::de::Error>(number: &Number) -> Result<Decimal, E> {
+    let text = number.to_string();
+    let value =
+        read_decimal::from_text(&text).ok_or_else(|| E::custom("an amount is out of range"))?;
     if !text.contains(['.', 'e', 'E']) {
         return Ok(value);
     }

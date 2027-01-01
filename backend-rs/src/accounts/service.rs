@@ -665,6 +665,7 @@ pub async fn update(
         let resent = new_balance == existing.current_balance;
         if !resent {
             account.current_balance = new_balance;
+            account.balance_stale = false;
         }
         // Until now its balance was a valuation or followed a schedule: no statement holds it.
         let first_statement = account.opens_with_a_statement()
@@ -699,6 +700,7 @@ pub async fn update(
     }
 
     if taken_over {
+        account.balance_stale = false;
         account.current_balance = manual_ledger::compute_manual_ledger_balance(
             &mut tx.as_handle(),
             &account,

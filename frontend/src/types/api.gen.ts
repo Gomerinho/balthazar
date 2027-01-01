@@ -154,6 +154,8 @@ export interface AccountsAccountResponse {
   providerLocked?: boolean
   /** The viewer pinned the account to their dashboard; omitted when false. */
   dashboardPinned?: boolean
+  /** True when the last sync left this account's balance out; omitted when false. */
+  balanceStale?: boolean
 }
 
 export interface AccountsInstitutionResponse {
@@ -1046,7 +1048,7 @@ export interface DiscoveredRevolutAccount {
   name: string
   type: AccountType
   currency: string
-  balance: number
+  balance?: number
   parentExternalId?: string
   alreadyImported: boolean
   transactionCount: number

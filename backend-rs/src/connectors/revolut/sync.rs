@@ -536,6 +536,7 @@ async fn persist_selected(
     detach_pockets_of_kept_wallets(&mut *conn, member_id, state.clock.now()).await?;
     chosen.sort_by_key(|d| d.parent_external_id.is_some());
     let mut account_ids: HashMap<Option<&str>, i64> = HashMap::new();
+    let mut incomplete_wallets: Vec<(i64, String)> = Vec::new();
     let mut updated = 0;
     for data in chosen {
         let parent_id = data
@@ -554,11 +555,71 @@ async fn persist_selected(
         .await?
         {
             account_ids.insert(data.external_id.as_deref(), id);
+            if data.parent_external_id.is_none() && data.balance.is_none() {
+                incomplete_wallets.push((id, data.currency_code()));
+            }
             updated += 1;
         }
     }
+    for (wallet_id, currency) in incomplete_wallets {
+        reconcile_incomplete_wallet(state, conn, wallet_id, member_id, &currency).await?;
+    }
     tracing::info!("Revolut sync complete: {updated} accounts updated");
     Ok(updated)
+}
+
+/// Recomputes a parent wallet's balance from its persisted same-currency children when Revolut
+/// left at least one child's balance out: fresh children contribute their new balance, stale
+/// children contribute their last known balance, and the wallet itself stays marked stale.
+async fn reconcile_incomplete_wallet(
+    state: &AppState,
+    conn: &mut DbHandle<'_>,
+    wallet_id: i64,
+    member_id: i64,
+    currency: &str,
+) -> AppResult<()> {
+    #[derive(crate::db::DbFromRow)]
+    struct ChildRow {
+        current_balance: Decimal,
+        balance_stale: bool,
+        last_synced_at: Option<DateTime<Utc>>,
+    }
+    let children: Vec<ChildRow> = crate::db::query_as(crate::db::sql!(
+        "SELECT current_balance, balance_stale, last_synced_at FROM account \
+         WHERE parent_account_id = ?1 AND member_id = ?2 AND deleted_at IS NULL AND currency = ?3"
+    ))
+    .bind(wallet_id)
+    .bind(member_id)
+    .bind(currency)
+    .fetch_all(&mut *conn)
+    .await?;
+    let any_known = children
+        .iter()
+        .any(|c| !c.balance_stale || c.last_synced_at.is_some());
+    if !any_known {
+        return Ok(());
+    }
+    let Some(mut wallet) =
+        accounts::find_by_id_and_member(&mut *conn, wallet_id, member_id).await?
+    else {
+        return Ok(());
+    };
+    let total: Decimal = children.iter().map(|c| c.current_balance).sum();
+    let now = state.clock.now();
+    wallet.current_balance = total;
+    wallet.balance_stale = true;
+    if wallet.last_synced_at.is_none() {
+        wallet.last_synced_at = Some(now);
+    }
+    let wallet = accounts::update(&mut *conn, &wallet, now).await?;
+    let today = state.clock.today();
+    let ctx = SnapshotContext {
+        prices: &*state.ledger.prices,
+        today,
+        now,
+    };
+    valuation::upsert_synced_snapshot(&mut *conn, &ctx, &wallet, total, today).await?;
+    Ok(())
 }
 
 /// The row is upserted with a fresh lastSyncedAt after every confirmed sync: it marks that the
@@ -603,9 +664,14 @@ fn apply_existing_update(
     parent_account_id: Option<i64>,
     now: DateTime<Utc>,
 ) {
-    account.current_balance = data.balance;
+    if let Some(balance) = data.balance {
+        account.current_balance = balance;
+        account.balance_stale = false;
+        account.last_synced_at = Some(now);
+    } else {
+        account.balance_stale = true;
+    }
     account.currency = currency.to_owned();
-    account.last_synced_at = Some(now);
     account.external_account_id = data.external_id.as_deref().map(stored_external_id);
     if data.iban.is_some() {
         account.iban = data.iban.clone();
@@ -704,8 +770,12 @@ async fn upsert_account(
             let mut draft = NewAccount::new(member_id, name, data.account_type);
             draft.provider = Some(PROVIDER.to_owned());
             draft.currency = currency;
-            draft.current_balance = data.balance;
-            draft.last_synced_at = Some(now);
+            if let Some(balance) = data.balance {
+                draft.current_balance = balance;
+                draft.last_synced_at = Some(now);
+            } else {
+                draft.balance_stale = true;
+            }
             draft.external_account_id = data.external_id.as_deref().map(stored_external_id);
             draft.iban = data.iban.clone();
             draft.parent_account_id = parent_account_id;
@@ -714,13 +784,15 @@ async fn upsert_account(
             accounts::insert(&mut *conn, &draft, now).await?
         }
     };
-    let today = state.clock.today();
-    let ctx = SnapshotContext {
-        prices: &*state.ledger.prices,
-        today,
-        now,
-    };
-    valuation::upsert_synced_snapshot(&mut *conn, &ctx, &account, data.balance, today).await?;
+    if let Some(balance) = data.balance {
+        let today = state.clock.today();
+        let ctx = SnapshotContext {
+            prices: &*state.ledger.prices,
+            today,
+            now,
+        };
+        valuation::upsert_synced_snapshot(&mut *conn, &ctx, &account, balance, today).await?;
+    }
 
     let rows: Vec<_> = data
         .txns

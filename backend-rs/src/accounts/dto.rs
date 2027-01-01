@@ -102,6 +102,9 @@ pub struct AccountResponse {
     /// The viewer pinned the account to their dashboard; omitted when false.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub dashboard_pinned: bool,
+    /// True when the last sync left this account's balance out; omitted when false.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub balance_stale: bool,
 }
 
 impl AccountResponse {
@@ -149,6 +152,7 @@ impl AccountResponse {
             }),
             provider_locked: super::connection::provider_names_the_bank(a),
             dashboard_pinned: false,
+            balance_stale: a.balance_stale,
         }
     }
 

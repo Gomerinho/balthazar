@@ -694,6 +694,10 @@ export function AccountDetailPage() {
           changeIsGain={template === 'property'}
           gainAccounts={gainAccounts}
           leadsWithGain
+          balanceStale={Boolean(!account?.isManual && account?.balanceStale)}
+          balanceUnknown={Boolean(
+            !account?.isManual && account?.balanceStale && !account.lastSyncedAt,
+          )}
           now={now}
           onPeriodChange={(period) => period === 'ALL' && setFullHistory(true)}
         />

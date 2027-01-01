@@ -1,0 +1,28 @@
+{
+  "deviceId": "replay-device-vault-null",
+  "currencies": ["EUR"],
+  "moneyBoxes": [
+    {
+      "id": "mb-only-001",
+      "name": "Example Vault",
+      "accountId": "wal-001",
+      "pocket": {"id": "pkt-mb-001"},
+      "balance": {"amount": null, "currency": "EUR"}
+    }
+  ],
+  "wallets": {
+    "PERSONAL": [
+      {
+        "id": "wal-001",
+        "pockets": [
+          {"id": "pkt-eur-001", "type": "CURRENT", "currency": "EUR", "balance": 123456},
+          {"id": "pkt-mb-001", "type": "SAVINGS", "currency": "EUR", "balance": null}
+        ]
+      }
+    ]
+  },
+  "accountDetails": {
+    "wal-001:EUR": {"iban": "FR0000000000000000000000000"}
+  },
+  "transactions": {}
+}
