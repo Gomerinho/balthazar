@@ -15,6 +15,8 @@ use crate::http::body::{ReadBodyError, read_capped_bytes};
 /// Every upstream call is bounded by this, as the Java adapters' WebClient timeouts.
 pub const CALL_TIMEOUT: Duration = Duration::from_secs(10);
 const MAX_RESPONSE_BYTES: usize = 256 * 1024;
+/// Solana's JSON-RPC error for a transaction version past `maxSupportedTransactionVersion`.
+const UNSUPPORTED_TX_VERSION: i64 = -32015;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ErrorKind {
@@ -95,13 +97,31 @@ impl WalletBalance {
     }
 }
 
+/// Extracts the numeric version from a `-32015` message (`Transaction version (N) ...`) so no
+/// raw node text reaches the logs.
+fn unsupported_tx_version(error: &Value) -> Option<&str> {
+    let message = error.get("message").and_then(Value::as_str)?;
+    let rest = message.split_once("Transaction version (")?.1;
+    let version = rest.split_once(')')?.0;
+    (!version.is_empty() && version.bytes().all(|b| b.is_ascii_digit())).then_some(version)
+}
+
 /// The result of a JSON-RPC 2.0 response, null included. A missing one is an error: it must never
-/// read as a 0 balance. The error's own text may quote the address, so only its code is kept.
+/// read as a 0 balance. The error's own text may quote the address, so only its code (and, for
+/// `-32015`, the unsupported transaction version digits) is kept.
 pub fn result_of(response: Option<Value>) -> Result<Value, WalletError> {
     let mut response = response.ok_or_else(|| WalletError::shape("RPC returned no response"))?;
     if let Some(error) = response.get("error").filter(|e| !e.is_null()) {
         return Err(match error.get("code").and_then(Value::as_i64) {
             Some(429) => WalletError::new(ErrorKind::RateLimit, "RPC error 429"),
+            Some(UNSUPPORTED_TX_VERSION) => match unsupported_tx_version(error) {
+                Some(version) => WalletError::shape(format!(
+                    "unsupported transaction version {version} (RPC error {UNSUPPORTED_TX_VERSION})"
+                )),
+                None => WalletError::shape(format!(
+                    "unsupported transaction version (RPC error {UNSUPPORTED_TX_VERSION})"
+                )),
+            },
             Some(code) => WalletError::new(ErrorKind::Rpc, format!("RPC error {code}")),
             None => WalletError::new(ErrorKind::Rpc, "RPC error without a code"),
         });
