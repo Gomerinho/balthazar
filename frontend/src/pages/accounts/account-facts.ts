@@ -75,7 +75,10 @@ export function monthFlowFacts(
  * in, and the cash or euro fund the value includes.
  */
 export function investmentFacts(
-  account: Pick<Account, 'type' | 'isManual' | 'isInsurerContract' | 'cashBalance'>,
+  account: Pick<
+    Account,
+    'type' | 'isManual' | 'isInsurerContract' | 'cashBalance' | 'cashStale' | 'cashSyncedAt'
+  >,
   position: { invested: number; gain: number; since: string | null } | null,
   t: TFunction,
   money: MoneyFormatter,
@@ -99,10 +102,22 @@ export function investmentFacts(
     })
   }
   if (account.cashBalance != null) {
+    const cashStale = Boolean(!account.isManual && account.cashStale)
     facts.push({
       id: 'cash',
       label: t(hasSyncedEuroFund(account) ? euroFundLabelKey(account) : 'accounts.cashBalance'),
       value: money.amount(account.cashBalance),
+      detail: cashStale
+        ? account.cashSyncedAt
+          ? t('accounts.cashAsOf', { date: formatDate(account.cashSyncedAt) })
+          : t('accounts.cashNotUpToDate')
+        : undefined,
+      help: cashStale
+        ? {
+            label: t('accounts.cashNotUpToDate'),
+            content: t('accounts.cashNotUpToDateHelp'),
+          }
+        : undefined,
     })
   }
   return facts

@@ -113,6 +113,7 @@ pub async fn import_accounts(
             balance_eur: balance,
             positions: Vec::new(),
             cash_eur: None,
+            cash_read_failed: false,
         };
         let now = state.clock.now();
         match upsert_account(state, &mut tx.as_handle(), &data, member_id, None, now).await {

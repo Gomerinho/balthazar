@@ -698,6 +698,8 @@ export function AccountDetailPage() {
           balanceUnknown={Boolean(
             !account?.isManual && account?.balanceStale && !account.lastSyncedAt,
           )}
+          cashStale={Boolean(!account?.isManual && account?.cashStale)}
+          cashSyncedAt={account?.cashSyncedAt ?? null}
           now={now}
           onPeriodChange={(period) => period === 'ALL' && setFullHistory(true)}
         />

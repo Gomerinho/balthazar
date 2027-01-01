@@ -557,6 +557,8 @@ pub struct NewAccount {
     pub current_balance: Decimal,
     pub balance_stale: bool,
     pub cash_balance: Option<Decimal>,
+    pub cash_synced_at: Option<DateTime<Utc>>,
+    pub cash_sync_failures: i32,
     pub last_synced_at: Option<DateTime<Utc>>,
     pub external_account_id: Option<String>,
     pub is_manual: bool,
@@ -584,6 +586,8 @@ impl NewAccount {
             current_balance: Decimal::ZERO,
             balance_stale: false,
             cash_balance: None,
+            cash_synced_at: None,
+            cash_sync_failures: 0,
             last_synced_at: None,
             external_account_id: None,
             is_manual: true,
@@ -609,10 +613,10 @@ pub async fn insert<'e>(
 ) -> crate::db::Result<Account> {
     crate::db::query_as(&format!(
         "INSERT INTO account (member_id, name, type, provider, currency, current_balance, balance_stale, cash_balance, \
-         last_synced_at, external_account_id, is_manual, color, iban, ticker, logo_url, logo_key, institution_name, \
+         cash_synced_at, cash_sync_failures, last_synced_at, external_account_id, is_manual, color, iban, ticker, logo_url, logo_key, institution_name, \
          institution_domain, requisition_id, parent_account_id, card_nature, opened_at, hidden, created_at, updated_at) \
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, \
-         ?20, ?21, ?22, false, ?23, ?23) RETURNING {ACCOUNT_RETURNING}"
+         ?20, ?21, ?22, ?23, ?24, false, ?25, ?25) RETURNING {ACCOUNT_RETURNING}"
     ))
     .bind(account.member_id)
     .bind(&account.name)
@@ -622,6 +626,8 @@ pub async fn insert<'e>(
     .bind(account.current_balance)
     .bind(account.balance_stale)
     .bind(account.cash_balance)
+    .bind(account.cash_synced_at)
+    .bind(account.cash_sync_failures)
     .bind(account.last_synced_at)
     .bind(&account.external_account_id)
     .bind(account.is_manual)
@@ -649,12 +655,12 @@ pub async fn update<'e>(
 ) -> crate::db::Result<Account> {
     crate::db::query_as(&format!(
         "UPDATE account SET name = ?3, type = ?4, provider = ?5, \
-         currency = ?6, current_balance = ?7, balance_stale = ?8, cash_balance = ?9, last_synced_at = ?10, payment_due_amount = ?11, \
-         payment_due_date = ?12, card_nature = ?13, reward_points = ?14, external_account_id = ?15, is_manual = ?16, \
-         color = ?17, iban = ?18, ticker = ?19, logo_url = ?20, logo_key = ?21, institution_name = ?22, \
-         institution_domain = ?23, requisition_id = ?24, opened_at = ?25, provider_invested_eur = ?26, \
-         provider_paid_in_eur = ?27, scheduled_payment_eur = ?28, scheduled_payment_cadence = ?29, deleted_at = ?30, \
-         parent_account_id = ?31, hidden = ?32, tracked_isin = ?33, updated_at = ?34 \
+         currency = ?6, current_balance = ?7, balance_stale = ?8, cash_balance = ?9, cash_synced_at = ?10, cash_sync_failures = ?11, last_synced_at = ?12, payment_due_amount = ?13, \
+         payment_due_date = ?14, card_nature = ?15, reward_points = ?16, external_account_id = ?17, is_manual = ?18, \
+         color = ?19, iban = ?20, ticker = ?21, logo_url = ?22, logo_key = ?23, institution_name = ?24, \
+         institution_domain = ?25, requisition_id = ?26, opened_at = ?27, provider_invested_eur = ?28, \
+         provider_paid_in_eur = ?29, scheduled_payment_eur = ?30, scheduled_payment_cadence = ?31, deleted_at = ?32, \
+         parent_account_id = ?33, hidden = ?34, tracked_isin = ?35, updated_at = ?36 \
          WHERE id = ?1 AND member_id = ?2 RETURNING {ACCOUNT_RETURNING}"
     ))
     .bind(account.id)
@@ -666,6 +672,8 @@ pub async fn update<'e>(
     .bind(account.current_balance)
     .bind(account.balance_stale)
     .bind(account.cash_balance)
+    .bind(account.cash_synced_at)
+    .bind(account.cash_sync_failures)
     .bind(account.last_synced_at)
     .bind(account.payment_due_amount)
     .bind(account.payment_due_date)
@@ -704,7 +712,7 @@ pub async fn set_balance<'e>(
     now: DateTime<Utc>,
 ) -> crate::db::Result<()> {
     crate::db::query(
-        crate::db::sql_any_member!("UPDATE account SET current_balance = ?2, balance_stale = 0, last_synced_at = COALESCE(?3, last_synced_at), updated_at = ?4 \
+        crate::db::sql_any_member!("UPDATE account SET current_balance = ?2, balance_stale = 0, cash_sync_failures = 0, last_synced_at = COALESCE(?3, last_synced_at), updated_at = ?4 \
          WHERE id = ?1"),
     )
     .bind(account_id)

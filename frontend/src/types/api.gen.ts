@@ -156,6 +156,10 @@ export interface AccountsAccountResponse {
   dashboardPinned?: boolean
   /** True when the last sync left this account's balance out; omitted when false. */
   balanceStale?: boolean
+  /** When `cash_balance` was last read from the provider; omitted when absent. */
+  cashSyncedAt?: string
+  /** True when repeated syncs failed to read this investment account's cash pocket; omitted when false. */
+  cashStale?: boolean
 }
 
 export interface AccountsInstitutionResponse {

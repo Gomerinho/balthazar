@@ -105,6 +105,11 @@ pub struct AccountResponse {
     /// True when the last sync left this account's balance out; omitted when false.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub balance_stale: bool,
+    /// When `cash_balance` was last read from the provider; omitted when absent.
+    pub cash_synced_at: Option<DateTime<Utc>>,
+    /// True when repeated syncs failed to read this investment account's cash pocket; omitted when false.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub cash_stale: bool,
 }
 
 impl AccountResponse {
@@ -153,6 +158,8 @@ impl AccountResponse {
             provider_locked: super::connection::provider_names_the_bank(a),
             dashboard_pinned: false,
             balance_stale: a.balance_stale,
+            cash_synced_at: a.cash_synced_at,
+            cash_stale: a.is_cash_stale(),
         }
     }
 

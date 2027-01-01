@@ -118,6 +118,7 @@ pub struct AuthInitResponse {
 pub struct Prepared {
     accounts: Vec<TrAccountData>,
     default_complete: bool,
+    cash_failed: bool,
     tickers: HashMap<String, TickerResult>,
     csv: Option<String>,
 }
@@ -150,6 +151,7 @@ impl SyncStrategy for Strategy {
         Ok(Prepared {
             accounts: portfolio.accounts,
             default_complete: portfolio.default_complete,
+            cash_failed: portfolio.cash_failed,
             tickers,
             csv,
         })
@@ -204,6 +206,7 @@ impl SyncStrategy for Strategy {
                 balance_eur: Decimal::ZERO,
                 positions: Vec::new(),
                 cash_eur: None,
+                cash_read_failed: false,
             };
             upsert_account(
                 state,
@@ -214,6 +217,24 @@ impl SyncStrategy for Strategy {
                 synced_at,
             )
             .await?;
+        }
+        // General cash account (`tr_cash`): when `availableCash` fails, keep the previous balance
+        // and `last_synced_at` intact (no phantom loss, true age preserved). One transient failure
+        // stays quiet; repeated failures mark `balance_stale`.
+        if prepared.cash_failed
+            && let Some(mut cash) = accounts::find_by_external_id_and_member(
+                &mut *conn,
+                EXTERNAL_ID_CASH,
+                job.member_id,
+            )
+            .await?
+            && !accounts::kept_by_hand(&cash, PROVIDER)
+        {
+            cash.cash_sync_failures = cash.cash_sync_failures.saturating_add(1);
+            if cash.cash_sync_failures >= Account::CASH_STALE_FAILURE_THRESHOLD {
+                cash.balance_stale = true;
+            }
+            accounts::update(&mut *conn, &cash, synced_at).await?;
         }
         Ok(())
     }
@@ -583,9 +604,21 @@ pub async fn upsert_account(
         Some(account) if accounts::kept_by_hand(&account, PROVIDER) => return Ok(None),
         Some(mut account) => {
             account.current_balance = balance;
-            // Null means the pocket is unknown this time: the last known one stays.
+            account.balance_stale = false;
+            if data.external_id == EXTERNAL_ID_CASH {
+                account.cash_sync_failures = 0;
+            }
+            // Null means the pocket is unknown this time: the last known one stays, its timestamp
+            // stays at the last successful read, and consecutive failures are counted.
             if data.cash_eur.is_some() {
                 account.cash_balance = data.cash_eur;
+                account.cash_synced_at = Some(now);
+                account.cash_sync_failures = 0;
+            } else if data.cash_read_failed && tickers.is_some() {
+                if account.cash_synced_at.is_none() && account.cash_balance.is_some() {
+                    account.cash_synced_at = account.last_synced_at;
+                }
+                account.cash_sync_failures = account.cash_sync_failures.saturating_add(1);
             }
             account.last_synced_at = Some(now);
             accounts::update(&mut *conn, &account, now).await?
@@ -598,6 +631,8 @@ pub async fn upsert_account(
             draft.provider = Some(PROVIDER.to_owned());
             draft.current_balance = balance;
             draft.cash_balance = data.cash_eur;
+            draft.cash_synced_at = data.cash_eur.map(|_| now);
+            draft.cash_sync_failures = i32::from(data.cash_read_failed && tickers.is_some());
             draft.last_synced_at = Some(now);
             draft.external_account_id = Some(data.external_id.clone());
             draft.is_manual = false;
@@ -791,6 +826,8 @@ async fn zero_legacy_duplicate_pea_accounts(
         let mut zeroed = account;
         zeroed.current_balance = Decimal::ZERO;
         zeroed.cash_balance = None;
+        zeroed.cash_synced_at = None;
+        zeroed.cash_sync_failures = 0;
         zeroed.last_synced_at = Some(synced_at);
         let mut saved = accounts::update(&mut *conn, &zeroed, synced_at).await?;
         saved.current_balance = Decimal::ZERO;

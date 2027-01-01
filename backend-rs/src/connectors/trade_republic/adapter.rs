@@ -81,6 +81,8 @@ pub struct TrAccountData {
     pub positions: Vec<TrPosition>,
     /// The PEA's cash pocket, already counted in balance_eur; None when unknown or absent.
     pub cash_eur: Option<Decimal>,
+    /// True when the account has a cash pocket that failed to answer cleanly this sync.
+    pub cash_read_failed: bool,
 }
 
 /// Accounts built from a WebSocket sync plus whether the `default` wrapper answered completely.
@@ -90,6 +92,9 @@ pub struct TrPortfolio {
     /// True only when at least one `default` securities sub-account exists and every one of them
     /// answered cleanly without error (so an absent `TR Crypto` is authoritative).
     pub default_complete: bool,
+    /// True when the global `availableCash` subscription (`tr_cash`) did not return a readable
+    /// balance this sync (timeout, error frame, or unreadable payload).
+    pub cash_failed: bool,
 }
 
 fn client(state: &AppState) -> SidecarClient {
@@ -1225,6 +1230,9 @@ fn build_accounts(exchange: &Exchange<'_>) -> JobResult<TrPortfolio> {
             }
             continue;
         }
+        let pea_cash_failed = account.account_type == AccountType::Pea
+            && !account.cash_account_numbers.is_empty()
+            && pea_cash.is_none();
         accounts.push(TrAccountData {
             external_id: account.external_id.clone(),
             name: account.name.clone(),
@@ -1232,6 +1240,7 @@ fn build_accounts(exchange: &Exchange<'_>) -> JobResult<TrPortfolio> {
             balance_eur: valued.total_eur,
             positions: valued.positions,
             cash_eur: pea_cash,
+            cash_read_failed: pea_cash_failed,
         });
     }
     let default_complete = has_default && !default_errored;
@@ -1261,21 +1270,27 @@ fn build_accounts(exchange: &Exchange<'_>) -> JobResult<TrPortfolio> {
                 balance_eur: valued.total_eur,
                 positions: valued.positions,
                 cash_eur: None,
+                cash_read_failed: false,
             });
         }
     }
+    let mut cash_read_ok = false;
     if let Some(cash) = &exchange.cash_json
         && accounts.iter().all(|a| a.external_id != EXTERNAL_ID_CASH)
     {
         match answers::cash(cash, None) {
-            Ok(Some(value)) => accounts.push(TrAccountData {
-                external_id: EXTERNAL_ID_CASH.to_owned(),
-                name: "TR Cash".to_owned(),
-                account_type: AccountType::Checking,
-                balance_eur: value,
-                positions: Vec::new(),
-                cash_eur: None,
-            }),
+            Ok(Some(value)) => {
+                cash_read_ok = true;
+                accounts.push(TrAccountData {
+                    external_id: EXTERNAL_ID_CASH.to_owned(),
+                    name: "TR Cash".to_owned(),
+                    account_type: AccountType::Checking,
+                    balance_eur: value,
+                    positions: Vec::new(),
+                    cash_eur: None,
+                    cash_read_failed: false,
+                });
+            }
             Ok(None) => cash_kept = true,
             Err(what) => {
                 format_changed = true;
@@ -1285,6 +1300,7 @@ fn build_accounts(exchange: &Exchange<'_>) -> JobResult<TrPortfolio> {
             }
         }
     }
+    let cash_failed = !cash_read_ok && accounts.iter().all(|a| a.external_id != EXTERNAL_ID_CASH);
     if accounts.is_empty() && format_changed {
         return Err(changed("Trade Republic answered in a format that cannot be read").into());
     }
@@ -1298,5 +1314,6 @@ fn build_accounts(exchange: &Exchange<'_>) -> JobResult<TrPortfolio> {
     Ok(TrPortfolio {
         accounts,
         default_complete,
+        cash_failed,
     })
 }

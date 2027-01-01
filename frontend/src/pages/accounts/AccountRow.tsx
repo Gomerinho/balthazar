@@ -118,6 +118,24 @@ function FigureAge({ account }: { account: Account }) {
     )
   }
 
+  // Repeated failed reads of an investment account's cash pocket: flag it even when positions
+  // synced recently, showing when the cash was last read when known.
+  if (!account.isManual && account.cashStale) {
+    return (
+      <span
+        className={cn('flex items-center gap-1 text-xs', FRESHNESS_TEXT_CLASS.stale)}
+        data-cash-stale="true"
+      >
+        <WarningIcon className="size-3.5 shrink-0" aria-hidden />
+        {account.cashSyncedAt
+          ? t('accounts.cashOlderThanPositions', {
+              time: formatSince(account.cashSyncedAt, t, undefined, now),
+            })
+          : t('accounts.cashNotUpToDate')}
+      </span>
+    )
+  }
+
   // A figure the member types in has no session to lose: only a connected account warns.
   if (account.isManual || !account.lastSyncedAt) return null
   const level = freshnessLevel(account.lastSyncedAt, SYNC_FRESHNESS_BOUNDS_MS, now)
