@@ -9,7 +9,7 @@ import type { Account } from '@/types/api'
 function SyncGlyph() {
   const isSyncing = useSyncDialogStore((s) => s.isSyncing)
   return (
-    <span className={isSyncing ? 'flex motion-safe:animate-spin' : 'flex'}>
+    <span className={isSyncing ? 'flex animate-spin' : 'flex'}>
       <Icon icon={ArrowsClockwiseIcon} />
     </span>
   )

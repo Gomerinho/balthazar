@@ -803,17 +803,28 @@
   }
 }
 
-/* Respect the OS "reduce motion" setting: neutralize every animation and transition
-   app-wide (entrance animations, shadcn dialogs/sheets, hover transitions). This is the
-   safety net that lets feature code add motion freely without auditing each case. */
+/* Respect the OS "reduce motion" setting: neutralize decorative animations and transitions
+   app-wide (entrance animations, dialogs/sheets, hover transitions). Loading indicators
+   (Astryx Spinner / indeterminate ProgressBar, and .animate-spin icons) are excluded so they
+   still signal ongoing work at a slower pace — a static spinner reads as broken. */
 @media (prefers-reduced-motion: reduce) {
-  *,
+  *:not(
+    .astryx-spinner,
+    .astryx-spinner *,
+    .astryx-progress-bar,
+    .astryx-progress-bar *,
+    .animate-spin
+  ),
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+
+  .animate-spin {
+    animation-duration: 3s !important;
   }
 }
 
