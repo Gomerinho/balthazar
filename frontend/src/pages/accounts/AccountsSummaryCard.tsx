@@ -20,7 +20,7 @@ import { useIsMobile } from '@/hooks/use-mobile'
 import { useMoney } from '@/hooks/use-money'
 import { signedAmountClass } from '@/lib/money'
 import { PERIODS, changeBase, pointsInRange, type Period } from '@/lib/periods'
-import { cn, FRESHNESS_TEXT_CLASS } from '@/lib/utils'
+import { cn, formatSince, FRESHNESS_TEXT_CLASS } from '@/lib/utils'
 import { CaretDownIcon, CaretUpIcon, WarningIcon } from '@phosphor-icons/react'
 
 /** One figure under the curve that the headline does not already give: a gain, what is still owed. */
@@ -80,6 +80,10 @@ interface AccountsSummaryCardProps {
   balanceStale?: boolean
   /** True when no balance was ever given yet (first sync without a balance). */
   balanceUnknown?: boolean
+  /** True when repeated syncs failed to read this investment account's cash pocket. */
+  cashStale?: boolean
+  /** When the cash pocket was last read from the provider, if known. */
+  cashSyncedAt?: string | null
 }
 
 /**
@@ -107,6 +111,8 @@ export function AccountsSummaryCard({
   foldsCurveOnPhone = false,
   balanceStale = false,
   balanceUnknown = false,
+  cashStale = false,
+  cashSyncedAt = null,
   onPeriodChange,
 }: AccountsSummaryCardProps) {
   const { t } = useTranslation()
@@ -172,6 +178,25 @@ export function AccountsSummaryCard({
                 <InfoTip
                   label={t('accounts.balanceNotUpToDate')}
                   content={t('accounts.balanceNotUpToDateHelp')}
+                />
+              </span>
+            )}
+            {!balanceStale && cashStale && (
+              <span
+                data-cash-stale="true"
+                className={cn('flex items-center gap-1 text-xs', FRESHNESS_TEXT_CLASS.stale)}
+              >
+                <WarningIcon className="size-3.5 shrink-0" aria-hidden />
+                <span>
+                  {cashSyncedAt
+                    ? t('accounts.cashOlderThanPositions', {
+                        time: formatSince(cashSyncedAt, t, undefined, now.getTime()),
+                      })
+                    : t('accounts.cashNotUpToDate')}
+                </span>
+                <InfoTip
+                  label={t('accounts.cashNotUpToDate')}
+                  content={t('accounts.cashNotUpToDateHelp')}
                 />
               </span>
             )}

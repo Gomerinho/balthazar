@@ -281,6 +281,10 @@ pub struct Account {
     pub balance_stale: bool,
     /// Cash inside an investment envelope (PEA/CTO); None for other providers.
     pub cash_balance: Option<Decimal>,
+    /// When `cash_balance` was last read from the provider; None when absent or never synced.
+    pub cash_synced_at: Option<DateTime<Utc>>,
+    /// Consecutive syncs where the provider did not return this account's cash (PEA pocket or TR Cash).
+    pub cash_sync_failures: i32,
     pub last_synced_at: Option<DateTime<Utc>>,
     pub payment_due_amount: Option<Decimal>,
     pub payment_due_date: Option<NaiveDate>,
@@ -312,6 +316,15 @@ pub struct Account {
 }
 
 impl Account {
+    /// Consecutive failed cash reads before the screen warns: one transient failure stays quiet.
+    pub const CASH_STALE_FAILURE_THRESHOLD: i32 = 2;
+
+    /// True when repeated syncs failed to read an investment account's cash pocket.
+    pub fn is_cash_stale(&self) -> bool {
+        self.account_type.is_investment()
+            && self.cash_sync_failures >= Self::CASH_STALE_FAILURE_THRESHOLD
+    }
+
     /// A non-manual account the Yomoni sync writes, recognised by its external id.
     pub fn is_synced_yomoni_life(&self) -> bool {
         !self.is_manual
@@ -378,14 +391,14 @@ impl Account {
 }
 
 pub(crate) const ACCOUNT_COLUMNS: &str = "a.id, a.member_id, a.name, a.type AS type, a.provider, a.currency, \
-    a.current_balance, a.balance_stale, a.cash_balance, a.last_synced_at, a.payment_due_amount, a.payment_due_date, a.card_nature, \
+    a.current_balance, a.balance_stale, a.cash_balance, a.cash_synced_at, a.cash_sync_failures, a.last_synced_at, a.payment_due_amount, a.payment_due_date, a.card_nature, \
     a.reward_points, a.external_account_id, a.is_manual, a.color, a.iban, a.ticker, a.logo_url, a.logo_key, \
     a.institution_name, a.institution_domain, a.requisition_id, a.opened_at, a.provider_invested_eur, \
     a.provider_paid_in_eur, a.scheduled_payment_eur, a.scheduled_payment_cadence, a.deleted_at, \
     a.parent_account_id, a.hidden, a.tracked_isin, a.created_at, a.updated_at";
 
 pub(crate) const ACCOUNT_RETURNING: &str = "id, member_id, name, type AS type, provider, currency, \
-    current_balance, balance_stale, cash_balance, last_synced_at, payment_due_amount, payment_due_date, card_nature, \
+    current_balance, balance_stale, cash_balance, cash_synced_at, cash_sync_failures, last_synced_at, payment_due_amount, payment_due_date, card_nature, \
     reward_points, external_account_id, is_manual, color, iban, ticker, logo_url, logo_key, \
     institution_name, institution_domain, requisition_id, opened_at, provider_invested_eur, \
     provider_paid_in_eur, scheduled_payment_eur, scheduled_payment_cadence, deleted_at, \
