@@ -72,15 +72,15 @@ def _pick(d: dict[str, Any] | None, *keys: str, default: Any = None) -> Any:
 _ZERO_DECIMAL = {"JPY"}
 
 
-def _balance(value: Any, currency: str) -> float:
+def _balance(value: Any, currency: str, kind: str) -> float | None:
     """Revolut balances are integer MINOR units (cents): 12345 == 123.45.
 
-    One Revolut leaves out reads as 0, as an amount does. One we cannot read fails the sync: a 0
-    here would replace the account's real balance.
+    One Revolut leaves out is returned as None (never 0.0, which would overwrite the account's real
+    balance and drop its wallet total). Anything malformed still fails closed.
     """
     if value is None:
-        log.warning("Revolut account without a balance: read as 0")
-        return 0.0
+        log.warning("Revolut %s without a balance: left unknown", kind)
+        return None
     try:
         major = float(value) / (1.0 if str(currency).upper() in _ZERO_DECIMAL else 100.0)
     except (TypeError, ValueError, OverflowError):
@@ -95,10 +95,21 @@ def _format_changed(what: str) -> HTTPException:
     return HTTPException(status_code=502, detail="UPSTREAM_FORMAT_CHANGED")
 
 
-def _check_balances(balances: list[Any], what: str) -> None:
-    """One balance left out is accepted, see `_balance`. All of them is a field with another name."""
-    if balances and all(balance is None for balance in balances):
-        raise _format_changed(f"no {what} has a balance")
+def _check_vault_balance_field(boxes: list[dict[str, Any]]) -> None:
+    """A null balance is left unknown; a renamed field is caught even with a single vault."""
+    if not boxes:
+        return
+    if not any(isinstance(mb, dict) and "balance" in mb for mb in boxes):
+        raise _format_changed("no vault has a balance field")
+    nested = [mb["balance"] for mb in boxes if isinstance(mb, dict) and isinstance(mb.get("balance"), dict)]
+    if nested and not any("amount" in bal for bal in nested):
+        raise _format_changed("no vault balance has an amount field")
+
+
+def _check_pocket_balance_field(pockets: list[dict[str, Any]]) -> None:
+    """A null balance is left unknown; a renamed field is caught even with a single pocket."""
+    if pockets and not any(isinstance(p, dict) and ("balance" in p or "amount" in p) for p in pockets):
+        raise _format_changed("no pocket has a balance field")
 
 
 # ponytail: crypto scale taken from a community client (tducret/revolut-python), not from a
@@ -411,6 +422,7 @@ def _with_wallet_parents(
     only the parent (see Account.java)."""
     existing_ids = {a["externalId"] for a in accounts}
     sums: dict[str, float] = dict.fromkeys(wallet_currencies, 0.0)
+    incomplete: set[str] = set()
     out: list[dict[str, Any]] = []
     for acc in accounts:
         wallet_id = acc.get("parentExternalId")
@@ -421,6 +433,8 @@ def _with_wallet_parents(
                 acc["parentExternalId"] = None
             elif acc["currency"] != wallet_currencies[wallet_id]:
                 acc["parentExternalId"] = None
+            elif acc["balance"] is None:
+                incomplete.add(wallet_id)
             else:
                 sums[wallet_id] += acc["balance"]
         out.append(acc)
@@ -437,7 +451,7 @@ def _with_wallet_parents(
                 "name": "Revolut",
                 "type": "CHECKING",
                 "iban": ibans.get(wallet_id),
-                "balance": sums[wallet_id],
+                "balance": None if wallet_id in incomplete else sums[wallet_id],
                 "currency": ccy,
                 "parentExternalId": None,
                 "transactions": [],
@@ -456,8 +470,7 @@ async def harvest_accounts(
     # also surfaced as current accounts (a vault would otherwise appear twice).
     mb_pocket_ids: set = set()
     boxes = await _fetch_money_boxes(page, device_id)
-    box_balances = [_pick(mb, "balance") for mb in boxes]
-    _check_balances([_pick(b, "amount") if isinstance(b, dict) else b for b in box_balances], "vault")
+    _check_vault_balance_field(boxes)
     for mb in boxes:
         mb_id = _pick(mb, "id")
         if not mb_id:
@@ -467,10 +480,10 @@ async def harvest_accounts(
             mb_pocket_id = _pick(mb_pocket, "id")
             mb_pocket_ids.add(mb_pocket_id)
             transaction_pocket_ids[mb_id] = mb_pocket_id
-        bal = _pick(mb, "balance", default={})  # nested {"amount": cents, "currency": "EUR"}
+        bal = mb.get("balance")  # nested {"amount": cents, "currency": "EUR"} or None
         currency = _pick(bal, "currency") if isinstance(bal, dict) else None
         currency = currency or _pick(mb, "currency", "currencyCode", default="EUR")
-        balance = _balance(_pick(bal, "amount") if isinstance(bal, dict) else bal, currency)
+        balance = _balance(_pick(bal, "amount") if isinstance(bal, dict) else bal, currency, "vault")
         accounts.append(
             {
                 "externalId": mb_id,
@@ -494,7 +507,7 @@ async def harvest_accounts(
     # currency, and the one its IBAN is issued in (see _with_wallet_parents).
     wallets = await _fetch_wallets(page, device_id)
     # The closed and crypto pockets too: they say whether the field still has this name.
-    _check_balances([_pick(p, "balance", "amount") for _, pockets in wallets for p in pockets], "pocket")
+    _check_pocket_balance_field([p for _, pockets in wallets for p in pockets])
     current_ccys: dict[str, set] = {}
     for wallet_id, pockets in wallets:
         for pocket in pockets:
@@ -522,7 +535,7 @@ async def harvest_accounts(
                     "name": pocket_name,
                     "type": "CHECKING",
                     "iban": None,
-                    "balance": _balance(_pick(pocket, "balance", "amount"), currency),
+                    "balance": _balance(_pick(pocket, "balance", "amount"), currency, "pocket"),
                     "currency": currency,
                     "parentExternalId": wallet_id if wallet_id and wallet_id != pid else None,
                     "transactions": [],
@@ -544,10 +557,11 @@ async def harvest_accounts(
         counts = Counter(a["currency"] for a in siblings)
         totals: dict[str, float] = {}
         for a in siblings:
-            totals[a["currency"]] = totals.get(a["currency"], 0.0) + (
-                # Keep the tie-break on its former scale: raw yen would outweigh any euro wallet.
-                a["balance"] / 100.0 if a["currency"] in _ZERO_DECIMAL else a["balance"]
-            )
+            if a["balance"] is not None:
+                totals[a["currency"]] = totals.get(a["currency"], 0.0) + (
+                    # Keep the tie-break on its former scale: raw yen would outweigh any euro wallet.
+                    a["balance"] / 100.0 if a["currency"] in _ZERO_DECIMAL else a["balance"]
+                )
         candidates = current_ccys.get(wallet_id) or set(counts.keys())
         if candidates:
             wallet_currencies[wallet_id] = max(

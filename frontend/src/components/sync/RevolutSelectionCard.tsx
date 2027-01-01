@@ -181,7 +181,13 @@ function AccountRow({
         />
       </div>
       <Text weight="semibold" hasTabularNumbers className="shrink-0">
-        <CurrencyDisplay value={account.balance} currency={account.currency} />
+        {account.balance != null ? (
+          <CurrencyDisplay value={account.balance} currency={account.currency} />
+        ) : (
+          <span className="text-muted-foreground" aria-label={t('accounts.balanceUnavailable')}>
+            —
+          </span>
+        )}
       </Text>
     </div>
   )

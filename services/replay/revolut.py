@@ -139,8 +139,138 @@ async def _replay_invalid_balance() -> ReplayOutcome:
     )
 
 
+async def _replay_one_vault_missing_balance() -> ReplayOutcome:
+    harvest = _harvest()
+    cassette = json.loads((_CASSETTES / "one_vault_missing_balance.json").read_text(encoding="utf-8"))
+    result = await harvest.harvest_accounts(CassetteCaller(cassette), cassette["deviceId"])
+    by_id = {acc["externalId"]: acc for acc in result["accounts"]}
+    ok = (
+        len(by_id) == 3
+        and by_id["mb-only-001"]["balance"] is None
+        and by_id["pkt-eur-001"]["balance"] == 1234.56
+        and by_id["wal-001"]["balance"] is None
+    )
+    return ReplayOutcome(
+        provider="revolut",
+        cassette="one_vault_missing_balance",
+        kind="happy",
+        ok=ok,
+        summary={
+            "vaultBalance": by_id.get("mb-only-001", {}).get("balance"),
+            "pocketBalance": by_id.get("pkt-eur-001", {}).get("balance"),
+            "walletBalance": by_id.get("wal-001", {}).get("balance"),
+        },
+        error=None if ok else "expected None on vault and wallet while keeping pocket balance",
+    )
+
+
+async def _replay_one_of_two_pockets_missing_balance() -> ReplayOutcome:
+    harvest = _harvest()
+    cassette = json.loads((_CASSETTES / "one_of_two_pockets_missing_balance.json").read_text(encoding="utf-8"))
+    result = await harvest.harvest_accounts(CassetteCaller(cassette), cassette["deviceId"])
+    by_id = {acc["externalId"]: acc for acc in result["accounts"]}
+    ok = (
+        len(by_id) == 4
+        and by_id["pkt-eur-001"]["balance"] == 1234.56
+        and by_id["pkt-eur-002"]["balance"] is None
+        and by_id["pkt-usd-001"]["balance"] == 500.25
+        and by_id["wal-001"]["balance"] is None
+    )
+    return ReplayOutcome(
+        provider="revolut",
+        cassette="one_of_two_pockets_missing_balance",
+        kind="happy",
+        ok=ok,
+        summary={
+            "eur1": by_id.get("pkt-eur-001", {}).get("balance"),
+            "eur2": by_id.get("pkt-eur-002", {}).get("balance"),
+            "usd1": by_id.get("pkt-usd-001", {}).get("balance"),
+            "wallet": by_id.get("wal-001", {}).get("balance"),
+        },
+        error=None if ok else "expected None on missing pocket and wallet, real balances on others",
+    )
+
+
+async def _replay_all_missing_balance() -> ReplayOutcome:
+    harvest = _harvest()
+    cassette = json.loads((_CASSETTES / "all_missing_balance.json").read_text(encoding="utf-8"))
+    result = await harvest.harvest_accounts(CassetteCaller(cassette), cassette["deviceId"])
+    by_id = {acc["externalId"]: acc for acc in result["accounts"]}
+    ok = (
+        len(by_id) == 3
+        and by_id["mb-eur-001"]["balance"] is None
+        and by_id["pkt-eur-001"]["balance"] is None
+        and by_id["wal-001"]["balance"] is None
+        and len(by_id["pkt-eur-001"]["transactions"]) == 1
+    )
+    return ReplayOutcome(
+        provider="revolut",
+        cassette="all_missing_balance",
+        kind="happy",
+        ok=ok,
+        summary={
+            "accountIds": sorted(by_id),
+            "balances": {k: v["balance"] for k, v in by_id.items()},
+            "txCount": len(by_id.get("pkt-eur-001", {}).get("transactions", [])),
+        },
+        error=None if ok else "expected all accounts imported with None balance and transactions preserved",
+    )
+
+
+async def _replay_renamed_field(name: str) -> ReplayOutcome:
+    harvest = _harvest()
+    cassette = json.loads((_CASSETTES / f"{name}.json").read_text(encoding="utf-8"))
+    try:
+        await harvest.harvest_accounts(CassetteCaller(cassette), cassette["deviceId"])
+    except HTTPException as exc:
+        ok = exc.status_code == 502 and exc.detail == "UPSTREAM_FORMAT_CHANGED"
+        return ReplayOutcome(
+            provider="revolut",
+            cassette=name,
+            kind="error",
+            ok=ok,
+            summary={"status": exc.status_code, "errorCode": exc.detail},
+            error=None if ok else f"unexpected HTTPException({exc.status_code}, {exc.detail})",
+        )
+    return ReplayOutcome(
+        provider="revolut",
+        cassette=name,
+        kind="error",
+        ok=False,
+        error="expected HTTPException(502, UPSTREAM_FORMAT_CHANGED) on renamed balance field",
+    )
+
+
+async def _replay_renamed_balance_single_pocket() -> ReplayOutcome:
+    return await _replay_renamed_field("error_renamed_balance_single_pocket")
+
+
+async def _replay_renamed_balance_single_vault() -> ReplayOutcome:
+    return await _replay_renamed_field("error_renamed_balance_single_vault")
+
+
 def cases() -> list[ReplayCase]:
     return [
         ReplayCase("revolut", "multi_currency_happy", "happy", _replay_multi_currency_happy),
+        ReplayCase("revolut", "one_vault_missing_balance", "happy", _replay_one_vault_missing_balance),
+        ReplayCase(
+            "revolut",
+            "one_of_two_pockets_missing_balance",
+            "happy",
+            _replay_one_of_two_pockets_missing_balance,
+        ),
+        ReplayCase("revolut", "all_missing_balance", "happy", _replay_all_missing_balance),
         ReplayCase("revolut", "error_invalid_balance", "error", _replay_invalid_balance),
+        ReplayCase(
+            "revolut",
+            "error_renamed_balance_single_pocket",
+            "error",
+            _replay_renamed_balance_single_pocket,
+        ),
+        ReplayCase(
+            "revolut",
+            "error_renamed_balance_single_vault",
+            "error",
+            _replay_renamed_balance_single_vault,
+        ),
     ]

@@ -67,7 +67,7 @@ class AccountPayload(BaseModel):
     name: Scalar
     type: str
     iban: Scalar | None
-    balance: float = Field(allow_inf_nan=False)
+    balance: float | None = Field(default=None, allow_inf_nan=False)
     currency: Scalar
     parentExternalId: Scalar | None
     transactions: list[TransactionPayload]

@@ -1,0 +1,17 @@
+{
+  "deviceId": "replay-device-renamed-pocket",
+  "currencies": ["EUR"],
+  "moneyBoxes": [],
+  "wallets": {
+    "PERSONAL": [
+      {
+        "id": "wal-001",
+        "pockets": [
+          {"id": "pkt-eur-001", "type": "CURRENT", "currency": "EUR", "currentBalance": 123456}
+        ]
+      }
+    ]
+  },
+  "accountDetails": {},
+  "transactions": {}
+}

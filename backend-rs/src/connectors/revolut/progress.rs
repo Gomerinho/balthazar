@@ -22,8 +22,8 @@ pub struct DiscoveredRevolutAccount {
     #[serde(rename = "type")]
     pub account_type: AccountType,
     pub currency: String,
-    #[serde(with = "rust_decimal::serde::arbitrary_precision")]
-    pub balance: Decimal,
+    #[serde(with = "rust_decimal::serde::arbitrary_precision_option")]
+    pub balance: Option<Decimal>,
     pub parent_external_id: Option<String>,
     pub already_imported: bool,
     pub transaction_count: usize,

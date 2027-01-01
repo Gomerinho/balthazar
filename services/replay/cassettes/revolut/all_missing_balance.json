@@ -1,0 +1,40 @@
+{
+  "deviceId": "replay-device-all-null",
+  "currencies": ["EUR"],
+  "moneyBoxes": [
+    {
+      "id": "mb-eur-001",
+      "name": "Example Vault",
+      "accountId": "wal-001",
+      "pocket": {"id": "pkt-mb-001"},
+      "balance": null
+    }
+  ],
+  "wallets": {
+    "PERSONAL": [
+      {
+        "id": "wal-001",
+        "pockets": [
+          {"id": "pkt-eur-001", "type": "CURRENT", "currency": "EUR", "balance": null},
+          {"id": "pkt-mb-001", "type": "SAVINGS", "currency": "EUR", "balance": null}
+        ]
+      }
+    ]
+  },
+  "accountDetails": {
+    "wal-001:EUR": {"iban": "FR0000000000000000000000000"}
+  },
+  "transactions": {
+    "pkt-eur-001": [
+      {
+        "id": "tx-eur-001",
+        "daysAgo": 1,
+        "amount": -1500,
+        "fee": 0,
+        "currency": "EUR",
+        "description": "Example Bakery",
+        "type": "CARD_PAYMENT"
+      }
+    ]
+  }
+}

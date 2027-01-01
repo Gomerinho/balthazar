@@ -4,6 +4,7 @@ import { useLocation } from 'react-router'
 import { Button } from '@astryxdesign/core/Button'
 import { Card } from '@astryxdesign/core/Card'
 import { Icon } from '@astryxdesign/core/Icon'
+import { InfoTip } from '@astryxdesign/core/InfoTip'
 import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
 import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { Text } from '@astryxdesign/core/Text'
@@ -19,8 +20,8 @@ import { useIsMobile } from '@/hooks/use-mobile'
 import { useMoney } from '@/hooks/use-money'
 import { signedAmountClass } from '@/lib/money'
 import { PERIODS, changeBase, pointsInRange, type Period } from '@/lib/periods'
-import { cn } from '@/lib/utils'
-import { CaretDownIcon, CaretUpIcon } from '@phosphor-icons/react'
+import { cn, FRESHNESS_TEXT_CLASS } from '@/lib/utils'
+import { CaretDownIcon, CaretUpIcon, WarningIcon } from '@phosphor-icons/react'
 
 /** One figure under the curve that the headline does not already give: a gain, what is still owed. */
 export interface SummaryFact {
@@ -75,6 +76,10 @@ interface AccountsSummaryCardProps {
   showsCurve?: boolean
   /** On a phone the period and curve wait behind a button, so the list under the card shows. */
   foldsCurveOnPhone?: boolean
+  /** True when the last sync left this account's balance out. */
+  balanceStale?: boolean
+  /** True when no balance was ever given yet (first sync without a balance). */
+  balanceUnknown?: boolean
 }
 
 /**
@@ -100,6 +105,8 @@ export function AccountsSummaryCard({
   now,
   showsCurve = true,
   foldsCurveOnPhone = false,
+  balanceStale = false,
+  balanceUnknown = false,
   onPeriodChange,
 }: AccountsSummaryCardProps) {
   const { t } = useTranslation()
@@ -153,8 +160,21 @@ export function AccountsSummaryCard({
               )}
             </div>
             <Text type="display-1" weight="semibold" hasTabularNumbers>
-              {money.amount(value)}
+              {balanceUnknown ? '—' : money.amount(value)}
             </Text>
+            {balanceStale && (
+              <span
+                data-balance-stale="true"
+                className={cn('flex items-center gap-1 text-xs', FRESHNESS_TEXT_CLASS.stale)}
+              >
+                <WarningIcon className="size-3.5 shrink-0" aria-hidden />
+                <span>{t('accounts.balanceNotUpToDate')}</span>
+                <InfoTip
+                  label={t('accounts.balanceNotUpToDate')}
+                  content={t('accounts.balanceNotUpToDateHelp')}
+                />
+              </span>
+            )}
             {gainLeads ? (
               <PeriodGain state={gain} period={period} />
             ) : (

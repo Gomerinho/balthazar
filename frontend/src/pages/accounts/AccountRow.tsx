@@ -104,6 +104,20 @@ function FigureAge({ account }: { account: Account }) {
     )
   }
 
+  // A balance left out by the bank on the last sync: flag it even when the previous sync is recent
+  // or when no balance was ever given yet (first sync without a balance).
+  if (!account.isManual && account.balanceStale) {
+    return (
+      <span
+        className={cn('flex items-center gap-1 text-xs', FRESHNESS_TEXT_CLASS.stale)}
+        data-balance-stale="true"
+      >
+        <WarningIcon className="size-3.5 shrink-0" aria-hidden />
+        {t('accounts.balanceNotUpToDate')}
+      </span>
+    )
+  }
+
   // A figure the member types in has no session to lose: only a connected account warns.
   if (account.isManual || !account.lastSyncedAt) return null
   const level = freshnessLevel(account.lastSyncedAt, SYNC_FRESHNESS_BOUNDS_MS, now)
@@ -242,7 +256,9 @@ export function AccountRow({
       endContent={
         controls ?? (
           <Text weight="medium" hasTabularNumbers>
-            {money.amount(listedAmount(account))}
+            {account.balanceStale && !account.lastSyncedAt
+              ? '—'
+              : money.amount(listedAmount(account))}
           </Text>
         )
       }
@@ -252,7 +268,9 @@ export function AccountRow({
 
 /** A wallet's sub-account, under its wallet and in line with its name: its own currency, no mark. */
 export function PocketRow({ pocket }: { pocket: Account }) {
+  const { t } = useTranslation()
   const money = useMoney()
+  const balanceUnknown = Boolean(pocket.balanceStale && !pocket.lastSyncedAt)
   return (
     <ListItem
       data-testid={`account-row-${pocket.id}`}
@@ -262,9 +280,20 @@ export function PocketRow({ pocket }: { pocket: Account }) {
       // The empty mark keeps the pocket's name on its wallet's name line.
       startContent={<span aria-hidden className="block w-10 shrink-0" />}
       label={<Text color="secondary">{pocket.name}</Text>}
+      description={
+        pocket.balanceStale ? (
+          <span
+            className={cn('flex items-center gap-1 text-xs', FRESHNESS_TEXT_CLASS.stale)}
+            data-balance-stale="true"
+          >
+            <WarningIcon className="size-3.5 shrink-0" aria-hidden />
+            {t('accounts.balanceNotUpToDate')}
+          </span>
+        ) : undefined
+      }
       endContent={
         <Text color="secondary" hasTabularNumbers>
-          {money.amount(pocket.currentBalance, pocket.currency)}
+          {balanceUnknown ? '—' : money.amount(pocket.currentBalance, pocket.currency)}
         </Text>
       }
     />
