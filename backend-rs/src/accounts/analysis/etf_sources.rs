@@ -9,6 +9,7 @@ use crate::accounts::security::{
     AmbiguousSectorCollision, EtfComposition, FundFacts, SecurityRef, WeightedSlice,
 };
 use crate::market::Market;
+use crate::market::answer::AnswerError;
 use crate::market::boursorama::Boursorama;
 use crate::market::justetf::{
     self, DistributionPolicy, JustEtf, Replication, proxy_isin_for_index,
@@ -59,6 +60,10 @@ struct BoursoramaComposition(Arc<Boursorama>);
 
 #[async_trait]
 impl EtfCompositionProvider for BoursoramaComposition {
+    fn name(&self) -> &'static str {
+        "Boursorama"
+    }
+
     fn supports(&self, security: &SecurityRef) -> bool {
         security
             .isin
@@ -67,14 +72,16 @@ impl EtfCompositionProvider for BoursoramaComposition {
             || !security.ticker.trim().is_empty()
     }
 
-    async fn fetch(&self, security: &SecurityRef) -> Option<EtfComposition> {
+    async fn fetch(&self, security: &SecurityRef) -> Result<Option<EtfComposition>, AnswerError> {
         let identifier = security
             .isin
             .as_deref()
             .filter(|s| !s.trim().is_empty())
             .unwrap_or(security.ticker.as_str());
-        let comp = self.0.fetch_composition(identifier).await?;
-        Some(EtfComposition {
+        let Some(comp) = self.0.fetch_composition(identifier).await? else {
+            return Ok(None);
+        };
+        Ok(Some(EtfComposition {
             companies: map_etf_slices(comp.companies),
             countries: map_etf_slices(comp.countries),
             sectors: map_etf_slices(comp.sectors),
@@ -86,7 +93,7 @@ impl EtfCompositionProvider for BoursoramaComposition {
             sectors_other: comp.sectors_other,
             ambiguous_sectors: map_ambiguous_sectors(comp.ambiguous_sectors),
             dropped_substitution_basket: false,
-        })
+        }))
     }
 }
 
@@ -95,15 +102,40 @@ struct JustEtfComposition {
     boursorama: Arc<Boursorama>,
 }
 
+impl JustEtfComposition {
+    async fn fetch_proxy_raw(
+        &self,
+        proxy_isin: &str,
+    ) -> Result<Option<justetf::EtfComposition>, AnswerError> {
+        match self.boursorama.fetch_composition(proxy_isin).await {
+            Ok(Some(p)) => Ok(Some(p)),
+            Ok(None) => self.justetf.fetch(proxy_isin).await,
+            Err(bourso_err) => match self.justetf.fetch(proxy_isin).await {
+                Ok(Some(p)) => Ok(Some(p)),
+                Ok(None) => Err(bourso_err),
+                Err(justetf_err) => Err(justetf_err),
+            },
+        }
+    }
+}
+
 #[async_trait]
 impl EtfCompositionProvider for JustEtfComposition {
+    fn name(&self) -> &'static str {
+        "justETF"
+    }
+
     fn supports(&self, security: &SecurityRef) -> bool {
         JustEtf::supports(security.isin.as_deref())
     }
 
-    async fn fetch(&self, security: &SecurityRef) -> Option<EtfComposition> {
-        let isin = security.isin.as_deref()?;
-        let mut comp = self.justetf.fetch(isin).await?;
+    async fn fetch(&self, security: &SecurityRef) -> Result<Option<EtfComposition>, AnswerError> {
+        let Some(isin) = security.isin.as_deref() else {
+            return Ok(None);
+        };
+        let Some(mut comp) = self.justetf.fetch(isin).await? else {
+            return Ok(None);
+        };
         let candidate_proxy =
             proxy_isin_for_index(comp.index_name.as_deref(), comp.investment_focus.as_deref());
         let mut used_proxy = false;
@@ -111,30 +143,22 @@ impl EtfCompositionProvider for JustEtfComposition {
             && comp.sectors.is_empty()
             && let Some(proxy_isin) = candidate_proxy
             && !proxy_isin.eq_ignore_ascii_case(isin)
+            && let Some(p) = self.fetch_proxy_raw(proxy_isin).await?
+            && (!p.countries.is_empty() || !p.sectors.is_empty() || !p.ambiguous_sectors.is_empty())
         {
-            let proxy = match self.boursorama.fetch_composition(proxy_isin).await {
-                Some(p) => Some(p),
-                None => self.justetf.fetch(proxy_isin).await,
-            };
-            if let Some(p) = proxy
-                && (!p.countries.is_empty()
-                    || !p.sectors.is_empty()
-                    || !p.ambiguous_sectors.is_empty())
-            {
-                comp.countries = p.countries;
-                comp.sectors = p.sectors;
-                comp.countries_other = p.countries_other;
-                comp.sectors_other = p.sectors_other;
-                comp.ambiguous_sectors = p.ambiguous_sectors;
-                if comp.companies.is_empty() {
-                    comp.companies = p.companies;
-                }
-                comp.source = format!("{} (proxy)", p.source);
-                if comp.as_of.is_none() {
-                    comp.as_of = p.as_of;
-                }
-                used_proxy = true;
+            comp.countries = p.countries;
+            comp.sectors = p.sectors;
+            comp.countries_other = p.countries_other;
+            comp.sectors_other = p.sectors_other;
+            comp.ambiguous_sectors = p.ambiguous_sectors;
+            if comp.companies.is_empty() {
+                comp.companies = p.companies;
             }
+            comp.source = format!("{} (proxy)", p.source);
+            if comp.as_of.is_none() {
+                comp.as_of = p.as_of;
+            }
+            used_proxy = true;
         }
         let facts = comp.facts.map(|f| FundFacts {
             ter_percent: f.ter_percent,
@@ -155,7 +179,7 @@ impl EtfCompositionProvider for JustEtfComposition {
             domicile_country_key: f.domicile_country_key,
             source: Some(f.source),
         });
-        Some(EtfComposition {
+        Ok(Some(EtfComposition {
             companies: map_etf_slices(comp.companies),
             countries: map_etf_slices(comp.countries),
             sectors: map_etf_slices(comp.sectors),
@@ -170,21 +194,23 @@ impl EtfCompositionProvider for JustEtfComposition {
             sectors_other: comp.sectors_other,
             ambiguous_sectors: map_ambiguous_sectors(comp.ambiguous_sectors),
             dropped_substitution_basket: false,
-        })
+        }))
     }
 
-    async fn fetch_index_proxy(&self, proxy_isin: &str) -> Option<EtfComposition> {
-        let proxy = match self.boursorama.fetch_composition(proxy_isin).await {
-            Some(p) => Some(p),
-            None => self.justetf.fetch(proxy_isin).await,
-        }?;
+    async fn fetch_index_proxy(
+        &self,
+        proxy_isin: &str,
+    ) -> Result<Option<EtfComposition>, AnswerError> {
+        let Some(proxy) = self.fetch_proxy_raw(proxy_isin).await? else {
+            return Ok(None);
+        };
         if proxy.countries.is_empty()
             && proxy.sectors.is_empty()
             && proxy.ambiguous_sectors.is_empty()
         {
-            return None;
+            return Ok(None);
         }
-        Some(EtfComposition {
+        Ok(Some(EtfComposition {
             companies: map_etf_slices(proxy.companies),
             countries: map_etf_slices(proxy.countries),
             sectors: map_etf_slices(proxy.sectors),
@@ -196,6 +222,6 @@ impl EtfCompositionProvider for JustEtfComposition {
             sectors_other: proxy.sectors_other,
             ambiguous_sectors: map_ambiguous_sectors(proxy.ambiguous_sectors),
             dropped_substitution_basket: false,
-        })
+        }))
     }
 }
