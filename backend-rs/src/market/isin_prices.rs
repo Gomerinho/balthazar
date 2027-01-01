@@ -264,7 +264,7 @@ pub fn reference_currency(isin: &str) -> Option<&'static str> {
 /// Whether a listing quoted in `listing` is on the market of `reference`. London quotes in pence
 /// (`GBp`, `GBX`): still the GBP market.
 pub fn trades_in(listing: Option<&str>, reference: &str) -> bool {
-    let Some(listing) = listing else {
+    let Some(listing) = listing.map(str::trim).filter(|c| !c.is_empty()) else {
         return false;
     };
     if reference == "GBP" && (listing == "GBp" || listing.eq_ignore_ascii_case("GBX")) {
@@ -327,7 +327,10 @@ impl YahooIsinPriceSource {
             Ok(_) => return ListingAnswer::Rejected,
             Err(_) => return ListingAnswer::Unanswered,
         };
-        let Some(fx) = self.yahoo.fx_rate_to_eur(listing.currency.as_deref()).await else {
+        let Some(currency) = listing.currency.as_deref() else {
+            return ListingAnswer::Rejected;
+        };
+        let Some(fx) = self.yahoo.fx_rate_to_eur(currency).await else {
             return ListingAnswer::Unanswered;
         };
         match listing.price.checked_mul(fx) {

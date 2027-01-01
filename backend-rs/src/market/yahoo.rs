@@ -92,8 +92,8 @@ struct ChartResult {
 #[derive(Deserialize)]
 struct ChartMeta {
     /// Without it a price in dollars would pass for euros.
-    #[serde(deserialize_with = "nullable")]
-    currency: Option<String>,
+    #[serde(default)]
+    currency: Field<String>,
     #[serde(rename = "regularMarketPrice", default)]
     price: Field<Double>,
     #[serde(rename = "instrumentType", default)]
@@ -108,6 +108,42 @@ impl ChartMeta {
             "chart.result[0].meta: missing field `regularMarketPrice`",
         )?;
         Ok(price.map(|p| p.0).filter(|p| *p > Decimal::ZERO))
+    }
+
+    /// The trading currency when Yahoo named a non-blank one.
+    fn optional_currency(&self) -> Option<&str> {
+        match &self.currency {
+            Field::Given(Some(currency)) => {
+                let trimmed = currency.trim();
+                (!trimmed.is_empty()).then_some(trimmed)
+            }
+            Field::LeftOut | Field::Given(None) => None,
+        }
+    }
+
+    /// The trading currency required to price a non-empty quote or series.
+    fn required_currency(&self) -> Result<&str, AnswerError> {
+        match &self.currency {
+            Field::LeftOut => Err(answer::unexpected(
+                PROVIDER,
+                "chart.result[0].meta: missing field `currency`",
+            )),
+            Field::Given(Some(currency)) => {
+                let trimmed = currency.trim();
+                if trimmed.is_empty() {
+                    Err(answer::unexpected(
+                        PROVIDER,
+                        "chart.result[0].meta.currency: unexpected value",
+                    ))
+                } else {
+                    Ok(trimmed)
+                }
+            }
+            Field::Given(None) => Err(answer::unexpected(
+                PROVIDER,
+                "chart.result[0].meta.currency: unexpected value",
+            )),
+        }
     }
 }
 
@@ -452,13 +488,13 @@ impl YahooFinance {
         let Some(price) = chart.meta.market_price()? else {
             return Ok(None);
         };
-        let currency = chart.meta.currency.as_deref();
+        let currency = chart.meta.required_currency()?;
         if let Some(rate) = self.fx_rate_to_eur_checked(currency).await? {
             Ok(Some(price * rate))
         } else {
             tracing::warn!(
                 "Skipping a price in {}: FX rate unavailable",
-                currency.unwrap_or("null")
+                safe(currency)
             );
             Ok(None)
         }
@@ -490,7 +526,7 @@ impl YahooFinance {
                 events: Vec::new(),
             });
         };
-        let currency = chart.meta.currency;
+        let currency = chart.meta.optional_currency().map(str::to_owned);
         let mut events = Vec::new();
         if let Some(Events { dividends }) = chart.events {
             // Only dividends were asked for, so nothing else explains events without them.
@@ -644,7 +680,7 @@ impl YahooFinance {
             .map(|at| at.with_timezone(&zone).date_naive());
         Ok(Some(ListingQuote {
             price,
-            currency: chart.meta.currency,
+            currency: chart.meta.optional_currency().map(str::to_owned),
             as_of,
         }))
     }
@@ -761,20 +797,18 @@ impl YahooFinance {
         }
     }
 
-    /// getFxRateToEur: EUR per unit of the currency. One for EUR, a blank or absent currency;
-    /// GBp and GBX are GBP/100 at scale 10 half-up; None when the pair cannot be read.
+    /// getFxRateToEur: EUR per unit of the currency. One for EUR; GBp and GBX are GBP/100 at
+    /// scale 10 half-up; None for a blank currency or when the pair cannot be read.
     #[tracing::instrument(name = "market", skip_all, fields(provider = "yahoo"))]
-    pub async fn fx_rate_to_eur(&self, currency: Option<&str>) -> Option<Decimal> {
+    pub async fn fx_rate_to_eur(&self, currency: &str) -> Option<Decimal> {
         self.fx_rate_to_eur_checked(currency).await.ok().flatten()
     }
 
-    async fn fx_rate_to_eur_checked(
-        &self,
-        currency: Option<&str>,
-    ) -> Result<Option<Decimal>, AnswerError> {
-        let Some(currency) = currency.filter(|c| !c.trim().is_empty()) else {
-            return Ok(Some(Decimal::ONE));
-        };
+    async fn fx_rate_to_eur_checked(&self, currency: &str) -> Result<Option<Decimal>, AnswerError> {
+        let currency = currency.trim();
+        if currency.is_empty() {
+            return Ok(None);
+        }
         if currency.eq_ignore_ascii_case("EUR") {
             return Ok(Some(Decimal::ONE));
         }
@@ -923,19 +957,7 @@ impl YahooFinance {
             return Ok(Vec::new());
         };
         let series = ChartResult::series(chart.timestamp, chart.indicators)?;
-        if series.is_empty() {
-            return Ok(Vec::new());
-        }
-        let currency = chart.meta.currency.as_deref();
-        let Some(fx) = self.fx_rate_to_eur(currency).await else {
-            tracing::warn!(
-                "Skipping {series_name} series for {}: FX rate unavailable for {}",
-                safe(ticker),
-                safe(currency.unwrap_or("null"))
-            );
-            return Ok(Vec::new());
-        };
-        let mut prices = Vec::new();
+        let mut points = Vec::new();
         for (timestamp, close) in series {
             let Some(close) = close.filter(|c| *c > Decimal::ZERO) else {
                 continue;
@@ -944,8 +966,24 @@ impl YahooFinance {
                 continue;
             };
             if in_range(&key) {
-                num::put(&mut prices, key, set_scale(close * fx, 8, HALF_UP));
+                points.push((key, close));
             }
+        }
+        if points.is_empty() {
+            return Ok(Vec::new());
+        }
+        let currency = chart.meta.required_currency()?;
+        let Some(fx) = self.fx_rate_to_eur_checked(currency).await? else {
+            tracing::warn!(
+                "Skipping {series_name} series for {}: FX rate unavailable for {}",
+                safe(ticker),
+                safe(currency)
+            );
+            return Ok(Vec::new());
+        };
+        let mut prices = Vec::new();
+        for (key, close) in points {
+            num::put(&mut prices, key, set_scale(close * fx, 8, HALF_UP));
         }
         Ok(prices)
     }
@@ -1052,7 +1090,7 @@ impl YahooFinance {
         {
             Ok(chart) => {
                 if let (Some(reference), Some(chart)) = (reference, &chart) {
-                    let currency = chart.meta.currency.as_deref();
+                    let currency = chart.meta.optional_currency();
                     if !super::isin_prices::trades_in(currency, reference) {
                         tracing::warn!(
                             "Refusing the Yahoo history of {}: quoted in {}, not in {reference}",

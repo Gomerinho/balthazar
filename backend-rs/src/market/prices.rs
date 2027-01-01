@@ -918,11 +918,14 @@ impl PriceRead for PriceService {
     }
 
     async fn fx_rate_eur(&self, currency: &str) -> Option<Decimal> {
-        if crate::http::dev_fault::price_unavailable() {
-            return (currency.trim().is_empty() || currency.eq_ignore_ascii_case("EUR"))
-                .then_some(Decimal::ONE);
+        let currency = currency.trim();
+        if currency.is_empty() {
+            return None;
         }
-        self.yahoo.fx_rate_to_eur(Some(currency)).await
+        if crate::http::dev_fault::price_unavailable() {
+            return currency.eq_ignore_ascii_case("EUR").then_some(Decimal::ONE);
+        }
+        self.yahoo.fx_rate_to_eur(currency).await
     }
 }
 

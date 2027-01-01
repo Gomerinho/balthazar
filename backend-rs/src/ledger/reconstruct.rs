@@ -606,7 +606,10 @@ impl PriceRead for FrozenRates {
 
     async fn fx_rate_eur(&self, currency: &str) -> Option<Decimal> {
         let trimmed = currency.trim();
-        if trimmed.is_empty() || trimmed.eq_ignore_ascii_case("EUR") {
+        if trimmed.is_empty() {
+            return None;
+        }
+        if trimmed.eq_ignore_ascii_case("EUR") {
             return Some(Decimal::ONE);
         }
         self.rates.get(&trimmed.to_uppercase()).copied().flatten()
