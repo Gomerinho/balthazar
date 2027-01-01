@@ -217,7 +217,7 @@ async fn fetch(state: &AppState, ticker: &str, followed: bool, today: NaiveDate)
         let Some(currency) = history.currency.clone().filter(|c| !c.trim().is_empty()) else {
             return Fetched::Failed("dividend currency missing".to_owned());
         };
-        let Some(rate) = state.market.yahoo().fx_rate_to_eur(Some(&currency)).await else {
+        let Some(rate) = state.market.yahoo().fx_rate_to_eur(&currency).await else {
             return Fetched::Failed(format!("FX rate unavailable for {currency}"));
         };
         let mut by_date: BTreeMap<NaiveDate, Decimal> = BTreeMap::new();
@@ -397,7 +397,7 @@ async fn rate_for(
     {
         return Some(rate);
     }
-    state.market.yahoo().fx_rate_to_eur(Some(needed)).await
+    state.market.yahoo().fx_rate_to_eur(needed).await
 }
 
 /// Upserts the incoming events by ex-date and drops the stored ones this pass no longer shows,
