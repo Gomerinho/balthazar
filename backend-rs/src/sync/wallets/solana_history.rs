@@ -27,6 +27,8 @@ const PACE: Duration = Duration::from_millis(260);
 const MAX_RETRIES: u32 = 5;
 const RETRY_BACKOFF: Duration = Duration::from_millis(500);
 const MAX_BODY_BYTES: usize = 8 * 1024 * 1024;
+/// Highest Solana transaction version `effect` knows how to read; sent as a JSON integer.
+const MAX_TRANSACTION_VERSION: u8 = 1;
 /// How many addresses the public node takes in one `getInflationReward`.
 const REWARD_ADDRESSES: usize = 30;
 /// It answers five of these calls per window.
@@ -355,7 +357,13 @@ impl Wallet<'_> {
         let tx: Option<TransactionAnswer> = self
             .call(
                 "getTransaction",
-                json!([signature, {"encoding": "jsonParsed", "maxSupportedTransactionVersion": 0}]),
+                json!([
+                    signature,
+                    {
+                        "encoding": "jsonParsed",
+                        "maxSupportedTransactionVersion": MAX_TRANSACTION_VERSION
+                    }
+                ]),
             )
             .await?;
         let incomplete = || WalletError::incomplete("a transaction is missing");
