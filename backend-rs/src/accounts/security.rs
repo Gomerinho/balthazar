@@ -17,6 +17,7 @@ use crate::error::AppResult;
 use crate::http::json::Path;
 use crate::http::routes::Routes;
 use crate::ledger::sync_values::java_is_blank;
+use crate::market::answer::AnswerError;
 use crate::market::yahoo::YahooFinance;
 
 pub fn register(routes: &mut Routes) {
@@ -135,6 +136,10 @@ pub struct SecurityInsightResponse {
     /// reads it here instead of asking the quote source again. Not part of the API.
     #[serde(skip)]
     pub listing_sector: Option<String>,
+    /// First provider error encountered while fetching ETF composition. Recorded on
+    /// `security_profile.last_error` by profile refresh; not part of the API.
+    #[serde(skip)]
+    pub composition_error: Option<String>,
 }
 
 const CACHE_TTL_DAYS: i64 = 3;
@@ -163,6 +168,7 @@ pub async fn get_insight<'e>(
             composition: None,
             followed: None,
             listing_sector: None,
+            composition_error: None,
         });
     }
     let upper = ticker.to_uppercase();
@@ -181,10 +187,10 @@ pub async fn get_insight<'e>(
     let listing_isin = raw_isin
         .as_deref()
         .and_then(crate::ledger::instrument::normalize_isin);
-    let composition = if asset_type == AssetType::Etf
+    let (composition, composition_error) = if asset_type == AssetType::Etf
         || (asset_type == AssetType::Unknown && raw_isin.is_some())
     {
-        let comp = resolve_composition(
+        let (comp, err) = resolve_composition(
             seams,
             &SecurityRef {
                 ticker: ticker.to_owned(),
@@ -196,9 +202,9 @@ pub async fn get_insight<'e>(
         if comp.is_some() && asset_type == AssetType::Unknown {
             asset_type = AssetType::Etf;
         }
-        comp
+        (comp, err)
     } else {
-        None
+        (None, None)
     };
     // A line held under its ISIN, or whose ticker the quote source does not chart, has no symbol
     // to ask the type of. Still unknown here means no fund published a composition for it
@@ -218,13 +224,15 @@ pub async fn get_insight<'e>(
         composition,
         followed: None,
         listing_sector,
+        composition_error,
     };
-    // Never cache an UNKNOWN result with no composition while the type provider is rate-limited;
-    // otherwise a transient Yahoo 429 would pin the ticker to UNKNOWN for CACHE_TTL_DAYS.
+    // Never cache an UNKNOWN result with no composition while the type provider is rate-limited,
+    // nor a response whose composition provider failed; otherwise a transient outage or page-shape
+    // error would stay pinned in memory for CACHE_TTL_DAYS.
     let rate_limited_unknown = response.asset_type == AssetType::Unknown
         && response.composition.is_none()
         && yahoo.cooldown().active();
-    if !rate_limited_unknown {
+    if !rate_limited_unknown && response.composition_error.is_none() {
         cache_put(&seams.insights, key, response.clone(), now);
     }
     Ok(response)
@@ -307,6 +315,13 @@ fn asset_type_of(kind: &str) -> AssetType {
     }
 }
 
+fn format_provider_error(provider: &str, err: &AnswerError) -> String {
+    match err {
+        AnswerError::Shape(place) => format!("{provider}: unexpected answer at {place}"),
+        other => format!("{provider}: {other}"),
+    }
+}
+
 /// The breakdown whole from the first provider that has one; the facts from whichever has them.
 /// When a synthetic ETF's primary breakdown lists physical equity holdings (indicating a swap
 /// substitution/collateral basket rather than index exposure), replaces it with the physical
@@ -314,7 +329,7 @@ fn asset_type_of(kind: &str) -> AssetType {
 async fn resolve_composition(
     seams: &AnalysisSeams,
     security: &SecurityRef,
-) -> Option<EtfComposition> {
+) -> (Option<EtfComposition>, Option<String>) {
     let mut slices: Option<EtfComposition> = None;
     let mut slices_provider_idx: Option<usize> = None;
     let mut fallback_slices: Option<EtfComposition> = None;
@@ -322,6 +337,7 @@ async fn resolve_composition(
     let mut facts_provider_idx: Option<usize> = None;
     let mut proxy_isin: Option<String> = None;
     let mut sources: Vec<String> = Vec::new();
+    let mut first_error: Option<String> = None;
     for (idx, provider) in seams.etf_compositions.iter().enumerate() {
         if !provider.supports(security) {
             continue;
@@ -329,8 +345,13 @@ async fn resolve_composition(
         if slices.is_some() && facts.is_some() {
             break;
         }
-        let Some(answer) = provider.fetch(security).await else {
-            continue;
+        let answer = match provider.fetch(security).await {
+            Ok(Some(answer)) => answer,
+            Ok(None) => continue,
+            Err(err) => {
+                first_error.get_or_insert_with(|| format_provider_error(provider.name(), &err));
+                continue;
+            }
         };
         let answer_facts = answer.facts.clone();
         if proxy_isin.is_none() && answer.index_proxy_isin.is_some() {
@@ -376,13 +397,20 @@ async fn resolve_composition(
                 .is_some_and(|own| own.eq_ignore_ascii_case(proxy))
         {
             for provider in &seams.etf_compositions {
-                if let Some(comp) = provider.fetch_index_proxy(proxy).await
-                    && (!comp.countries.is_empty()
-                        || !comp.sectors.is_empty()
-                        || !comp.ambiguous_sectors.is_empty())
-                {
-                    replacement = Some(comp);
-                    break;
+                match provider.fetch_index_proxy(proxy).await {
+                    Ok(Some(comp))
+                        if !comp.countries.is_empty()
+                            || !comp.sectors.is_empty()
+                            || !comp.ambiguous_sectors.is_empty() =>
+                    {
+                        replacement = Some(comp);
+                        break;
+                    }
+                    Ok(_) => {}
+                    Err(err) => {
+                        first_error
+                            .get_or_insert_with(|| format_provider_error(provider.name(), &err));
+                    }
                 }
             }
         }
@@ -421,10 +449,10 @@ async fn resolve_composition(
         disambiguate_sectors(chosen, reference_sectors);
     }
     if slices.is_none() && facts.is_none() {
-        return None;
+        return (None, first_error);
     }
     let source = Some(sources.join(" · "));
-    Some(match slices {
+    let composition = Some(match slices {
         None => EtfComposition {
             companies: Vec::new(),
             countries: Vec::new(),
@@ -451,7 +479,8 @@ async fn resolve_composition(
             ambiguous_sectors: Vec::new(),
             dropped_substitution_basket,
         },
-    })
+    });
+    (composition, first_error)
 }
 
 /// Resolves known duplicate-raw-label sector collisions (e.g. Boursorama emitting "Biens de

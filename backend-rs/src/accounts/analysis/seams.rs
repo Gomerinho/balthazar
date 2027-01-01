@@ -7,17 +7,22 @@ use async_trait::async_trait;
 
 use crate::accounts::analysis::profiles::RefreshRunner;
 use crate::accounts::security::{EtfComposition, InsightCache, SecurityRef};
+use crate::market::answer::AnswerError;
 
 /// EtfCompositionProvider: one issuer's look-through.
 #[async_trait]
 pub trait EtfCompositionProvider: Send + Sync {
+    fn name(&self) -> &'static str;
     fn supports(&self, security: &SecurityRef) -> bool;
-    async fn fetch(&self, security: &SecurityRef) -> Option<EtfComposition>;
+    async fn fetch(&self, security: &SecurityRef) -> Result<Option<EtfComposition>, AnswerError>;
 
     /// Fetches the breakdown of a physical reference ETF ISIN representing the index tracked by a
     /// synthetic ETF whose primary provider returned its collateral/substitution basket instead.
-    async fn fetch_index_proxy(&self, _proxy_isin: &str) -> Option<EtfComposition> {
-        None
+    async fn fetch_index_proxy(
+        &self,
+        _proxy_isin: &str,
+    ) -> Result<Option<EtfComposition>, AnswerError> {
+        Ok(None)
     }
 }
 

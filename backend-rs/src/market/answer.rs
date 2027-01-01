@@ -102,6 +102,22 @@ pub fn decode_value<T: DeserializeOwned>(
     serde_path_to_error::deserialize(body).map_err(|e| unexpected(provider, &place_of(&e)))
 }
 
+/// Decodes one JSON value at the start of `text`, stopping right after it (for JSON embedded in
+/// HTML). Any decoding error is logged under `provider` prefixed with `axis` and returned as
+/// [`AnswerError::Shape`].
+pub fn decode_embedded<T: DeserializeOwned>(
+    provider: &'static str,
+    axis: &str,
+    text: &str,
+) -> Result<T, AnswerError> {
+    let mut json = serde_json::Deserializer::from_str(text);
+    serde_path_to_error::deserialize(&mut json).map_err(|e| {
+        let place = place_of(&e);
+        let detail = place.strip_prefix(".: ").unwrap_or(&place);
+        unexpected(provider, &format!("{axis}: {detail}"))
+    })
+}
+
 /// The path of a decoding error and what is wrong there. serde's own message quotes the value.
 fn place_of(error: &serde_path_to_error::Error<serde_json::Error>) -> String {
     let inner = error.inner();

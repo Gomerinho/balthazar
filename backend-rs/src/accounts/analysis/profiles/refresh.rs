@@ -169,6 +169,7 @@ async fn refresh_one(
     let mut as_of: Option<NaiveDate> = None;
     let mut slices: Vec<(&'static str, String, Decimal)> = Vec::new();
     let mut replace_slices = false;
+    let mut replace_all_slices = false;
     let mut ter_percent: Option<Decimal> = None;
     let mut distribution_policy: Option<String> = None;
     let mut replication: Option<String> = None;
@@ -185,7 +186,10 @@ async fn refresh_one(
             comp.countries_other,
         );
         collect_slices(&mut slices, "SECTOR", &comp.sectors, comp.sectors_other);
-        if !slices.is_empty() || comp.dropped_substitution_basket {
+        if comp.dropped_substitution_basket {
+            replace_slices = true;
+            replace_all_slices = true;
+        } else if !slices.is_empty() {
             replace_slices = true;
         }
         let has_facts = comp.facts.is_some();
@@ -236,13 +240,22 @@ async fn refresh_one(
         let has_any = sector_key.is_some() || country_key.is_some();
         if has_any {
             replace_slices = true;
+            replace_all_slices = true;
         }
         has_any
     } else {
         false
     };
 
-    if !resolved && yahoo.cooldown().active() {
+    let last_error = insight.composition_error.as_deref();
+    if last_error.is_some() && existing_status == Some("OK") {
+        // A composition provider failed (e.g. page shape changed): never overwrite the stored
+        // breakdown on an existing OK profile, and record last_error below so it retries cleanly.
+        replace_slices = false;
+        replace_all_slices = false;
+    }
+
+    if !resolved && last_error.is_none() && yahoo.cooldown().active() {
         match existing_status {
             None | Some("NEVER_FETCHED") => {
                 tracing::debug!(
@@ -273,15 +286,22 @@ async fn refresh_one(
         }
     }
 
-    let status = if resolved { "OK" } else { "NO_DATA" };
-    let preserving_ok = !resolved && existing_status == Some("OK");
+    let status = if last_error.is_some() && (!resolved || existing_status == Some("OK")) {
+        "FAILED"
+    } else if resolved {
+        "OK"
+    } else {
+        "NO_DATA"
+    };
+    let refreshed_at = (status != "FAILED").then_some(now);
+    let preserving_ok = status != "OK" && existing_status == Some("OK");
     let mut tx = db.begin().await?;
     let profile_id: i64 = crate::db::query_scalar(
         crate::db::sql!("INSERT INTO security_profile \
          (ticker, asset_type, isin, sector_key, country_key, source, as_of, status, last_error, \
           last_attempt_at, refreshed_at, ter_percent, distribution_policy, replication, domicile_country, \
           created_at, updated_at) \
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, NULL, ?9, ?9, ?10, ?11, ?12, ?13, ?9, ?9) \
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?15, ?9, ?16, ?10, ?11, ?12, ?13, ?9, ?9) \
          ON CONFLICT (ticker) DO UPDATE SET \
           asset_type = CASE \
               WHEN EXCLUDED.asset_type = 'UNKNOWN' AND security_profile.asset_type <> 'UNKNOWN' THEN security_profile.asset_type \
@@ -298,18 +318,25 @@ async fn refresh_one(
               WHEN ?14 THEN EXCLUDED.country_key \
               ELSE security_profile.country_key \
           END, \
-          source = COALESCE(EXCLUDED.source, security_profile.source), \
-          as_of = COALESCE(EXCLUDED.as_of, security_profile.as_of), \
+          source = CASE \
+              WHEN EXCLUDED.status = 'FAILED' AND security_profile.status = 'OK' THEN security_profile.source \
+              ELSE COALESCE(EXCLUDED.source, security_profile.source) \
+          END, \
+          as_of = CASE \
+              WHEN EXCLUDED.status = 'FAILED' AND security_profile.status = 'OK' THEN security_profile.as_of \
+              ELSE COALESCE(EXCLUDED.as_of, security_profile.as_of) \
+          END, \
           status = CASE \
-              WHEN EXCLUDED.status = 'NO_DATA' AND security_profile.status = 'OK' THEN security_profile.status \
+              WHEN EXCLUDED.status IN ('NO_DATA', 'FAILED') AND security_profile.status = 'OK' THEN security_profile.status \
               ELSE EXCLUDED.status \
           END, \
           last_error = CASE \
               WHEN EXCLUDED.status = 'NO_DATA' AND security_profile.status = 'OK' THEN security_profile.last_error \
-              ELSE NULL \
+              ELSE EXCLUDED.last_error \
           END, \
           last_attempt_at = EXCLUDED.last_attempt_at, \
           refreshed_at = CASE \
+              WHEN EXCLUDED.status = 'FAILED' THEN security_profile.refreshed_at \
               WHEN EXCLUDED.status = 'NO_DATA' AND security_profile.status = 'OK' THEN security_profile.refreshed_at \
               ELSE EXCLUDED.refreshed_at \
           END, \
@@ -334,16 +361,31 @@ async fn refresh_one(
     .bind(&replication)
     .bind(&domicile_country)
     .bind(replace_slices)
+    .bind(last_error)
+    .bind(refreshed_at)
     .fetch_one(&mut tx)
     .await?;
 
     if replace_slices {
-        crate::db::query(crate::db::sql!(
-            "DELETE FROM security_composition_slice WHERE profile_id = ?1"
-        ))
-        .bind(profile_id)
-        .execute(&mut tx)
-        .await?;
+        if replace_all_slices {
+            crate::db::query(crate::db::sql!(
+                "DELETE FROM security_composition_slice WHERE profile_id = ?1"
+            ))
+            .bind(profile_id)
+            .execute(&mut tx)
+            .await?;
+        } else {
+            let kinds: BTreeSet<&'static str> = slices.iter().map(|(k, _, _)| *k).collect();
+            for kind in kinds {
+                crate::db::query(crate::db::sql!(
+                    "DELETE FROM security_composition_slice WHERE profile_id = ?1 AND kind = ?2"
+                ))
+                .bind(profile_id)
+                .bind(kind)
+                .execute(&mut tx)
+                .await?;
+            }
+        }
         for (kind, label, percent) in &slices {
             crate::db::query(crate::db::sql!(
                 "INSERT INTO security_composition_slice (profile_id, kind, label, percent) \
@@ -358,7 +400,7 @@ async fn refresh_one(
         }
     }
     tx.commit().await?;
-    Ok(!preserving_ok)
+    Ok(status != "FAILED" && !preserving_ok)
 }
 
 fn collect_slices(

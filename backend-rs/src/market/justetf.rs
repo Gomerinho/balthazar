@@ -7,12 +7,14 @@ use std::time::Duration;
 
 use chrono::NaiveDate;
 use regex::Regex;
+use reqwest::StatusCode;
 use rust_decimal::Decimal;
 use unicode_normalization::UnicodeNormalization;
 
+use super::answer::{self, AnswerError};
 use super::openfigi::is_isin;
 use super::yahoo::{QUERY_VALUE, safe, transport_message};
-use crate::http::body::{MAX_RESPONSE_BYTES, read_capped_text};
+use crate::http::body::{MAX_RESPONSE_BYTES, ReadBodyError, read_capped_text};
 use crate::ledger::decimal::{HALF_UP, set_scale};
 use crate::read_decimal;
 
@@ -136,18 +138,22 @@ impl JustEtf {
         isin.is_some_and(is_isin)
     }
 
-    /// Fetches and parses the justETF profile page for `isin`; returns None on outage or mismatch.
+    /// Fetches and parses the justETF profile page for `isin`.
+    ///
+    /// Returns `Ok(None)` when `isin` is invalid/unknown on justETF or the profile carries no
+    /// breakdown or facts; returns `Err(AnswerError)` on transport/HTTP failures or unreadable
+    /// breakdown rows.
     #[tracing::instrument(name = "market", skip_all, fields(provider = "justetf"))]
-    pub async fn fetch(&self, isin: &str) -> Option<EtfComposition> {
-        if !is_isin(isin) {
-            return None;
+    pub async fn fetch(&self, isin: &str) -> Result<Option<EtfComposition>, AnswerError> {
+        if self.base_url.is_empty() || !is_isin(isin) {
+            return Ok(None);
         }
         let url = format!(
             "{}/en/etf-profile.html?isin={}",
             self.base_url,
             percent_encoding::utf8_percent_encode(isin, QUERY_VALUE)
         );
-        let response = match self
+        let response = self
             .http
             .get(url)
             .header("User-Agent", "Mozilla/5.0")
@@ -155,52 +161,53 @@ impl JustEtf {
             .timeout(TIMEOUT)
             .send()
             .await
-        {
-            Ok(r) if r.status().is_success() => r,
-            Ok(r) => {
-                tracing::debug!(
-                    "justETF fetch for {} returned HTTP {}",
-                    safe(isin),
-                    r.status().as_u16()
-                );
-                return None;
+            .map_err(|e| {
+                let msg = transport_message(&e);
+                tracing::warn!("justETF fetch failed for {}: {msg}", safe(isin));
+                AnswerError::Network(msg)
+            })?;
+        if response.status() == StatusCode::NOT_FOUND {
+            return Ok(None);
+        }
+        let response = answer::check(response)?;
+        let html = match read_capped_text(response, MAX_RESPONSE_BYTES).await {
+            Ok(html) => html,
+            Err(ReadBodyError::Transport(e)) => {
+                return Err(AnswerError::Network(transport_message(&e)));
             }
-            Err(e) => {
-                tracing::warn!(
-                    "justETF fetch failed for {}: {}",
-                    safe(isin),
-                    transport_message(&e)
-                );
-                return None;
+            Err(ReadBodyError::TooLarge { limit }) => {
+                return Err(answer::unexpected(
+                    SOURCE,
+                    &format!("profile: more than {limit} bytes"),
+                ));
             }
         };
-        let html = read_capped_text(response, MAX_RESPONSE_BYTES).await.ok()?;
         parse(&html, isin)
     }
 }
 
 /// Pure parser over the justETF profile HTML; verifies the page is actually about `isin`.
-pub fn parse(html: &str, isin: &str) -> Option<EtfComposition> {
+pub fn parse(html: &str, isin: &str) -> Result<Option<EtfComposition>, AnswerError> {
     if html.is_empty() || isin.is_empty() {
-        return None;
+        return Ok(None);
     }
     let guard = format!("data-testid=\"{ISIN_TESTID}\">{isin}<");
     if !html.contains(&guard) {
         tracing::debug!("justETF: page is not about {} — refusing it", safe(isin));
-        return None;
+        return Ok(None);
     }
 
-    let (countries, countries_other) = parse_axis(html, &COUNTRY_ROW, country_key);
-    let (sectors, sectors_other) = parse_axis(html, &SECTOR_ROW, sector_key);
-    let companies = parse_companies(html);
+    let (countries, countries_other) = parse_axis(html, "countries", &COUNTRY_ROW, country_key)?;
+    let (sectors, sectors_other) = parse_axis(html, "sectors", &SECTOR_ROW, sector_key)?;
+    let companies = parse_companies(html)?;
     let facts = parse_facts(html);
     let index_name = value(html, "tl_etf-basics_value_index-name");
     let investment_focus = value(html, "tl_etf-basics_value_investment-focus");
 
     if countries.is_empty() && sectors.is_empty() && companies.is_empty() && facts.is_empty() {
-        return None;
+        return Ok(None);
     }
-    Some(EtfComposition {
+    Ok(Some(EtfComposition {
         companies,
         countries,
         sectors,
@@ -212,7 +219,7 @@ pub fn parse(html: &str, isin: &str) -> Option<EtfComposition> {
         countries_other,
         sectors_other,
         ambiguous_sectors: Vec::new(),
-    })
+    }))
 }
 
 fn parse_facts(html: &str) -> FundFacts {
@@ -243,17 +250,27 @@ fn parse_facts(html: &str) -> FundFacts {
 
 fn parse_axis(
     html: &str,
+    axis: &str,
     row: &Regex,
     to_key: impl Fn(&str) -> Option<String>,
-) -> (Vec<WeightedSlice>, Option<Decimal>) {
+) -> Result<(Vec<WeightedSlice>, Option<Decimal>), AnswerError> {
     let mut raw_entries: Vec<(String, String, Decimal)> = Vec::new();
     let mut raw_counts: HashMap<String, usize> = HashMap::new();
     let mut explicit_other = Decimal::ZERO;
-    for cap in row.captures_iter(html) {
+    for (idx, cap) in row.captures_iter(html).enumerate() {
         let label = html_unescape(&cap[1]);
         let trimmed = label.trim();
+        if trimmed.is_empty() {
+            return Err(answer::unexpected(
+                SOURCE,
+                &format!("{axis}[{idx}]: blank label"),
+            ));
+        }
         let Some(pct) = parse_percent(&cap[2]) else {
-            continue;
+            return Err(answer::unexpected(
+                SOURCE,
+                &format!("{axis}[{idx}]: unreadable percent"),
+            ));
         };
         if pct <= Decimal::ZERO {
             continue;
@@ -264,7 +281,10 @@ fn parse_axis(
         }
         let norm = normalize(trimmed);
         if norm.is_empty() {
-            continue;
+            return Err(answer::unexpected(
+                SOURCE,
+                &format!("{axis}[{idx}]: blank label"),
+            ));
         }
         *raw_counts.entry(norm.clone()).or_insert(0) += 1;
         raw_entries.push((trimmed.to_owned(), norm, pct));
@@ -288,7 +308,7 @@ fn parse_axis(
         }
     }
     let other = (explicit_other > Decimal::ZERO).then_some(explicit_other);
-    (slices, other)
+    Ok((slices, other))
 }
 
 fn add_weighted_slice(slices: &mut Vec<WeightedSlice>, label: String, pct: Decimal) {
@@ -302,25 +322,35 @@ fn add_weighted_slice(slices: &mut Vec<WeightedSlice>, label: String, pct: Decim
     }
 }
 
-fn parse_companies(html: &str) -> Vec<WeightedSlice> {
+fn parse_companies(html: &str) -> Result<Vec<WeightedSlice>, AnswerError> {
     let mut out = Vec::new();
-    for row in COMPANY_ROW.captures_iter(html) {
-        if out.len() >= TOP_COMPANIES {
-            break;
-        }
+    for (idx, row) in COMPANY_ROW.captures_iter(html).enumerate() {
         let cell = &row[1];
         let (Some(p), Some(n)) = (COMPANY_PCT.captures(cell), COMPANY_NAME.captures(cell)) else {
-            continue;
+            return Err(answer::unexpected(
+                SOURCE,
+                &format!("companies[{idx}]: missing name or percent"),
+            ));
         };
         let raw_name = n.get(1).or_else(|| n.get(2)).map_or("", |m| m.as_str());
         let label = html_unescape(raw_name).trim().to_owned();
-        if let Some(percent) = parse_percent(&p[1])
-            && !label.is_empty()
-        {
+        let Some(percent) = parse_percent(&p[1]) else {
+            return Err(answer::unexpected(
+                SOURCE,
+                &format!("companies[{idx}]: unreadable percent"),
+            ));
+        };
+        if label.is_empty() {
+            return Err(answer::unexpected(
+                SOURCE,
+                &format!("companies[{idx}]: blank name"),
+            ));
+        }
+        if out.len() < TOP_COMPANIES {
             out.push(WeightedSlice { label, percent });
         }
     }
-    out
+    Ok(out)
 }
 
 fn value(html: &str, test_id: &str) -> Option<String> {
